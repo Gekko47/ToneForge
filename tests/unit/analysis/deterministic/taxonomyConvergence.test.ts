@@ -20,7 +20,7 @@ import {
  * `language.terminology.<id>` — the category named a different profile section
  * than the field that produced it. The category is now
  * `language.terminology.preferred`, beside its siblings
- * `language.terminology.missing` and `language.bannedTerm`.
+ * `language.terminology.missing` and `language.terminology.banned` (E4).
  *
  * This is the assertion the old shape failed: for every finding the rule can
  * produce, the family of its category and the family of its profile path must be
@@ -86,7 +86,7 @@ describe("every finding the rule produces agrees with its own declaration", () =
 
   /*
    * `findTerminologyIssues` is shared: `language/terminology` and
-   * `language/bannedTerm` each run it and keep the categories they own. So the
+   * `language/banned` each run it and keep the categories they own. So the
    * right claim is not "every finding belongs to *this* rule" but "every finding
    * is claimed by exactly one rule in the registry" - which is what stops an
    * unfiltered category from reaching a report with no owner.

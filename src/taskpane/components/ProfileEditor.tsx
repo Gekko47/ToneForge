@@ -6,7 +6,6 @@ import {
   Input,
   MessageBar,
   Option,
-  Textarea,
   makeStyles,
   tokens,
 } from "@fluentui/react-components";
@@ -623,56 +622,31 @@ export default function ProfileEditor({
         onChange={(next) => patchDeterministicSections(next)}
       />
       {/*
-       * What is left here, and why so little (D-2, S3/S4, ADR-0125).
+       * The "Capital case defaults" panel is gone (E7/ADR-0129).
        *
-       * This panel held four controls. Two of them — preferred terminology and
-       * banned terms — were a *second* editor for fields the Language section
-       * already owned, in a lossy format: a line can express a substitution and
-       * none of `severity`, `caseSensitive`, `wholeWord` or `scope`. That is the
-       * two-owners defect, and it is why the terminology editor was replaced by a
-       * bulk paste that produces real rows (ADR-0123).
+       * It held four controls. Two — preferred terminology and banned terms — were
+       * a *second* editor for fields the Language section already owned, in a
+       * lossy format: a line can express a substitution and none of `severity`,
+       * `caseSensitive`, `wholeWord` or `scope`. The third, a "sentence case"
+       * toggle, was deleted after Phase 7 verified its findings were filtered out
+       * by the registry. The last, "Title-case words", is the legacy field
+       * `houseStyle.capitalization.titleCaseWords`: E7 deleted its rule and its
+       * category, and `language.capitalisation.properNouns` — edited under
+       * Language → Capitalisation — is its one owner now.
        *
-       * The third, a "sentence case" toggle, was deleted after Phase 7 verified
-       * that its findings were filtered out by the registry and never reached
-       * the user. The comment here used to claim it was "live and registered";
-       * that was checked from the fact that a rule *read* the field, which is not
-       * the same as anything emitting it. Sentence case now has two owners and
-       * two: `headingCase` for headings, `language.capitalisation.sentenceCase`
-       * for body prose.
-       *
-       * That leaves one control. It is not merged into Language because
-       * `titleCaseWords` has no equivalent there — the expanded capitalisation
-       * schema has no legacy word list — so this is the only owner of it, not a
-       * second one.
+       * The value is deliberately left out of the *controls* but kept in
+       * `ProfileFormValues` and written back unchanged on save, exactly as
+       * `spellingVariant` is: a profile authored before the rule was removed must
+       * not have its list silently reset. The resolver folds it into `properNouns`
+       * so it keeps producing findings, and the diff entry carries it as "legacy".
        */}
-      <section aria-labelledby="house-style-heading" className="tf-editor-panel">
-        <h3 id="house-style-heading">Capital case defaults</h3>
-        <p className="tf-sub">
-          The legacy title-case word list. Sentence and heading case are set under Language, where
-          the rules that enforce them live.
-        </p>
-        <div className="tf-editor-grid">
-          <Field
-            label="Title-case words (one per line)"
-            validationMessage={fieldErrors["capitalization.titleCaseWords"] ?? ""}
-          >
-            <Textarea
-              rows={4}
-              value={values.titleCaseWords}
-              onChange={(_event, data) => patch({ titleCaseWords: data.value })}
-            />
-          </Field>
-          {/*
-           * No spelling-variant control, deliberately (spec §4.3).
-           *
-           * A control here would be a promise the product does not keep: the
-           * field round-trips through the form and is written back unchanged,
-           * but no rule reads it, so choosing "en-GB" changes nothing a user can
-           * observe. The value stays in `ProfileFormValues` so a profile written
-           * before the rule was removed is not silently reset on save.
-           */}
-        </div>
-      </section>
+      {/*
+       * No spelling-variant control, deliberately (spec §4.3).
+       *
+       * A control for it would be a promise the product does not keep: the field
+       * round-trips through the form and is written back unchanged, but no rule
+       * reads it, so choosing "en-GB" changes nothing a user can observe.
+       */}
 
       <VersionDiff savedProfile={savedProfile} currentProfile={validation.profile} />
 

@@ -17,6 +17,7 @@ import userEvent from "@testing-library/user-event";
 import DeterministicStyleSections from "../../../../src/taskpane/components/DeterministicStyleSections";
 import {
   DeterministicStyleProfileSchema,
+  TERMINOLOGY_SEED,
   TypographyRulesSchema,
 } from "../../../../src/core/domain/StyleProfile";
 import type { DeterministicStyleProfile } from "../../../../src/core/domain/StyleProfile";
@@ -168,7 +169,7 @@ function isOpen(button: HTMLElement): boolean {
 
 describe("the Language section sub-division (UX-4)", () => {
   /*
-   * The defect this addresses is navigation, not styling. Language governed seven
+   * The defect this addresses is navigation, not styling. Language governed nine
    * distinct conventions across roughly 430 lines presented as one flat run: a
    * user opening Deterministic Style to change one number format had to scroll
    * past every other convention, with nothing marking which part they were in.
@@ -186,6 +187,8 @@ describe("the Language section sub-division (UX-4)", () => {
       "Dates",
       "Currency",
       "Units",
+      "Time",
+      "List consistency",
     ]);
   });
 
@@ -196,7 +199,7 @@ describe("the Language section sub-division (UX-4)", () => {
     const language = screen.getByRole("button", { name: "Language" });
     const panel = panelOf(language);
     expect(panel).not.toBeNull();
-    expect(disclosureButtons(panel!)).toHaveLength(7);
+    expect(disclosureButtons(panel!)).toHaveLength(9);
   });
 
   it("leaves them closed but for one, so the section stays scannable", () => {
@@ -620,6 +623,28 @@ describe("DeterministicStyleSections", () => {
     expect(last.language.terminology[0]?.source).toBe("term");
   });
 
+  it("offers the wordiness and redundancy seed on request, and never duplicates it", () => {
+    /*
+     * A1/A2. The seed is house-editable data, not a schema default — a default would
+     * be written into every retained revision snapshot and pushed the persisted-state
+     * budget past its bound. The control appends `TERMINOLOGY_SEED` once; a second
+     * click is a no-op because the phrases are matched by `source`.
+     */
+    const { onChange } = renderSections(CAPABLE);
+    const seedButton = () =>
+      screen.getByRole("button", { name: "Add the wordiness and redundancy list" });
+
+    fireEvent.click(seedButton());
+    const first = onChange.mock.calls.at(-1)?.[0] as DeterministicStyleProfile;
+    expect(first.language.terminology.map((rule) => rule.source)).toEqual(
+      TERMINOLOGY_SEED.map((rule) => rule.source),
+    );
+
+    onChange.mockClear();
+    fireEvent.click(seedButton());
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("refuses to commit a term the schema will not accept, and keeps the last good one", () => {
     /*
      * `source` cannot be blank, so a half-typed term must not throw inside a
@@ -648,12 +673,18 @@ describe("DeterministicStyleSections", () => {
     expect(last.language.requiredTerms[0]).not.toHaveProperty("replacement");
   });
 
-  it("carries the capitalisation toggle into the change callback", async () => {
-    const { onChange } = renderSections(CAPABLE);
-    const user = userEvent.setup();
-    await user.click(screen.getByLabelText("Sentences begin with a capital letter"));
-    const last = onChange.mock.calls.at(-1)?.[0] as DeterministicStyleProfile;
-    expect(last.language.capitalisation.sentenceCase).toBe(false);
+  it("offers no sentence-case toggle, because R1/E9 removed the field", () => {
+    /*
+     * `language.capitalisation.sentenceCase` was removed under R1/E9:
+     * sentence-initial capitalisation is Word's grammar rule, so there is no house
+     * convention left to set. The control that wrote the field is gone with it,
+     * and the heading-case control is what remains.
+     */
+    renderSections(CAPABLE);
+    expect(
+      screen.queryByLabelText("Sentences begin with a capital letter"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Heading case")).toBeInTheDocument();
   });
 
   it("carries the structure toggles into the change callback", async () => {
@@ -757,6 +788,13 @@ describe("DeterministicStyleSections", () => {
         "etc.",
         "NB",
       ]);
+    });
+
+    it("writes the abbreviation punctuation preference (A3)", async () => {
+      const { onChange } = renderSections(CAPABLE);
+      await selectDropdownOption("Full stops in abbreviations", /Without full stops/);
+
+      expect(lastProfile(onChange).language.abbreviations.punctuation).toBe("undotted");
     });
 
     it("writes the proper-noun and prohibited-capital lists", () => {
@@ -893,6 +931,26 @@ describe("DeterministicStyleSections", () => {
       });
 
       expect(lastProfile(onChange).language.units.symbols).toEqual({ kilogram: "kg" });
+    });
+
+    it("writes the time-of-day conventions (A4)", async () => {
+      const { onChange } = renderSections(CAPABLE);
+      await selectDropdownOption("Between the time and its am/pm marker", /Tight/);
+      expect(lastProfile(onChange).language.time.spacing).toBe("tight");
+
+      await selectDropdownOption("Case of the am/pm marker", /Upper case/);
+      expect(lastProfile(onChange).language.time.meridiemCase).toBe("upper");
+
+      await selectDropdownOption("Clock convention", /24-hour/);
+      expect(lastProfile(onChange).language.time.format).toBe("24");
+    });
+
+    it("writes the list-consistency toggle (A10)", async () => {
+      const user = userEvent.setup();
+      const { onChange } = renderSections(CAPABLE);
+      await user.click(screen.getByLabelText("Check list-item consistency"));
+
+      expect(lastProfile(onChange).language.lists).toBe(true);
     });
 
     it("no longer points a user at a panel that does not hold these fields", () => {

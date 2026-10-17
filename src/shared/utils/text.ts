@@ -48,6 +48,44 @@ export function countSubstring(text: string, needle: string): number {
 }
 
 /**
+ * The twelve English month names, in calendar order.
+ *
+ * A plain table rather than a locale API: the date rule names the month when it
+ * writes the `day-month-year` shape, and it must do so the same way whether or
+ * not the host ships `Intl`. `monthNumber` reverses the table so a spelled date
+ * can be rewritten into a numeric one.
+ */
+export const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
+/**
+ * The 1–12 month number a name denotes, or null if it is not a month name.
+ *
+ * A three-letter prefix matches, so `Jan` and `Sept` resolve as well as the full
+ * names: the date recogniser accepts `[A-Za-z]{3,9}`, and `31 Jan 2026` names
+ * the same month as `31 January 2026`. A name shorter than three letters is
+ * refused rather than guessed — `Ma` is May and March both.
+ */
+export function monthNumber(name: string): number | null {
+  const needle = name.trim().toLowerCase();
+  if (needle.length < 3) return null;
+  const index = MONTH_NAMES.findIndex((month) => month.toLowerCase().startsWith(needle));
+  return index === -1 ? null : index + 1;
+}
+
+/**
  * Whether the character at `index` is a thousands group mark.
  *
  * **Why this lives here.** Two rules decide whether a separator between digits is a

@@ -80,12 +80,18 @@ export function mergeFindings(
  *  Returns true when any finding is document-wide (e.g., heading
  *  hierarchy or list-level rules that depend on the full structure). */
 export function shouldFullRescan(findings: Finding[]): boolean {
+  /*
+   * `houseStyle.capitalization` was in this list until E7 (ADR-0129) deleted the
+   * legacy title-case rule. Its findings were span-local — a word to capitalise —
+   * so they never needed a full rescan even when the rule existed; the clause is
+   * removed with the category rather than left matching a string no finding can
+   * carry.
+   */
   return findings.some((finding) => {
     const category = finding.category;
     return (
-      category.startsWith("formatting.headingHierarchy") ||
-      category.startsWith("formatting.listLevel") ||
-      category.startsWith("houseStyle.capitalization")
+      category.startsWith("structure.headingHierarchy") ||
+      category.startsWith("formatting.listLevel")
     );
   });
 }

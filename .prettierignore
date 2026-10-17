@@ -29,3 +29,12 @@ docs/consistency-benchmark.md
 # than silently rewritten. Remove this entry once the folder is either
 # formatted deliberately or moved outside the repository.
 systematic review/
+
+# An approved specification input, not repository source.
+#
+# `plans/deterministic-language-linguistic-audit.md` is the audit this branch
+# implements. Like `systematic review/`, its exact wording — the coverage matrix,
+# the struck `sentenceCase` row, the acceptance columns — is the thing under
+# review, and reformatting it would edit the spec rather than the code. It is
+# excluded so the format gate checks the implementation, not the approved input.
+plans/deterministic-language-linguistic-audit.md

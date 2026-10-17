@@ -33,6 +33,12 @@ describe("iconForCategory", () => {
     expect(iconForCategory("formatting.headingStyle")).toBe("styles");
   });
 
+  it("maps structure categories to the styles icon", () => {
+    // `structure.headingHierarchy` since E8; it must not fall through to the
+    // generic deterministic-review icon.
+    expect(iconForCategory("structure.headingHierarchy")).toBe("styles");
+  });
+
   it("maps house style categories to the governance icon", () => {
     expect(iconForCategory("houseStyle.capitalization.titleCase")).toBe("governance");
   });
@@ -80,6 +86,15 @@ describe("group naming", () => {
 
     expect(groups[0]?.ruleName).toBe("HeadingStyle");
     expect(groups[0]?.parent).toBe("Document formatting");
+  });
+
+  it("names a structure finding after document structure (E8)", () => {
+    const groups = projectFindingsByType([
+      finding({ id: "a", category: "structure.headingHierarchy" }),
+    ]);
+
+    expect(groups[0]?.ruleName).toBe("HeadingHierarchy");
+    expect(groups[0]?.parent).toBe("Document structure");
   });
 
   it("names a house style finding after house style", () => {

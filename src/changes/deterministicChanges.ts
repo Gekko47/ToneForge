@@ -42,7 +42,6 @@ import {
   RIGHT_DOUBLE_QUOTE,
   RIGHT_SINGLE_QUOTE,
 } from "../shared/utils/text";
-import { toTitleCase } from "../shared/utils/caseConversion";
 import { approvalPolicyForFinding } from "./approvalPolicy";
 
 /**
@@ -66,8 +65,6 @@ export const DETERMINISTIC_CORRECTABLE_CATEGORIES: ReadonlySet<string> = new Set
   "typography.whitespace",
   "typography.punctuation",
   "language.terminology.preferred",
-  "houseStyle.capitalization.titleCase",
-  "language.capitalisation.sentenceCase",
   "language.capitalisation.properNoun",
   "language.capitalisation.prohibited",
   /*
@@ -81,6 +78,9 @@ export const DETERMINISTIC_CORRECTABLE_CATEGORIES: ReadonlySet<string> = new Set
   "language.abbreviation.prohibited",
   "language.abbreviation.firstUse",
   "language.abbreviation.preferredExpanded",
+  // A3: the dotted and undotted renderings are the same abbreviation, so either
+  // direction restates it and can be offered.
+  "language.abbreviation.punctuation",
   // No `language.number.decimalSeparator`: that check moved to the typography
   // rule (D2), which owns both separators. Keeping the case here would have been a
   // planner branch no finding can reach.
@@ -92,11 +92,22 @@ export const DETERMINISTIC_CORRECTABLE_CATEGORIES: ReadonlySet<string> = new Set
    */
   "language.number.negative",
   "language.number.range",
+  /*
+   * A field-ordered date can be rewritten into the house's shape (C6, G6):
+   * `dmy`, `mdy`, `year-first` and `day-month-year` each fix which field is the
+   * day, so the substitution restates the same date. A `numeric` source carries
+   * `correctionAvailable: false` and a stated reason, so the per-finding flag —
+   * not this entry — is what keeps that case report-only.
+   */
+  "language.date.format",
   "language.currency.spacing",
   "language.unit.spacing",
   "language.unit.capitalisation",
   "language.unit.preferredSymbol",
-  "language.bannedTerm",
+  // A4: spacing and the marker's case are pure renderings of the same instant.
+  "language.time.spacing",
+  "language.time.meridiemCase",
+  "language.terminology.banned",
   "formatting.bodyStyle",
   "formatting.headingStyle",
   "formatting.styleStandard",
@@ -110,15 +121,31 @@ export const DETERMINISTIC_CORRECTABLE_CATEGORIES: ReadonlySet<string> = new Set
  *
  * Listed rather than left implicit so the registry can declare them honestly:
  * each is a decision the user makes, and a change would be ToneForge making it
- * for them. A date's field order cannot be resolved without knowing which part
- * is the day; a numeral the style spells out is the author's prose; a custom
- * style is the author's own structure.
+ * for them. An ambiguous date's field order cannot be resolved without knowing
+ * which part is the day; a numeral the style spells out is the author's prose; a
+ * custom style is the author's own structure.
  */
 export const DETERMINISTIC_REPORTED_ONLY_CATEGORIES: ReadonlySet<string> = new Set([
   "language.date.ambiguous",
-  "language.date.format",
   "language.number.spelling",
   "language.currency.representation",
+  /*
+   * A8: a delimiter that does not pair up. There is no single right place to
+   * close an unclosed quote or bracket, so this is reported and never rewritten.
+   */
+  "language.delimiterPairing",
+  /*
+   * A10: a list item that deviates from the list's own majority convention.
+   * Which item is the standard — or whether to bring the majority down to the
+   * minority — is the author's decision, so nothing is rewritten.
+   */
+  "language.listPunctuation",
+  /*
+   * A4: the clock convention. `9 pm` and `21:00` are not two spellings of one
+   * string — converting between them decides which half of the day the time is
+   * in, which is the author's fact and not the house's to rewrite.
+   */
+  "language.time.format",
   /*
    * How large an amount is written. Abbreviating `4,200,000` as `4.2m` does not
    * restate the figure — it replaces it with a rounded one — and expanding `4.2m`
@@ -134,7 +161,7 @@ export const DETERMINISTIC_REPORTED_ONLY_CATEGORIES: ReadonlySet<string> = new S
    * planner used to apply a single-paragraph style change here, computed by
    * re-parsing the finding's own message; see ADR-0116.
    */
-  "formatting.headingHierarchy",
+  "structure.headingHierarchy",
   /*
    * A required term that is absent. There is no text to rewrite, so any correction
    * would be the tool writing the author's prose; the finding says what the house
@@ -150,17 +177,6 @@ export const DETERMINISTIC_REPORTED_ONLY_CATEGORIES: ReadonlySet<string> = new S
   "formatting.tableStyle",
   "formatting.headerFooter",
   "formatting.pageSetup",
-  /*
-   * Group names, not findings. `language/abbreviations` groups its findings
-   * under `language.abbreviation`, `language/currency` under
-   * `language.currency` and `language/units` under `language.unit`, and the
-   * heading is what the review UI shows and what a profile setting is named
-   * after — the specific categories beneath it are what a finding carries.
-   */
-  "language.abbreviation",
-  "language.currency",
-  "language.unit",
-  "language.date",
 ]);
 
 function toChangeRange(range: Range): ChangeRange {
@@ -319,18 +335,6 @@ function listLevelChange(finding: Finding, level: number): Change | null {
   });
 }
 
-/**
- * The text a case finding is about.
- *
- * An anchored finding carries a `transformation` naming the exact span and the
- * case to apply, which is more precise than the 40-character evidence excerpt
- * every finding carries as a preview. Where it is absent the evidence is the
- * only text available, and the excerpt is what gets cased.
- */
-function casedEvidence(finding: Finding): string {
-  return finding.transformation?.kind === "case" ? finding.transformation.text : finding.evidence;
-}
-
 function quotedReplacement(message: string): string | null {
   const patterns = [
     /Use\s+[“"']([^”"']+)[”"']\s+instead/i,
@@ -344,6 +348,16 @@ function quotedReplacement(message: string): string | null {
 }
 
 function typographyReplacement(finding: Finding): string | null {
+  /*
+   * `expected` first, the message second.
+   *
+   * Every typography rule now writes the corrected text into `expected` — the
+   * quote glyph chosen by parity (G3), the separator, the ellipsis form (C1) — so
+   * the planner reads the value the rule computed rather than re-deriving it. The
+   * message-parse branches below survive as a fallback for a finding that carries
+   * no `expected`, so a caller supplying only a message still plans.
+   */
+  if (typeof finding.expected === "string") return finding.expected;
   const { category, message } = finding;
   switch (category) {
     /*
@@ -434,19 +448,23 @@ export function planDeterministicChange(finding: Finding): Change[] {
      * whose correction is a number or a boolean rather than a string is left
      * alone — those are the categories below that carry a different answer.
      */
-    case "language.capitalisation.sentenceCase":
     case "language.capitalisation.properNoun":
     case "language.capitalisation.prohibited":
     case "language.capitalisation.headingCase":
     case "language.abbreviation.prohibited":
     case "language.abbreviation.firstUse":
     case "language.abbreviation.preferredExpanded":
+    case "language.abbreviation.punctuation":
     case "language.number.percentageSpacing":
     case "language.number.range":
     case "language.number.negative":
+    // A field-ordered date, rewritten into the house's shape by the rule (C6).
+    case "language.date.format":
     case "language.currency.spacing":
     case "language.unit.spacing":
     case "language.unit.capitalisation":
+    case "language.time.spacing":
+    case "language.time.meridiemCase":
     // D4: a named unit written where the house prefers its symbol. A plain
     // `replaceText` for the same reason as the cases above — the symbol and the
     // name denote the same quantity, so the edit restates the measurement and
@@ -462,7 +480,7 @@ export function planDeterministicChange(finding: Finding): Change[] {
      * empty `expected` is what distinguishes it from a substitution, so this
      * case is separate rather than folded into the one above.
      */
-    case "language.bannedTerm":
+    case "language.terminology.banned":
       return single(deleteChange(finding));
 
     case "language.terminology.preferred": {
@@ -490,18 +508,6 @@ export function planDeterministicChange(finding: Finding): Change[] {
     }
 
     /*
-     * The legacy title-case word list, and only that. Sentence case has a
-     * normative rule in the `language.capitalisation` section, and giving the
-     * legacy check an owner as well put two findings on the same character: the
-     * planner then built two overlapping changes and refused the whole plan as
-     * conflicting, which is what an integration test caught. The word list has
-     * no equivalent in the expanded section, so it keeps its own owner until
-     * the legacy record is retired.
-     */
-    case "houseStyle.capitalization.titleCase":
-      return single(textChange(finding, finding.expected ?? toTitleCase(casedEvidence(finding))));
-
-    /*
      * Spec §7, style-first.
      *
      * Every style-identity deviation is corrected by applying the Word style the
@@ -520,7 +526,7 @@ export function planDeterministicChange(finding: Finding): Change[] {
       return single(styleChange(finding, finding.expected ?? "Normal"));
 
     /*
-     * `formatting.headingHierarchy` has no case here on purpose (ADR-0116).
+     * `structure.headingHierarchy` has no case here on purpose (ADR-0116).
      *
      * It used to, and it derived the style to apply by re-parsing the finding's
      * own message: `/follows\s+[”"']?Heading\s+(\d+)/` captured the level the
@@ -534,7 +540,7 @@ export function planDeterministicChange(finding: Finding): Change[] {
      * The category is report-only instead. Renumbering a heading rewrites the
      * document outline, and a skipped level has several legitimate resolutions.
      */
-    case "formatting.headingHierarchy":
+    case "structure.headingHierarchy":
       return [];
 
     case "formatting.listLevel": {

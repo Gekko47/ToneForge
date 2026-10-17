@@ -30,12 +30,12 @@ type ConsistencyReport = {
 
 - No import of [`src/changes/planner.ts`](src/changes/planner.ts:1); Stage 21 orchestrator composes checker output with planner.
 - No import of [`src/word/documentReader.ts`](src/word/documentReader.ts:39) inside [`src/analysis/`](src/analysis/index.ts:1); caller supplies `text` and `docHash` computed upstream via [`hashDocument()`](src/word/documentReader.ts:21). This preserves the [`docs/architecture.md`](docs/architecture.md:45) boundary while reusing the hashing logic conceptually.
-- Reuses [`findTypographyIssues()`](src/rules/typography.ts:35), house-style check from [`src/rules/houseStyle.ts`](src/rules/houseStyle.ts:1), [`findFormattingIssues()`](src/formatting/analyzer.ts:24), `detectSemanticDeviations()`, [`unifyFindings()`](src/analysis/unifiedFindings.ts:104).
+- Reuses [`findTypographyIssues()`](src/rules/typography.ts:35), house-style check from `src/rules/houseStyle.ts`, [`findFormattingIssues()`](src/formatting/analyzer.ts:24), `detectSemanticDeviations()`, [`unifyFindings()`](src/analysis/unifiedFindings.ts:104).
 
 ## 3. Prerequisites from Stages 13–19
 
 - Stage 13 [`src/rules/typography.ts`](src/rules/typography.ts:35) pure deterministic findings with [`kind: deterministic`](src/core/domain/Finding.ts:8) and [`confidence: 1`](src/rules/typography.ts:69).
-- Stage 14 [`src/rules/houseStyle.ts`](src/rules/houseStyle.ts:1) bounded terminology and [`SPELLING_VARIANT_TABLE`](src/rules/houseStyle.ts:1).
+- Stage 14 `src/rules/houseStyle.ts` bounded terminology and `SPELLING_VARIANT_TABLE`.
 - Stage 15 [`src/formatting/analyzer.ts`](src/formatting/analyzer.ts:24) plus [`src/formatting/formattingSnapshot.ts`](src/formatting/formattingSnapshot.ts:1) DTO; live reads stay in [`src/word/formattingReader.ts`](src/word/formattingReader.ts:1).
 - Stage 16 [`src/analysis/unifiedFindings.ts`](src/analysis/unifiedFindings.ts:104) merge policy: validate via [`FindingSchema`](src/core/domain/Finding.ts:27), collapse exact duplicates, preserve cross-category overlaps, longest-match-wins per category, deterministic sort.
 - Stage 17 [`src/changes/planner.ts`](src/changes/planner.ts:1) is downstream-only; checker output must remain valid planner input.

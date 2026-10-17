@@ -199,7 +199,7 @@ describe("planDeterministicChange", () => {
   it("plans a non-reversible deletion for a banned term", () => {
     const finding: Finding = {
       ...base,
-      category: "language.bannedTerm",
+      category: "language.terminology.banned",
       range: { start: 3, end: 9, unit: "character" },
       actual: "banned",
     };

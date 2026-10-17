@@ -157,6 +157,21 @@ function isBetweenWordChars(text: string, start: number, end: number): boolean {
 }
 
 /**
+ * Whether a quote sits against a digit (GA-6).
+ *
+ * `5'9"` is feet and inches, not a quoted word: the marks are unit
+ * abbreviations, and rewriting them to curly glyphs would corrupt a measurement.
+ * `isBetweenWordChars` cannot tell the difference — `\w` counts a digit as a word
+ * character — so the quote checks apply this separate, digit-specific exclusion
+ * before they report anything.
+ */
+function isDigitAdjacent(text: string, start: number, end: number): boolean {
+  const before = start > 0 ? (text[start - 1] ?? "") : "";
+  const after = end < text.length ? (text[end] ?? "") : "";
+  return /\d/u.test(before) || /\d/u.test(after);
+}
+
+/**
  * How this house represents a dash.
  *
  * **Two representations, not three (owner decision D3).** `emDash` was
@@ -189,6 +204,7 @@ function checkEmDash(text: string, rules: TypographyRules): Finding[] {
           message: `Use em dash (${EM_DASH}) instead of double hyphen (--)`,
           severity: "warning",
           evidence: text.slice(m.start, m.end),
+          expected: EM_DASH,
         }),
       );
     });
@@ -204,6 +220,7 @@ function checkEmDash(text: string, rules: TypographyRules): Finding[] {
         message: `Use double hyphen (--) instead of em dash (${EM_DASH})`,
         severity: "warning",
         evidence: text.slice(m.start, m.end),
+        expected: "--",
       }),
     );
   });
@@ -211,6 +228,16 @@ function checkEmDash(text: string, rules: TypographyRules): Finding[] {
   return findings;
 }
 
+/**
+ * En-dash spacing, with one range semantics for both branches (C2).
+ *
+ * A tight correction is only reachable if its range *covers the spaces the
+ * correction is meant to remove*: reporting the dash alone and replacing it with
+ * a dash changed nothing. So under a tight profile the range spans ` – ` (one
+ * space either side, which is exactly what the detection requires), and under a
+ * spaced profile the range spans the bare `–` (there are no spaces to include).
+ * Both branches report the dash together with its surrounding spaces.
+ */
 function checkEnDashSpacing(text: string, rules: TypographyRules): Finding[] {
   const findings: Finding[] = [];
   const enDashMatches = findMatches(text, new RegExp(EN_DASH, "g"));
@@ -225,10 +252,13 @@ function checkEnDashSpacing(text: string, rules: TypographyRules): Finding[] {
       findings.push(
         makeFinding({
           category: "typography.enDashSpacing",
-          range: { start: m.start, end: m.end, unit: "character" },
+          // Spans the dash and both spaces, so replacing it with the bare dash
+          // actually removes them.
+          range: { start: m.start - 1, end: m.end + 1, unit: "character" },
           message: `En dash should be tight (no surrounding spaces): use ${EN_DASH}`,
           severity: "warning",
           evidence: text.slice(m.start - 1, m.end + 1),
+          expected: EN_DASH,
         }),
       );
     } else if (
@@ -241,10 +271,13 @@ function checkEnDashSpacing(text: string, rules: TypographyRules): Finding[] {
       findings.push(
         makeFinding({
           category: "typography.enDashSpacing",
+          // The dash alone: there are no spaces yet, so the correction inserts
+          // them around the dash it names.
           range: { start: m.start, end: m.end, unit: "character" },
           message: `En dash should be spaced (surrounded by spaces): use ${EN_DASH}`,
           severity: "warning",
           evidence: text.slice(m.start - 1, m.end + 1),
+          expected: ` ${EN_DASH} `,
         }),
       );
     }
@@ -257,7 +290,18 @@ function checkDoubleQuotes(text: string, rules: TypographyRules): Finding[] {
   const findings: Finding[] = [];
 
   if (rules.doubleQuotes === "curly") {
+    /*
+     * Opening and closing are different glyphs, and a single-character match
+     * cannot know which it is (G3). The run of straight quotes alternates open,
+     * close, open, … so a running toggle decides which glyph this one wants. A
+     * quote skipped as a measurement mark (GA-6) does not advance the toggle, so
+     * `5'9" and "hello"` still reads the second pair as an opening and a closing.
+     */
+    let opens = true;
     findMatches(text, /"/g).forEach((m) => {
+      if (isDigitAdjacent(text, m.start, m.end)) return;
+      const expected = opens ? LEFT_DOUBLE_QUOTE : RIGHT_DOUBLE_QUOTE;
+      opens = !opens;
       findings.push(
         makeFinding({
           category: "typography.doubleQuotes",
@@ -265,12 +309,14 @@ function checkDoubleQuotes(text: string, rules: TypographyRules): Finding[] {
           message: `Use curly double quotes (${LEFT_DOUBLE_QUOTE} ${RIGHT_DOUBLE_QUOTE}) instead of straight double quote (")`,
           severity: "warning",
           evidence: text.slice(m.start, m.end),
+          expected,
         }),
       );
     });
   } else {
     findMatches(text, new RegExp(`${LEFT_DOUBLE_QUOTE}|${RIGHT_DOUBLE_QUOTE}`, "g")).forEach(
       (m) => {
+        if (isDigitAdjacent(text, m.start, m.end)) return;
         findings.push(
           makeFinding({
             category: "typography.doubleQuotes",
@@ -278,6 +324,7 @@ function checkDoubleQuotes(text: string, rules: TypographyRules): Finding[] {
             message: `Use straight double quote (") instead of curly double quotes (${LEFT_DOUBLE_QUOTE} ${RIGHT_DOUBLE_QUOTE})`,
             severity: "warning",
             evidence: text.slice(m.start, m.end),
+            expected: '"',
           }),
         );
       },
@@ -291,8 +338,14 @@ function checkSingleQuotes(text: string, rules: TypographyRules): Finding[] {
   const findings: Finding[] = [];
 
   if (rules.singleQuotes === "curly") {
+    // The same open/close alternation as the double quotes (G3), over the run of
+    // straight single quotes that are not apostrophes.
+    let opens = true;
     findMatches(text, /'/g).forEach((m) => {
       if (isBetweenWordChars(text, m.start, m.end)) return;
+      if (isDigitAdjacent(text, m.start, m.end)) return;
+      const expected = opens ? LEFT_SINGLE_QUOTE : RIGHT_SINGLE_QUOTE;
+      opens = !opens;
       findings.push(
         makeFinding({
           category: "typography.singleQuotes",
@@ -300,6 +353,7 @@ function checkSingleQuotes(text: string, rules: TypographyRules): Finding[] {
           message: `Use curly single quotes (${LEFT_SINGLE_QUOTE} ${RIGHT_SINGLE_QUOTE}) instead of straight single quote (')`,
           severity: "warning",
           evidence: text.slice(m.start, m.end),
+          expected,
         }),
       );
     });
@@ -307,6 +361,7 @@ function checkSingleQuotes(text: string, rules: TypographyRules): Finding[] {
     findMatches(text, new RegExp(`${LEFT_SINGLE_QUOTE}|${RIGHT_SINGLE_QUOTE}`, "g")).forEach(
       (m) => {
         if (isBetweenWordChars(text, m.start, m.end)) return;
+        if (isDigitAdjacent(text, m.start, m.end)) return;
         findings.push(
           makeFinding({
             category: "typography.singleQuotes",
@@ -314,6 +369,7 @@ function checkSingleQuotes(text: string, rules: TypographyRules): Finding[] {
             message: `Use straight single quote (') instead of curly single quotes (${LEFT_SINGLE_QUOTE} ${RIGHT_SINGLE_QUOTE})`,
             severity: "warning",
             evidence: text.slice(m.start, m.end),
+            expected: "'",
           }),
         );
       },
@@ -329,6 +385,9 @@ function checkApostrophes(text: string, rules: TypographyRules): Finding[] {
   if (rules.apostrophes === "curly") {
     findMatches(text, /'/g).forEach((m) => {
       if (!isBetweenWordChars(text, m.start, m.end)) return;
+      // A mark against a digit is a measurement (`5'9"`), not an apostrophe
+      // (GA-6).
+      if (isDigitAdjacent(text, m.start, m.end)) return;
       findings.push(
         makeFinding({
           category: "typography.apostrophes",
@@ -336,12 +395,14 @@ function checkApostrophes(text: string, rules: TypographyRules): Finding[] {
           message: `Use curly apostrophe (${RIGHT_SINGLE_QUOTE}) instead of straight apostrophe (')`,
           severity: "warning",
           evidence: text.slice(m.start, m.end),
+          expected: RIGHT_SINGLE_QUOTE,
         }),
       );
     });
   } else {
     findMatches(text, new RegExp(RIGHT_SINGLE_QUOTE, "g")).forEach((m) => {
       if (!isBetweenWordChars(text, m.start, m.end)) return;
+      if (isDigitAdjacent(text, m.start, m.end)) return;
       findings.push(
         makeFinding({
           category: "typography.apostrophes",
@@ -349,6 +410,7 @@ function checkApostrophes(text: string, rules: TypographyRules): Finding[] {
           message: `Use straight apostrophe (') instead of curly apostrophe (${RIGHT_SINGLE_QUOTE})`,
           severity: "warning",
           evidence: text.slice(m.start, m.end),
+          expected: "'",
         }),
       );
     });
@@ -389,6 +451,7 @@ function checkDecimalSeparator(text: string, rules: TypographyRules): Finding[] 
         message: `Use ${rules.decimalSeparator === "dot" ? "dot (.)" : "comma (,)"} as the decimal separator`,
         severity: "warning",
         evidence: separator,
+        expected: rules.decimalSeparator === "dot" ? "." : ",",
       }),
     );
   });
@@ -407,6 +470,7 @@ function checkThousandsSeparator(text: string, rules: TypographyRules): Finding[
           message: "Remove the thousands separator",
           severity: "warning",
           evidence: text.slice(m.start, m.end),
+          expected: "",
         }),
       );
     });
@@ -427,6 +491,7 @@ function checkThousandsSeparator(text: string, rules: TypographyRules): Finding[
         } as the thousands separator`,
         severity: "warning",
         evidence: text.slice(m.start, m.end),
+        expected: rules.thousandsSeparator === "comma" ? "," : " ",
       }),
     );
   });
@@ -438,7 +503,7 @@ function checkEllipsis(text: string, rules: TypographyRules): Finding[] {
   const findings: Finding[] = [];
 
   if (rules.ellipsis === "ellipsis") {
-    findMatches(text, /\.\.\./g).forEach((m) => {
+    findMatches(text, /\.\.\.|\. \. \./g).forEach((m) => {
       findings.push(
         makeFinding({
           category: "typography.ellipsis",
@@ -446,11 +511,12 @@ function checkEllipsis(text: string, rules: TypographyRules): Finding[] {
           message: `Use ellipsis character (${ELLIPSIS}) instead of three dots (...)`,
           severity: "warning",
           evidence: text.slice(m.start, m.end),
+          expected: ELLIPSIS,
         }),
       );
     });
   } else if (rules.ellipsis === "three-dots") {
-    findMatches(text, new RegExp(ELLIPSIS, "g")).forEach((m) => {
+    findMatches(text, new RegExp(`${ELLIPSIS}|\\. \\. \\.`, "g")).forEach((m) => {
       findings.push(
         makeFinding({
           category: "typography.ellipsis",
@@ -458,6 +524,7 @@ function checkEllipsis(text: string, rules: TypographyRules): Finding[] {
           message: `Use three dots (...) instead of ellipsis character (${ELLIPSIS})`,
           severity: "warning",
           evidence: text.slice(m.start, m.end),
+          expected: "...",
         }),
       );
     });
@@ -470,6 +537,7 @@ function checkEllipsis(text: string, rules: TypographyRules): Finding[] {
           message: `Use spaced dots (. . .) instead of ellipsis (${ELLIPSIS}) or three dots (...)`,
           severity: "warning",
           evidence: text.slice(m.start, m.end),
+          expected: ". . .",
         }),
       );
     });
@@ -502,6 +570,7 @@ function checkWhitespace(text: string, rules: TypographyRules): Finding[] {
           message: "Use a single space instead of multiple consecutive spaces",
           severity: "warning",
           evidence: text.slice(m.start, m.end),
+          expected: " ",
           profilePath: "typography.normaliseWhitespace",
         }),
       );
@@ -515,6 +584,7 @@ function checkWhitespace(text: string, rules: TypographyRules): Finding[] {
           message: "Remove trailing spaces",
           severity: "warning",
           evidence: text.slice(m.start, m.end),
+          expected: "",
           profilePath: "typography.normaliseWhitespace",
         }),
       );
@@ -530,6 +600,7 @@ function checkWhitespace(text: string, rules: TypographyRules): Finding[] {
           message: "Use spaces instead of tabs",
           severity: "warning",
           evidence: text.slice(m.start, m.end),
+          expected: " ",
           profilePath: "typography.flagTabs",
         }),
       );
@@ -548,6 +619,7 @@ function checkWhitespace(text: string, rules: TypographyRules): Finding[] {
           message: "Use a regular space instead of a non-breaking space",
           severity: "warning",
           evidence: text.slice(m.start, m.end),
+          expected: " ",
           profilePath: "typography.nonBreakingSpace",
         }),
       );

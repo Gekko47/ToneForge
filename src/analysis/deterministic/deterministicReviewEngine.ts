@@ -62,7 +62,13 @@ const GROUP_SCOPES: Readonly<Record<RuleGroup, readonly ScopeKind[]>> = {
  */
 function groupOf(finding: DeterministicFinding): "language" | "formatting" | "structure" {
   if (finding.kind === "formatting") {
-    return finding.category.startsWith("formatting.heading") ||
+    /*
+     * Heading hierarchy moved to the `structure.` namespace (E8). The empty- and
+     * unknown-style findings stay under `formatting.` but are still outline facts
+     * for the reader, so both families bucket as structure.
+     */
+    return finding.category.startsWith("structure.") ||
+      finding.category.startsWith("formatting.heading") ||
       finding.category.startsWith("formatting.empty") ||
       finding.category.startsWith("formatting.unknown")
       ? "structure"

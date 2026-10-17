@@ -2,6 +2,15 @@ import { describe, expect, it } from "vitest";
 import { TypographyRulesSchema } from "../../../src/core/domain/StyleProfile";
 import type { TypographyRules } from "../../../src/core/domain/StyleProfile";
 import { findTypographyIssues } from "../../../src/rules/typography";
+import {
+  ELLIPSIS,
+  EM_DASH,
+  EN_DASH,
+  LEFT_DOUBLE_QUOTE,
+  LEFT_SINGLE_QUOTE,
+  RIGHT_DOUBLE_QUOTE,
+  RIGHT_SINGLE_QUOTE,
+} from "../../../src/shared/utils/text";
 
 /**
  * Built through the schema, not written out field by field.
@@ -125,9 +134,11 @@ describe("findTypographyIssues", () => {
 
     expect(findings).toHaveLength(1);
     expect(findings[0]?.category).toBe("typography.enDashSpacing");
+    // The range spans the dash *and both spaces* (C2, GA-5), so replacing it with
+    // the bare dash actually removes them.
     expect(findings[0]?.range).toEqual({
-      start: 2,
-      end: 3,
+      start: 1,
+      end: 4,
       unit: "character",
     });
   });
@@ -283,6 +294,28 @@ describe("findTypographyIssues", () => {
 
     expect(findings).toHaveLength(2);
     expect(findings.map((f) => f.range.start)).toEqual([4, 10]);
+  });
+
+  it("flags spaced dots when ellipsis character is preferred", () => {
+    const findings = findTypographyIssues({
+      text: "wait. . .",
+      rules: defaultRules,
+    });
+
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.category).toBe("typography.ellipsis");
+    expect(findings[0]?.range).toEqual({ start: 4, end: 9, unit: "character" });
+  });
+
+  it("flags spaced dots when three dots are preferred", () => {
+    const findings = findTypographyIssues({
+      text: "wait. . .",
+      rules: { ...defaultRules, ellipsis: "three-dots" },
+    });
+
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.category).toBe("typography.ellipsis");
+    expect(findings[0]?.message).toContain("three dots");
   });
 
   it("flags decimal and thousands separators against the profile", () => {
@@ -469,5 +502,82 @@ describe("findTypographyIssues", () => {
         "typography.emDash",
       ]),
     );
+  });
+});
+
+describe("every typography finding carries the correction it wants (C1)", () => {
+  it("sets the em-dash replacement on both representations", () => {
+    const toEm = findTypographyIssues({ text: "a -- b", rules: defaultRules });
+    expect(toEm[0]?.expected).toBe(EM_DASH);
+
+    const toHyphen = findTypographyIssues({
+      text: "a — b",
+      rules: { ...defaultRules, emDash: "hyphen" },
+    });
+    expect(toHyphen[0]?.expected).toBe("--");
+  });
+
+  it("sets the en-dash correction, spanning the spaces a tight fix removes (C2)", () => {
+    const tight = findTypographyIssues({
+      text: "1 – 5",
+      rules: { ...defaultRules, enDashSpacing: "tight" },
+    });
+    expect(tight[0]?.expected).toBe(EN_DASH);
+
+    const spaced = findTypographyIssues({ text: "1–5", rules: defaultRules });
+    expect(spaced[0]?.expected).toBe(` ${EN_DASH} `);
+  });
+
+  it("chooses the opening and closing quote glyphs by parity (G3)", () => {
+    const double = findTypographyIssues({ text: 'He said "hello"', rules: defaultRules });
+    expect(double.map((finding) => finding.expected)).toEqual([
+      LEFT_DOUBLE_QUOTE,
+      RIGHT_DOUBLE_QUOTE,
+    ]);
+
+    const single = findTypographyIssues({ text: "She said 'hello'", rules: defaultRules });
+    expect(single.map((finding) => finding.expected)).toEqual([
+      LEFT_SINGLE_QUOTE,
+      RIGHT_SINGLE_QUOTE,
+    ]);
+  });
+
+  it("sets the straight glyph when straight quotes are preferred", () => {
+    const findings = findTypographyIssues({
+      text: "He said “hello”",
+      rules: { ...defaultRules, doubleQuotes: "straight" },
+    });
+
+    expect(findings).toHaveLength(2);
+    expect(findings.every((finding) => finding.expected === '"')).toBe(true);
+  });
+
+  it("sets the separator, ellipsis and whitespace corrections", () => {
+    const decimal = findTypographyIssues({
+      text: "Total 1234.56",
+      rules: { ...defaultRules, decimalSeparator: "comma", thousandsSeparator: "comma" },
+    });
+    expect(
+      decimal.find((finding) => finding.category === "typography.decimalSeparator")?.expected,
+    ).toBe(",");
+
+    const ellipsis = findTypographyIssues({ text: "wait...", rules: defaultRules });
+    expect(ellipsis[0]?.expected).toBe(ELLIPSIS);
+
+    const trailing = findTypographyIssues({ text: "hello \nworld", rules: defaultRules });
+    expect(trailing[0]?.expected).toBe("");
+  });
+});
+
+describe("a quote against a digit is a measurement, not a quote (GA-6)", () => {
+  it("does not flag the feet-and-inches marks in `5'9\"`", () => {
+    expect(findTypographyIssues({ text: "He is 5'9\" tall", rules: defaultRules })).toEqual([]);
+  });
+
+  it("still flags a quote that sits against letters rather than digits", () => {
+    const findings = findTypographyIssues({ text: 'He said "hello"', rules: defaultRules });
+
+    expect(findings).toHaveLength(2);
+    expect(findings.every((finding) => finding.category === "typography.doubleQuotes")).toBe(true);
   });
 });

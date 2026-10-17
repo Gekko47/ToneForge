@@ -77,6 +77,9 @@ const CATEGORY_DOMAINS: Record<string, string> = {
   typography: "Typography",
   language: "Language",
   formatting: "Document formatting",
+  // Heading hierarchy is a document-outline fact, reported under
+  // `structure.headingHierarchy` since E8; without this the row would read "Style".
+  structure: "Document structure",
   houseStyle: "House style",
 };
 
@@ -114,6 +117,8 @@ export function iconForCategory(category: string): ToneForgeIconName {
     case "language":
       return "deterministicReview";
     case "formatting":
+      return "styles";
+    case "structure":
       return "styles";
     case "houseStyle":
       return "governance";

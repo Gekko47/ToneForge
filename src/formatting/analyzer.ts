@@ -1272,7 +1272,7 @@ function checkHeadingHierarchy(
     if (structure.maxHeadingLevel !== undefined && level > structure.maxHeadingLevel) {
       findings.push(
         makeFinding({
-          category: "formatting.headingHierarchy",
+          category: "structure.headingHierarchy",
           range: paragraphRange(paragraph),
           message: `"${styleName}" is deeper than the profile's maximum heading level ${structure.maxHeadingLevel}`,
           severity: "warning",
@@ -1295,7 +1295,7 @@ function checkHeadingHierarchy(
     ) {
       findings.push(
         makeFinding({
-          category: "formatting.headingHierarchy",
+          category: "structure.headingHierarchy",
           range: paragraphRange(paragraph),
           message: `Heading level skipped: "${styleName}" follows "Heading ${previousLevel}" without an intermediate level`,
           severity: "warning",

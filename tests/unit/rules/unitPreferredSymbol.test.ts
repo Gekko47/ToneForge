@@ -135,6 +135,29 @@ describe("units.symbols is a preferred rendering map (D4)", () => {
     );
   });
 
+  it("reports a plural unit name, replacing the whole word with its symbol (E2)", () => {
+    // `5 kilograms` is the same measurement as `5 kilogram`, so the plural is
+    // English grammar the rule tolerates — and the whole word, plural included,
+    // is what the correction replaces with the declared symbol.
+    const kilograms = preferredSymbolFindings("The parcel weighed 5 kilograms today.", {
+      kilogram: "kg",
+    });
+    expect(kilograms).toHaveLength(1);
+    expect(kilograms[0]?.actual).toBe("kilograms");
+    expect(kilograms[0]?.expected).toBe("kg");
+
+    const metres = preferredSymbolFindings("It stretched 3 metres.", { metre: "m" });
+    expect(metres).toHaveLength(1);
+    expect(metres[0]?.actual).toBe("metres");
+    expect(metres[0]?.expected).toBe("m");
+  });
+
+  it("tolerates an `es` plural as well as a bare `s` (E2)", () => {
+    expect(preferredSymbolFindings("It stretched 3 inches.", { inch: "in" })[0]?.actual).toBe(
+      "inches",
+    );
+  });
+
   it("is case-insensitive about the name, so a capitalised occurrence is still reported", () => {
     const findings = preferredSymbolFindings("The Parcel weighed 5 Kilogram.", { kilogram: "kg" });
 

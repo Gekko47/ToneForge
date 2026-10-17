@@ -6404,3 +6404,71 @@ so it survives a repair that throws.
     `common` chunk from the initial load.
 - **Evidence**: [`webpack.prod.js`](../webpack.prod.js);
   [`scripts/check-build-artifacts.mjs`](../scripts/check-build-artifacts.mjs); ADR-0109.
+
+## ADR-0154 — Word-distinct deterministic language rules: what is de-scoped, what is removed, and what is added
+
+- **Status**: Accepted (2026-10-17)
+- **Context**: The deterministic language audit
+  ([`plans/deterministic-language-linguistic-audit.md`](../plans/deterministic-language-linguistic-audit.md))
+  asked one question of every language and mechanics rule: does it answer something Word
+  does _not_ already answer, and when it reports, does it offer a correction the author can
+  accept — or state, in the pane, a true reason it does not. Two defects were found across the
+  family. First, a set of rules duplicated Word's own proofing (sentence-initial
+  capitalisation, apostrophe usage, variant consistency, the serial comma, spelling) and a
+  house-style rule owned a category beside the capitalisation rule that also covered it.
+  Second, several correctable categories carried no usable correction: a spacing fix whose
+  range excluded the text it removed (the en dash), a quote correction that returned the
+  closing glyph for every quote, category-wide report-only where only one shape was genuinely
+  undecidable (dates), and a host-scoped fallback string that asserted a host limitation the
+  product did not have. This ADR records the removals and de-scopes so they are not re-added,
+  and the additions — the gaps Word cannot fill that the audit found worth closing.
+- **Decision**:
+  - **De-scoped, with rationale** — sentence-initial capitalisation (R1, Word's grammar rule,
+    and the copy false-positived on `e.g.`, `i.e.`, `Fig.` and initials); apostrophe usage
+    (R2), variant consistency (R3), the serial comma (R4) and spelling/typos (R5), all Word
+    proofing. The serial comma is the one the additions do _not_ reintroduce: wordiness and
+    redundancy are Microsoft _Editor_ refinements rather than baseline proofing, which is why
+    A1/A2 are in scope and R4 is not.
+  - **Removed** — `language.capitalisation.sentenceCase` (E9, R1): field, check, category,
+    registry path, planner case and UI toggle, with no state migration because a removed
+    profile key is stripped by `StyleProfileSchema` at load, not by a version bump.
+    `language/legacyTitleCase` was already folded into `properNouns` with `houseStyle.ts`
+    deleted (E7); `spellingVariant` survives as excused metadata.
+  - **Corrections closed (C1–C7)** — every typography site sets `expected`, and the planner
+    prefers it; the en-dash spacing range spans the dash and its spaces in both directions; the
+    quote glyph is chosen by parity, and a digit-adjacent quote is not treated as a quotation
+    mark; `makeFinding` takes a `correctionReason` and all report-only language categories
+    carry a non-host-scoped one; currency-code spacing is checked; `language.date.format` is
+    conditionally correctable through a shape formatter while `language.date.ambiguous` stays
+    report-only; the `unapprovableReason` fallbacks are neutral.
+  - **Added, wired end to end (A1–A4, A8, A10)** — `language.abbreviation.punctuation`
+    (`dotted`/`undotted` for `e.g.`/`eg`, `i.e.`/`ie`, `etc.`/`etc`); `language.time`
+    (spacing and am/pm case correctable, the clock convention report-only);
+    `language/delimiterPairing` (unclosed quotes and brackets, report-only, always on);
+    `language/listPunctuation` (majority-consistency vote across list items, behind a
+    `language.lists` toggle, report-only). Wordiness and redundancy ship as `TERMINOLOGY_SEED`,
+    a house-editable list the editor offers on request, **not** a schema default: a default is
+    written into every retained revision snapshot and pushed the persisted-state budget past
+    its bound, and the answer to a growing snapshot is to stop storing whole snapshots, not to
+    widen the number.
+- **Consequences**:
+  - Positive: every surfaced finding now either carries a usable correction or states a true
+    reason it does not, so a disabled Approve always has an answer beside it.
+  - Positive: the rule set shrinks where Word already answers the question and grows only where
+    it cannot — the coverage matrix in §6.1 shows the `sentenceCase` row struck.
+  - Cost: A8 declares `typography.doubleQuotes` as its one profile path even for a parenthesis
+    finding, because the rule must declare at least one field it reads and a bracket has no
+    setting of its own. This is a named approximation, not a hidden one.
+  - Cost: A1/A2 are seed data the house must add in the editor; they do not apply to a profile
+    the house has not opted into.
+  - **Not claimed**: that the Word-host gate is closed. A green automated verification graph is
+    not a release (ADR-0051); `word-host-evidence` remains a human step recorded in
+    [`docs/manual-verification.md`](manual-verification.md).
+- **Evidence**: [`src/rules/language.ts`](../src/rules/language.ts);
+  [`src/rules/typography.ts`](../src/rules/typography.ts);
+  [`src/core/domain/StyleProfile.ts`](../src/core/domain/StyleProfile.ts);
+  [`src/analysis/deterministic/ruleRegistry.ts`](../src/analysis/deterministic/ruleRegistry.ts);
+  [`src/changes/deterministicChanges.ts`](../src/changes/deterministicChanges.ts);
+  [`src/taskpane/approvalControls.ts`](../src/taskpane/approvalControls.ts);
+  [`tests/unit/rules/correctionCoverage.test.ts`](../tests/unit/rules/correctionCoverage.test.ts);
+  ADR-0051, ADR-0052.

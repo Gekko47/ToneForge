@@ -25,14 +25,16 @@ import type { DeterministicFinding } from "./contracts";
 import type { Change } from "../../core/domain/Change";
 import { deterministicProfileOf } from "../../core/domain/StyleProfile";
 import { findTypographyIssues } from "../../rules/typography";
-import { findHouseStyleIssues } from "../../rules/houseStyle";
 import {
   findAbbreviationIssues,
   findCapitalisationIssues,
   findCurrencyIssues,
   findDateIssues,
+  findDelimiterPairingIssues,
+  findListPunctuationIssues,
   findNumberIssues,
   findTerminologyIssues,
+  findTimeIssues,
   findUnitIssues,
   type LanguageCheckOptions,
 } from "../../rules/language";
@@ -56,10 +58,10 @@ const QUOTE_CATEGORIES = [
   "typography.apostrophes",
 ] as const;
 
-/** The categories `typography/numbers` is responsible for. */
+/** The categories `typography/numbers` is responsible for — the two separators. */
 const NUMBER_CATEGORIES = ["typography.decimalSeparator", "typography.thousandsSeparator"] as const;
 
-/** The number-convention categories `typography/numbers` selects from `findNumberIssues`. */
+/** The number-convention categories `language/numbers` selects from `findNumberIssues`. */
 const NUMBER_LANGUAGE_CATEGORIES = [
   "language.number.percentageSpacing",
   "language.number.spelling",
@@ -73,9 +75,15 @@ const TERMINOLOGY_CATEGORIES = [
   "language.terminology.missing",
 ] as const;
 
-/** The categories `language/capitalisation` is responsible for. */
+/**
+ * The categories `language/capitalisation` is responsible for.
+ *
+ * `language.capitalisation.sentenceCase` was removed under R1/E9: sentence-initial
+ * capitalisation is a core Word grammar rule applied everywhere, and the ToneForge
+ * copy false-positived on `e.g.`, `i.e.`, `Fig.` and initials. `headingCase`
+ * survives because heading case is a house convention Word does not enforce.
+ */
 const CAPITALISATION_CATEGORIES = [
-  "language.capitalisation.sentenceCase",
   "language.capitalisation.properNoun",
   "language.capitalisation.prohibited",
   "language.capitalisation.headingCase",
@@ -86,10 +94,14 @@ const ABBREVIATION_CATEGORIES = [
   "language.abbreviation.prohibited",
   "language.abbreviation.firstUse",
   "language.abbreviation.preferredExpanded",
+  "language.abbreviation.punctuation",
 ] as const;
 
-/** The categories `language/dates` is responsible for. */
-const DATE_CATEGORIES = ["language.date.ambiguous", "language.date.format"] as const;
+/** The one category `language/dates` owns — a field-ordered date (C6). */
+const DATE_FORMAT_CATEGORIES = ["language.date.format"] as const;
+
+/** The one category `language/dateAmbiguous` owns — a numeric, undecidable date (C6). */
+const DATE_AMBIGUOUS_CATEGORIES = ["language.date.ambiguous"] as const;
 
 /** The categories `language/currency` is responsible for. */
 const CURRENCY_CATEGORIES = [
@@ -104,6 +116,25 @@ const UNIT_CATEGORIES = [
   "language.unit.capitalisation",
   "language.unit.preferredSymbol",
 ] as const;
+
+/**
+ * The categories `language/time` is responsible for.
+ *
+ * Spacing and marker case are correctable renderings; the clock-convention
+ * category (A4) is report-only and sits here beside them because one rule reads
+ * one `language.time` section.
+ */
+const TIME_CATEGORIES = [
+  "language.time.spacing",
+  "language.time.meridiemCase",
+  "language.time.format",
+] as const;
+
+/** The one report-only category `language/delimiterPairing` owns (A8). */
+const DELIMITER_CATEGORIES = ["language.delimiterPairing"] as const;
+
+/** The one report-only category `language/listPunctuation` owns (A10). */
+const LIST_PUNCTUATION_CATEGORIES = ["language.listPunctuation"] as const;
 
 /** The categories `formatting/body` is responsible for. */
 const BODY_CATEGORIES = [
@@ -147,9 +178,9 @@ function typography(
  *
  * The filter is not optional bookkeeping. Each scanner in `src/rules/language.ts`
  * is a complete check of its own subsection — `findCapitalisationIssues` reports
- * proper nouns, prohibited capitals and sentence case — so without selecting,
- * three registry rules would each report all three categories and the report
- * would carry every capitalisation finding three times.
+ * heading case, proper nouns and prohibited capitals — so without selecting,
+ * the legacy title-case rule and the expanded capitalisation rule would each
+ * report the other's categories and the report would carry a finding twice.
  */
 function language(
   ruleContext: DeterministicRuleContext,
@@ -182,6 +213,50 @@ function formatting(
       profile: ruleContext.policy.formatting,
       structure: ruleContext.policy.structure,
       capabilities: ruleContext.context.capabilities,
+    }),
+    categories,
+  ) as DeterministicFinding[];
+}
+
+/**
+ * Run the A8 delimiter-pairing check (A8).
+ *
+ * Separate from `language()` because it reads one *typography* setting — the
+ * quote glyph the house writes — rather than anything on the language section,
+ * and the generic helper passes no typography through.
+ */
+function delimiters(
+  ruleContext: DeterministicRuleContext,
+  categories: readonly string[],
+): DeterministicFinding[] {
+  return selectCategories(
+    findDelimiterPairingIssues({
+      text: ruleContext.context.text,
+      rules: ruleContext.policy.language,
+      doubleQuoteStyle: ruleContext.policy.typography.doubleQuotes,
+    }),
+    categories,
+  ) as DeterministicFinding[];
+}
+
+/**
+ * Run the A10 list-consistency check.
+ *
+ * The list items come from the acquired node graph — the only place a
+ * text-only scanner can learn which paragraphs are list items.
+ */
+function lists(
+  ruleContext: DeterministicRuleContext,
+  categories: readonly string[],
+): DeterministicFinding[] {
+  const listItems = ruleContext.context.nodes
+    .filter((node) => node.type === "listItem" && typeof node.text === "string")
+    .map((node) => node.text ?? "");
+  return selectCategories(
+    findListPunctuationIssues({
+      text: ruleContext.context.text,
+      rules: ruleContext.policy.language,
+      listItems,
     }),
     categories,
   ) as DeterministicFinding[];
@@ -295,8 +370,19 @@ export interface DeterministicRule {
  * nowhere else. It is listed in both places now, and
  * `tests/unit/analysis/deterministic/profileBehaviour.test.ts` walks the schemas
  * so the next such field fails rather than passing unnoticed.
+ *
+ * `houseStyle.capitalization.titleCaseWords` joins it under E7 (ADR-0129). The
+ * legacy title-case rule is deleted and `language.capitalisation.properNouns` —
+ * which performs the same operation — is its owner. The field stays readable so a
+ * stored list is not silently lost, and `resolveResolvedPolicy` folds it into
+ * `properNouns`, so a profile authored under the old editor keeps producing the
+ * findings it always did. No rule reads the field directly, which is exactly why
+ * it is listed here.
  */
-export const METADATA_ONLY_PROFILE_PATHS: readonly string[] = ["houseStyle.spellingVariant"];
+export const METADATA_ONLY_PROFILE_PATHS: readonly string[] = [
+  "houseStyle.capitalization.titleCaseWords",
+  "houseStyle.spellingVariant",
+];
 
 /**
  * Every field a deterministic profile exposes, as dotted paths.
@@ -312,7 +398,6 @@ export const PROFILE_FIELD_PATHS: readonly string[] = [
   "language.legacyPreferredTerminology",
   "language.bannedTerms",
   "language.requiredTerms",
-  "language.capitalisation.sentenceCase",
   "language.capitalisation.properNouns",
   "language.capitalisation.prohibitedCapitalised",
   "language.capitalisation.headingCase",
@@ -320,6 +405,7 @@ export const PROFILE_FIELD_PATHS: readonly string[] = [
   "language.abbreviations.preferredExpanded",
   "language.abbreviations.requireFirstUseExpansion",
   "language.abbreviations.prohibitedVariants",
+  "language.abbreviations.punctuation",
   // No `decimalSeparator` / `thousandsSeparator`: those were declared here as well
   // as in `typography` (owner decision D2), and two owners for one behaviour meant
   // two rules reporting the same character. `typography` owns both separators and
@@ -336,6 +422,10 @@ export const PROFILE_FIELD_PATHS: readonly string[] = [
   "language.units.valueSpacing",
   "language.units.capitalisation",
   "language.units.symbols",
+  "language.time.spacing",
+  "language.time.meridiemCase",
+  "language.time.format",
+  "language.lists",
   "language.locale",
 
   /*
@@ -347,17 +437,25 @@ export const PROFILE_FIELD_PATHS: readonly string[] = [
    * that no rule reached, and the one mechanism designed to catch an unreachable
    * field was not looking at this section.
    *
-   * `capitalization.sentenceCase` was deleted with its rule and its toggle
-   * (ADR-0125). It is listed nowhere now, deliberately: it was a field the §11
-   * audit could not see, a toggle that produced nothing, and a second
-   * `sentenceCase` beside the normative one. `language.capitalisation.headingCase`
-   * governs headings and `language.capitalisation.sentenceCase` governs body prose.
+   * `houseStyle.capitalization.sentenceCase` was deleted with its rule and its
+   * toggle (ADR-0125). `language.capitalisation.sentenceCase` was deleted under
+   * R1/E9. Neither is listed now, deliberately: sentence-initial capitalisation is
+   * Word's grammar rule, and `language.capitalisation.headingCase` governs the
+   * house convention for headings.
    *
-   * `spellingVariant` IS listed here, and excused in `METADATA_ONLY_PROFILE_PATHS`.
-   * It is carried in a persisted profile and round-trips through the editor, but
-   * no rule reads it — spec §4.3 removed the US/UK variant table that would have.
-   * Being listed and excused is the honest statement; being absent from both
-   * lists, which is what it was, is a silence.
+   * Both fields that remain here are listed in `PROFILE_FIELD_PATHS` *and*
+   * excused in `METADATA_ONLY_PROFILE_PATHS`. Being listed and excused is the
+   * honest statement; being absent from both lists, which is what `spellingVariant`
+   * once was, is a silence.
+   *
+   * `spellingVariant` is carried in a persisted profile and round-trips through
+   * the editor, but no rule reads it — spec §4.3 removed the US/UK variant table
+   * that would have.
+   *
+   * `titleCaseWords` is the legacy list E7 (ADR-0129) folded into
+   * `language.capitalisation.properNouns`. No rule reads it; the resolver folds it
+   * so a stored list keeps producing findings. The field stays readable so nothing
+   * a house authored is silently discarded.
    */
   "houseStyle.capitalization.titleCaseWords",
   "houseStyle.spellingVariant",
@@ -446,7 +544,7 @@ export const DETERMINISTIC_RULES: readonly DeterministicRule[] = [
   },
   {
     /*
-     * The number rules, and the home of the two separators.
+     * The two separators, and only the two separators (E6).
      *
      * **ND-2, resolved.** This rule previously ran the typography scanner *and*
      * `findNumberIssues`, and both reported the same separator at the same
@@ -457,48 +555,55 @@ export const DETERMINISTIC_RULES: readonly DeterministicRule[] = [
      * Owner decision D2 settles the ownership question: `typography.decimalSeparator`
      * owns the decimal separator and `typography.thousandsSeparator` owns the
      * group separator. They are distinct behaviours, not duplicates — `1.00` is a
-     * decimal, `1,000` is a group — but only one rule may report either. So the
-     * language scanner's separator emission is dropped here and its categories are
-     * no longer claimed, which is what leaves `language.numbers` owning the things
-     * only it can express: percentage spacing, ranges, the number-word threshold
-     * and the negative-number convention.
+     * decimal, `1,000` is a group — and both stay here, where the structural
+     * group-mark guard that tells them apart already lives.
      *
-     * `language.numbers.decimalSeparator` therefore ceases to be a profile path
-     * this rule reads. It stays in the schema and in `PROFILE_FIELD_PATHS` because
-     * a persisted profile carries it, but it is now read by the typography rule's
-     * `typography.decimalSeparator`, which is the normative one. Retiring the
-     * duplicate field is Phase 3 work and must not silently leave it unwired.
+     * **E6 takes the number *conventions* off this rule** and gives them to
+     * `language/numbers`. Four of the six categories this rule used to emit were
+     * `language.number.*`, driven by `language.numbers.*`: a `language.number.range`
+     * finding reported `ruleId: "typography/numbers"` while its category and its
+     * profile path both said `language`. The split makes the rule id, the category
+     * and the profile path agree, which is what the registry audit asserts.
      */
     id: "typography/numbers",
     group: "typography",
     scope: "text",
     category: "typography.decimalSeparator",
-    emits: [
-      "typography.decimalSeparator",
-      "typography.thousandsSeparator",
-      "language.number.percentageSpacing",
-      "language.number.range",
-      "language.number.spelling",
-      "language.number.negative",
-    ],
-    filterCategories: [...NUMBER_CATEGORIES, ...NUMBER_LANGUAGE_CATEGORIES],
+    emits: [...NUMBER_CATEGORIES],
+    filterCategories: [...NUMBER_CATEGORIES],
+    profilePaths: ["typography.decimalSeparator", "typography.thousandsSeparator"],
+    correctable: true,
+    analyze: (ruleContext) => typography(ruleContext, NUMBER_CATEGORIES),
+  },
+  {
+    /*
+     * The number conventions (E6).
+     *
+     * `language.numbers.*` governs how a number is *written* — the percentage gap,
+     * the threshold below which it is spelled out, the range style and the
+     * negative-number form — as opposed to the two separators `typography/numbers`
+     * owns. The category namespace, the rule id and the profile path are all
+     * `language`, so a finding's identity no longer straddles two families.
+     *
+     * Mixed, deliberately: the percentage spacing and the negative-number form are
+     * correctable, while spelling a numeral out and rewriting a range as words are
+     * reported without a correction — the per-finding `correctionAvailable` is what
+     * the review reads.
+     */
+    id: "language/numbers",
+    group: "language",
+    scope: "text",
+    category: "language.number.percentageSpacing",
+    emits: [...NUMBER_LANGUAGE_CATEGORIES],
+    filterCategories: [...NUMBER_LANGUAGE_CATEGORIES],
     profilePaths: [
-      "typography.decimalSeparator",
-      "typography.thousandsSeparator",
       "language.numbers.percentageSpacing",
       "language.numbers.numberWordThreshold",
       "language.numbers.negativeNumber",
       "language.numbers.rangeStyle",
     ],
-    // The decimal separator is a safe substitution; spelling a numeral out
-    // changes the author's prose and a range written "to" changes the register.
-    // Both are reported without a correction, so this rule is mixed and the
-    // per-finding `correctionAvailable` is what the review reads.
     correctable: true,
-    analyze: (ruleContext) => [
-      ...typography(ruleContext, NUMBER_CATEGORIES),
-      ...language(ruleContext, findNumberIssues, NUMBER_LANGUAGE_CATEGORIES),
-    ],
+    analyze: (ruleContext) => language(ruleContext, findNumberIssues, NUMBER_LANGUAGE_CATEGORIES),
   },
   {
     id: "typography/whitespace",
@@ -560,64 +665,28 @@ export const DETERMINISTIC_RULES: readonly DeterministicRule[] = [
     id: "language/banned",
     group: "language",
     scope: "text",
-    category: "language.bannedTerm",
-    emits: ["language.bannedTerm"],
-    filterCategories: ["language.bannedTerm"],
+    /*
+     * The category is `language.terminology.banned`, beside its two siblings
+     * `language.terminology.preferred` and `language.terminology.missing` (E4).
+     * The rule id stays `language/banned` — it is the stable identity the pane
+     * groups on, and the audit asked for the namespace, not the id, to move.
+     */
+    category: "language.terminology.banned",
+    emits: ["language.terminology.banned"],
+    filterCategories: ["language.terminology.banned"],
     profilePaths: ["language.bannedTerms"],
     correctable: true,
-    analyze: (ruleContext) => language(ruleContext, findTerminologyIssues, ["language.bannedTerm"]),
-  },
-  {
-    /*
-     * The legacy title-case word list, and only that.
-     *
-     * `findHouseStyleIssues` also reported sentence case, and that check was left
-     * unemitted on purpose: `language/capitalisation` below already reports the
-     * same thing from the normative section, so running both put two findings on
-     * the same character and the planner then built two overlapping changes and
-     * refused the plan as conflicting. Its terminology checks are now **deleted**
-     * outright (ND-13): they were also filtered out here, which meant the
-     * `houseStyle.preferredTerminology` / `houseStyle.bannedTerms` fields a user
-     * edited produced nothing at all. The title-case word list has no equivalent
-     * in the expanded section, so it keeps its own owner.
-     *
-     * `profilePaths` names what this rule actually reads. It previously claimed
-     * `language.capitalisation.headingCase`, which this rule never touches —
-     * `language/capitalisation` below owns it. A rule claiming a field it does
-     * not read is the registry audit's blind spot: it makes the field look wired
-     * to a reader that would never fire.
-     */
-    id: "language/legacyTitleCase",
-    group: "language",
-    scope: "text",
-    category: "houseStyle.capitalization.titleCase",
-    emits: ["houseStyle.capitalization.titleCase"],
-    filterCategories: ["houseStyle.capitalization.titleCase"],
-    profilePaths: ["houseStyle.capitalization.titleCaseWords"],
-    correctable: true,
     analyze: (ruleContext) =>
-      selectCategories(
-        findHouseStyleIssues({
-          text: ruleContext.context.text,
-          rules: ruleContext.policy.houseStyle,
-        }),
-        ["houseStyle.capitalization.titleCase"],
-      ) as DeterministicFinding[],
+      language(ruleContext, findTerminologyIssues, ["language.terminology.banned"]),
   },
   {
     id: "language/capitalisation",
     group: "language",
     scope: "text",
-    category: "language.capitalisation.sentenceCase",
-    emits: [
-      "language.capitalisation.sentenceCase",
-      "language.capitalisation.properNoun",
-      "language.capitalisation.prohibited",
-      "language.capitalisation.headingCase",
-    ],
+    category: "language.capitalisation.properNoun",
+    emits: [...CAPITALISATION_CATEGORIES],
     filterCategories: [...CAPITALISATION_CATEGORIES],
     profilePaths: [
-      "language.capitalisation.sentenceCase",
       "language.capitalisation.properNouns",
       "language.capitalisation.prohibitedCapitalised",
       /*
@@ -637,12 +706,12 @@ export const DETERMINISTIC_RULES: readonly DeterministicRule[] = [
     id: "language/abbreviations",
     group: "language",
     scope: "text",
-    category: "language.abbreviation",
+    category: "language.abbreviation.prohibited",
     emits: [
-      "language.abbreviation",
       "language.abbreviation.prohibited",
       "language.abbreviation.firstUse",
       "language.abbreviation.preferredExpanded",
+      "language.abbreviation.punctuation",
     ],
     filterCategories: [...ABBREVIATION_CATEGORIES],
     profilePaths: [
@@ -650,47 +719,67 @@ export const DETERMINISTIC_RULES: readonly DeterministicRule[] = [
       "language.abbreviations.preferredExpanded",
       "language.abbreviations.requireFirstUseExpansion",
       "language.abbreviations.prohibitedVariants",
+      "language.abbreviations.punctuation",
     ],
     correctable: true,
     analyze: (ruleContext) =>
       language(ruleContext, findAbbreviationIssues, ABBREVIATION_CATEGORIES),
   },
+  /*
+   * The date rule is split in two (C6, G6), because the two categories it used
+   * to share carry opposite answers. `language/dateAmbiguous` is report-only: a
+   * `numeric` date is the same string whether it names 5 March or 5 May, so no
+   * rewrite can be proven to preserve the day. `language/dates` is correctable:
+   * a field-ordered date (`dmy`, `mdy`, `year-first`, `day-month-year`) fixes
+   * which field is the day, so it can be restated in the house's shape. The
+   * registry's `correctable` flag is per-rule, so the honest declaration is one
+   * rule each rather than one rule that could never be both.
+   *
+   * `language.locale` is declared on the format rule (D5), and the declaration
+   * was not optional bookkeeping — `unwiredProfilePaths()` failed until it was
+   * claimed. `findDateIssues` already consulted the locale, but the registry
+   * counts a field as wired only when a rule with a body claims it in
+   * `profilePaths`. Leaving it off would have re-established exactly the
+   * "reviewed exception" that D5 exists to end.
+   */
+  {
+    id: "language/dateAmbiguous",
+    group: "language",
+    scope: "text",
+    category: "language.date.ambiguous",
+    emits: [...DATE_AMBIGUOUS_CATEGORIES],
+    filterCategories: [...DATE_AMBIGUOUS_CATEGORIES],
+    profilePaths: [
+      "language.dates.requireUnambiguous",
+      "language.dates.formats",
+      "language.locale",
+    ],
+    // Reported, never corrected: `05/03/2026` is the same string whether it names
+    // 5 March or 5 May, so guessing the order would change which day it names.
+    correctable: false,
+    analyze: (ruleContext) => language(ruleContext, findDateIssues, DATE_AMBIGUOUS_CATEGORIES),
+  },
   {
     id: "language/dates",
     group: "language",
     scope: "text",
-    category: "language.date",
-    emits: ["language.date", "language.date.ambiguous", "language.date.format"],
-    filterCategories: [...DATE_CATEGORIES],
-    /*
-     * `language.locale` is declared here (D5), and the declaration was not
-     * optional bookkeeping — `unwiredProfilePaths()` failed until it was added.
-     *
-     * That failure is the guard working. `findDateIssues` already consulted the
-     * locale, so the field was *read*; but the registry counts a field as wired
-     * only when a rule with a body claims it in `profilePaths`. Leaving the
-     * declaration off would have meant the audit reported the locale as unwired
-     * and the list above would have had to re-excuse it — re-establishing exactly
-     * the "reviewed exception" that D5 exists to end.
-     */
-    profilePaths: [
-      "language.dates.formats",
-      "language.dates.requireUnambiguous",
-      "language.locale",
-    ],
-    // Reported, never corrected: converting between date shapes means deciding
-    // which field is the day, and `05/03/2026` is exactly the case where
-    // guessing is worst. The rule points at it; the user resolves it.
-    correctable: false,
-    analyze: (ruleContext) => language(ruleContext, findDateIssues, DATE_CATEGORIES),
+    category: "language.date.format",
+    emits: [...DATE_FORMAT_CATEGORIES],
+    filterCategories: [...DATE_FORMAT_CATEGORIES],
+    profilePaths: ["language.dates.formats", "language.locale"],
+    // Correctable when the found date's field order is known: the rule writes the
+    // reformatted date into `expected`. A `numeric` source carries
+    // `correctionAvailable: false` and a reason, so the per-finding flag, not
+    // this declaration, is what the planner obeys.
+    correctable: true,
+    analyze: (ruleContext) => language(ruleContext, findDateIssues, DATE_FORMAT_CATEGORIES),
   },
   {
     id: "language/currency",
     group: "language",
     scope: "text",
-    category: "language.currency",
+    category: "language.currency.representation",
     emits: [
-      "language.currency",
       "language.currency.representation",
       "language.currency.spacing",
       "language.currency.magnitude",
@@ -708,9 +797,8 @@ export const DETERMINISTIC_RULES: readonly DeterministicRule[] = [
     id: "language/units",
     group: "language",
     scope: "text",
-    category: "language.unit",
+    category: "language.unit.spacing",
     emits: [
-      "language.unit",
       "language.unit.spacing",
       "language.unit.capitalisation",
       // D4: the preferred-rendering half of the symbol map. Before this, the
@@ -727,6 +815,42 @@ export const DETERMINISTIC_RULES: readonly DeterministicRule[] = [
     ],
     correctable: true,
     analyze: (ruleContext) => language(ruleContext, findUnitIssues, UNIT_CATEGORIES),
+  },
+  {
+    id: "language/time",
+    group: "language",
+    scope: "text",
+    category: "language.time.spacing",
+    emits: ["language.time.spacing", "language.time.meridiemCase", "language.time.format"],
+    filterCategories: [...TIME_CATEGORIES],
+    profilePaths: ["language.time.spacing", "language.time.meridiemCase", "language.time.format"],
+    // Correctable for spacing and marker case; the format category carries
+    // `correctionAvailable: false` and a stated reason.
+    correctable: true,
+    analyze: (ruleContext) => language(ruleContext, findTimeIssues, TIME_CATEGORIES),
+  },
+  {
+    id: "language/delimiterPairing",
+    group: "language",
+    scope: "text",
+    category: "language.delimiterPairing",
+    emits: [...DELIMITER_CATEGORIES],
+    filterCategories: [...DELIMITER_CATEGORIES],
+    // The one profile setting the rule reads: the quote glyph it pairs.
+    profilePaths: ["typography.doubleQuotes"],
+    correctable: false,
+    analyze: (ruleContext) => delimiters(ruleContext, DELIMITER_CATEGORIES),
+  },
+  {
+    id: "language/listPunctuation",
+    group: "language",
+    scope: "list",
+    category: "language.listPunctuation",
+    emits: [...LIST_PUNCTUATION_CATEGORIES],
+    filterCategories: [...LIST_PUNCTUATION_CATEGORIES],
+    profilePaths: ["language.lists"],
+    correctable: false,
+    analyze: (ruleContext) => lists(ruleContext, LIST_PUNCTUATION_CATEGORIES),
   },
   {
     id: "formatting/body",
@@ -814,8 +938,14 @@ export const DETERMINISTIC_RULES: readonly DeterministicRule[] = [
     id: "structure/headingHierarchy",
     group: "structure",
     scope: "paragraph",
-    category: "formatting.headingHierarchy",
-    filterCategories: ["formatting.headingHierarchy"],
+    /*
+     * The category is `structure.headingHierarchy` (E8). The rule was always
+     * `structure/headingHierarchy` in its group, but its category said
+     * `formatting.` — a namespace the finding does not belong to: it reports a
+     * document-outline fact, not a paragraph style.
+     */
+    category: "structure.headingHierarchy",
+    filterCategories: ["structure.headingHierarchy"],
     profilePaths: ["structure.allowSkippedHeadingLevels", "structure.maxHeadingLevel"],
     /*
      * Not correctable (ADR-0116). Renumbering a heading rewrites the document
@@ -825,7 +955,7 @@ export const DETERMINISTIC_RULES: readonly DeterministicRule[] = [
      * registry audit looks to confirm the planner agrees.
      */
     correctable: false,
-    analyze: (ruleContext) => formatting(ruleContext, ["formatting.headingHierarchy"]),
+    analyze: (ruleContext) => formatting(ruleContext, ["structure.headingHierarchy"]),
   },
   {
     id: "integrity/emptyHeading",

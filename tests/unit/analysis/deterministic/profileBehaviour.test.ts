@@ -136,21 +136,28 @@ describe("the profile field list is complete", () => {
 });
 
 describe("the metadata-only list says what it claims to", () => {
-  it("is empty only because every field is read", () => {
+  it("lists exactly the fields no rule reads", () => {
     /*
      * The list's own doc comment claims it is "where a field with no rule says
-     * so". That claim is only meaningful if a field with no rule lands in it —
-     * and `houseStyle.spellingVariant` is exactly that field, sitting in neither
-     * list, with the decision recorded only as prose beside the list it should
-     * have been in.
+     * so". That claim is only meaningful if the fields with no rule land in it.
+     *
+     * `houseStyle.spellingVariant` was the first: it sat in neither list, with the
+     * decision recorded only as prose. `houseStyle.capitalization.titleCaseWords`
+     * joins it under E7 (ADR-0129), where its rule was deleted and
+     * `language.capitalisation.properNouns` became the owner.
      */
-    expect(METADATA_ONLY_PROFILE_PATHS).toEqual(["houseStyle.spellingVariant"]);
+    expect(METADATA_ONLY_PROFILE_PATHS).toEqual([
+      "houseStyle.capitalization.titleCaseWords",
+      "houseStyle.spellingVariant",
+    ]);
   });
 
-  it("declares as metadata only a field no rule reads", () => {
+  it("declares as metadata only fields no rule reads", () => {
     // The reciprocal of the list's purpose: an excuse for a live field would
     // silence the audit for a setting that genuinely does something.
-    expect(readPaths()).not.toContain("houseStyle.spellingVariant");
+    METADATA_ONLY_PROFILE_PATHS.forEach((path) => {
+      expect(readPaths()).not.toContain(path);
+    });
   });
 
   it("keeps every excuse inside the profile list, so an excuse is never a hiding place", () => {
@@ -160,30 +167,27 @@ describe("the metadata-only list says what it claims to", () => {
   });
 });
 
-describe("sentence case has one owner, not two (ADR-0125)", () => {
+describe("body-prose sentence case has left the profile (R1/E9)", () => {
   /*
-   * `houseStyle.capitalization.sentenceCase` and
-   * `language.capitalisation.sentenceCase` shared a name and a spelling, and the
-   * house-style one is gone. It flagged a sentence not opening with a capital —
-   * the same judgement — while walking every sentence in the document, and the
-   * registry filtered its category out, so the toggle in the editor produced
-   * nothing a user could observe.
+   * Two fields named `sentenceCase` existed. The house-style one was deleted with
+   * its rule and its toggle (ADR-0125); it walked every sentence in the document
+   * and the registry filtered its category out, so the toggle produced nothing a
+   * user could observe. The last one, `language.capitalisation.sentenceCase`, is
+   * deleted under R1/E9: sentence-initial capitalisation is a core Word grammar
+   * rule applied everywhere, and the ToneForge copy false-positived on `e.g.`.
    *
-   * Sentence case is now owned twice, and by different things:
-   * `headingCase` for headings, `capitalisation.sentenceCase` for body prose.
+   * Neither field is in the schema or either list now, so `leafPaths` derives
+   * neither. The capitalisation convention this product still enforces is
+   * `headingCase`, because heading case is a house convention Word does not know.
    */
-  it("leaves the house-style field in neither the schema nor either list", () => {
+  it("leaves neither sentence-case field in the schema or either list", () => {
     expect(PROFILE_FIELD_PATHS).not.toContain("houseStyle.capitalization.sentenceCase");
-    expect(METADATA_ONLY_PROFILE_PATHS).not.toContain("houseStyle.capitalization.sentenceCase");
-    expect(readPaths()).not.toContain("houseStyle.capitalization.sentenceCase");
+    expect(PROFILE_FIELD_PATHS).not.toContain("language.capitalisation.sentenceCase");
+    expect(METADATA_ONLY_PROFILE_PATHS).not.toContain("language.capitalisation.sentenceCase");
+    expect(readPaths()).not.toContain("language.capitalisation.sentenceCase");
   });
 
-  it("still reads body-prose sentence case, under the language section", () => {
-    expect(readPaths()).toContain("language.capitalisation.sentenceCase");
-    expect(PROFILE_FIELD_PATHS).toContain("language.capitalisation.sentenceCase");
-  });
-
-  it("still reads heading case, which is what governs headings now", () => {
+  it("still reads heading case, the capitalisation convention that survives", () => {
     expect(readPaths()).toContain("language.capitalisation.headingCase");
     expect(PROFILE_FIELD_PATHS).toContain("language.capitalisation.headingCase");
   });

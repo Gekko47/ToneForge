@@ -190,65 +190,35 @@ describe("planChanges", () => {
 
   it("maps capitalization findings to the cased character", () => {
     /*
-     * The sentence-case rule is the expanded `language.capitalisation` one, and
-     * it writes the cased character into `expected` rather than leaving the
-     * planner to derive it from an excerpt. The legacy `houseStyle` sentence-case
-     * check has no owner on purpose: running both put two findings on the same
-     * character and the two resulting changes conflicted.
+     * A `language.capitalisation` finding writes the cased character into
+     * `expected` rather than leaving the planner to derive it from an excerpt.
+     *
+     * `language.capitalisation.sentenceCase` used to be asserted here and was
+     * deleted under R1/E9: sentence-initial capitalisation is Word's grammar
+     * rule, and the copy false-positived on abbreviations. A proper-noun finding
+     * exercises the same planner case and survives.
      */
-    const sentenceCase = planFor([
+    const properNoun = planFor([
       finding({
-        category: "language.capitalisation.sentenceCase",
-        start: 0,
-        end: 1,
-        message: "Start the sentence with uppercase “c”",
-        evidence: "c",
-        expected: "C",
+        category: "language.capitalisation.properNoun",
+        start: 4,
+        end: 5,
+        message: "“Parliament” is a proper noun and takes a capital letter",
+        evidence: "p",
+        expected: "P",
         deterministic: {
-          profilePath: "language.capitalisation.sentenceCase",
+          profilePath: "language.capitalisation.properNouns",
           correctionAvailable: true,
         },
       }),
     ]);
-    const titleCase = planFor([
-      finding({
-        category: "houseStyle.capitalization.titleCase",
-        start: 8,
-        end: 9,
-        message: "Capitalize title-case word “introduction”",
-        evidence: "i",
-      }),
-    ]);
-
-    expect(soleChange(sentenceCase).payload).toEqual({ text: "C" });
-    expect(soleChange(titleCase).payload).toEqual({ text: "I" });
-  });
-
-  it("prefers a title-case finding's expected character over whole-word transformation metadata", () => {
-    const plan = planFor([
-      finding({
-        category: "houseStyle.capitalization.titleCase",
-        start: 10,
-        end: 11,
-        evidence: "i",
-        actual: "i",
-        expected: "I",
-        transformation: { kind: "case", style: "title", text: "introduction" },
-      }),
-    ]);
-
-    expect(soleChange(plan)).toMatchObject({
-      type: "replaceText",
-      range: { start: 10, end: 11 },
-      payload: { text: "I" },
-      precondition: { kind: "text", expectedText: "i" },
-    });
+    expect(soleChange(properNoun).payload).toEqual({ text: "P" });
   });
 
   it("maps banned terms to non-reversible deletions", () => {
     const plan = planFor([
       finding({
-        category: "language.bannedTerm",
+        category: "language.terminology.banned",
         start: 3,
         end: 9,
         message: "Remove banned term “term”",
@@ -350,7 +320,7 @@ describe("planChanges", () => {
   it("plans no style change for a skipped heading level", () => {
     const plan = planFor([
       finding({
-        category: "formatting.headingHierarchy",
+        category: "structure.headingHierarchy",
         start: 2,
         end: 3,
         unit: "paragraph",
@@ -373,7 +343,7 @@ describe("planChanges", () => {
     // not a value is present.
     const plan = planFor([
       finding({
-        category: "formatting.headingHierarchy",
+        category: "structure.headingHierarchy",
         start: 2,
         end: 3,
         unit: "paragraph",

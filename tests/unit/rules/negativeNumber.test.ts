@@ -144,9 +144,9 @@ describe("the setting is wired end to end", () => {
   it("is a category the registered rule emits", async () => {
     const { DETERMINISTIC_RULES } =
       await import("../../../src/analysis/deterministic/ruleRegistry");
-    // The number conventions live on `typography/numbers`, the one rule that reads
-    // both the typography and language number settings.
-    const rule = DETERMINISTIC_RULES.find((entry) => entry.id === "typography/numbers");
+    // The number conventions live on `language/numbers` (E6), split off the
+    // `typography/numbers` rule that keeps only the two separators.
+    const rule = DETERMINISTIC_RULES.find((entry) => entry.id === "language/numbers");
 
     expect(rule?.emits).toContain(NEGATIVE);
   });

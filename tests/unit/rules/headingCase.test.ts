@@ -29,9 +29,9 @@ import type { Finding } from "../../../src/core/domain/Finding";
 const HEADING_CASE = "language.capitalisation.headingCase";
 
 function profile(capitalisation: Partial<CapitalisationProfile> = {}): LanguageConventionProfile {
-  return LanguageConventionProfileSchema.parse({
-    capitalisation: { sentenceCase: false, ...capitalisation },
-  });
+  // `sentenceCase: false` used to be seeded here to switch the removed
+  // body-prose check off (R1/E9). With the field gone the seed is gone with it.
+  return LanguageConventionProfileSchema.parse({ capitalisation: { ...capitalisation } });
 }
 
 /** The style map the reader would produce: paragraph start offset → style name. */
@@ -311,6 +311,44 @@ describe("headings are recognised by their paragraph style", () => {
         ]),
       ),
     ).toEqual([]);
+  });
+});
+
+describe("a heading gives the heading convention precedence (E3, GA-7)", () => {
+  const PROHIBITED = "language.capitalisation.prohibited";
+
+  function prohibitedFindings(text: string, styleByStart?: ReadonlyMap<number, string>): Finding[] {
+    return findCapitalisationIssues({
+      text,
+      rules: profile({ prohibitedCapitalised: ["committee"] }),
+      ...(styleByStart === undefined ? {} : { styleByStart }),
+    }).filter((finding) => finding.category === PROHIBITED);
+  }
+
+  it("does not report a prohibited capital inside a heading", () => {
+    // Title case capitalises `Committee` because it is a capitalised word in a
+    // title; `headingCase` is the check that judges that. Reporting the same
+    // capital here would put two of the house's own lists at odds on one
+    // character.
+    expect(prohibitedFindings("The Committee met", styles([[0, "Heading 1"]]))).toEqual([]);
+  });
+
+  it("still reports the same word in body prose", () => {
+    const findings = prohibitedFindings(
+      "The\nCommittee met",
+      styles([
+        [0, "Body Text"],
+        [4, "Body Text"],
+      ]),
+    );
+
+    expect(findings.map((finding) => finding.actual)).toEqual(["Committee"]);
+  });
+
+  it("needs no heading convention to have been chosen for the skip to apply", () => {
+    // Precedence is about *where the capital is*, not about which case the house
+    // writes headings in — so it holds even when `headingCase` is unset.
+    expect(prohibitedFindings("The Committee met", styles([[0, "Heading 1"]]))).toEqual([]);
   });
 });
 

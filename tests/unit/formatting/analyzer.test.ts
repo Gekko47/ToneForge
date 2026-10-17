@@ -213,7 +213,7 @@ describe("findFormattingIssues", () => {
         { profile: profile({ bodyStyle: { styleName: "Normal" } }) },
       );
       // Heading 3 has no configured standard, so only the hierarchy rule fires.
-      expect(categories(findings)).toEqual(["formatting.headingHierarchy"]);
+      expect(categories(findings)).toEqual(["structure.headingHierarchy"]);
     });
 
     it("says nothing about a level the profile has not configured", () => {
@@ -228,14 +228,14 @@ describe("findFormattingIssues", () => {
         [paragraph(0, "Intro", "Heading 1"), paragraph(1, "Detail", "Heading 3")],
         { structure: structure({ allowSkippedHeadingLevels: true }) },
       );
-      expect(categories(findings)).not.toContain("formatting.headingHierarchy");
+      expect(categories(findings)).not.toContain("structure.headingHierarchy");
     });
 
     it("reports a heading deeper than the profile's maximum", () => {
       const findings = run([paragraph(0, "Deep", "Heading 5")], {
         structure: structure({ maxHeadingLevel: 3 }),
       });
-      const hierarchy = findings.filter((f) => f.category === "formatting.headingHierarchy");
+      const hierarchy = findings.filter((f) => f.category === "structure.headingHierarchy");
       expect(hierarchy).toHaveLength(1);
       expect(hierarchy[0]?.deterministic?.profilePath).toBe("structure.maxHeadingLevel");
     });
@@ -250,7 +250,7 @@ describe("findFormattingIssues", () => {
       const findings = run([paragraph(0, "Deep", "Heading 5")], {
         structure: structure({ maxHeadingLevel: 3 }),
       });
-      const hierarchy = findings.filter((f) => f.category === "formatting.headingHierarchy");
+      const hierarchy = findings.filter((f) => f.category === "structure.headingHierarchy");
       expect(hierarchy[0]?.deterministic?.correctionAvailable).toBe(false);
       expect(hierarchy[0]?.deterministic?.correctionReason).toMatch(/outline/);
     });
@@ -260,7 +260,7 @@ describe("findFormattingIssues", () => {
         [paragraph(0, "Intro", "Heading 1"), paragraph(1, "Detail", "Heading 3")],
         { structure: structure({ allowSkippedHeadingLevels: false }) },
       );
-      const hierarchy = findings.filter((f) => f.category === "formatting.headingHierarchy");
+      const hierarchy = findings.filter((f) => f.category === "structure.headingHierarchy");
       expect(hierarchy).toHaveLength(1);
       expect(hierarchy[0]?.deterministic?.profilePath).toBe("structure.allowSkippedHeadingLevels");
       expect(hierarchy[0]?.deterministic?.correctionAvailable).toBe(false);

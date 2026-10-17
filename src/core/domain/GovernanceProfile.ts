@@ -466,7 +466,13 @@ export function ruleForSource(
  * saying which area it governs.
  */
 export function scopeForSource(source: GovernanceRule["source"]): GovernanceRule["scope"] {
-  if (source.startsWith("houseStyle.")) return "houseStyle";
+  /*
+   * No `houseStyle.` branch: `GOVERNANCE_RULE_SOURCES` is a closed list and no
+   * entry begins with `houseStyle.` — the legacy `houseStyle.capitalization.titleCase`
+   * category was deleted under E7 (ADR-0129) and never was a governance source.
+   * A branch no source can reach is a claim of coverage the function does not
+   * provide, which is the defect this module's doc comment above warns about.
+   */
   if (source === "typography") return "typography";
   if (source === "formatting") return "formatting";
   if (source === "semantic") return "semantic";

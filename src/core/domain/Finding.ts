@@ -196,9 +196,10 @@ export const DeterministicFindingMetadataSchema = z.object({
   /**
    * Why no correction is offered, in the user's words.
    *
-   * Spec §14.7: "Detected, but ToneForge cannot safely correct this property in
-   * this Word host." The engine's own sentence, quoted by the UI rather than
-   * paraphrased, so the reason a control is missing is never a reworded guess.
+   * The engine's own sentence, quoted by the UI rather than paraphrased, so the
+   * reason a control is missing is never a reworded guess. A language rule sets
+   * it for every report-only finding (C3); where a rule sets none, the pane falls
+   * back to a neutral sentence that does not assert a host limitation (C7).
    */
   correctionReason: z.string().trim().min(1).optional(),
 });

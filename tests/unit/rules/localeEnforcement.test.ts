@@ -60,9 +60,10 @@ describe("language.locale is an enforced setting (D5)", () => {
     expect(findings[0]).toMatchObject({
       category: "language.date.format",
       actual: "05/31/2026",
-      // Reported, never corrected: reordering the fields would change which day
-      // the date names if the reader guessed the other way.
-      deterministic: { correctionAvailable: false },
+      // Correctable now (C6, G6): `31` is not a month, so the order is known and
+      // the day-first date is restated without guessing which day it names.
+      expected: "31/05/2026",
+      deterministic: { correctionAvailable: true },
     });
   });
 

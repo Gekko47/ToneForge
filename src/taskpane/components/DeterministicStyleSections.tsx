@@ -48,6 +48,8 @@ import {
   NumberProfileSchema,
   PageStandardSchema,
   TableFormattingStandardSchema,
+  TERMINOLOGY_SEED,
+  TimeProfileSchema,
   TypographyRulesSchema,
   UnitProfileSchema,
   type AbbreviationProfile,
@@ -504,6 +506,22 @@ const FIRST_USE_EXPANSION_OPTIONS: readonly (readonly [string, string])[] = [
   ["true", "Required — expand the first use"],
   ["false", "Not required — the short form may stand alone"],
 ];
+const ABBREVIATION_PUNCTUATION_OPTIONS: readonly (readonly [string, string])[] = [
+  ["dotted", "With full stops — e.g., i.e., etc."],
+  ["undotted", "Without full stops — eg, ie, etc"],
+];
+const TIME_SPACING_OPTIONS: readonly (readonly [string, string])[] = [
+  ["space", "Space — 9 pm"],
+  ["tight", "Tight — 9pm"],
+];
+const TIME_MERIDIEM_CASE_OPTIONS: readonly (readonly [string, string])[] = [
+  ["lower", "Lower case — 9 pm"],
+  ["upper", "Upper case — 9 PM"],
+];
+const TIME_FORMAT_OPTIONS: readonly (readonly [string, string])[] = [
+  ["12", "12-hour — 9 pm"],
+  ["24", "24-hour — 21:00"],
+];
 const PERCENTAGE_SPACING_OPTIONS: readonly (readonly [
   NumberProfile["percentageSpacing"],
   string,
@@ -674,6 +692,24 @@ export default function DeterministicStyleSections({
     }
     const { requireFirstUseExpansion: _unset, ...rest } = abbreviations;
     patchLanguage({ abbreviations: rest });
+  };
+
+  const setPunctuation = (next: AbbreviationProfile["punctuation"]): void => {
+    if (next !== undefined) {
+      patchAbbreviations({ punctuation: next });
+      return;
+    }
+    const { punctuation: _unset, ...rest } = abbreviations;
+    patchLanguage({ abbreviations: rest });
+  };
+
+  const time = profile.language.time;
+  const patchTime = (values: Record<string, unknown>): void =>
+    patchLanguage({ time: TimeProfileSchema.parse({ ...time, ...values }) });
+  /** Remove one unset time setting rather than writing `undefined` into it. */
+  const clearTime = (key: "spacing" | "meridiemCase" | "format"): void => {
+    const { [key]: _dropped, ...rest } = time;
+    patchLanguage({ time: TimeProfileSchema.parse(rest) });
   };
 
   /*
@@ -899,6 +935,37 @@ export default function DeterministicStyleSections({
             Add preferred term
           </Button>
 
+          <Button
+            appearance="transparent"
+            onClick={() => {
+              /*
+               * The house-editable seed (A1, A2). Wordiness and redundancy are
+               * Microsoft *Editor* refinements rather than baseline Word proofing,
+               * so they are offered as ordinary `language.terminology` rows the
+               * house then edits or deletes — not as a built-in pack the registry
+               * cannot declare and the profile audit cannot see.
+               *
+               * On request rather than written into every profile: a schema
+               * default would be paid once per retained revision snapshot and
+               * pushed the persisted-state budget past its bound. Appended by
+               * `source`, so a house that already carries one of these phrases —
+               * or clicks twice — does not get a duplicate row.
+               */
+              const existing = new Set(
+                profile.language.terminology.map((entry) => entry.source.toLowerCase()),
+              );
+              const additions = TERMINOLOGY_SEED.filter(
+                (seed) => !existing.has(seed.source.toLowerCase()),
+              );
+              if (additions.length === 0) return;
+              tryPatchLanguage({
+                terminology: [...profile.language.terminology, ...additions],
+              });
+            }}
+          >
+            Add the wordiness and redundancy list
+          </Button>
+
           <TerminologyBulkAdd
             id="preferred-terminology-bulk"
             existing={profile.language.terminology}
@@ -979,18 +1046,6 @@ export default function DeterministicStyleSections({
             Add required term
           </Button>
 
-          <Checkbox
-            checked={profile.language.capitalisation.sentenceCase}
-            onChange={(_event, data) =>
-              patchLanguage({
-                capitalisation: {
-                  ...profile.language.capitalisation,
-                  sentenceCase: data.checked === true,
-                },
-              })
-            }
-            label="Sentences begin with a capital letter"
-          />
           {/*
            * A dropdown, because the locale is now *enforced* (D5).
            *
@@ -1027,7 +1082,7 @@ export default function DeterministicStyleSections({
            *
            * There was a sentence here saying these conventions were set in the House
            * style panel. It was false in four directions: that panel holds terminology,
-           * banned terms, title-case words and one sentence-case toggle, and
+           * banned terms and title-case words, and
            * abbreviations, numbers, dates, currency and units had no control *anywhere*
            * in the product. Every rule in those subsections was therefore reading a
            * field no user could reach, so in the running product they all sat at their
@@ -1111,6 +1166,15 @@ export default function DeterministicStyleSections({
               hint="Short or long forms this house does not use at all."
               value={abbreviations.prohibitedVariants}
               onChange={(next) => patchAbbreviations({ prohibitedVariants: next })}
+            />
+            <OptionalEnumSelect
+              label="Full stops in abbreviations"
+              hint="Whether e.g./i.e./etc. carry their full stops. Left unset, the Latin abbreviations are not checked at all — a different answer from choosing one of these forms."
+              value={abbreviations.punctuation}
+              options={ABBREVIATION_PUNCTUATION_OPTIONS}
+              onChange={(next) =>
+                setPunctuation(next === "dotted" || next === "undotted" ? next : undefined)
+              }
             />
           </fieldset>
         </ProfileSubsection>
@@ -1290,6 +1354,59 @@ export default function DeterministicStyleSections({
               onChange={(next) => patchUnits({ symbols: next })}
             />
           </fieldset>
+        </ProfileSubsection>
+
+        <ProfileSubsection
+          id="language-time"
+          title="Time"
+          summary="How a time of day is written: spacing, the case of the am/pm marker, and the clock."
+        >
+          <fieldset className="tf-standard-block">
+            <legend>Time</legend>
+            <OptionalEnumSelect
+              label="Between the time and its am/pm marker"
+              hint="Left unset, the spacing around an am/pm marker is not checked at all."
+              value={time.spacing}
+              options={TIME_SPACING_OPTIONS}
+              onChange={(next) =>
+                next === "space" || next === "tight"
+                  ? patchTime({ spacing: next })
+                  : clearTime("spacing")
+              }
+            />
+            <OptionalEnumSelect
+              label="Case of the am/pm marker"
+              hint="Left unset, the marker's case is not checked at all."
+              value={time.meridiemCase}
+              options={TIME_MERIDIEM_CASE_OPTIONS}
+              onChange={(next) =>
+                next === "lower" || next === "upper"
+                  ? patchTime({ meridiemCase: next })
+                  : clearTime("meridiemCase")
+              }
+            />
+            <OptionalEnumSelect
+              label="Clock convention"
+              hint="Reported only — ToneForge never rewrites a time between the 12- and 24-hour clock, because that decides which half of the day it is in."
+              value={time.format}
+              options={TIME_FORMAT_OPTIONS}
+              onChange={(next) =>
+                next === "12" || next === "24" ? patchTime({ format: next }) : clearTime("format")
+              }
+            />
+          </fieldset>
+        </ProfileSubsection>
+
+        <ProfileSubsection
+          id="language-lists"
+          title="List consistency"
+          summary="Whether the items of one list must agree on their opening capitalisation and their end punctuation."
+        >
+          <Checkbox
+            checked={profile.language.lists}
+            onChange={(_event, data) => patchLanguage({ lists: data.checked === true })}
+            label="Check list-item consistency"
+          />
         </ProfileSubsection>
 
         <p className="tf-sub">

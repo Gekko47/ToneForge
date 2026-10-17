@@ -149,6 +149,10 @@ describe("resolveResolvedPolicy", () => {
      * Parsing, not pass-through, is what `resolveLanguage` does now. A profile that
      * names no terminology at all must reach a rule as a complete section, or a rule
      * reading `language.terminology.length` sees `undefined`.
+     *
+     * The wordiness/redundancy seed (A1, A2) is deliberately *not* a schema
+     * default: the editor offers `TERMINOLOGY_SEED` on request, so a bare profile
+     * stays empty.
      */
     const profile = createEmptyProfile("Bare");
     const resolved = resolveResolvedPolicy(profile, createGovernanceProfile(profile));
@@ -156,9 +160,53 @@ describe("resolveResolvedPolicy", () => {
     expect(resolved.language.terminology).toEqual([]);
     expect(resolved.language.bannedTerms).toEqual([]);
     // ND-13: the house-style wording fields are gone, so there is nothing left
-    // there to default. Capitalisation still survives there and is what the
-    // legacy title-case rule reads.
+    // there to default. `titleCaseWords` survives as legacy data (E7/ADR-0129):
+    // it is still a leaf of the schema, so a bare profile defaults it to `[]`.
     expect(resolved.houseStyle.capitalization.titleCaseWords).toEqual([]);
+  });
+
+  it("folds the legacy title-case words into properNouns (E7)", () => {
+    /*
+     * E7 deleted the legacy title-case rule and its category;
+     * `language.capitalisation.properNouns` is the one owner of the behaviour.
+     * The legacy field stays readable and is folded here, so a profile authored
+     * under the old editor keeps producing the findings it always did — the
+     * "existing findings still produced from properNouns" acceptance. The fold
+     * raises the first letter, because the legacy list held lower-case words and
+     * `properNouns` stores the target form.
+     */
+    const base = createEmptyProfile("E7 fold");
+    const profile = StyleProfileSchema.parse({
+      ...base,
+      houseStyle: {
+        capitalization: { titleCaseWords: ["the", "value"] },
+        spellingVariant: "en-GB",
+      },
+      language: {
+        ...base.language,
+        capitalisation: { ...base.language.capitalisation, properNouns: ["Parliament"] },
+      },
+    });
+    const resolved = resolveResolvedPolicy(profile, createGovernanceProfile(profile));
+
+    expect(resolved.language.capitalisation.properNouns).toEqual(["Parliament", "The", "Value"]);
+    // The legacy field is left intact, so nothing a house authored is discarded.
+    expect(resolved.houseStyle.capitalization.titleCaseWords).toEqual(["the", "value"]);
+  });
+
+  it("does not add a legacy word that properNouns already lists, so it is not reported twice", () => {
+    const base = createEmptyProfile("E7 dedupe");
+    const profile = StyleProfileSchema.parse({
+      ...base,
+      houseStyle: { capitalization: { titleCaseWords: ["value", "the"] } },
+      language: {
+        ...base.language,
+        capitalisation: { ...base.language.capitalisation, properNouns: ["The", "Other"] },
+      },
+    });
+    const resolved = resolveResolvedPolicy(profile, createGovernanceProfile(profile));
+
+    expect(resolved.language.capitalisation.properNouns).toEqual(["The", "Other", "Value"]);
   });
 
   it("no longer carries terminology on the house-style section (ND-13)", () => {

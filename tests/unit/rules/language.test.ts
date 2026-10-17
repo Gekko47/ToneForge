@@ -81,7 +81,7 @@ describe("findTerminologyIssues", () => {
       rules: profile({ bannedTerms: ["utilize"] }),
     });
 
-    expect(categories(findings)).toEqual(["language.bannedTerm"]);
+    expect(categories(findings)).toEqual(["language.terminology.banned"]);
     expect(findings[0]?.range).toEqual({ start: 7, end: 14, unit: "character" });
     expect(findings[0]?.severity).toBe("error");
     // An empty `expected` is how a banned term is distinguished from a
@@ -95,7 +95,7 @@ describe("findTerminologyIssues", () => {
       text: "Please Utilize the dashboard.",
       rules: profile({ bannedTerms: ["utilize"] }),
     });
-    expect(categories(capitalised)).toEqual(["language.bannedTerm"]);
+    expect(categories(capitalised)).toEqual(["language.terminology.banned"]);
 
     // Banning `utilize` is not a claim about `utilization`.
     const longer = findTerminologyIssues({
@@ -240,7 +240,7 @@ describe("findTerminologyIssues", () => {
       }),
     });
 
-    expect(categories(findings)).toEqual(["language.bannedTerm"]);
+    expect(categories(findings)).toEqual(["language.terminology.banned"]);
     expect(findings[0]?.expected).toBe("");
     expect(findings[0]?.severity).toBe("error");
   });
@@ -291,6 +291,32 @@ describe("findCapitalisationIssues", () => {
     expect(findings).toEqual([]);
   });
 
+  it("produces the legacy title-case finding from properNouns, its one owner (E7)", () => {
+    /*
+     * `language/legacyTitleCase` and the `houseStyle.capitalization.titleCase`
+     * category were deleted under E7 (ADR-0129): `properNouns` performs the same
+     * operation — capitalise a listed word wherever it appears — so it is the one
+     * owner now. `findHouseStyleIssues` reported this text; the same words produce
+     * the same finding here, which is the "existing findings still produced from
+     * properNouns" acceptance.
+     *
+     * The terms are the target form ("The", not "the"), because `properNouns`
+     * stores the casing to write. `resolveResolvedPolicy` raises the first letter
+     * of a legacy lower-case word when it folds it in.
+     */
+    const findings = findCapitalisationIssues({
+      text: "the value and test",
+      rules: profile({ capitalisation: { properNouns: ["The", "Value", "And"] } }),
+    });
+
+    expect(categories(findings)).toEqual([
+      "language.capitalisation.properNoun",
+      "language.capitalisation.properNoun",
+      "language.capitalisation.properNoun",
+    ]);
+    expect(findings.map((finding) => finding.expected)).toEqual(["The", "Value", "And"]);
+  });
+
   it("reports a common noun written in upper case", () => {
     const findings = findCapitalisationIssues({
       text: "The Committee met.",
@@ -301,36 +327,41 @@ describe("findCapitalisationIssues", () => {
     expect(findings[0]?.expected).toBe("committee");
   });
 
-  it("reports a sentence that does not open with a capital", () => {
+  /*
+   * `language.capitalisation.sentenceCase` was removed under R1/E9.
+   *
+   * Sentence-initial capitalisation is a core Word grammar rule applied
+   * everywhere, and this copy false-positived on `e.g.`, `i.e.`, `Fig.` and
+   * initials. The three tests that asserted the check are replaced by the
+   * assertions below: the text those tests expected findings for must now
+   * produce none. Without this, deleting the check would look identical to
+   * deleting its tests.
+   */
+  it("reports nothing for a sentence that does not open with a capital (R1/E9)", () => {
     const findings = findCapitalisationIssues({
       text: "The first sentence. the second sentence.",
-      rules: profile({ capitalisation: { sentenceCase: true } }),
-    });
-
-    expect(categories(findings)).toEqual(["language.capitalisation.sentenceCase"]);
-    // The range covers the letter, not the terminator before it: the deviation
-    // is the `t`, and the user fixes the `t`.
-    expect(findings[0]?.range).toEqual({ start: 20, end: 21, unit: "character" });
-    expect("The first sentence. the second sentence."[20]).toBe("t");
-  });
-
-  it("does not treat a decimal point as a sentence boundary", () => {
-    const findings = findCapitalisationIssues({
-      text: "It costs 3.5 units. The rest follows.",
-      rules: profile({ capitalisation: { sentenceCase: true } }),
-    });
-
-    // `5` follows the point, and a lower-case `5` is not a missing capital.
-    expect(findings).toEqual([]);
-  });
-
-  it("checks the letter after an opening quote rather than the quote itself", () => {
-    const findings = findCapitalisationIssues({
-      text: 'He said "hello there".',
-      rules: profile({ capitalisation: { sentenceCase: true } }),
+      rules: profile({}),
     });
 
     expect(findings).toEqual([]);
+  });
+
+  it("emits no sentence-case category or profile path at all, whatever the text", () => {
+    const texts = [
+      "The first sentence. the second sentence.",
+      "It costs 3.5 units. The rest follows.",
+      'He said "hello there".',
+    ];
+
+    texts.forEach((text) => {
+      const findings = findCapitalisationIssues({ text, rules: profile({}) });
+      const profilePaths = findings.flatMap((finding) =>
+        finding.deterministic === undefined ? [] : [finding.deterministic.profilePath],
+      );
+
+      expect(categories(findings)).not.toContain("language.capitalisation.sentenceCase");
+      expect(profilePaths).not.toContain("language.capitalisation.sentenceCase");
+    });
   });
 });
 
@@ -397,6 +428,64 @@ describe("findAbbreviationIssues", () => {
     });
 
     expect(findings).toEqual([]);
+  });
+
+  it("requires the dotted form when the house prefers full stops (A3)", () => {
+    const findings = findAbbreviationIssues({
+      text: "Bring pens, paper, etc and so on.",
+      rules: profile({ abbreviations: { punctuation: "dotted" } }),
+    });
+
+    const punctuation = findings.filter(
+      (finding) => finding.category === "language.abbreviation.punctuation",
+    );
+    expect(punctuation).toHaveLength(1);
+    expect(punctuation[0]?.actual).toBe("etc");
+    expect(punctuation[0]?.expected).toBe("etc.");
+    expect(punctuation[0]?.ruleId).toBe("language/abbreviations");
+    expect(punctuation[0]?.deterministic?.profilePath).toBe("language.abbreviations.punctuation");
+    expect(punctuation[0]?.deterministic?.correctionAvailable).toBe(true);
+  });
+
+  it("requires the undotted form when the house prefers no full stops (A3)", () => {
+    const findings = findAbbreviationIssues({
+      text: "Bring paper, e.g. card, and pens, etc. and so on.",
+      rules: profile({ abbreviations: { punctuation: "undotted" } }),
+    });
+
+    const punctuation = findings.filter(
+      (finding) => finding.category === "language.abbreviation.punctuation",
+    );
+    expect(punctuation.map((finding) => [finding.actual, finding.expected])).toEqual([
+      ["e.g.", "eg"],
+      ["etc.", "etc"],
+    ]);
+    expect(punctuation.every((finding) => finding.deterministic?.correctionAvailable)).toBe(true);
+  });
+
+  it("never reads one form inside the other, in either direction", () => {
+    /*
+     * `eg` is not a substring of `e.g.`, so a dotted house never flags the
+     * undotted stem of a dotted abbreviation — and, the case that needed a guard,
+     * the undotted search does not match `etc` inside `etc.`.
+     */
+    const punctuation = (text: string, preference: "dotted" | "undotted"): Finding[] =>
+      findAbbreviationIssues({
+        text,
+        rules: profile({ abbreviations: { punctuation: preference } }),
+      }).filter((finding) => finding.category === "language.abbreviation.punctuation");
+
+    expect(punctuation("e.g. and i.e. and etc. are dotted already.", "dotted")).toEqual([]);
+    expect(punctuation("eg and ie carry no full stops.", "undotted")).toEqual([]);
+  });
+
+  it("says nothing about abbreviation punctuation when the house has not chosen", () => {
+    expect(
+      findAbbreviationIssues({
+        text: "Bring pens, paper, etc and so on.",
+        rules: profile(),
+      }).filter((finding) => finding.category === "language.abbreviation.punctuation"),
+    ).toEqual([]);
   });
 });
 
@@ -620,11 +709,62 @@ describe("findDateIssues", () => {
     expect(findings).toEqual([]);
   });
 
-  it("reports an unambiguous but non-preferred shape", () => {
+  it("reports an unambiguous but non-preferred shape, and rewrites it (C6, G6)", () => {
     const findings = findDateIssues({ text: "It happened on 31 May 2026.", rules: dateProfile });
 
     expect(categories(findings)).toEqual(["language.date.format"]);
+    expect(findings[0]?.ruleId).toBe("language/dates");
+    expect(findings[0]?.deterministic?.correctionAvailable).toBe(true);
+    // day-month-year -> year-first, and the month name resolves to its number.
+    expect(findings[0]?.deterministic?.expected).toBe("2026/05/31");
+  });
+
+  it("rewrites a field-ordered date into the house shape (C6, G6)", () => {
+    const findings = findDateIssues({
+      text: "It happened on 25/12/26.",
+      rules: profile({ dates: { formats: [{ id: "mdy", format: "M/D/YYYY", preferred: true }] } }),
+    });
+
+    expect(categories(findings)).toEqual(["language.date.format"]);
+    // dmy -> mdy, keeping the two-digit year the source used.
+    expect(findings[0]?.deterministic?.expected).toBe("12/25/26");
+    expect(findings[0]?.deterministic?.correctionAvailable).toBe(true);
+  });
+
+  it("spells the month when the house prefers day-month-year (C6, G6)", () => {
+    const findings = findDateIssues({
+      text: "It happened on 2026-05-31.",
+      rules: profile({
+        dates: { formats: [{ id: "day-month-year", format: "%d %B %Y", preferred: true }] },
+      }),
+    });
+
+    expect(categories(findings)).toEqual(["language.date.format"]);
+    expect(findings[0]?.deterministic?.expected).toBe("31 May 2026");
+  });
+
+  it("leaves an ambiguous date report-only even when its shape is not preferred (C6, G6)", () => {
+    const findings = findDateIssues({
+      text: "It happened on 05/03/2026.",
+      rules: profile({
+        dates: {
+          formats: [{ id: "dmy", format: "DD/MM/YYYY", preferred: true }],
+          requireUnambiguous: false,
+        },
+      }),
+    });
+
+    expect(categories(findings)).toEqual(["language.date.format"]);
+    expect(findings[0]?.ruleId).toBe("language/dates");
     expect(findings[0]?.deterministic?.correctionAvailable).toBe(false);
+    expect(findings[0]?.deterministic?.correctionReason?.length ?? 0).toBeGreaterThan(0);
+  });
+
+  it("names the ambiguous rule for a numeric date it cannot rewrite (C6)", () => {
+    const findings = findDateIssues({ text: "It happened on 05/03/2026.", rules: dateProfile });
+
+    expect(categories(findings)).toEqual(["language.date.ambiguous"]);
+    expect(findings[0]?.ruleId).toBe("language/dateAmbiguous");
   });
 });
 
@@ -653,6 +793,81 @@ describe("findCurrencyIssues", () => {
     const findings = findCurrencyIssues({
       text: "The cost was £ 100.",
       rules: profile({ currency: { symbolSpacing: "space" } }),
+    });
+
+    expect(findings).toEqual([]);
+  });
+
+  it("reports a symbol where the profile wants a code, without a correction", () => {
+    const findings = findCurrencyIssues({
+      text: "The cost was £100.",
+      rules: profile({ currency: { representation: "code" } }),
+    });
+
+    expect(categories(findings)).toEqual(["language.currency.representation"]);
+    expect(findings[0]?.deterministic?.correctionAvailable).toBe(false);
+    expect(findings[0]?.message).toContain("code");
+  });
+
+  it("says nothing about a code where the profile wants a code", () => {
+    const findings = findCurrencyIssues({
+      text: "The cost was 100 GBP.",
+      rules: profile({ currency: { representation: "code" } }),
+    });
+
+    expect(findings).toEqual([]);
+  });
+
+  it("recognises the widened code set, not only the original nine (E5)", () => {
+    (["INR", "CNY", "BRL", "ZAR", "KRW"] as const).forEach((code) => {
+      const findings = findCurrencyIssues({
+        text: `The cost was 100 ${code}.`,
+        rules: profile({ currency: { representation: "symbol" } }),
+      });
+
+      expect(findings.map((finding) => finding.category)).toEqual([
+        "language.currency.representation",
+      ]);
+    });
+  });
+
+  it("recognises the widened symbol glyphs, not only the original four (E5)", () => {
+    ["₹100", "₩100", "R$100"].forEach((example) => {
+      const findings = findCurrencyIssues({
+        text: `The cost was ${example}.`,
+        rules: profile({ currency: { representation: "code" } }),
+      });
+
+      expect(findings.map((finding) => finding.category)).toEqual([
+        "language.currency.representation",
+      ]);
+    });
+  });
+
+  it("finds a code written tight against its amount and wants a space (C4, G5)", () => {
+    const findings = findCurrencyIssues({
+      text: "The cost was GBP100.",
+      rules: profile({ currency: { representation: "code" } }),
+    });
+
+    expect(categories(findings)).toEqual(["language.currency.spacing"]);
+    expect(findings[0]?.deterministic?.expected).toBe(" ");
+  });
+
+  it("finds a code written tight after its amount too (C4, G5)", () => {
+    const findings = findCurrencyIssues({
+      text: "The cost was 100GBP.",
+      rules: profile({ currency: { representation: "code" } }),
+    });
+
+    expect(categories(findings)).toEqual(["language.currency.spacing"]);
+    expect(findings[0]?.deterministic?.expected).toBe(" ");
+  });
+
+  it("says nothing about a code already separated from its amount (C4, G5)", () => {
+    const findings = findCurrencyIssues({
+      text: "The cost was GBP 100.",
+      rules: profile({ currency: { representation: "code" } }),
     });
 
     expect(findings).toEqual([]);
@@ -794,5 +1009,38 @@ describe("findLanguageIssues", () => {
     findings.forEach((finding: Finding) => {
       expect(finding.deterministic?.safeBatchKey).toBe("terminology:program:programme");
     });
+  });
+
+  it("carries a ruleId that matches the registry id", () => {
+    const findings = findLanguageIssues({
+      text: "The program was late.",
+      rules: profile({
+        terminology: [{ id: "p", source: "program", replacement: "programme" }],
+      }),
+    });
+
+    expect(findings[0]?.ruleId).toBe("language/terminology");
+  });
+
+  it("carries the banned rule id for banned terms", () => {
+    const findings = findLanguageIssues({
+      text: "The program was late.",
+      rules: profile({
+        bannedTerms: ["program"],
+      }),
+    });
+
+    expect(findings[0]?.ruleId).toBe("language/banned");
+  });
+
+  it("carries the language/numbers rule id for number findings (E6)", () => {
+    const findings = findLanguageIssues({
+      text: "It was 50% done.",
+      rules: profile({
+        numbers: { percentageSpacing: "space" },
+      }),
+    });
+
+    expect(findings[0]?.ruleId).toBe("language/numbers");
   });
 });

@@ -179,10 +179,47 @@ export const TerminologyRuleSchema = z.object({
 });
 export type TerminologyRule = z.infer<typeof TerminologyRuleSchema>;
 
+/**
+ * The house-editable terminology seed (A1, A2).
+ *
+ * Wordiness and redundancy are Microsoft *Editor* refinements rather than
+ * baseline Word proofing, so — unlike the serial comma (R4) — they are in scope.
+ * They ship as ordinary `language.terminology` entries rather than a built-in
+ * pack: `language.terminology` is already the profile's own editable list and is
+ * already declared to the registry, so a seeded house edits or deletes any of
+ * these exactly as it edits its own terms, and nothing is hidden from the §11
+ * profile audit.
+ *
+ * Offered on request, not written by default: the editor's "Add the wordiness and
+ * redundancy list" control appends these rows, and `language.terminology` stays
+ * empty until a house asks for them (see the schema comment on why). `advisory`
+ * severity, because a wordy or redundant phrase is a style preference rather than
+ * a rule the author must obey — the list is a *starting point*, and clearing it is
+ * a legitimate house choice.
+ */
+export const TERMINOLOGY_SEED: readonly TerminologyRule[] = [
+  // A1 — wordiness.
+  { id: "seed-wordiness-in-order-to", source: "in order to", replacement: "to" },
+  {
+    id: "seed-wordiness-due-to-the-fact-that",
+    source: "due to the fact that",
+    replacement: "because",
+  },
+  {
+    id: "seed-wordiness-at-this-point-in-time",
+    source: "at this point in time",
+    replacement: "now",
+  },
+  { id: "seed-wordiness-prior-to", source: "prior to", replacement: "before" },
+  // A2 — redundancy.
+  { id: "seed-redundancy-pin-number", source: "PIN number", replacement: "PIN" },
+  { id: "seed-redundancy-atm-machine", source: "ATM machine", replacement: "ATM" },
+  { id: "seed-redundancy-end-result", source: "end result", replacement: "result" },
+  { id: "seed-redundancy-free-gift", source: "free gift", replacement: "gift" },
+].map((entry) => TerminologyRuleSchema.parse(entry));
+
 /** Spec §4.2 capitalisation. */
 export const CapitalisationProfileSchema = z.object({
-  /** Whether a sentence should open with an upper-case letter. */
-  sentenceCase: z.boolean().default(true),
   /**
    * Words that are always upper case, as proper nouns are.
    *
@@ -222,6 +259,16 @@ export const AbbreviationProfileSchema = z.object({
   requireFirstUseExpansion: z.boolean().optional(),
   /** Short or long forms that must never appear. */
   prohibitedVariants: z.array(z.string().trim().min(1)).default([]),
+  /**
+   * Whether these abbreviations carry their full stops (A3).
+   *
+   * A closed set — `e.g.`/`eg`, `i.e.`/`ie`, `etc.`/`etc` — and closed on
+   * purpose: a general "short word followed by a full stop" rule would flag
+   * sentence endings and initials, which are not the house's business.
+   * `undefined` means the house has expressed no preference, which is a
+   * different answer from deliberately choosing the undotted form.
+   */
+  punctuation: z.enum(["dotted", "undotted"]).optional(),
 });
 export type AbbreviationProfile = z.infer<typeof AbbreviationProfileSchema>;
 
@@ -312,6 +359,25 @@ export const CurrencyProfileSchema = z.object({
 });
 export type CurrencyProfile = z.infer<typeof CurrencyProfileSchema>;
 
+/**
+ * Spec §4.2 time-of-day (A4).
+ *
+ * The analogue of dates and currency: the same instant written two ways. Spacing
+ * and the case of the am/pm marker are pure renderings and so correctable; the
+ * clock convention is not, because turning `9 pm` into `21:00` — or back — means
+ * deciding which half of the day the time is in, which is the author's fact.
+ * Every field is optional, because "the house has not said" is a real answer.
+ */
+export const TimeProfileSchema = z.object({
+  /** Space between a time and its marker, as `9 pm` or `9pm`. */
+  spacing: z.enum(["space", "tight"]).optional(),
+  /** Case of the am/pm marker, as `9 pm` or `9 PM`. */
+  meridiemCase: z.enum(["lower", "upper"]).optional(),
+  /** Clock convention, `12` or `24`. Undefined means the house has not said. */
+  format: z.enum(["12", "24"]).optional(),
+});
+export type TimeProfile = z.infer<typeof TimeProfileSchema>;
+
 /** Spec §4.2 units. */
 export const UnitProfileSchema = z.object({
   /** Space between the value and the unit, as `10 kg` or `10kg`. */
@@ -394,6 +460,19 @@ export const DATE_SHAPE_LABELS: Readonly<Record<DateShapeId, string>> = {
  * editor still produces the findings it did before.
  */
 export const LanguageConventionProfileSchema = z.object({
+  /*
+   * Empty, not seeded (A1, A2).
+   *
+   * The wordiness and redundancy phrases ship as `TERMINOLOGY_SEED` — a
+   * house-editable list the editor offers on request — rather than as this
+   * default, and the reason is recorded rather than absorbed. Every retained
+   * revision stores a full profile snapshot, so a schema default is paid once per
+   * revision; seeding here pushed the three-profile worst case past the
+   * documented half-of-roaming bound in `profileStateBudget.test`, whose comment
+   * already says a snapshot that grows again is a clue to stop storing whole
+   * snapshots, not to widen the number. A house that wants the list adds it once,
+   * in the editor, and owns it from then on.
+   */
   terminology: z.array(TerminologyRuleSchema).default([]),
   /**
    * The legacy term map, read alongside `terminology`.
@@ -424,6 +503,17 @@ export const LanguageConventionProfileSchema = z.object({
   dates: DateProfileSchema.default({}),
   currency: CurrencyProfileSchema.default({}),
   units: UnitProfileSchema.default({}),
+  time: TimeProfileSchema.default({}),
+  /**
+   * Whether the items of one list must agree on their opening capitalisation and
+   * their end punctuation (A10).
+   *
+   * Off by default: this is a consistency vote across the author's own list
+   * rather than a house wording rule, so a house opts in. Report-only when on —
+   * the majority convention is detected and a deviating item is reported, never
+   * rewritten, because which item is the standard is the author's decision.
+   */
+  lists: z.boolean().default(false),
   /**
    * The locale the house writes in (D5).
    *
@@ -672,15 +762,17 @@ export type DocumentStructureProfile = z.infer<typeof DocumentStructureProfileSc
 /**
  * The legacy flat house-style record (spec §4.3).
  *
- * **`capitalization.sentenceCase` was removed** (ADR-0125). It was a second
- * `sentenceCase` beside `language.capitalisation.sentenceCase`, it walked every
- * sentence in the document rather than headings, and the registry discarded its
- * findings — so the field was a toggle that saved, validated, and produced
- * nothing a user could see. Headings are governed by
- * `language.capitalisation.headingCase`; body prose by
- * `language.capitalisation.sentenceCase`. There is no third sentence-case rule,
- * and there should not be: two owners over one character is what makes the
- * planner refuse a plan as conflicting.
+ * Neither capitalisation field it once held is enforced here any more.
+ * `capitalization.sentenceCase` was removed (ADR-0125), and the last body-prose
+ * sentence-case field, `language.capitalisation.sentenceCase`, went under R1/E9 —
+ * sentence-initial capitalisation is Word's grammar rule, and
+ * `language.capitalisation.headingCase` governs the house convention for headings.
+ *
+ * `capitalization.titleCaseWords` is kept **readable** (E7/ADR-0129) so a list a
+ * house authored is not silently discarded. No rule reads it: the legacy
+ * `language/legacyTitleCase` rule and its category are deleted, and
+ * `resolveResolvedPolicy` folds the list into `language.capitalisation.properNouns`,
+ * which performs the same operation. `spellingVariant` is metadata (R5).
  */
 export const HouseStyleSchema = z.object({
   capitalization: z

@@ -140,7 +140,7 @@ describe("shouldFullRescan", () => {
       {
         id: uuidv4(),
         kind: "deterministic",
-        category: "formatting.headingHierarchy",
+        category: "structure.headingHierarchy",
         range: { start: 0, end: 5, unit: "character" },
         message: "Test",
         severity: "error",
@@ -177,13 +177,14 @@ describe("shouldFullRescan", () => {
     expect(shouldFullRescan(findings)).toBe(true);
   });
 
-  it("returns true for houseStyle capitalization findings", () => {
+  it("no longer treats a house-style finding as document-wide (E7)", () => {
     /*
-     * Was `houseStyle.capitalization.sentenceCase`, which no rule emits since
-     * ADR-0125 deleted it. The category is a free string on `Finding`, so the
-     * stale name kept the test passing — it was asserting about a category the
-     * product can no longer produce. `titleCase` is the sibling that remains,
-     * and it exercises the same branch of `shouldFullRescan`.
+     * `houseStyle.capitalization` was in the full-rescan list until E7
+     * (ADR-0129) deleted the legacy title-case rule and its category. A title-case
+     * finding was always span-local — one word to capitalise — so it never needed
+     * a full rescan; the clause is removed with the category. The string is still
+     * a free value on `Finding`, so this asserts the branch is gone rather than
+     * that the category is unreachable.
      */
     const findings: Finding[] = [
       {
@@ -202,7 +203,7 @@ describe("shouldFullRescan", () => {
         confidence: 1,
       },
     ];
-    expect(shouldFullRescan(findings)).toBe(true);
+    expect(shouldFullRescan(findings)).toBe(false);
   });
 
   it("returns false for typography-only findings", () => {

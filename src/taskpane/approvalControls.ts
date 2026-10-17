@@ -163,22 +163,23 @@ export function decisionCounts(input: {
 /**
  * The sentence for a finding the user approved but the planner cannot correct.
  *
- * Spec §14.7's wording is for the *card*; this is the control-level refusal, so
- * it names the consequence of pressing the button rather than repeating the
- * reason already printed above the card.
+ * Two neutral refusals, not one host-scoped sentence (C7, G7). The fallback used
+ * to assert that ToneForge "cannot safely correct this property in this Word
+ * host", but the obstacle is almost never the host: it is a semantic decision, an
+ * absent mapping, or the absence of text. Each branch therefore states what is
+ * true of the finding — the engine's own reason when it gave one, a neutral
+ * restatement otherwise — rather than blaming the host.
  */
 export function unapprovableReason(finding: Finding): string | null {
   if (finding.actionable === false) {
     return (
-      finding.advisoryReason ??
-      "this finding is advisory and has no correction to apply, so there is nothing to approve"
+      finding.advisoryReason ?? "this finding is advisory and carries no correction to approve"
     );
   }
   const correctionReason = finding.deterministic?.correctionReason;
   if (finding.deterministic?.correctionAvailable === false) {
     return (
-      correctionReason ??
-      "Detected, but ToneForge cannot safely correct this property in this Word host."
+      correctionReason ?? "Detected, but ToneForge offers no safe correction for this property."
     );
   }
   return null;

@@ -34,6 +34,7 @@ import type {
   TerminologyRule,
 } from "../core/domain/StyleProfile";
 import { DATE_SHAPE_LABELS, LOCALE_DATE_SHAPES } from "../core/domain/StyleProfile";
+import { MONTH_NAMES, monthNumber } from "../shared/utils/text";
 
 /** A heading, used to resolve a rule scoped to one section. */
 export interface SectionMark {
@@ -62,6 +63,20 @@ export interface LanguageCheckOptions {
    * rule stays silent rather than firing everywhere.
    */
   sectionHeads?: readonly SectionMark[];
+  /**
+   * The double-quote glyph the typography profile uses (A8), so the
+   * delimiter-pairing check counts the characters the house actually writes.
+   * Absent means "count every double-quote glyph".
+   */
+  doubleQuoteStyle?: "curly" | "straight";
+  /**
+   * The text of each list item, in document order (A10).
+   *
+   * A list-consistency vote reads across the items of one list, and a text-only
+   * scanner cannot see them. Absent means "no list items were acquired", and the
+   * check stays silent rather than guessing.
+   */
+  listItems?: readonly string[];
 }
 
 interface MatchRange {
@@ -103,6 +118,34 @@ function findMatches(text: string, regex: RegExp): MatchRange[] {
   });
   return results;
 }
+
+/**
+ * Every whole-form occurrence of a literal whose ends are not letters or digits.
+ *
+ * Not `termPattern`, whose lookaround after the value needs a *word* character
+ * to close a boundary. The dotted forms end in a period, so `e\.g\.` followed by
+ * `\b` matches nothing — the boundary after a `.` wants a word character next.
+ * This bounds the literal by non-letters instead, so `eg` is not found inside
+ * `egg` while `e.g.` is found wherever it sits.
+ */
+function literalRanges(text: string, literal: string, excludeTrailingPeriod = false): MatchRange[] {
+  const escaped = escapeRegExp(literal);
+  const trailing = excludeTrailingPeriod ? "[\\p{L}\\p{N}_.]" : "[\\p{L}\\p{N}_]";
+  return findMatches(text, new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?!${trailing})`, "gu"));
+}
+
+/**
+ * The Latin abbreviations A3 governs, each as `[undotted, dotted]`.
+ *
+ * A closed set rather than "a short word ending in a full stop": `eg`, `ie` and
+ * `etc` are the forms a house convention actually governs, and a general rule
+ * would flag ordinary sentence-final periods and initials.
+ */
+const ABBREVIATION_PUNCTUATION_PAIRS: readonly (readonly [string, string])[] = [
+  ["eg", "e.g."],
+  ["ie", "i.e."],
+  ["etc", "etc."],
+];
 
 function overlaps(left: MatchRange, right: Range): boolean {
   return left.start < right.end && right.start < left.end;
@@ -183,6 +226,15 @@ function makeFinding(params: {
   expected: string;
   correctionAvailable: boolean;
   safeBatchKey?: string;
+  /**
+   * Why no correction is offered, when `correctionAvailable` is false (C3, G4).
+   *
+   * A reported-only finding that says nothing about *why* reads as a tool that
+   * gave up. The reason names the true cause — the register shift, the absent
+   * mapping, the field-order guess — rather than a host limitation, which is a
+   * different fact about a different thing.
+   */
+  correctionReason?: string;
 }): Finding {
   return {
     id: uuidv4(),
@@ -208,6 +260,9 @@ function makeFinding(params: {
       expected: params.expected,
       occurrenceGroupKey: params.safeBatchKey ?? `${params.profilePath}|${params.expected}`,
       correctionAvailable: params.correctionAvailable,
+      ...(params.correctionReason === undefined
+        ? {}
+        : { correctionReason: params.correctionReason }),
       ...(params.safeBatchKey === undefined ? {} : { safeBatchKey: params.safeBatchKey }),
     },
   };
@@ -342,6 +397,8 @@ export function findTerminologyIssues(options: LanguageCheckOptions): Finding[] 
         // No correction exists. Offering one would advertise an Apply that has
         // nothing to apply.
         correctionAvailable: false,
+        correctionReason:
+          "A required term that is absent has no text to rewrite; the author decides where it belongs.",
       }),
     );
 
@@ -418,13 +475,13 @@ export function findTerminologyIssues(options: LanguageCheckOptions): Finding[] 
         /*
          * The category used to be `houseStyle.terminology` while the
          * `profilePath` right below it said `language.terminology.<id>` — the
-         * category contradicted the field that produced it (ND-12). It is now
-         * `language.terminology.preferred`, beside its two siblings
-         * `language.terminology.missing` and `language.bannedTerm`.
+         * category contradicted the field that produced it (ND-12). All three
+         * siblings are under `language.terminology.` now (E4):
+         * `preferred`, `missing` and `banned`.
          */
         makeFinding({
-          category: banned ? "language.bannedTerm" : "language.terminology.preferred",
-          ruleId: "language/terminology",
+          category: banned ? "language.terminology.banned" : "language.terminology.preferred",
+          ruleId: banned ? "language/banned" : "language/terminology",
           profilePath: banned ? "language.bannedTerms" : `language.terminology.${rule.id}`,
           range: makeRange(range),
           message: banned
@@ -537,6 +594,18 @@ function headingParagraphs(
 }
 
 /**
+ * Whether an offset falls inside any of the given spans.
+ *
+ * Gives a heading paragraph precedence over the prohibited-capital list (E3,
+ * GA-7): a heading's words are capitalised by the heading convention, so a
+ * mid-heading capital is that convention at work, not a common noun wrongly
+ * capitalised.
+ */
+function withinRange(offset: number, ranges: readonly MatchRange[]): boolean {
+  return ranges.some((range) => offset >= range.start && offset < range.end);
+}
+
+/**
  * `capitalisation.headingCase` — the convention this house writes headings in.
  *
  * This field was declared in the schema, named in `language/capitalisation`'s
@@ -559,7 +628,7 @@ function headingParagraphs(
 function checkHeadingCase(
   text: string,
   rules: CapitalisationProfile,
-  styleByStart: ReadonlyMap<number, string> | undefined,
+  headingRanges: readonly MatchRange[],
 ): Finding[] {
   // `undefined` means the house has not chosen a heading convention, which is a
   // different answer from "sentence case" — and is the reason the field is
@@ -588,13 +657,19 @@ function checkHeadingCase(
         actual: character,
         expected,
         correctionAvailable,
+        ...(correctionAvailable
+          ? {}
+          : {
+              correctionReason:
+                "Lower-casing a capitalised word risks deleting a proper noun the profile does not list.",
+            }),
         // No batch key: each finding wants a different correction, and a key is a
         // claim that every occurrence under it wants the same edit.
       }),
     );
   };
 
-  headingParagraphs(text, styleByStart).forEach((paragraph) => {
+  headingRanges.forEach((paragraph) => {
     const raw = text.slice(paragraph.start, paragraph.end);
     const body = raw.trim();
     if (body.length === 0) return;
@@ -668,19 +743,26 @@ function checkHeadingCase(
  * Spec §4.2 capitalisation.
  *
  * Three checks with three different failure modes, reported separately rather
- * than merged: a proper noun in lower case is a different error from a common
- * noun in upper case, and both are different from a sentence that does not open
- * with a capital. One merged "capitalisation" finding would give the user a
- * single type with three meanings, and the correction for one is frequently
- * wrong for another.
+ * than merged: a heading in the wrong case, a proper noun in lower case, and a
+ * common noun in upper case. One merged "capitalisation" finding would give the
+ * user a single type with three meanings, and the correction for one is
+ * frequently wrong for another.
+ *
+ * The sentence-initial check that used to live here is **deleted** (R1/E9):
+ * sentence-initial capitalisation is a core Word grammar rule applied everywhere,
+ * and this copy false-positived on `e.g.`, `i.e.`, `Fig.` and initials. It was a
+ * worse copy of a rule Word runs reliably.
  */
 export function findCapitalisationIssues(options: LanguageCheckOptions): Finding[] {
   const { text, rules, styleByStart } = options;
   if (text.length === 0) return [];
   const capitalisation = rules.capitalisation;
+  // Computed once: the heading spans are needed both to check heading case and
+  // to give a heading precedence over the prohibited-capital list (E3, GA-7).
+  const headingRanges = headingParagraphs(text, styleByStart);
   // First, because a heading that is not in the house's case is the deviation a
   // reader notices before anything else on the page.
-  const findings: Finding[] = checkHeadingCase(text, capitalisation, styleByStart);
+  const findings: Finding[] = checkHeadingCase(text, capitalisation, headingRanges);
 
   capitalisation.properNouns.forEach((noun) => {
     const term = noun.trim();
@@ -716,6 +798,17 @@ export function findCapitalisationIssues(options: LanguageCheckOptions): Finding
     const capitalised = (term[0]?.toUpperCase() ?? "") + term.slice(1);
     findMatches(text, termPattern(capitalised, true, true)).forEach((range) => {
       /*
+       * The heading convention wins inside a heading (E3, GA-7).
+       *
+       * A title-case heading capitalises `Committee` because it is a capitalised
+       * word in a title, and `headingCase` (above) is the check that judges that.
+       * Reporting the same capital against `prohibitedCapitalised` would pit two
+       * of the house's own lists against each other on one character, which is
+       * exactly the contradiction the audit forbids. So a prohibited word inside a
+       * heading is skipped here, as a sentence-opening capital already is.
+       */
+      if (withinRange(range.start, headingRanges)) return;
+      /*
        * A capital that opens a sentence is the rule, not a violation of it.
        *
        * The list names words that are not proper nouns and so are written in
@@ -749,45 +842,6 @@ export function findCapitalisationIssues(options: LanguageCheckOptions): Finding
         }),
       );
     });
-  });
-
-  if (!capitalisation.sentenceCase) return findings;
-
-  /*
-   * A sentence opens with a capital.
-   *
-   * Matched as "a terminator, then optional opening punctuation, then a
-   * lower-case letter" and reported at the letter. Reporting at the terminator
-   * would be wrong — the deviation is the letter, and the user fixes the letter.
-   *
-   * A decimal point is excluded, because the character after `3.` is a digit
-   * and never a letter; an initial is left alone because a single capital
-   * followed by a point is not a sentence boundary the author got wrong.
-   */
-  const opening = /(?:^|(?<=[.!?])(?:["')\]]*)\s+)(?:["'(\[]*)\p{Ll}/gu;
-  [...text.matchAll(opening)].forEach((match) => {
-    const text3 = match[0];
-    // The first capture is empty at the very start of the text, so the letter's
-    // position is measured from the end of the match rather than from a group's
-    // length — a document's opening sentence is the common case, and getting it
-    // wrong makes the rule silent on exactly the text a reader looks at first.
-    const letterIndex = (match.index ?? 0) + text3.length - 1;
-    const letter = text[letterIndex];
-    if (letter === undefined) return;
-    findings.push(
-      makeFinding({
-        category: "language.capitalisation.sentenceCase",
-        ruleId: "language/capitalisation",
-        profilePath: "language.capitalisation.sentenceCase",
-        range: { start: letterIndex, end: letterIndex + 1, unit: "character" },
-        message: "A sentence opens with a capital letter",
-        severity: "warning",
-        actual: letter,
-        expected: letter.toUpperCase(),
-        correctionAvailable: true,
-        safeBatchKey: "sentenceCase",
-      }),
-    );
   });
 
   return findings.sort((left, right) => left.range.start - right.range.start);
@@ -841,6 +895,12 @@ export function findAbbreviationIssues(options: LanguageCheckOptions): Finding[]
           // Otherwise the planner has nothing to substitute, and offering
           // Approve would be an offer the Apply path cannot honour.
           correctionAvailable: approved !== undefined,
+          ...(approved === undefined
+            ? {
+                correctionReason:
+                  "The profile supplies no approved form for this abbreviation, so there is nothing to substitute.",
+              }
+            : {}),
           safeBatchKey: `abbrevProhibited:${term}`,
         }),
       );
@@ -934,6 +994,54 @@ export function findAbbreviationIssues(options: LanguageCheckOptions): Finding[]
       );
     });
   });
+
+  /*
+   * A3 — abbreviation punctuation.
+   *
+   * The dotted and undotted renderings are the same abbreviation, so this is an
+   * ordinary span-local substitution in whichever direction the house chose.
+   * Only the closed Latin set above is checked.
+   *
+   * `ponytail:` the undotted correction deletes the trailing period, so a
+   * sentence-final `etc.` becomes `etc` without its terminator. Whether that
+   * period is also the sentence's is a grammar judgement this deterministic rule
+   * does not make; the user approves each occurrence.
+   */
+  if (abbreviations.punctuation !== undefined) {
+    const wantsDotted = abbreviations.punctuation === "dotted";
+    ABBREVIATION_PUNCTUATION_PAIRS.forEach(([undotted, dotted]) => {
+      const source = wantsDotted ? undotted : dotted;
+      const target = wantsDotted ? dotted : undotted;
+      /*
+       * When the source is the *undotted* form, a following period must exclude a
+       * match: `etc` inside `etc.` is the dotted form written out, not an
+       * undotted abbreviation that needs a full stop adding. The dotted source
+       * needs no such guard — its own period is part of the match.
+       */
+      literalRanges(text, source, wantsDotted).forEach((range) => {
+        const alreadyClaimed = prohibitedSpans.some(
+          (claimed) => range.start < claimed.end && claimed.start < range.end,
+        );
+        if (alreadyClaimed) return;
+        findings.push(
+          makeFinding({
+            category: "language.abbreviation.punctuation",
+            ruleId: "language/abbreviations",
+            profilePath: "language.abbreviations.punctuation",
+            range: makeRange(range),
+            message: `“${source}” is written ${
+              wantsDotted ? "without its full stops" : "with full stops"
+            } where this house prefers “${target}”`,
+            severity: "warning",
+            actual: text.slice(range.start, range.end),
+            expected: target,
+            correctionAvailable: true,
+            safeBatchKey: `abbrevPunctuation:${source}`,
+          }),
+        );
+      });
+    });
+  }
 
   return findings.sort((left, right) => left.range.start - right.range.start);
 }
@@ -1039,6 +1147,8 @@ export function findNumberIssues(options: LanguageCheckOptions): Finding[] {
           // Spelling out a numeral rewrites the author's prose. Reporting it
           // without a correction is the honest answer: the user decides.
           correctionAvailable: false,
+          correctionReason:
+            "Spelling a numeral out rewrites the author's prose, which the tool must not do for them.",
         }),
       );
     });
@@ -1135,7 +1245,13 @@ export function findNumberIssues(options: LanguageCheckOptions): Finding[] {
          * the same edit.
          */
         correctionAvailable: !wantsTo && !chained,
-        ...(wantsTo || chained ? {} : { safeBatchKey: `range:${numbers.rangeStyle}` }),
+        ...(wantsTo || chained
+          ? {
+              correctionReason: wantsTo
+                ? "Rewriting a range as words changes the author's register."
+                : "Rewriting one separator inside a chained figure would guess which chain element it is.",
+            }
+          : { safeBatchKey: `range:${numbers.rangeStyle}` }),
       }),
     );
   });
@@ -1252,6 +1368,92 @@ function describeShape(id: string): string {
   return DATE_SHAPE_LABELS[id as DateShapeId] ?? id;
 }
 
+/** The fields a recognised date names, and the separator it wrote between them. */
+interface DateParts {
+  day: number;
+  month: number;
+  year: string;
+  separator: string;
+}
+
+/**
+ * Read the day, month and year out of a date whose field order is known.
+ *
+ * The `shape` was already decided by `describeDateShape`, so this does not
+ * re-derive it: `dmy` and `mdy` differ only in which captured field is the day,
+ * and `numeric` — both fields valid as either — has no order to read and returns
+ * null.
+ */
+function parseDateParts(found: string, shape: string): DateParts | null {
+  if (shape === "year-first") {
+    const match = /^(\d{4})([-/.])(\d{1,2})[-/.](\d{1,2})$/u.exec(found);
+    if (match === null) return null;
+    return {
+      year: match[1] ?? "",
+      month: Number(match[3]),
+      day: Number(match[4]),
+      separator: match[2] ?? "-",
+    };
+  }
+  if (shape === "dmy" || shape === "mdy") {
+    const match = /^(\d{1,2})([-/.])(\d{1,2})[-/.](\d{2,4})$/u.exec(found);
+    if (match === null) return null;
+    const first = Number(match[1]);
+    const second = Number(match[3]);
+    return {
+      day: shape === "dmy" ? first : second,
+      month: shape === "dmy" ? second : first,
+      year: match[4] ?? "",
+      separator: match[2] ?? "/",
+    };
+  }
+  if (shape === "day-month-year") {
+    const match = /^(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{4})$/u.exec(found);
+    if (match === null) return null;
+    const month = monthNumber(match[2] ?? "");
+    if (month === null) return null;
+    // A spelled date carries no separator of its own; a numeric target falls
+    // back to the commonest one rather than inventing a hyphen the source never
+    // used.
+    return { day: Number(match[1]), month, year: match[3] ?? "", separator: "/" };
+  }
+  return null;
+}
+
+/**
+ * Rewrite a field-ordered date into the shape the house prefers (C6, G6).
+ *
+ * Returns null where the field order is not known — the `numeric` shape, which
+ * is the one case where reordering the fields would be the tool deciding which
+ * day the date names. That null is what keeps a `language.date.format` finding
+ * report-only exactly when it should be, without the caller re-deciding.
+ *
+ * The source's separator and year width are preserved: a house that wrote
+ * `25/12/26` is answered with a rearrangement, not with a four-digit year or a
+ * new separator it never used. `day-month-year` is the one shape that spells the
+ * month, because naming it is what that shape means.
+ */
+function formatDateShape(found: string, shape: string, targetId: string): string | null {
+  const parts = parseDateParts(found, shape);
+  if (parts === null) return null;
+  const dd = String(parts.day).padStart(2, "0");
+  const mm = String(parts.month).padStart(2, "0");
+  switch (targetId) {
+    case "year-first":
+      return `${parts.year}${parts.separator}${mm}${parts.separator}${dd}`;
+    case "dmy":
+      return `${dd}${parts.separator}${mm}${parts.separator}${parts.year}`;
+    case "mdy":
+      return `${mm}${parts.separator}${dd}${parts.separator}${parts.year}`;
+    case "day-month-year": {
+      const name = MONTH_NAMES[parts.month - 1];
+      return name === undefined ? null : `${parts.day} ${name} ${parts.year}`;
+    }
+    default:
+      return null;
+  }
+}
+
 /**
  * Spec §4.2 dates.
  *
@@ -1300,7 +1502,7 @@ export function findDateIssues(options: LanguageCheckOptions): Finding[] {
       findings.push(
         makeFinding({
           category: "language.date.ambiguous",
-          ruleId: "language/dates",
+          ruleId: "language/dateAmbiguous",
           profilePath: "language.dates.requireUnambiguous",
           range: { start, end: start + found.length, unit: "character" },
           message: "This date is ambiguous: it could be read as day-first or month-first",
@@ -1311,11 +1513,21 @@ export function findDateIssues(options: LanguageCheckOptions): Finding[] {
           // reader guessed the other way. The user resolves it; the tool
           // points at it.
           correctionAvailable: false,
+          correctionReason:
+            "Which field is the day cannot be known without the reader resolving it.",
         }),
       );
       return;
     }
 
+    /*
+     * A field-ordered date can be rewritten: `dmy`, `mdy`, `year-first` and
+     * `day-month-year` each fix which field is the day, so rearranging them
+     * restates the same date (C6, G6). The formatter returns the replacement it
+     * computed, or null where the order is unknown — the `numeric` shape, which
+     * is the one case where a rewrite would be a guess.
+     */
+    const reformatted = formatDateShape(found, shape, preferred.id);
     findings.push(
       makeFinding({
         category: "language.date.format",
@@ -1325,11 +1537,14 @@ export function findDateIssues(options: LanguageCheckOptions): Finding[] {
         message: `Dates in this style are written ${describeShape(preferred.id)}`,
         severity: "warning",
         actual: found,
-        expected: "",
-        // The scanner knows the shape it found and the shape wanted, but
-        // converting between them means deciding which field is the day, and
-        // that is the guess this whole rule exists not to make.
-        correctionAvailable: false,
+        expected: reformatted ?? "",
+        ...(reformatted === null
+          ? {
+              correctionAvailable: false,
+              correctionReason:
+                "Converting between date shapes means deciding which field is the day.",
+            }
+          : { correctionAvailable: true }),
       }),
     );
   });
@@ -1353,9 +1568,10 @@ export function findCurrencyIssues(options: LanguageCheckOptions): Finding[] {
   const currency = rules.currency;
 
   if (currency.representation === "symbol") {
-    [
-      ...text.matchAll(/(?<!\p{L})\d[\d.,\s]*\s?(?:USD|EUR|GBP|JPY|AUD|CAD|CHF|SEK|NOK|DKK)\b/gu),
-    ].forEach((match) => {
+    // Built from `CURRENCY_CODES`, the same constant the magnitude marker reads
+    // (E5, GA-8), so the two code lists cannot diverge.
+    const writtenAsCode = new RegExp(`(?<!\\p{L})\\d[\\d.,\\s]*\\s?(?:${CURRENCY_CODES})\\b`, "gu");
+    [...text.matchAll(writtenAsCode)].forEach((match) => {
       const start = match.index;
       if (start === undefined) return;
       findings.push(
@@ -1371,18 +1587,79 @@ export function findCurrencyIssues(options: LanguageCheckOptions): Finding[] {
           // Which symbol stands for a code is the profile's business, and the
           // schema records no mapping to make the substitution from.
           correctionAvailable: false,
+          correctionReason:
+            "The profile records no code-to-symbol mapping to make the substitution from.",
+        }),
+      );
+    });
+  }
+
+  if (currency.representation === "code") {
+    // Built from `CURRENCY_SYMBOLS`, so the symbol-glyph set has one owner (E5).
+    const writtenAsSymbol = new RegExp(
+      `(?<!\\p{L})(?:\\d[\\d.,\\s]*\\s?(?:${CURRENCY_SYMBOLS})|(?:${CURRENCY_SYMBOLS})\\s?\\d[\\d.,\\s]*)(?!\\p{L})`,
+      "gu",
+    );
+    [...text.matchAll(writtenAsSymbol)].forEach((match) => {
+      const start = match.index;
+      if (start === undefined) return;
+      findings.push(
+        makeFinding({
+          category: "language.currency.representation",
+          ruleId: "language/currency",
+          profilePath: "language.currency.representation",
+          range: { start, end: start + match[0].length, unit: "character" },
+          message: "This style writes currency as a code, not a symbol",
+          severity: "warning",
+          actual: match[0],
+          expected: "",
+          // Which code stands for a symbol is the profile's business, and the
+          // schema records no mapping to make the substitution from.
+          correctionAvailable: false,
+          correctionReason:
+            "The profile records no symbol-to-code mapping to make the substitution from.",
         }),
       );
     });
   }
 
   /*
-   * Symbol spacing, on the same "is this the wanted form" comparison as
+   * Currency spacing, on the same "is this the wanted form" comparison as
    * percentage spacing: a rule that skipped the already-correct case reported
    * nothing at all.
+   *
+   * **Symbols and codes, one rule (C4, G5).** A symbol's spacing is the house's
+   * choice (`symbolSpacing`). A code is a word: the schema writes the `code`
+   * representation as `GBP 100` (StyleProfile.ts), so a code always wants a
+   * single space whatever the symbol setting says, and `GBP100` is found and
+   * corrected to `GBP 100`. Each gap therefore carries its own expectation, and
+   * the batch key derives from that expectation rather than the profile field,
+   * so two gaps wanting different fixes never share a key.
    */
-  const wantsSpace = currency.symbolSpacing === "space";
-  gapsBefore(text, /\d+(?:[.,]\d+)*/gu, /[$£€¥]/u).forEach(({ start, end }) => {
+  const symbolWantsSpace = currency.symbolSpacing === "space";
+  // The predecessor test sees one character, so the character class alone is
+  // enough: for the `R$` compound the character before the gap is the `$`.
+  const symbolBefore = new RegExp(`[${CURRENCY_SYMBOL_CHARS}]`, "u");
+  const spacingGaps: { start: number; end: number; wantsSpace: boolean }[] = gapsBefore(
+    text,
+    /\d+(?:[.,]\d+)*/gu,
+    symbolBefore,
+  ).map((gap) => ({ ...gap, wantsSpace: symbolWantsSpace }));
+  const codeAfter = new RegExp(`(\\d[\\d.,]*)([ \\t]*)(?=(?:${CURRENCY_CODES})\\b)`, "gu");
+  [...text.matchAll(codeAfter)].forEach((match) => {
+    const amount = match[1] ?? "";
+    const gap = match[2] ?? "";
+    const start = (match.index ?? 0) + amount.length;
+    spacingGaps.push({ start, end: start + gap.length, wantsSpace: true });
+  });
+  const codeBefore = new RegExp(`(?:${CURRENCY_CODES})([ \\t]*)(?=\\d)`, "gu");
+  [...text.matchAll(codeBefore)].forEach((match) => {
+    const gap = match[1] ?? "";
+    const start = (match.index ?? 0) + match[0].length - gap.length;
+    spacingGaps.push({ start, end: start + gap.length, wantsSpace: true });
+  });
+
+  spacingGaps.forEach(({ start, end, wantsSpace }) => {
     const gap = text.slice(start, end);
     if (gap.length > 0 === wantsSpace) return;
     findings.push(
@@ -1392,13 +1669,13 @@ export function findCurrencyIssues(options: LanguageCheckOptions): Finding[] {
         profilePath: "language.currency.symbolSpacing",
         range: { start, end, unit: "character" },
         message: wantsSpace
-          ? "A currency symbol is separated from its amount by a space"
-          : "A currency symbol is written tight against its amount",
+          ? "A currency amount is separated from its currency by a space"
+          : "A currency amount is written tight against its currency",
         severity: "warning",
         actual: gap,
         expected: wantsSpace ? " " : "",
         correctionAvailable: true,
-        safeBatchKey: `currencySpacing:${currency.symbolSpacing}`,
+        safeBatchKey: `currencySpacing:${wantsSpace ? "space" : "tight"}`,
       }),
     );
   });
@@ -1420,7 +1697,7 @@ export function findCurrencyIssues(options: LanguageCheckOptions): Finding[] {
    * the author meant, which is the guess the currency rule exists not to make. The
    * finding names the convention and stops.
    */
-  const markerBefore = new RegExp(`[$£€¥]|(?:${CURRENCY_CODES})$`, "u");
+  const markerBefore = new RegExp(`(?:${CURRENCY_SYMBOLS})|(?:${CURRENCY_CODES})$`, "u");
 
   currencyAmounts(text, markerBefore).forEach(({ run, runStart, suffix }) => {
     const digits = run.replace(/\D/gu, "").length;
@@ -1437,6 +1714,8 @@ export function findCurrencyIssues(options: LanguageCheckOptions): Finding[] {
           actual: run,
           expected: "",
           correctionAvailable: false,
+          correctionReason:
+            "Expanding an abbreviation needs the tool to decide which magnitude the author meant.",
         }),
       );
       return;
@@ -1453,6 +1732,8 @@ export function findCurrencyIssues(options: LanguageCheckOptions): Finding[] {
           actual: run,
           expected: "",
           correctionAvailable: false,
+          correctionReason:
+            "Abbreviating an amount replaces the figure with a rounded one, which a formatting rule must not do.",
         }),
       );
     }
@@ -1468,8 +1749,34 @@ interface CurrencyAmount {
   readonly suffix: string | undefined;
 }
 
-/** The currency markers this rule recognises, symbol or code. */
-const CURRENCY_CODES = "USD|EUR|GBP|JPY|AUD|CAD|CHF|SEK|NOK|DKK";
+/*
+ * The currency markers this rule recognises, as regex source built once and
+ * shared by every check (E5, GA-8).
+ *
+ * **One source per list, and the reason.** Before this, the symbol-representation
+ * regex hard-coded its own copy of the code list while the magnitude marker read
+ * `CURRENCY_CODES`, so a code recognised by one check could be invisible to the
+ * other — exactly the divergence the audit's `GA-8` rider forbids. Both the
+ * representation regexes and the magnitude marker are now built from these two
+ * constants.
+ */
+
+/** The ISO 4217 codes this rule recognises, as a regex alternation. */
+const CURRENCY_CODES =
+  "USD|EUR|GBP|JPY|AUD|CAD|CHF|SEK|NOK|DKK|INR|CNY|BRL|ZAR|KRW|MXN|SGD|HKD|NZD|TRY|AED|SAR|PLN|THB|IDR|MYR|PHP|VND|CZK|HUF|ILS|CLP|COP|ARS|EGP|NGN|UAH|RON|BGN|ISK";
+
+/**
+ * The single-character currency symbols this rule recognises.
+ *
+ * Kept apart from the compound symbols because a character class reads each
+ * character independently: `R` and `$` in a class would be two symbols, and the
+ * `R` of an ordinary word would match. `R$` is added only where a symbol *group*
+ * is built.
+ */
+const CURRENCY_SYMBOL_CHARS = "$£€¥₹₩";
+
+/** The currency symbol group: single characters plus the `R$` compound. */
+const CURRENCY_SYMBOLS = `[${CURRENCY_SYMBOL_CHARS}]|R\\$`;
 
 /**
  * Every digit run written immediately after a currency marker.
@@ -1506,6 +1813,21 @@ function currencyAmounts(text: string, marker: RegExp): CurrencyAmount[] {
     });
   });
   return amounts;
+}
+
+/**
+ * Match a declared unit name, tolerating an optional trailing plural (E2).
+ *
+ * A house that declares `kilogram → kg` means the *measurement*, whether the
+ * document writes `5 kilogram` or `5 kilograms`: the plural is English grammar,
+ * not a different unit. The `s`/`es` is optional, and the Unicode-aware
+ * boundary keeps a longer word out (`kilogramme`), so the substitution reports
+ * the same finding either way and always replaces the whole word with the
+ * declared symbol.
+ */
+function unitNamePattern(name: string): RegExp {
+  const escaped = escapeRegExp(name);
+  return new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?:s|es)?(?![\\p{L}\\p{N}_])`, "giu");
 }
 
 /**
@@ -1572,7 +1894,7 @@ export function findUnitIssues(options: LanguageCheckOptions): Finding[] {
     // case-only difference belongs to the capitalisation check below.
     if (trimmedName.toLowerCase() === trimmedSymbol.toLowerCase()) return;
 
-    findMatches(text, termPattern(trimmedName, true, false)).forEach((range) => {
+    findMatches(text, unitNamePattern(trimmedName)).forEach((range) => {
       // Already preferred — the document wrote the symbol, so nothing to say.
       if (text.slice(range.start, range.end).toLowerCase() === trimmedSymbol.toLowerCase()) return;
       if ([...claimed].some((start) => start < range.end && range.start < start + 1)) return;
@@ -1661,6 +1983,276 @@ export function findUnitIssues(options: LanguageCheckOptions): Finding[] {
   return findings.sort((left, right) => left.range.start - right.range.start);
 }
 
+/**
+ * Spec §4.2 time-of-day (A4).
+ *
+ * A digit run (with an optional `:mm`) followed by an `am`/`pm` marker. The
+ * leading digit is what keeps the marker honest: without it `am` matches the
+ * verb in "I am", so the check is anchored on a time rather than on the two
+ * letters, and the case and spacing of the marker are what get reported.
+ */
+const TIME_MERIDIEM = /(\d{1,2}(?::\d{2})?)([ \t]*)([AaPp][Mm])(?![\p{L}])/gu;
+
+/** A 24-hour clock time, as `17:30`, with no am/pm marker. */
+const TIME_TWENTY_FOUR = /(?<![\d:])(?:[01]?\d|2[0-3]):[0-5]\d(?![\d:])/gu;
+
+export function findTimeIssues(options: LanguageCheckOptions): Finding[] {
+  const { text, rules } = options;
+  if (text.length === 0) return [];
+  const time = rules.time;
+  if (time.spacing === undefined && time.meridiemCase === undefined && time.format === undefined) {
+    return [];
+  }
+  const findings: Finding[] = [];
+
+  [...text.matchAll(TIME_MERIDIEM)].forEach((match) => {
+    const meridiem = match[3] ?? "";
+    const gap = match[2] ?? "";
+    const timeStart = match.index ?? 0;
+    const meridiemStart = timeStart + match[0].length - meridiem.length;
+
+    if (time.spacing !== undefined) {
+      const wantsSpace = time.spacing === "space";
+      if (gap.length > 0 !== wantsSpace) {
+        findings.push(
+          makeFinding({
+            category: "language.time.spacing",
+            ruleId: "language/time",
+            profilePath: "language.time.spacing",
+            range: { start: meridiemStart - gap.length, end: meridiemStart, unit: "character" },
+            message: wantsSpace
+              ? "A time is separated from its am/pm marker by a space"
+              : "A time is written tight against its am/pm marker",
+            severity: "warning",
+            actual: gap,
+            expected: wantsSpace ? " " : "",
+            correctionAvailable: true,
+            safeBatchKey: `timeSpacing:${wantsSpace ? "space" : "tight"}`,
+          }),
+        );
+      }
+    }
+
+    if (time.meridiemCase !== undefined) {
+      const wanted =
+        time.meridiemCase === "upper" ? meridiem.toUpperCase() : meridiem.toLowerCase();
+      if (meridiem !== wanted) {
+        findings.push(
+          makeFinding({
+            category: "language.time.meridiemCase",
+            ruleId: "language/time",
+            profilePath: "language.time.meridiemCase",
+            range: {
+              start: meridiemStart,
+              end: meridiemStart + meridiem.length,
+              unit: "character",
+            },
+            message: `The am/pm marker is written ${
+              time.meridiemCase === "upper" ? "in lower case" : "in upper case"
+            }`,
+            severity: "warning",
+            actual: meridiem,
+            expected: wanted,
+            correctionAvailable: true,
+            safeBatchKey: `timeCase:${time.meridiemCase}`,
+          }),
+        );
+      }
+    }
+
+    if (time.format === "24") {
+      // Anchored on the digits, not the whole match, so the report-only format
+      // finding never overlaps the spacing or case findings beside it.
+      const digitSpan = match[1] ?? "";
+      findings.push(
+        makeFinding({
+          category: "language.time.format",
+          ruleId: "language/time",
+          profilePath: "language.time.format",
+          range: { start: timeStart, end: timeStart + digitSpan.length, unit: "character" },
+          message: "A 12-hour time is written where this house prefers the 24-hour clock",
+          severity: "warning",
+          actual: digitSpan,
+          expected: "",
+          correctionAvailable: false,
+          correctionReason:
+            "Converting to the 24-hour clock means deciding which half of the day the time is in.",
+        }),
+      );
+    }
+  });
+
+  if (time.format === "12") {
+    [...text.matchAll(TIME_TWENTY_FOUR)].forEach((match) => {
+      const start = match.index ?? 0;
+      findings.push(
+        makeFinding({
+          category: "language.time.format",
+          ruleId: "language/time",
+          profilePath: "language.time.format",
+          range: { start, end: start + match[0].length, unit: "character" },
+          message: "A 24-hour time is written where this house prefers the 12-hour clock",
+          severity: "warning",
+          actual: match[0],
+          expected: "",
+          correctionAvailable: false,
+          correctionReason:
+            "Converting to the 12-hour clock means deciding whether the time is am or pm.",
+        }),
+      );
+    });
+  }
+
+  return findings.sort((left, right) => left.range.start - right.range.start);
+}
+
+/** Every offset in a line at which one of the glyphs occurs. */
+function glyphOffsets(line: string, glyphs: readonly string[]): number[] {
+  if (glyphs.length === 0) return [];
+  const pattern = new RegExp(glyphs.map(escapeRegExp).join("|"), "gu");
+  return [...line.matchAll(pattern)].map((match) => match.index ?? 0);
+}
+
+/**
+ * A8 — delimiter pairing.
+ *
+ * An odd number of a delimiter in one paragraph means one is unclosed or one too
+ * many. Where the missing one belongs is the author's decision, so this is
+ * report-only. The quote glyph counted follows the typography profile, so the
+ * check reads the characters the house actually writes; parentheses are always
+ * counted.
+ *
+ * `profilePath` names the one setting the rule declares — the quote glyph it
+ * pairs. A parenthesis finding shares the category and therefore the declared
+ * path: the two are one check over one paragraph, and a path is required on every
+ * finding.
+ */
+export function findDelimiterPairingIssues(options: LanguageCheckOptions): Finding[] {
+  const { text } = options;
+  if (text.length === 0) return [];
+  const quotes =
+    options.doubleQuoteStyle === "straight"
+      ? ['"']
+      : options.doubleQuoteStyle === "curly"
+        ? ["\u201C", "\u201D"]
+        : ['"', "\u201C", "\u201D"];
+  const checks: readonly (readonly [readonly string[], string])[] = [
+    [quotes, "double quotes"],
+    [["(", ")"], "parentheses"],
+  ];
+  const findings: Finding[] = [];
+
+  let lineStart = 0;
+  text.split("\n").forEach((line) => {
+    checks.forEach(([glyphs, label]) => {
+      const offsets = glyphOffsets(line, glyphs);
+      if (offsets.length % 2 === 0) return;
+      const first = offsets[0] ?? 0;
+      findings.push(
+        makeFinding({
+          category: "language.delimiterPairing",
+          ruleId: "language/delimiterPairing",
+          profilePath: "typography.doubleQuotes",
+          range: { start: lineStart + first, end: lineStart + first + 1, unit: "character" },
+          message: `The ${label} in this paragraph do not pair up`,
+          severity: "warning",
+          actual: text.slice(lineStart + first, lineStart + first + 1),
+          expected: "",
+          correctionAvailable: false,
+          correctionReason:
+            "An unclosed delimiter has no single right place to close it; which one is missing is the author's decision.",
+        }),
+      );
+    });
+    lineStart += line.length + 1;
+  });
+
+  return findings.sort((left, right) => left.range.start - right.range.start);
+}
+
+/**
+ * A10 — list-item consistency.
+ *
+ * A document-consistency vote rather than a house standard: the majority
+ * convention across the acquired list items is the standard, and an item that
+ * deviates is reported. Nothing is rewritten, because the direction of the fix
+ * (bring the minority up, or the majority down) is the author's decision. Ties
+ * are silent — with no majority there is no standard to compare against.
+ */
+export function findListPunctuationIssues(options: LanguageCheckOptions): Finding[] {
+  const { text, rules } = options;
+  if (!rules.lists) return [];
+  const items = options.listItems ?? [];
+
+  // Locate each item in order, so the offsets follow the document rather than
+  // the node list. An item whose text is not found is skipped rather than
+  // guessed at.
+  const spans: MatchRange[] = [];
+  let cursor = 0;
+  items.forEach((item) => {
+    const trimmed = item.trim();
+    if (trimmed.length === 0) return;
+    const at = text.indexOf(trimmed, cursor);
+    if (at === -1) return;
+    spans.push({ start: at, end: at + trimmed.length });
+    cursor = at + trimmed.length;
+  });
+  if (spans.length < 2) return [];
+
+  const capitalised = spans.map((span) => /^[\p{Lu}]/u.test(text.slice(span.start, span.end)));
+  const punctuated = spans.map((span) => /[.;:,]$/.test(text.slice(span.start, span.end)));
+
+  const majority = (votes: readonly boolean[]): boolean | null => {
+    const yes = votes.filter(Boolean).length;
+    const no = votes.length - yes;
+    if (yes === no) return null;
+    return yes > no;
+  };
+
+  const report = (span: MatchRange, message: string): Finding =>
+    makeFinding({
+      category: "language.listPunctuation",
+      ruleId: "language/listPunctuation",
+      profilePath: "language.lists",
+      range: makeRange(span),
+      message,
+      severity: "warning",
+      actual: text.slice(span.start, span.end),
+      expected: "",
+      correctionAvailable: false,
+      correctionReason:
+        "ToneForge detects the majority convention but does not decide which item is the standard; that is the author's call.",
+    });
+
+  const findings: Finding[] = [];
+  const capMajority = majority(capitalised);
+  const punctMajority = majority(punctuated);
+  spans.forEach((span, index) => {
+    if (capMajority !== null && capitalised[index] !== capMajority) {
+      findings.push(
+        report(
+          span,
+          capMajority
+            ? "This list item starts in lower case while most in the list open with a capital"
+            : "This list item opens with a capital while most in the list start in lower case",
+        ),
+      );
+    }
+    if (punctMajority !== null && punctuated[index] !== punctMajority) {
+      findings.push(
+        report(
+          span,
+          punctMajority
+            ? "This list item has no end punctuation while most in the list carry one"
+            : "This list item carries end punctuation while most in the list do not",
+        ),
+      );
+    }
+  });
+
+  return findings.sort((left, right) => left.range.start - right.range.start);
+}
+
 /** Every language finding, in document order. */
 export function findLanguageIssues(options: LanguageCheckOptions): Finding[] {
   return [
@@ -1671,5 +2263,8 @@ export function findLanguageIssues(options: LanguageCheckOptions): Finding[] {
     ...findDateIssues(options),
     ...findCurrencyIssues(options),
     ...findUnitIssues(options),
+    ...findTimeIssues(options),
+    ...findDelimiterPairingIssues(options),
+    ...findListPunctuationIssues(options),
   ].sort((left, right) => left.range.start - right.range.start || left.range.end - right.range.end);
 }

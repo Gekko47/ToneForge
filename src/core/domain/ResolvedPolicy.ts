@@ -92,9 +92,71 @@ export type ResolvedPolicy = z.infer<typeof ResolvedPolicySchema>;
  * object. The governance merge that used to happen here is gone - wording is
  * authored on the profile, and a second place to write it was the ambiguity the
  * audit's §3 describes.
+ *
+ * No rule reads `houseStyle` any more. `spellingVariant` is metadata and
+ * `capitalization.titleCaseWords` is folded into `language` by
+ * `foldLegacyTitleCase` below (E7/ADR-0129); the section is still resolved so a
+ * rule that needs it later gets the schema defaults rather than `undefined`.
  */
 function resolveHouseStyle(learned: StyleProfile["houseStyle"]): HouseStyle {
   return HouseStyleSchema.parse(learned);
+}
+
+/**
+ * Fold the legacy title-case word list into `properNouns` (E7/ADR-0129).
+ *
+ * `houseStyle.capitalization.titleCaseWords` and
+ * `language.capitalisation.properNouns` performed the same operation — capitalise
+ * a listed word wherever it appears — so they are one behaviour with one owner now
+ * (ADR-0126). The legacy rule and its category are deleted and `properNouns` owns
+ * the behaviour.
+ *
+ * The legacy field stays readable and this fold keeps producing the findings a
+ * profile authored under the old editor always produced. It is a one-way data
+ * migration into the single owner, not a reconciliation of two live owners: after
+ * it runs, no rule reads `titleCaseWords`.
+ *
+ * Not a state migration: a profile re-parses through `StyleProfileSchema` on every
+ * load, so folding at resolve time reaches every record — draft, published and
+ * revision — without a version bump.
+ */
+function foldLegacyTitleCase(
+  language: LanguageConventionProfile,
+  houseStyle: HouseStyle,
+): LanguageConventionProfile {
+  const legacy = houseStyle.capitalization.titleCaseWords;
+  if (legacy.length === 0) return language;
+
+  const existing = language.capitalisation.properNouns;
+  const merged = [...existing];
+  legacy.forEach((rawWord) => {
+    const term = capitaliseFirstLetter(rawWord.trim());
+    if (term.length === 0) return;
+    // Case-insensitive, because `properNouns` matches case-insensitively and two
+    // entries differing only in case would report the same word twice.
+    if (merged.some((entry) => entry.toLowerCase() === term.toLowerCase())) return;
+    merged.push(term);
+  });
+  if (merged.length === existing.length) return language;
+
+  return { ...language, capitalisation: { ...language.capitalisation, properNouns: merged } };
+}
+
+/**
+ * The legacy word as `properNouns` stores it — first letter upper case.
+ *
+ * The legacy list held lower-case words ("the", "value") because its rule
+ * capitalised them wherever they appeared; `properNouns` stores the *target*
+ * form, so a lower-case entry would produce a no-op correction. Only the first
+ * character is raised, matching the legacy rule's single-character correction.
+ * `ponytail:` a word that begins with punctuation or an internal capital
+ * ("iPhone") is not reproduced exactly — the common case is a plain word, and
+ * the ceiling is a house re-entering such a term under Proper nouns directly.
+ */
+function capitaliseFirstLetter(term: string): string {
+  const first = term.charAt(0);
+  if (first === "") return term;
+  return first.toLocaleUpperCase() + term.slice(1);
 }
 
 /**
@@ -194,6 +256,8 @@ export function resolveResolvedPolicy(
   const governance = GovernanceProfileSchema.parse(governanceInput);
   const revision = profile.revision;
 
+  const houseStyle = resolveHouseStyle(profile.houseStyle);
+
   return ResolvedPolicySchema.parse({
     schemaVersion: 1,
     profile,
@@ -213,8 +277,8 @@ export function resolveResolvedPolicy(
      * `resolveLanguage` will gain the same treatment when the migrated terminology
      * rules are wired.
      */
-    houseStyle: resolveHouseStyle(profile.houseStyle),
-    language: resolveLanguage(profile.language),
+    houseStyle,
+    language: foldLegacyTitleCase(resolveLanguage(profile.language), houseStyle),
     formatting: profile.formatting,
     structure: profile.structure,
     semantic: resolveSemantic(profile.semantic, governance.editorial),

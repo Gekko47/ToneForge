@@ -190,11 +190,12 @@ describe("unapprovableReason", () => {
   });
 
   it("says there is nothing to approve when an advisory finding gives no reason", () => {
-    expect(unapprovableReason(finding({ actionable: false }))).toContain("nothing to approve");
+    expect(unapprovableReason(finding({ actionable: false }))).toContain(
+      "no correction to approve",
+    );
   });
 
-  it("uses the spec's wording when a correction exists but the host cannot make it", () => {
-    // Spec §14.7, quoted rather than paraphrased.
+  it("names a neutral reason when a correction exists but none is offered (C7, G7)", () => {
     const reason = unapprovableReason(
       finding({
         deterministic: {
@@ -203,9 +204,10 @@ describe("unapprovableReason", () => {
         },
       }),
     );
-    expect(reason).toBe(
-      "Detected, but ToneForge cannot safely correct this property in this Word host.",
-    );
+    expect(reason).toBe("Detected, but ToneForge offers no safe correction for this property.");
+    // The defect G7 names is a host-scoped fallback, which is usually false: the
+    // obstacle is a semantic decision, an absent mapping or the absence of text.
+    expect(reason?.toLowerCase()).not.toContain("host");
   });
 
   it("prefers the engine's correction reason over the generic wording", () => {

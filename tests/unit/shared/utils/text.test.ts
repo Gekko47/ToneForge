@@ -8,6 +8,7 @@ import {
   stdDev,
   normalizeLineEndings,
   stripParagraphMark,
+  monthNumber,
 } from "../../../../src/shared/utils/index";
 
 describe("splitSentences", () => {
@@ -98,5 +99,23 @@ describe("stripParagraphMark", () => {
   it("does not touch a mark that is not trailing", () => {
     // Only a paragraph's own boundary is representational; an internal break is content.
     expect(stripParagraphMark("a\rb")).toBe("a\rb");
+  });
+});
+
+describe("monthNumber", () => {
+  it("resolves a full month name to its number", () => {
+    expect(monthNumber("May")).toBe(5);
+    expect(monthNumber("December")).toBe(12);
+  });
+
+  it("resolves a three-letter prefix, which is what the recogniser accepts", () => {
+    expect(monthNumber("Jan")).toBe(1);
+    // `Sept` is a prefix of September, so an abbreviated date still resolves.
+    expect(monthNumber("Sept")).toBe(9);
+  });
+
+  it("refuses an ambiguous or too-short name rather than guessing", () => {
+    expect(monthNumber("Ma")).toBeNull();
+    expect(monthNumber("Foo")).toBeNull();
   });
 });

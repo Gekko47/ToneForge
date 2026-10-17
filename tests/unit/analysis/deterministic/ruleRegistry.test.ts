@@ -197,6 +197,27 @@ describe("deterministic rule registry", () => {
     });
   });
 
+  it("emits only real finding categories, not UI group names", () => {
+    /*
+     * A UI group name like `language.abbreviation` is not a finding category —
+     * no finding ever carries it as a `category`. Including it in `emits` means
+     * the registry claims to emit something it never does.
+     */
+    const uiGroupNames = new Set([
+      "language.abbreviation",
+      "language.currency",
+      "language.unit",
+      "language.date",
+    ]);
+
+    allRules().forEach((rule) => {
+      const declared = rule.emits ?? [rule.category];
+      declared.forEach((category) => {
+        expect(uiGroupNames.has(category)).toBe(false);
+      });
+    });
+  });
+
   it("attaches a body to every rule the profile can reach a finding through", () => {
     /*
      * A rule with no `analyze` produces nothing. That is the correct state for

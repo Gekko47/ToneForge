@@ -145,8 +145,13 @@ const diffFields: readonly { label: string; path: readonly string[] }[] = [
    * reporting "Sentence case: true to false" for a field that no longer exists.
    * A user reading that would conclude the product changed a setting it cannot
    * show them.
+   *
+   * The title-case word list keeps its entry — it still round-trips through the
+   * editor and still feeds findings, because `resolveResolvedPolicy` folds it into
+   * `language.capitalisation.properNouns` (E7/ADR-0129). The label says "legacy" so
+   * a changelog line sends the reader to the section that now owns the behaviour.
    */
-  { label: "Title-case words", path: ["houseStyle", "capitalization", "titleCaseWords"] },
+  { label: "Title-case words (legacy)", path: ["houseStyle", "capitalization", "titleCaseWords"] },
   /*
    * The spelling variant is the one house-style field deliberately *not* wired
    * to a rule (spec §4.3 removed the scanner; the value stays as metadata). It is

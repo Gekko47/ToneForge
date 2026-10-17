@@ -30,7 +30,25 @@ import { ChangePlanSchema } from "../../src/core/domain/ChangePlan";
 import { hashDocument } from "../../src/word/documentReader";
 import type { FormattingSnapshot } from "../../src/formatting/formattingSnapshot";
 
-const PROFILE = StyleProfileSchema.parse(SAMPLE_PROFILE);
+/*
+ * E9 removed `capitalisation.sentenceCase`, which is what used to make the
+ * lower-case body text `"hello world"` produce a correctable finding — a
+ * sentence opening without a capital. The pipeline tests below need a document
+ * the deterministic review will act on, so the profile supplies a case-sensitive
+ * substitution instead: `hello` → `greetings`.
+ *
+ * It is case-sensitive on purpose. `"Hello world"` (the "skips the apply step
+ * when there are no findings" case) must still produce nothing, and the only
+ * difference between the two bodies is the case of the first word.
+ */
+const PROFILE = StyleProfileSchema.parse({
+  ...SAMPLE_PROFILE,
+  language: {
+    terminology: [
+      { id: "sample-greeting", source: "hello", caseSensitive: true, replacement: "greetings" },
+    ],
+  },
+});
 
 const FULL_CAPABILITIES: WordCapabilities = {
   supportsInsertText: true,
