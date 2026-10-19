@@ -291,6 +291,43 @@ Changes. The existing mutation path remains fail-closed through
 [`applyReviewedPlan()`](src/reformat/orchestrator.ts) and
 [`revisionAdapter.ts`](src/word/revisionAdapter.ts).
 
+### Findings labels, range bounds, and reviewed/raw relocation — 2026-10-19
+
+Recorded under ADR-0155 and ADR-0156. Full suite: **3473 tests pass** across
+**255 files**, global line coverage **92.44%**; all thirteen stages of
+`npm run verify` are green, build and manifest included.
+
+- **A findings group is named from a declared label, not its category string**
+  (ADR-0155). [`findingLabels.ts`](src/taskpane/findingLabels.ts) declares the
+  name for every registered rule and every category it emits, keyed by the key
+  the projection groups by, so a rule with several categories has one name and a
+  camelCase leaf renders as a sentence rather than a run-together word. A test
+  requires a name for every rule and category and refuses an entry for one that
+  does not exist.
+- **A half-open range is made inclusive at the `Range.set` boundary** (ADR-0156).
+  Findings and `Change` ranges are `[start, end)`; Word's `range.set` reads `end`
+  as the position of the last character. Both `Range.set` sites now route through
+  [`toWordRangeBounds()`](src/shared/office/officeHelpers.ts), so a one-character
+  finding no longer selects two.
+- **A reviewed offset is reconciled into the raw view before relocation.** The
+  accept-all view omits tracked deletions the raw view still holds, so a repeated
+  needle (`"`) could drift onto an earlier live quote and the intended one was
+  never reached. [`alignReviewedToRaw()`](src/shared/utils/text.ts) walks both
+  views the host does agree on; the tracked-changes route stays as a fallback.
+  Shared by navigation and apply.
+- **Delimiter pairing is its own setting, on by default.** The check was always
+  on and unconfigurable; it now has a Zod field, a registry path and an editor
+  control, and every finding names the setting that would silence it (ADR-0111).
+- **The semantic review schema accepts `null`.** `proposedRevision` and
+  `meaningPreservation` were `.optional()`, which rejects the `null` a model
+  returns in place of an omitted key. A valid response was refused, the repair
+  path ran, and a review cost three model calls. `.nullish()` accepts both.
+
+Open: the Word-host gate remains open per ADR-0051. The `Range.set` inclusive
+reading is evidenced on the reporting host and pinned by a unit test; the
+`word-host-evidence` gate is the human step in
+[`docs/manual-verification.md`](docs/manual-verification.md).
+
 ### Phase dependency graph
 
 ```mermaid

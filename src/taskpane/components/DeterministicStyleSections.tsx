@@ -872,7 +872,7 @@ export default function DeterministicStyleSections({
       <ProfileSection
         id="language"
         title="Language"
-        summary="Terminology, capitalisation, abbreviations, and the number, date, currency and unit conventions this house writes in."
+        summary="Terminology, capitalisation, abbreviations, numbers, dates, times, currency, units, and the list and delimiter conventions this house writes in."
         supported={capabilities === null ? null : true}
         defaultOpen
       >
@@ -1402,17 +1402,46 @@ export default function DeterministicStyleSections({
           title="List consistency"
           summary="Whether the items of one list must agree on their opening capitalisation and their end punctuation."
         >
-          <Checkbox
-            checked={profile.language.lists}
-            onChange={(_event, data) => patchLanguage({ lists: data.checked === true })}
-            label="Check list-item consistency"
-          />
+          <fieldset className="tf-standard-block">
+            <legend>List consistency</legend>
+            <p className="tf-sub">
+              The majority convention across a list is taken as the standard, and an item that
+              deviates is reported — never rewritten. Left off, no list item is examined.
+            </p>
+            <Checkbox
+              checked={profile.language.lists}
+              onChange={(_event, data) => patchLanguage({ lists: data.checked === true })}
+              label="Check that the items of one list agree"
+            />
+          </fieldset>
+        </ProfileSubsection>
+
+        <ProfileSubsection
+          id="language-delimiters"
+          title="Delimiter pairing"
+          summary="Whether a paragraph's quotes and brackets must pair up."
+        >
+          <fieldset className="tf-standard-block">
+            <legend>Delimiter pairing</legend>
+            <p className="tf-sub">
+              An odd number of double quotes or brackets in one paragraph means one is unclosed.
+              Which one is missing is your decision, so the finding is reported and never rewritten.
+              The quote style set under Typography decides which glyph is counted.
+            </p>
+            <Checkbox
+              checked={profile.language.delimiterPairing}
+              onChange={(_event, data) =>
+                patchLanguage({ delimiterPairing: data.checked === true })
+              }
+              label="Report quotes and brackets that do not pair up"
+            />
+          </fieldset>
         </ProfileSubsection>
 
         <p className="tf-sub">
           Typography — dashes, quotes, ellipsis and the spacing conventions — is set in the
-          Typography panel above. Every other convention this section governs has a control on this
-          page.
+          Typography section below. Every other convention this section governs has a control on
+          this page.
         </p>
       </ProfileSection>
 

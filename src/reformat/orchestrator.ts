@@ -835,7 +835,8 @@ async function refreshRemainingFindings(
       policy,
       ...(maxChars === undefined ? {} : { maxChars }),
     });
-    return { report: await runDeterministicReview({ context }) };
+    const report = await runDeterministicReview({ context });
+    return { report };
   } catch (error: unknown) {
     return {
       report: null,

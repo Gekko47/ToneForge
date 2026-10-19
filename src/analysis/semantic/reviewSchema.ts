@@ -48,7 +48,7 @@ export const SemanticReviewResponseSchema = z.object({
    * be confused: an empty string is not a revision, and a revision that empties a
    * span is a deletion the user must be able to see.
    */
-  proposedRevision: ProposedRevisionSchema.optional(),
+  proposedRevision: ProposedRevisionSchema.nullish(),
   /**
    * Absent when the model did not state the flags.
    *
@@ -57,7 +57,7 @@ export const SemanticReviewResponseSchema = z.object({
    * assessment, logging that it did. Each field also has its own default, so a
    * partial assessment fills in place rather than being discarded whole.
    */
-  meaningPreservation: MeaningPreservationAssessmentSchema.optional(),
+  meaningPreservation: MeaningPreservationAssessmentSchema.nullish(),
   /**
    * One sentence on what the revision changes and why, rendered to the user.
    *

@@ -486,7 +486,7 @@ export async function reviewSemanticSelection(
    * is not a failure. The report still describes what was checked, so the pane can
    * show "nothing to change" with the reason rather than an empty card.
    */
-  if (proposedRevision === undefined) {
+  if (proposedRevision == null) {
     return finish({
       ...base,
       preservation: validatePreservation(request.selectedText, request.selectedText),

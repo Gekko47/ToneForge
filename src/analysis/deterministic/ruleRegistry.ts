@@ -426,6 +426,7 @@ export const PROFILE_FIELD_PATHS: readonly string[] = [
   "language.time.meridiemCase",
   "language.time.format",
   "language.lists",
+  "language.delimiterPairing",
   "language.locale",
 
   /*
@@ -836,8 +837,8 @@ export const DETERMINISTIC_RULES: readonly DeterministicRule[] = [
     category: "language.delimiterPairing",
     emits: [...DELIMITER_CATEGORIES],
     filterCategories: [...DELIMITER_CATEGORIES],
-    // The one profile setting the rule reads: the quote glyph it pairs.
-    profilePaths: ["typography.doubleQuotes"],
+    // Its own switch, and the quote style that decides which glyph it counts.
+    profilePaths: ["language.delimiterPairing", "typography.doubleQuotes"],
     correctable: false,
     analyze: (ruleContext) => delimiters(ruleContext, DELIMITER_CATEGORIES),
   },

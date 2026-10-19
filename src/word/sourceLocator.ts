@@ -8,9 +8,9 @@
  * shared/utils. It must never import ai or ui, and it must not mutate text.
  */
 
-import { runInWord } from "../shared/office/officeHelpers";
+import { runInWord, toWordRangeBounds } from "../shared/office/officeHelpers";
 import { logger } from "../shared/utils/logger";
-import { locateInRawView } from "../shared/utils/text";
+import { alignReviewedToRaw, locateInRawView, reviewedToRawOffset } from "../shared/utils/text";
 import type { Finding } from "../core/domain/Finding";
 import { readBodyTextViews, resolveSourceRange } from "./documentReader";
 
@@ -129,21 +129,43 @@ export async function navigateToFinding(options: NavigateOptions): Promise<Navig
 
       const expected = views.fullText.slice(start, end);
       /*
-       * Search forward from the reviewed offset and skip occurrences that
-       * overlap a tracked deleted range: a deleted occurrence is not live text,
-       * so highlighting it would select something the user cannot see. Shared
-       * with the apply path (`word/revisionAdapter`) so the two agree on which
-       * occurrence is live.
+       * The reviewed offset is reconciled into the raw view before the search:
+       * a tracked deletion before it shifts the raw position, and for a repeated
+       * needle (`"`) searching from the unreconciled offset can select an
+       * EARLIER live quote than the one the finding named.
+       *
+       * The reconciliation aligns the two views the host does agree on
+       * (`getReviewedText("Current")` vs `body.text`) instead of asking
+       * `getTrackedChanges` for the deleted runs: the accept-all view is the raw
+       * view with those runs removed, so walking both in step and skipping the
+       * extra raw characters reproduces the deleted length. The tracked-changes
+       * route is kept as a fallback for hosts that do report the runs, but the
+       * host does not for ToneForge's OOXML-authored revisions, which left that
+       * route inert and let a repeated needle drift onto an earlier live quote.
+       *
+       * Occurrences that overlap a tracked deleted range are skipped — a deleted
+       * occurrence is not live text, so highlighting it would select something
+       * the user cannot see. Shared with the apply path (`word/revisionAdapter`)
+       * so the two agree on which occurrence is live.
        */
       const deletedRanges = await readDeletedRanges(context);
+      let rawStart = alignReviewedToRaw(views.fullText, views.rawText, start);
+      if (rawStart === -1) {
+        rawStart = reviewedToRawOffset(start, deletedRanges);
+      }
       const located =
         expected.length === 0
-          ? start
-          : locateInRawView(views.rawText, expected, start, deletedRanges);
-      const targetStart = located === -1 ? start : located;
-      const targetEnd = located === -1 ? end : located + expected.length;
+          ? rawStart
+          : locateInRawView(views.rawText, expected, rawStart, deletedRanges);
+      const targetStart = located === -1 ? rawStart : located;
+      const targetEnd = located === -1 ? rawStart + expected.length : located + expected.length;
 
-      range.set({ start: targetStart, end: targetEnd });
+      /*
+       * The finding's offsets are end-exclusive; `Range.set` wants the inclusive
+       * position of the last character. Without the translation the highlight ran
+       * one character long — a finding on `"` selected `"a`.
+       */
+      range.set(toWordRangeBounds(targetStart, targetEnd));
       if (typeof range.select !== "function") {
         return {
           navigated: false,

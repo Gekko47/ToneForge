@@ -169,7 +169,7 @@ function isOpen(button: HTMLElement): boolean {
 
 describe("the Language section sub-division (UX-4)", () => {
   /*
-   * The defect this addresses is navigation, not styling. Language governed nine
+   * The defect this addresses is navigation, not styling. Language governed ten
    * distinct conventions across roughly 430 lines presented as one flat run: a
    * user opening Deterministic Style to change one number format had to scroll
    * past every other convention, with nothing marking which part they were in.
@@ -189,6 +189,7 @@ describe("the Language section sub-division (UX-4)", () => {
       "Units",
       "Time",
       "List consistency",
+      "Delimiter pairing",
     ]);
   });
 
@@ -199,7 +200,7 @@ describe("the Language section sub-division (UX-4)", () => {
     const language = screen.getByRole("button", { name: "Language" });
     const panel = panelOf(language);
     expect(panel).not.toBeNull();
-    expect(disclosureButtons(panel!)).toHaveLength(9);
+    expect(disclosureButtons(panel!)).toHaveLength(10);
   });
 
   it("leaves them closed but for one, so the section stays scannable", () => {
@@ -948,9 +949,20 @@ describe("DeterministicStyleSections", () => {
     it("writes the list-consistency toggle (A10)", async () => {
       const user = userEvent.setup();
       const { onChange } = renderSections(CAPABLE);
-      await user.click(screen.getByLabelText("Check list-item consistency"));
+      await user.click(screen.getByLabelText("Check that the items of one list agree"));
 
       expect(lastProfile(onChange).language.lists).toBe(true);
+    });
+
+    it("writes the delimiter-pairing toggle (A8), which is on by default", async () => {
+      const user = userEvent.setup();
+      const { onChange } = renderSections(CAPABLE);
+
+      // The control starts checked, so the first press turns the check off.
+      expect(screen.getByLabelText("Report quotes and brackets that do not pair up")).toBeChecked();
+      await user.click(screen.getByLabelText("Report quotes and brackets that do not pair up"));
+
+      expect(lastProfile(onChange).language.delimiterPairing).toBe(false);
     });
 
     it("no longer points a user at a panel that does not hold these fields", () => {

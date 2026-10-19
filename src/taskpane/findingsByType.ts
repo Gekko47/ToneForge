@@ -27,6 +27,7 @@
  */
 
 import type { Finding } from "../core/domain/Finding";
+import { detailFor, labelFor, parentFor } from "./findingLabels";
 import type { ToneForgeIconName } from "./theme/icons";
 
 /** One type-grouped section of the findings list. */
@@ -67,37 +68,15 @@ export interface FindingTypeGroup {
 }
 
 /**
- * The domain a rule belongs to, in the profile editor's own words.
+ * The name of one finding's own check, for a card that is about one occurrence.
  *
- * Keyed on the category's first segment — the same segmentation the icon uses —
- * so a domain with no entry of its own falls back to the generic label rather
- * than to a blank line.
- */
-const CATEGORY_DOMAINS: Record<string, string> = {
-  typography: "Typography",
-  language: "Language",
-  formatting: "Document formatting",
-  // Heading hierarchy is a document-outline fact, reported under
-  // `structure.headingHierarchy` since E8; without this the row would read "Style".
-  structure: "Document structure",
-  houseStyle: "House style",
-};
-
-/**
- * The rule a finding belongs to, named the way the profile editor names it.
- *
- * Most categories carry their own name (`language.capitalisation.headingCase` is
- * about heading case). The ones that do not — the formatting findings, which are
- * keyed on the property that deviates — are named by the domain that owns them.
- * A name is always returned: a row whose only text is a count is a row the reader
- * has to open to understand.
+ * The names are declared in [`findingLabels.ts`](./findingLabels.ts), keyed by
+ * the profile editor's own words for the setting; a category with no entry still
+ * gets a humanised leaf rather than a raw key, so a card is never headed by
+ * `meridiemCase`.
  */
 export function describeCategory(category: string): { ruleName: string; parent: string } {
-  const domain = CATEGORY_DOMAINS[category.split(".")[0] ?? ""] ?? "Style";
-  const parts = category.split(".");
-  if (parts.length === 1) return { ruleName: domain, parent: "Style" };
-  const leaf = parts[parts.length - 1] ?? "";
-  return { ruleName: leaf.charAt(0).toUpperCase() + leaf.slice(1), parent: domain };
+  return { ruleName: detailFor(category), parent: parentFor(category) };
 }
 
 /**
@@ -110,18 +89,12 @@ export function describeCategory(category: string): { ruleName: string; parent: 
  * blank square.
  */
 export function iconForCategory(category: string): ToneForgeIconName {
-  const first = category.split(".")[0] ?? "";
-  switch (first) {
+  switch (category.split(".")[0] ?? "") {
     case "typography":
-      return "styles";
-    case "language":
-      return "deterministicReview";
     case "formatting":
-      return "styles";
     case "structure":
       return "styles";
-    case "houseStyle":
-      return "governance";
+    case "language":
     default:
       return "deterministicReview";
   }
@@ -147,7 +120,15 @@ export function projectFindingsByType(findings: readonly Finding[]): FindingType
       existing.findings.push(finding);
       return;
     }
-    const { ruleName, parent } = describeCategory(finding.category);
+    /*
+     * Named from the **key**, not from this finding's category.
+     *
+     * A rule can emit several categories, and the group holds all of them: naming
+     * it after whichever finding arrived first titled a `language/time` group
+     * holding only clock-convention findings "Spacing". The key is the rule, so
+     * the name is the rule's.
+     */
+    const { ruleName, parent } = labelFor(key);
     const group: FindingTypeGroup = {
       key,
       label: finding.category,

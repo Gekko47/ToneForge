@@ -6444,7 +6444,8 @@ so it survives a repair that throws.
   - **Added, wired end to end (A1–A4, A8, A10)** — `language.abbreviation.punctuation`
     (`dotted`/`undotted` for `e.g.`/`eg`, `i.e.`/`ie`, `etc.`/`etc`); `language.time`
     (spacing and am/pm case correctable, the clock convention report-only);
-    `language/delimiterPairing` (unclosed quotes and brackets, report-only, always on);
+    `language/delimiterPairing` (unclosed quotes and brackets, report-only, on by default with
+    its own switch);
     `language/listPunctuation` (majority-consistency vote across list items, behind a
     `language.lists` toggle, report-only). Wordiness and redundancy ship as `TERMINOLOGY_SEED`,
     a house-editable list the editor offers on request, **not** a schema default: a default is
@@ -6456,9 +6457,13 @@ so it survives a repair that throws.
     reason it does not, so a disabled Approve always has an answer beside it.
   - Positive: the rule set shrinks where Word already answers the question and grows only where
     it cannot — the coverage matrix in §6.1 shows the `sentenceCase` row struck.
-  - Cost: A8 declares `typography.doubleQuotes` as its one profile path even for a parenthesis
-    finding, because the rule must declare at least one field it reads and a bracket has no
-    setting of its own. This is a named approximation, not a hidden one.
+  - **Revised (2026-10-19), A8.** The rule no longer borrows `typography.doubleQuotes` as the
+    declared path for a parenthesis finding. `language.delimiterPairing` is its own setting — on
+    by default, so the check still runs for a house that has asked for nothing, but switchable
+    because heavily bracketed or part-edited prose produces parity findings a house may not want,
+    and a check nobody can turn off is the mirror of the setting that governs nothing (ADR-0111).
+    Every finding now names that setting. The rule still reads the quote style, because the style
+    decides which glyph it pairs.
   - Cost: A1/A2 are seed data the house must add in the editor; they do not apply to a profile
     the house has not opted into.
   - **Not claimed**: that the Word-host gate is closed. A green automated verification graph is
@@ -6472,3 +6477,84 @@ so it survives a repair that throws.
   [`src/taskpane/approvalControls.ts`](../src/taskpane/approvalControls.ts);
   [`tests/unit/rules/correctionCoverage.test.ts`](../tests/unit/rules/correctionCoverage.test.ts);
   ADR-0051, ADR-0052.
+
+## ADR-0155 — A findings group is named from a declared label, not from its category string
+
+- **Status**: Accepted (2026-10-19)
+- **Context**: The findings page, the finding card, the pop-over and the ignored list all named a
+  thing by deriving it from the category string: the last dotted segment, first letter
+  capitalised. Three defects followed. A camelCase leaf rendered as one run-together word
+  (`meridiemCase` → "MeridiemCase"). Different rules shared one visible name —
+  `language.currency.spacing`, `language.unit.spacing` and `language.time.spacing` all read
+  "Language – Spacing", three rows a reader could not tell apart. And a rule that emits several
+  categories was named after whichever finding created its bucket, so a `language/time` group
+  holding only clock-convention findings was titled after a spacing category it did not contain.
+  The derivation's own doc comment already claimed the name was "the name the profile editor
+  gives that rule", which it was not.
+- **Decision**: declare the names in one table in
+  [`src/taskpane/findingLabels.ts`](../src/taskpane/findingLabels.ts), keyed by the key the
+  projection groups by — a rule id for the text rules, which stamp their own id onto a finding,
+  and the category for the formatting rules, whose findings carry their category as their
+  `ruleId`. A group takes its name from its **key**, never from a finding, so a rule with several
+  categories has one name. A card names the category's own detail, so "Time" is the group and
+  "am/pm case" is the card. An unlabelled key still humanises its leaf, because a missing name
+  must degrade into a sentence rather than into a key. The module stays pure and reads no
+  registry, so the pane bundle does not acquire the rule bodies.
+- **Consequences**:
+  - Positive: the group heading, the card, the pop-over, the ignored list and the profile editor
+    now use one vocabulary, and a name that would be wrong is a missing entry rather than a
+    derivation nobody looked at.
+  - Positive: [`tests/unit/taskpane/findingLabels.test.ts`](../tests/unit/taskpane/findingLabels.test.ts)
+    requires a name for every registered rule and every category it emits, and refuses an entry
+    for a rule or category that does not exist — the profile-field audit's discipline, applied to
+    labels.
+  - Cost: adding a rule is two edits, the rule and its name, and the audit is what makes the
+    second obligatory rather than optional.
+  - Removed: the `houseStyle` domain and icon entries, which outlived E7 as mappings for a
+    category no rule can emit.
+- **Evidence**: [`src/taskpane/findingLabels.ts`](../src/taskpane/findingLabels.ts);
+  [`src/taskpane/findingsByType.ts`](../src/taskpane/findingsByType.ts);
+  [`src/taskpane/components/FindingDetail.tsx`](../src/taskpane/components/FindingDetail.tsx);
+  [`src/taskpane/components/FindingDetailOverlay.tsx`](../src/taskpane/components/FindingDetailOverlay.tsx);
+  [`tests/unit/taskpane/findingLabels.test.ts`](../tests/unit/taskpane/findingLabels.test.ts); ADR-0124, ADR-0154.
+
+## ADR-0156 — A half-open range is made inclusive at the `Range.set` boundary
+
+- **Status**: Accepted (2026-10-17)
+- **Context**: Findings and `Change` ranges are half-open `[start, end)` — the span is
+  `end - start` characters, documented since Stage 14
+  ([`docs/stages/14-house-style-rules.md`](stages/14-house-style-rules.md)). Every
+  `range.set({ start, end })` call passed that exclusive `end` straight through, on the
+  assumption that `Range.set` counts the same way. It does not: the second argument is the
+  position of the **last** character of the span, so a one-character finding selected two.
+  Observed in a real Word host: a finding on `"` highlighted and replaced `"a`. ADR-0144 and
+  ADR-0145 both recorded that the `Range.set` coordinate semantics were **never** verified in
+  a real host — this is that missing evidence, reported as a defect rather than a feature.
+- **Decision**: Translate once, at the Office boundary, through
+  [`toWordRangeBounds(start, end)`](../src/shared/office/officeHelpers.ts). A span
+  (`end > start`) loses one from its end so the inclusive last position names the same
+  characters; a collapsed range (`start === end`, an insertion point) is left unchanged,
+  because Word reads equal bounds as an empty range and an insertion must not consume a
+  character. Both `Range.set` sites — finding navigation
+  ([`sourceLocator`](../src/word/sourceLocator.ts)) and change application
+  ([`revisionAdapter.getRangeByChange`](../src/word/revisionAdapter.ts)) — route through the
+  helper, so the two cannot drift.
+- **Consequences**:
+  - Positive: a deterministic finding now highlights and rewrites exactly the characters it
+    named, not one more.
+  - Positive: one conversion, in one place, on the one boundary where the half-open
+    convention meets the host's inclusive one.
+  - Cost: the test doubles that model `Range.set` assert the inclusive arguments now; the
+    pinned expectations were updated rather than the behaviour.
+  - **Not claimed**: that this is the only host whose `Range.set` reads `end` as inclusive.
+    It is evidenced on the reporting host and pinned by a unit test
+    ([`tests/unit/shared/office/officeHelpers.test.ts`](../tests/unit/shared/office/officeHelpers.test.ts));
+    the broader `word-host-evidence` gate remains the human step in
+    [`docs/manual-verification.md`](manual-verification.md) (ADR-0051).
+- **Evidence**: [`src/shared/office/officeHelpers.ts`](../src/shared/office/officeHelpers.ts)
+  (`toWordRangeBounds`); [`src/word/sourceLocator.ts`](../src/word/sourceLocator.ts);
+  [`src/word/revisionAdapter.ts`](../src/word/revisionAdapter.ts);
+  [`tests/unit/shared/office/officeHelpers.test.ts`](../tests/unit/shared/office/officeHelpers.test.ts);
+  [`tests/unit/word/sourceLocator.test.ts`](../tests/unit/word/sourceLocator.test.ts);
+  [`tests/unit/word/revisionAdapter.apply.test.ts`](../tests/unit/word/revisionAdapter.apply.test.ts);
+  Microsoft Learn `Word.Range.set`; ADR-0051, ADR-0144, ADR-0145.

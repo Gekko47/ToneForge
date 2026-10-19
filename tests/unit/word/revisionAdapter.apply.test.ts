@@ -237,7 +237,9 @@ describe("applyChangePlan apply path", () => {
     expect(results).toHaveLength(1);
     expect(results[0]?.applied).toBe(true);
     expect(getRange).toHaveBeenCalledWith("Whole");
-    expect(rangeMock.set).toHaveBeenCalledWith({ start: 0, end: 5 });
+    // The change range is end-exclusive [0, 5); `Range.set` wants the inclusive
+    // last character position, so the end is 4, not 5.
+    expect(rangeMock.set).toHaveBeenCalledWith({ start: 0, end: 4 });
     expect(rangeMock.insertText).toHaveBeenCalledWith("REPLACED", "Replace");
     expect(logger.warn).not.toHaveBeenCalled();
     expect(logger.error).not.toHaveBeenCalled();
@@ -288,7 +290,8 @@ describe("applyChangePlan apply path", () => {
 
     const results = await applyChangePlan(plan, "hash-123");
     expect(results[0]?.applied).toBe(true);
-    expect(rangeMock.set).toHaveBeenCalledWith({ start: 6, end: 8 });
+    // Relocated to [6, 8) end-exclusive; the inclusive last position is 7.
+    expect(rangeMock.set).toHaveBeenCalledWith({ start: 6, end: 7 });
   });
 
   it("applies changes in reverse offset order", async () => {
@@ -350,7 +353,8 @@ describe("applyChangePlan apply path", () => {
       rangeMock.set as unknown as { mock: { calls: Array<Array<{ start: number; end: number }>> } }
     ).mock.calls;
     const applyCalls = setCalls.slice(-2);
-    expect(applyCalls).toEqual([[{ start: 13, end: 18 }], [{ start: 0, end: 5 }]]);
+    // Reverse order, with each end-exclusive range made inclusive for Range.set.
+    expect(applyCalls).toEqual([[{ start: 13, end: 17 }], [{ start: 0, end: 4 }]]);
   });
 
   it("applies all eight change kinds", async () => {

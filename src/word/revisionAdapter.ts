@@ -8,7 +8,7 @@
  * for every change. This prevents silent success on unproven revision behavior.
  */
 
-import { runInWord } from "../shared/office/officeHelpers";
+import { runInWord, toWordRangeBounds } from "../shared/office/officeHelpers";
 import { ChangePlanSchema, type ChangePlan } from "../core/domain/ChangePlan";
 import { type Change, type ChangeRange } from "../core/domain/Change";
 import { matchesChangePrecondition, validateChangePreconditions } from "../changes/preconditions";
@@ -17,7 +17,13 @@ import { readTrackedRevisions } from "./revisionInspection";
 import { buildTrackedRevisionOoxml } from "./revisionOoxml";
 import { TONE_FORGE_REVISION_AUTHOR, type TrackedRevision } from "../core/domain/TrackedRevision";
 import { describeError, logger } from "../shared/utils/logger";
-import { locateInRawView, stripParagraphMark } from "../shared/utils/text";
+import {
+  alignReviewedToRaw,
+  locateInRawView,
+  reviewedToRawOffset,
+  stripParagraphMark,
+} from "../shared/utils/text";
+import { type BodyTextViews, readBodyTextViews } from "./documentReader";
 import { type WordCapabilities } from "./capabilityProbe";
 import { isProtectedNode } from "../rules/protection";
 import type { DocumentNode } from "../core/domain/DocumentSnapshot";
@@ -202,6 +208,15 @@ export async function applyChangePlan(
   const orderedChanges = orderChanges(plan.changes);
 
   /*
+   * The two body-text views, read once and reused by every relocation below.
+   * The accept-all view (`getReviewedText("Current")`) is the ground truth
+   * for where a reviewed offset sits in the raw view; aligning them maps the
+   * offset without depending on `getTrackedChanges`, which the host does not
+   * populate for ToneForge's OOXML-authored revisions.
+   */
+  const views = await readBodyTextViews(await runInWord(async (context) => context));
+
+  /*
    * The tracked deleted ranges, read once with the revisions and reused by the
    * relocation below. A deleted occurrence is not live text, so relocating a
    * change onto one would rewrite something the user cannot see.
@@ -256,7 +271,7 @@ export async function applyChangePlan(
       const isParagraph = change.range.unit === "paragraph";
       const located = isParagraph
         ? await locateLiveParagraphTarget(change)
-        : await locateLiveTarget(change, deletedRanges);
+        : await locateLiveTarget(change, views, deletedRanges);
       if (isParagraph && !located.ok) {
         // The live paragraph offsets could not be read; fail closed rather than
         // compare a paragraph index against revision character offsets.
@@ -314,7 +329,7 @@ export async function applyChangePlan(
   }> = [];
   for (const change of orderedChanges) {
     try {
-      const located = await locateLiveTarget(change, deletedRanges);
+      const located = await locateLiveTarget(change, views, deletedRanges);
       if (!located.ok) {
         preconditionResults.push({ change, matches: false, reason: located.reason });
         continue;
@@ -876,9 +891,11 @@ async function getRangeByChange(
   const whole = body.getRange("Whole");
   /*
    * The change's offsets are raw coordinates — the analysis locates them in
-   * `body.text`, the same space `range.set()` counts. No translation is needed.
+   * `body.text`, the same space `range.set()` counts, so no view translation is
+   * needed. The plan's range is half-open and `Range.set` counts the same way
+   * (`end` is one past the last character), so it is handed over unchanged.
    */
-  whole.set({ start: range.start, end: range.end });
+  whole.set(toWordRangeBounds(range.start, range.end));
   return whole;
 }
 
@@ -903,6 +920,7 @@ type LiveTarget = { ok: true; start: number; end: number } | { ok: false; reason
  */
 async function locateLiveTarget(
   change: Change,
+  views: BodyTextViews | undefined,
   deletedRanges: readonly { start: number; end: number }[] = [],
 ): Promise<LiveTarget> {
   const precondition = change.precondition;
@@ -938,13 +956,32 @@ async function locateLiveTarget(
       return { ok: true, start: change.range.start, end: change.range.end };
     }
     /*
-     * Search forward from the planned offset and skip occurrences that overlap a
-     * tracked deleted range: a deleted occurrence is not live text, so applying
-     * there would rewrite something the user cannot see. Shared with the
-     * highlight path (`word/sourceLocator`), which relocates a finding's text the
-     * same way.
+     * The planned offset is in the accept-all view while `live` is the raw view,
+     * so it is reconciled before the search: without that, a repeated needle
+     * (`"`) can match an earlier live quote than the one the finding named.
+     *
+     * The reconciliation aligns the two views the host does agree on
+     * (`getReviewedText("Current")` vs `body.text`) instead of asking
+     * `getTrackedChanges` for the deleted runs: the accept-all view is the raw
+     * view with those runs removed, so walking both in step and skipping the
+     * extra raw characters reproduces the deleted length. The tracked-changes
+     * route is kept as a fallback for hosts that do report the runs, but the
+     * host does not for ToneForge's OOXML-authored revisions, which left that
+     * route inert and let a repeated needle drift onto an earlier live quote.
+     *
+     * Occurrences that overlap a tracked deleted range are skipped — a deleted
+     * occurrence is not live text, so applying there would rewrite something the
+     * user cannot see. Shared with the highlight path (`word/sourceLocator`),
+     * which relocates a finding's text the same way.
      */
-    const located = locateInRawView(live, expected, change.range.start, deletedRanges);
+    let rawStart =
+      views !== undefined
+        ? alignReviewedToRaw(views.fullText, views.rawText, change.range.start)
+        : reviewedToRawOffset(change.range.start, deletedRanges);
+    if (rawStart === -1) {
+      rawStart = reviewedToRawOffset(change.range.start, deletedRanges);
+    }
+    const located = locateInRawView(live, expected, rawStart, deletedRanges);
     if (located === -1) {
       return {
         ok: false,

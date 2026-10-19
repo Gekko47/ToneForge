@@ -2122,14 +2122,15 @@ function glyphOffsets(line: string, glyphs: readonly string[]): number[] {
  * check reads the characters the house actually writes; parentheses are always
  * counted.
  *
- * `profilePath` names the one setting the rule declares — the quote glyph it
- * pairs. A parenthesis finding shares the category and therefore the declared
- * path: the two are one check over one paragraph, and a path is required on every
- * finding.
+ * `language.delimiterPairing` is the check's own setting, and it is on by default
+ * — the audit had the check always on. A house that writes heavily bracketed prose
+ * can turn it off, so the finding names the setting that would silence it rather
+ * than the quote style beside it.
  */
 export function findDelimiterPairingIssues(options: LanguageCheckOptions): Finding[] {
-  const { text } = options;
+  const { text, rules } = options;
   if (text.length === 0) return [];
+  if (!rules.delimiterPairing) return [];
   const quotes =
     options.doubleQuoteStyle === "straight"
       ? ['"']
@@ -2152,7 +2153,7 @@ export function findDelimiterPairingIssues(options: LanguageCheckOptions): Findi
         makeFinding({
           category: "language.delimiterPairing",
           ruleId: "language/delimiterPairing",
-          profilePath: "typography.doubleQuotes",
+          profilePath: "language.delimiterPairing",
           range: { start: lineStart + first, end: lineStart + first + 1, unit: "character" },
           message: `The ${label} in this paragraph do not pair up`,
           severity: "warning",

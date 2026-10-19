@@ -304,8 +304,15 @@ describe("the whole-document action row", () => {
       });
     });
 
-    /* The finding appears as a type row with the rule name as the heading. */
-    const typeRow = await screen.findByRole("button", { name: /emDash/i });
+    /*
+     * The finding appears as a type row with the rule name as the heading.
+     *
+     * The fixture carries no `ruleId`, so the row is keyed on the category and
+     * named from it: "Em dash", the words the profile editor uses. This used to
+     * read "EmDash" — the category leaf with its first letter capitalised, which
+     * is a key rather than a sentence (ADR-0155).
+     */
+    const typeRow = await screen.findByRole("button", { name: /em dash/i });
     expect(typeRow).toBeInTheDocument();
   });
 });

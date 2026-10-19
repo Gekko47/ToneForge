@@ -39,8 +39,10 @@ describe("iconForCategory", () => {
     expect(iconForCategory("structure.headingHierarchy")).toBe("styles");
   });
 
-  it("maps house style categories to the governance icon", () => {
-    expect(iconForCategory("houseStyle.capitalization.titleCase")).toBe("governance");
+  it("keeps no icon for a category whose rule was removed", () => {
+    // `houseStyle.capitalization.titleCase` was merged into `properNouns` under
+    // E7. A leftover category is not a type, so it must not keep a bespoke icon.
+    expect(iconForCategory("houseStyle.capitalization.titleCase")).toBe("deterministicReview");
   });
 
   it("falls back to the deterministic review icon for unknown categories", () => {
@@ -52,21 +54,23 @@ describe("iconForCategory", () => {
  * The group name — what a row says it is.
  *
  * The category a finding prints is a key: `typography.whitespace`. The heading a
- * reader sees is the rule's name, and the subtext is the domain it belongs to.
- * These tests pin the two together so the row and the profile editor agree.
+ * reader sees is the rule's name in the profile editor's own words, and the
+ * subtext is the part of the profile it belongs to. These tests pin the row, the
+ * editor and the pop-over together; the names themselves and the rule that every
+ * registered category has one are checked in `findingLabels.test.ts`.
  */
 describe("group naming", () => {
-  it("names a rule after its leaf and the row after the domain", () => {
+  it("names the row from the rule the group is keyed on", () => {
     const groups = projectFindingsByType([
       finding({ id: "a", category: "typography.whitespace", ruleId: "typography/whitespace" }),
     ]);
 
     expect(groups).toHaveLength(1);
-    expect(groups[0]?.ruleName).toBe("Whitespace");
+    expect(groups[0]?.ruleName).toBe("Whitespace and spacing");
     expect(groups[0]?.parent).toBe("Typography");
   });
 
-  it("names a language rule after the rule, not the category", () => {
+  it("names a language rule after the rule, not its first category", () => {
     const groups = projectFindingsByType([
       finding({
         id: "a",
@@ -75,16 +79,33 @@ describe("group naming", () => {
       }),
     ]);
 
-    expect(groups[0]?.ruleName).toBe("HeadingCase");
+    expect(groups[0]?.ruleName).toBe("Capitalisation");
     expect(groups[0]?.parent).toBe("Language");
   });
 
-  it("names a formatting finding after the domain that owns it", () => {
+  it("keeps one name for a rule that emits several categories", () => {
+    /*
+     * The defect this replaced: the group took its name from whichever finding
+     * created the bucket, so a `language/time` group holding only clock-convention
+     * findings was titled after a spacing category it did not contain.
+     */
+    const onlyFormat = projectFindingsByType([
+      finding({ id: "a", category: "language.time.format", ruleId: "language/time" }),
+    ]);
+    const onlySpacing = projectFindingsByType([
+      finding({ id: "b", category: "language.time.spacing", ruleId: "language/time" }),
+    ]);
+
+    expect(onlyFormat[0]?.ruleName).toBe("Time");
+    expect(onlySpacing[0]?.ruleName).toBe("Time");
+  });
+
+  it("names a formatting finding after the profile section that owns it", () => {
     const groups = projectFindingsByType([
       finding({ id: "a", category: "formatting.headingStyle" }),
     ]);
 
-    expect(groups[0]?.ruleName).toBe("HeadingStyle");
+    expect(groups[0]?.ruleName).toBe("Heading styles");
     expect(groups[0]?.parent).toBe("Document formatting");
   });
 
@@ -93,20 +114,27 @@ describe("group naming", () => {
       finding({ id: "a", category: "structure.headingHierarchy" }),
     ]);
 
-    expect(groups[0]?.ruleName).toBe("HeadingHierarchy");
+    expect(groups[0]?.ruleName).toBe("Heading levels");
     expect(groups[0]?.parent).toBe("Document structure");
   });
 
-  it("names a house style finding after house style", () => {
+  it("tells two rules that share a leaf apart", () => {
+    /*
+     * `language.currency.spacing` and `language.time.spacing` both end in
+     * `spacing`. Deriving the name from the leaf made both rows read
+     * "Language – Spacing", which is a row a reader cannot act on.
+     */
     const groups = projectFindingsByType([
-      finding({ id: "a", category: "houseStyle.capitalization.titleCase" }),
+      finding({ id: "a", category: "language.currency.spacing", ruleId: "language/currency" }),
+      finding({ id: "b", category: "language.time.spacing", ruleId: "language/time" }),
     ]);
 
-    expect(groups[0]?.ruleName).toBe("TitleCase");
-    expect(groups[0]?.parent).toBe("House style");
+    const names = groups.map((group) => group.ruleName);
+    expect(new Set(names).size).toBe(2);
+    expect(names).not.toContain("Spacing");
   });
 
-  it("always names a rule, even for an unknown category", () => {
+  it("always names a row, even for a category it has never heard of", () => {
     const groups = projectFindingsByType([finding({ id: "a", category: "unknown.something" })]);
 
     expect(groups[0]?.ruleName).toBe("Something");

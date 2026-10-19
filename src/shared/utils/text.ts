@@ -216,3 +216,104 @@ export function locateInRawView(
   }
   return -1;
 }
+
+/**
+ * Translate a reviewed-view (accept-all) offset into the raw view offset.
+ *
+ * Detection reads `getReviewedText("Current")`, which omits text a tracked
+ * revision marked for deletion, while `Range.set`/`Range.select` count the raw
+ * body text that still holds it (ADR-0144). Every character of tracked deletion
+ * before an offset shifts its raw position by that length, so a reviewed offset
+ * names a raw position only once that shift is added back. `deletedRanges` are
+ * raw coordinates (from `Body.getTrackedChanges`).
+ *
+ * This is what keeps a relocation honest for a repeated character. Searching the
+ * raw text from the unreconciled reviewed offset starts too early, so a needle
+ * such as `"` can match an EARLIER live quote than the one the finding named —
+ * which is why the same quote is rewritten while the intended one is never
+ * reached. With the mapped offset the search begins at the occurrence itself.
+ *
+ * A deleted range that begins at or before the mapped position pushes the
+ * position past it; because the ranges are sorted, the first one that begins
+ * after the position ends the walk. Returns the offset unchanged when nothing
+ * was deleted.
+ */
+export function reviewedToRawOffset(
+  reviewedOffset: number,
+  deletedRanges: readonly { start: number; end: number }[],
+): number {
+  if (deletedRanges.length === 0) return reviewedOffset;
+  let mapped = reviewedOffset;
+  [...deletedRanges]
+    .sort((left, right) => left.start - right.start)
+    .every((range) => {
+      if (range.start > mapped) return false;
+      mapped += Math.max(0, range.end - range.start);
+      return true;
+    });
+  return mapped;
+}
+
+/**
+ * Align the accept-all view against the raw view and map an offset across.
+ *
+ * Detection reads `getReviewedText("Current")`, which omits text a tracked
+ * revision marked for deletion, while `Range.set`/`Range.select` count the
+ * raw body text that still holds it (ADR-0144). The host's
+ * `Body.getTrackedChanges` is supposed to name the deleted runs so their
+ * length can be added back, but after ToneForge applies its own corrections
+ * as OOXML insertions the collections report no `Deleted` revisions, so the
+ * offset mapping is the identity and a reviewed offset names a raw position
+ * too early by exactly the deleted length before it. For a repeated needle
+ * such as `"` that drift relocates the target onto an earlier live quote, so
+ * the finding is rewritten while the intended one is never reached and is
+ * identified again on the next run.
+ *
+ * The two views themselves are the ground truth the host does agree on: the
+ * accept-all view is the raw view with the deleted runs removed, so walking
+ * both in step and skipping the extra raw characters reproduces the deleted
+ * length without asking `getTrackedChanges` for it. Returns -1 when the two
+ * views cannot be aligned at that offset (a divergence the walk cannot
+ * explain, or an offset past the accept-all text), so the caller falls back
+ * to the reviewed offset rather than trusting a position the views no longer
+ * justify.
+ */
+export function alignReviewedToRaw(
+  reviewedText: string,
+  rawText: string,
+  reviewedOffset: number,
+): number {
+  if (reviewedOffset < 0) return -1;
+  const reviewedChars = [...reviewedText];
+  const rawChars = [...rawText];
+  if (reviewedOffset > reviewedChars.length) return -1;
+  if (reviewedChars.length === 0) return 0;
+  let reviewedAt = 0;
+  let rawAt = 0;
+  /*
+   * Walk the reviewed characters that come BEFORE the offset, matching each
+   * to its raw counterpart and skipping the extra raw characters (the
+   * tracked deletions the accept-all view omits). The offset is a position
+   * between characters: it sits just past the last matched reviewed
+   * character, so if there is a next reviewed character the raw position
+   * advances to it; otherwise the offset is at the end of the reviewed text
+   * and the raw position is the current raw cursor.
+   */
+  while (reviewedAt < reviewedOffset) {
+    const next = reviewedChars[reviewedAt];
+    while (rawAt < rawChars.length && rawChars[rawAt] !== next) {
+      rawAt += 1;
+    }
+    if (rawAt >= rawChars.length) return -1;
+    reviewedAt += 1;
+    rawAt += 1;
+  }
+  if (reviewedOffset < reviewedChars.length) {
+    const next = reviewedChars[reviewedOffset];
+    while (rawAt < rawChars.length && rawChars[rawAt] !== next) {
+      rawAt += 1;
+    }
+    if (rawAt >= rawChars.length) return -1;
+  }
+  return rawAt;
+}

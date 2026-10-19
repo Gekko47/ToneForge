@@ -295,8 +295,8 @@ describe("common primitives", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     expect(await screen.findByText("Remove rule")).toBeInTheDocument();
     // Wait for the dialog to fully render before clicking Cancel — under parallel
-    // load the button may not be in the DOM yet when fireEvent runs.
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    // load the button may still be aria-hidden mid-transition when fireEvent runs.
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel", hidden: true }));
     await waitFor(() => expect(screen.getByText("cancelled")).toBeInTheDocument());
     resetGriffelStyles();
   });

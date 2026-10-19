@@ -94,7 +94,9 @@ describe("navigateToFinding", () => {
     // A single transaction: navigation reuses the runInWord context rather than
     // starting a nested Word.run.
     expect(office.run).toHaveBeenCalledTimes(1);
-    expect(rangeMock.set).toHaveBeenCalledWith({ start: 5, end: 15 });
+    // The finding range is end-exclusive [5, 15); `Range.set` wants the inclusive
+    // last character position, so the end is 14, not 15.
+    expect(rangeMock.set).toHaveBeenCalledWith({ start: 5, end: 14 });
   });
 
   it("navigates to a finding via character offsets", async () => {

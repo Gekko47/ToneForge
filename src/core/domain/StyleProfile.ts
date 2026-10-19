@@ -515,6 +515,18 @@ export const LanguageConventionProfileSchema = z.object({
    */
   lists: z.boolean().default(false),
   /**
+   * Whether a paragraph's quotes and brackets must pair up (A8).
+   *
+   * **On by default, and off is a house decision.** The audit described this
+   * check as always on, and it is: an unclosed delimiter is a document defect
+   * whatever the house style, so a profile that has not asked for anything still
+   * gets it. What it is not is unconfigurable — heavily bracketed prose, or a
+   * document part-way through editing, produces parity findings a house may
+   * reasonably not want, and a check nobody can switch off is the mirror of the
+   * setting that governs nothing (ADR-0111).
+   */
+  delimiterPairing: z.boolean().default(true),
+  /**
    * The locale the house writes in (D5).
    *
    * **Enforced, not metadata.** It was a free string nothing read, listed in
