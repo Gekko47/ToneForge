@@ -3,6 +3,8 @@ import ProfileEditor from "../components/ProfileEditor";
 import { Breadcrumb } from "../shell";
 import { parentRoute } from "../routes";
 import ProfileRecordSection from "../components/ProfileRecordSection";
+import { StepFlow } from "../components/common/StatePill";
+import { profileStages } from "./profileStages";
 import { readActiveGovernanceContext } from "../activeGovernance";
 import { saveProfileRecord } from "../../core/state/persistence";
 import type { ProfileRecord } from "../../core/domain/ProfileRecord";
@@ -56,8 +58,17 @@ export default function DeterministicStyle({
   return (
     <div data-page="profile">
       <Breadcrumb parent={parentRoute("profile")} onBack={onBack} />
-      {record !== null && <ProfileRecordSection record={record} onChange={applyRecord} />}
-      <ProfileEditor onRecordSaved={refreshRecord} capabilities={capabilities} />
+      {/*
+        The same four stages Semantic Style shows, read from the same derivation
+        (`profileStages`) rather than from a second opinion about the record. The
+        rail is read-only: a profile moves through its stages by being saved and
+        published, not by pressing a stage, and a rail that offered to jump would
+        be offering a transition it cannot perform.
+      */}
+      <StepFlow stages={profileStages(record)}>
+        {record !== null && <ProfileRecordSection record={record} onChange={applyRecord} />}
+        <ProfileEditor onRecordSaved={refreshRecord} capabilities={capabilities} />
+      </StepFlow>
     </div>
   );
 }

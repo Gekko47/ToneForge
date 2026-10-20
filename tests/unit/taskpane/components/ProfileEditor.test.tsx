@@ -209,13 +209,13 @@ describe("ProfileEditor", () => {
     await user.clear(bannedInput);
     await user.type(bannedInput, "leverage");
 
-    expect(lastByRole("button", { name: "Save profile" })).toBeEnabled();
+    expect(lastByRole("button", { name: "Save draft" })).toBeEnabled();
     expect(screen.getByText("Unsaved profile changes")).toBeInTheDocument();
     // The banned-terms box is a multiline field, so the edit is asserted on its
     // value rather than on rendered text.
     expect(bannedInput).toHaveValue("leverage");
 
-    await user.click(lastByRole("button", { name: "Save profile" }));
+    await user.click(lastByRole("button", { name: "Save draft" }));
 
     await waitFor(() => {
       expect(mocks.saveProfileRecord).toHaveBeenCalledTimes(1);
@@ -238,7 +238,7 @@ describe("ProfileEditor", () => {
     const nameInput = inputByValue(container, "Saved profile");
 
     await user.clear(nameInput);
-    await user.click(lastByRole("button", { name: "Save profile" }));
+    await user.click(lastByRole("button", { name: "Save draft" }));
 
     expect(await within(container).findByTestId("profile-editor-error")).toHaveTextContent(
       "Resolve the profile validation errors before saving.",
@@ -258,7 +258,7 @@ describe("ProfileEditor", () => {
     await user.click(screen.getByRole("button", { name: "Discard changes", hidden: true }));
 
     expect(inputByValue(container, "utilize")).toBeInTheDocument();
-    expect(lastByRole("button", { name: "Save profile" })).toBeDisabled();
+    expect(lastByRole("button", { name: "Save draft" })).toBeDisabled();
     expect(screen.getByText("No unsaved profile changes.")).toBeInTheDocument();
   });
 
@@ -284,7 +284,7 @@ describe("ProfileEditor", () => {
 
     expect(inputByValue(document.body, "Untitled style profile")).toBeInTheDocument();
     expect(screen.getByText(/This profile is not saved yet/)).toBeInTheDocument();
-    expect(lastByRole("button", { name: "Save profile" })).toBeDisabled();
+    expect(lastByRole("button", { name: "Save draft" })).toBeDisabled();
     expect(mocks.saveProfileRecord).not.toHaveBeenCalled();
 
     await user.click(
@@ -308,7 +308,7 @@ describe("ProfileEditor", () => {
     const nameInput = inputByValue(document.body, "Untitled style profile");
     await user.clear(nameInput);
     await user.type(nameInput, "Second profile");
-    await user.click(lastByRole("button", { name: "Save profile" }));
+    await user.click(lastByRole("button", { name: "Save draft" }));
 
     await waitFor(() => {
       expect(mocks.createProfileRecord).toHaveBeenCalledTimes(1);
@@ -358,7 +358,7 @@ describe("ProfileEditor", () => {
     await user.clear(bannedInput);
     await user.type(bannedInput, "utilize");
 
-    expect(lastByRole("button", { name: "Save profile" })).toBeDisabled();
+    expect(lastByRole("button", { name: "Save draft" })).toBeDisabled();
     expect(lastByRole("button", { name: "Reset changes" })).toBeDisabled();
   });
 
@@ -366,7 +366,7 @@ describe("ProfileEditor", () => {
     const user = userEvent.setup();
     render(<ProfileEditor />);
 
-    await user.click(lastByRole("button", { name: "Save profile" }));
+    await user.click(lastByRole("button", { name: "Save draft" }));
 
     expect(mocks.saveProfileRecord).not.toHaveBeenCalled();
     expect(mocks.setActiveProfile).not.toHaveBeenCalled();
@@ -493,7 +493,7 @@ describe("ProfileEditor", () => {
     expect(mocks.saveProfileRecord).not.toHaveBeenCalled();
     expect(mocks.setActiveProfile).not.toHaveBeenCalled();
     expect(inputByValue(document.body, "Earlier profile")).toBeInTheDocument();
-    expect(lastByRole("button", { name: "Save profile" })).toBeEnabled();
+    expect(lastByRole("button", { name: "Save draft" })).toBeEnabled();
     expect(lastByRole("button", { name: "Reset changes" })).toBeEnabled();
   });
 
@@ -538,7 +538,7 @@ describe("ProfileEditor", () => {
       ).toBeInTheDocument();
     });
 
-    await user.click(lastByRole("button", { name: "Save profile" }));
+    await user.click(lastByRole("button", { name: "Save draft" }));
 
     await waitFor(() => {
       expect(mocks.saveProfileRecord).toHaveBeenCalledTimes(1);
@@ -570,7 +570,7 @@ describe("ProfileEditor", () => {
     expect(inputByValue(container, "Saved profile")).toBeInTheDocument();
     expect(inputByValue(container, "utilize")).toBeInTheDocument();
     expect(within(container).getByRole("textbox", { name: "Revision" })).toHaveValue("r2");
-    expect(lastByRole("button", { name: "Save profile" })).toBeDisabled();
+    expect(lastByRole("button", { name: "Save draft" })).toBeDisabled();
     expect(lastByRole("button", { name: "Reset changes" })).toBeDisabled();
     expect(mocks.saveProfileRecord).not.toHaveBeenCalled();
     expect(mocks.setActiveProfile).not.toHaveBeenCalled();

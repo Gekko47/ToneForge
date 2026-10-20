@@ -549,7 +549,7 @@ export default function ProfileEditor({
 
       {recordId === null ? (
         <MessageBar intent="info">
-          This profile is not saved yet. Edit its name or a rule to enable Save profile; saving
+          This profile is not saved yet. Edit its name or a rule to enable Save draft; saving
           creates and activates it.
         </MessageBar>
       ) : null}
@@ -682,7 +682,7 @@ export default function ProfileEditor({
           disabled={!derivedDirty}
           className="tf-editor-action"
         >
-          Save profile
+          Save draft
         </Button>
         <Button onClick={() => void reset()} disabled={!derivedDirty} className="tf-editor-action">
           Reset changes

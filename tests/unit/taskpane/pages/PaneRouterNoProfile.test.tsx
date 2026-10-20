@@ -82,7 +82,7 @@ describe(
       expect(screen.getByText("AI provider")).toBeInTheDocument();
       // The remedy names the control it lands on, not the act of setting up.
       expect(
-        screen.getByRole("button", { name: "Save profile: Deterministic Style Profile" }),
+        screen.getByRole("button", { name: "Save draft: Deterministic Style Profile" }),
       ).toBeInTheDocument();
     });
 

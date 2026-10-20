@@ -242,7 +242,7 @@ export default function Home({ state, onNavigate }: HomeProps): React.ReactNode 
                       size="small"
                       /*
                        * The row is not a group, so a reader who tabs straight to
-                       * the button hears only "Save profile". Naming the page in
+                       * the button hears only "Save draft". Naming the page in
                        * the accessible name supplies the context the sighted user
                        * gets from the line above, and starts with the visible
                        * label so voice control still matches it.

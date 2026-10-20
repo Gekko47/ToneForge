@@ -12,7 +12,7 @@ const ITEMS: readonly SetupItem[] = [
     ready: false,
     blocked: "Scanning this document and applying corrections are unavailable until one exists.",
     destination: "profile",
-    control: "Deterministic Style Profile → Save profile",
+    control: "Deterministic Style Profile → Save draft",
   },
   {
     id: "semanticProfile",
@@ -59,7 +59,7 @@ describe("Home", () => {
     render(<Home state={state()} onNavigate={vi.fn()} />);
 
     expect(
-      screen.getByRole("button", { name: "Save profile: Deterministic Style Profile" }),
+      screen.getByRole("button", { name: "Save draft: Deterministic Style Profile" }),
     ).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "Create empty profile: Semantic Style" }),
@@ -75,7 +75,7 @@ describe("Home", () => {
     render(<Home state={state()} onNavigate={onNavigate} />);
 
     await user.click(
-      screen.getByRole("button", { name: "Save profile: Deterministic Style Profile" }),
+      screen.getByRole("button", { name: "Save draft: Deterministic Style Profile" }),
     );
     await user.click(screen.getByRole("button", { name: "Create empty profile: Semantic Style" }));
     await user.click(screen.getByRole("button", { name: "Connect a provider: LLM Settings" }));
@@ -92,7 +92,7 @@ describe("Home", () => {
 
     expect(screen.getByText("Ready")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Complete setup" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Save profile/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Save draft/ })).toBeNull();
   });
 
   it("does not claim the page is ready while something is missing", () => {

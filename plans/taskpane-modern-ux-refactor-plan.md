@@ -573,6 +573,44 @@ call sites rather than about the primitive and the call site at once.
 5. Tests: both pages expose the same stage labels in the same order; both render
    `ProfileRecordSection`; both use the same save labels.
 
+**Landed, and one item re-scoped rather than faked.**
+
+- `pages/profileStages.ts` (new, pure) is the single derivation of where a
+  record stands: `profileStageIndex()` then `profileStages()`. Both pages import
+  it, so they cannot disagree — that is the whole requirement, and a second copy
+  on the second page is exactly how the two pages would drift apart.
+- **The stages are derived, not tracked.** There is no persisted "is reviewing"
+  flag and adding one would be a second source of truth for a fact the record
+  already holds. The rules, in the docblock: no draft → **Create**; a draft with
+  nothing published → **Draft** (there is no baseline, so claiming "Review" would
+  be a claim about a comparison that cannot happen); a draft newer than the
+  latest published revision → **Review**; the draft _is_ the published revision →
+  **Publish**. Exactly one stage is current, always.
+- **The rail is read-only progress, not a stage switcher.** `StepFlow` renders
+  spans when no `onSelect` is given. Splitting `ProfileEditor` (696 lines) and
+  `SemanticProfileEditor` (1,043) into three independently-rendered stage bodies
+  is a different piece of work with its own risks, and a rail that offered to
+  jump to a stage whose body was still part of one form would be offering a
+  transition it cannot perform. The rail states position; the form below it is
+  the workspace. Recorded in Phase 9 as debt, not as done.
+- **Vocabulary unified: `Save profile` became `Save draft`.** The record section
+  already said `Publish draft` / `Discard draft`, so the old label was the odd one
+  out — every edit writes a draft, and publishing is the separate act that
+  activates it. Touched `ProfileEditor` (label and its blocking sentence),
+  `setupStatus.control` (the Home remedy now reads "Save draft: Deterministic
+  Style Profile"), and 11 assertions in `ProfileEditor.test.tsx`.
+- `tests/unit/taskpane/pages/profileStages.test.ts` — 9 tests, including that
+  exactly one stage is current for every record shape, that no stage is ever
+  `blocked`, and that the four labels never reorder.
+- `tests/unit/taskpane/pages/DeterministicStyle.test.tsx` — 5 tests driving the
+  real page with the two heavy children stubbed, asserting the four labels in
+  order and the `Step n of 4` position for each record shape.
+
+**Still open in this phase.** Item 4 (status + Cancel above each stage body) is
+Phase 6's sweep, which applies the same rule to every page rather than to these
+two alone. Doing it here would have been a second place that decides where a
+status line goes.
+
 ### Phase 6 — Status and action placement sweep
 
 Apply the Phase 5 rule to `LlmSettings`, `GeneralSettings`, `SemanticReview`,

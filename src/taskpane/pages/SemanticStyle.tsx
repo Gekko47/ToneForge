@@ -6,6 +6,8 @@ import React from "react";
 import SemanticProfileEditor from "../components/SemanticProfileEditor";
 import { Breadcrumb } from "../shell";
 import { parentRoute } from "../routes";
+import { StepFlow } from "../components/common/StatePill";
+import { profileStages } from "./profileStages";
 import SemanticProfilePicker from "../components/SemanticProfilePicker";
 import ProfileRecordSection from "../components/ProfileRecordSection";
 import LearnSemanticStyle from "../components/semantic/LearnSemanticStyle";
@@ -366,14 +368,21 @@ export default function SemanticStyle({
     <div data-page="semantic-style">
       <Breadcrumb parent={parentRoute("semantic-style")} onBack={onBack} />
 
-      <LearnSemanticStyle
-        gateInput={gateInput}
-        onOpenSettings={onOpenSettings}
-        onLearn={(sample) => void learn(sample)}
-        busy={learning}
-      />
-
       {/*
+        The same four stages the Deterministic Style page shows, from the same
+        derivation. Identification, editing, comparison and publishing are the
+        same lifecycle on both halves of a profile, so the two pages name them
+        once rather than each deciding what to call the place the user is in.
+      */}
+      <StepFlow stages={profileStages(record)}>
+        <LearnSemanticStyle
+          gateInput={gateInput}
+          onOpenSettings={onOpenSettings}
+          onLearn={(sample) => void learn(sample)}
+          busy={learning}
+        />
+
+        {/*
         The identified style, shown as read-only text boxes before the user
         decides what to do with it.
 
@@ -382,118 +391,119 @@ export default function SemanticStyle({
         found is not yet part of any profile, and the two buttons below are the
         choice of whether it becomes one.
       */}
-      {identified !== null && (
-        <SelectedTextStyle
-          semantic={identified.semantic}
-          onClear={clearIdentified}
-          onImport={importIdentified}
-        />
-      )}
+        {identified !== null && (
+          <SelectedTextStyle
+            semantic={identified.semantic}
+            onClear={clearIdentified}
+            onImport={importIdentified}
+          />
+        )}
 
-      {/*
+        {/*
         This page's one live region, for the learning outcomes. The review page has
         its own; ADR-0062's rule is one region per page, not one per pane, because
         these are different destinations and only one is ever on screen.
       */}
-      <p
-        role={announcement?.assertive === true ? "alert" : "status"}
-        className={announcement?.assertive === true ? "tf-error" : "tf-sub"}
-      >
-        {announcement?.text ?? ""}
-      </p>
+        <p
+          role={announcement?.assertive === true ? "alert" : "status"}
+          className={announcement?.assertive === true ? "tf-error" : "tf-sub"}
+        >
+          {announcement?.text ?? ""}
+        </p>
 
-      {/*
+        {/*
         Above everything that depends on a profile existing, because it is also how
         one comes into existence.
       */}
-      <SemanticProfilePicker
-        records={records}
-        activeId={activeId}
-        activeRecord={record}
-        onSelect={selectProfile}
-        onCreateEmpty={createBlankProfile}
-        onDelete={deleteProfile}
-      />
+        <SemanticProfilePicker
+          records={records}
+          activeId={activeId}
+          activeRecord={record}
+          onSelect={selectProfile}
+          onCreateEmpty={createBlankProfile}
+          onDelete={deleteProfile}
+        />
 
-      {record === null || profile === null ? (
-        <section aria-labelledby="no-profile-heading">
-          <h2 id="no-profile-heading">No semantic profile is active</h2>
-          <p className="tf-sub">
-            {records.length === 0
-              ? "Create an empty profile above or import an identified style to edit it. Semantic Review needs an active profile."
-              : "Select a profile above to edit its voice and use it in Semantic Review."}
-          </p>
-        </section>
-      ) : (
-        <>
-          {/*
+        {record === null || profile === null ? (
+          <section aria-labelledby="no-profile-heading">
+            <h2 id="no-profile-heading">No semantic profile is active</h2>
+            <p className="tf-sub">
+              {records.length === 0
+                ? "Create an empty profile above or import an identified style to edit it. Semantic Review needs an active profile."
+                : "Select a profile above to edit its voice and use it in Semantic Review."}
+            </p>
+          </section>
+        ) : (
+          <>
+            {/*
             Publishing is the explicit transition from an editable draft to a
             version used by reviews. The user can inspect and edit an imported
             style before that single publish action activates it.
           */}
-          {!isActive && (
-            <p className="tf-sub">
-              This draft is not active yet, so Semantic Review still uses the profile you chose
-              before.
-            </p>
-          )}
-          {/*
+            {!isActive && (
+              <p className="tf-sub">
+                This draft is not active yet, so Semantic Review still uses the profile you chose
+                before.
+              </p>
+            )}
+            {/*
             Not disabled by missing consent. Consent governs sending the user's
             text to a provider; typing a tone into a local field sends nothing.
             Refusing to let someone edit their own style is a different rule from
             the one that protects their prose, and conflating them locks out
             exactly the user who declined.
           */}
-          <SemanticProfileEditor semantic={profile.semantic} onSave={persistSemantic} />
-          {/* Publishing this draft also activates it; no separate activation action is shown. */}
-          {evidence !== null && (
-            <section aria-labelledby="evidence-heading">
-              <h2 id="evidence-heading">Where this style came from</h2>
-              <p className="tf-sub">
-                {evidence.wordCount} {evidence.wordCount === 1 ? "word" : "words"} from{" "}
-                {evidence.source === "text_file"
-                  ? (evidence.filename ?? "a .txt file")
-                  : evidence.source === "pasted_text"
-                    ? "text you pasted"
-                    : evidence.source === "word_selection"
-                      ? "your selection"
-                      : "the open document"}
-                , captured {evidence.capturedAt.slice(0, 10)}. The sample itself is not stored.
-              </p>
-            </section>
-          )}
-          {/* "Sample diagnostics" section removed (R12). Measured metrics are available on
+            <SemanticProfileEditor semantic={profile.semantic} onSave={persistSemantic} />
+            {/* Publishing this draft also activates it; no separate activation action is shown. */}
+            {evidence !== null && (
+              <section aria-labelledby="evidence-heading">
+                <h2 id="evidence-heading">Where this style came from</h2>
+                <p className="tf-sub">
+                  {evidence.wordCount} {evidence.wordCount === 1 ? "word" : "words"} from{" "}
+                  {evidence.source === "text_file"
+                    ? (evidence.filename ?? "a .txt file")
+                    : evidence.source === "pasted_text"
+                      ? "text you pasted"
+                      : evidence.source === "word_selection"
+                        ? "your selection"
+                        : "the open document"}
+                  , captured {evidence.capturedAt.slice(0, 10)}. The sample itself is not stored.
+                </p>
+              </section>
+            )}
+            {/* "Sample diagnostics" section removed (R12). Measured metrics are available on
               the Deterministic Style Profile tab. */}
-          {/*
+            {/*
             The semantic record's own revision history, which existed but were never
             rendered here: the section was wired only on the deterministic Profile
             page, so a learned profile had publish, activate and recall controls
             the user could not reach (spec §31).
           */}
-          {/*
+            {/*
             The scroll target after importing an identified style. A plain wrapper
             rather than a prop on the section, because the section is shared with
             the deterministic Profile page and has no reason to know about a
             button on this one.
           */}
-          <div ref={publishRef}>
-            <ProfileRecordSection
-              record={record}
-              onChange={setRecord}
-              onAnnounce={(message) => {
-                setLearnStatus(null);
-                setRecordAnnouncement(message);
-              }}
-              onPublished={(published) => {
-                setActiveId(published.id);
-                setActiveSemanticProfile(published.id);
-                setRecord(published);
-                refreshRecords();
-              }}
-            />
-          </div>
-        </>
-      )}
+            <div ref={publishRef}>
+              <ProfileRecordSection
+                record={record}
+                onChange={setRecord}
+                onAnnounce={(message) => {
+                  setLearnStatus(null);
+                  setRecordAnnouncement(message);
+                }}
+                onPublished={(published) => {
+                  setActiveId(published.id);
+                  setActiveSemanticProfile(published.id);
+                  setRecord(published);
+                  refreshRecords();
+                }}
+              />
+            </div>
+          </>
+        )}
+      </StepFlow>
     </div>
   );
 }
