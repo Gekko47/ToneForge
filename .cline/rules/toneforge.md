@@ -5,18 +5,18 @@ These rules govern how Cline (and other AI coding assistants) interact with the 
 ## Read before changing anything
 
 1. [`ROADMAP.md`](../../ROADMAP.md) — the canonical stage ordering, status ledger, hard rules, and release gates. When another document disagrees with it, it wins.
-2. The relevant stage file in [`docs/stages/`](../../docs/stages/).
+2. The current plan under [`plans/`](../../plans/) when the work has one. [`docs/stages/`](../../docs/stages/) is historical: read it for the original rationale, never as the requirement.
 3. [`docs/architecture.md`](../../docs/architecture.md) — module boundaries, before adding any import.
 4. [`docs/decision-log.md`](../../docs/decision-log.md) — so you do not repeat a rejected decision.
 
 ## Stage protocol
 
-1. Read the stage file and the canonical roadmap.
+1. Read the canonical roadmap, and the current plan when one exists.
 2. Load only the skills the work actually needs.
 3. Inspect the current implementation before modifying it.
-4. Implement only the agreed stage scope.
-5. Run targeted tests.
-6. Run `npm run verify`.
+4. Implement only the agreed scope.
+5. Run the narrow checks for the files you changed.
+6. Run `npm run verify` once, after those are green.
 7. Update [`docs/project-state.md`](../../docs/project-state.md) evidence and the ROADMAP status.
 8. Record architectural decisions in [`docs/decision-log.md`](../../docs/decision-log.md).
 9. State the result as PASS / PASS WITH DOCUMENTED LIMITATION / IMPLEMENTED / PARTIAL / BLOCKED / FAIL, and name what remains open.
@@ -42,14 +42,10 @@ A green automated run is never a release claim (ADR-0051).
 
 ## Skills
 
-- [`toneforge-scaffold`](../skills/toneforge-scaffold/SKILL.md) — where a file belongs, and the verification chain
-- [`toneforge-architecture`](../skills/toneforge-architecture/SKILL.md) — module boundaries and the deterministic-first exception
-- [`toneforge-officejs`](../skills/toneforge-officejs/SKILL.md) — reading Word, the single mutation path, tracked-editing gates
-- [`toneforge-llm`](../skills/toneforge-llm/SKILL.md) — providers, the gateway, credentials, consents
-- [`toneforge-testing`](../skills/toneforge-testing/SKILL.md) — Vitest, mocks, coverage
-- [`toneforge-consistency`](../skills/toneforge-consistency/SKILL.md) — the cross-report engine (C1–C10)
-
-Roo Code equivalents live in [`.roo/`](../../.roo/) and are kept in sync with these.
+Skills live in [`.cline/skills/`](../skills/) and [`.roo/skills/`](../../.roo/skills/).
+`npm run skills:validate` asserts that both roots hold the same set, so a skill
+cannot exist for one tool only. Load only the skill the work needs; every skill
+states when not to use it and which skill to use instead.
 
 ## Commit conventions
 
@@ -64,17 +60,10 @@ test: complete regression and review pass
 
 ## Before committing
 
-- [ ] `npm run typecheck` passes
-- [ ] `npm run lint` passes with zero warnings
-- [ ] `npm run format` passes
-- [ ] `npm run secrets:scan` passes
-- [ ] `npm run docs:validate` passes
-- [ ] `npm run skills:validate` passes
-- [ ] `npm run test` passes
-- [ ] `npm run test:coverage` meets the 80% thresholds
-- [ ] `npm run build` succeeds
-- [ ] `npm run validate` succeeds
-- [ ] `docs/project-state.md` evidence updated
-- [ ] `docs/decision-log.md` updated if an architectural decision was made
+- [ ] Run the narrow checks for the files you changed, then `npm run verify` once.
+- [ ] `docs/project-state.md` evidence updated.
+- [ ] `docs/decision-log.md` updated if an architectural decision was made.
 
-`npm run verify` runs all of these in order.
+`npm run verify` runs the ordered graph defined in
+[`scripts/verification-graph.mjs`](../../scripts/verification-graph.mjs); read it
+there rather than keeping a second copy of the stage list.

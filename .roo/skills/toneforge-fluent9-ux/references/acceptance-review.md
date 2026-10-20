@@ -180,7 +180,7 @@ Target: WCAG 2.2 AA for the pane surfaces, plus the repo's accessibility rules.
 - [ ] The disabled reason is static text; a blocker that never changes does not
       need to announce itself.
 - [ ] Live screen-reader verification is recorded in
-      [`docs/manual-verification.md`](../../../docs/manual-verification.md); unit
+      [`docs/manual-verification.md`](../../../../docs/manual-verification.md); unit
       tests do not claim it.
 
 ## 8. Performance expectations
@@ -205,7 +205,7 @@ running. These are process expectations, not invented host benchmarks.
       and cancellation works.
 - [ ] Measured scan duration, peak memory, edit-to-finding latency, and
       cancellation latency are recorded in
-      [`docs/perf-baselines.md`](../../../docs/perf-baselines.md) when a host run is
+      [`docs/perf-baselines.md`](../../../../docs/perf-baselines.md) when a host run is
       available.
 - [ ] No performance claim is made from a unit test alone.
 

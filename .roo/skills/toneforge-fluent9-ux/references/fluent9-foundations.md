@@ -22,18 +22,18 @@ that stays legible and predictable at any dock width.
 ## 1. Theme root and token discipline
 
 - The only theme root is
-  [`FluentV9Provider`](../../../src/taskpane/theme/FluentV9Provider.tsx). It
+  [`FluentV9Provider`](../../../../src/taskpane/theme/FluentV9Provider.tsx). It
   supplies light/dark themes, reduced-motion state, and Fluent's token context.
   Do not wrap a subtree in a second `FluentProvider` with a new theme.
 - Theme objects are module-level constants. Do not create a theme object inside a
   render; a new identity invalidates every Fluent consumer.
 - Use `toneForgeTokens` from
-  [`tokens.ts`](../../../src/taskpane/theme/tokens.ts) for the small, reviewable
+  [`tokens.ts`](../../../../src/taskpane/theme/tokens.ts) for the small, reviewable
   set of semantic colors. Everything else comes from Fluent `tokens.*` inside
   `makeStyles`.
 - Do not add a raw hex, `rgb()`, `hsl()`, or named color in a component. The
   palette is defined once in
-  [`toneForgeTheme.ts`](../../../src/taskpane/theme/toneForgeTheme.ts); that file
+  [`toneForgeTheme.ts`](../../../../src/taskpane/theme/toneForgeTheme.ts); that file
   is the exception, not a precedent for call sites.
 - Do not introduce new `--tf-*` color tokens. The stylesheet still carries
   legacy `--tf-*` values for not-yet-migrated surfaces, but new work uses Fluent
@@ -136,7 +136,7 @@ Rules:
 
 ## 5. Icons
 
-- Use only [`toneForgeIcons`](../../../src/taskpane/theme/icons.ts). The map is
+- Use only [`toneForgeIcons`](../../../../src/taskpane/theme/icons.ts). The map is
   semantic (`success`, `warning`, `stale`, `goToText`) so a glyph can change
   without touching call sites.
 - Do not use Unicode glyphs, emoji, or a raw SVG for a standard action.
@@ -225,7 +225,7 @@ Rules:
 ## 9. State visualization
 
 Use the single status vocabulary from
-[`StatusBadge.tsx`](../../../src/taskpane/components/common/StatusBadge.tsx):
+[`StatusBadge.tsx`](../../../../src/taskpane/components/common/StatusBadge.tsx):
 
 `Ready`, `Not checked`, `In progress`, `Needs review`, `Approved`, `Skipped`,
 `Complete`, `Incomplete`, `Stale`, `Unavailable`, `Unsupported`, `Error`.
@@ -303,13 +303,13 @@ Rules:
 
 - The pane can be docked below 320px. No `min-width`, fixed `width`, or flex
   basis above 200px in a component. The guard in
-  [`controlSizing.test.ts`](../../../tests/unit/taskpane/controlSizing.test.ts)
+  [`controlSizing.test.ts`](../../../../tests/unit/taskpane/controlSizing.test.ts)
   fails a hard floor above 200px.
 - Use `minmax(min(100%, Npx), 1fr)` for a two-column track that should collapse.
   Do not use a bare `minmax(Npx, 1fr)`.
 - Every `justifyContent: "space-between"` style block also declares
   `flexWrap: "wrap"`. The guard in
-  [`responsive.test.ts`](../../../tests/unit/taskpane/responsive.test.ts) fails
+  [`responsive.test.ts`](../../../../tests/unit/taskpane/responsive.test.ts) fails
   otherwise.
 - Collapse side-by-side comparisons to one column below 480px. Do not squeeze
   prose into two 200px columns.

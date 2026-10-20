@@ -20,6 +20,12 @@ keep one exception from becoming a precedent.
 Trigger phrases: "consistency check", "C1", "contradiction", "consistency
 review", "cross-report", "model adjudication".
 
+## When NOT to use
+
+- General module boundaries: use `toneforge-architecture`.
+- Provider configuration or prompt gates outside this engine: use `toneforge-llm`.
+- Deterministic checks that can be enumerated: they do not belong here.
+
 ## Why it is an exception
 
 Deciding whether two statements in different sections _contradict_ is
@@ -113,7 +119,7 @@ Be honest about these limits; they are recorded in
 
 ## Referenced resources
 
-- [`src/analysis/consistency/`](../../../src/analysis/consistency/) — the engine
+- [`src/analysis/consistency/`](../../../src/analysis/consistency/README.md) — the engine
 - [`docs/decision-log.md`](../../../docs/decision-log.md) — ADR-0052, and the
   record of the five real defects its tests found
 - [`docs/architecture.md`](../../../docs/architecture.md) — the engine boundary

@@ -10,18 +10,17 @@ Before writing any code, run the Ponytail decision ladder. The best code is the 
 ## When to use
 
 - Any coding task in this repo.
-- Before consulting any other skill (toneforge-llm, toneforge-officejs, toneforge-scaffold, toneforge-testing).
+- Before consulting any other `toneforge-` skill.
 - Before creating new files, adding dependencies, or writing boilerplate.
 
-## Decision ladder — run in order
+## Decision ladder
 
-1. **YAGNI** — does this need to be built at all?
-2. **Reuse** — does it already exist in this codebase? Use the helper, util, or pattern that's already here.
-3. **Stdlib** — does the standard library already do this? Use it.
-4. **Native** — does a native platform feature cover it? Use it.
-5. **Dependency** — does an already-installed dependency solve it? Use it.
-6. **One line** — can this be one line? Make it one line.
-7. **Minimum code** — only then write the minimum code that works.
+The authoritative ladder is the [`ponytail`](../skills/ponytail/SKILL.md) skill:
+YAGNI, reuse what exists, standard library, native platform feature, an
+already-installed dependency, one line, then the minimum code. This rule exists
+so the ladder applies in every mode; the skill carries the method and the failure
+modes. Do not restate the ladder here — two copies drift, and the stale copy is
+the one an agent reads first.
 
 ## Rules
 

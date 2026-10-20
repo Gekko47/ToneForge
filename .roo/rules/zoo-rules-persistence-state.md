@@ -32,8 +32,9 @@ logging a warning. Users must never see a startup crash from bad state.
 ### 2. Migrations run before schema parse
 
 `loadState()` calls `migrate(raw)` before `StateSchema.parse`. Migration is
-versioned (`CURRENT_STATE_VERSION`, currently 13). Legacy state is upgraded
-on load, not discarded.
+versioned (`CURRENT_STATE_VERSION`, currently 15). Legacy state is upgraded
+on load, not discarded. Read the constant rather than trusting this sentence;
+it moved from 13 to 15 without the rule being updated.
 
 - When adding a new state version, **add** a migration step — do not edit an
   existing one, since earlier versions may still be in a user's storage.
@@ -53,8 +54,8 @@ back to `localStorage` when the Office runtime is unavailable (e.g. unit
 tests). Always call `saveAsync()` on roamingSettings so changes survive
 add-in close.
 
-- The storage key is versioned. `CURRENT_STATE_VERSION` is **13** and
-  `STORAGE_KEY` is `ToneForge.State.v13`; v12 and earlier are in
+- The storage key is versioned. `CURRENT_STATE_VERSION` is **15** and
+  `STORAGE_KEY` is `ToneForge.State.v15`; v14 and earlier are in
   `LEGACY_STORAGE_KEYS`.
 - `ProfileRecord` is the single persisted store for a profile: one mutable
   draft, immutable published versions with explicit activation and
@@ -74,7 +75,7 @@ ADR-0007.
 `StateSchema` in `persistence.ts` defines the persisted shape with Zod.
 All fields have `.default()` values so partial/legacy data parses safely.
 
-**Evidence:** `src/core/state/persistence.ts` lines 16-28.
+**Evidence:** `src/core/state/persistence.ts` — `StateSchema`.
 
 ## Referenced resources
 

@@ -19,19 +19,27 @@ no API key is ever persisted by the add-in.
 
 ### 1. Prompt builders throw unless `includeRawText: true`
 
-Every builder in `src/ai/prompts/` (`buildProfilePrompt`, `buildDeviationPrompt`,
-`buildRewritePrompt`, and the spot prompts) requires an `includeRawText` option
-and throws when it is not `true`:
+Every builder requires an `includeRawText` option and throws when it is not
+`true`:
+
+- `src/ai/prompts/` — `buildProfilePrompt`, `buildProfilePromptV2`, and the spot
+  prompts.
+- [`src/analysis/semantic/reviewPrompt.ts`](src/analysis/semantic/reviewPrompt.ts) —
+  `buildSemanticReviewPrompt`, the semantic review gate.
+
+The deviation and rewrite builders were deleted with the engines they served
+(ADR-0055). Do not reintroduce them; a new builder gets the same gate.
 
 ```text
 "buildProfilePrompt requires includeRawText: true — raw document text must not
 leave the add-in without explicit user opt-in"
 ```
 
-Never bypass this. A new prompt builder gets the same gate. Validate every
-response with a Zod schema; never trust raw model output.
+Never bypass this. Validate every response with a Zod schema; never trust raw
+model output.
 
-**Evidence:** `src/ai/prompts/profilePrompts.ts`; `src/ai/prompts/rewritePrompts.ts`.
+**Evidence:** `src/ai/prompts/profilePrompts.ts`;
+`src/analysis/semantic/reviewPrompt.ts`.
 
 ### 2. The add-in never persists a credential
 

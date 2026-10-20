@@ -1,0 +1,96 @@
+---
+name: toneforge-domain-state
+description: Change ToneForge's persisted state, domain schemas, migrations, or consent flags. Use when adding a persisted field, bumping the state version, writing a migration, touching ProfileRecord or ProviderConnection, or debugging lost settings or corrupt-state startup.
+---
+
+# Domain and Persisted State
+
+State is user data. A wrong migration loses settings, a wrong default grants
+consent, and a schema field that can hold a secret breaks the credential model.
+Treat every change here as a data change, not a type change.
+
+## When to use
+
+- Adding or changing a persisted field.
+- Bumping the state version or writing a migration.
+- Changing a consent or opt-in flag.
+- Changing `ProfileRecord`, `StyleProfile`, `GovernanceProfile`, or `ProviderConnection`.
+- Debugging lost settings, migration failures, or a corrupt-state startup.
+
+Trigger phrases: "add a setting", "bump the state version", "migration", "lost settings", "consent flag", "corrupt state", "profile record".
+
+## When NOT to use
+
+- Provider selection, prompts, or model calls: use `toneforge-llm`.
+- Which module a new file belongs in: use `toneforge-architecture`.
+- Settings page layout, copy, or state presentation: use `toneforge-fluent9-ux`.
+
+## Where it lives
+
+| Concern                     | Location                                                               |
+| --------------------------- | ---------------------------------------------------------------------- |
+| Domain schemas (Zod)        | `src/core/domain/`                                                     |
+| Persisted shape, load/save  | [`persistence.ts`](../../../src/core/state/persistence.ts:415)         |
+| Version and migrations      | [`migration.ts`](../../../src/core/state/migration.ts:34)              |
+| Pure profile projections    | [`profileSelectors.ts`](../../../src/core/state/profileSelectors.ts:1) |
+| Profile draft/publish/audit | [`ProfileRecord.ts`](../../../src/core/domain/ProfileRecord.ts:55)     |
+
+## Non-negotiables
+
+1. **One version constant.** [`CURRENT_STATE_VERSION`](../../../src/core/state/migration.ts:34) and `STORAGE_KEY` in [`persistence.ts`](../../../src/core/state/persistence.ts:219) move together. Never copy the number into a document, a comment, or a second constant; a stale copy is how the governance rules drifted. Verify the current values in code before editing.
+2. **Migrations are append-only.** Add a new `case`; never edit an earlier one. An older version may still be in a user's storage, and a rewritten step re-runs against data it was not written for.
+3. **Bump the key, keep the old one.** Add the previous `ToneForge.State.vN` key to the legacy list so it is read, migrated, and then purged.
+4. **Consent is never derived.** A new consent flag defaults to `false` and is set explicitly. `semanticOptIn` and `consistencyReviewConsent` are independent; one does not imply the other. A stored non-boolean must not read as permission.
+5. **No field capable of holding a secret.** [`ProviderConnection.ts`](../../../src/core/domain/ProviderConnection.ts:1) describes which connection and how it was authenticated. A reflection test keeps it that way; if your change needs a credential there, the architecture is wrong.
+6. **Corrupt state returns defaults.** `loadState()` catches parse and migration failures, warns, and returns a usable default state. It must never throw at startup.
+7. **Omit cleared optional values.** Do not persist `""` for an unset optional field; omit the property.
+
+## `ProfileRecord` is the profile store
+
+One record per profile: a mutable `draft`, immutable published versions, and an
+append-only revision trail capped at [`REVISION_RETENTION_CAP`](../../../src/core/domain/ProfileRecord.ts:71) (20) plus every
+published revision.
+
+- Transitions are pure functions: [`updateDraft`](../../../src/core/domain/ProfileRecord.ts:152), [`publishDraft`](../../../src/core/domain/ProfileRecord.ts:193), [`activatePublished`](../../../src/core/domain/ProfileRecord.ts:226), [`restoreAsDraft`](../../../src/core/domain/ProfileRecord.ts:248), [`discardDraft`](../../../src/core/domain/ProfileRecord.ts:309).
+- A published version never mutates. "Restore" clones it into a new draft.
+- [`effectiveProfile`](../../../src/core/domain/ProfileRecord.ts:324) is what analysis consumes: the active published version, else the draft.
+- Revisions are plain integers, so a `ChangePlan` can cite the exact revision it was built from.
+
+## Adding a persisted field
+
+1. Add the field to the Zod schema with a safe `.default()`.
+2. Decide whether it is consent, preference, or derived. Derived values are computed, not stored.
+3. If it can be absent, make it optional and omit it on clear.
+4. Add or extend a migration **only** when the default is not sufficient to reconstruct the value.
+5. Add a round-trip test: save → load → equal; and a corrupt-payload test, if the field is parsed.
+6. Update [`docs/privacy-security.md`](../../../docs/privacy-security.md:1) if the field affects what leaves the add-in.
+
+## Bumping the state version
+
+1. Write the new migration step against the previous parsed shape.
+2. Bump `CURRENT_STATE_VERSION` and `STORAGE_KEY`.
+3. Add the previous key to the legacy list.
+4. Set any new consent flag to `false`, explicitly.
+5. Test the previous version's payload end to end, not just the step function.
+6. Record the version bump in [`docs/decision-log.md`](../../../docs/decision-log.md:1) when it changes a contract or a privacy posture.
+
+## Testing
+
+Mirror the source under `tests/unit/core/`. Deterministic schema and transition
+functions need no Office mock; persistence tests use the `roamingSettings` double
+in [`tests/setup.ts`](../../../tests/setup.ts:46), which round-trips and is cleared
+between tests. If a state test needs the network, it is testing the wrong layer.
+
+## Verification
+
+Run `npx vitest run tests/unit/core/` and `npx tsc --noEmit` first; then
+`npm run verify` once.
+
+## Referenced resources
+
+- [`migration.ts`](../../../src/core/state/migration.ts:1) — version and migration chain
+- [`persistence.ts`](../../../src/core/state/persistence.ts:1) — schema, load, save, fallback
+- [`ProfileRecord.ts`](../../../src/core/domain/ProfileRecord.ts:1) — draft/publish/audit contract
+- [`ProviderConnection.ts`](../../../src/core/domain/ProviderConnection.ts:1) — non-secret connection contract
+- [`docs/privacy-security.md`](../../../docs/privacy-security.md:1) — storage and privacy posture
+- [`docs/decision-log.md`](../../../docs/decision-log.md:1) — ADR-0007, ADR-0010, ADR-0015, ADR-0049

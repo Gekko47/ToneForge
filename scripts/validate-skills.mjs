@@ -19,30 +19,38 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, "..");
 
 /**
- * Each skill root is validated independently, with its own expected set.
+ * The canonical skill set, shared by both roots.
  *
  * `.cline` is the primary set Cline loads; `.roo` is the Roo Code equivalent.
  * They are deliberately near-identical rather than one referencing the other, so
  * a reader working in either tool gets a complete instruction set instead of
- * following a pointer.
+ * following a pointer. A skill that exists in one root only is invisible to the
+ * agents using the other tool, so the set is asserted rather than assumed.
  */
+const CANONICAL_SKILLS = [
+  "ponytail",
+  "toneforge-architecture",
+  "toneforge-consistency",
+  "toneforge-domain-state",
+  "toneforge-findings-pipeline",
+  "toneforge-fluent9-ux",
+  "toneforge-llm",
+  "toneforge-officejs",
+  "toneforge-scaffold",
+  "toneforge-style-profile",
+  "toneforge-testing",
+];
+
 const SKILL_ROOTS = [
   {
     label: ".cline/skills",
     dir: join(root, ".cline", "skills"),
-    expected: [
-      "toneforge-scaffold",
-      "toneforge-architecture",
-      "toneforge-officejs",
-      "toneforge-llm",
-      "toneforge-testing",
-      "toneforge-consistency",
-    ],
+    expected: CANONICAL_SKILLS,
   },
   {
     label: ".roo/skills",
     dir: join(root, ".roo", "skills"),
-    expected: ["toneforge-scaffold", "toneforge-officejs", "toneforge-llm", "toneforge-testing"],
+    expected: CANONICAL_SKILLS,
   },
 ];
 
@@ -131,6 +139,7 @@ function extractRefs(markdown) {
 
 function main() {
   const MISSING_DIRS = new Set();
+  const skillsByRoot = new Map();
 
   for (const { label: rootLabel, dir: skillsDir, expected } of SKILL_ROOTS) {
     if (!existsSync(skillsDir)) {
@@ -147,6 +156,19 @@ function main() {
         return false;
       }
     });
+    skillsByRoot.set(rootLabel, dirs);
+
+    /*
+     * An unlisted directory is still a skill the agent can load, so it is not
+     * enough to validate whatever happens to be on disk: the canonical list is
+     * the manifest, and a new skill has to be added to it deliberately.
+     */
+    const unexpected = dirs.filter((dir) => !expected.includes(dir));
+    if (unexpected.length > 0)
+      fail(
+        `unexpected skill directory (add it to CANONICAL_SKILLS or remove it): ${rootLabel}/${unexpected.join(", ")}`,
+      );
+
     const legacyFlat = entries.filter((e) => e.endsWith(".md"));
 
     if (legacyFlat.length > 0) {
@@ -228,6 +250,31 @@ function main() {
       }
       pass(`${label}: referenced paths checked (${refs.length} refs)`);
     }
+  }
+
+  /*
+   * Cross-root parity. The two roots are separate copies, so the only way they
+   * stay usable in both tools is to compare them rather than trusting that the
+   * copy step happened. A missing directory is reported by the loop above; this
+   * catches the quieter case where each root is internally valid but the sets
+   * differ.
+   */
+  if (MISSING_DIRS.size === 0) {
+    const [first, second] = SKILL_ROOTS;
+    const firstDirs = new Set(skillsByRoot.get(first.label) ?? []);
+    const secondDirs = new Set(skillsByRoot.get(second.label) ?? []);
+    const onlyInFirst = [...firstDirs].filter((name) => !secondDirs.has(name));
+    const onlyInSecond = [...secondDirs].filter((name) => !firstDirs.has(name));
+    if (onlyInFirst.length > 0)
+      fail(
+        `${second.label} is missing skills present in ${first.label}: ${onlyInFirst.join(", ")}`,
+      );
+    if (onlyInSecond.length > 0)
+      fail(
+        `${first.label} is missing skills present in ${second.label}: ${onlyInSecond.join(", ")}`,
+      );
+    if (onlyInFirst.length === 0 && onlyInSecond.length === 0)
+      pass(`${first.label} and ${second.label} hold the same skill set`);
   }
 
   if (failures > 0) {

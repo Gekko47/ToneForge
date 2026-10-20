@@ -13,8 +13,8 @@ credential.
 
 ## Current facts
 
-- `CURRENT_STATE_VERSION` is **13**; `STORAGE_KEY` is `ToneForge.State.v13`, with
-  v12 and earlier in `LEGACY_STORAGE_KEYS`.
+- `CURRENT_STATE_VERSION` is **15**; `STORAGE_KEY` is `ToneForge.State.v15`, with
+  v14 and earlier in `LEGACY_STORAGE_KEYS`.
 - `ProfileRecord` is the single persisted store for a profile: one mutable draft,
   immutable published versions with explicit activation and restore-as-draft, and
   an append-only revision audit trail capped at the newest 20 plus every published

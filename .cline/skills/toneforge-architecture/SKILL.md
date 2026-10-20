@@ -20,6 +20,12 @@ where code is allowed to reach, and which exception exists.
 Trigger phrases: "where should this live", "import boundary", "deterministic",
 "can this module call the LLM", "why is eslint blocking this import".
 
+## When NOT to use
+
+- Running tests or coverage: use `toneforge-testing`.
+- Creating files, configs, or checking stage gates: use `toneforge-scaffold`.
+- Word access or document mutation: use `toneforge-officejs`.
+
 ## The seven canonical rules
 
 1. **Deterministic first.** Anything measurable or safely enumerable is code:
@@ -53,6 +59,7 @@ The authoritative table is in
 | `rules`, `formatting`, `style/metrics` | `core/domain`, `shared/utils`                                                 | `ai`, `Office`, UI                                              |
 | `analysis`                             | `core/domain`, `rules`, `formatting`, `ai/providers`, `shared/utils`          | UI, `word/revisionAdapter`                                      |
 | `analysis/consistency`                 | `core/domain`, `ai/providers`, `shared/utils`                                 | `word`, `taskpane`, `commands`, `reformat`, `changes`, `Office` |
+| `analysis/semantic`                    | `core/domain`, `ai/providers`, `shared/utils`                                 | `word`, `taskpane`, `commands`, `reformat`, `changes`, `Office` |
 | `changes`                              | `core/domain`, `shared/utils`                                                 | analysis, rules, formatting, style, ai, word, UI, `Office`      |
 | `reformat`                             | core, analysis, changes, formatting DTOs, word boundary, AI providers, shared | taskpane, commands, direct `Office.run`                         |
 | `word`                                 | shared Office helpers, `core/domain`, permitted readers                       | AI, UI                                                          |
@@ -64,6 +71,12 @@ The authoritative table is in
 These are enforced by `no-restricted-imports` scopes in
 [`eslint.config.mjs`](../../../eslint.config.mjs), not merely documented. If a
 new module needs a scope, add the scope and the architecture table row together.
+
+`analysis/semantic` is the AI review path, not a deterministic engine. It may
+call a model, but it must not build a `ChangePlan`; an approved revision becomes
+one `Change` through
+[`semanticApply.ts`](../../../src/reformat/semanticApply.ts:1), which owns that
+crossing.
 
 ## Rules
 
@@ -83,9 +96,9 @@ function is not pure.
 
 ### 2. The consistency engine is the one exception, and it is narrow
 
-[`src/analysis/consistency/`](../../../src/analysis/consistency/) is the single
-sanctioned exception to deterministic-first (ADR-0052). Three boundaries keep it
-from becoming a precedent:
+[`src/analysis/consistency/`](../../../src/analysis/consistency/README.md) is the
+single sanctioned exception to deterministic-first (ADR-0052). Three boundaries
+keep it from becoming a precedent:
 
 1. It is never reached from the typing path. No module in `word/`, no observer,
    and no incremental scan may import it. ESLint forbids `word`, `taskpane`,
@@ -112,7 +125,26 @@ call site.
 Every remedy carries a `remedyTarget` naming the control by its on-screen label.
 A remedy that does not say where to go is not advice. A test pins every label.
 
-### 4. `core/domain` is Office-free, AI-free, and UI-free
+### 4. Adding a deterministic rule
+
+A rule is a pure function over a DTO. It does not read Word, call a model, or
+render.
+
+1. Put it in `src/rules/` (or `src/formatting/` for a formatting standard) with a
+   stable rule id and category.
+2. Register the category where findings are declared, and add a name in
+   [`findingLabels.ts`](../../../src/taskpane/findingLabels.ts:1) if it can reach
+   the pane. A group with no declared label is a defect (ADR-0155).
+3. Decide whether it is correctable. A correctable category needs a planner entry
+   in `src/changes/deterministicChanges.ts`; a report-only category must not
+   produce a change.
+4. If the check is configurable, add the setting, its registry path, and its
+   editor control together. The finding should name the setting that silences it.
+5. Use the range the DTO carries. Never invent offsets.
+6. Test the rule directly, without the Office mock. If it needs a mock, it is not
+   a rule.
+
+### 5. `core/domain` is Office-free, AI-free, and UI-free
 
 [`ProviderConnection.ts`](../../../src/core/domain/ProviderConnection.ts) is
 the sharpest case: it describes which connection is in use and how it was

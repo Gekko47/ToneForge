@@ -18,7 +18,7 @@
     "build": "webpack --config webpack.prod.js",
     "build:check": "npm run build && node scripts/check-build-artifacts.mjs",
     "build:dev": "webpack --config webpack.dev.js --mode development",
-    "clean": "rm -rf dist build coverage .tsbuildinfo",
+    "clean": "node -e \"const fs=require('node:fs');for(const p of ['dist','build','coverage','.tsbuildinfo'])fs.rmSync(p,{recursive:true,force:true})\"",
     "sideload": "npx office-addin-debugging start manifest.xml",
     "stop": "npx office-addin-debugging stop manifest.xml",
     "validate": "node scripts/validate-manifest.mjs",
