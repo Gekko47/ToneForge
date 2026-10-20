@@ -11,6 +11,7 @@ import {
 import { captureFromText, type CapturedSample } from "../../../style/sampleCapture";
 import { getDocumentSnapshot, getSelectionText } from "../../../word/documentReader";
 import { semanticGate, type SemanticGateInput } from "../../semantic/gates";
+import { SECTION_COPY } from "../../copy/sectionCopy";
 
 /**
  * The three ways a sample arrives: the open document, the user's selection, or a
@@ -152,12 +153,7 @@ export default function LearnSemanticStyle({
         The disclosure, before the controls. What leaves the machine is the sample
         and nothing else: the profile, the settings and the document never go.
       */}
-        <p className="tf-sub">
-          Identifying sends <strong>your sample text</strong> — and nothing else — to the provider
-          you have configured. The profile it produces, its history and your document stay on this
-          machine. The sample itself is never stored: the profile records where it came from, how
-          many words it held, and a hash that lets two samples be compared without keeping either.
-        </p>
+        <p className="tf-sub">{SECTION_COPY["semanticStyle.identify"].thesis}</p>
 
         <div>
           <label htmlFor="tf-learn-pasted">Paste a sample of your writing</label>

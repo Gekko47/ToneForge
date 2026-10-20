@@ -3,6 +3,7 @@ import { Switch } from "@fluentui/react-components";
 import type { PersistedState } from "../../core/state/persistence";
 import { DecisionFallbackPolicyControl } from "./DecisionFallbackPolicyControl";
 import { CONSISTENCY_CONSENT_EXPLANATION } from "../settings/settingsModel";
+import { SECTION_COPY } from "../copy/sectionCopy";
 
 export interface RedactionSettingsSectionProps {
   state: PersistedState;
@@ -24,10 +25,7 @@ export function RedactionSettingsSection({
   return (
     <section className="tf-settings-section" aria-label="Redaction and consent">
       <h3 className="tf-role-title">Redaction and consent</h3>
-      <p className="tf-sub">
-        Semantic style learning and Semantic Review send writing text to your provider. Consistency
-        Review sends the whole document. Each permission applies only to its feature.
-      </p>
+      <p className="tf-sub">{SECTION_COPY["settings.sending"].thesis}</p>
       <Switch
         label="Allow semantic analysis"
         checked={settings.semanticOptIn}

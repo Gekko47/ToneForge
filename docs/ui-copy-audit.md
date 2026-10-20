@@ -51,6 +51,50 @@ Each surface was read against the four copy rules in §15.2:
 | Profile record    | A disabled Recall explained itself only through `title`                         | The reason is visible text in the row                                                        |
 | Troubleshooting   | The remedy told the reader to press a **Review** control that does not exist    | The remedy and its target now name **Approve**, the control the finding card actually offers |
 
+## Copy budget
+
+Section prose was the pane's largest defect: ninety-one `tf-sub` paragraphs, several
+running to five sentences. The budget is now enforced by
+`tests/unit/taskpane/copy/sectionCopy.test.ts`, and the theses live in
+`src/taskpane/copy/sectionCopy.ts`, so a page cannot re-inflate one without failing a
+test rather than a review.
+
+| Element                | Budget                          |
+| ---------------------- | ------------------------------- |
+| Page or section thesis | one sentence, ≤ 10 words        |
+| Field hint             | ≤ 12 words                      |
+| Refusal or warning     | cause + next action, ≤ 20 words |
+| Pill value             | ≤ 3 words                       |
+
+### Compacted in this pass
+
+| Surface                      | Before                                                                                                                                                  | After                                                                                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Governance, protection       | "Checked items are never changed. Unchecking one is a deliberate decision, and 4 of them ask first because they are safety-critical."                   | "Check what ToneForge may change." — the marking is now the marker on each safety-critical row, so the count is enumerated rather than narrated |
+| Governance, scope            | "Unchecked categories are excluded from analysis. Excluded content is named in the coverage report, so a narrower scope is visible rather than silent." | "Unchecked categories are not analysed; the report names them."                                                                                 |
+| Governance, required scopes  | three sentences on unreadable scopes, limitations, and body text                                                                                        | "Unreadable required scopes refuse Apply; body text is always required."                                                                        |
+| Governance, out-of-scope row | "This category is not in the analysis scope, so it can never be examined. Turn on Tables in the analysis scope above."                                  | "Not in the analysis scope; turn on Tables above."                                                                                              |
+| Governance, rules            | "A rule binds to one kind of finding. With auto-fix off the category is still reported; it simply produces no change to apply."                         | "One rule per finding kind; auto-fix off still reports."                                                                                        |
+| Settings, tracked editing    | three sentences on the document, revisions, and bypass                                                                                                  | "Changes are Word revisions; Track Changes is never bypassed."                                                                                  |
+| Settings, consent            | three sentences naming each feature's payload                                                                                                           | "Each permission covers one feature and sends only its text."                                                                                   |
+| Semantic Style, identify     | five sentences on what leaves the machine and what is stored                                                                                            | "Identifying sends only your sample, and never stores it."                                                                                      |
+| Semantic Style, profiles     | "A semantic profile says how the writing should sound. The rewrite is asked to match whichever one is active here."                                     | "A profile is the voice review matches."                                                                                                        |
+| Deterministic Style, editor  | "These rules define what Deterministic Review checks in your documents."                                                                                | "These rules define what Deterministic Review checks."                                                                                          |
+| Review, no profile           | three sentences on what "no findings" does and does not mean                                                                                            | "No scan has run, so there is nothing to report."                                                                                               |
+
+Two claims were folded in rather than dropped, because they appear nowhere else:
+the coverage report names the excluded content, and Track Changes cannot be
+bypassed. A thesis that is shorter because a safety claim disappeared is a
+regression, not a tidy-up.
+
+### Still to compact
+
+The remaining over-budget blocks are tracked as the rest of Phase 2 in
+`plans/taskpane-modern-ux-refactor-plan.md`: `DeterministicStyleSections` (six
+notes), `TerminologyBulkAdd`, `SemanticProfileEditor`, `ProfileRecordSection`,
+`DebuggingPanel`, `CoverageBanner`, `PendingChanges`, `IgnoredFindings`, and the
+field hints inside the settings sections.
+
 ## Documented limitations
 
 - **No host evidence.** Every PASS above is a copy and contract review against the

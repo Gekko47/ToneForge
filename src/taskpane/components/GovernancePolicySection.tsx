@@ -20,6 +20,7 @@ import {
 import { updateGovernancePolicy } from "../../core/state/persistence";
 import { useConfirmDialog } from "./common/ConfirmDialog";
 import { useToaster } from "./common/useToast";
+import { SECTION_COPY } from "../copy/sectionCopy";
 
 /**
  * Authoring for the normative half of the policy contract.
@@ -99,16 +100,6 @@ const PROTECTION_FLAGS: ReadonlyArray<{
     safetyCritical: false,
   },
 ];
-
-/**
- * How many protection flags ask before being switched off.
- *
- * Derived rather than written out. The section intro used to say "the two
- * marked as safety-critical" while four flags carried the marking, so the
- * sentence pointed at a count the data contradicted. A number computed from the
- * list cannot drift from it.
- */
-const SAFETY_CRITICAL_COUNT = PROTECTION_FLAGS.filter((flag) => flag.safetyCritical).length;
 
 /**
  * The scope policy flags that are booleans.
@@ -467,17 +458,12 @@ export default function GovernancePolicySection({
       {toaster}
       <h2 id="governance-policy-heading">Governance policy</h2>
       <p className="tf-sub">
-        These rules take precedence over the learned style profile. Version {policy.version}. Every
-        save creates a new version, and a plan built under an older version is refused at apply
-        time.
+        Version {policy.version}. {SECTION_COPY["governance.policy"].thesis}
       </p>
 
       <section aria-labelledby="policy-rules-heading">
         <h3 id="policy-rules-heading">Rules</h3>
-        <p className="tf-sub">
-          A rule binds to one kind of finding. With auto-fix off the category is still reported; it
-          simply produces no change to apply.
-        </p>
+        <p className="tf-sub">{SECTION_COPY["governance.rules"].thesis}</p>
         {draft.rules.length === 0 && (
           <p className="tf-sub">No rules. Findings are planned from the learned profile alone.</p>
         )}
@@ -562,10 +548,7 @@ export default function GovernancePolicySection({
 
       <section aria-labelledby="policy-protection-heading">
         <h3 id="policy-protection-heading">Protection</h3>
-        <p className="tf-sub">
-          Checked items are never changed. Unchecking one is a deliberate decision, and{" "}
-          {SAFETY_CRITICAL_COUNT} of them ask first because they are safety-critical.
-        </p>
+        <p className="tf-sub">{SECTION_COPY["governance.protection"].thesis}</p>
         {/*
           The explanation is visible text, not a `title`.
 
@@ -606,10 +589,7 @@ export default function GovernancePolicySection({
 
       <section aria-labelledby="policy-scope-heading">
         <h3 id="policy-scope-heading">Analysis scope</h3>
-        <p className="tf-sub">
-          Unchecked categories are excluded from analysis. Excluded content is named in the coverage
-          report, so a narrower scope is visible rather than silent.
-        </p>
+        <p className="tf-sub">{SECTION_COPY["governance.scope"].thesis}</p>
         {SCOPE_FLAGS.filter((flag) => !flag.widens).map((flag) => (
           <Checkbox
             key={flag.key}
@@ -632,11 +612,7 @@ export default function GovernancePolicySection({
           />
         ))}
         <h4>Must be checked before Apply</h4>
-        <p className="tf-sub">
-          A required scope that the host cannot read — or that a scan did not examine — refuses
-          Apply and names the reason. Everything else is a limitation the coverage report states and
-          moves past. Body text is always required; it cannot be turned off here.
-        </p>
+        <p className="tf-sub">{SECTION_COPY["governance.mandatory"].thesis}</p>
         {/*
           A row whose scope is excluded carries a *disabled* checkbox, and a
           disabled control can be neither hovered nor focused — so the `title`
@@ -670,8 +646,8 @@ export default function GovernancePolicySection({
               />
               {inScope ? null : (
                 <p id={reasonId} className="tf-sub">
-                  This category is not in the analysis scope, so it can never be examined. Turn on{" "}
-                  <strong>{scopeLabelFor(entry.scope)}</strong> in the analysis scope above.
+                  Not in the analysis scope; turn on <strong>{scopeLabelFor(entry.scope)}</strong>{" "}
+                  above.
                 </p>
               )}
             </div>

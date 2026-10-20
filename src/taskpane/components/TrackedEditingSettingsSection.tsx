@@ -8,6 +8,7 @@ import {
   setTrackedEditingEnabled,
 } from "../../reformat";
 import type { WordCapabilities } from "../../word/capabilityProbe";
+import { SECTION_COPY } from "../copy/sectionCopy";
 
 /**
  * Tracked editing control.
@@ -85,11 +86,7 @@ export default function TrackedEditingSettingsSection(): React.ReactNode {
   return (
     <section className="tf-settings-section" aria-labelledby="tracked-editing-heading">
       <h2 id="tracked-editing-heading">Tracked editing</h2>
-      <p className="tf-sub">
-        Controls whether ToneForge may change the document. When it is on, every applied change is
-        recorded as a Word revision so it can be reviewed and undone in Word. Track Changes can
-        never be bypassed.
-      </p>
+      <p className="tf-sub">{SECTION_COPY["settings.trackedEditing"].thesis}</p>
       <div className="tf-settings-fields">
         <Switch
           label="Allow ToneForge to apply tracked changes"

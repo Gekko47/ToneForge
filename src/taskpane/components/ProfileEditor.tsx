@@ -33,6 +33,7 @@ import VersionDiff from "./VersionDiff";
 import DeterministicStyleSections from "./DeterministicStyleSections";
 import { DisclosurePanel, useConfirmDialog } from "./common";
 import type { WordCapabilities } from "../../word/capabilityProbe";
+import { SECTION_COPY } from "../copy/sectionCopy";
 
 const useEditorNoteStyles = makeStyles({
   root: {
@@ -544,9 +545,7 @@ export default function ProfileEditor({
         a page header that is the one the navigation and the tests address. The
         page owns the heading; a component embedded in it does not add another.
       */}
-      <p className="tf-sub">
-        These rules define what Deterministic Review checks in your documents.
-      </p>
+      <p className="tf-sub">{SECTION_COPY["deterministicStyle.editor"].thesis}</p>
 
       {recordId === null ? (
         <MessageBar intent="info">

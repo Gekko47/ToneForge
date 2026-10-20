@@ -146,13 +146,13 @@ describe("LlmConnectionSettings", () => {
     ).toBeInTheDocument();
   });
 
-  it("describes the text scope of each independent AI consent", () => {
+  it("states that each permission covers one feature, and what consistency sends", () => {
     render(<LlmConnectionSettings state={makeState()} onStateChange={vi.fn()} />);
 
+    // The section thesis says one permission per feature; the per-feature
+    // disclosure beside the switch says what the consistency check sends.
     expect(
-      screen.getByText(
-        /Semantic style learning and Semantic Review send writing text to your provider\. Consistency Review sends the whole document\./,
-      ),
+      screen.getByText("Each permission covers one feature and sends only its text."),
     ).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Allow Consistency Review" })).toBeInTheDocument();
     expect(

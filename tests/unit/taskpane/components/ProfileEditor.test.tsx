@@ -177,7 +177,7 @@ describe("ProfileEditor", () => {
     const { container } = render(<ProfileEditor />);
     expect(container.querySelector("h1")).toBeNull();
     expect(
-      screen.getByText("These rules define what Deterministic Review checks in your documents."),
+      screen.getByText("These rules define what Deterministic Review checks."),
     ).toBeInTheDocument();
   });
 

@@ -281,15 +281,21 @@ function renderSection(
 }
 
 describe("GovernancePolicySection", () => {
-  it("counts the safety-critical flags from the flags themselves", () => {
+  it("marks exactly the safety-critical flags and no others", () => {
     renderSection();
-    const count = PROTECTION_FLAGS.filter((flag) => flag.safetyCritical).length;
-    expect(count).toBeGreaterThan(0);
-    // The section used to say "the two marked as safety-critical" while four
-    // flags carried the marking. The number is derived, so it cannot drift.
-    expect(screen.getByRole("region", { name: "Protection" })).toHaveTextContent(
-      `${count} of them ask first`,
-    );
+    const critical = PROTECTION_FLAGS.filter((flag) => flag.safetyCritical);
+    expect(critical.length).toBeGreaterThan(0);
+    /*
+     * The section used to *say* "the two marked as safety-critical" while four
+     * flags carried the marking, so the sentence pointed at a marker that was
+     * not there. The marking is now the marker, so the guarantee is that the
+     * marked set and the flagged set are the same set — no prose to drift.
+     */
+    const marked = PROTECTION_FLAGS.filter((flag) => {
+      const described = document.getElementById(`policy-protection-detail-${flag.key}`);
+      return described?.textContent?.startsWith("Safety-critical.") === true;
+    });
+    expect(marked.map((flag) => flag.key)).toEqual(critical.map((flag) => flag.key));
   });
 
   it("carries each flag's explanation and marker in the checkbox's description", () => {
@@ -327,7 +333,7 @@ describe("GovernancePolicySection", () => {
     expect(reason).not.toBeNull();
     expect(reason).toHaveTextContent(/not in the analysis scope/i);
     // It names the control that resolves it, not just the cause (ADR-0069).
-    expect(reason).toHaveTextContent("Turn on Tables");
+    expect(reason).toHaveTextContent("turn on Tables");
   });
 
   it("states no reason for a mandatory scope the analysis still reads", () => {

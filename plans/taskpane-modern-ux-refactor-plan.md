@@ -451,6 +451,19 @@ The priority content phase, deliberately mechanical because the defect is unifor
 6. Extend `docs/ui-copy-audit.md` with the budget table and a per-surface
    before/after column.
 
+**Landed so far.** The registry and its test exist, and eleven thesis and row
+blocks are compacted: the five governance sections, the out-of-scope mandatory row,
+tracked editing, the consent section, semantic identify, semantic profiles,
+the deterministic editor, and the no-profile review page. Two claims were folded
+into shorter theses rather than dropped — the coverage report names excluded
+content, and Track Changes cannot be bypassed.
+
+**Still open in this phase.** `DeterministicStyleSections` (six notes),
+`TerminologyBulkAdd`, `SemanticProfileEditor`, `ProfileRecordSection`,
+`DebuggingPanel`, `CoverageBanner`, `PendingChanges`, `IgnoredFindings`, and the
+settings field hints. They are listed in `docs/ui-copy-audit.md` under "Still to
+compact" so the remainder is tracked rather than implied.
+
 ### Phase 3 — Foundation primitives
 
 1. `components/common/StatePill.tsx` — `{ value, tone, meaning, impact,

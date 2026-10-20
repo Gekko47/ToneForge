@@ -2,6 +2,7 @@ import React from "react";
 import { Button, Card } from "@fluentui/react-components";
 import { Breadcrumb } from "../shell";
 import { parentRoute } from "../routes";
+import { SECTION_COPY } from "../copy/sectionCopy";
 
 /**
  * Deterministic Review, with no deterministic style profile.
@@ -53,11 +54,7 @@ export default function ReviewWithoutProfile({
       <section aria-label="Findings section">
         <Card className="tf-section" appearance="subtle">
           <h2>Findings</h2>
-          <p className="tf-sub">
-            No findings, because no scan has run against a profile. This is not the same as a
-            document with nothing wrong with it, and nothing will be written until a profile exists
-            and you approve each change.
-          </p>
+          <p className="tf-sub">{SECTION_COPY["review.noProfile"].thesis}</p>
         </Card>
       </section>
 

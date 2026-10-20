@@ -15,6 +15,7 @@
 import React from "react";
 import { Button } from "@fluentui/react-components";
 import { useConfirmDialog } from "./common/ConfirmDialog";
+import { SECTION_COPY } from "../copy/sectionCopy";
 import type { ProfileSummary } from "../../core/state/profileSelectors";
 import type { ProfileRecord } from "../../core/domain/ProfileRecord";
 
@@ -63,10 +64,7 @@ export default function SemanticProfilePicker({
     <section aria-labelledby="semantic-profiles-heading">
       {dialog}
       <h2 id="semantic-profiles-heading">Semantic profiles</h2>
-      <p className="tf-sub">
-        A semantic profile says how the writing should sound. The rewrite is asked to match
-        whichever one is active here.
-      </p>
+      <p className="tf-sub">{SECTION_COPY["semanticStyle.profiles"].thesis}</p>
 
       {records.length === 0 ? (
         <p className="tf-sub">No semantic profiles yet.</p>
