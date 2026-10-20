@@ -50,7 +50,12 @@ import { isAnyIgnored, withoutIgnored } from "../isIgnoredFinding";
 import { goToFinding } from "../findingNavigation";
 import { decidePreview, isFullScan } from "../autoPreview";
 import { reformatDocument } from "../../reformat";
-import { changeForFinding, narrowPlanToChanges, reviewedPlan } from "../reviewGate";
+import {
+  acceptBlockerReason,
+  changeForFinding,
+  narrowPlanToChanges,
+  reviewedPlan,
+} from "../reviewGate";
 import { approvedIdentities } from "../approvalControls";
 import {
   ensureReviewSession,
@@ -688,7 +693,7 @@ function DashboardWithoutProfile({
     return (
       <AppShell header={header}>
         <Suspense fallback={<LoadingState label="Loading…" />}>
-          <GovernancePolicy onBack={goToParent} />
+          <GovernancePolicy onBack={goToParent} onOpenProfile={() => navigate("profile")} />
         </Suspense>
       </AppShell>
     );
@@ -879,7 +884,18 @@ function DashboardWithProfile({
     ...new Set((status?.deterministicCoverage?.blockers ?? []).map((blocker) => blocker.scope)),
   ];
   /*
-   * The one-finding overlay state.
+   * Why Accept is unavailable, in one sentence.
+   *
+   * The three conditions are distinct blockers with distinct remedies, so the
+   * reason names one of them rather than merging them. The gate lives in
+   * `reviewGate.ts` beside the other review decisions, so the page and the
+   * overlay cannot say two different things about the same refusal.
+   */
+  const acceptBlocker = acceptBlockerReason({
+    coverageIncomplete,
+    remainingScopes,
+    refreshingAfterApply,
+  });
   /*
    * The one-finding overlay state.
    *
@@ -1744,7 +1760,7 @@ function DashboardWithProfile({
           ) : page === "profile" ? (
             <Profile onBack={goToParent} capabilities={caps} />
           ) : page === "governance-policy" ? (
-            <GovernancePolicy onBack={goToParent} />
+            <GovernancePolicy onBack={goToParent} onOpenProfile={() => navigate("profile")} />
           ) : page === "consistency" ? (
             <ConsistencyReview
               onBack={goToParent}
@@ -2028,18 +2044,8 @@ function DashboardWithProfile({
             remaining={overlayGroup ? overlayGroup.findings.length - overlayPosition - 1 : 0}
             total={overlayGroup?.findings.length ?? 0}
             position={overlayPosition + 1}
-            acceptDisabled={
-              coverageIncomplete || remainingScopes.length > 0 || refreshingAfterApply
-            }
-            acceptDisabledReason={
-              coverageIncomplete
-                ? "Coverage is incomplete. Re-scan the document before applying changes."
-                : remainingScopes.length > 0
-                  ? "Not all scopes are checked. Re-scan or adjust the governance policy."
-                  : refreshingAfterApply
-                    ? "Refreshing findings for the change just applied…"
-                    : null
-            }
+            acceptDisabled={acceptBlocker !== null}
+            acceptDisabledReason={acceptBlocker}
             applyNote={reviewNote}
             onClose={closeOverlay}
             onPrevious={overlayPrevious}

@@ -2,7 +2,6 @@ import React from "react";
 import { Button, Text, makeStyles, tokens } from "@fluentui/react-components";
 import type { TaskPaneDestination } from "../components/TaskPaneHeader";
 import { ReviewModeCard } from "../components/common/ReviewModeCard";
-import { Section } from "../shell/Section";
 import { computeHomeCards, type HomeState } from "./homeState";
 
 const useStyles = makeStyles({
@@ -33,40 +32,38 @@ const useStyles = makeStyles({
   },
   setupCard: {
     display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: "column",
+    alignItems: "stretch",
     gap: tokens.spacingHorizontalM,
-    /* The setup sentence is the longest text on Home; it wraps above the
-       button at narrow widths instead of forcing a horizontal scroll. */
-    flexWrap: "wrap",
     padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
     backgroundColor: tokens.colorNeutralBackground1,
     borderRadius: tokens.borderRadiusMedium,
     border: `1px solid ${tokens.colorNeutralStroke1}`,
   },
-  setupText: {
-    color: tokens.colorNeutralForeground2,
-  },
-  activeStyles: {
+  setupItems: {
     display: "flex",
     flexDirection: "column",
     gap: tokens.spacingVerticalS,
   },
-  styleRow: {
+  setupItem: {
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
     gap: tokens.spacingHorizontalM,
     flexWrap: "wrap",
   },
-  styleLabel: {
-    color: tokens.colorNeutralForeground2,
-    minWidth: "80px",
+  setupItemContent: {
+    display: "flex",
+    flexDirection: "column",
+    gap: tokens.spacingVerticalXXS,
+    flex: "1 1 220px",
   },
-  styleValue: {
+  setupItemLabel: {
     color: tokens.colorNeutralForeground1,
     fontWeight: 600,
-    /* A long profile name wraps rather than overflowing the row. */
+  },
+  setupText: {
+    color: tokens.colorNeutralForeground2,
     minWidth: 0,
     overflowWrap: "anywhere",
   },
@@ -83,9 +80,15 @@ export interface HomeProps {
  *
  * It reads existing state only — no Home-owned storage, no auto-start. Three
  * `ReviewModeCard`s present the review modes with their current status and the
- * one primary action that moves each forward. An active-styles section shows the
- * two profiles. An attention line surfaces staleness. An unobtrusive setup card
- * appears only when configuration is incomplete.
+ * one primary action that moves each forward. An attention line surfaces
+ * staleness. An unobtrusive setup card appears only when configuration is
+ * incomplete.
+ *
+ * The two active profiles are named once, on the cards that use them. An
+ * "Active styles" section repeated the same two facts a third time — the header
+ * markers already carry both — so a reader saw the same profile name twice on
+ * one page and could not tell which mention was the live one (§15.1.7, one
+ * statement per fact).
  *
  * The state mapping lives in [`homeState.ts`](./homeState.ts) so it is testable
  * without a host.
@@ -176,46 +179,36 @@ export default function Home({ state, onNavigate }: HomeProps): React.ReactNode 
         </div>
       )}
 
-      <Section title="Active styles">
-        <div className={styles.activeStyles}>
-          <div className={styles.styleRow}>
-            <Text size={300} className={styles.styleLabel}>
-              Deterministic
-            </Text>
-            <Text size={300} className={styles.styleValue}>
-              {state.activeDeterministicProfile !== null
-                ? `${state.activeDeterministicProfile.name} r${state.activeDeterministicProfile.revision}`
-                : "None"}
-            </Text>
-          </div>
-          <div className={styles.styleRow}>
-            <Text size={300} className={styles.styleLabel}>
-              Semantic
-            </Text>
-            <Text size={300} className={styles.styleValue}>
-              {state.activeSemanticProfile !== null
-                ? `${state.activeSemanticProfile.name} r${state.activeSemanticProfile.revision}`
-                : "None"}
-            </Text>
-          </div>
-        </div>
-      </Section>
-
       {!state.setup.complete && (
-        <div className={styles.setupCard}>
-          <Text size={300} className={styles.setupText}>
-            AI provider is required for Semantic and Consistency Review. Deterministic Review is
-            ready.
-          </Text>
-          <Button
-            as="button"
-            appearance="outline"
-            size="small"
-            onClick={() => onNavigate("llm-settings")}
-          >
+        <section className={styles.setupCard} aria-labelledby="home-setup-heading">
+          <Text id="home-setup-heading" size={400} weight="semibold" as="h2">
             Complete setup
-          </Button>
-        </div>
+          </Text>
+          <div className={styles.setupItems}>
+            {state.setup.items
+              .filter((item) => !item.ready)
+              .map((item) => (
+                <div className={styles.setupItem} key={item.id}>
+                  <div className={styles.setupItemContent}>
+                    <Text size={300} className={styles.setupItemLabel}>
+                      {item.label}
+                    </Text>
+                    <Text size={200} className={styles.setupText}>
+                      {item.blocked}
+                    </Text>
+                  </div>
+                  <Button
+                    as="button"
+                    appearance="outline"
+                    size="small"
+                    onClick={() => onNavigate(item.destination)}
+                  >
+                    Set up {item.label}
+                  </Button>
+                </div>
+              ))}
+          </div>
+        </section>
       )}
     </div>
   );

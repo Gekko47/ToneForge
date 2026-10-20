@@ -276,15 +276,25 @@ describe("OpenRouterConnectionSettings", () => {
     expect(screen.queryByLabelText(/OpenRouter API key/i)).not.toBeInTheDocument();
   });
 
-  it("warns that disconnecting cannot be undone without the key", () => {
+  it("explains the disconnect consequence when confirmation is requested", async () => {
+    const user = userEvent.setup();
     renderSection({ connection: connection() });
-    expect(screen.getByText(/cannot be undone/i)).toBeInTheDocument();
+    expect(screen.queryByText(/cannot be undone/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Disconnect OpenRouter/i }));
+
+    expect(
+      await screen.findByText(/cannot be undone without entering the API key again/i),
+    ).toBeVisible();
   });
 
   it("clears the persisted connection on disconnect", async () => {
     const user = userEvent.setup();
     renderSection({ connection: connection() });
     await user.click(screen.getByRole("button", { name: /Disconnect OpenRouter/i }));
+    expect(await screen.findByText("Disconnect OpenRouter?")).toBeVisible();
+    expect(mocks.disconnect).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Disconnect", hidden: true }));
 
     await waitFor(() => expect(mocks.saveState).toHaveBeenCalled());
     const saved = mocks.saveState.mock.calls[0]?.[0] as {
@@ -300,9 +310,21 @@ describe("OpenRouterConnectionSettings", () => {
     mocks.disconnect.mockRejectedValue(new Error("network down"));
     renderSection({ connection: connection() });
     await user.click(screen.getByRole("button", { name: /Disconnect OpenRouter/i }));
+    await user.click(await screen.findByRole("button", { name: "Disconnect", hidden: true }));
 
     await waitFor(() => expect(mocks.saveState).toHaveBeenCalled());
     expect(mocks.loggerWarn).toHaveBeenCalled();
+  });
+
+  it("leaves the connection untouched when disconnect is cancelled", async () => {
+    const user = userEvent.setup();
+    renderSection({ connection: connection() });
+    await user.click(screen.getByRole("button", { name: /Disconnect OpenRouter/i }));
+    expect(await screen.findByText("Disconnect OpenRouter?")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Cancel", hidden: true }));
+
+    expect(mocks.disconnect).not.toHaveBeenCalled();
+    expect(mocks.saveState).not.toHaveBeenCalled();
   });
 
   it("shows a Connect button only when there is no connection", () => {

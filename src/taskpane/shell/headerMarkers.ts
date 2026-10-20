@@ -139,12 +139,7 @@ export function semanticReviewHeaderMarkers(input: SemanticReviewHeaderInput): P
           ? `${input.styleName} · r${input.styleRevision}`
           : input.styleName,
     tone: "neutral",
-    /*
-     * The label is the only thing that says what this pill is about, and it is
-     * hidden below 370px of strip width. The tooltip is therefore not a
-     * truncation aid here — it is the label's stand-in, and it is present in
-     * every state rather than only the one that used to need it.
-     */
+    /* The title adds detail to the visible marker label, including empty state. */
     title:
       input.styleName === null
         ? "No semantic style profile exists yet."
@@ -185,11 +180,7 @@ export function consistencyHeaderMarkers(input: ConsistencyHeaderInput): PaneMar
     label: "Last run",
     value: input.ran ? (input.complete ? "Complete" : "Partial") : "Not run yet",
     tone: input.ran ? (input.complete ? "success" : "warning") : "neutral",
-    /*
-     * Present in every state, not only the two that used to need it: the label
-     * hides below 370px, and "Not run yet" is the one state where the value
-     * alone does not say what has not happened.
-     */
+    /* Adds context to the visible label, including the not-yet-run state. */
     title: input.ran
       ? input.complete
         ? "The whole document was compared."
@@ -214,10 +205,7 @@ export function governanceHeaderMarkers(input: GovernanceHeaderInput): PaneMarke
           ? `${input.profileName} · r${input.policyRevision}`
           : input.profileName,
     tone: "neutral",
-    /*
-     * Present in every state: the label hides below 370px, and "House default"
-     * is the one value that does not say whose policy is in force.
-     */
+    /* Adds context to the visible label, especially when the house default applies. */
     title:
       input.profileName === null
         ? "No authored policy; the house default applies."

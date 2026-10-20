@@ -176,6 +176,9 @@ describe("ProfileEditor", () => {
     // thing less precisely, gave the tab two competing headings.
     const { container } = render(<ProfileEditor />);
     expect(container.querySelector("h1")).toBeNull();
+    expect(
+      screen.getByText("These rules define what Deterministic Review checks in your documents."),
+    ).toBeInTheDocument();
   });
 
   it("shows the assigned revision as a read-only field", () => {
@@ -251,10 +254,26 @@ describe("ProfileEditor", () => {
     await user.clear(bannedInput);
     await user.type(bannedInput, "leverage");
     await user.click(lastByRole("button", { name: "Reset changes" }));
+    expect(await screen.findByText("Discard unsaved profile changes?")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Discard changes", hidden: true }));
 
     expect(inputByValue(container, "utilize")).toBeInTheDocument();
     expect(lastByRole("button", { name: "Save profile" })).toBeDisabled();
     expect(screen.getByText("No unsaved profile changes.")).toBeInTheDocument();
+  });
+
+  it("keeps dirty edits when Reset changes is cancelled", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<ProfileEditor />);
+    const bannedInput = inputByValue(container, "utilize");
+
+    await user.clear(bannedInput);
+    await user.type(bannedInput, "leverage");
+    await user.click(lastByRole("button", { name: "Reset changes" }));
+    expect(await screen.findByText("Discard unsaved profile changes?")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Cancel", hidden: true }));
+
+    expect(inputByValue(container, "leverage")).toBeInTheDocument();
   });
 
   it("creates a new unsaved profile without touching persistence", async () => {
@@ -264,8 +283,17 @@ describe("ProfileEditor", () => {
     await user.click(lastByRole("button", { name: "New profile" }));
 
     expect(inputByValue(document.body, "Untitled style profile")).toBeInTheDocument();
+    expect(screen.getByText(/This profile is not saved yet/)).toBeInTheDocument();
     expect(lastByRole("button", { name: "Save profile" })).toBeDisabled();
     expect(mocks.saveProfileRecord).not.toHaveBeenCalled();
+
+    await user.click(
+      screen.getByRole("combobox", { name: (name) => name.startsWith("Saved profiles") }),
+    );
+    expect(screen.getByRole("option", { name: /Saved profile/ })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("option", { name: /Untitled style profile/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("creates a record on the first save of an unsaved profile", async () => {
@@ -373,16 +401,83 @@ describe("ProfileEditor", () => {
     installRecords([makeRecord(profile), makeRecord(other)]);
 
     render(<ProfileEditor />);
-    const savedDropdown = within(document.body).getByRole("combobox", {
+    const activeProfileDropdown = within(document.body).getByRole("combobox", {
       name: (name) => name.startsWith("Saved profiles"),
     });
-    await user.click(savedDropdown);
+    await user.click(activeProfileDropdown);
     await user.click(within(document.body).getByRole("option", { name: /Other profile/ }));
 
     await waitFor(() => {
       expect(mocks.setActiveProfile).toHaveBeenCalledWith(other.id);
     });
     expect(inputByValue(document.body, "Other profile")).toBeInTheDocument();
+  });
+
+  it("keeps dirty edits when switching profiles is cancelled", async () => {
+    const user = userEvent.setup();
+    const other = {
+      ...profile,
+      id: createEmptyProfile("Other profile").id,
+      name: "Other profile",
+    };
+    installRecords([makeRecord(profile), makeRecord(other)]);
+    render(<ProfileEditor />);
+
+    const nameInput = inputByValue(document.body, "Saved profile");
+    await user.clear(nameInput);
+    await user.type(nameInput, "Unsaved name");
+    expect(
+      screen.getByText(/Unsaved changes\. Resetting, restoring, switching/),
+    ).toBeInTheDocument();
+
+    const savedDropdown = screen.getByRole("combobox", {
+      name: (name) => name.startsWith("Saved profiles"),
+    });
+    await user.click(savedDropdown);
+    await user.click(screen.getByRole("option", { name: /Other profile/ }));
+    expect(await screen.findByText("Discard unsaved profile changes?")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Cancel", hidden: true }));
+
+    expect(inputByValue(document.body, "Unsaved name")).toBeInTheDocument();
+    expect(mocks.setActiveProfile).not.toHaveBeenCalled();
+  });
+
+  it("switches to the requested profile after discard is confirmed", async () => {
+    const user = userEvent.setup();
+    const other = {
+      ...profile,
+      id: createEmptyProfile("Other profile").id,
+      name: "Other profile",
+    };
+    installRecords([makeRecord(profile), makeRecord(other)]);
+    render(<ProfileEditor />);
+
+    const nameInput = inputByValue(document.body, "Saved profile");
+    await user.clear(nameInput);
+    await user.type(nameInput, "Unsaved name");
+    await user.click(
+      screen.getByRole("combobox", { name: (name) => name.startsWith("Saved profiles") }),
+    );
+    await user.click(screen.getByRole("option", { name: /Other profile/ }));
+    expect(await screen.findByText("Discard unsaved profile changes?")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Discard changes", hidden: true }));
+
+    await waitFor(() => expect(mocks.setActiveProfile).toHaveBeenCalledWith(other.id));
+    expect(inputByValue(document.body, "Other profile")).toBeInTheDocument();
+  });
+
+  it("confirms before New profile discards dirty edits", async () => {
+    const user = userEvent.setup();
+    render(<ProfileEditor />);
+
+    const nameInput = inputByValue(document.body, "Saved profile");
+    await user.clear(nameInput);
+    await user.type(nameInput, "Unsaved name");
+    await user.click(lastByRole("button", { name: "New profile" }));
+    expect(await screen.findByText("Discard unsaved profile changes?")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Discard changes", hidden: true }));
+
+    expect(inputByValue(document.body, "Untitled style profile")).toBeInTheDocument();
   });
 
   it("restores an earlier revision as an unsaved draft without writing to persistence", async () => {
@@ -400,6 +495,24 @@ describe("ProfileEditor", () => {
     expect(inputByValue(document.body, "Earlier profile")).toBeInTheDocument();
     expect(lastByRole("button", { name: "Save profile" })).toBeEnabled();
     expect(lastByRole("button", { name: "Reset changes" })).toBeEnabled();
+  });
+
+  it("keeps current edits when a revision restore is cancelled", async () => {
+    const user = userEvent.setup();
+    const previous: StyleProfile = { ...profile, name: "Earlier profile" };
+    installRecords([makeRecord(profile, [previous])]);
+    render(<ProfileEditor />);
+
+    const nameInput = inputByValue(document.body, "Saved profile");
+    await user.clear(nameInput);
+    await user.type(nameInput, "Unsaved current");
+    fireEvent.click(screen.getByRole("button", { name: "Revision history" }));
+    await user.click(within(document.body).getByRole("button", { name: /Restore r1/ }));
+    expect(await screen.findByText("Discard unsaved profile changes?")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Cancel", hidden: true }));
+
+    expect(inputByValue(document.body, "Unsaved current")).toBeInTheDocument();
+    expect(mocks.saveProfileRecord).not.toHaveBeenCalled();
   });
 
   it("shows a content-only diff after a restore and saves it as the next revision", async () => {
@@ -451,6 +564,8 @@ describe("ProfileEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Revision history" }));
     await user.click(within(document.body).getByRole("button", { name: /Restore r1/ }));
     await user.click(lastByRole("button", { name: "Reset changes" }));
+    expect(await screen.findByText("Discard unsaved profile changes?")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Discard changes", hidden: true }));
 
     expect(inputByValue(container, "Saved profile")).toBeInTheDocument();
     expect(inputByValue(container, "utilize")).toBeInTheDocument();

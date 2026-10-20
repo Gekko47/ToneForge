@@ -122,7 +122,7 @@ describe("GovernancePolicy page", () => {
       policy: { id: "g1", version: 1 },
     });
 
-    render(<GovernancePolicy onBack={() => undefined} />);
+    render(<GovernancePolicy onBack={() => undefined} onOpenProfile={() => undefined} />);
 
     expect(screen.getByRole("region", { name: "Governance policy editor" })).toBeTruthy();
   });
@@ -130,12 +130,11 @@ describe("GovernancePolicy page", () => {
   it("says there is no policy to show rather than rendering an empty form", () => {
     installStore({ activeProfileId: null });
 
-    render(<GovernancePolicy onBack={() => undefined} />);
+    render(<GovernancePolicy onBack={() => undefined} onOpenProfile={() => undefined} />);
 
     expect(screen.queryByRole("region", { name: "Governance policy editor" })).toBeNull();
-    expect(screen.getByText(/No policy to show/)).toBeTruthy();
-    // The message has to name the way out, or it reads as a failure.
-    expect(screen.getByText(/Deterministic Style Profile tab/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "No governance policy yet" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open Deterministic Style" })).toBeTruthy();
   });
 
   it("keeps a saved policy in place instead of re-reading the stale store", async () => {
@@ -150,7 +149,7 @@ describe("GovernancePolicy page", () => {
       policy: { id: "g1", version: 1 },
     });
 
-    render(<GovernancePolicy onBack={() => undefined} />);
+    render(<GovernancePolicy onBack={() => undefined} onOpenProfile={() => undefined} />);
     await userEvent.click(screen.getByRole("button", { name: "Save policy" }));
 
     const editor = screen.getByRole("region", { name: "Governance policy editor" });
@@ -162,7 +161,7 @@ describe("GovernancePolicy page", () => {
     const onBack = vi.fn();
     installStore({ activeProfileId: null });
 
-    render(<GovernancePolicy onBack={onBack} />);
+    render(<GovernancePolicy onBack={onBack} onOpenProfile={() => undefined} />);
     await userEvent.click(screen.getByRole("button", { name: "Back to Home" }));
 
     expect(onBack).toHaveBeenCalledTimes(1);

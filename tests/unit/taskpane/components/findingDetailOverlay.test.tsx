@@ -114,6 +114,80 @@ describe("FindingDetailOverlay", () => {
     expect(within(actions).getByRole("button", { name: "Accept all of this type" })).toBeDisabled();
   });
 
+  /**
+   * The reason is visible text, not a tooltip.
+   *
+   * A disabled button cannot be focused, so a reason carried only in `title` is a
+   * reason the user never sees — and a blocked Accept with no visible reason
+   * reads as a broken one (§15.2 copy rule 2). The `title` stays as
+   * supplemental detail, so the sentence must also be on screen.
+   */
+  it("states the blocked reason as visible text, not only in a title", () => {
+    const { dialog } = renderInDialog({
+      acceptDisabled: true,
+      acceptDisabledReason: "Coverage is incomplete. Re-scan the document before applying changes.",
+    });
+
+    const reason = dialog.querySelector(".tf-finding-overlay-blocked");
+    expect(reason).not.toBeNull();
+    expect(reason).toHaveTextContent(
+      "Coverage is incomplete. Re-scan the document before applying changes.",
+    );
+  });
+
+  it("states the reason above the buttons it disables", () => {
+    const { dialog } = renderInDialog({
+      acceptDisabled: true,
+      acceptDisabledReason: "Not all scopes are checked.",
+    });
+
+    const reason = dialog.querySelector(".tf-finding-overlay-blocked");
+    const actions = dialog.querySelector(".tf-finding-overlay-actions");
+    expect(reason).not.toBeNull();
+    expect(actions).not.toBeNull();
+    // The reason precedes the controls it explains, so a reader meets it first.
+    expect(
+      reason!.compareDocumentPosition(actions!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("shows no reason when Accept is available", () => {
+    const { dialog } = renderInDialog({ acceptDisabled: false, acceptDisabledReason: null });
+
+    expect(dialog.querySelector(".tf-finding-overlay-blocked")).toBeNull();
+  });
+
+  /**
+   * The blocker reason adds no live region (ADR-0062).
+   *
+   * The pane owns one polite announcement region; a surface that announces on
+   * its own competes with it. The overlay already has its own localised live
+   * elements — the remaining count and the navigation state — and the blocker
+   * reason is not one of them: it does not change by itself, it states why a
+   * control is unavailable, and the user is looking straight at it. So it stays
+   * ordinary text, and the count of live regions must not move.
+   */
+  it("adds no live region for the blocked reason", () => {
+    const available = renderInDialog({ acceptDisabled: false, acceptDisabledReason: null });
+    const liveRegionsWhenAvailable = available.dialog.querySelectorAll(
+      '[role="status"], [aria-live]',
+    ).length;
+    available.unmount();
+
+    const blocked = renderInDialog({
+      acceptDisabled: true,
+      acceptDisabledReason: "Coverage is incomplete.",
+    });
+
+    expect(blocked.dialog.querySelectorAll('[role="status"], [aria-live]')).toHaveLength(
+      liveRegionsWhenAvailable,
+    );
+    const reason = blocked.dialog.querySelector(".tf-finding-overlay-blocked");
+    expect(reason).not.toBeNull();
+    expect(reason).not.toHaveAttribute("role");
+    expect(reason).not.toHaveAttribute("aria-live");
+  });
+
   it("does not repeat Skip or Ignore in the action bar", () => {
     const { dialog } = renderInDialog();
 

@@ -1,0 +1,593 @@
+# Taskpane Modern UX Refactor — Audit, Design Language, and Sequenced Plan
+
+Status: proposed. Nothing in this file is implemented. The verification graph is
+green on the current tree (`255 files / 3,515 tests`, `npm run verify` all stages
+passed, `word-host-evidence` open); every phase below must leave it green.
+
+Priority order comes from the brief and its follow-ups: **align the names first**
+(so every later diff lands on final file names), then **reduce and sharpen copy**,
+then the primitives that make the reduction stick, then flow and routing.
+
+---
+
+## 1. What the brief asks for
+
+| #   | Ask                                                                                                                          | Current verdict                                                                                                                                                     |
+| --- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A   | Re-audit and refactor the whole pane for a narrow, dense surface                                                             | Partly done across Sections 1-15; `taskpane.css` is still a parallel design system                                                                                  |
+| A2  | **Every file and function name must say what it is**                                                                         | **Not true today:** `Dashboard.tsx` is the router, both shell branches, and the review page; `SettingsDashboard` is the LLM page body; two competing "header" names |
+| B   | Governance: no long inline paragraphs for out-of-scope rows; full explanation in an accessible tooltip plus a detail surface | Not done — nine `<p className="tf-sub">` blocks, one per row                                                                                                        |
+| B2  | **Section prose and explanations across every page are too verbose**                                                         | **91 `<p className="tf-sub">` blocks across 35 files**; several run to four or five sentences                                                                       |
+| C   | One visual language: section rhythm, dividers, hierarchy; pills with value + tooltip + deep link; secondary detail off-page  | No `Tooltip` or `Popover` is used anywhere; no pill primitive; dividers are ad hoc                                                                                  |
+| D   | Deterministic and semantic profile flows share one deliberate stepped pattern                                                | No stepper; the two pages have different shapes                                                                                                                     |
+| E   | Unify revision handling to modern practice (draft, autosave, named versions, restore, compare, conflicts)                    | Model already shared; **named versions, autosave and conflict guards are missing**                                                                                  |
+| F   | Home as a routing hub with contextual, correct deep links and fresh state                                                    | State is fresh; **the remedy destination is hardcoded**, and the setup card does not name the target control                                                        |
+| G   | Action, status and helper grouping on every page; status and cancel above the workspace                                      | The semantic identification area already does this; `GovernancePolicySection` puts its problem bar **below** the fields                                             |
+| H   | Compare interaction, motion, a11y, keyboard, focus, empty/loading/error against leading add-ins                              | Empty/loading/error primitives exist; motion and focus are unverified                                                                                               |
+| I   | Pill and combobox sizing with no unhandled spill                                                                             | Unverified; several flex rows lack `min-width: 0`                                                                                                                   |
+| J   | A sketch of a typical pane                                                                                                   | §4                                                                                                                                                                  |
+
+---
+
+## 2. Audit findings with evidence
+
+### 2.1 The visual language question is already decided
+
+ADR-0130 chooses Fluent v9 `tokens.*` + `makeStyles` and states that after
+migration `taskpane.css` shrinks to four non-component concerns with "no `--tf-*`
+colour ramp". The tree is mid-migration:
+
+- Already `makeStyles`: [`Section`](../src/taskpane/shell/Section.tsx:54),
+  [`PageContainer`](../src/taskpane/shell/PageContainer.tsx:33),
+  [`StickyActionBar`](../src/taskpane/components/common/StickyActionBar.tsx:38),
+  [`AppShell`](../src/taskpane/shell/AppShell.tsx:39), `Home`,
+  `SelectedTextStyle`.
+- Still global CSS classes: `taskpane.css` carries **135** `.tf-*` selector lines
+  and its own `--tf-*` colour, type and spacing ramp
+  ([`taskpane.css:1`](../src/taskpane/taskpane.css:1)).
+
+**Decision:** finish the decided migration rather than author a third system.
+This needs no new ADR to begin; the "no new `.tf-*` class" rule stops the parallel
+layer growing while components migrate opportunistically. A blanket 120-selector
+rewrite is explicitly **out of scope** — it would put the green graph at risk for
+no user-visible gain.
+
+### 2.2 The revision model is already unified; the practices are not
+
+Both flows persist one [`ProfileRecord`](../src/core/domain/ProfileRecord.ts:55)
+(`kind`, `draft`, `published[]`, `revisions[]`, `activePublishedRevision`,
+`nextRevision`) and both render
+[`ProfileRecordSection`](../src/taskpane/pages/SemanticStyle.tsx:10), which is
+where compare already lives.
+
+Missing against leading implementations:
+
+- **Named versions.** [`PublishedVersionSchema`](../src/core/domain/ProfileRecord.ts:24)
+  has `revision`, `at`, `profile` — no label. A user can only say "r7".
+- **Autosave.** A draft is written only on explicit save
+  ([`updateDraft`](../src/core/domain/ProfileRecord.ts:152)), so a closed pane
+  loses edits.
+- **Conflict handling.** `saveProfileRecord` is last-write-wins; nothing carries
+  the revision it was built from.
+- **Shared language.** "Save profile"/"Publish draft" versus "Set its voice"/"publish".
+
+### 2.3 Governance verbosity (the specific defect in the brief)
+
+[`GovernancePolicySection.tsx:609`](../src/taskpane/components/GovernancePolicySection.tsx:609)
+renders a full sentence paragraph under **every** out-of-scope mandatory row —
+nine rows, nine paragraphs, most identical in shape.
+
+Constraint: a Fluent tooltip needs a hoverable or focusable trigger, and a
+**disabled** checkbox is neither. A tooltip alone is unreachable.
+
+**Resolution, with no new buttons:** keep a terse inline suffix (`Not in scope`)
+as the `aria-describedby` target, hoist the single full explanation into the
+existing section intro, and attach the tooltip to the section summary where a
+pointer can reach it. Nine paragraphs become one.
+
+### 2.4 Home's remedy link is structural, not contextual
+
+[`Home.tsx:171`](../src/taskpane/pages/Home.tsx:171) hardcodes
+`onNavigate("review")` for the attention line. It is correct today only because
+the attention cause is always deterministic staleness
+([`homeState.ts:216`](../src/taskpane/pages/homeState.ts:216)); a second cause
+would point at the wrong page.
+
+State freshness is **already correct**:
+[`Dashboard.tsx:1840`](../src/taskpane/pages/Dashboard.tsx:1840) recomputes
+`HomeState` from `usePersistedState` on every render. That part of the brief is
+verification, not a fix.
+
+The setup card never renders [`SetupItem.control`](../src/taskpane/setupStatus.ts:46),
+the string that already names the exact target control.
+
+### 2.5 Status placement is inconsistent
+
+`GovernancePolicySection` renders its `problem` and `error` message bars **after**
+the fields and before the actions. Every other surface puts status above the
+workspace.
+
+### 2.6 Copy volume is the largest defect in the pane
+
+Ninety-one `className="tf-sub"` prose blocks across 35 files. The worst are not
+field hints but section theses that explain the product rather than the choice:
+
+| File                                | Line                              | What it does                                                   |
+| ----------------------------------- | --------------------------------- | -------------------------------------------------------------- |
+| `LearnSemanticStyle.tsx`            | 155                               | Five sentences on what leaves the machine, above the controls  |
+| `SemanticProfileEditor.tsx`         | 412                               | Explains semantic-vs-punctuation instead of saying what to set |
+| `RedactionSettingsSection.tsx`      | 27                                | Multi-sentence consent essay on the settings page              |
+| `TrackedEditingSettingsSection.tsx` | 88                                | Three sentences to say "apply records tracked changes"         |
+| `GovernancePolicySection.tsx`       | 469, 477, 609, 635                | Four multi-sentence section theses                             |
+| `DeterministicStyleSections.tsx`    | 895, 1003, 1407, 1426, 1441, 1632 | Six two-to-three-sentence notes                                |
+| `TerminologyBulkAdd.tsx`            | 128                               | One run-on sentence with a colon rule buried inside it         |
+
+The pattern is consistent: the first clause is the instruction and every clause
+after it is rationale. The rationale is worth keeping; it does not belong on the
+page.
+
+### 2.7 The names do not match the things
+
+[`pages/Dashboard.tsx`](../src/taskpane/pages/Dashboard.tsx:490) is three things
+in one 2,100-line file: the pane **router** (lazy-loaded by
+[`App.tsx:21`](../src/taskpane/App.tsx:21)), two whole-pane branches
+(`DashboardWithoutProfile` at :520, `DashboardWithProfile` at :726), and the
+Deterministic Review page it renders.
+
+The mismatch is not confined to that file:
+
+| Current name                            | What it actually is                             | Evidence                                                                                                                                          |
+| --------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pages/Dashboard.tsx`                   | Router + both shell branches + the review page  | [:490](../src/taskpane/pages/Dashboard.tsx:490), [:520](../src/taskpane/pages/Dashboard.tsx:520), [:726](../src/taskpane/pages/Dashboard.tsx:726) |
+| `DashboardInitialPage`, `DashboardPage` | Pane destinations                               | [:139](../src/taskpane/pages/Dashboard.tsx:139), [:153](../src/taskpane/pages/Dashboard.tsx:153)                                                  |
+| `components/SettingsDashboard.tsx`      | The **LLM Settings page body**                  | [`LlmSettings.tsx:24`](../src/taskpane/pages/LlmSettings.tsx:24) renders it                                                                       |
+| `settings/llmDashboardModel.ts`         | Role labels, fallback options, connection views | Imported by `RoleConnectionCard`, `DecisionFallbackPolicyControl`                                                                                 |
+| `components/TaskPaneHeader.tsx`         | The **app header plus navigation drawer**       | [:27](../src/taskpane/components/TaskPaneHeader.tsx:27); `shell/PaneHeader.tsx` is the page header                                                |
+| `pages/Profile.tsx`                     | The **Deterministic Style** page                | `ROUTES` labels `profile` as "Deterministic Style" ([`routes.ts:79`](../src/taskpane/routes.ts:79))                                               |
+
+Blast radius, verified:
+
+- **A negative lint fixture pins the path.**
+  [`moduleBoundaries.test.ts:123`](../tests/unit/architecture/moduleBoundaries.test.ts:123)
+  asserts that `src/analysis/deterministic` may not import
+  `../../taskpane/pages/Dashboard`. Left unchanged after a rename, the fixture
+  would prove nothing about the real module.
+- Tests importing the misnamed modules: `singleH1.test.tsx:68`,
+  `pages/Dashboard.test.ts:13`, `DashboardAutoScan.test.tsx:98`,
+  `DashboardNoProfile.test.tsx:44`, `DashboardProfileResolution.test.tsx:131`,
+  `components/TaskPaneHeader.test.tsx:4`, `components/SettingsDashboard.test.tsx:4`,
+  `pages/LlmSettings.test.tsx:17`, and two `vi.mock` entries for `pages/Profile`.
+- **Roughly a hundred documentation links** point at `pages/Dashboard.tsx`,
+  `SettingsDashboard.tsx`, `TaskPaneHeader.tsx` and `pages/Profile.tsx` across
+  `ROADMAP.md`, `docs/project-state.md`, `docs/decision-log.md`,
+  `docs/stages/**` and `plans/**`. `npm run docs:validate` fails on a dangling
+  path, so link migration is part of the rename phase, not an afterthought.
+- Doc comments in about fourteen modules say "the Dashboard" when they mean the
+  pane or a specific page (`state/announcement.ts`, `findingGroups.ts`,
+  `FindingCard.tsx`, `DebuggingPanel.tsx`, `checks.ts`, `batchApproval.ts`,
+  `ScanningSettingsSection.tsx`, `providerComposition.ts`, `SemanticReview.tsx`,
+  `ConsistencyReview.tsx`, `AppShell.tsx`, `semantic.tsx`, `routes.ts`,
+  `ReviewWithoutProfile.tsx`).
+
+---
+
+## 3. Design language to adopt
+
+**Rhythm.** Every page is a `PageContainer` of `Section`s. A `Section` owns an
+optional divider, a heading row (title, one-line summary, right-aligned actions
+or pills) and a body. Sections are separated by one divider, never by arbitrary
+`margin-top` on cards. Reading stays continuous because the divider is a rule,
+not a gap.
+
+**Density.** One visible line per fact. Anything longer than one clause becomes a
+tooltip on a named element, a collapsed `DisclosurePanel`, or a detail page. The
+first viewport carries purpose, state, primary action and any blocker with its
+remedy — nothing else.
+
+**Copy budget.** Enforced, not aspirational:
+
+| Element                | Budget                              | Where the rest goes                      |
+| ---------------------- | ----------------------------------- | ---------------------------------------- |
+| Page or section thesis | one sentence, **≤ 10 words**        | a disclosure titled "About this section" |
+| Field hint             | **≤ 12 words**                      | tooltip on the field label               |
+| Refusal or warning     | cause + next action, **≤ 20 words** | linked detail page                       |
+| Pill value             | **≤ 3 words**                       | tooltip carries meaning and impact       |
+
+A section thesis is the _instruction_, not the rationale. "Check what ToneForge
+may change" is a thesis; "Checked items are never changed, unchecking one is a
+deliberate decision, and four ask first…" is three facts and a rationale.
+
+**Pills.** A pill shows one condensed value and is actionable only when it has
+somewhere to go:
+
+- with a destination → a Fluent `Button` rendering a `Badge`, inside a `Tooltip`
+  whose content states the meaning and the impact;
+- without a destination → a plain `ToneBadge`, so there is never a dead pill.
+
+Accessible name always carries the value; the tooltip is supplemental and is
+never the only carrier.
+
+**Action order.** Primary progression is the only thing in the sticky bar.
+Destructive actions sit apart on the far side. Status, validation and Cancel sit
+directly above the workspace they affect — the pattern the semantic identification
+area already uses.
+
+---
+
+## 4. Sketch of a typical pane
+
+### 4.1 Deterministic Style — the densest page
+
+```text
+┌────────────────────────────────────────────────────┐
+│ ☰   Deterministic Style        [ House r4  ▾ ]     │ sticky header
+│                                                    │ h1 + profile pill (tappable)
+├────────────────────────────────────────────────────┤
+│ ‹ Home                                             │ breadcrumb
+│                                                    │
+│  House                                    ● Draft  │ stage header + state pill
+│  ① Create ─ ② Draft ─ ③ Review ─ ④ Publish        │ step rail, aria-current
+│                                                    │
+│  ┌── status, above the workspace ────────────────┐ │
+│  │ Unsaved changes  Resetting or switching will  │ │
+│  │ discard them.                        [Cancel] │ │
+│  └───────────────────────────────────────────────┘ │
+│  ───────────────────────────────────────────────── │ divider
+│  Language                              [ 2 open ]  │ ≤ 10-word thesis + count pill
+│  ▸ Typography                                      │
+│  ▸ Formatting                                      │
+│  ▸ Structure                                       │
+│  ───────────────────────────────────────────────── │
+│  Revision history                     [ r4 · 12 ]  │ collapsed by default
+│  ───────────────────────────────────────────────── │
+│  ▸ Governance policy                  [ 4 locked ] │ one pill, deep link
+├────────────────────────────────────────────────────┤
+│ [Discard draft]              Draft r4 · 3 changed  │ sticky bar
+│                                       [ Save ]     │ primary alone on the right
+└────────────────────────────────────────────────────┘
+```
+
+### 4.2 Home — the routing hub
+
+```text
+┌────────────────────────────────────────────────────┐
+│ ☰   Home                              ● Ready      │
+├────────────────────────────────────────────────────┤
+│ ┌────────────────────────────────────────────────┐ │
+│ │ Deterministic Review          ● Needs review   │ │ pill: value + meaning
+│ │ House r4 · 12 findings                         │ │ condensed metadata
+│ │ [ Continue review ]                            │ │ one primary action
+│ └────────────────────────────────────────────────┘ │
+│ ┌────────────────────────────────────────────────┐ │
+│ │ Semantic Review               ○ Not checked    │ │
+│ │ Select text in Word to review its style.       │ │
+│ │ [ Review selection ]                           │ │
+│ └────────────────────────────────────────────────┘ │
+│ ────────────────────────────────────────────────── │
+│ Setup                                         2/3  │
+│  AI provider        Connect a provider   [ Set up ]│
+│                     ▸ LLM Settings → Connect       │ remedy names the control
+└────────────────────────────────────────────────────┘
+```
+
+When setup is complete the whole Setup section disappears and the header pill
+reads `Ready`. When it is incomplete the header pill reads `2 of 3 set up` and the
+outstanding rows carry the exact page and control label from `SetupItem.control`.
+
+### 4.3 The shared profile stage machine
+
+```mermaid
+flowchart LR
+  A[Stage 1 Create or Identify] --> B[Stage 2 Edit draft]
+  B --> C[Stage 3 Review changes]
+  C -->|conflict detected| B
+  C --> D[Stage 4 Publish and activate]
+  D --> E[Active version]
+```
+
+Stage labels are identical on both pages; only stage 1's body differs.
+
+### 4.4 Home routing decision
+
+```mermaid
+flowchart TD
+  H[Home] --> S{Setup complete}
+  S -->|no| M[Outstanding items with exact remedy]
+  M --> P1[Deterministic Style]
+  M --> P2[Semantic Style]
+  M --> P3[LLM Settings]
+  S -->|yes| R[Ready state]
+  R --> C1[Deterministic Review]
+  R --> C2[Semantic Review]
+  R --> C3[Consistency Review]
+```
+
+### 4.5 What the copy change looks like
+
+Governance, protection intro.
+
+Before, four facts and a rationale on the page:
+
+> Checked items are never changed. Unchecking one is a deliberate decision, and
+> 4 of them ask first because they are safety-critical.
+
+After, one instruction on the page, the rest one tap away:
+
+> **Protection** — Check what ToneForge may change. `4 safety-critical ⓘ`
+
+The `ⓘ` tooltip carries: "Unchecking a flag lets a previewed plan change that
+content. The four marked safety-critical ask before they are switched off."
+
+Semantic Style, redaction block.
+
+Before:
+
+> Semantic style learning and Semantic Review send writing text to your provider.
+> Consistency Review sends the document. Nothing is sent until you allow it…
+
+After:
+
+> **Sending text** — Off until you allow it. `2 permissions ⓘ`
+
+---
+
+## 5. Sequenced implementation
+
+Every phase ends with `npm run typecheck`, `lint`, `format`, `docs:validate`,
+the owning tests, and `git diff --check`. `npm run verify` runs at the end of
+each group, not only once.
+
+**Commit protocol.** Commit before Phase 0 and after every phase. Each commit is
+green on its own and is never amended to hide a later regression.
+
+| Point          | Message                                                            |
+| -------------- | ------------------------------------------------------------------ |
+| before Phase 0 | `chore: capture pre-refactor baseline`                             |
+| after Phase 0  | `test: guard the pane against new legacy CSS classes`              |
+| after Phase 1  | `refactor(ui): name every taskpane module for what it renders`     |
+| after Phase 2  | `refactor(ui): compact section copy behind a budget`               |
+| after Phase 3  | `feat(ui): add actionable state pills and a stage frame`           |
+| after Phase 4  | `feat(ui): make the home hub route to the exact remedy`            |
+| after Phase 5  | `refactor(ui): one stepped flow for both profile kinds`            |
+| after Phase 6  | `refactor(ui): place status and cancel above the workspace`        |
+| after Phase 7  | `fix(ui): size and reflow every control for narrow panes`          |
+| after Phase 8  | `feat(profile): named versions with autosave and conflict refusal` |
+| after Phase 9  | `docs: record the refactor with real evidence`                     |
+
+A phase that cannot commit green is fixed or reverted; it is not skipped.
+
+### Phase 0 — Baseline and a guard against growth
+
+1. Re-run `npm run verify` and record the real counts in this file.
+2. Add `tests/unit/architecture/noNewLegacyCss.test.ts`: no file under
+   `src/taskpane/**` may introduce a `.tf-*` class outside a checked-in
+   allowlist. Existing classes are permitted and are deleted from the allowlist
+   as they migrate.
+
+### Phase 1 — Naming alignment
+
+Mechanical, behaviour-preserving, and done first so every later diff lands on
+final names. Each numbered step is its own commit that leaves the graph green.
+
+**Target ledger**
+
+| Current                                               | Proposed                                                   | Why                                                             |
+| ----------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------- |
+| `pages/Dashboard.tsx` (router + shells + review page) | `shell/PaneRouter.tsx` and `pages/DeterministicReview.tsx` | A router is not a page; the review page deserves its own module |
+| `Dashboard`                                           | `PaneRouter`                                               |                                                                 |
+| `DashboardProps`                                      | `PaneRouterProps`                                          |                                                                 |
+| `DashboardInitialPage`, `DashboardPage`               | `PaneInitialPage`; delete `DashboardPage`                  | It duplicates `TaskPaneDestination`                             |
+| `DashboardWithoutProfile`                             | `PaneShellWithoutProfile`                                  | A shell branch                                                  |
+| `DashboardWithProfile`                                | `PaneShellWithProfile`                                     |                                                                 |
+| `components/SettingsDashboard.tsx`                    | `components/LlmConnectionSettings.tsx`                     | It is the LLM Settings page body                                |
+| `SettingsDashboard`, `SettingsDashboardProps`         | `LlmConnectionSettings`, `LlmConnectionSettingsProps`      |                                                                 |
+| `settings/llmDashboardModel.ts`                       | `settings/llmSettingsModel.ts`                             | Role labels and views, not a dashboard                          |
+| `components/TaskPaneHeader.tsx`                       | `shell/AppHeader.tsx`                                      | App header + nav drawer; sits beside `shell/PaneHeader`         |
+| `TaskPaneHeader`                                      | `AppHeader`                                                |                                                                 |
+| `pages/Profile.tsx`                                   | `pages/DeterministicStyle.tsx`                             | The route label is "Deterministic Style"                        |
+
+Deliberately **not** renamed, so the ledger is a decision rather than a wish:
+`ProfileEditor`, `ProfileRecordSection`, `ProfileSection`, `ProfileSubsection`
+(they edit or describe a `ProfileRecord`, the domain name), `ReviewModeCard`
+(the three review _modes_ is the product's own vocabulary), and every domain
+module under `src/core/`.
+
+**Steps**
+
+1. Extract the `page === "review"` body from `Dashboard.tsx` into
+   `pages/DeterministicReview.tsx`; `Dashboard` still renders it. No symbol
+   renames yet. Green.
+2. Move and rename `pages/Dashboard.tsx` → `shell/PaneRouter.tsx` with its
+   symbols. Update `App.tsx`, `bootstrap.tsx`, `semantic.tsx`.
+3. Rename `SettingsDashboard` and `llmDashboardModel` with their test file.
+4. Rename `TaskPaneHeader` → `shell/AppHeader`, keeping the
+   `TASKPANE_DESTINATIONS` re-export until its importers move to `routes.ts`.
+5. Rename `pages/Profile.tsx` → `pages/DeterministicStyle.tsx` and update the
+   two `vi.mock` entries.
+6. Rename the test files to follow their subjects (`DashboardNoProfile` →
+   `PaneRouterNoProfile`, `DashboardProfileResolution` →
+   `PaneRouterProfileResolution`, `DashboardAutoScan` → `PaneRouterAutoScan`,
+   `pages/Dashboard.test.ts` → `pages/DeterministicReview.test.ts`).
+7. **Update the negative lint fixture** at
+   `tests/unit/architecture/moduleBoundaries.test.ts:123` to the new router path,
+   and assert the old path is no longer importable.
+8. Retarget the ~100 doc links and the fourteen "the Dashboard" doc comments.
+   `npm run docs:validate` must pass in the same commit.
+9. Record ADR-0157: "A router is not a page, and a page is named for what it
+   renders" — the split, the ledger, the untouched names, and the doc-link
+   obligation that makes the `docs` stage the proof.
+
+### Phase 2 — Copy compaction across every page
+
+The priority content phase, deliberately mechanical because the defect is uniform.
+
+1. Add `src/taskpane/copy/sectionCopy.ts`: every page-level and section-level
+   thesis as `{ id, text }`, so prose is data rather than JSX literals. Section
+   components read from it; no thesis is written inline.
+2. Apply the §3 budgets to all 91 `tf-sub` blocks, worst first:
+   `LearnSemanticStyle`, `SemanticProfileEditor`, `RedactionSettingsSection`,
+   `TrackedEditingSettingsSection`, `GovernancePolicySection`,
+   `DeterministicStyleSections`, `TerminologyBulkAdd`, `SemanticProfilePicker`,
+   `ProfileRecordSection`, `ReviewWithoutProfile`, `DebuggingPanel`,
+   `CoverageBanner`, `PendingChanges`, `IgnoredFindings`, then the remainder.
+3. For each block keep the instruction and move the rationale to exactly one of:
+   a tooltip on the section summary, a `DisclosurePanel` titled "About this
+   section", or the owning detail page. Nothing is deleted without landing
+   somewhere — a deleted explanation is a lost safety claim.
+4. Governance is the worked example: nine per-row paragraphs become one terse
+   suffix, one section thesis, one tooltip (§2.3).
+5. Add `tests/unit/taskpane/copy/sectionCopy.test.ts`: every entry is within
+   budget, is one sentence, and every `Section`/`SettingsSectionCard`
+   description in the tree resolves to a registry entry.
+6. Extend `docs/ui-copy-audit.md` with the budget table and a per-surface
+   before/after column.
+
+### Phase 3 — Foundation primitives
+
+1. `components/common/StatePill.tsx` — `{ value, tone, meaning, impact,
+destination?, onNavigate? }`. `Tooltip` around a `Button` when a destination
+   exists, otherwise `ToneBadge`. Accessible name is `value — meaning`;
+   `aria-describedby` carries `impact`. `maxWidth: 100%`, `minWidth: 0`,
+   ellipsis on the inner `Text`.
+2. `components/common/StepFlow.tsx` — `{ stages, current, onSelect?, children }`.
+   Compact rail (`1 Create · 2 Draft · 3 Review · 4 Publish`) with
+   `aria-current="step"`, a `Step {n} of {m}` sentence under 360 px, and only the
+   current stage body.
+3. Extend [`Section`](../src/taskpane/shell/Section.tsx:54) with
+   `divider?: boolean`, `summary?: string`, `aside?: React.ReactNode`.
+4. Export the three from `components/common/index.ts`.
+5. Tests: a pill without a destination is not a button; a pill with one has the
+   control name in its accessible name; tooltip content is also in the
+   accessible description; the stepper exposes `aria-current` on exactly one
+   stage.
+
+### Phase 4 — Home as routing hub
+
+1. `homeState.ts`: `attention: { text, destination, control } | null`, derived
+   with the cause.
+2. `Home.tsx`: render the attention remedy against `attention.destination`.
+3. Setup rows: render `item.control` as the remedy text and label the button with
+   the target control, not `Set up {label}`.
+4. Ready state: one `Ready` pill, no setup section, and no stale attention text.
+5. Tests: every `SetupItem.destination` resolves to a route; the remedy changes
+   with the cause; Home re-reads after a store write.
+
+### Phase 5 — One stepped profile flow
+
+1. `pages/DeterministicStyle.tsx`: wrap in `StepFlow` with
+   `Create → Draft → Review → Publish`; stage 3 renders the existing compare.
+2. `pages/SemanticStyle.tsx`: same four stages; the identified-style panel
+   becomes stage 1's result; the editor is stage 2.
+3. Unify the vocabulary: `Save draft` / `Publish draft` / `Discard draft`.
+4. Status + Cancel above each stage body; primary progression in
+   `StickyActionBar`.
+5. Tests: both pages expose the same stage labels in the same order; both render
+   `ProfileRecordSection`; both use the same save labels.
+
+### Phase 6 — Status and action placement sweep
+
+Apply the Phase 5 rule to `LlmSettings`, `GeneralSettings`, `SemanticReview`,
+`ConsistencyReview`, `GovernancePolicySection` and `DebuggingPanel`.
+
+Tests: one architecture test asserting no page renders a `MessageBar` with
+`intent="error"` after its final form control in DOM order.
+
+### Phase 7 — Control sizing, reflow, and positioning
+
+Two defects share one cause: a layout that only looks right once it wraps.
+
+**7a — control sizing.** `Dropdown`, `Combobox`, `Input`, `Textarea`, `Badge`
+and every pill.
+
+| Context                    | Rule                                                            |
+| -------------------------- | --------------------------------------------------------------- |
+| Stacked form field         | `width: 100%`, `min-width: 0`, no fixed pixel width             |
+| Inline row beside a button | intrinsic width, `min-width: 0`, the button never shrinks       |
+| Long value                 | ellipsis on the inner `Text`, full value in the accessible name |
+| Numeric or identifier      | no ellipsis; wrap instead                                       |
+
+No control sets a fixed pixel `width`. No control sets a pixel `min-width` above
+200: the pane can be narrower than 320 px, and a hard floor overflows instead of
+reflowing.
+
+**7b — positioning.** Every row that puts two entities on one line gets an
+explicit decision. Inventory found:
+
+| Site                             | Today                                                                         | Decision                                                                      |
+| -------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `Home.tsx:58` setup item         | `space-between` + `flex 1 1 220px`; the button drops below only once it wraps | stack the remedy button under the text at every width; 220 px is a hard floor |
+| `SelectedTextStyle.tsx:42` field | `flex 1 1 280px` + `minWidth 240px`                                           | `min-width: 0`, reflow to one column by container query                       |
+| `.tf-editor-grid:641`            | `repeat(auto-fit, minmax(240px, 1fr))`                                        | `minmax(0, 1fr)` plus a single-column container query                         |
+| `.tf-setup-row-head:1215`        | `wrap` + `baseline` + `space-between`                                         | keep the pair, drop `space-between`, wrap deliberately                        |
+| `.tf-finding-card-header:130`    | `space-between` with a long rule name                                         | the name truncates, the count keeps its width                                 |
+| `.tf-nav-panel-header:1077`      | `space-between`                                                               | keep                                                                          |
+
+`PaneHeader.tsx:108-114` is the reference shape: `maxWidth: 100%`,
+`minWidth: 0`, and a container query that gives the marker its own row at
+370 px.
+
+**Rule.** Wrapping is a fallback, not a layout. A row must read correctly
+unwrapped at the narrowest supported width; if it does not, its default is wrong.
+
+**Tests.** Render every page root at 260, 320, 360 and 480 px and assert
+`scrollWidth <= clientWidth`; assert no pill or control exceeds its container;
+assert a truncated value keeps its full text in the accessible name.
+
+### Phase 8 — Revision practices (gated on a written review)
+
+1. Write `docs/profile-revision-practices.md`: compare Word, Google Docs, Figma
+   and Notion on draft, autosave, named version, restore, compare and conflict,
+   and state what ToneForge adopts and why.
+2. Only after that review is accepted: an optional `label` on `PublishedVersion`,
+   an autosave policy, and an `expectedRevision` guard that refuses a stale write
+   with a visible remedy.
+3. Bump the state schema, add the migration, add the previous key to
+   `LEGACY_STORAGE_KEYS`.
+
+Changes persisted shape, so it is last and separately approvable.
+
+### Phase 9 — Documentation and final verification
+
+Update `docs/ux-state-matrix.md`, `docs/accessibility.md`,
+`docs/ui-copy-audit.md`, `docs/manual-verification.md` and this file with real
+counts, then run the full graph.
+
+---
+
+## 6. Regression protection
+
+- Do not touch `src/ai/`, `src/word/`, `src/reformat/` or `src/rules/`.
+- One live region per pane stays (ADR-0062); a new pill or tooltip may not
+  introduce one.
+- One disclosure primitive stays (ADR-0136): a new collapsible renders through
+  `DisclosurePanel`.
+- One `.tf-section` surface rule stays (ADR-0140): no new bordered box.
+- No `title` may become the only carrier of a value, a refusal or a disclosure.
+- No new `.tf-*` class (Phase 0 guard).
+- No section thesis over budget (Phase 2 test).
+- No fixed pixel width, and no pixel `min-width` above 200, on a control.
+- A row may not depend on wrapping to look correct: the narrowest supported
+  width is the design width.
+- Every phase commits green and independently; a phase commit is never amended to
+  hide a later regression.
+- Copied rationale is relocated, never deleted: a shortened paragraph must name
+  where its explanation went.
+- **A rename phase migrates the documentation links in the same commit.** The
+  `docs` stage is what proves the rename is complete; a dangling link fails the
+  graph.
+- **A rename phase updates every negative lint fixture.** A test that asserts the
+  old path is forbidden stops proving anything once the path changes.
+- Every phase ends with the graph green; a failing stage blocks the next phase.
+
+## 7. What this plan does not claim
+
+- A green automated run is not a release. `word-host-evidence` stays open.
+- The sketch is a layout contract, not a rendering guarantee; it must be checked
+  in a real Word pane at 320 px.
+- Phase 8 is a proposal with a prerequisite write-up, not an approved change.
+- Shortening copy is not a licence to drop a safety claim; the Phase 2 test
+  checks budget and relocation, and the manual checklist must still confirm the
+  relocated text is reachable in the real pane.
+- Renaming is not refactoring. Phase 1 moves and renames; it does not change
+  behaviour, and any behaviour change found while doing it becomes its own item
+  rather than being smuggled into the rename.

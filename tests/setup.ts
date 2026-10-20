@@ -1,5 +1,6 @@
 import { afterEach, vi } from "vitest";
 import { configure } from "@testing-library/dom";
+import { cleanup } from "@testing-library/react";
 import { createOfficeLoad } from "./fixtures/officeLoad";
 import "@testing-library/jest-dom/vitest";
 
@@ -326,6 +327,32 @@ if (typeof globalThis.ResizeObserver !== "function") {
 // call cleanup() itself. This prevents DOM rendered by an earlier file from
 // leaking into later files that use global queries.
 afterEach(async () => {
+  /*
+   * Unmount every React tree before the DOM is reset.
+   *
+   * React Testing Library's own auto-cleanup only registers when a test runner
+   * exposes a *global* `afterEach`. This repository does not — `vitest.config.ts`
+   * leaves `globals` off — so nothing ever unmounted a rendered tree, and the
+   * trees outlived their test file.
+   *
+   * That mattered because Fluent's overlays (the finding `Drawer`, the
+   * `ConfirmDialog` `Dialog`) each own a Tabster instance whose
+   * `MutationObserver` is connected to the document. Wiping `document.body`
+   * below mutated the DOM *under a live observer*, which queued a microtask
+   * that ran after jsdom had already destroyed its globals. Tabster's
+   * `MutationEvent.processNode` then read the missing `NodeFilter` global and
+   * threw an unhandled `ReferenceError` — a failure attributed to whichever
+   * test file happened to be running, long after that file's assertions
+   * passed. It surfaced as `ReferenceError: NodeFilter is not defined` from
+   * `tabster/src/MutationEvent.ts` and failed the `coverage` stage of the
+   * verification graph.
+   *
+   * Unmounting first disposes those Tabster instances, so the observer is
+   * disconnected before the DOM is reset and no callback outlives the
+   * environment. `cleanup` is idempotent, so the suites that already call it
+   * themselves are unaffected.
+   */
+  cleanup();
   if (typeof document !== "undefined" && document.body) {
     document.body.innerHTML = "";
   }

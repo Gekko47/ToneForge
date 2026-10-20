@@ -91,8 +91,16 @@ const CONSENT_BLOCKER =
 const PROVIDER_BLOCKER = "No AI provider is configured, so there is nothing to ask.";
 const PROFILE_BLOCKER = "There is no semantic style to review against yet.";
 const SELECTION_BLOCKER = "Select the paragraph or text you want ToneForge to review.";
-const SELECTION_CAP_BLOCKER =
-  "The selection is longer than ToneForge will send in one review. Select less text, or split the review into two.";
+/**
+ * The cap refusal, carrying the size that caused it.
+ *
+ * A size rather than a boolean, because "too long" alone leaves the user with
+ * no way to judge how much to cut. The number is formatted the way
+ * Troubleshooting formats it, so the two surfaces cannot disagree about it.
+ */
+function selectionCapBlocker(selectionChars: number): string {
+  return `The selection is ${selectionChars.toLocaleString()} characters, and a single review is capped at ${MAX_REVIEW_SELECTION_CHARS.toLocaleString()}. Select less text, or split the review into two.`;
+}
 const NO_PROPOSAL_BLOCKER = "Review the selection first.";
 /*
  * Only a *hard* preservation failure reaches this. A model's meaning flag and the
@@ -146,7 +154,7 @@ export function semanticGate(input: SemanticGateInput, action: SemanticAction): 
     }
     if (!input.hasSelection) return blocked(SELECTION_BLOCKER, null);
     if (input.selectionChars > MAX_REVIEW_SELECTION_CHARS) {
-      return blocked(SELECTION_CAP_BLOCKER, null);
+      return blocked(selectionCapBlocker(input.selectionChars), null);
     }
     if (input.reviewing || input.applying) return blocked(BUSY_BLOCKER, null);
     return ALLOWED;

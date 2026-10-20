@@ -189,7 +189,7 @@ describe("the troubleshooting registry", () => {
     expect(notes.map((note) => note.remedyTarget.label)).toEqual([
       "General Settings → Scanning → Scan automatically as the document changes",
       "General Settings → Tracked editing → Allow ToneForge to apply tracked changes",
-      "Deterministic Review → Findings → Review on each finding you want applied",
+      "Deterministic Review → Findings → Approve on each finding you want applied",
       "Semantic Style → Semantic profiles → Create empty profile",
       "LLM Settings → LLM connections → Connect a provider",
       "Troubleshooting → Analysis coverage diagnostics",

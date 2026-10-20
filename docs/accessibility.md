@@ -41,6 +41,21 @@
 - Navigation retains initial focus, traps Tab while the modal drawer is open,
   closes on Escape, and restores focus to the navigation trigger.
 
+## A disabled reason is visible text, not a tooltip
+
+`title` is not an accessible description. It is invisible until a pointer hovers,
+absent on touch, and — on a **disabled** control — unreachable by keyboard focus
+altogether. Every disabled reason in the pane is therefore rendered as visible
+text that the control points at with `aria-describedby`, so one sentence reaches
+the eye and the accessibility tree at the same time. That covers the finding
+overlay's Accept, a mandatory governance scope excluded from the analysis, Recall
+on the current draft, and the AI Review trigger. A `title` may supplement a
+visible label; it may never be the only carrier of a refusal or a disclosure.
+
+The finding overlay keeps exactly one live region (ADR-0062): the apply note. The
+reason above the actions is deliberately static text, because a blocker that never
+changes on its own does not need to announce itself.
+
 ## Repeated controls must name their target
 
 A list whose rows each carry an identical control is not navigable by a screen

@@ -84,13 +84,13 @@ describe("the header's sizing rules", () => {
     expect(rulesFor(strip as Element)).not.toMatch(/max-height/);
   });
 
-  it("hides the labels by the strip's own width, not the viewport's", () => {
+  it("wraps markers into full rows by the strip's own width", () => {
     renderWithFluent(<PaneHeader title="Deterministic Review" markers={MARKERS} />);
     const strip = document.querySelector("dl");
     expect(rulesFor(strip as Element)).toContain("container-type: inline-size");
-    // A docked pane's strip is narrower than the window, so a viewport query
-    // fires late and lets the strip wrap to three rows first.
     expect(emittedRules()).toContain("@container (max-width: 370px)");
+    expect(emittedRules()).toContain("flex-basis: 100%");
+    expect(rulesFor(screen.getByText("Style"))).not.toContain("position: absolute");
   });
 
   it("houses the status pill's icon at the large size", () => {

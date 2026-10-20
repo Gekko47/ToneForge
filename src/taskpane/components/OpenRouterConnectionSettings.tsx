@@ -11,6 +11,7 @@ import {
   validateOpenRouterBaseUrl,
 } from "../settings/settingsModel";
 import ModelPicker from "./ModelPicker";
+import { useConfirmDialog } from "./common/ConfirmDialog";
 
 /**
  * OpenRouter connection controls.
@@ -58,6 +59,7 @@ export default function OpenRouterConnectionSettings({
   const [baseUrl, setBaseUrl] = React.useState(OPENROUTER_DEFAULT_BASE_URL);
   const [phase, setPhase] = React.useState<Phase>("idle");
   const [error, setError] = React.useState<string | null>(null);
+  const { confirm, dialog } = useConfirmDialog();
   // One client, one token store, both discarded on unmount.
   const session = React.useRef<{ client: ReturnType<typeof createProviderGatewayClient> } | null>(
     null,
@@ -151,6 +153,14 @@ export default function OpenRouterConnectionSettings({
   async function disconnect(): Promise<void> {
     const existing = connection;
     if (existing === undefined) return;
+    const confirmed = await confirm({
+      title: "Disconnect OpenRouter?",
+      message:
+        "Disconnecting removes the gateway credential and cannot be undone without entering the API key again.",
+      confirmLabel: "Disconnect",
+      danger: true,
+    });
+    if (!confirmed) return;
     setError(null);
     try {
       await client().disconnect(existing);
@@ -181,6 +191,7 @@ export default function OpenRouterConnectionSettings({
 
   return (
     <section aria-label="OpenRouter connection">
+      {dialog}
       <Card className="tf-section" appearance="subtle">
         <MessageBar intent="info">
           Your OpenRouter API key is sent once to the local gateway and is not stored by ToneForge.
@@ -194,15 +205,11 @@ export default function OpenRouterConnectionSettings({
         </Field>
         {connected ? (
           <>
-            <MessageBar intent="warning">
-              Connected. Disconnecting drops the credential on the gateway side and cannot be undone
-              without entering the key again.
-            </MessageBar>
             <Button
               onClick={() => {
                 void disconnect();
               }}
-              disabled={phase === "connecting"}
+              disabled={phase === "connecting" || phase === "loadingModels"}
             >
               Disconnect OpenRouter
             </Button>

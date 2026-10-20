@@ -1,0 +1,70 @@
+# ToneForge — UI Copy Audit
+
+This is the artefact Section 15.2 asked for: one row per surface recording the
+goal, the primary action, its prerequisite, the consequence of taking it, the
+remedy shown when it cannot run, the feedback the user gets, and the way back.
+It is a **review record**, not a release claim.
+
+`docs/ux-state-matrix.md` remains the state contract. Where the two disagree, the
+matrix wins and this file is wrong. Manual Word-host evidence remains pending; see
+`docs/manual-verification.md`.
+
+## Method
+
+Each surface was read against the four copy rules in §15.2:
+
+1. Labels are concise nouns or verbs; helper text gives one necessary instruction;
+   success says what changed; warning and error text states the cause and the next
+   action.
+2. No tooltip or native `title` is the **only** source of a label, disabled reason,
+   consent or scope disclosure, system feedback, or touch interaction.
+3. Repeated-looking consent or refusal text is kept until the states have been
+   compared — repetition that distinguishes two states is information.
+4. The first viewport carries the page purpose, the current state, the primary
+   action, and any blocker with its remedy.
+
+## Surfaces
+
+| Surface              | Goal                                        | Primary action                 | Prerequisite                                              | Consequence                                                               | Visible remedy                                                                             | Feedback                                           | Return route            | Status |
+| -------------------- | ------------------------------------------- | ------------------------------ | --------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------- | ----------------------- | ------ |
+| First run            | Get a usable profile                        | Open Deterministic Style       | None                                                      | A profile record is created and becomes active on first save              | The setup card says what is missing and links to the page                                  | Save message names the new revision                | Home                    | PASS   |
+| Home                 | Say what state the document is in           | Continue the workflow          | None                                                      | Navigation only                                                           | Each card names its own blocker and the page that clears it                                | Pane live region (ADR-0062)                        | Hamburger navigation    | PASS   |
+| Deterministic Review | Review the deterministic findings           | Open a type row, then Accept   | A scan that produced findings                             | Accept writes immediately as a tracked revision (ADR-0141)                | The overlay states why Accept is unavailable above the buttons                             | Apply note in the overlay, one live region         | Findings, then Home     | PASS   |
+| Safe Reformat        | Preview the plan before anything is written | Preview                        | A scanned document and a readable host                    | A plan is built; nothing is written until Accept                          | A refusal names the host capability and the remedy                                         | Preview report replaces the previous one           | Home                    | PASS   |
+| Deterministic Style  | Author the house rules                      | Save the profile, then publish | A valid edit                                              | Saving assigns the next revision; publishing activates a version          | The revision trail says why Recall is disabled on a row                                    | Save and publish messages name the revision        | Home, Governance policy | PASS   |
+| Governance policy    | Decide what ToneForge may change            | Save governance policy         | An existing style profile record                          | Every save creates a new version; older plans are refused at apply        | Every flag's reason is visible text, and a safety-critical flag is marked in that sentence | Save message names the new version                 | Home                    | PASS   |
+| Semantic Style       | Create or learn a semantic profile          | Create empty profile, or learn | For learning: consent, a provider, and a sample           | Importing writes an inactive draft; publishing activates it               | The blocker is stated once above the learn control, with Open Settings                     | Sample badge carries the count and consequence     | Home                    | PASS   |
+| Semantic Review      | Review the selected text                    | Review selection               | Selection, active profile, consent, and a provider        | A proposal is shown; Apply writes a tracked revision                      | Each disabled control states its own reason from one registry                              | Proposal, preservation refusal, and outcome note   | Home                    | PASS   |
+| Consistency Review   | Compare the document against its profile    | Start the review               | Consent for the consistency engine, a decision model      | A bounded, opt-in, non-deterministic pass; findings are ordinary findings | The preflight names the missing prerequisite and its page                                  | Progress, then a coverage line above the results   | Home                    | PASS   |
+| LLM Settings         | Connect a provider                          | Connect                        | A gateway origin and, for OpenRouter, a user-supplied key | The key is held in component state, sent once, then dropped               | A missing or stale connection states the cause and the next step                           | Connection test result, then a status message      | Home                    | PASS   |
+| General Settings     | Change project-wide behaviour               | Save one section               | None                                                      | Only that section is written; the others keep their own drafts            | Each section owns its own Save and Cancel and its own error text                           | "{Section} settings saved." after the write only   | Home                    | PASS   |
+| Troubleshooting      | Explain why something is not working        | Read the listed blocker        | None                                                      | Nothing is configured here                                                | Every remedy names the page and the on-screen label of the control                         | One live region; probing and copying are announced | Home                    | PASS   |
+
+## Mismatches found and fixed in this pass
+
+| Surface           | Mismatch                                                                        | Fix                                                                                          |
+| ----------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Finding overlay   | A disabled Accept explained itself only through `title`                         | The reason is visible text above the actions, still carried by `aria-describedby`            |
+| AiReview          | The disabled trigger's `aria-describedby` pointed at an id that did not exist   | The blocker carries the id the trigger references                                            |
+| Governance policy | The intro said "the two marked as safety-critical" while four flags were marked | The count is derived from the flags, and the marker is an inline sentence on each row        |
+| Governance policy | Protection details and the out-of-scope mandatory reason lived only in `title`  | Both are visible text, and each disabled row names the control that resolves it              |
+| Profile record    | A disabled Recall explained itself only through `title`                         | The reason is visible text in the row                                                        |
+| Troubleshooting   | The remedy told the reader to press a **Review** control that does not exist    | The remedy and its target now name **Approve**, the control the finding card actually offers |
+
+## Documented limitations
+
+- **No host evidence.** Every PASS above is a copy and contract review against the
+  source and the unit tests. None of it is screen-reader or real-Word evidence.
+  `npm run host:matrix` still reports zero fully passing hosts.
+- **Reachability of the findings list is unverified.** `FindingsList` renders the
+  card that offers Approve, but no page currently imports it. The remedy above
+  names the control that exists and is correct; whether a user can reach it from
+  the current route is a routing question this copy pass did not settle.
+- **`(s)` pluralisation.** `ModelPicker` and `ProfileEditor` still render
+  "`{n}` model(s)" and "`{n}` revision(s)". This is machine-flavoured copy, not a
+  hierarchy or repetition defect, so it was recorded rather than changed in a pass
+  that is meant to leave unverified surfaces alone.
+- **Semantic import path.** The matrix requires importing an identified style to
+  create an _inactive_ draft. The copy and the code agree, and the unit tests for
+  the create-empty and publish paths pass; the import handler was not re-traced in
+  this pass.

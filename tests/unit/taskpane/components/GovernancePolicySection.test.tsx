@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { fireEvent, screen } from "@testing-library/react";
 import { v4 as uuidv4 } from "uuid";
-import {
+import GovernancePolicySection, {
+  PROTECTION_FLAGS,
   SCOPE_FLAGS,
   policyProblem,
   type PolicyDraft,
 } from "../../../../src/taskpane/components/GovernancePolicySection";
 import {
+  createGovernanceProfile,
   ProtectionPolicySchema,
   ScopePolicySchema,
+  type GovernanceProfile,
 } from "../../../../src/core/domain/GovernanceProfile";
 import { isProtectedNode } from "../../../../src/rules/protection";
 import { updateGovernancePolicy } from "../../../../src/core/state/persistence";
@@ -19,6 +23,7 @@ import {
 } from "../../../../src/core/state/profileSelectors";
 import { loadState, saveProfileRecord } from "../../../../src/core/state/persistence";
 import { DocumentNodeSchema } from "../../../../src/core/domain/DocumentSnapshot";
+import { renderWithFluent } from "../../../helpers/fluentV9";
 
 /**
  * The cases that matter are the ones a user would hit by accident.
@@ -260,5 +265,89 @@ describe("updateGovernancePolicy", () => {
   it("refuses to write a policy for a profile that has none", () => {
     window.localStorage.clear();
     expect(() => updateGovernancePolicy(uuidv4(), {} as never)).toThrow(/no governance profile/);
+  });
+});
+
+/**
+ * The two defects this pass removes are unreachable from a pure function: a
+ * count sentence that disagreed with the data it described, and a reason that
+ * existed only inside a tooltip — which a disabled control cannot show at all.
+ * Both are asserted against the rendered section.
+ */
+function renderSection(
+  policy: GovernanceProfile = createGovernanceProfile(createEmptyProfile("House", 1)),
+): void {
+  renderWithFluent(<GovernancePolicySection policy={policy} onPolicySaved={() => {}} />);
+}
+
+describe("GovernancePolicySection", () => {
+  it("counts the safety-critical flags from the flags themselves", () => {
+    renderSection();
+    const count = PROTECTION_FLAGS.filter((flag) => flag.safetyCritical).length;
+    expect(count).toBeGreaterThan(0);
+    // The section used to say "the two marked as safety-critical" while four
+    // flags carried the marking. The number is derived, so it cannot drift.
+    expect(screen.getByRole("region", { name: "Protection" })).toHaveTextContent(
+      `${count} of them ask first`,
+    );
+  });
+
+  it("carries each flag's explanation and marker in the checkbox's description", () => {
+    renderSection();
+    PROTECTION_FLAGS.forEach((flag) => {
+      const checkbox = screen.getByLabelText(flag.label);
+      // A tooltip is not a marker: it is invisible until hovered and absent
+      // from the accessibility tree.
+      expect(checkbox).not.toHaveAttribute("title");
+      const describedBy = checkbox.getAttribute("aria-describedby");
+      expect(describedBy).not.toBeNull();
+      const description = document.getElementById(describedBy ?? "");
+      expect(description).not.toBeNull();
+      expect(description).toHaveTextContent(flag.detail);
+      if (flag.safetyCritical) {
+        expect(description).toHaveTextContent("Safety-critical.");
+      } else {
+        expect(description).not.toHaveTextContent("Safety-critical.");
+      }
+    });
+  });
+
+  it("renders the reason an out-of-scope mandatory checkbox is disabled", () => {
+    const base = createGovernanceProfile(createEmptyProfile("House", 1));
+    renderSection({ ...base, scope: { ...base.scope, includeTables: false } });
+
+    const checkbox = screen.getByLabelText("Tables must be checked");
+    // A disabled control can be neither hovered nor focused, so the old `title`
+    // could never be read at all.
+    expect(checkbox).toBeDisabled();
+    expect(checkbox).not.toHaveAttribute("title");
+    const describedBy = checkbox.getAttribute("aria-describedby");
+    expect(describedBy).not.toBeNull();
+    const reason = document.getElementById(describedBy ?? "");
+    expect(reason).not.toBeNull();
+    expect(reason).toHaveTextContent(/not in the analysis scope/i);
+    // It names the control that resolves it, not just the cause (ADR-0069).
+    expect(reason).toHaveTextContent("Turn on Tables");
+  });
+
+  it("states no reason for a mandatory scope the analysis still reads", () => {
+    renderSection();
+    expect(screen.getByLabelText("Tables must be checked")).not.toHaveAttribute("aria-describedby");
+  });
+
+  it("still asks before switching off a safety-critical protection, and only then", () => {
+    renderSection();
+    const critical = PROTECTION_FLAGS.find((flag) => flag.safetyCritical);
+    const plain = PROTECTION_FLAGS.find((flag) => !flag.safetyCritical);
+    if (critical === undefined || plain === undefined) {
+      throw new Error("expected both a safety-critical and a plain protection flag");
+    }
+
+    fireEvent.click(screen.getByLabelText(plain.label));
+    expect(screen.queryByText(/will be switched off for every scan/i)).toBeNull();
+
+    fireEvent.click(screen.getByLabelText(critical.label));
+    expect(screen.getByText(/will be switched off for every scan/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Keep it protected" })).toBeInTheDocument();
   });
 });

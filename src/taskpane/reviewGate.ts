@@ -202,6 +202,50 @@ export function reviewFinding(
   };
 }
 
+/**
+ * The conditions that stop a finding's Accept button from running.
+ *
+ * Kept here, beside the other review decisions, because each one is a *gate* and
+ * every gate in this product answers two questions: may this run, and if not, what
+ * does the user do about it. The sentences live in one place so the page, the
+ * overlay, and Troubleshooting cannot say three different things about the same
+ * refusal.
+ */
+export interface AcceptGateInput {
+  /** The last scan did not examine every scope the analysis asked for. */
+  coverageIncomplete: boolean;
+  /** Scope names the governance policy requires but the scan did not read. */
+  remainingScopes: readonly string[];
+  /** A change was just applied, and the findings list is being refreshed. */
+  refreshingAfterApply: boolean;
+}
+
+/**
+ * Why Accept is unavailable, in one sentence, or `null` when it is available.
+ *
+ * Ordered by what the user can act on. Coverage comes first because it is the
+ * broadest fact and has the simplest remedy — re-scan. A required-but-unread
+ * scope comes next, because the remedy is two-sided: read the scope, or stop
+ * requiring it in the governance policy. The post-apply refresh is last because
+ * it resolves by itself.
+ *
+ * The sentences are the visible explanation, not a tooltip. A disabled button
+ * cannot be focused and a `title` is not reliably announced, so a reason carried
+ * only there is a reason the user never sees.
+ */
+export function acceptBlockerReason(input: AcceptGateInput): string | null {
+  if (input.coverageIncomplete) {
+    return "Coverage is incomplete. Re-scan the document before applying changes.";
+  }
+  if (input.remainingScopes.length > 0) {
+    return "Not all scopes are checked. Re-scan or adjust the governance policy.";
+  }
+  if (input.refreshingAfterApply) {
+    return "Refreshing findings for the change just applied…";
+  }
+  return null;
+}
+
 /** The three things Pending Changes can be showing, stated rather than implied. */
 export type PendingProjection =
   | { kind: "no-plan"; plan: null; reason: string }
@@ -248,7 +292,7 @@ export function reviewedPlan(
         plan.changes.length === 0
           ? "No changes are ready to apply for this document."
           : `${plan.changes.length} change${plan.changes.length === 1 ? " is" : "s are"} ready. ` +
-            "Open a finding and choose Review to add it here — nothing is applied until you approve it.",
+            "Open a finding and choose Approve to add its correction here — nothing is applied until you do.",
     };
   }
 

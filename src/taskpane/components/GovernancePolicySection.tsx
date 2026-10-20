@@ -101,6 +101,16 @@ const PROTECTION_FLAGS: ReadonlyArray<{
 ];
 
 /**
+ * How many protection flags ask before being switched off.
+ *
+ * Derived rather than written out. The section intro used to say "the two
+ * marked as safety-critical" while four flags carried the marking, so the
+ * sentence pointed at a count the data contradicted. A number computed from the
+ * list cannot drift from it.
+ */
+const SAFETY_CRITICAL_COUNT = PROTECTION_FLAGS.filter((flag) => flag.safetyCritical).length;
+
+/**
  * The scope policy flags that are booleans.
  *
  * `ScopePolicy` also carries `mandatoryScopes`, which is a list of scope kinds
@@ -172,36 +182,43 @@ const SCOPE_FLAGS: ReadonlyArray<{
  * mandatory is a contradiction the reader could not resolve.
  */
 /**
+ * The analysis-scope flag each mandatory scope depends on.
+ *
+ * `headings` follows `includeBody` and nothing else, because heading comparison
+ * has no separate scope flag: §8.2 treats a document whose headings were not
+ * examined as not fully checked even when every body paragraph was.
+ *
+ * One table rather than a `switch`, because a disabled row has to name the
+ * control that resolves it and that name is this entry's on-screen label.
+ * Deriving the dependency and the remedy from one entry means they cannot
+ * disagree.
+ */
+const MANDATORY_SCOPE_SOURCE: Readonly<Record<MandatoryScope, BooleanScopeFlag>> = {
+  headings: "includeBody",
+  lists: "includeLists",
+  tables: "includeTables",
+  sections: "includeSections",
+  headersFooters: "includeHeadersFooters",
+  textBoxes: "includeTextBoxes",
+  fields: "includeFields",
+  contentControls: "includeContentControls",
+  shapes: "includeShapes",
+};
+
+/**
  * Whether the analysis scope currently *includes* a given scope kind.
  *
  * A mandatory scope the policy has excluded is a contradiction — it asks for an
  * examination of content the same policy says to ignore — so the checkbox is
- * disabled rather than silently accepted. `headings` follows `includeBody` and
- * nothing else, because heading comparison has no separate scope flag: §8.2
- * treats a document whose headings were not examined as not fully checked even
- * when every body paragraph was.
+ * disabled rather than silently accepted.
  */
 function scopeIsIncluded(scope: ScopePolicy, kind: MandatoryScope): boolean {
-  switch (kind) {
-    case "headings":
-      return scope.includeBody;
-    case "lists":
-      return scope.includeLists;
-    case "tables":
-      return scope.includeTables;
-    case "sections":
-      return scope.includeSections;
-    case "headersFooters":
-      return scope.includeHeadersFooters;
-    case "textBoxes":
-      return scope.includeTextBoxes;
-    case "fields":
-      return scope.includeFields;
-    case "contentControls":
-      return scope.includeContentControls;
-    case "shapes":
-      return scope.includeShapes;
-  }
+  return scope[MANDATORY_SCOPE_SOURCE[kind]];
+}
+
+/** The on-screen label of the scope control that turns a mandatory scope back on. */
+function scopeLabelFor(kind: MandatoryScope): string {
+  return SCOPE_FLAGS.find((flag) => flag.key === MANDATORY_SCOPE_SOURCE[kind])?.label ?? kind;
 }
 
 const MANDATORY_SCOPE_FLAGS: ReadonlyArray<{ scope: MandatoryScope; label: string }> = [
@@ -546,17 +563,31 @@ export default function GovernancePolicySection({
       <section aria-labelledby="policy-protection-heading">
         <h3 id="policy-protection-heading">Protection</h3>
         <p className="tf-sub">
-          Checked items are never changed. Unchecking one is a deliberate decision, and the two
-          marked as safety-critical ask first.
+          Checked items are never changed. Unchecking one is a deliberate decision, and{" "}
+          {SAFETY_CRITICAL_COUNT} of them ask first because they are safety-critical.
         </p>
+        {/*
+          The explanation is visible text, not a `title`.
+
+          A tooltip is not a marker: it is invisible until hovered, absent on
+          touch, and absent from the accessibility tree. The marker is an inline
+          sentence inside the same paragraph the checkbox points
+          `aria-describedby` at, so the reason and the marking reach the eye and a
+          screen reader together.
+        */}
         {PROTECTION_FLAGS.map((flag) => (
-          <Checkbox
-            key={flag.key}
-            label={flag.label}
-            title={flag.detail}
-            checked={draft.protection[flag.key]}
-            onChange={(_event, data) => toggleProtection(flag.key, data.checked === true)}
-          />
+          <div key={flag.key}>
+            <Checkbox
+              label={flag.label}
+              aria-describedby={`policy-protection-detail-${flag.key}`}
+              checked={draft.protection[flag.key]}
+              onChange={(_event, data) => toggleProtection(flag.key, data.checked === true)}
+            />
+            <p id={`policy-protection-detail-${flag.key}`} className="tf-sub">
+              {flag.safetyCritical ? <strong>Safety-critical. </strong> : null}
+              {flag.detail}
+            </p>
+          </div>
         ))}
         {pendingProtection !== null && (
           <div>
@@ -606,32 +637,44 @@ export default function GovernancePolicySection({
           Apply and names the reason. Everything else is a limitation the coverage report states and
           moves past. Body text is always required; it cannot be turned off here.
         </p>
+        {/*
+          A row whose scope is excluded carries a *disabled* checkbox, and a
+          disabled control can be neither hovered nor focused — so the `title`
+          this used to carry could never be read at all. The reason is visible
+          text instead, and it names the control that turns the scope back on
+          (ADR-0069). An enabled row needs no repeat: the paragraph above the
+          list already says what a required scope does.
+        */}
         {MANDATORY_SCOPE_FLAGS.map((entry) => {
           const inScope = scopeIsIncluded(draft.scope, entry.scope);
           const checked = draft.scope.mandatoryScopes.includes(entry.scope);
+          const reasonId = `mandatory-scope-reason-${entry.scope}`;
           return (
-            <Checkbox
-              key={entry.scope}
-              label={entry.label}
-              title={
-                inScope
-                  ? "Refuse Apply when this scope cannot be read or was not examined."
-                  : "This category is not in the analysis scope, so it can never be examined."
-              }
-              disabled={!inScope}
-              checked={checked}
-              onChange={(_event, data) =>
-                patch({
-                  scope: {
-                    ...draft.scope,
-                    mandatoryScopes:
-                      data.checked === true
-                        ? [...draft.scope.mandatoryScopes, entry.scope]
-                        : draft.scope.mandatoryScopes.filter((scope) => scope !== entry.scope),
-                  },
-                })
-              }
-            />
+            <div key={entry.scope}>
+              <Checkbox
+                label={entry.label}
+                aria-describedby={inScope ? undefined : reasonId}
+                disabled={!inScope}
+                checked={checked}
+                onChange={(_event, data) =>
+                  patch({
+                    scope: {
+                      ...draft.scope,
+                      mandatoryScopes:
+                        data.checked === true
+                          ? [...draft.scope.mandatoryScopes, entry.scope]
+                          : draft.scope.mandatoryScopes.filter((scope) => scope !== entry.scope),
+                    },
+                  })
+                }
+              />
+              {inScope ? null : (
+                <p id={reasonId} className="tf-sub">
+                  This category is not in the analysis scope, so it can never be examined. Turn on{" "}
+                  <strong>{scopeLabelFor(entry.scope)}</strong> in the analysis scope above.
+                </p>
+              )}
+            </div>
           );
         })}
       </section>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { v4 as uuidv4 } from "uuid";
 import {
+  acceptBlockerReason,
   changeRefusalReason,
   findChangeForFinding,
   pendingChangesFor,
@@ -284,5 +285,69 @@ describe("pendingChangesFor", () => {
 
   it("returns nothing when there is no plan", () => {
     expect(pendingChangesFor([finding()], null)).toEqual([]);
+  });
+});
+
+/**
+ * The reason Accept is unavailable, in one sentence.
+ *
+ * A disabled button cannot be focused, so a reason carried only in a `title` is a
+ * reason the user never sees — which is how a blocked Accept read as a broken
+ * one (§15.2 copy rule 2). These cases pin the sentence each distinct condition
+ * produces, and the order they win in, so a merged or reworded refusal cannot
+ * slip through unnoticed.
+ */
+describe("acceptBlockerReason", () => {
+  const open = { coverageIncomplete: false, remainingScopes: [], refreshingAfterApply: false };
+
+  it("gives no reason when nothing blocks Accept", () => {
+    expect(acceptBlockerReason(open)).toBeNull();
+  });
+
+  it("names incomplete coverage and its remedy", () => {
+    const reason = acceptBlockerReason({ ...open, coverageIncomplete: true });
+
+    expect(reason).toBe("Coverage is incomplete. Re-scan the document before applying changes.");
+  });
+
+  it("names an unread scope and both of its remedies", () => {
+    const reason = acceptBlockerReason({ ...open, remainingScopes: ["headersFooters"] });
+
+    expect(reason).toBe("Not all scopes are checked. Re-scan or adjust the governance policy.");
+  });
+
+  it("names the refresh that resolves itself", () => {
+    const reason = acceptBlockerReason({ ...open, refreshingAfterApply: true });
+
+    expect(reason).toBe("Refreshing findings for the change just applied…");
+  });
+
+  it("prefers coverage over the other two, because coverage is the broadest fact", () => {
+    const reason = acceptBlockerReason({
+      coverageIncomplete: true,
+      remainingScopes: ["headersFooters"],
+      refreshingAfterApply: true,
+    });
+
+    expect(reason).toBe("Coverage is incomplete. Re-scan the document before applying changes.");
+  });
+
+  it("prefers an unread scope over the refresh, which resolves itself", () => {
+    const reason = acceptBlockerReason({
+      coverageIncomplete: false,
+      remainingScopes: ["headersFooters"],
+      refreshingAfterApply: true,
+    });
+
+    expect(reason).toBe("Not all scopes are checked. Re-scan or adjust the governance policy.");
+  });
+
+  it("does not merge two blockers into one sentence", () => {
+    const coverage = acceptBlockerReason({ ...open, coverageIncomplete: true });
+    const scopes = acceptBlockerReason({ ...open, remainingScopes: ["headersFooters"] });
+
+    // Provider missing, scope unread, and consent withheld have distinct causes
+    // and distinct remedies, so one reason cannot stand in for another.
+    expect(coverage).not.toBe(scopes);
   });
 });

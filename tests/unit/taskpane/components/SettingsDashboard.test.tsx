@@ -106,14 +106,20 @@ describe("SettingsDashboard", () => {
     expect(screen.getByText("Consistency decision LLM")).toBeInTheDocument();
   });
 
-  it("shows an info message when no general binding exists", () => {
+  it("explains the general-role impact beside its unconfigured connection", () => {
     const state = makeState();
     render(<SettingsDashboard state={state} onStateChange={vi.fn()} />);
 
-    expect(screen.getByText(/no general llm binding is configured yet/i)).toBeInTheDocument();
+    const generalCard = screen.getByLabelText("General LLM");
+    expect(
+      within(generalCard).getByText(
+        /Connect a provider to enable Semantic Review and consistency extraction/i,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/no general llm binding is configured yet/i)).not.toBeInTheDocument();
   });
 
-  it("hides the info message when a general binding exists", () => {
+  it("removes the general-role blocker when a general binding exists", () => {
     const bindings = LlmRoleBindingsSchema.parse({
       general: { role: "general", provider: "openai", connectionId: "c1" },
     });
@@ -121,14 +127,37 @@ describe("SettingsDashboard", () => {
     const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
     render(<SettingsDashboard state={state} onStateChange={vi.fn()} />);
 
-    expect(screen.queryByText(/no general llm binding is configured yet/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        /Connect a provider to enable Semantic Review and consistency extraction/i,
+      ),
+    ).not.toBeInTheDocument();
   });
 
-  it("shows 'Not configured' for an unbound role", () => {
+  it("explains the missing provider for each unbound role", () => {
     const state = makeState();
     render(<SettingsDashboard state={state} onStateChange={vi.fn()} />);
 
-    expect(screen.getAllByText(/not configured/i).length).toBeGreaterThan(0);
+    expect(
+      screen.getByText(/Connect a provider to enable Semantic Review and consistency extraction/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Connect a provider to enable consistency adjudication/i),
+    ).toBeInTheDocument();
+  });
+
+  it("describes the text scope of each independent AI consent", () => {
+    render(<SettingsDashboard state={makeState()} onStateChange={vi.fn()} />);
+
+    expect(
+      screen.getByText(
+        /Semantic style learning and Semantic Review send writing text to your provider\. Consistency Review sends the whole document\./,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Allow Consistency Review" })).toBeInTheDocument();
+    expect(
+      screen.getByText(/Consistency Review sends the whole document to a language model/),
+    ).toBeInTheDocument();
   });
 
   it("shows the connected provider and model for a bound role", () => {
@@ -227,6 +256,10 @@ describe("SettingsDashboard", () => {
     render(<SettingsDashboard state={state} onStateChange={onStateChange} />);
 
     await userEvent.click(screen.getByText("Disconnect"));
+    expect(await screen.findByText("Disconnect General LLM?")).toBeVisible();
+    expect(onStateChange).not.toHaveBeenCalled();
+    const disconnectButtons = screen.getAllByRole("button", { name: "Disconnect", hidden: true });
+    await userEvent.click(disconnectButtons[disconnectButtons.length - 1]!);
 
     const nextState = firstStateChangeArg(onStateChange);
     expect(nextState.llmRoleBindings?.general).toBeUndefined();
@@ -253,10 +286,29 @@ describe("SettingsDashboard", () => {
     // Both roles render a Disconnect button; disconnect the decision role.
     const decisionCard = screen.getByLabelText("Consistency decision LLM");
     await userEvent.click(within(decisionCard).getByText("Disconnect"));
+    expect(await screen.findByText("Disconnect Consistency decision LLM?")).toBeVisible();
+    const disconnectButtons = screen.getAllByRole("button", { name: "Disconnect", hidden: true });
+    await userEvent.click(disconnectButtons[disconnectButtons.length - 1]!);
 
     const nextState = firstStateChangeArg(onStateChange);
     expect(nextState.llmRoleBindings?.consistency_decision).toBeUndefined();
     expect(nextState.providerConnections?.["c1"]).toBeDefined();
+  });
+
+  it("does not change a role binding when disconnect is cancelled", async () => {
+    const onStateChange = vi.fn();
+    const bindings = LlmRoleBindingsSchema.parse({
+      general: { role: "general", provider: "openai", connectionId: "c1" },
+    });
+    const conns = { c1: makeConnection("c1", "openai") };
+    const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
+    render(<SettingsDashboard state={state} onStateChange={onStateChange} />);
+
+    await userEvent.click(screen.getByText("Disconnect"));
+    expect(await screen.findByText("Disconnect General LLM?")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel", hidden: true }));
+
+    expect(onStateChange).not.toHaveBeenCalled();
   });
 
   it("toggles reuse-general for the decision role", async () => {

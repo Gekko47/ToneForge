@@ -39,6 +39,10 @@ export function RoleConnectionCard({
 }: RoleConnectionCardProps): React.ReactNode {
   const label = ROLE_LABELS[role];
   const configured = connection !== undefined && connection.status === "connected";
+  const missingConnectionMessage =
+    role === "general"
+      ? "Connect a provider to enable Semantic Review and consistency extraction."
+      : "Connect a provider to enable consistency adjudication.";
   const canReuseGeneral = role === "consistency_decision" && generalBindingExists;
   // The toggle is shown whenever the decision role has a binding to hold the
   // flag, even if its connection is missing or disconnected — otherwise a stale
@@ -75,9 +79,7 @@ export function RoleConnectionCard({
         </>
       ) : (
         <>
-          <MessageBar intent="info">
-            Not configured. Connect a provider to enable this role.
-          </MessageBar>
+          <MessageBar intent="info">{missingConnectionMessage}</MessageBar>
           {showReuseToggle ? (
             <Switch
               label="Reuse general connection (different model)"

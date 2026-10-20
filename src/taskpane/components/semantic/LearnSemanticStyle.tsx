@@ -233,14 +233,13 @@ export default function LearnSemanticStyle({
           </div>
         )}
 
-        <Button
-          appearance="primary"
-          onClick={submit}
-          disabled={!gate.allowed || sample === null || needsAcknowledgement || busy}
-        >
-          {busy ? "Identifying…" : "Identify style"}
-        </Button>
+        {/*
+          The blocker, above the control it explains.
 
+          A disabled control whose reason sits under it reads as broken until
+          the reader scrolls past it, so the reason comes first and the button
+          follows. Stated once — the gate owns the sentence, this owns the place.
+        */}
         {!gate.allowed && gate.blocker !== null && (
           <p className="tf-debug-warning">
             {gate.blocker}
@@ -254,6 +253,14 @@ export default function LearnSemanticStyle({
             )}
           </p>
         )}
+
+        <Button
+          appearance="primary"
+          onClick={submit}
+          disabled={!gate.allowed || sample === null || needsAcknowledgement || busy}
+        >
+          {busy ? "Identifying…" : "Identify style"}
+        </Button>
       </Card>
     </section>
   );

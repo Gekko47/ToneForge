@@ -84,6 +84,14 @@ describe("semanticGate", () => {
       expect(gate.blocker).toMatch(/select less text/i);
     });
 
+    it("states the cap with the actual size, so the user knows how much to cut", () => {
+      // The matrix asks for the size, not just "too long": without the number
+      // the user cannot judge how much of the selection to remove.
+      const gate = semanticGate({ ...READY, selectionChars: 41_000 }, "review");
+      expect(gate.blocker).toContain("41,000");
+      expect(gate.blocker).toContain(MAX_REVIEW_SELECTION_CHARS.toLocaleString());
+    });
+
     it("allows a selection exactly at the cap", () => {
       expect(
         semanticGate({ ...READY, selectionChars: MAX_REVIEW_SELECTION_CHARS }, "review").allowed,

@@ -40,6 +40,16 @@ describe("AiReviewSection", () => {
     expect(screen.getAllByRole("button", { name: "Check Consistency" })).toHaveLength(1);
   });
 
+  it("distinguishes its whole-document scope from Semantic Review selection scope", () => {
+    renderSection();
+
+    expect(
+      screen.getByText(
+        /This review always covers the whole document\. Semantic Review sends selected text under its own consent\./,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("states the missing consent once and links to LLM Settings", () => {
     const onOpenSettings = vi.fn();
     renderSection({ hasConsent: false, onOpenSettings });
@@ -56,6 +66,25 @@ describe("AiReviewSection", () => {
   it("disables the action while a prerequisite is missing", () => {
     renderSection({ providerConfigured: false });
     expect(screen.getByRole("button", { name: "Check Consistency" })).toBeDisabled();
+  });
+
+  it("describes the disabled trigger with the reason it can resolve", () => {
+    /*
+     * The reason is visible text, but a screen reader meets the disabled
+     * control before the paragraph above it — so the control's own accessible
+     * description is what tells the reader why it is disabled and what to press.
+     * The describedby target must exist for that to work: pointing at an id
+     * that is not in the DOM describes nothing at all.
+     */
+    renderSection({ hasConsent: false });
+
+    const trigger = screen.getByRole("button", { name: "Check Consistency" });
+    const describedBy = trigger.getAttribute("aria-describedby");
+    expect(describedBy).toBe("ai-review-blocker");
+
+    const reason = document.getElementById(describedBy ?? "");
+    expect(reason).not.toBeNull();
+    expect(reason).toHaveTextContent(/needs its own consent/i);
   });
 
   it("prefers the consent prerequisite over the provider prerequisite", () => {

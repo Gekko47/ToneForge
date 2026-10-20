@@ -5,7 +5,6 @@ description: >-
   code, minimal diff. Use when starting any coding task in this repo, before
   consulting any other skill.
 modeSlugs:
-  - code
   - debug
 ---
 

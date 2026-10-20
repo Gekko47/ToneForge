@@ -31,7 +31,7 @@ import { selectAllProfiles } from "../../core/state/profileSelectors";
 import { diffProfiles } from "../../style/versioning";
 import VersionDiff from "./VersionDiff";
 import DeterministicStyleSections from "./DeterministicStyleSections";
-import { DisclosurePanel } from "./common";
+import { DisclosurePanel, useConfirmDialog } from "./common";
 import type { WordCapabilities } from "../../word/capabilityProbe";
 
 const useEditorNoteStyles = makeStyles({
@@ -274,10 +274,12 @@ export default function ProfileEditor({
   capabilities = null,
 }: ProfileEditorProps = {}): React.ReactNode {
   const [context, setContext] = React.useState<ProfileEditorState>(initialContext);
+  const { confirm, dialog } = useConfirmDialog();
   const {
     baseProfile,
     draftBaseProfile,
     savedProfile,
+    recordId,
     profiles,
     history,
     values,
@@ -296,6 +298,16 @@ export default function ProfileEditor({
    * is the last persisted snapshot and only moves on save, reset or select.
    */
   const derivedDirty = !sameEditableSnapshot(draftProfile, savedProfile ?? draftBaseProfile);
+
+  async function confirmDiscardChanges(): Promise<boolean> {
+    if (!derivedDirty) return true;
+    return confirm({
+      title: "Discard unsaved profile changes?",
+      message: "Your unsaved edits will be lost if you continue.",
+      confirmLabel: "Discard changes",
+      danger: true,
+    });
+  }
 
   function patch(partial: Partial<ProfileFormValues>): void {
     setContext((prev) => {
@@ -366,7 +378,8 @@ export default function ProfileEditor({
     });
   }
 
-  function reset(): void {
+  async function reset(): Promise<void> {
+    if (!(await confirmDiscardChanges())) return;
     setContext((prev) => ({
       ...prev,
       baseProfile: prev.draftBaseProfile,
@@ -378,7 +391,8 @@ export default function ProfileEditor({
     }));
   }
 
-  function createNewProfile(): void {
+  async function createNewProfile(): Promise<void> {
+    if (!(await confirmDiscardChanges())) return;
     const profile = createEmptyProfile("Untitled style profile");
     setContext((prev) => ({
       ...prev,
@@ -388,7 +402,7 @@ export default function ProfileEditor({
       // Detach from the previously selected record: the first save of this new
       // profile must create a record, never update the one that was open.
       recordId: null,
-      profiles: [...prev.profiles, profile],
+      profiles: prev.profiles,
       history: [],
       values: profileToValues(profile),
       dirty: false,
@@ -398,12 +412,13 @@ export default function ProfileEditor({
     }));
   }
 
-  function selectProfile(profileId: string): void {
+  async function selectProfile(profileId: string): Promise<void> {
     const record = loadProfileRecord(profileId);
     const selected = record ? effectiveProfile(record) : null;
     if (!selected) {
       return;
     }
+    if (selected.id === recordId || !(await confirmDiscardChanges())) return;
     setActiveProfile(selected.id);
     setContext((prev) => ({
       ...prev,
@@ -420,7 +435,8 @@ export default function ProfileEditor({
     }));
   }
 
-  function restoreHistorySnapshot(snapshot: StyleProfile): void {
+  async function restoreHistorySnapshot(snapshot: StyleProfile): Promise<void> {
+    if (!(await confirmDiscardChanges())) return;
     setContext((prev) => {
       // Restore content only. The revision number is assigned by the record when
       // the draft is saved, so loading an old snapshot as an unsaved draft can
@@ -518,6 +534,7 @@ export default function ProfileEditor({
 
   return (
     <div>
+      {dialog}
       {/*
         No heading here.
 
@@ -528,21 +545,34 @@ export default function ProfileEditor({
         page owns the heading; a component embedded in it does not add another.
       */}
       <p className="tf-sub">
-        Edit the deterministic rules below. They are measured against the captured writing sample,
-        so a change here changes what every later check compares against.
+        These rules define what Deterministic Review checks in your documents.
       </p>
+
+      {recordId === null ? (
+        <MessageBar intent="info">
+          This profile is not saved yet. Edit its name or a rule to enable Save profile; saving
+          creates and activates it.
+        </MessageBar>
+      ) : null}
 
       {renderMessageBar()}
 
+      {derivedDirty ? (
+        <MessageBar intent="warning">
+          Unsaved changes. Resetting, restoring, switching, or starting another profile will discard
+          them.
+        </MessageBar>
+      ) : null}
+
       <div className="tf-editor-actions tf-editor-actions-spaced">
-        <Field label="Saved profiles">
+        <Field label="Saved profiles" hint="Selecting a saved profile makes it active for review.">
           <Dropdown
             value={profiles.find((item) => item.id === baseProfile.id)?.name ?? ""}
             selectedOptions={[baseProfile.id]}
             onOptionSelect={(_event, data) => {
               const nextValue = dropdownValue(data.optionValue);
               if (nextValue) {
-                selectProfile(nextValue);
+                void selectProfile(nextValue);
               }
             }}
           >
@@ -604,12 +634,8 @@ export default function ProfileEditor({
         Spec §21. The four deterministic sections as collapsible blocks, each
         marked with whether *this* Word host can read the content it governs.
 
-        Mounted above the flat controls rather than replacing them: the flat
-        Typography and House style panels are the named controls the existing
-        tests and the muscle memory of this pane both address, and the sections
-        are the normative view of the same profile. Two views of one record, not
-        two records — `DeterministicStyleSections` patches the same object the
-        panel below edits.
+        This is the sole editor for these four sections. It patches the same
+        draft that the surrounding profile fields save.
       */}
       <DeterministicStyleSections
         profile={{
@@ -659,10 +685,10 @@ export default function ProfileEditor({
         >
           Save profile
         </Button>
-        <Button onClick={reset} disabled={!derivedDirty} className="tf-editor-action">
+        <Button onClick={() => void reset()} disabled={!derivedDirty} className="tf-editor-action">
           Reset changes
         </Button>
-        <Button onClick={createNewProfile} className="tf-editor-action">
+        <Button onClick={() => void createNewProfile()} className="tf-editor-action">
           New profile
         </Button>
       </div>

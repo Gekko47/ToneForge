@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyProfile, StyleProfileSchema } from "../../../../src/core/domain/StyleProfile";
 import { createRecord } from "../../../../src/core/domain/ProfileRecord";
 import { sampleFinding } from "../../../fixtures/sampleDocs";
+import { findHome } from "../../../helpers/homePage";
+import { TASKPANE_DESTINATIONS } from "../../../../src/taskpane/routes";
 
 const mocks = vi.hoisted(() => ({
   loadState: vi.fn(),
@@ -60,6 +62,7 @@ const storeHarness = vi.hoisted(() => {
  */
 vi.mock("../../../../src/core/state/persistence", () => ({
   loadState: () => mocks.loadState(),
+  loadProfileRecord: (id: string) => mocks.loadState().profileRecords[id] ?? null,
   saveState: vi.fn(),
   ignoreFinding: vi.fn(),
   restoreFinding: vi.fn(),
@@ -127,6 +130,8 @@ import { __resetPersistedStore } from "../../../../src/taskpane/state/usePersist
 
 import Dashboard from "../../../../src/taskpane/pages/Dashboard";
 
+const LAZY_PAGE = { timeout: 5000 } as const;
+
 function emptyState() {
   return {
     version: 7,
@@ -170,7 +175,7 @@ describe("Dashboard profile resolution", () => {
     render(<Dashboard />);
     // The Home command centre, not the editor itself: the editor is reached
     // from the navigation drawer.
-    expect(await screen.findByText("Active styles")).toBeInTheDocument();
+    await findHome();
     await user.click(screen.getByRole("button", { name: "Open navigation" }));
     await user.click(screen.getByRole("button", { name: "Deterministic Style" }));
 
@@ -201,8 +206,37 @@ describe("Dashboard profile resolution", () => {
     await user.click(await screen.findByRole("button", { name: "Leave profile setup" }));
 
     // Leaving the editor returns to Home rather than reloading the pane.
-    expect(await screen.findByText("Active styles")).toBeInTheDocument();
+    await findHome();
     expect(mocks.reload).not.toHaveBeenCalled();
+  });
+
+  it.each(
+    TASKPANE_DESTINATIONS.filter(({ key }) => key !== "landing").map(({ key, label }) => ({
+      key,
+      label,
+    })),
+  )("renders the $label destination with an active deterministic profile", async ({ label }) => {
+    const user = userEvent.setup();
+    const profile = StyleProfileSchema.parse(createEmptyProfile("Route parity profile"));
+    const record = createRecord(profile.id, profile.name, profile.createdAt, profile);
+    mocks.loadState.mockReturnValue({
+      ...emptyState(),
+      profileRecords: { [record.id]: record },
+      activeProfileId: record.id,
+    });
+
+    render(<Dashboard />);
+    await findHome();
+    await user.click(screen.getByRole("button", { name: "Open navigation" }));
+    await user.click(screen.getByRole("button", { name: label }));
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: label }, LAZY_PAGE),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+
+    await user.click(screen.getByRole("button", { name: "Open navigation" }));
+    expect(screen.getByRole("button", { name: label })).toHaveAttribute("aria-current", "page");
   });
 
   /**

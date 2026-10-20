@@ -109,6 +109,9 @@ const useStyles = makeStyles({
     maxWidth: "100%",
     /* Only the value may shrink; the label keeps its own width. */
     minWidth: 0,
+    "@container (max-width: 370px)": {
+      flexBasis: "100%",
+    },
   },
   markerLabel: {
     color: tokens.colorNeutralForeground2,
@@ -126,34 +129,6 @@ const useStyles = makeStyles({
      * value beside it is the thing that gives way.
      */
     flexShrink: 0,
-    /*
-     * A narrow strip (spec §5.7). The marker labels are the first thing to go:
-     * they are the only part of the strip that is not the value itself, and the
-     * value keeps its `title`, so nothing is lost that was not already
-     * repeated. The label stays in the DOM rather than being unmounted,
-     * because a `<dl>` whose `<dt>` disappears is no longer a definition list
-     * — the screen reader would read a bare run of values with nothing to
-     * attach them to. Visually hidden is the same thing as absent to a sighted
-     * reader and still present to an assistive one.
-     *
-     * The threshold is the strip's own width, not the viewport's: about 370px
-     * is where a fully-loaded review strip stops fitting its labels and values
-     * on one line and starts wrapping to a third row. Hiding the labels there
-     * buys back the room the labels themselves were taking, so the strip
-     * returns to fewer rows and every pill stays whole. The header grows to
-     * whatever the strip needs — nothing is clipped.
-     */
-    "@container (max-width: 370px)": {
-      position: "absolute",
-      width: "1px",
-      height: "1px",
-      padding: 0,
-      margin: "-1px",
-      overflow: "hidden",
-      clip: "rect(0, 0, 0, 0)",
-      whiteSpace: "nowrap",
-      border: 0,
-    },
   },
   markerValue: {
     overflow: "hidden",
@@ -221,12 +196,13 @@ const WARNING_INTENT: Record<PaneWarning["tone"], "warning" | "error"> = {
  * an ellipsis, and each carries its full value in `title`, so a truncated value
  * is recoverable by hover. A marker label is never truncated while the row has
  * room for it — it is pinned to its own content width and the value beside it
- * is the thing that gives way. Below about 370px of strip width the labels hide
- * entirely, which buys back the room they were taking so the strip returns to
- * fewer rows and every pill stays whole; they stay in the DOM, because a `<dl>`
- * whose `<dt>` is unmounted is no longer a definition list. The strip is
- * content-sized — it is exactly as tall as the rows it needs, so a pane
- * carrying many markers grows the header rather than clipping a pill.
+ * is the thing that gives way. Below about 370px of strip width each marker
+ * takes a whole row of its own instead of sharing one, which buys back the
+ * room the labels were taking so the strip returns to fewer rows and every
+ * pill stays whole; the labels stay in the DOM, because a `<dl>` whose `<dt>`
+ * is unmounted is no longer a definition list. The strip is content-sized — it
+ * is exactly as tall as the rows it needs, so a pane carrying many markers
+ * grows the header rather than clipping a pill.
  *
  * Accessibility (spec §5.8): the warning is `role="note"`, never a live region.
  * The pane's one live region stays in [`AppShell`](./AppShell.tsx:42) (ADR-0062),

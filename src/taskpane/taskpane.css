@@ -542,6 +542,24 @@ body {
 }
 
 /*
+ * Why Accept is unavailable, stated above the buttons it disables.
+ *
+ * The reason was carried only in the buttons' `title`, which a disabled button
+ * cannot be focused to reach and a screen reader does not reliably announce. A
+ * blocked control whose reason is not visible reads as a broken one, so the
+ * sentence is rendered here as ordinary text beside the action.
+ */
+.tf-finding-overlay-blocked {
+  margin: 0;
+  padding: 8px 16px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--tf-text);
+  background: var(--tf-warning-bg);
+  border-top: 1px solid var(--tf-warning-border);
+}
+
+/*
  * Native controls, and only the ones we render.
  *
  * This was a deny-list — `input:not([class*="ms-"])` and its two siblings —

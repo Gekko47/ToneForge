@@ -42,10 +42,9 @@ import { syncSemanticRibbon } from "../../commands/ribbonState";
  * the user's own paragraph on every press. Putting them behind one heading made
  * the second look like the first.
  *
- * **Learning does not activate.** It produces a draft, and "Make this active" is
- * a second, explicit press (spec §11). The old path activated whatever it
- * learned, so the review pipeline switched to a voice the user had not looked at
- * yet — and "Save" and "Save and set active" were the same button.
+ * **Learning does not activate.** Identification is a transient preview, and
+ * importing it creates a draft. The user can inspect and edit that draft before
+ * publishing it; publishing creates and activates the immutable version.
  */
 export interface SemanticStyleProps {
   onBack: () => void;
@@ -89,7 +88,8 @@ export default function SemanticStyle({
    */
   const [recordAnnouncement, setRecordAnnouncement] = React.useState<string | null>(null);
   /**
-   * The publish control, so "Use as preferred style" can move the user to it.
+   * The profile lifecycle control, so importing a style can move the user to
+   * the draft they can review and publish.
    *
    * A ref rather than a scroll-into-view on a queried element: the section is
    * rendered conditionally, and a query would have to re-run on every render to
@@ -244,8 +244,7 @@ export default function SemanticStyle({
     }
   }
 
-  // activateDraft removed — the "Use this style" section was removed (R13).
-  // Activation is handled by ProfileRecordSection's publish button.
+  // Publishing the imported draft activates its published revision.
   /**
    * Discard the identified style, and nothing else.
    *
@@ -280,7 +279,7 @@ export default function SemanticStyle({
    * host that has it missing. Losing the scroll degrades the convenience; the
    * status sentence below still says where to go.
    */
-  function useIdentified(): void {
+  function importIdentified(): void {
     if (identified === null) return;
 
     const target = record === null ? createImportedRecord() : record;
@@ -306,7 +305,7 @@ export default function SemanticStyle({
       publish.scrollIntoView({ behavior: "smooth", block: "start" });
     }
     setLearnStatus(
-      "Imported the identified style into the profile. Edit it below, then publish it when you are ready.",
+      "Imported the identified style into a profile draft. Edit it below, then publish it when you are ready.",
     );
   }
 
@@ -328,8 +327,7 @@ export default function SemanticStyle({
      * `activeId` is deliberately left alone. It tracks the profile reviews
      * actually use, and setting it here would make a record the user has not
      * approved read as active — which is the one thing this page exists to
-     * prevent. `isActive` compares it against the selected record, so leaving it
-     * is what keeps "Make this active" available after an import.
+     * prevent. The profile record section keeps publishing this draft explicit.
      */
     setRecord(created);
     refreshRecords();
@@ -388,7 +386,7 @@ export default function SemanticStyle({
         <SelectedTextStyle
           semantic={identified.semantic}
           onClear={clearIdentified}
-          onUse={useIdentified}
+          onImport={importIdentified}
         />
       )}
 
@@ -421,21 +419,17 @@ export default function SemanticStyle({
         <section aria-labelledby="no-profile-heading">
           <h2 id="no-profile-heading">No semantic profile is active</h2>
           <p className="tf-sub">
-            There is nothing to review against yet. A semantic profile says how the writing should
-            sound, so without one there is no style to match against and nothing for Semantic Review
-            to compare. Learn one above, or create an empty profile and set its voice.
+            {records.length === 0
+              ? "Create an empty profile above or import an identified style to edit it. Semantic Review needs an active profile."
+              : "Select a profile above to edit its voice and use it in Semantic Review."}
           </p>
         </section>
       ) : (
         <>
           {/*
-            Save and Save-and-set-active are one control until they are two.
-
-            `ProfileRecordSection` publishes a draft and activates it together,
-            which is right for the deterministic profile — one thing a user does
-            to that profile. Here it is two decisions, because the draft is what a
-            just-learned profile is: something to read before it starts steering
-            every review.
+            Publishing is the explicit transition from an editable draft to a
+            version used by reviews. The user can inspect and edit an imported
+            style before that single publish action activates it.
           */}
           {!isActive && (
             <p className="tf-sub">
@@ -451,8 +445,7 @@ export default function SemanticStyle({
             exactly the user who declined.
           */}
           <SemanticProfileEditor semantic={profile.semantic} onSave={persistSemantic} />
-          {/* "Use this style" section removed (R13). Activation is handled by
-              ProfileRecordSection's publish button, which publishes and activates together. */}
+          {/* Publishing this draft also activates it; no separate activation action is shown. */}
           {evidence !== null && (
             <section aria-labelledby="evidence-heading">
               <h2 id="evidence-heading">Where this style came from</h2>
@@ -478,7 +471,7 @@ export default function SemanticStyle({
             the user could not reach (spec §31).
           */}
           {/*
-            The scroll target for "Use as preferred style". A plain wrapper
+            The scroll target after importing an identified style. A plain wrapper
             rather than a prop on the section, because the section is shared with
             the deterministic Profile page and has no reason to know about a
             button on this one.

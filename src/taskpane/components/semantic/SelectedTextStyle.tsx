@@ -121,8 +121,8 @@ export interface SelectedTextStyleProps {
   semantic: SemanticStyleProfile;
   /** Empties every field. The page persists the result. */
   onClear: () => void;
-  /** Copies these values into the editable semantic style section. */
-  onUse: () => void;
+  /** Imports these values into the editable semantic profile draft. */
+  onImport: () => void;
 }
 
 /**
@@ -136,7 +136,7 @@ export interface SelectedTextStyleProps {
 export default function SelectedTextStyle({
   semantic,
   onClear,
-  onUse,
+  onImport,
 }: SelectedTextStyleProps): React.ReactNode {
   /*
    * Both buttons act on the identified values, so both are meaningless once
@@ -442,16 +442,15 @@ export default function SelectedTextStyle({
         the identified values into a profile, which is where a user goes to
         change them, and the page then moves them to the publish control.
 
-        Neither activates anything. Activation stays the explicit press in "Use
-        this style" below, because a profile that starts steering every review
-        is a decision the user has to make on purpose.
+        Neither action activates anything. The user reviews and edits the draft
+        before publishing it from the profile record section below.
       */}
       <div className={useSectionStyles().actions}>
         <Button onClick={onClear} disabled={empty}>
           Clear identified style
         </Button>
-        <Button appearance="primary" onClick={onUse} disabled={empty}>
-          Use as preferred style
+        <Button appearance="primary" onClick={onImport} disabled={empty}>
+          Import identified style
         </Button>
       </div>
     </section>

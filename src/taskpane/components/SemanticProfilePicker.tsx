@@ -69,9 +69,7 @@ export default function SemanticProfilePicker({
       </p>
 
       {records.length === 0 ? (
-        <p className="tf-sub">
-          No semantic profiles yet. Create one below, or learn one from a sample.
-        </p>
+        <p className="tf-sub">No semantic profiles yet.</p>
       ) : (
         <ul aria-label="Semantic profiles" className="tf-published-list">
           {records.map((record) => {
@@ -90,12 +88,15 @@ export default function SemanticProfilePicker({
                 ) : (
                   /*
                    * The profile's name rides in the accessible name, not just
-                   * visually. Two buttons both reading "Use this one" tell a
+                   * visually. Two buttons both reading "Set active" tell a
                    * screen reader user nothing about which one they are on, and
                    * a list of them is not a list they can navigate.
                    */
-                  <Button onClick={() => onSelect(record.id)}>
-                    Use this one<span className="sr-only"> — {record.name}</span>
+                  <Button
+                    onClick={() => onSelect(record.id)}
+                    aria-label={`Set active — ${record.name}`}
+                  >
+                    Set active
                   </Button>
                 )}
                 {/*

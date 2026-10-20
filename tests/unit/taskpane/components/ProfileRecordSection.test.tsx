@@ -194,4 +194,39 @@ describe("ProfileRecordSection", () => {
     rerender(<ProfileRecordSection record={twicePublished()} onChange={vi.fn()} />);
     expect(screen.getByRole("region", { name: "Profile history comparison" })).toBeInTheDocument();
   });
+
+  it("states why Recall is disabled in visible text, not in a tooltip", async () => {
+    const user = userEvent.setup();
+    render(<ProfileRecordSection record={record()} onChange={vi.fn()} />);
+
+    await user.click(screen.getByRole("button", { name: /Show all revisions/ }));
+
+    const recall = screen.getByRole("button", { name: /recall revision 1 as a new draft/i });
+    // Revision 1 is the draft, so recalling it would copy it onto itself.
+    expect(recall).toBeDisabled();
+    // A disabled button can be neither hovered nor focused, so its reason has
+    // to be visible text that the button points at.
+    expect(recall).not.toHaveAttribute("title");
+    const describedBy = recall.getAttribute("aria-describedby");
+    expect(describedBy).not.toBeNull();
+    const reason = document.getElementById(describedBy ?? "");
+    expect(reason).not.toBeNull();
+    expect(reason).toHaveTextContent(/already the current draft/i);
+  });
+
+  it("leaves an enabled Recall undescribed, because the trail prose says what it does", async () => {
+    const user = userEvent.setup();
+    render(<ProfileRecordSection record={twicePublished()} onChange={vi.fn()} />);
+
+    await user.click(screen.getByRole("button", { name: /Show all revisions/ }));
+
+    // Revision 1 is audited twice — created, then published — so the trail holds
+    // two rows for it. Both are non-draft rows and must stay undescribed.
+    const recalls = screen.getAllByRole("button", { name: /recall revision 1 as a new draft/i });
+    expect(recalls.length).toBeGreaterThan(0);
+    recalls.forEach((recall) => {
+      expect(recall).toBeEnabled();
+      expect(recall).not.toHaveAttribute("aria-describedby");
+    });
+  });
 });

@@ -643,3 +643,184 @@ Before release, reconcile all implementation work against:
 - Phase 6 deployment, security, accessibility, performance, and host evidence.
 
 Every item must be marked implemented, adjusted with rationale, superseded by a documented decision, or blocked with an explicit release effect. No proposal may be silently omitted.
+
+## 15. UI/UX consistency continuation — 2026-10-20
+
+This addendum records the ongoing cross-surface UX consistency implementation.
+It is intentionally narrower than Phases 0–6 above: it implements verified
+first-run, profile lifecycle, consent-copy, and responsive-header findings while
+preserving the current Fluent UI 9 architecture and all domain/consent contracts.
+It does not mark the broader review complete or claim Word-host evidence.
+
+### 15.1 Completed implementation
+
+The following changes are present in the current working tree:
+
+1. **Home prerequisites:** `src/taskpane/pages/Home.tsx` renders only unmet
+   `SetupStatus` items with their actual blocker and destination. The old generic
+   provider message no longer says Deterministic Review is ready without its
+   required profile.
+2. **Semantic style import:** `SelectedTextStyle.tsx` / `SemanticStyle.tsx`
+   describe the action as importing an identified style into a draft. Identification
+   remains transient; publishing is the action that creates and activates the
+   immutable version. Blank-profile and consent semantics are unchanged.
+3. **Provider disconnect:** `SettingsDashboard.tsx` and
+   `OpenRouterConnectionSettings.tsx` confirm before local/gateway disconnect.
+   Cancel is a no-op; confirmation preserves shared-connection and best-effort
+   gateway cleanup behavior. The irreversible consequence is shown in the dialog
+   rather than repeated inline.
+4. **Narrow-pane header:** `PaneHeader.tsx` keeps marker labels visible and gives
+   each marker a full row below the narrow container threshold. Responsive/header
+   tests verify emitted styles and the label/value contract.
+5. **Route parity:** `DashboardProfileResolution.test.tsx` enumerates every
+   non-Home route with a deterministic profile and checks the page h1 and active
+   navigation item. First-run route coverage remains in
+   `DashboardNoProfile.test.tsx`.
+6. **Profile lifecycle clarity:** `ProfileEditor.tsx` states the unsaved first-save
+   state, excludes unsaved profiles from the saved-profile dropdown, and asks before
+   Reset, Restore, Switch, or New profile can discard dirty edits. Confirm and
+   cancel transitions are tested. Semantic profile selection names its target and
+   uses “Set active”; the shared revision area has concise draft/published/Recall
+   explanations.
+7. **Duplicate/misleading copy:** Semantic Style no-profile copy is concise and
+   actionable; the duplicate General LLM page banner is removed in favor of a
+   role-specific blocker; consent copy distinguishes semantic writing text from
+   whole-document Consistency Review scope; the deterministic profile intro says
+   what the rules do; Governance’s empty state has a direct profile-setup action.
+8. **Documentation:** `docs/ux-state-matrix.md` records deterministic profile
+   states and current semantic lifecycle behavior. `docs/manual-verification.md`
+   contains a “Pending UI workflow evidence” checklist; it explicitly claims no
+   host checks have been performed.
+
+### 15.2 Remaining implementation work
+
+Complete this work in order. Preserve the detailed consent, data-scope, coverage,
+unsupported-host, refusal, and mutation explanations; the goal is better hierarchy
+and less repetition, not removal of information needed to decide safely.
+
+#### Next: route-by-route visible-copy and density audit
+
+For every state below, record the user goal, primary action, prerequisite,
+consequence, visible remedy, result/failure feedback, and return route. Compare
+the live UI with `docs/ux-state-matrix.md`; edit only verified mismatches.
+
+| Surface              | Starting files and nearby state owners                                                                                                                                                                           | Work remaining                                                                                                                                                                                                                                                                                          |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home                 | `src/taskpane/pages/Home.tsx`, `src/taskpane/pages/homeState.ts`                                                                                                                                                 | Review all three cards, first-run setup items, stale state, status/metadata duplication, and first viewport. Home’s setup mismatch is fixed; audit remaining copy and narrow layout.                                                                                                                    |
+| Deterministic Review | `src/taskpane/pages/Dashboard.tsx`, `src/taskpane/pages/ReviewWithoutProfile.tsx`, `src/taskpane/components/CoverageBanner.tsx`, `FindingDetailOverlay.tsx`, `PendingChanges.tsx`, `FindingTypeList.tsx`         | Audit scan/stale/coverage, finding explanation/actions, reviewed-plan apply, refusal/recovery, and no-profile states. Keep “review” distinct from mutation and preserve coverage/apply gates.                                                                                                           |
+| Semantic Review      | `src/taskpane/pages/SemanticReview.tsx`, `src/taskpane/components/semantic/SemanticReviewScope.tsx`, `SemanticAssessmentView.tsx`, `SemanticRewriteComparison.tsx`, `PreservationSummary.tsx`                    | Audit selection read, blocker, review/apply, keep-original, warning acknowledgment, tracked-change and recovery copy. Keep the selected-text scope and separate semantic consent visible.                                                                                                               |
+| Consistency Review   | `src/taskpane/pages/ConsistencyReview.tsx`, `ConsistencyReviewPreflight.tsx`, `ConsistencyReviewProgress.tsx`, `ConsistencyReviewResults.tsx`                                                                    | Inspect line length/repetition but do not compress away full-document scope, provider role, model uncertainty, skipped-comparison bounds, redaction choice, storage note, cancellation, or “Word was not changed.” Preflight is the last consent point.                                                 |
+| Deterministic Style  | `src/taskpane/pages/Profile.tsx`, `src/taskpane/components/ProfileEditor.tsx`, `ProfileRecordSection.tsx`, `DeterministicStyleSections.tsx`                                                                      | Profile lifecycle is now guarded. Still audit first viewport, field/helper verbosity, nested disclosure organization, visual density, and revision list/history at narrow pane widths. Do not restore a duplicate Typography editor.                                                                    |
+| Semantic Style       | `src/taskpane/pages/SemanticStyle.tsx`, `SemanticProfilePicker.tsx`, `SemanticProfileEditor.tsx`, `src/taskpane/components/semantic/LearnSemanticStyle.tsx`, `SelectedTextStyle.tsx`, `ProfileRecordSection.tsx` | Lifecycle labels and duplicate no-profile copy are addressed. Audit sample selection/file refusal/quality acknowledgement, identification preview/import, editor density, provenance, inactive state, and deletion confirmation. Preserve no sample-text persistence and local editing without consent. |
+| Governance           | `src/taskpane/pages/GovernancePolicy.tsx`, `GovernancePolicySection.tsx`                                                                                                                                         | Direct recovery action is implemented. Audit policy editor descriptions, destructive rule removal, unsaved edits, and protected-content explanation.                                                                                                                                                    |
+| LLM Settings         | `src/taskpane/pages/LlmSettings.tsx`, `SettingsDashboard.tsx`, `RoleConnectionCard.tsx`, `OpenRouterConnectionSettings.tsx`, `RedactionSettingsSection.tsx`, `ModelPicker.tsx`                                   | Duplicate general-role blocker is addressed. Audit connecting/loading/empty/stale/error/disconnect states, model choice, per-feature consent, key-safety copy, and screen height. Never move credentials into ordinary state.                                                                           |
+| General Settings     | `src/taskpane/pages/GeneralSettings.tsx`, `ScanningSettingsSection.tsx`, `TrackedEditingSettingsSection.tsx`, `StylingSettingsSection.tsx`                                                                       | Review each independent save/cancel section for concise labels, impact, committed-vs-draft status, and visible host limitations. Keep section save isolation.                                                                                                                                           |
+| Troubleshooting      | `src/taskpane/components/DebuggingPanel.tsx`, `src/taskpane/troubleshooting/checks.ts`                                                                                                                           | Keep technical detail here, but audit symptom → cause → named remedy clarity, ordering, empty state, and whether duplicate blockers elsewhere add distinct information.                                                                                                                                 |
+
+#### Copy and help rules
+
+1. Labels are concise nouns/verbs; helper text gives one necessary instruction or
+   accepted format; success says what changed; warning/error text says the cause
+   and next action.
+2. No tooltip/native `title` is the only source of a label, disabled reason,
+   consent/scope disclosure, system feedback, or touch interaction. Use Fluent
+   Tooltip only for supplemental, nonessential information; use visible helper
+   text, validation, message bars, or disclosures for task-critical meaning.
+3. Do not remove repeated-looking consent/refusal text until the states are
+   compared. Provider missing, role unbound, semantic consent withheld, and
+   consistency consent withheld have distinct causes and remedies.
+4. Keep first viewport focused on page purpose, current state, primary action, and
+   blocker/remedy. Put optional history/diagnostics/technical detail behind current
+   Fluent disclosures only when it is not required for the immediate decision.
+5. Stay on Fluent UI 9 and current shared shell/primitives. Do not perform blanket
+   `taskpane.css`/`--tf-*` migration or broad routing/domain refactor as part of
+   this UX pass.
+
+#### Docs, tests, and final gates
+
+1. Update `docs/ux-state-matrix.md` when live state/action contracts change.
+   Update `docs/accessibility.md` only where a new markup/keyboard contract is
+   introduced; retain the existing one-h1, one-live-region, adjacent-disabled-
+   reason, and dialog focus/restore rules.
+2. Add focused behavior tests alongside the owning page/component. Required test
+   targets include `tests/unit/taskpane/pages/DashboardNoProfile.test.tsx`,
+   `DashboardProfileResolution.test.tsx`, `SemanticStyle.test.tsx`,
+   `activeGovernance.test.tsx`; component suites for `ProfileEditor`,
+   `ProfileRecordSection`, `SettingsDashboard`, `AiReviewSection`, and provider
+   controls; and shell/header tests. Assert state transitions/accessibility,
+   not only snapshots.
+3. Run affected tests first, then `npm run typecheck`, `npm run lint`,
+   `npm run format`, `npm run docs:validate`, and `git diff --check`.
+4. Run `npm run verify` after the final code/test/doc changes. A prior successful
+   gate reported 255 test files / 3,494 tests and all automated stages passed,
+   but it predates some edits in this continuation; rerun after implementation is
+   finished. `word-host-evidence` remains an external pending stage.
+5. Execute the new “Pending UI workflow evidence” section in
+   `docs/manual-verification.md` in Word Desktop (Edge WebView2) and, where
+   available, Word on the web (Chrome/Edge). Test 320–480 px and wider pane widths,
+   keyboard, screen-reader names/status, light/dark/system and forced colors.
+   Record host/version/build, PASS/FAIL/NOT RUN, and observations. Do not claim
+   visual or screen-reader evidence from jsdom tests.
+
+### 15.3 Current status and resume point
+
+- **Section 15 is code-complete and is not released.** Every copy mismatch this
+  review found has been fixed and the verification graph is green. That is not a
+  release: `npm run host:matrix` still reports zero fully passing hosts, and the
+  graph's own summary lists `word-host-evidence` as the one open external gate.
+
+- **Completed in this pass, per surface:**
+  - _Deterministic Review_ — the overlay's disabled Accept states its reason as
+    visible text above the actions, from `reviewGate.acceptBlockerReason`; the
+    `title` survives only as a supplement on a control that is already explained.
+  - _AI Review_ — the disabled trigger's `aria-describedby` now resolves to a real
+    `id` on the blocker, so the reason reaches the control's own description
+    instead of dangling.
+  - _Semantic Style and Semantic Review_ — audited against the matrix; the copy
+    already matched and no state changed.
+  - _Consistency Review_ — audited; preflight, progress and results keep their
+    coverage disclosure and their one live region.
+  - _Deterministic Style_ — the revision sentence and history already sit behind
+    one disclosure, so no consolidation was needed; a disabled Recall now shows
+    its reason as visible text in the row.
+  - _Governance policy_ — the safety-critical count is derived from the flags
+    (the intro said "two" while four were marked), each flag's reason and marker
+    are visible text wired through `aria-describedby`, and an out-of-scope
+    mandatory row names the control that turns the scope back on.
+  - _Settings_ — per-section save isolation, section-specific save labels, and the
+    committed-versus-draft wording were verified; no change was required.
+  - _Troubleshooting_ — the note was kept, because it adds the counts and the
+    rationale on the page a blocked user visits deliberately; but its remedy
+    named a **Review** control that exists nowhere in the pane, so it now names
+    **Approve**, matching the finding card and `reviewGate`.
+
+- **Test-harness defect fixed, not silenced.** `tests/setup.ts` unmounts through
+  React Testing Library's `cleanup()` before the environment is torn down. The
+  post-teardown Tabster `ReferenceError: Node is not defined` callbacks that
+  failed the `coverage` stage are gone. No coverage threshold was lowered and no
+  unhandled-error handler was added.
+
+- **Verification evidence for this tree.** `npm run verify` passed every stage:
+  typecheck, lint, format, secret-scan, docs (135 Markdown files), skills, test,
+  coverage, build-artifacts, built-secret-scan, manifest, package, package-check.
+  The `test` stage reported **255 files and 3,515 tests passed**; the `coverage`
+  stage reported 255 files passed and cleared the thresholds.
+
+- **Targeted counts for the components changed here:** `GovernancePolicySection`
+  20 tests, `ProfileRecordSection` 12, `troubleshooting/checks` 37, `reviewGate`
+  22, `findingsAndPending` 26.
+
+- **Documents updated:** `docs/ui-copy-audit.md` (new — the artefact §15.2 asked
+  for), `docs/ux-state-matrix.md` (finding-card and overlay actions corrected to
+  Accept/Skip/Ignore, the overlay's visible reason, a Recall-blocked row, and a
+  new governance-state table), `docs/accessibility.md` (a disabled reason is
+  visible text, never `title`-only), and `docs/manual-verification.md` (new
+  screen-reader and 320–480 px steps, all still unevidenced).
+
+- **Next action:** a person runs the manual Word checklist in
+  `docs/manual-verification.md` on a real host and records the result there. Until
+  then Section 15 is code-complete and **not** released. Two limitations stay open
+  and are recorded in `docs/ui-copy-audit.md`: `FindingsList`, which renders the
+  card offering Approve, has no page importing it, so the remedy names the right
+  control but its reachability is unverified; and `(s)` pluralisation remains in
+  `ModelPicker` and `ProfileEditor`.

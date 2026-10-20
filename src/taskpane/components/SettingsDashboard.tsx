@@ -1,16 +1,16 @@
 import React from "react";
-import { MessageBar } from "@fluentui/react-components";
 import { env } from "../../core/config/env";
 import type { PersistedState } from "../../core/state/persistence";
 import type { LlmRole, LlmRoleBinding } from "../../core/domain/LlmRole";
 import type { ProviderConnection } from "../../core/domain/ProviderConnection";
 import { logger } from "../../shared/utils/logger";
 import { removeRoleBinding, setReuseGeneral, setRoleBinding } from "../settings/llmRoles";
-import { buildRoleConnectionViews } from "../settings/llmDashboardModel";
+import { buildRoleConnectionViews, ROLE_LABELS } from "../settings/llmDashboardModel";
 import { connectionForRole } from "../settings/providerComposition";
 import { createProviderGatewayClient, SessionTokenStore } from "../../ai/gateway";
 import { RoleConnectionCard } from "./RoleConnectionCard";
 import { RedactionSettingsSection } from "./RedactionSettingsSection";
+import { useConfirmDialog } from "./common/ConfirmDialog";
 
 export interface SettingsDashboardProps {
   state: PersistedState;
@@ -31,6 +31,7 @@ export function SettingsDashboard({
   const views = buildRoleConnectionViews(state);
   const generalBindingExists = state.llmRoleBindings?.general !== undefined;
   const gatewayOrigin = env.LLM_BROKER_URL ?? "";
+  const { confirm, dialog } = useConfirmDialog();
 
   function updateBindings(
     mutate: (bindings: PersistedState["llmRoleBindings"]) => PersistedState["llmRoleBindings"],
@@ -117,6 +118,17 @@ export function SettingsDashboard({
     }
   }
 
+  async function confirmDisconnect(role: LlmRole): Promise<void> {
+    const confirmed = await confirm({
+      title: `Disconnect ${ROLE_LABELS[role].title}?`,
+      message:
+        "This removes the provider binding for this role. If no other role uses the connection, its saved connection is also removed and ToneForge asks the gateway to disconnect it. Features that need this role remain unavailable until it is connected again.",
+      confirmLabel: "Disconnect",
+      danger: true,
+    });
+    if (confirmed) handleDisconnect(role);
+  }
+
   function handleConnect(role: LlmRole, connection: ProviderConnection): void {
     try {
       // The connection is merged into `providerConnections` in the same
@@ -147,6 +159,7 @@ export function SettingsDashboard({
 
   return (
     <div className="tf-settings-dashboard">
+      {dialog}
       {views.map((view) => (
         <RoleConnectionCard
           key={view.role}
@@ -158,16 +171,10 @@ export function SettingsDashboard({
           onModelChange={(model) => handleModelChange(view.role, model)}
           onConnect={(connection) => handleConnect(view.role, connection)}
           onReuseGeneralChange={(reuse) => handleReuseGeneralChange(view.role, reuse)}
-          onDisconnect={() => handleDisconnect(view.role)}
+          onDisconnect={() => void confirmDisconnect(view.role)}
         />
       ))}
       <RedactionSettingsSection state={state} onChange={onStateChange} />
-      {!generalBindingExists ? (
-        <MessageBar intent="info">
-          No general LLM binding is configured yet. Connect a provider to enable semantic review and
-          consistency extraction.
-        </MessageBar>
-      ) : null}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyProfile, StyleProfileSchema } from "../../../../src/core/domain/StyleProfile";
 import { createRecord } from "../../../../src/core/domain/ProfileRecord";
 import { sampleFinding } from "../../../fixtures/sampleDocs";
+import { findHome } from "../../../helpers/homePage";
 
 /**
  * `settings.autoScan` was persisted and defaulted but read nowhere.
@@ -317,16 +318,6 @@ describe("the whole-document action row", () => {
   });
 });
 
-/**
- * How long to wait for Home, which is lazily imported.
- *
- * The destination renders behind a `Suspense` fallback, so the first paint is a
- * "Loading..." element and the page arrives on a later tick. Testing Library
- * defaults to one second, which is enough in a plain run and not enough under
- * the coverage instrumentation the verification graph also runs.
- */
-const LAZY_PAGE = { timeout: 5000 } as const;
-
 describe("the review page's breadcrumb", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -347,6 +338,6 @@ describe("the review page's breadcrumb", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Back to Home" }));
 
-    expect(await screen.findByText("Active styles", undefined, LAZY_PAGE)).toBeInTheDocument();
+    await findHome();
   });
 });

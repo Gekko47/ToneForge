@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { expectNoHome, findHome } from "../../../helpers/homePage";
 // A type-only namespace import, not an inline `import()` annotation: the lint
 // rule forbids the latter, and the type is erased at build time so the hoisted
 // `vi.mock` factory below still sees a clean module scope.
@@ -75,22 +76,25 @@ describe(
       render(<Dashboard />);
 
       // The Home command centre, not a wall.
-      expect(await screen.findByText("Active styles")).toBeInTheDocument();
+      await findHome();
+      expect(screen.getByText("Deterministic style profile")).toBeInTheDocument();
+      expect(screen.getByText("Semantic style profile")).toBeInTheDocument();
+      expect(screen.getByText("AI provider")).toBeInTheDocument();
       expect(
-        screen.getByText(/AI provider is required for Semantic and Consistency Review/),
+        screen.getByRole("button", { name: "Set up Deterministic style profile" }),
       ).toBeInTheDocument();
     });
 
     it("keeps navigation available before a profile exists", async () => {
       render(<Dashboard />);
-      await screen.findByText("Active styles");
+      await findHome();
 
       expect(screen.getByRole("button", { name: "Open navigation" })).toBeInTheDocument();
     });
 
     it("reaches LLM Settings from the first-run state", async () => {
       render(<Dashboard />);
-      await screen.findByText("Active styles");
+      await findHome();
 
       await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
       await userEvent.click(screen.getByRole("button", { name: "LLM Settings" }));
@@ -102,7 +106,7 @@ describe(
 
     it("reaches General Settings from the first-run state", async () => {
       render(<Dashboard />);
-      await screen.findByText("Active styles");
+      await findHome();
 
       await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
       await userEvent.click(screen.getByRole("button", { name: "General Settings" }));
@@ -119,7 +123,7 @@ describe(
      */
     it("reaches a destination that does not need a profile", async () => {
       render(<Dashboard />);
-      await screen.findByText("Active styles");
+      await findHome();
 
       await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
       await userEvent.click(screen.getByRole("button", { name: "Troubleshooting" }));
@@ -134,7 +138,7 @@ describe(
 
     it("reaches the profile editor from the navigation drawer", async () => {
       render(<Dashboard />);
-      await screen.findByText("Active styles");
+      await findHome();
 
       await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
       await userEvent.click(screen.getByRole("button", { name: "Deterministic Style" }));
@@ -167,20 +171,17 @@ describe(
       })),
     )("renders its own page for $label with no profile", async ({ label }) => {
       render(<Dashboard />);
-      await screen.findByText("Active styles");
+      await findHome();
 
       await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
       await userEvent.click(screen.getByRole("button", { name: label }));
 
-      await waitFor(
-        () => expect(screen.queryByText("Active styles")).not.toBeInTheDocument(),
-        LAZY_PAGE,
-      );
+      await waitFor(() => expectNoHome(), LAZY_PAGE);
     });
 
     it("reaches Semantic Review, which needs no deterministic profile at all", async () => {
       render(<Dashboard />);
-      await screen.findByText("Active styles");
+      await findHome();
 
       await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
       await userEvent.click(screen.getByRole("button", { name: "Semantic Review" }));
@@ -197,7 +198,7 @@ describe(
        * presenting an empty list as a clean document.
        */
       render(<Dashboard />);
-      await screen.findByText("Active styles");
+      await findHome();
 
       await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
       await userEvent.click(screen.getByRole("button", { name: "Deterministic Review" }));
@@ -211,6 +212,21 @@ describe(
       ).toBeInTheDocument();
     });
 
+    it("offers a direct profile remedy from Governance", async () => {
+      render(<Dashboard />);
+      await findHome();
+
+      await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+      await userEvent.click(screen.getByRole("button", { name: "Governance" }));
+
+      expect(
+        await screen.findByRole("heading", { name: "No governance policy yet" }, LAZY_PAGE),
+      ).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Open Deterministic Style" }));
+
+      expect(await screen.findByText("Profile setup editor")).toBeInTheDocument();
+    });
+
     it("returns from Semantic Review to Home", async () => {
       /*
        * The parent map (ADR-0137). The breadcrumb on the semantic page reads
@@ -218,13 +234,13 @@ describe(
        * Review" and land on Home, which is the lie the map removes.
        */
       render(<Dashboard />);
-      await screen.findByText("Active styles");
+      await findHome();
 
       await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
       await userEvent.click(screen.getByRole("button", { name: "Semantic Review" }));
       await userEvent.click(await screen.findByRole("button", { name: "Back to Home" }, LAZY_PAGE));
 
-      expect(await screen.findByText("Active styles", undefined, LAZY_PAGE)).toBeInTheDocument();
+      await findHome();
     });
 
     it("returns from Semantic Style to Semantic Review, not to Home", async () => {
@@ -234,7 +250,7 @@ describe(
        * wherever the shared `back` closure sent it.
        */
       render(<Dashboard />);
-      await screen.findByText("Active styles");
+      await findHome();
 
       await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
       await userEvent.click(screen.getByRole("button", { name: "Semantic Style" }));
@@ -253,7 +269,7 @@ describe(
        * page the user was on when they opened it — Governance, here.
        */
       render(<Dashboard />);
-      await screen.findByText("Active styles");
+      await findHome();
 
       await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
       await userEvent.click(screen.getByRole("button", { name: "Governance" }));
@@ -275,19 +291,14 @@ describe(
       ).toBeInTheDocument();
     });
 
-    it("does not claim a missing provider blocks deterministic work", async () => {
-      /*
-       * The deterministic engine calls no model, so a missing provider blocks
-       * exactly the AI surfaces. Claiming otherwise teaches a user that the tool is
-       * broken when the parts they are using work fine.
-       */
+    it("does not claim deterministic review is ready when its profile is missing", async () => {
       render(<Dashboard />);
-      await screen.findByText("Active styles");
+      await findHome();
 
       expect(
-        screen.getByText(/AI provider is required for Semantic and Consistency Review/),
+        screen.getByText(/Scanning this document and applying corrections are unavailable/),
       ).toBeInTheDocument();
-      expect(screen.getByText(/Deterministic Review is ready/)).toBeInTheDocument();
+      expect(screen.queryByText(/Deterministic Review is ready/)).not.toBeInTheDocument();
     });
   },
   SUITE_TIMEOUT,

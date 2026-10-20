@@ -276,10 +276,18 @@ const CHECKS: readonly TroubleshootingCheck[] = [
           ? "One change is waiting"
           : `${input.plannedCount} changes are waiting`
       }, and none has been marked reviewed yet. This is deliberate: ToneForge will not write a change you have not looked at.`,
+    /*
+     * The action is named "Approve", not "Review".
+     *
+     * There is no control called Review anywhere in the pane: the finding card
+     * offers Approve (include this correction in the reviewed plan) and Skip, and
+     * `Dashboard` states the same definition. A remedy that names a button the
+     * reader cannot find is the failure ADR-0069 exists to prevent.
+     */
     remedy:
-      "Mark each finding you want applied with Review, then Apply becomes available for exactly those findings and no others.",
+      "Approve each finding you want applied, then Apply becomes available for exactly those findings and no others.",
     remedyTarget: {
-      label: "Deterministic Review → Findings → Review on each finding you want applied",
+      label: "Deterministic Review → Findings → Approve on each finding you want applied",
     },
   },
   {

@@ -5,8 +5,8 @@
  * absorbed the learning controls. What it pins is the split's whole claim: this
  * page is about the style, it sends nothing while you edit, it does not lock a
  * user out of their own profile for declining AI consent, and — the claim P8
- * added — learning produces a draft that does not become the active style
- * until a second, explicit press.
+ * added — identifying a style is transient, and a draft becomes active only
+ * when the user publishes it.
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -64,6 +64,7 @@ vi.mock("../../../../src/taskpane/settings/providerComposition", () => ({
 const PROFILE_ID = "3f1c8f2e-6f2a-4a3f-9a5e-2f0a1b2c3d4e";
 /** A different id, so a freshly learned draft is visibly not the active one. */
 const LEARNED_ID = "7c4b1e90-3d55-4a1c-8e6b-91d0f2a3b5c7";
+const SECOND_PROFILE_ID = "8bcb40da-03f4-494f-9a23-72ceee1fc248";
 
 function semanticState(semanticOptIn = true): Record<string, unknown> {
   return {
@@ -98,8 +99,8 @@ function renderPage() {
  *
  * Importing has two branches — carry the identified voice into the record the
  * user is already working in, or mint one when there is none — and the second is
- * the only one that produces a new id. A test that asserts on that id, or on the
- * "Make this active" press that follows it, has to start from nothing.
+ * the only one that produces a new id. A test that asserts on that id or on the
+ * publish action that follows it has to start from nothing.
  */
 function noProfileState(): Record<string, unknown> {
   return { ...semanticState(), activeSemanticProfileId: null, semanticProfileRecords: {} };
@@ -237,7 +238,9 @@ describe("the Semantic Style page", () => {
       await userEvent.paste(sampleOf(320));
       await userEvent.click(screen.getByRole("button", { name: /use this text/i }));
       await userEvent.click(await screen.findByRole("button", { name: /identify style/i }));
-      await userEvent.click(await screen.findByRole("button", { name: /use as preferred style/i }));
+      await userEvent.click(
+        await screen.findByRole("button", { name: /import identified style/i }),
+      );
 
       // Written at import, not at identification: the evidence describes a
       // sample that has now been committed to a profile.
@@ -333,6 +336,36 @@ describe("the Semantic Style page", () => {
       expect(mocks.setActiveSemanticProfile).not.toHaveBeenCalled();
     });
 
+    it("keeps the no-profile guidance concise and actionable", () => {
+      mocks.state = noProfileState();
+      renderPage();
+
+      expect(screen.getByText("No semantic profiles yet.")).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          /Create an empty profile above or import an identified style to edit it\. Semantic Review needs an active profile\./,
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("names the semantic profile that will become active", async () => {
+      const state = semanticState();
+      (state["semanticProfileRecords"] as Record<string, unknown>)[SECOND_PROFILE_ID] =
+        createRecord(
+          SECOND_PROFILE_ID,
+          "Second voice",
+          "2026-10-02T09:00:00.000Z",
+          createEmptyProfile("Second voice", 1, "semantic"),
+          "semantic",
+        );
+      mocks.state = state;
+      renderPage();
+
+      await userEvent.click(screen.getByRole("button", { name: "Set active — Second voice" }));
+
+      expect(mocks.setActiveSemanticProfile).toHaveBeenCalledWith(SECOND_PROFILE_ID);
+    });
+
     it("shows what it identified, without a profile existing", async () => {
       stubLearnedSample();
       mocks.state = noProfileState();
@@ -364,8 +397,8 @@ describe("the Semantic Style page", () => {
     });
   });
 
-  // "the draft/active split" tests removed — the "Use this style" section was
-  // removed (R13). Activation is handled by ProfileRecordSection's publish button.
+  // Importing and publishing remain separate: the imported profile is a draft
+  // until the user publishes it through ProfileRecordSection.
   describe("the identified-style actions", () => {
     /** Identify a style, so the two actions have something to act on. */
     async function identify(): Promise<void> {
@@ -398,7 +431,7 @@ describe("the Semantic Style page", () => {
 
       // Nothing has been identified, so both buttons act on nothing.
       expect(screen.queryByRole("button", { name: /clear identified style/i })).toBeNull();
-      expect(screen.queryByRole("button", { name: /use as preferred style/i })).toBeNull();
+      expect(screen.queryByRole("button", { name: /import identified style/i })).toBeNull();
     });
 
     it("imports the identified voice into the profile, for editing", async () => {
@@ -406,7 +439,7 @@ describe("the Semantic Style page", () => {
       renderPage();
 
       await identify();
-      await userEvent.click(screen.getByRole("button", { name: /use as preferred style/i }));
+      await userEvent.click(screen.getByRole("button", { name: /import identified style/i }));
 
       // The second stage. The identified voice is carried into a record through
       // the same write path the editor uses, so the import is auditable like any
@@ -425,7 +458,7 @@ describe("the Semantic Style page", () => {
       renderPage();
 
       await identify();
-      await userEvent.click(screen.getByRole("button", { name: /use as preferred style/i }));
+      await userEvent.click(screen.getByRole("button", { name: /import identified style/i }));
 
       // Written at import rather than at identification, because it describes a
       // sample that has now been committed to a profile. Keyed by the record the
@@ -445,24 +478,46 @@ describe("the Semantic Style page", () => {
       renderPage();
 
       await identify();
-      await userEvent.click(screen.getByRole("button", { name: /use as preferred style/i }));
+      await userEvent.click(screen.getByRole("button", { name: /import identified style/i }));
 
       // A record already exists, so importing must not create a second one.
       await waitFor(() => expect(mocks.saveSemanticProfileRecord).toHaveBeenCalledTimes(1));
       expect(mocks.createSemanticProfileRecord).not.toHaveBeenCalled();
     });
 
-    // "does not activate anything on import" test removed — it referenced the
-    // "Use this style" section, which was removed (R13).
+    it("imports into a new record that stays inactive until it is published", async () => {
+      stubLearnedSample();
+      mocks.state = noProfileState();
+      renderPage();
+
+      await identify();
+      await userEvent.click(screen.getByRole("button", { name: /import identified style/i }));
+
+      // D10. Importing mints a record, and a record that starts steering every
+      // review is a decision the user makes on purpose — importing a voice is
+      // not that decision. Publishing is the second press that activates it, so
+      // the record is created inactive and the active profile is left alone.
+      await waitFor(() => expect(mocks.createSemanticProfileRecord).toHaveBeenCalledTimes(1));
+      expect(mocks.createSemanticProfileRecord.mock.calls[0]![3]).toEqual({ activate: false });
+      expect(mocks.setActiveSemanticProfile).not.toHaveBeenCalled();
+
+      // And the page says so, rather than leaving the user to discover it by
+      // noticing that their reviews still use the old voice.
+      expect(
+        screen.getByText(/this draft is not active yet, so semantic review still uses/i),
+      ).toBeInTheDocument();
+    });
+
+    // Importing leaves the draft unpublished; the next state transition is
+    // publishing it through ProfileRecordSection.
   });
 
   it("wires the semantic record's own revision history", () => {
     renderPage();
 
-    // The section was rendered only on the deterministic Profile page, so a
-    // learned profile had publish, activate and recall controls the user could
-    // not reach (spec §31). The heading is matched exactly because the section
-    // also renders a "Revision audit trail" region below it.
+    // The shared record section owns publish, restore, and revision history on
+    // both style pages. Match the heading exactly because it also renders a
+    // "Revision audit trail" region below it.
     expect(screen.getByRole("heading", { name: "Profile revisions" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /publish draft/i })).toBeInTheDocument();
   });

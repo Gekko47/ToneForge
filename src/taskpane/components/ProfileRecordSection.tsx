@@ -47,8 +47,9 @@ function dateLabel(iso: string): string {
 /**
  * Profile record controls and revision audit trail.
  *
- * Publishing appends an immutable version, activation is always explicit, and
- * the audit trail lists every recorded revision. Exactly one polite status
+ * Publishing appends and activates an immutable version; activating an older
+ * published revision is a separate explicit action. The audit trail lists every
+ * recorded revision. Exactly one polite status
  * region is rendered, and only after an action, so assistive technology is not
  * interrupted on every render — or none, when `onAnnounce` hands the sentence to
  * a page that already owns one.
@@ -143,9 +144,8 @@ export default function ProfileRecordSection({
       <Card className="tf-section" appearance="subtle">
         <h2 id="profile-record-heading">Profile revisions</h2>
         <p className="tf-sub">
-          This profile has one editable draft and a list of published versions. Published versions
-          are immutable; restoring one creates a new draft. Documents are checked against the active
-          published revision.
+          Published versions are immutable. Reviews use the active version; restoring another
+          version creates a draft.
         </p>
 
         <p className="tf-sub" data-testid="record-summary">
@@ -174,9 +174,8 @@ export default function ProfileRecordSection({
 
         {total === 0 ? (
           <p className="tf-sub">
-            No published versions yet. Until you publish a draft, documents are checked against the
-            draft, and there is no published version to restore from — use <strong>Recall</strong>{" "}
-            in the revision audit trail below to bring any earlier revision back as a new draft.
+            No published versions yet. Reviews use the draft until you publish it. Use{" "}
+            <strong>Recall</strong> below to create a draft from an earlier revision.
           </p>
         ) : (
           <ul aria-label="Published versions" className="tf-published-list">
@@ -213,8 +212,7 @@ export default function ProfileRecordSection({
         <section aria-labelledby="revision-trail-heading">
           <h3 id="revision-trail-heading">Revision audit trail</h3>
           <p className="tf-sub">
-            Every recorded revision keeps a full copy of the profile. Recall copies one back into a
-            new draft; it does not activate anything, so publishing stays an explicit second step.
+            Recall copies an earlier revision into a draft. Publish it to make it active.
           </p>
           {/*
           The trail is collapsed by default and the count is stated before it is
@@ -235,6 +233,7 @@ export default function ProfileRecordSection({
               <ol aria-label="Revision audit trail" className="tf-revision-list">
                 {revisions.map((entry) => {
                   const isCurrentDraft = record.draft?.revision === entry.revision;
+                  const disabledReasonId = `recall-disabled-reason-${entry.revision}`;
                   return (
                     <li
                       key={`${entry.revision}-${entry.action}-${entry.at}`}
@@ -247,14 +246,23 @@ export default function ProfileRecordSection({
                         onClick={() => handleRecall(entry.revision)}
                         disabled={isCurrentDraft}
                         aria-label={`Recall revision ${entry.revision} as a new draft`}
-                        title={
-                          isCurrentDraft
-                            ? "This revision is already the current draft."
-                            : "Copy this revision into a new editable draft."
-                        }
+                        aria-describedby={isCurrentDraft ? disabledReasonId : undefined}
                       >
                         Recall
                       </Button>
+                      {/*
+                        The disabled reason is visible text, not a `title`.
+
+                        A disabled button can be neither hovered nor focused, so a
+                        tooltip on it is never readable. The enabled case needs no
+                        help either: the paragraph above this trail already says
+                        what Recall does.
+                      */}
+                      {isCurrentDraft ? (
+                        <span id={disabledReasonId} className="tf-sub">
+                          This revision is already the current draft, so there is nothing to recall.
+                        </span>
+                      ) : null}
                     </li>
                   );
                 })}

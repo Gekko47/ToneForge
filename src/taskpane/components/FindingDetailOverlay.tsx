@@ -48,7 +48,14 @@ export interface FindingDetailOverlayProps {
   position: number;
   /** Whether Accept is disabled (e.g. coverage incomplete). */
   acceptDisabled: boolean;
-  /** Why Accept is disabled, shown as a tooltip. */
+  /**
+   * Why Accept is disabled, rendered as visible text above the actions.
+   *
+   * Not a tooltip. A disabled button cannot be focused, so a reason carried
+   * only in `title` is a reason the user never sees — which is how a disabled
+   * Accept read as a broken button rather than a blocked one (§15.2 copy rule 2).
+   * The `title` below is supplemental detail for a pointer user.
+   */
   acceptDisabledReason?: string | null;
   /** Called when the overlay is closed. */
   onClose: () => void;
@@ -182,6 +189,17 @@ export default function FindingDetailOverlay({
               </p>
             )}
           </div>
+          {/*
+            Why Accept is unavailable, stated above the buttons it disables.
+
+            Plain text, not a live region: the overlay's one live region is the
+            apply note above (ADR-0062), and a blocker that never changes on its
+            own does not need to announce itself. The reason and the remedy come
+            from one sentence, owned by `reviewGate.acceptBlockerReason`.
+          */}
+          {acceptDisabled && acceptDisabledReason !== null && acceptDisabledReason !== undefined ? (
+            <p className="tf-finding-overlay-blocked">{acceptDisabledReason}</p>
+          ) : null}
           <div className="tf-finding-overlay-actions">
             {isIgnored ? (
               <Button appearance="primary" onClick={() => finding && onRestore?.(finding)}>

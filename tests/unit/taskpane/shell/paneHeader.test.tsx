@@ -15,9 +15,8 @@ afterEach(() => {
  *
  * jsdom computes no styles, so the truncation rules are asserted through the
  * attributes that carry them rather than through layout: a truncated value is
- * recoverable because its full text is in `title`, and a label that hides at a
- * narrow width stays in the DOM because a `<dl>` without its `<dt>` is no
- * longer a definition list.
+ * recoverable because its full text is in `title`, and marker labels remain
+ * present in the definition list at every width.
  */
 
 const MARKERS: readonly PaneMarker[] = [
@@ -105,13 +104,7 @@ describe("PaneHeader", () => {
     expect(screen.getByText("Stale").querySelector("svg")).not.toBeNull();
   });
 
-  it("carries the status pill's tooltip, because the pill has no label beside it", () => {
-    /*
-     * The heading-row pill is the one pill in the header with nothing next to
-     * it to say what it is about: the marker strip's labels hide below 370px,
-     * and this pill is not in the strip. Without a tooltip a bare "Stale" or
-     * "Ready" beside the title is a word with no referent.
-     */
+  it("carries supplemental status context in a tooltip", () => {
     renderWithFluent(
       <PaneHeader
         title="Deterministic Review"

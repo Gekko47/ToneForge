@@ -122,14 +122,22 @@ export default function AiReviewSection({
         given two values, two different dates for one event, a term used two ways.
       </p>
       <p className="tf-sub">
-        This review always covers the whole document at once, because a cross-part comparison over
-        part of a document is a different and far less meaningful check. This is the only part of
-        ToneForge that can send document text to a provider. It runs only when you choose it, and
-        you can withdraw consent in Settings at any time.
+        This review always covers the whole document. Semantic Review sends selected text under its
+        own consent. This review runs only when you start it, and its separate consent can be
+        withdrawn in Settings.
       </p>
 
+      {/*
+        The blocker, and the id the trigger below points at.
+
+        The `id` is load-bearing, not decoration: the "Check Consistency" button
+        carries `aria-describedby="ai-review-blocker"`, and a describedby that
+        resolves to nothing describes nothing. A `data-testid` alone does not
+        satisfy the reference, so the attribute was dangling — the reason was
+        visible on screen but absent from the control's accessible description.
+      */}
       {blocker !== null ? (
-        <div role="status" data-testid="ai-review-blocker">
+        <div role="status" id="ai-review-blocker" data-testid="ai-review-blocker">
           <p className="tf-debug-warning">{blocker.message}</p>
           <Button onClick={onOpenSettings}>{blocker.action}</Button>
         </div>

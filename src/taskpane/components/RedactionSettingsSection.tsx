@@ -25,8 +25,8 @@ export function RedactionSettingsSection({
     <section className="tf-settings-section" aria-label="Redaction and consent">
       <h3 className="tf-role-title">Redaction and consent</h3>
       <p className="tf-sub">
-        AI Review is the only review that can send document text to a provider. Consent is
-        per-feature and never implied by another.
+        Semantic style learning and Semantic Review send writing text to your provider. Consistency
+        Review sends the whole document. Each permission applies only to its feature.
       </p>
       <Switch
         label="Allow semantic analysis"
@@ -36,7 +36,7 @@ export function RedactionSettingsSection({
         }}
       />
       <Switch
-        label="Allow AI Review to send this document for consistency checking"
+        label="Allow Consistency Review"
         checked={settings.consistencyReviewConsent}
         onChange={(_event, data) => {
           onChange({

@@ -1,4 +1,5 @@
 import React from "react";
+import { Button } from "@fluentui/react-components";
 import GovernancePolicySection from "../components/GovernancePolicySection";
 import { Breadcrumb } from "../shell";
 import { parentRoute } from "../routes";
@@ -7,6 +8,7 @@ import type { GovernanceProfile } from "../../core/domain/GovernanceProfile";
 
 export interface GovernancePolicyProps {
   onBack: () => void;
+  onOpenProfile: () => void;
 }
 
 /**
@@ -22,7 +24,10 @@ export interface GovernancePolicyProps {
  * a missing record means there is nothing to govern — saying so is better than
  * rendering a disabled form that looks like a failure.
  */
-export default function GovernancePolicy({ onBack }: GovernancePolicyProps): React.ReactNode {
+export default function GovernancePolicy({
+  onBack,
+  onOpenProfile,
+}: GovernancePolicyProps): React.ReactNode {
   /*
    * Read once, at mount.
    *
@@ -45,10 +50,13 @@ export default function GovernancePolicy({ onBack }: GovernancePolicyProps): Rea
     <div data-page="governance-policy">
       <Breadcrumb parent={parentRoute("governance-policy")} onBack={onBack} />
       {context.record === null || policy === null ? (
-        <p className="tf-sub">
-          No policy to show. A policy is created when a style profile is first saved — open the
-          Deterministic Style Profile tab and save a profile.
-        </p>
+        <section aria-labelledby="governance-empty-heading">
+          <h2 id="governance-empty-heading">No governance policy yet</h2>
+          <p className="tf-sub">Save a deterministic style profile to create its policy.</p>
+          <Button appearance="primary" onClick={onOpenProfile}>
+            Open Deterministic Style
+          </Button>
+        </section>
       ) : (
         <GovernancePolicySection policy={policy} onPolicySaved={setPolicy} />
       )}

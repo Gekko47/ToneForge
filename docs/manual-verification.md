@@ -270,6 +270,49 @@ For each host:
 12. Record failures and limitations; do not mark a host complete without
     evidence.
 
+## Pending UI workflow evidence — cross-surface UX pass
+
+No Word-host evidence has been collected for this UX pass yet. On a fresh
+disposable document, record the Word version/build, browser engine, pane width,
+theme, and keyboard/screen-reader setup before checking these flows.
+
+1. **First-run routing:** With no profiles, verify Home lists only unmet setup
+   items and each action opens the named destination. From Governance, use
+   **Open Deterministic Style** and confirm the editor appears. Review all ten
+   routes with and without a deterministic profile where applicable; confirm
+   the page title, active navigation item, breadcrumb, and return destination.
+2. **Deterministic profile:** Create a new profile. Confirm the unsaved notice,
+   disabled Save before edits, saved-profile list excludes the unsaved draft,
+   and first save creates and activates it. Edit it, then request Reset, Restore,
+   Switch, and New profile separately: Cancel must preserve the edits; Confirm
+   must perform only the requested transition. Publish and activate an older
+   revision, and confirm the header and review page identify the active version.
+3. **Semantic profile:** Create a blank profile without a provider or sample.
+   Identify a sample and discard it; confirm no profile was persisted. Import
+   the identified style, inspect/edit its draft, then publish it. With consent
+   withheld, confirm local editing still works but learning/review do not run.
+   Switch and delete profiles, confirming each row’s target and destructive
+   dialog.
+4. **Consent and provider settings:** In LLM Settings, verify the two consent
+   controls name distinct scopes: selected writing for semantic features and
+   the whole document for Consistency Review. Check that missing-provider help
+   appears beside the affected role without a duplicate page banner. Confirm
+   disconnect Cancel leaves the connection intact and Confirm disconnects it.
+   In General Settings, verify each section saves and cancels independently.
+5. **Review workflows:** Exercise deterministic stale/coverage blockers and
+   apply readiness; Semantic Review selection, keep-original, and tracked
+   apply; and Consistency Review consent, whole-document preflight, redaction
+   choice, skipped-comparison bound, cancellation, and results. Confirm each
+   page states its scope and that no review changes Word before its apply step.
+6. **Responsive/accessibility sweep:** At narrow and wide docked widths, verify
+   all routes reflow without horizontal scrolling, header marker categories
+   remain visible, controls are keyboard reachable, dialogs restore focus, and
+   status/refusal announcements are understandable. Repeat in light/dark and
+   forced-colors where supported; spot-check screen-reader names and reasons.
+
+Record each result as PASS/FAIL/NOT RUN with host/version evidence. Unit tests
+and this checklist are not evidence that a Word-host check has passed.
+
 ## Resolved gate — the variadic `Range.load` call (ADR-0100)
 
 **The first gate this project has closed by hand, and the one that justifies
@@ -855,6 +898,32 @@ With a screen reader running, open the task pane and run a scan.
    is reachable by keyboard and the Open Settings button is reachable from it.
 2. With tracked editing on and an incomplete coverage report, confirm the apply
    refusal names what was not processed.
+3. Open a finding whose Accept is blocked — no reviewable change, or incomplete
+   coverage — and confirm with a screen reader that focus on the disabled Accept
+   reads the reason as its description, and that the same sentence is readable on
+   screen above the buttons. A `title` that appears only on hover does not pass.
+4. On Governance policy, uncheck a scope the analysis excludes and confirm the
+   disabled "must be checked" row states its reason as text naming the control
+   that turns the scope back on.
+5. On Governance policy, confirm the protection section states how many flags are
+   safety-critical, that each such row carries the marker in the same sentence as
+   its reason, and that switching one off asks before it is saved.
+6. On Deterministic Style, confirm the revision row for the current draft shows a
+   visible reason beside its disabled Recall.
+
+### 3b. Narrow-pane copy at 320–480 px
+
+1. At 320 px wide and again at 480 px, open the finding overlay and confirm the
+   disabled reason above the actions is not clipped, truncated, or pushed under
+   the buttons.
+2. At the same widths, open Governance policy and confirm the safety-critical
+   marker and each flag's reason wrap rather than overflow, and that the Save and
+   Discard buttons remain visible without horizontal scrolling.
+3. Confirm the revision trail row with the disabled-Recall reason wraps inside the
+   row instead of widening the pane.
+
+None of this is host evidence until a person records it here. A green automated
+run does not close any of these steps.
 
 ### 4. Dark theme contrast
 
