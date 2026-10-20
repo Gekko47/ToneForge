@@ -47,18 +47,23 @@ const useStyles = makeStyles({
     flexDirection: "column",
     gap: tokens.spacingVerticalS,
   },
+  /*
+   * The remedy button sits under its text at every width, not beside it until
+   * the row happens to wrap. Beside-the-text needed a 220 px flex basis to look
+   * right, and a 220 px floor is wider than a docked pane can be — so the row
+   * only looked correct in the one width where wrapping had already happened.
+   */
   setupItem: {
     display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: tokens.spacingHorizontalM,
-    flexWrap: "wrap",
+    flexDirection: "column",
+    alignItems: "stretch",
+    gap: tokens.spacingVerticalXS,
   },
   setupItemContent: {
     display: "flex",
     flexDirection: "column",
     gap: tokens.spacingVerticalXXS,
-    flex: "1 1 220px",
+    minWidth: 0,
   },
   setupItemLabel: {
     color: tokens.colorNeutralForeground1,

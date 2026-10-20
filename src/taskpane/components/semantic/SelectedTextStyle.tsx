@@ -39,9 +39,14 @@ const useSectionStyles = makeStyles({
     flexWrap: "wrap",
     gap: tokens.spacingHorizontalM,
   },
+  /*
+   * A shortened basis and no pixel floor. `1 1 280px` with `min-width: 240px`
+   * meant two fields shared a line in a wide pane and overflowed a narrow one,
+   * because 240 px is a floor the container was not allowed to go under.
+   */
   field: {
-    flex: "1 1 280px",
-    minWidth: "240px",
+    flex: "1 1 0",
+    minWidth: 0,
   },
   actions: {
     display: "flex",

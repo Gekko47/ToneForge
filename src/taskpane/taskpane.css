@@ -639,7 +639,9 @@ textarea:focus-visible,
 .tf-editor-grid {
   display: grid;
   gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  /* `min(100%, 240px)` keeps two columns when there is room and lets one column
+     shrink below 240px when there is not, instead of overflowing the pane. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
 }
 
 .tf-editor-actions {

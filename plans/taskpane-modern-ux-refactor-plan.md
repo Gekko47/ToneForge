@@ -682,6 +682,34 @@ unwrapped at the narrowest supported width; if it does not, its default is wrong
 `scrollWidth <= clientWidth`; assert no pill or control exceeds its container;
 assert a truncated value keeps its full text in the accessible name.
 
+**Landed: three fixes, one guard, and two rows decided against.**
+
+- `Home` setup rows stack the remedy button under its text at every width.
+  Beside-the-text needed a `flex: 1 1 220px` basis, and a 220 px floor is wider
+  than a docked pane — so the row only looked right where wrapping had already
+  happened, which is the defect the brief names.
+- `SelectedTextStyle` fields: `flex: 1 1 280px` + `minWidth: "240px"` became
+  `flex: 1 1 0` + `minWidth: 0`, so two fields share a wide line and one field
+  fills a narrow one instead of overflow.
+- `.tf-editor-grid` track: `minmax(240px, 1fr)` became
+  `minmax(min(100%, 240px), 1fr)` — two columns when there is room, one that can
+  shrink below 240 px when there is not, with no container query.
+- `tests/unit/taskpane/controlSizing.test.ts` is the durable rule: no pixel
+  `min-width`, flex basis, or `width` above 200 px anywhere in `src/taskpane`,
+  and no bare `minmax(Npx, …)` grid track. It ignores `@media (min-width: …)`,
+  which asks for a wide pane rather than refusing a narrow one — that false
+  positive was the guard's first finding, and the guard was corrected rather
+  than the media query.
+- **`set-up-row-head` was not changed to drop `space-between`.** It already
+  wraps, and moving the count off the right edge is a restyle the brief did not
+  ask for and no jsdom assertion can see. `finding-card-header` and
+  `nav-panel-header` were kept for the same reason.
+- **The multi-viewport render test was not written.** `scrollWidth <=
+clientWidth` is always `0 <= 0` in jsdom, so the proposed assertion would pass
+  vacuously and read as evidence it is not. The structural guard is what jsdom
+  can actually check; the pixel behaviour stays in
+  `docs/manual-verification.md` for the human host gate.
+
 ### Phase 8 — Revision practices (gated on a written review)
 
 1. Write `docs/profile-revision-practices.md`: compare Word, Google Docs, Figma
