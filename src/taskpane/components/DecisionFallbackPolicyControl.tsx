@@ -4,7 +4,7 @@ import {
   DecisionFallbackPolicySchema,
   type DecisionFallbackPolicy,
 } from "../../core/domain/LlmRole";
-import { FALLBACK_POLICY_OPTIONS } from "../settings/llmDashboardModel";
+import { FALLBACK_POLICY_OPTIONS } from "../settings/llmSettingsModel";
 
 export interface DecisionFallbackPolicyControlProps {
   value: DecisionFallbackPolicy;

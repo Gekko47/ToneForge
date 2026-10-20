@@ -8,7 +8,7 @@ relabel the surviving page so each page names what it actually contains.
 Commit `147237af` (`feat(ai): dual-role llm connector with gateway-routed
 credentials`) replaced the composed Settings page with a single-purpose LLM
 dashboard. [`LlmSettings.tsx`](../src/taskpane/pages/LlmSettings.tsx:25) now renders
-only [`SettingsDashboard`](../src/taskpane/components/SettingsDashboard.tsx:28),
+only [`LlmConnectionSettings`](../src/taskpane/components/LlmConnectionSettings.tsx:28),
 which owns the two LLM roles, the connect-a-provider card, and the
 redaction/consent section. Three general, project-wide settings lost their only
 control surface but their **underlying logic and persistence still run**: the
@@ -36,7 +36,7 @@ No persisted-state schema change is required, so no migration bump.
 - Before it, Settings was a **composition shell** over independently-saved
   sections (ADR-0047 in [`decision-log.md`](../docs/decision-log.md:384)).
 - After it, [`LlmSettings.tsx`](../src/taskpane/pages/LlmSettings.tsx:24) shows one
-  `<h2>Settings</h2>` over `SettingsDashboard` only. The general sections were
+  `<h2>Settings</h2>` over `LlmConnectionSettings` only. The general sections were
   never wired into the new page.
 
 ### 2.2 General settings lost — still present, no longer mounted
@@ -47,7 +47,7 @@ and is imported by nothing except its own test.
 | Setting         | Component                                                                                              | UI element                                                                                                                         | Underlying logic / storage                                                                                                                                       | Still honoured?                                                                            |
 | --------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | Styling / theme | [`StylingSettingsSection.tsx`](../src/taskpane/components/StylingSettingsSection.tsx:13)               | `Dropdown` — Use system setting / Light / Dark, inside a `SettingsSectionCard` with Save + Cancel                                  | [`FluentV9Provider.tsx`](../src/taskpane/theme/FluentV9Provider.tsx:35) writes `localStorage["ToneForge.ThemePreference"]`; consumed app-wide by `ThemeProvider` | Yes — `App` wraps every page in `ThemeProvider`                                            |
-| Scanning        | [`ScanningSettingsSection.tsx`](../src/taskpane/components/ScanningSettingsSection.tsx:36)             | `Toggle` — Scan automatically as the document changes, plus the `AUTO_SCAN_OFF_NOTE` explanation                                   | `settings.autoScan` in the persisted state schema ([`persistence.ts`](../src/core/state/persistence.ts:162)); `saveState` on Save                                | Yes — [`Dashboard.tsx`](../src/taskpane/pages/Dashboard.tsx:494) gates the observer on it  |
+| Scanning        | [`ScanningSettingsSection.tsx`](../src/taskpane/components/ScanningSettingsSection.tsx:36)             | `Toggle` — Scan automatically as the document changes, plus the `AUTO_SCAN_OFF_NOTE` explanation                                   | `settings.autoScan` in the persisted state schema ([`persistence.ts`](../src/core/state/persistence.ts:162)); `saveState` on Save                                | Yes — [`Dashboard.tsx`](../src/taskpane/shell/PaneRouter.tsx:494) gates the observer on it |
 | Tracked editing | [`TrackedEditingSettingsSection.tsx`](../src/taskpane/components/TrackedEditingSettingsSection.tsx:25) | `Toggle` — Allow ToneForge to apply tracked changes, plus a Check this Word host probe button and capability/warning `MessageBar`s | [`trackedEditing.ts`](../src/reformat/trackedEditing.ts:35) writes `localStorage["ToneForge.TrackedEditingEnabled"]`; persists **before** probing                | Yes — `prepareTrackedEditing`, `isTrackedEditingEnabled`, and `applyReadiness` all read it |
 
 Shared chrome that is now also orphaned and should be reused:
@@ -92,11 +92,11 @@ pages are split:
 ### 2.5 Routing surface today
 
 - One destination `settings`: `TaskPaneDestination` union and the drawer list in
-  [`TaskPaneHeader.tsx`](../src/taskpane/components/TaskPaneHeader.tsx:65).
+  [`AppHeader.tsx`](../src/taskpane/shell/AppHeader.tsx:65).
 - `Dashboard` branches on `page === "settings"` in **both** the no-profile and
   profiled paths, and passes a single overloaded `onOpenSettings` to semantic,
   consistency, and pending-change surfaces.
-- [`DashboardNoProfile.test.tsx`](../tests/unit/taskpane/pages/DashboardNoProfile.test.tsx:133)
+- [`PaneRouterNoProfile.test.tsx`](../tests/unit/taskpane/pages/PaneRouterNoProfile.test.tsx:133)
   enumerates `TASKPANE_DESTINATIONS` and fails if a drawer entry has no page
   branch — the guard that keeps a new destination honest.
 - `settings` is **not** a `TaskpaneTarget` command, so no manifest/command change
@@ -117,7 +117,7 @@ flowchart TD
   GEN --> Style[Styling]
 ```
 
-- **`llm-settings`** — the relabelled current page: `SettingsDashboard` (role
+- **`llm-settings`** — the relabelled current page: `LlmConnectionSettings` (role
   cards, connect a provider, redaction and consent).
 - **`general-settings`** — the new page: Scanning, Tracked editing, Styling.
 
@@ -138,7 +138,7 @@ Routing by blocker (the reason the two pages must be distinct):
 
 ## 4. Component separation
 
-- **Keep** [`SettingsDashboard`](../src/taskpane/components/SettingsDashboard.tsx:28)
+- **Keep** [`LlmConnectionSettings`](../src/taskpane/components/LlmConnectionSettings.tsx:28)
   as the LLM page body, unchanged. It already owns role bindings, connection
   merge/disconnect, and state writes.
 - **Reuse unchanged** `ScanningSettingsSection`, `TrackedEditingSettingsSection`,
@@ -148,7 +148,7 @@ Routing by blocker (the reason the two pages must be distinct):
   the three sections), mirroring `Settings.tsx`'s shape.
 - **Rename page** `Settings.tsx` → `LlmSettings.tsx`, retitle its `<h2>` to
   "LLM Settings", keep the "Back to Deterministic Review" breadcrumb and the
-  `SettingsDashboard` body byte-for-byte.
+  `LlmConnectionSettings` body byte-for-byte.
 - **`RedactionSettingsSection`** stays on the LLM page: `semanticOptIn`,
   `consistencyReviewConsent`, and `decisionFallbackPolicy` all govern whether
   text may leave the add-in to a provider, so they belong with the LLM layer.
@@ -164,14 +164,14 @@ Settings</h2>`, breadcrumb, then the three sections).
 
 ### 5.2 Routing and navigation
 
-- [`TaskPaneHeader.tsx`](../src/taskpane/components/TaskPaneHeader.tsx:5) —
+- [`AppHeader.tsx`](../src/taskpane/shell/AppHeader.tsx:5) —
   `TaskPaneDestination`: drop `"settings"`, add `"llm-settings"` and
   `"general-settings"`. Update `TASKPANE_DESTINATIONS` labels to `LLM Settings`
   and `General Settings` and order them beside each other.
-- [`Dashboard.tsx`](../src/taskpane/pages/Dashboard.tsx:78) — update the lazy
+- [`Dashboard.tsx`](../src/taskpane/shell/PaneRouter.tsx:78) — update the lazy
   import names; add a `general-settings` branch and change the `settings` branch
-  to `llm-settings` in **both** `DashboardWithoutProfile` and
-  `DashboardWithProfile`; repoint each `navigate`/`setPage` call site:
+  to `llm-settings` in **both** `PaneShellWithoutProfile` and
+  `PaneShellWithProfile`; repoint each `navigate`/`setPage` call site:
   - semantic/consistency `onOpenSettings` → `llm-settings`
   - host-readiness "Open Settings" button → `general-settings`
   - `PendingChanges` `onOpenSettings` → `general-settings`
@@ -210,7 +210,7 @@ a migration, and do **not** add fields to `ProviderConnection` or `settings`.
   `loadState`/`saveState` for `autoScan`; `useTheme().setThemePreference` for the
   theme; `setTrackedEditingEnabled` + host probe for tracked editing. No new
   store, no new field.
-- **LLM Settings** is untouched: `SettingsDashboard` keeps its
+- **LLM Settings** is untouched: `LlmConnectionSettings` keeps its
   `state`/`onStateChange` contract and merge-on-connect behaviour.
 - Both pages read the same `PersistedState`; because the theme is applied by the
   app-level `ThemeProvider`, a General Settings change is visible immediately
@@ -235,11 +235,11 @@ a migration, and do **not** add fields to `ProviderConnection` or `settings`.
 
 Update:
 
-- [`DashboardNoProfile.test.tsx`](../tests/unit/taskpane/pages/DashboardNoProfile.test.tsx:82)
+- [`PaneRouterNoProfile.test.tsx`](../tests/unit/taskpane/pages/PaneRouterNoProfile.test.tsx:82)
   — heading `Settings` → `LLM Settings`; the enumerated
   `TASKPANE_DESTINATIONS` case automatically covers the new `general-settings`
   branch (this is the guard that fails if the branch is forgotten).
-- [`TaskPaneHeader.test.tsx`](../tests/unit/taskpane/components/TaskPaneHeader.test.tsx:31)
+- [`AppHeader.test.tsx`](../tests/unit/taskpane/shell/AppHeader.test.tsx:31)
   — button name and expected `onNavigate` argument.
 - [`gates.test.ts`](../tests/unit/taskpane/semantic/gates.test.ts:39) —
   `destination: "llm-settings"`.
@@ -254,15 +254,15 @@ Add:
   `General Settings` and that Scanning, Tracked editing, and Styling controls are
   present (mirroring the existing per-section tests).
 - `tests/unit/taskpane/pages/LlmSettings.test.tsx` — asserts the page title
-  `LLM Settings` and that `SettingsDashboard` still renders.
+  `LLM Settings` and that `LlmConnectionSettings` still renders.
 
 Leave as-is (still valid because the components are unchanged):
 
 - [`ScanningSettingsSection.test.tsx`](../tests/unit/taskpane/components/ScanningSettingsSection.test.tsx:26)
 - [`TrackedEditingSettingsSection.test.tsx`](../tests/unit/taskpane/components/TrackedEditingSettingsSection.test.tsx:28)
-- [`SettingsDashboard.test.tsx`](../tests/unit/taskpane/components/SettingsDashboard.test.tsx:87)
+- [`LlmConnectionSettings.test.tsx`](../tests/unit/taskpane/components/LlmConnectionSettings.test.tsx:87)
 - [`theme.test.tsx`](../tests/unit/taskpane/theme.test.tsx:28)
-- [`DashboardAutoScan.test.tsx`](../tests/unit/taskpane/pages/DashboardAutoScan.test.tsx:139)
+- [`PaneRouterAutoScan.test.tsx`](../tests/unit/taskpane/pages/PaneRouterAutoScan.test.tsx:139)
 
 Verification chain (all must pass, in order):
 
@@ -298,7 +298,7 @@ release.
 
 - **Risk — double-mounting state owners.** Mounting `ScanningSettingsSection` on
   a second page is fine because it is only ever mounted once at a time; do not
-  also keep it inside `SettingsDashboard`.
+  also keep it inside `LlmConnectionSettings`.
 - **Risk — route rename ripple.** The rename touches tests and two label tables;
   the destination-enumeration test is the safety net.
 - **Non-goal — resurrecting Telemetry** or any retired consent.

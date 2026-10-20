@@ -10,10 +10,10 @@ edit semantic, typography, and house-style fields.
 
 ## Scope
 
-- `src/taskpane/pages/Profile.tsx` — page wrapper with local and Fluent theme providers.
+- `src/taskpane/pages/DeterministicStyle.tsx` — page wrapper with local and Fluent theme providers.
 - `src/taskpane/components/ProfileEditor.tsx` — main editor component.
 - `src/taskpane/components/VersionDiff.tsx` — read-only draft-versus-saved diff preview.
-- `src/taskpane/pages/Dashboard.tsx` — lazy navigation to the Profile page.
+- `src/taskpane/shell/PaneRouter.tsx` — lazy navigation to the Profile page.
 - Wiring to `core/state/persistence.ts` via `loadState`, `upsertProfile`, `setActiveProfile`.
 
 ## Implementation notes

@@ -1,6 +1,6 @@
 import React from "react";
 import { Button, Text, makeStyles, tokens } from "@fluentui/react-components";
-import type { TaskPaneDestination } from "../components/TaskPaneHeader";
+import type { TaskPaneDestination } from "../shell/AppHeader";
 import { ReviewModeCard } from "../components/common/ReviewModeCard";
 import { computeHomeCards, type HomeState } from "./homeState";
 

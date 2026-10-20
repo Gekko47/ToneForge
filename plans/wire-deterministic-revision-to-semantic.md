@@ -67,7 +67,7 @@ The gate already runs only when `supportsTrackedChangeInspection === true`. This
 
 ### 6. Ensure semantic finding generation and display remains the driver
 
-The semantic UI in `src/analysis/semantic/` and `src/taskpane/components/semantic/` already drives the semantic review experience. The deterministic overlay UI in `src/taskpane/pages/Dashboard.tsx` is NOT used for semantic review. The semantic flow keeps its own:
+The semantic UI in `src/analysis/semantic/` and `src/taskpane/components/semantic/` already drives the semantic review experience. The deterministic overlay UI in `src/taskpane/shell/PaneRouter.tsx` is NOT used for semantic review. The semantic flow keeps its own:
 
 - `SemanticReviewScope.tsx` — selection display
 - `SemanticAssessmentView.tsx` — assessment display

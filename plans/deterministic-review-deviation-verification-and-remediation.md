@@ -1720,7 +1720,7 @@ check would pass just as happily on a marker that had eaten the class.
 
 - `selectorsOf()` first scanned back to the nearest `{` only, which ran through the end of
   the rule above and reported its **declarations** as selectors. Bounded by `}` as well now.
-- The new button test failed on `TaskPaneHeader`, whose button uses the
+- The new button test failed on `AppHeader`, whose button uses the
   `nativeButtonProps` helper rather than a literal. The test now accepts either
   spelling: rejecting the helper would push every future control back to the literal, which
   is the thing most likely to be misspelled.

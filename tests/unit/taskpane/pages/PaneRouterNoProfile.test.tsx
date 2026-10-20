@@ -35,14 +35,14 @@ vi.mock("../../../../src/core/state/persistence", async (importOriginal) => {
   };
 });
 
-vi.mock("../../../../src/taskpane/pages/Profile", () => ({
+vi.mock("../../../../src/taskpane/pages/DeterministicStyle", () => ({
   default: function ProfileSetup(): React.ReactNode {
     return <div>Profile setup editor</div>;
   },
 }));
 
-import Dashboard from "../../../../src/taskpane/pages/Dashboard";
-import { TASKPANE_DESTINATIONS } from "../../../../src/taskpane/components/TaskPaneHeader";
+import PaneRouter from "../../../../src/taskpane/shell/PaneRouter";
+import { TASKPANE_DESTINATIONS } from "../../../../src/taskpane/shell/AppHeader";
 
 /**
  * How long to wait for a lazily imported page.
@@ -73,7 +73,7 @@ describe(
   "Dashboard first-run state",
   () => {
     it("renders the Home command centre instead of locking the pane", async () => {
-      render(<Dashboard />);
+      render(<PaneRouter />);
 
       // The Home command centre, not a wall.
       await findHome();
@@ -86,14 +86,14 @@ describe(
     });
 
     it("keeps navigation available before a profile exists", async () => {
-      render(<Dashboard />);
+      render(<PaneRouter />);
       await findHome();
 
       expect(screen.getByRole("button", { name: "Open navigation" })).toBeInTheDocument();
     });
 
     it("reaches LLM Settings from the first-run state", async () => {
-      render(<Dashboard />);
+      render(<PaneRouter />);
       await findHome();
 
       await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
@@ -105,7 +105,7 @@ describe(
     });
 
     it("reaches General Settings from the first-run state", async () => {
-      render(<Dashboard />);
+      render(<PaneRouter />);
       await findHome();
 
       await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
@@ -122,7 +122,7 @@ describe(
      * navigation item being broken.
      */
     it("reaches a destination that does not need a profile", async () => {
-      render(<Dashboard />);
+      render(<PaneRouter />);
       await findHome();
 
       await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
@@ -137,7 +137,7 @@ describe(
     });
 
     it("reaches the profile editor from the navigation drawer", async () => {
-      render(<Dashboard />);
+      render(<PaneRouter />);
       await findHome();
 
       await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
@@ -149,7 +149,7 @@ describe(
     /**
      * Every destination, not a list of the ones someone remembered.
      *
-     * `DashboardWithoutProfile` renders a branch per destination and falls through to
+     * `PaneShellWithoutProfile` renders a branch per destination and falls through to
      * Home for anything it has no branch for. `review` and `semantic-review` had
      * none, so choosing either — or arriving on Semantic Review and pressing Back —
      * landed on the setup checklist, which is indistinguishable from the press doing
@@ -170,7 +170,7 @@ describe(
         label,
       })),
     )("renders its own page for $label with no profile", async ({ label }) => {
-      render(<Dashboard />);
+      render(<PaneRouter />);
       await findHome();
 
       await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
@@ -180,7 +180,7 @@ describe(
     });
 
     it("reaches Semantic Review, which needs no deterministic profile at all", async () => {
-      render(<Dashboard />);
+      render(<PaneRouter />);
       await findHome();
 
       await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
@@ -197,7 +197,7 @@ describe(
        * are no rules and no findings, so the honest page says that rather than
        * presenting an empty list as a clean document.
        */
-      render(<Dashboard />);
+      render(<PaneRouter />);
       await findHome();
 
       await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
@@ -213,7 +213,7 @@ describe(
     });
 
     it("offers a direct profile remedy from Governance", async () => {
-      render(<Dashboard />);
+      render(<PaneRouter />);
       await findHome();
 
       await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
@@ -233,7 +233,7 @@ describe(
        * "Back to Home" and lands on Home; it used to read "Back to Deterministic
        * Review" and land on Home, which is the lie the map removes.
        */
-      render(<Dashboard />);
+      render(<PaneRouter />);
       await findHome();
 
       await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
@@ -249,7 +249,7 @@ describe(
        * Semantic Review" and must land there; it used to read the same and land
        * wherever the shared `back` closure sent it.
        */
-      render(<Dashboard />);
+      render(<PaneRouter />);
       await findHome();
 
       await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
@@ -268,7 +268,7 @@ describe(
        * A settings page has no single parent, so its breadcrumb returns to the
        * page the user was on when they opened it — Governance, here.
        */
-      render(<Dashboard />);
+      render(<PaneRouter />);
       await findHome();
 
       await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
@@ -292,7 +292,7 @@ describe(
     });
 
     it("does not claim deterministic review is ready when its profile is missing", async () => {
-      render(<Dashboard />);
+      render(<PaneRouter />);
       await findHome();
 
       expect(

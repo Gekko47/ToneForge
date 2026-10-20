@@ -52,7 +52,7 @@ flowchart TD
 - Types [`office.d.ts`](src/types/office.d.ts:85) declare [`onReady`](src/types/office.d.ts:85), [`initialize`](src/taskpane/officeInit.ts:29), [`context`](src/shared/office/officeHelpers.ts:44) and [`HostType`](src/word/capabilityProbe.ts:24).
 - Helper [`isOfficeReady()`](src/shared/office/officeHelpers.ts:27) only checks existence, not readiness. Helper [`runInWord()`](src/shared/office/officeHelpers.ts:37) throws if [`run`](src/types/office.d.ts:86) missing. Probe [`probeWordCapabilities()`](src/word/capabilityProbe.ts:43) catches and returns defaults with `hostName: unknown`, so UI degrades silently.
 - Gate [`App`](src/taskpane/App.tsx:7) holds `ready` false until [`initializeOffice()`](src/taskpane/officeInit.ts:10) resolves, showing `Loading` via [`useEffect()`](src/taskpane/App.tsx:11). Screenshot shows no `Loading`, suggesting failure is before React render, i.e. bundle serving, not React gate.
-- Final [`Dashboard`](src/taskpane/pages/Dashboard.tsx:7) is placeholder only: title `ToneForge`, text about next stage, plus [`runProbe()`](src/taskpane/pages/Dashboard.tsx:20) button calling [`probeWordCapabilities()`](src/word/capabilityProbe.ts:43). No tools exist because stages 07 to 28 are `PENDING` per [`project-state.md`](docs/project-state.md:7). Import uses fragile `../../word/capabilityProbe` via [`probeWordCapabilities`](src/taskpane/pages/Dashboard.tsx:5); should be `../../word/capabilityProbe`. Even with perfect load, user would see placeholder, not tools.
+- Final [`Dashboard`](src/taskpane/shell/PaneRouter.tsx:7) is placeholder only: title `ToneForge`, text about next stage, plus [`runProbe()`](src/taskpane/shell/PaneRouter.tsx:20) button calling [`probeWordCapabilities()`](src/word/capabilityProbe.ts:43). No tools exist because stages 07 to 28 are `PENDING` per [`project-state.md`](docs/project-state.md:7). Import uses fragile `../../word/capabilityProbe` via [`probeWordCapabilities`](src/taskpane/shell/PaneRouter.tsx:5); should be `../../word/capabilityProbe`. Even with perfect load, user would see placeholder, not tools.
 
 ## 4. Precise root cause ranking
 
@@ -60,7 +60,7 @@ flowchart TD
 2. Host and cert mismatch: `127.0.0.1` bind vs `localhost` URL plus untrusted `localhost.crt`. Causes `ERR_CERT_COMMON_NAME_INVALID` or `ERR_CONNECTION_REFUSED` in Word WebView2 network trace.
 3. Cross-origin Office.js conflict: adding a manual Office.js CDN script to [`taskpane.html`](src/taskpane/taskpane.html:1) while Word already injects the host copy causes a generic "Script error." with no stack at the webpack-dev-server React overlay (`taskpane.js:38196/38223`).
 4. Init race: unconditional [`finish()`](src/taskpane/officeInit.ts:43) and legacy [`Office.initialize`](src/taskpane/officeInit.ts:29) instead of [`Office.onReady()`](src/types/office.d.ts:85). Causes intermittent `Office.run is not available` from [`runInWord()`](src/shared/office/officeHelpers.ts:37).
-5. By-design empty tools: [`Dashboard`](src/taskpane/pages/Dashboard.tsx:7) has no tool registry, router, auth, fetch, or state. Stages 07 onward `PENDING`. Must be called out so fix does not stop at blank-pane repair.
+5. By-design empty tools: [`Dashboard`](src/taskpane/shell/PaneRouter.tsx:7) has no tool registry, router, auth, fetch, or state. Stages 07 onward `PENDING`. Must be called out so fix does not stop at blank-pane repair.
 
 Excluded: CORS, auth token, env vars, feature flags. No fetch, no auth, no flags found in `src` search. [`env.ts`](src/core/config/env.ts:23) failure would throw at import, not blank after shell.
 
@@ -72,8 +72,8 @@ Excluded: CORS, auth token, env vars, feature flags. No fetch, no auth, no flags
 - [`src/commands/commands.html`](src/commands/commands.html:1): remove hardcoded `commands.js` script tag.
 - [`src/taskpane/officeInit.ts`](src/taskpane/officeInit.ts:10): rewrite to prefer [`Office.onReady()`](src/types/office.d.ts:85), fallback to [`Office.initialize`](src/taskpane/officeInit.ts:29), remove immediate [`finish()`](src/taskpane/officeInit.ts:43), keep 2s timeout only as safety net with logged warning via [`logger`](src/shared/utils/logger.ts:24).
 - [`src/types/office.d.ts`](src/types/office.d.ts:85): add `onReady`, `initialize`, `context`, `HostType` declarations.
-- [`src/taskpane/pages/Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx:7): fix import to `../../word/capabilityProbe`, then either implement minimal tool list or document that tools are pending per [`project-state.md`](docs/project-state.md:7).
-- Validation: `npm run dev`, open `https://localhost:3000/taskpane.html` in browser, confirm no cert warning, no 404 for `taskpane.js` and `runtime.js`, F12 in Word shows [`Office.onReady()`](src/types/office.d.ts:85) host `Word`, [`probeWordCapabilities()`](src/word/capabilityProbe.ts:43) returns `Word` not `unknown`, [`Dashboard`](src/taskpane/pages/Dashboard.tsx:7) placeholder appears. Then implement real tools.
+- [`src/taskpane/shell/PaneRouter.tsx`](src/taskpane/shell/PaneRouter.tsx:7): fix import to `../../word/capabilityProbe`, then either implement minimal tool list or document that tools are pending per [`project-state.md`](docs/project-state.md:7).
+- Validation: `npm run dev`, open `https://localhost:3000/taskpane.html` in browser, confirm no cert warning, no 404 for `taskpane.js` and `runtime.js`, F12 in Word shows [`Office.onReady()`](src/types/office.d.ts:85) host `Word`, [`probeWordCapabilities()`](src/word/capabilityProbe.ts:43) returns `Word` not `unknown`, [`Dashboard`](src/taskpane/shell/PaneRouter.tsx:7) placeholder appears. Then implement real tools.
 
 ## 6. Resolution
 

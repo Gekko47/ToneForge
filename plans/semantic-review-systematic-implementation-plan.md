@@ -564,7 +564,7 @@ ADR-0070/0073 require both manifests to be edited together or Word shows nothing
 
 **Decision**: one command, `ToneForgeSemantic`, relabelled **"Semantic Review"**,
 with `navigationTarget: "semantic-review"`. A second pane destination
-`"semantic-style"` is added to [`TaskPaneDestination`](../src/taskpane/components/TaskPaneHeader.tsx:4)
+`"semantic-style"` is added to [`TaskPaneDestination`](../src/taskpane/shell/AppHeader.tsx:4)
 and reachable from the Semantic Review page as a secondary control and from the
 navigation drawer — **not** as a second ribbon button. No new ribbon control id, so
 ADR-0082 is untouched.
@@ -804,8 +804,8 @@ observer-triggered call. `wordParagraphEvents` stays local.
 | [`src/commands/commandHandlers.ts`](../src/commands/commandHandlers.ts)                                           | `openSemanticStyle` → `openSemanticReview`; global `ToneForgeSemantic` alias retained for the XML manifest                                                                                                        | P9          |
 | [`src/commands/commandDefinitions.json`](../src/commands/commandDefinitions.json)                                 | Label `Semantic Review`                                                                                                                                                                                           | P9          |
 | [`src/commands/ribbonState.ts`](../src/commands/ribbonState.ts)                                                   | `semanticButtonEnabled` now requires a _usable_ semantic profile **and** re-reads on activation changes                                                                                                           | P9          |
-| [`src/taskpane/components/TaskPaneHeader.tsx`](../src/taskpane/components/TaskPaneHeader.tsx)                     | Destinations `semantic-review`, `semantic-style`                                                                                                                                                                  | P9          |
-| [`src/taskpane/pages/Dashboard.tsx`](../src/taskpane/pages/Dashboard.tsx)                                         | Route both destinations in both branches; own the semantic session above the page so a navigation does not discard a paid-for review                                                                              | P9          |
+| [`src/taskpane/shell/AppHeader.tsx`](../src/taskpane/shell/AppHeader.tsx)                                         | Destinations `semantic-review`, `semantic-style`                                                                                                                                                                  | P9          |
+| [`src/taskpane/shell/PaneRouter.tsx`](../src/taskpane/shell/PaneRouter.tsx)                                       | Route both destinations in both branches; own the semantic session above the page so a navigation does not discard a paid-for review                                                                              | P9          |
 | [`src/taskpane/setupStatus.ts`](../src/taskpane/setupStatus.ts)                                                   | `semanticReview` capability split from `semanticRewrite`; `SetupDestination` gains `semantic-style`                                                                                                               | P10         |
 | [`src/taskpane/troubleshooting/checks.ts`](../src/taskpane/troubleshooting/checks.ts)                             | New checks: `semantic-review-no-selection`, `semantic-preservation-failed`, `semantic-profile-changed-since-proposal`; remedy labels updated; **pinned by test**                                                  | P10         |
 | [`src/taskpane/pages/Home.tsx`](../src/taskpane/pages/Home.tsx)                                                   | Terminology and destination copy                                                                                                                                                                                  | P10         |
@@ -1865,7 +1865,7 @@ so. 4: `ToneForgeSemantic` kept, delegating to the renamed `openSemanticReview`.
    the plan. The style editor previously sat with the policy pages, which is
    where it was before the split and where nobody found it; the two semantic
    pages are two halves of one feature with one thing in common, so the drawer
-   now says so. `TaskPaneHeader.test.tsx` pins the adjacency, because order is
+   now says so. `AppHeader.test.tsx` pins the adjacency, because order is
    only a decision while something records it.
 4. **`Home.tsx` copy was updated in P9 rather than P10.** It says "the Semantic
    tab", which stopped being a tab in P7 and stopped naming one destination in
@@ -2095,7 +2095,7 @@ Deterministic Review page and the Semantic Review page showing "what the home pa
 shows and not their pages", with a guess that an unconfigured AI provider was
 responsible.
 
-**What was found.** `DashboardWithoutProfile` renders one branch per destination
+**What was found.** `PaneShellWithoutProfile` renders one branch per destination
 and falls through to `Home` for any it has no branch for. `review` and
 `semantic-review` had none. The report's guess about the provider is wrong and
 worth recording as wrong: the deterministic engine calls no model, so a missing

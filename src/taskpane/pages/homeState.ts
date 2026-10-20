@@ -15,7 +15,7 @@ import type { DocumentObserverStatus } from "../../word/documentObserver";
 import type { ConsistencyReport } from "../../analysis/consistency/contracts/report";
 import type { SetupStatus } from "../setupStatus";
 import type { StatusTone } from "../components/common/StatusBadge";
-import type { TaskPaneDestination } from "../components/TaskPaneHeader";
+import type { TaskPaneDestination } from "../shell/AppHeader";
 
 /** The raw state Home needs, all of which the caller already holds. */
 export interface HomeState {

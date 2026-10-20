@@ -12,10 +12,10 @@ Source of truth: [`ROADMAP.md`](ROADMAP.md:21), [`docs/stages/07-settings-ui.md`
 Rationale:
 
 - Scaffold skill placement guide in [`SKILL.md`](.roo/skills/toneforge-scaffold/SKILL.md:32) verifies current `src/` tree and states UI lives in [`src/taskpane/`](src/taskpane/App.tsx:1), not `src/ui/`, with explicit do-not-create `src/ui/`.
-- Existing implementation already has [`src/taskpane/App.tsx`](src/taskpane/App.tsx:1), [`src/taskpane/pages/Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx:1), [`src/taskpane/theme/FluentV9Provider.tsx`](src/taskpane/theme/FluentV9Provider.tsx:1), [`src/taskpane/theme/toneForgeTheme.ts`](src/taskpane/theme/toneForgeTheme.ts:1).
+- Existing implementation already has [`src/taskpane/App.tsx`](src/taskpane/App.tsx:1), [`src/taskpane/shell/PaneRouter.tsx`](src/taskpane/shell/PaneRouter.tsx:1), [`src/taskpane/theme/FluentV9Provider.tsx`](src/taskpane/theme/FluentV9Provider.tsx:1), [`src/taskpane/theme/toneForgeTheme.ts`](src/taskpane/theme/toneForgeTheme.ts:1).
 - Architecture boundary in [`docs/architecture.md`](docs/architecture.md:39) allows [`ui/*`](src/taskpane/App.tsx:1) to import [`core/*`](src/core/domain/StyleProfile.ts:1), [`shared/*`](src/shared/utils/text.ts:1), [`ai/providers`](src/ai/providers/registry.ts:1), [`word/documentReader`](src/word/documentReader.ts:1) but forbids direct [`word/revisionAdapter`](src/word/revisionAdapter.ts:1). Creating a second `src/ui/` root would split that boundary and break lint scopes.
 - ESLint `no-restricted-imports` per [ADR-0013](docs/decision-log.md:92) scopes `taskpane/` and `commands/` — a new `src/ui/` would need new lint scopes for zero benefit.
-- Corrective action in plan: implement Stage 07 as [`src/taskpane/pages/Settings.tsx`](src/taskpane/pages/Dashboard.tsx:1) and [`src/taskpane/components/SettingsDashboard.tsx`](../src/taskpane/components/SettingsDashboard.tsx:1), Stage 11 as [`src/taskpane/pages/Profile.tsx`](src/taskpane/pages/Dashboard.tsx:1) plus [`src/taskpane/components/ProfileEditor.tsx`](src/taskpane/App.tsx:1) and [`src/taskpane/components/VersionDiff.tsx`](src/taskpane/App.tsx:1). File a docs fix to update stages 07/11/12 to say `src/taskpane/` instead of `src/ui/`.
+- Corrective action in plan: implement Stage 07 as [`src/taskpane/pages/Settings.tsx`](src/taskpane/shell/PaneRouter.tsx:1) and [`src/taskpane/components/LlmConnectionSettings.tsx`](../src/taskpane/components/LlmConnectionSettings.tsx:1), Stage 11 as [`src/taskpane/pages/DeterministicStyle.tsx`](src/taskpane/shell/PaneRouter.tsx:1) plus [`src/taskpane/components/ProfileEditor.tsx`](src/taskpane/App.tsx:1) and [`src/taskpane/components/VersionDiff.tsx`](src/taskpane/App.tsx:1). File a docs fix to update stages 07/11/12 to say `src/taskpane/` instead of `src/ui/`.
 
 No shim with both roots. Single canonical root avoids import divergence and test-mirror confusion.
 
@@ -24,7 +24,7 @@ No shim with both roots. Single canonical root avoids import divergence and test
 ### Stage 07 — Settings UI — `feat(settings): add provider configuration`
 
 - Objective: provider configuration UI in taskpane per [`docs/stages/07-settings-ui.md`](docs/stages/07-settings-ui.md:5).
-- Prerequisites: Stage 05 PASS [`persistence.ts`](src/core/state/persistence.ts:1) with [`loadState()`](src/core/state/persistence.ts:104) and [`saveState()`](src/core/state/persistence.ts:134); Stage 06 PASS [`LlmProvider.ts`](src/ai/providers/LlmProvider.ts:1), [`registry.ts`](src/ai/providers/registry.ts:1), [`env.ts`](src/core/config/env.ts:1); [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx:1) shell exists.
+- Prerequisites: Stage 05 PASS [`persistence.ts`](src/core/state/persistence.ts:1) with [`loadState()`](src/core/state/persistence.ts:104) and [`saveState()`](src/core/state/persistence.ts:134); Stage 06 PASS [`LlmProvider.ts`](src/ai/providers/LlmProvider.ts:1), [`registry.ts`](src/ai/providers/registry.ts:1), [`env.ts`](src/core/config/env.ts:1); [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx:1) shell exists.
 - Required inputs: [`StateSchema`](src/core/state/persistence.ts:16) settings shape with [`openAiApiKey`](src/core/state/persistence.ts:22), [`openAiBaseUrl`](src/core/state/persistence.ts:23), [`openAiModel`](src/core/state/persistence.ts:24), [`telemetryDisabled`](src/core/state/persistence.ts:25); [`EnvSchema`](src/core/config/env.ts:13); [`privacy-security.md`](docs/privacy-security.md:1) key-handling rules.
 - Key activities:
   - Add `Settings` page + form with password-type key field, base URL, model, telemetry toggle, explicit opt-in checkbox for semantic analysis.
@@ -86,7 +86,7 @@ No shim with both roots. Single canonical root avoids import divergence and test
 
 - Objective: editable profile UI in taskpane per [`docs/stages/11-editable-profile-ui.md`](docs/stages/11-editable-profile-ui.md:5).
 - Prerequisites: [`StyleProfileSchema`](src/core/domain/StyleProfile.ts:80) with [`measured`](src/core/domain/StyleProfile.ts:84), [`semantic`](src/core/domain/StyleProfile.ts:85), [`typography`](src/core/domain/StyleProfile.ts:86), [`houseStyle`](src/core/domain/StyleProfile.ts:87); [`persistence.ts`](src/core/state/persistence.ts:1); Stages 07–10 outputs.
-- Required inputs: [`createEmptyProfile()`](src/core/domain/StyleProfile.ts:96); [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx:1) navigation; [`accessibility.md`](docs/accessibility.md:1) form rules; Fluent v8 theme in [`toneForgeTheme.ts`](src/taskpane/theme/toneForgeTheme.ts:1).
+- Required inputs: [`createEmptyProfile()`](src/core/domain/StyleProfile.ts:96); [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx:1) navigation; [`accessibility.md`](docs/accessibility.md:1) form rules; Fluent v8 theme in [`toneForgeTheme.ts`](src/taskpane/theme/toneForgeTheme.ts:1).
 - Key activities:
   - Build `ProfileEditor` with sections for measured read-only plus semantic/typography/house-style editable fields, Zod-validated on change.
   - Build `VersionDiff` read-only preview — full versioning logic deferred to Stage 12 per [`docs/stages/12-profile-versioning.md`](docs/stages/12-profile-versioning.md:1), do not build `versioning.ts` early.
@@ -160,7 +160,7 @@ Each stage follows stage protocol in [`ROADMAP.md`](ROADMAP.md:55): read stage f
 
 ### Stage 11 steps
 
-1. Inspect [`StyleProfile.ts`](src/core/domain/StyleProfile.ts:80), [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx:1), [`accessibility.md`](docs/accessibility.md:1).
+1. Inspect [`StyleProfile.ts`](src/core/domain/StyleProfile.ts:80), [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx:1), [`accessibility.md`](docs/accessibility.md:1).
 2. Add `ProfileEditor` and `VersionDiff` display components under `src/taskpane/`, wire persistence.
 3. Add component plus integration tests for edit-validate-save round-trip.
 4. Run verify chain including `jsx-a11y`, update state, commit.

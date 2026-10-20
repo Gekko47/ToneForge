@@ -1,7 +1,7 @@
 /**
  * Provider composition for the task pane (Phase 4, v15 role-aware).
  *
- * Both the Dashboard and the Profile page need an LLM registry built from
+ * Both the pane and the Deterministic Style page need an LLM registry built from
  * persisted settings. Centralizing that here means the two call sites cannot
  * drift, and it keeps provider construction out of the React layer entirely:
  * components request a registry, they never build adapters.

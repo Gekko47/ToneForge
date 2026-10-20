@@ -25,7 +25,7 @@ export interface ConsistencyReviewProps {
   onBack: () => void;
   onOpenSettings: () => void;
   /**
-   * The finished report, owned by the Dashboard.
+   * The finished report, owned by the pane.
    *
    * The report lives above this page so that navigating away and back does not
    * discard a run the user paid for — a consistency review is slow, expensive

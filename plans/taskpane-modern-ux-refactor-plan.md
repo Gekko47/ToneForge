@@ -12,20 +12,20 @@ then the primitives that make the reduction stick, then flow and routing.
 
 ## 1. What the brief asks for
 
-| #   | Ask                                                                                                                          | Current verdict                                                                                                                                                     |
-| --- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A   | Re-audit and refactor the whole pane for a narrow, dense surface                                                             | Partly done across Sections 1-15; `taskpane.css` is still a parallel design system                                                                                  |
-| A2  | **Every file and function name must say what it is**                                                                         | **Not true today:** `Dashboard.tsx` is the router, both shell branches, and the review page; `SettingsDashboard` is the LLM page body; two competing "header" names |
-| B   | Governance: no long inline paragraphs for out-of-scope rows; full explanation in an accessible tooltip plus a detail surface | Not done — nine `<p className="tf-sub">` blocks, one per row                                                                                                        |
-| B2  | **Section prose and explanations across every page are too verbose**                                                         | **91 `<p className="tf-sub">` blocks across 35 files**; several run to four or five sentences                                                                       |
-| C   | One visual language: section rhythm, dividers, hierarchy; pills with value + tooltip + deep link; secondary detail off-page  | No `Tooltip` or `Popover` is used anywhere; no pill primitive; dividers are ad hoc                                                                                  |
-| D   | Deterministic and semantic profile flows share one deliberate stepped pattern                                                | No stepper; the two pages have different shapes                                                                                                                     |
-| E   | Unify revision handling to modern practice (draft, autosave, named versions, restore, compare, conflicts)                    | Model already shared; **named versions, autosave and conflict guards are missing**                                                                                  |
-| F   | Home as a routing hub with contextual, correct deep links and fresh state                                                    | State is fresh; **the remedy destination is hardcoded**, and the setup card does not name the target control                                                        |
-| G   | Action, status and helper grouping on every page; status and cancel above the workspace                                      | The semantic identification area already does this; `GovernancePolicySection` puts its problem bar **below** the fields                                             |
-| H   | Compare interaction, motion, a11y, keyboard, focus, empty/loading/error against leading add-ins                              | Empty/loading/error primitives exist; motion and focus are unverified                                                                                               |
-| I   | Pill and combobox sizing with no unhandled spill                                                                             | Unverified; several flex rows lack `min-width: 0`                                                                                                                   |
-| J   | A sketch of a typical pane                                                                                                   | §4                                                                                                                                                                  |
+| #   | Ask                                                                                                                          | Current verdict                                                                                                                                                         |
+| --- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A   | Re-audit and refactor the whole pane for a narrow, dense surface                                                             | Partly done across Sections 1-15; `taskpane.css` is still a parallel design system                                                                                      |
+| A2  | **Every file and function name must say what it is**                                                                         | **Not true today:** `Dashboard.tsx` is the router, both shell branches, and the review page; `LlmConnectionSettings` is the LLM page body; two competing "header" names |
+| B   | Governance: no long inline paragraphs for out-of-scope rows; full explanation in an accessible tooltip plus a detail surface | Not done — nine `<p className="tf-sub">` blocks, one per row                                                                                                            |
+| B2  | **Section prose and explanations across every page are too verbose**                                                         | **91 `<p className="tf-sub">` blocks across 35 files**; several run to four or five sentences                                                                           |
+| C   | One visual language: section rhythm, dividers, hierarchy; pills with value + tooltip + deep link; secondary detail off-page  | No `Tooltip` or `Popover` is used anywhere; no pill primitive; dividers are ad hoc                                                                                      |
+| D   | Deterministic and semantic profile flows share one deliberate stepped pattern                                                | No stepper; the two pages have different shapes                                                                                                                         |
+| E   | Unify revision handling to modern practice (draft, autosave, named versions, restore, compare, conflicts)                    | Model already shared; **named versions, autosave and conflict guards are missing**                                                                                      |
+| F   | Home as a routing hub with contextual, correct deep links and fresh state                                                    | State is fresh; **the remedy destination is hardcoded**, and the setup card does not name the target control                                                            |
+| G   | Action, status and helper grouping on every page; status and cancel above the workspace                                      | The semantic identification area already does this; `GovernancePolicySection` puts its problem bar **below** the fields                                                 |
+| H   | Compare interaction, motion, a11y, keyboard, focus, empty/loading/error against leading add-ins                              | Empty/loading/error primitives exist; motion and focus are unverified                                                                                                   |
+| I   | Pill and combobox sizing with no unhandled spill                                                                             | Unverified; several flex rows lack `min-width: 0`                                                                                                                       |
+| J   | A sketch of a typical pane                                                                                                   | §4                                                                                                                                                                      |
 
 ---
 
@@ -94,7 +94,7 @@ the attention cause is always deterministic staleness
 would point at the wrong page.
 
 State freshness is **already correct**:
-[`Dashboard.tsx:1840`](../src/taskpane/pages/Dashboard.tsx:1840) recomputes
+[`Dashboard.tsx:1840`](../src/taskpane/shell/PaneRouter.tsx:1840) recomputes
 `HomeState` from `usePersistedState` on every render. That part of the brief is
 verification, not a fix.
 
@@ -128,37 +128,37 @@ page.
 
 ### 2.7 The names do not match the things
 
-[`pages/Dashboard.tsx`](../src/taskpane/pages/Dashboard.tsx:490) is three things
+[`shell/PaneRouter.tsx`](../src/taskpane/shell/PaneRouter.tsx:490) is three things
 in one 2,100-line file: the pane **router** (lazy-loaded by
 [`App.tsx:21`](../src/taskpane/App.tsx:21)), two whole-pane branches
-(`DashboardWithoutProfile` at :520, `DashboardWithProfile` at :726), and the
+(`PaneShellWithoutProfile` at :520, `PaneShellWithProfile` at :726), and the
 Deterministic Review page it renders.
 
 The mismatch is not confined to that file:
 
-| Current name                            | What it actually is                             | Evidence                                                                                                                                          |
-| --------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pages/Dashboard.tsx`                   | Router + both shell branches + the review page  | [:490](../src/taskpane/pages/Dashboard.tsx:490), [:520](../src/taskpane/pages/Dashboard.tsx:520), [:726](../src/taskpane/pages/Dashboard.tsx:726) |
-| `DashboardInitialPage`, `DashboardPage` | Pane destinations                               | [:139](../src/taskpane/pages/Dashboard.tsx:139), [:153](../src/taskpane/pages/Dashboard.tsx:153)                                                  |
-| `components/SettingsDashboard.tsx`      | The **LLM Settings page body**                  | [`LlmSettings.tsx:24`](../src/taskpane/pages/LlmSettings.tsx:24) renders it                                                                       |
-| `settings/llmDashboardModel.ts`         | Role labels, fallback options, connection views | Imported by `RoleConnectionCard`, `DecisionFallbackPolicyControl`                                                                                 |
-| `components/TaskPaneHeader.tsx`         | The **app header plus navigation drawer**       | [:27](../src/taskpane/components/TaskPaneHeader.tsx:27); `shell/PaneHeader.tsx` is the page header                                                |
-| `pages/Profile.tsx`                     | The **Deterministic Style** page                | `ROUTES` labels `profile` as "Deterministic Style" ([`routes.ts:79`](../src/taskpane/routes.ts:79))                                               |
+| Current name                           | What it actually is                             | Evidence                                                                                                                                             |
+| -------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shell/PaneRouter.tsx`                 | Router + both shell branches + the review page  | [:490](../src/taskpane/shell/PaneRouter.tsx:490), [:520](../src/taskpane/shell/PaneRouter.tsx:520), [:726](../src/taskpane/shell/PaneRouter.tsx:726) |
+| `PaneInitialPage`, `DashboardPage`     | Pane destinations                               | [:139](../src/taskpane/shell/PaneRouter.tsx:139), [:153](../src/taskpane/shell/PaneRouter.tsx:153)                                                   |
+| `components/LlmConnectionSettings.tsx` | The **LLM Settings page body**                  | [`LlmSettings.tsx:24`](../src/taskpane/pages/LlmSettings.tsx:24) renders it                                                                          |
+| `settings/llmSettingsModel.ts`         | Role labels, fallback options, connection views | Imported by `RoleConnectionCard`, `DecisionFallbackPolicyControl`                                                                                    |
+| `shell/AppHeader.tsx`                  | The **app header plus navigation drawer**       | [:27](../src/taskpane/shell/AppHeader.tsx:27); `shell/PaneHeader.tsx` is the page header                                                             |
+| `pages/DeterministicStyle.tsx`         | The **Deterministic Style** page                | `ROUTES` labels `profile` as "Deterministic Style" ([`routes.ts:79`](../src/taskpane/routes.ts:79))                                                  |
 
 Blast radius, verified:
 
 - **A negative lint fixture pins the path.**
   [`moduleBoundaries.test.ts:123`](../tests/unit/architecture/moduleBoundaries.test.ts:123)
   asserts that `src/analysis/deterministic` may not import
-  `../../taskpane/pages/Dashboard`. Left unchanged after a rename, the fixture
+  `../../taskpane/shell/PaneRouter`. Left unchanged after a rename, the fixture
   would prove nothing about the real module.
 - Tests importing the misnamed modules: `singleH1.test.tsx:68`,
-  `pages/Dashboard.test.ts:13`, `DashboardAutoScan.test.tsx:98`,
-  `DashboardNoProfile.test.tsx:44`, `DashboardProfileResolution.test.tsx:131`,
-  `components/TaskPaneHeader.test.tsx:4`, `components/SettingsDashboard.test.tsx:4`,
-  `pages/LlmSettings.test.tsx:17`, and two `vi.mock` entries for `pages/Profile`.
-- **Roughly a hundred documentation links** point at `pages/Dashboard.tsx`,
-  `SettingsDashboard.tsx`, `TaskPaneHeader.tsx` and `pages/Profile.tsx` across
+  `shell/PaneRouter.test.ts:13`, `PaneRouterAutoScan.test.tsx:98`,
+  `PaneRouterNoProfile.test.tsx:44`, `PaneRouterProfileResolution.test.tsx:131`,
+  `shell/AppHeader.test.tsx:4`, `components/LlmConnectionSettings.test.tsx:4`,
+  `pages/LlmSettings.test.tsx:17`, and two `vi.mock` entries for `pages/DeterministicStyle`.
+- **Roughly a hundred documentation links** point at `shell/PaneRouter.tsx`,
+  `LlmConnectionSettings.tsx`, `AppHeader.tsx` and `pages/DeterministicStyle.tsx` across
   `ROADMAP.md`, `docs/project-state.md`, `docs/decision-log.md`,
   `docs/stages/**` and `plans/**`. `npm run docs:validate` fails on a dangling
   path, so link migration is part of the rename phase, not an afterthought.
@@ -373,25 +373,25 @@ baseline`). `npm run verify` passed every stage on this tree: **255 test files
 
 ### Phase 1 — Naming alignment
 
-Mechanical, behaviour-preserving, and done first so every later diff lands on
-final names. Each numbered step is its own commit that leaves the graph green.
+Mechanical and behaviour-preserving. Landed in one commit because `docs` fails on
+a dangling link, so the file moves and the ~100 link updates cannot be split.
 
 **Target ledger**
 
-| Current                                               | Proposed                                                   | Why                                                             |
-| ----------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------- |
-| `pages/Dashboard.tsx` (router + shells + review page) | `shell/PaneRouter.tsx` and `pages/DeterministicReview.tsx` | A router is not a page; the review page deserves its own module |
-| `Dashboard`                                           | `PaneRouter`                                               |                                                                 |
-| `DashboardProps`                                      | `PaneRouterProps`                                          |                                                                 |
-| `DashboardInitialPage`, `DashboardPage`               | `PaneInitialPage`; delete `DashboardPage`                  | It duplicates `TaskPaneDestination`                             |
-| `DashboardWithoutProfile`                             | `PaneShellWithoutProfile`                                  | A shell branch                                                  |
-| `DashboardWithProfile`                                | `PaneShellWithProfile`                                     |                                                                 |
-| `components/SettingsDashboard.tsx`                    | `components/LlmConnectionSettings.tsx`                     | It is the LLM Settings page body                                |
-| `SettingsDashboard`, `SettingsDashboardProps`         | `LlmConnectionSettings`, `LlmConnectionSettingsProps`      |                                                                 |
-| `settings/llmDashboardModel.ts`                       | `settings/llmSettingsModel.ts`                             | Role labels and views, not a dashboard                          |
-| `components/TaskPaneHeader.tsx`                       | `shell/AppHeader.tsx`                                      | App header + nav drawer; sits beside `shell/PaneHeader`         |
-| `TaskPaneHeader`                                      | `AppHeader`                                                |                                                                 |
-| `pages/Profile.tsx`                                   | `pages/DeterministicStyle.tsx`                             | The route label is "Deterministic Style"                        |
+| Current                                                | Proposed                                                   | Why                                                             |
+| ------------------------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------- |
+| `shell/PaneRouter.tsx` (router + shells + review page) | `shell/PaneRouter.tsx` and `pages/DeterministicReview.tsx` | A router is not a page; the review page deserves its own module |
+| `Dashboard`                                            | `PaneRouter`                                               |                                                                 |
+| `PaneRouterProps`                                      | `PaneRouterProps`                                          |                                                                 |
+| `PaneInitialPage`, `DashboardPage`                     | `PaneInitialPage`; delete `DashboardPage`                  | It duplicates `TaskPaneDestination`                             |
+| `PaneShellWithoutProfile`                              | `PaneShellWithoutProfile`                                  | A shell branch                                                  |
+| `PaneShellWithProfile`                                 | `PaneShellWithProfile`                                     |                                                                 |
+| `components/LlmConnectionSettings.tsx`                 | `components/LlmConnectionSettings.tsx`                     | It is the LLM Settings page body                                |
+| `LlmConnectionSettings`, `LlmConnectionSettingsProps`  | `LlmConnectionSettings`, `LlmConnectionSettingsProps`      |                                                                 |
+| `settings/llmSettingsModel.ts`                         | `settings/llmSettingsModel.ts`                             | Role labels and views, not a dashboard                          |
+| `shell/AppHeader.tsx`                                  | `shell/AppHeader.tsx`                                      | App header + nav drawer; sits beside `shell/PaneHeader`         |
+| `AppHeader`                                            | `AppHeader`                                                |                                                                 |
+| `pages/DeterministicStyle.tsx`                         | `pages/DeterministicStyle.tsx`                             | The route label is "Deterministic Style"                        |
 
 Deliberately **not** renamed, so the ledger is a decision rather than a wish:
 `ProfileEditor`, `ProfileRecordSection`, `ProfileSection`, `ProfileSubsection`
@@ -401,20 +401,22 @@ module under `src/core/`.
 
 **Steps**
 
-1. Extract the `page === "review"` body from `Dashboard.tsx` into
-   `pages/DeterministicReview.tsx`; `Dashboard` still renders it. No symbol
-   renames yet. Green.
-2. Move and rename `pages/Dashboard.tsx` → `shell/PaneRouter.tsx` with its
+1. **Deferred, and recorded as debt in ADR-0157.** Splitting the Deterministic
+   Review surface out of `PaneShellWithProfile` into
+   `pages/DeterministicReview.tsx` is a refactor of a 2,180-line component that
+   closes over dozens of state values. It is not a rename, so it is not bundled
+   with one.
+2. Move and rename `shell/PaneRouter.tsx` → `shell/PaneRouter.tsx` with its
    symbols. Update `App.tsx`, `bootstrap.tsx`, `semantic.tsx`.
-3. Rename `SettingsDashboard` and `llmDashboardModel` with their test file.
-4. Rename `TaskPaneHeader` → `shell/AppHeader`, keeping the
+3. Rename `LlmConnectionSettings` and `llmSettingsModel` with their test file.
+4. Rename `AppHeader` → `shell/AppHeader`, keeping the
    `TASKPANE_DESTINATIONS` re-export until its importers move to `routes.ts`.
-5. Rename `pages/Profile.tsx` → `pages/DeterministicStyle.tsx` and update the
+5. Rename `pages/DeterministicStyle.tsx` → `pages/DeterministicStyle.tsx` and update the
    two `vi.mock` entries.
-6. Rename the test files to follow their subjects (`DashboardNoProfile` →
-   `PaneRouterNoProfile`, `DashboardProfileResolution` →
-   `PaneRouterProfileResolution`, `DashboardAutoScan` → `PaneRouterAutoScan`,
-   `pages/Dashboard.test.ts` → `pages/DeterministicReview.test.ts`).
+6. Rename the test files to follow their subjects (`PaneRouterNoProfile` →
+   `PaneRouterNoProfile`, `PaneRouterProfileResolution` →
+   `PaneRouterProfileResolution`, `PaneRouterAutoScan` → `PaneRouterAutoScan`,
+   `shell/PaneRouter.test.ts` → `pages/DeterministicReview.test.ts`).
 7. **Update the negative lint fixture** at
    `tests/unit/architecture/moduleBoundaries.test.ts:123` to the new router path,
    and assert the old path is no longer importable.

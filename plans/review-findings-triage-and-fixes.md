@@ -15,8 +15,8 @@ The Word-host gate stays human/pending — a green automated run is not a releas
 | --- | ---------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------- |
 | 1   | `ROADMAP.md:1`                                             | Fix                     | Mojibake throughout the file, not just the heading                                  |
 | 2   | `docs/manual-verification.md:937-987`                      | Fix                     | Doc contradicts the mock-only `llm-smoke.mjs` header                                |
-| 3   | `plans/capability-ux-audit-and-implementation-plan.md:461` | Fix                     | Plan still retires the now-load-bearing `SettingsDashboard.tsx`                     |
-| 4   | `plans/stages-07-11-plan.md:18`                            | Fix                     | Link label/target mismatch for `SettingsDashboard.tsx`                              |
+| 3   | `plans/capability-ux-audit-and-implementation-plan.md:461` | Fix                     | Plan still retires the now-load-bearing `LlmConnectionSettings.tsx`                 |
+| 4   | `plans/stages-07-11-plan.md:18`                            | Fix                     | Link label/target mismatch for `LlmConnectionSettings.tsx`                          |
 | 5   | `DecisionPlanCompiler.ts` / `indexedEngine.ts`             | Fix (approach deviates) | Parameterless context requests; fix placed in the retrieval layer, not the compiler |
 | 6   | `SystemOneResponseMapper.ts:20-27`                         | Fix                     | One bad item discards the whole answer array                                        |
 | 7   | `indexedEngine.ts:789-795`                                 | Fix                     | `decisionModel` provenance claims a model that never ran                            |
@@ -25,8 +25,8 @@ The Word-host gate stays human/pending — a green automated run is not a releas
 | 10  | `checks.ts:406-438`                                        | Fix                     | Parse-failed runs still trigger the two unbound-role notes                          |
 | 11  | `LlmRole.ts:137-145`                                       | Fix                     | Reflection test does not unwrap optional/default/nullable                           |
 | 12  | `RoleConnectionCard.tsx:52-59`                             | Partial                 | Fix the stale-binding case; skip the no-binding case (no place to persist the flag) |
-| 13  | `SettingsDashboard.tsx:65-72`                              | Fix                     | Disconnect deletes a possibly shared connection and leaves the binding              |
-| 14  | `SettingsDashboard.tsx:74-90`                              | Fix                     | Connect can overwrite the just-persisted connection                                 |
+| 13  | `LlmConnectionSettings.tsx:65-72`                          | Fix                     | Disconnect deletes a possibly shared connection and leaves the binding              |
+| 14  | `LlmConnectionSettings.tsx:74-90`                          | Fix                     | Connect can overwrite the just-persisted connection                                 |
 | 15  | `dev-gateway.mjs:303-374`                                  | Fix                     | `handleCallback`/`handleDeployment` skip the self-hosted approval gate              |
 | 16  | `dev-gateway.mjs:290-336`                                  | Fix (dev-only)          | Authorize/callback not bound by an issued `state`                                   |
 | 17  | `gatewayClient.ts:449-476`                                 | Fix                     | Connection probe retries on transient failure                                       |
@@ -67,16 +67,16 @@ header unchanged (it is the source of truth).
 ### 3 — capability-ux-audit plan
 
 At ~line 461, the plan says to retire `TelemetrySettingsSection.tsx` **and**
-`SettingsDashboard.tsx`. `SettingsDashboard.tsx` is now the load-bearing LLM
+`LlmConnectionSettings.tsx`. `LlmConnectionSettings.tsx` is now the load-bearing LLM
 roles + privacy surface and must be retained. Amend to retire only
-`TelemetrySettingsSection` (and its import/section), keeping `SettingsDashboard.tsx`
+`TelemetrySettingsSection` (and its import/section), keeping `LlmConnectionSettings.tsx`
 and its role-connection and privacy controls.
 
 ### 4 — stages-07-11 plan link
 
-Line 18: the label `src/taskpane/components/SettingsDashboard.tsx` points at
+Line 18: the label `src/taskpane/components/LlmConnectionSettings.tsx` points at
 `src/taskpane/App.tsx`. Retarget to
-`../src/taskpane/components/SettingsDashboard.tsx:1`. Change only this link.
+`../src/taskpane/components/LlmConnectionSettings.tsx:1`. Change only this link.
 
 ### 5 — context requests carry no parameters
 
@@ -188,14 +188,14 @@ unconfigured … users with only a general binding can enable reuse". With no
 decision binding there is no record to hold `reuseGeneral` (`setReuseGeneral`
 throws), so rendering the toggle would be a no-op control. That part is skipped;
 render only when a decision binding exists. Update
-`tests/unit/taskpane/components/SettingsDashboard.test.tsx` (existing
+`tests/unit/taskpane/components/LlmConnectionSettings.test.tsx` (existing
 configured-case and no-general-case tests stay green; add a stale-binding case).
 
-### 13 — SettingsDashboard handleDisconnect
+### 13 — LlmConnectionSettings handleDisconnect
 
 Currently deletes `providerConnections[binding.connectionId]` unconditionally and
 never clears the binding or the gateway credential. Change
-[`handleDisconnect`](../src/taskpane/components/SettingsDashboard.tsx:65) to:
+[`handleDisconnect`](../src/taskpane/components/LlmConnectionSettings.tsx:65) to:
 
 1. Read `binding.connectionId`; return early if no binding.
 2. Remove the role's binding from `llmRoleBindings`.
@@ -209,17 +209,17 @@ never clears the binding or the gateway credential. Change
    the local state change stays synchronous for the existing test; log a warning
    on failure.
 
-Update `tests/unit/taskpane/components/SettingsDashboard.test.tsx`: existing
+Update `tests/unit/taskpane/components/LlmConnectionSettings.test.tsx`: existing
 "disconnects a role by removing its connection" stays valid (single reference →
 deleted); add a shared-connection case where the connection survives.
 
-### 14 — SettingsDashboard handleConnect
+### 14 — LlmConnectionSettings handleConnect
 
 `OpenRouterConnectionSettings` persists the connection itself, then calls
 `onConnectionChange`, whose handler calls `handleConnect`, which calls
 `onStateChange({ ...state, llmRoleBindings })` using the **stale** `state` prop —
 dropping the just-persisted connection. In
-[`handleConnect`](../src/taskpane/components/SettingsDashboard.tsx:74), set the
+[`handleConnect`](../src/taskpane/components/LlmConnectionSettings.tsx:74), set the
 binding **and** merge the connection into `providerConnections` in the same
 `onStateChange` call:
 

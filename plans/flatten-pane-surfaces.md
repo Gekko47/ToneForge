@@ -10,7 +10,7 @@ proofing pane, ToneForge wastes the pane's width and height on container chrome.
 
 ```
 AppShell → main → PageContainer        flex column, root surface
-  └─ TaskPaneHeader                    position sticky, but NO background
+  └─ AppHeader                    position sticky, but NO background
   └─ Breadcrumb
   └─ DisclosurePanel Findings          BOX 1  border + radius + tinted fill
        └─ p summary, FindingsToolbar
@@ -42,7 +42,7 @@ root: {
 }
 ```
 
-Call sites: [`Dashboard.tsx`](../src/taskpane/pages/Dashboard.tsx:112) Findings,
+Call sites: [`Dashboard.tsx`](../src/taskpane/shell/PaneRouter.tsx:112) Findings,
 [`CoverageBanner.tsx`](../src/taskpane/components/CoverageBanner.tsx:116),
 `ApplyResultBlock.tsx` (removed, ADR-0141),
 [`IgnoredFindings.tsx`](../src/taskpane/components/IgnoredFindings.tsx:27),

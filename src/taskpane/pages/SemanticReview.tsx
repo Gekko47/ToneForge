@@ -65,7 +65,7 @@ import type { LlmAttemptTiming } from "../../ai/providers/LlmProvider";
  * navigation and offering a button whose state depended on when it had last been
  * asked.
  *
- * **The session is owned above this page** by the Dashboard, so navigating away
+ * **The session is owned above this page** by the pane, so navigating away
  * and back does not discard a review the user has paid for. What this page owns is
  * the actions.
  */
@@ -84,12 +84,12 @@ export interface SemanticReviewProps {
    * receive. The pane reads the selection when it is summoned instead \u2014 on mount,
    * and on `onVisibilityModeChanged` for a pane already open.
    *
-   * The prop stays so the Dashboard's arrival mapping still has one shape, and so
+   * The prop stays so the pane's arrival mapping still has one shape, and so
    * a ribbon route that does write an instruction keeps working. Removing it
    * would mean the two dashboards \u2014 profiled and not \u2014 diverge again for no gain.
    */
   navigation?: TaskpaneNavigation | null;
-  /** The session the Dashboard holds, so a navigation does not discard it. */
+  /** The session the pane holds, so a navigation does not discard it. */
   session: SemanticReviewSession | null;
   onSession: (session: SemanticReviewSession | null) => void;
   /**
@@ -213,9 +213,9 @@ export default function SemanticReview({
   const [applying, setApplying] = React.useState(false);
   const [acknowledged, setAcknowledged] = React.useState(false);
   /**
-   * The session, mirrored locally from the prop the Dashboard holds.
+   * The session, mirrored locally from the prop the pane holds.
    *
-   * The Dashboard owns it so a navigation does not discard a paid-for review, and
+   * The pane owns it so a navigation does not discard a paid-for review, and
    * this page keeps a copy so its own actions — Keep original, Apply — do not
    * depend on a parent that happens to be rendering them. Reading the prop alone
    * meant that pressing Keep original did nothing whenever the parent had not yet

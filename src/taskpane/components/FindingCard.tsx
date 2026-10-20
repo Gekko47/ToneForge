@@ -34,7 +34,7 @@ export interface FindingCardProps {
    * True when this finding has already been sent through the review gate.
    *
    * Passed in rather than read from `finding.status`, because the gate's verdict
-   * is a decision the Dashboard makes and the card only renders.
+   * is a decision the pane makes and the card only renders.
    */
   reviewed?: boolean;
 }

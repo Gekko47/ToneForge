@@ -178,7 +178,7 @@ None beyond the current repository baseline.
 
 ### Implementation
 
-1. Add a first-run no-profile state to [`Dashboard`](../src/taskpane/pages/Dashboard.tsx).
+1. Add a first-run no-profile state to [`Dashboard`](../src/taskpane/shell/PaneRouter.tsx).
 2. Fix observer full-rescan replacement in [`documentObserver`](../src/word/documentObserver.ts) so findings are retained.
 3. Define truthful analysis scope separately from unexpected incomplete coverage.
 4. Ensure observer and full-document UI do not claim complete coverage when required scope is unsupported.
@@ -267,7 +267,7 @@ Phase 1 verification passed with [`resolveResolvedPolicy()`](../src/core/domain/
 consumed by `checkConsistency()` and
 [`reformatDocument()`](../src/reformat/orchestrator.ts), plus
 [`learnStyleDraft()`](../src/style/learnStyle.ts) and the Learn Style entry point
-in [`Profile.tsx`](../src/taskpane/pages/Profile.tsx). Draft editing, approval
+in [`Profile.tsx`](../src/taskpane/pages/DeterministicStyle.tsx). Draft editing, approval
 through the existing versioned ProfileEditor save path, and safe sample metadata
 persistence are repository-verified; live sample capture and provider consent
 remain host evidence.
@@ -323,7 +323,7 @@ Phase 2 workflow state and navigation complete.
 
 ### Implementation
 
-1. Split [`Dashboard`](../src/taskpane/pages/Dashboard.tsx) into shell, views, selectors, and workflow hooks.
+1. Split [`Dashboard`](../src/taskpane/shell/PaneRouter.tsx) into shell, views, selectors, and workflow hooks.
 2. Split [`ProfileEditor`](../src/taskpane/components/ProfileEditor.tsx) into:
    - Profile overview.
    - Voice and language.
@@ -332,7 +332,7 @@ Phase 2 workflow state and navigation complete.
    - Terminology and policy.
    - History.
    - Shared reducer and validation.
-3. Split [`SettingsDashboard`](../src/taskpane/components/SettingsDashboard.tsx) before provider/privacy redesign into:
+3. Split [`LlmConnectionSettings`](../src/taskpane/components/LlmConnectionSettings.tsx) before provider/privacy redesign into:
    - Styling settings.
    - AI/provider settings.
    - Privacy/consent settings.
@@ -664,7 +664,7 @@ The following changes are present in the current working tree:
    describe the action as importing an identified style into a draft. Identification
    remains transient; publishing is the action that creates and activates the
    immutable version. Blank-profile and consent semantics are unchanged.
-3. **Provider disconnect:** `SettingsDashboard.tsx` and
+3. **Provider disconnect:** `LlmConnectionSettings.tsx` and
    `OpenRouterConnectionSettings.tsx` confirm before local/gateway disconnect.
    Cancel is a no-op; confirmation preserves shared-connection and best-effort
    gateway cleanup behavior. The irreversible consequence is shown in the dialog
@@ -672,10 +672,10 @@ The following changes are present in the current working tree:
 4. **Narrow-pane header:** `PaneHeader.tsx` keeps marker labels visible and gives
    each marker a full row below the narrow container threshold. Responsive/header
    tests verify emitted styles and the label/value contract.
-5. **Route parity:** `DashboardProfileResolution.test.tsx` enumerates every
+5. **Route parity:** `PaneRouterProfileResolution.test.tsx` enumerates every
    non-Home route with a deterministic profile and checks the page h1 and active
    navigation item. First-run route coverage remains in
-   `DashboardNoProfile.test.tsx`.
+   `PaneRouterNoProfile.test.tsx`.
 6. **Profile lifecycle clarity:** `ProfileEditor.tsx` states the unsaved first-save
    state, excludes unsaved profiles from the saved-profile dropdown, and asks before
    Reset, Restore, Switch, or New profile can discard dirty edits. Confirm and
@@ -707,13 +707,13 @@ the live UI with `docs/ux-state-matrix.md`; edit only verified mismatches.
 | Surface              | Starting files and nearby state owners                                                                                                                                                                           | Work remaining                                                                                                                                                                                                                                                                                          |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Home                 | `src/taskpane/pages/Home.tsx`, `src/taskpane/pages/homeState.ts`                                                                                                                                                 | Review all three cards, first-run setup items, stale state, status/metadata duplication, and first viewport. Home’s setup mismatch is fixed; audit remaining copy and narrow layout.                                                                                                                    |
-| Deterministic Review | `src/taskpane/pages/Dashboard.tsx`, `src/taskpane/pages/ReviewWithoutProfile.tsx`, `src/taskpane/components/CoverageBanner.tsx`, `FindingDetailOverlay.tsx`, `PendingChanges.tsx`, `FindingTypeList.tsx`         | Audit scan/stale/coverage, finding explanation/actions, reviewed-plan apply, refusal/recovery, and no-profile states. Keep “review” distinct from mutation and preserve coverage/apply gates.                                                                                                           |
+| Deterministic Review | `src/taskpane/shell/PaneRouter.tsx`, `src/taskpane/pages/ReviewWithoutProfile.tsx`, `src/taskpane/components/CoverageBanner.tsx`, `FindingDetailOverlay.tsx`, `PendingChanges.tsx`, `FindingTypeList.tsx`        | Audit scan/stale/coverage, finding explanation/actions, reviewed-plan apply, refusal/recovery, and no-profile states. Keep “review” distinct from mutation and preserve coverage/apply gates.                                                                                                           |
 | Semantic Review      | `src/taskpane/pages/SemanticReview.tsx`, `src/taskpane/components/semantic/SemanticReviewScope.tsx`, `SemanticAssessmentView.tsx`, `SemanticRewriteComparison.tsx`, `PreservationSummary.tsx`                    | Audit selection read, blocker, review/apply, keep-original, warning acknowledgment, tracked-change and recovery copy. Keep the selected-text scope and separate semantic consent visible.                                                                                                               |
 | Consistency Review   | `src/taskpane/pages/ConsistencyReview.tsx`, `ConsistencyReviewPreflight.tsx`, `ConsistencyReviewProgress.tsx`, `ConsistencyReviewResults.tsx`                                                                    | Inspect line length/repetition but do not compress away full-document scope, provider role, model uncertainty, skipped-comparison bounds, redaction choice, storage note, cancellation, or “Word was not changed.” Preflight is the last consent point.                                                 |
-| Deterministic Style  | `src/taskpane/pages/Profile.tsx`, `src/taskpane/components/ProfileEditor.tsx`, `ProfileRecordSection.tsx`, `DeterministicStyleSections.tsx`                                                                      | Profile lifecycle is now guarded. Still audit first viewport, field/helper verbosity, nested disclosure organization, visual density, and revision list/history at narrow pane widths. Do not restore a duplicate Typography editor.                                                                    |
+| Deterministic Style  | `src/taskpane/pages/DeterministicStyle.tsx`, `src/taskpane/components/ProfileEditor.tsx`, `ProfileRecordSection.tsx`, `DeterministicStyleSections.tsx`                                                           | Profile lifecycle is now guarded. Still audit first viewport, field/helper verbosity, nested disclosure organization, visual density, and revision list/history at narrow pane widths. Do not restore a duplicate Typography editor.                                                                    |
 | Semantic Style       | `src/taskpane/pages/SemanticStyle.tsx`, `SemanticProfilePicker.tsx`, `SemanticProfileEditor.tsx`, `src/taskpane/components/semantic/LearnSemanticStyle.tsx`, `SelectedTextStyle.tsx`, `ProfileRecordSection.tsx` | Lifecycle labels and duplicate no-profile copy are addressed. Audit sample selection/file refusal/quality acknowledgement, identification preview/import, editor density, provenance, inactive state, and deletion confirmation. Preserve no sample-text persistence and local editing without consent. |
 | Governance           | `src/taskpane/pages/GovernancePolicy.tsx`, `GovernancePolicySection.tsx`                                                                                                                                         | Direct recovery action is implemented. Audit policy editor descriptions, destructive rule removal, unsaved edits, and protected-content explanation.                                                                                                                                                    |
-| LLM Settings         | `src/taskpane/pages/LlmSettings.tsx`, `SettingsDashboard.tsx`, `RoleConnectionCard.tsx`, `OpenRouterConnectionSettings.tsx`, `RedactionSettingsSection.tsx`, `ModelPicker.tsx`                                   | Duplicate general-role blocker is addressed. Audit connecting/loading/empty/stale/error/disconnect states, model choice, per-feature consent, key-safety copy, and screen height. Never move credentials into ordinary state.                                                                           |
+| LLM Settings         | `src/taskpane/pages/LlmSettings.tsx`, `LlmConnectionSettings.tsx`, `RoleConnectionCard.tsx`, `OpenRouterConnectionSettings.tsx`, `RedactionSettingsSection.tsx`, `ModelPicker.tsx`                               | Duplicate general-role blocker is addressed. Audit connecting/loading/empty/stale/error/disconnect states, model choice, per-feature consent, key-safety copy, and screen height. Never move credentials into ordinary state.                                                                           |
 | General Settings     | `src/taskpane/pages/GeneralSettings.tsx`, `ScanningSettingsSection.tsx`, `TrackedEditingSettingsSection.tsx`, `StylingSettingsSection.tsx`                                                                       | Review each independent save/cancel section for concise labels, impact, committed-vs-draft status, and visible host limitations. Keep section save isolation.                                                                                                                                           |
 | Troubleshooting      | `src/taskpane/components/DebuggingPanel.tsx`, `src/taskpane/troubleshooting/checks.ts`                                                                                                                           | Keep technical detail here, but audit symptom → cause → named remedy clarity, ordering, empty state, and whether duplicate blockers elsewhere add distinct information.                                                                                                                                 |
 
@@ -743,10 +743,10 @@ the live UI with `docs/ux-state-matrix.md`; edit only verified mismatches.
    introduced; retain the existing one-h1, one-live-region, adjacent-disabled-
    reason, and dialog focus/restore rules.
 2. Add focused behavior tests alongside the owning page/component. Required test
-   targets include `tests/unit/taskpane/pages/DashboardNoProfile.test.tsx`,
-   `DashboardProfileResolution.test.tsx`, `SemanticStyle.test.tsx`,
+   targets include `tests/unit/taskpane/pages/PaneRouterNoProfile.test.tsx`,
+   `PaneRouterProfileResolution.test.tsx`, `SemanticStyle.test.tsx`,
    `activeGovernance.test.tsx`; component suites for `ProfileEditor`,
-   `ProfileRecordSection`, `SettingsDashboard`, `AiReviewSection`, and provider
+   `ProfileRecordSection`, `LlmConnectionSettings`, `AiReviewSection`, and provider
    controls; and shell/header tests. Assert state transitions/accessibility,
    not only snapshots.
 3. Run affected tests first, then `npm run typecheck`, `npm run lint`,

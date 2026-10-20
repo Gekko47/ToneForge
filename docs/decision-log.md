@@ -104,7 +104,7 @@ preserved for traceability. The key current decisions are:
 - **Consequences**: Normal users get a compact, understandable workflow. Debugging
   remains discoverable but secondary, and unsupported mutation capability is
   represented as blocked readiness rather than a failed or misleading Apply.
-- **Evidence**: `src/taskpane/pages/Dashboard.tsx`,
+- **Evidence**: `src/taskpane/shell/PaneRouter.tsx`,
   `src/taskpane/components/DebuggingPanel.tsx`,
   `src/taskpane/components/SmokePanel.tsx`, and `docs/ux-state-matrix.md`.
 
@@ -173,7 +173,7 @@ preserved for traceability. The key current decisions are:
   fail closed. UI tests cover theme persistence, per-section saves, navigation,
   profile placement, tracked-editing preparation, and truthful Apply contracts.
 - **Evidence**: `src/reformat/trackedEditing.ts`, `src/reformat/orchestrator.ts`,
-  `src/word/revisionAdapter.ts`, `src/taskpane/components/TaskPaneHeader.tsx`,
+  `src/word/revisionAdapter.ts`, `src/taskpane/shell/AppHeader.tsx`,
   `src/taskpane/components/SettingsForm.tsx`,
   `src/taskpane/components/PendingChanges.tsx`, and the related unit/integration
   tests under `tests/unit` and `tests/integration`.
@@ -292,7 +292,7 @@ preserved for traceability. The key current decisions are:
   the projection and remain the only production mutation path until Phase 2 is
   complete.
 - **Evidence**: `plans/toneforge-modern-ux-provider-consistency-implementation-plan.md`,
-  `src/taskpane/pages/Dashboard.tsx`, `src/taskpane/components/ReformatPanel.tsx`,
+  `src/taskpane/shell/PaneRouter.tsx`, `src/taskpane/components/ReformatPanel.tsx`,
   `src/taskpane/components/PendingChanges.tsx`, and
   `src/reformat/orchestrator.ts`.
 
@@ -315,7 +315,7 @@ preserved for traceability. The key current decisions are:
   the analysis provides, and no duplicate production mutation action is exposed.
   The Phase 0 verification gate passes with 73 files and 693 tests; live Word
   accessibility, host behavior, and release evidence remain separate gates.
-- **Evidence**: `src/taskpane/pages/Dashboard.tsx`,
+- **Evidence**: `src/taskpane/shell/PaneRouter.tsx`,
   `src/taskpane/components/FindingCard.tsx`,
   `src/taskpane/components/ReformatPanel.tsx`,
   `src/taskpane/components/CoverageBanner.tsx`,
@@ -1029,7 +1029,7 @@ consent: `consistencyReviewConsent` is still stored separately, still defaults t
 change that lets one consent enable another would contradict ADR-0052, not this ADR.
 
 - Evidence: [`AiReviewSection.tsx`](../src/taskpane/components/AiReviewSection.tsx),
-  [`Dashboard.tsx`](../src/taskpane/pages/Dashboard.tsx),
+  [`Dashboard.tsx`](../src/taskpane/shell/PaneRouter.tsx),
   [`taskpaneNavigation.ts`](../src/shared/office/taskpaneNavigation.ts),
   [`commandDefinitions.json`](../src/commands/commandDefinitions.json),
   [`RedactionSettingsSection.tsx`](../src/taskpane/components/RedactionSettingsSection.tsx),
@@ -1297,7 +1297,7 @@ production caller for `setStage01Passed`, which is now a single obvious call sit
 
 - Status: Accepted
 - Date: 2026-09-26
-- Affects: `ai/review/`, `taskpane/components/`, `taskpane/pages/Dashboard.tsx`
+- Affects: `ai/review/`, `taskpane/components/`, `taskpane/shell/PaneRouter.tsx`
 - Implements: the decision recorded in ADR-0055
 
 ### Context
@@ -1331,8 +1331,8 @@ reflects reachable behaviour. A maintainer reading `ai/review/` no longer finds
 what looks like a second live review path. The review pipeline that wrapped the
 batcher is gone; nothing in the product runs it.
 
-- Evidence: [`Dashboard.tsx`](../src/taskpane/pages/Dashboard.tsx),
-  `tests/unit/taskpane/pages/Dashboard.test.ts`.
+- Evidence: [`PaneRouter.tsx`](../src/taskpane/shell/PaneRouter.tsx),
+  `tests/unit/taskpane/pages/PaneRouter.test.ts`.
 
 ## ADR-0060 — Provider availability is stated from what the runtime can reach
 
@@ -1377,7 +1377,7 @@ surface, not a rewrite.
 
 - Status: Accepted
 - Date: 2026-09-26
-- Affects: `core/state/`, `core/domain/`, `changes/`, `taskpane/pages/Profile.tsx`
+- Affects: `core/state/`, `core/domain/`, `changes/`, `taskpane/pages/DeterministicStyle.tsx`
 - Implements: Phase 3 of [`implementation-plan.md`](../plans/implementation-plan.md)
 
 ### Context
@@ -3293,7 +3293,7 @@ formatting` governed the body style, the list standard, the table standard,
 - Extends: ADR-0071 (the first run reports; it does not lock), whose own
   component comment states the rule this makes testable
 - Status: Accepted (2026-10-02)
-- **Context**: `DashboardWithoutProfile` renders one branch per destination and
+- **Context**: `PaneShellWithoutProfile` renders one branch per destination and
   falls through to `Home` for anything it has no branch for. Two destinations had
   none: `review` and `semantic-review`.
 - The consequence was reported from a real Word as the Deterministic Review page
@@ -3335,10 +3335,10 @@ formatting` governed the body style, the list standard, the table standard,
     because no scan has run against a profile" and "no findings, because the
     document is clean" are different facts, and only the first of them is true
     here.
-- **Evidence**: `src/taskpane/pages/Dashboard.tsx`;
+- **Evidence**: `src/taskpane/shell/PaneRouter.tsx`;
   `src/taskpane/pages/ReviewWithoutProfile.tsx`;
-  `src/taskpane/components/TaskPaneHeader.tsx`;
-  `tests/unit/taskpane/pages/DashboardNoProfile.test.tsx`.
+  `src/taskpane/shell/AppHeader.tsx`;
+  `tests/unit/taskpane/pages/PaneRouterNoProfile.test.tsx`.
 
 ## ADR-0103: A caret reviews its paragraph, and the pane says so
 
@@ -3804,7 +3804,7 @@ end: 1192`, so that guard returned nine lines **above** the caret branch and the
 - **Evidence**: `manifest.xml` (`Taskpane.Semantic.Url`, shared `TaskpaneId`);
   `manifest.json` (`taskpaneSemantic` runtime, `openPage` action);
   `src/taskpane/semantic.html`, `src/taskpane/semantic.tsx`, `src/taskpane/bootstrap.tsx`,
-  `src/taskpane/index.tsx`; `src/taskpane/pages/Dashboard.tsx` (`initialPage`);
+  `src/taskpane/index.tsx`; `src/taskpane/shell/PaneRouter.tsx` (`initialPage`);
   `webpack.common.js`, `webpack.prod.js`, `webpack.dev.js`;
   `scripts/validate-manifest.mjs` (`validateSingleTaskPane`, registry exemption);
   `scripts/check-release-package.mjs` (`manifestPages`), `scripts/check-build-artifacts.mjs`;
@@ -4639,7 +4639,7 @@ nothing is approved without a press (D6).
 
 `src/word/documentObserver.ts`; `src/taskpane/findingGroups.ts`;
 `src/taskpane/components/FindingGroupCard.tsx`;
-`src/taskpane/components/FindingsList.tsx`; `src/taskpane/pages/Dashboard.tsx`;
+`src/taskpane/components/FindingsList.tsx`; `src/taskpane/shell/PaneRouter.tsx`;
 `tests/unit/taskpane/findingGroups.test.ts` (15);
 `tests/unit/taskpane/components/findingGroupCard.test.tsx` (12).
 
@@ -4704,7 +4704,7 @@ now names its own limit.
 ### Evidence
 
 `src/taskpane/coverageVerdict.ts`; `src/taskpane/components/CoverageBanner.tsx`;
-`src/taskpane/pages/Dashboard.tsx`;
+`src/taskpane/shell/PaneRouter.tsx`;
 `tests/unit/taskpane/coverageVerdict.test.ts` (15);
 `tests/unit/taskpane/components/CoverageBanner.test.tsx`;
 `tests/unit/taskpane/components/findingsListIntegrity.test.tsx`.
@@ -5221,7 +5221,7 @@ asserted a reconciliation the code did not perform.
   tracked-editing/host-readiness blocker both pointed at the same page even
   though they are resolved by different controls.
 - **Decision**: Split the one destination into two, and keep the composition
-  shell. `llm-settings` mounts the existing `SettingsDashboard` unchanged
+  shell. `llm-settings` mounts the existing `LlmConnectionSettings` unchanged
   (provider connections, redaction and consent, model pickers); `general-settings`
   mounts the three orphaned sections unchanged. `TaskPaneDestination` and
   `TASKPANE_DESTINATIONS` gain both keys, and `Dashboard` branches on each in
@@ -5242,19 +5242,19 @@ asserted a reconciliation the code did not perform.
     theme and tracked editing already persist to `localStorage`. No
     `CURRENT_STATE_VERSION` bump and no migration.
   - Cost: two destinations and two page components where there was one; the
-    destination-enumeration test in `DashboardNoProfile.test.tsx` is the guard
+    destination-enumeration test in `PaneRouterNoProfile.test.tsx` is the guard
     that keeps a new drawer entry honest.
   - **Not claimed**: the Word-host gate remains open; a green automated run is
     not a release (ADR-0051).
 - **Evidence**: `src/taskpane/pages/LlmSettings.tsx`;
   `src/taskpane/pages/GeneralSettings.tsx`;
-  `src/taskpane/components/TaskPaneHeader.tsx`;
-  `src/taskpane/pages/Dashboard.tsx`; `src/taskpane/setupStatus.ts`;
+  `src/taskpane/shell/AppHeader.tsx`;
+  `src/taskpane/shell/PaneRouter.tsx`; `src/taskpane/setupStatus.ts`;
   `src/taskpane/semantic/gates.ts`;
   `src/taskpane/troubleshooting/checks.ts`;
   `tests/unit/taskpane/pages/LlmSettings.test.tsx`;
   `tests/unit/taskpane/pages/GeneralSettings.test.tsx`;
-  `tests/unit/taskpane/pages/DashboardNoProfile.test.tsx`.
+  `tests/unit/taskpane/pages/PaneRouterNoProfile.test.tsx`.
 
 ## ADR-0130 — Fluent v8 is replaced by Fluent v9, and the theme is a provider, not a stylesheet
 
@@ -5343,7 +5343,7 @@ uses (ADR-0031), applied to the theme layer itself.
 - **Context**: The unified UX mandate renames user-facing routes (Deterministic
   Style Profile → Deterministic Style, Governance Policy → Governance) and
   regroups navigation into Review / Styles / More. Today the labels live in
-  `TASKPANE_DESTINATIONS` (`TaskPaneHeader.tsx`), the route keys are a
+  `TASKPANE_DESTINATIONS` (`AppHeader.tsx`), the route keys are a
   `TaskPaneDestination` union, and the ribbon-to-pane arrival mapping is a
   separate `TaskpaneTarget` union in `shared/office/taskpaneNavigation.ts` whose
   own note records a bug where a renamed target stopped being handled (ADR-0102).
@@ -5354,7 +5354,7 @@ uses (ADR-0031), applied to the theme layer itself.
   and the Home command centre derive from it. Route **keys** stay stable (fewer
   churn points); only user-facing labels change. Any key rename must be mirrored
   in `TaskpaneTarget` and its arrival mapping in the same change, and the
-  destination-enumeration guard (`DashboardNoProfile.test.tsx`) is updated with
+  destination-enumeration guard (`PaneRouterNoProfile.test.tsx`) is updated with
   it.
 - **Consequences**:
   - Positive: label drift is impossible — the drawer, Home, and any breadcrumb
@@ -5365,7 +5365,7 @@ uses (ADR-0031), applied to the theme layer itself.
   - **Not claimed**: the ribbon labels are a separate surface (P10) and are kept
     in sync by `validateManifests`, not by `ROUTES`.
 - **Evidence**: `plans/unified-fluent-v9-ux-implementation-plan.md` §5.2;
-  `src/taskpane/components/TaskPaneHeader.tsx`;
+  `src/taskpane/shell/AppHeader.tsx`;
   `src/shared/office/taskpaneNavigation.ts`; ADR-0102.
 
 ## ADR-0132 — Home reads workflow state and owns none
@@ -5559,7 +5559,7 @@ uses (ADR-0031), applied to the theme layer itself.
 - **Status**: Accepted (2026-10-10)
 - **Context**: Every page at or below Level 2 carried a breadcrumb button labelled
   "Back to <page>", but the destination was not always the page named. In
-  [`DashboardWithoutProfile`](../src/taskpane/pages/Dashboard.tsx) the shared
+  [`PaneShellWithoutProfile`](../src/taskpane/shell/PaneRouter.tsx) the shared
   `back` closure sent Semantic Review to the setup checklist while the control
   read "Back to Deterministic Review"; the two settings pages and
   Troubleshooting were passed the same shared closure; the profiled dashboard had
@@ -5593,7 +5593,7 @@ uses (ADR-0031), applied to the theme layer itself.
   [`src/taskpane/usePageNavigation.ts`](../src/taskpane/usePageNavigation.ts);
   [`src/taskpane/shell/Breadcrumb.tsx`](../src/taskpane/shell/Breadcrumb.tsx);
   `tests/unit/taskpane/routes.test.ts`; `tests/unit/taskpane/breadcrumb.test.tsx`;
-  `tests/unit/taskpane/pages/DashboardNoProfile.test.tsx`; ADR-0131, ADR-0135.
+  `tests/unit/taskpane/pages/PaneRouterNoProfile.test.tsx`; ADR-0131, ADR-0135.
 
   ## ADR-0138 — One h1 per pane: the page title is promoted into the header, and the redundant brand title is removed
   - **Status**: Accepted (2026-10-10)
@@ -5653,7 +5653,7 @@ uses (ADR-0031), applied to the theme layer itself.
       (ADR-0051).
   - **Evidence**: [`plans/pane-header-system-implementation-plan.md`](../plans/pane-header-system-implementation-plan.md);
     `src/taskpane/shell/PaneHeader.tsx`; `src/taskpane/shell/headerMarkers.ts`;
-    `src/taskpane/components/TaskPaneHeader.tsx` (the `paneHeader` slot);
+    `src/taskpane/shell/AppHeader.tsx` (the `paneHeader` slot);
     `tests/unit/taskpane/singleH1.test.tsx`;
     `tests/unit/taskpane/shell/paneHeader.test.tsx`; ADR-0130, ADR-0135,
     ADR-0137, ADR-0062.
@@ -5780,7 +5780,7 @@ uses (ADR-0031), applied to the theme layer itself.
   - **Not claimed**: the overlay action flow is verified in a real Word host
     only when a human verifies it. A mocked host proves the wiring, not the
     host behaviour (ADR-0051).
-- **Evidence**: [`src/taskpane/pages/Dashboard.tsx`](../src/taskpane/pages/Dashboard.tsx)
+- **Evidence**: [`src/taskpane/shell/PaneRouter.tsx`](../src/taskpane/shell/PaneRouter.tsx)
   (`overlayAccept`, `overlayAcceptAll`);
   [`src/taskpane/components/FindingDetailOverlay.tsx`](../src/taskpane/components/FindingDetailOverlay.tsx);
   [`tests/unit/taskpane/components/findingDetailOverlay.test.tsx`](../tests/unit/taskpane/components/findingDetailOverlay.test.tsx).
@@ -6558,3 +6558,67 @@ so it survives a repair that throws.
   [`tests/unit/word/sourceLocator.test.ts`](../tests/unit/word/sourceLocator.test.ts);
   [`tests/unit/word/revisionAdapter.apply.test.ts`](../tests/unit/word/revisionAdapter.apply.test.ts);
   Microsoft Learn `Word.Range.set`; ADR-0051, ADR-0144, ADR-0145.
+
+## ADR-0157 — A router is not a page, and a page is named for what it renders
+
+- **Status**: Accepted (2026-10-20)
+- **Context**: The pane's entry module was `pages/Dashboard.tsx`, and it was
+  three things at once: the router `App` lazy-loads, both whole-pane branches,
+  and the Deterministic Review surface itself. Nothing in the name said any of
+  that. The misnaming was not isolated: `components/SettingsDashboard.tsx` is the
+  LLM Settings page body, `components/TaskPaneHeader.tsx` is the app header plus
+  the navigation drawer, sitting beside `shell/PaneHeader.tsx` which is the page
+  header, and `pages/Profile.tsx` is the Deterministic Style page, whose route
+  label has been "Deterministic Style" all along. A reader looking for the
+  deterministic review page found a module named after a different product
+  concept, and a reader looking for the router found nothing at all.
+- **Decision**: Every module is named for what it renders, and a router is not a
+  page.
+  - `pages/Dashboard.tsx` → `shell/PaneRouter.tsx`. `Dashboard` → `PaneRouter`,
+    `DashboardProps` → `PaneRouterProps`, `DashboardInitialPage` →
+    `PaneInitialPage`, `DashboardWithoutProfile` → `PaneShellWithoutProfile`,
+    `DashboardWithProfile` → `PaneShellWithProfile`. The duplicate
+    `DashboardPage` alias is deleted in favour of `TaskPaneDestination`.
+  - `components/SettingsDashboard.tsx` → `components/LlmConnectionSettings.tsx`.
+  - `settings/llmDashboardModel.ts` → `settings/llmSettingsModel.ts`.
+  - `components/TaskPaneHeader.tsx` → `shell/AppHeader.tsx`.
+  - `pages/Profile.tsx` → `pages/DeterministicStyle.tsx`.
+  - Test files follow their subjects: `PaneRouterNoProfile`,
+    `PaneRouterProfileResolution`, `PaneRouterAutoScan`, `PaneRouter`,
+    `LlmConnectionSettings`, `AppHeader`.
+  - Prose that called the pane "the Dashboard" now says "the pane"; prose that
+    needed the module says `PaneRouter`.
+  - Deliberately unchanged: `ProfileEditor`, `ProfileRecordSection`,
+    `ProfileSection`, `ProfileSubsection` (they edit or describe a
+    `ProfileRecord`, which is the domain name), `ReviewModeCard` (the three
+    review _modes_ is the product's vocabulary), and every module under
+    `src/core/`.
+- **Consequences**:
+  - Positive: the name a reader searches for is the thing they want, and the two
+    header concepts are now distinguishable — `AppHeader` is the chrome,
+    `PaneHeader` is the page heading.
+  - Positive: the negative boundary fixture in
+    [`tests/unit/architecture/moduleBoundaries.test.ts`](../tests/unit/architecture/moduleBoundaries.test.ts)
+    now names the real export, `PaneRouter`, so it proves the deterministic
+    engine cannot import the router rather than proving it cannot import a
+    string that no longer exists.
+  - Cost: every importer and roughly a hundred documentation links had to move in
+    one change. `npm run docs:validate` fails on a dangling path, which is what
+    makes the rename provable — and therefore unsplittable across commits.
+  - **Recorded debt**: `shell/PaneRouter.tsx` still holds the Deterministic
+    Review surface inline, in `PaneShellWithProfile`. Extracting it into
+    `pages/DeterministicReview.tsx` is a behaviour-preserving refactor of a
+    two-thousand-line component that closes over dozens of state values. It is
+    not a rename, and bundling it with one would have put a mechanical diff and a
+    structural diff in the same commit. It stays open in
+    [`plans/taskpane-modern-ux-refactor-plan.md`](../plans/taskpane-modern-ux-refactor-plan.md).
+  - **Not claimed**: a green automated run is not a release (ADR-0051). The
+    `word-host-evidence` gate stays open.
+- **Evidence**: [`src/taskpane/shell/PaneRouter.tsx`](../src/taskpane/shell/PaneRouter.tsx);
+  [`src/taskpane/components/LlmConnectionSettings.tsx`](../src/taskpane/components/LlmConnectionSettings.tsx);
+  [`src/taskpane/settings/llmSettingsModel.ts`](../src/taskpane/settings/llmSettingsModel.ts);
+  [`src/taskpane/shell/AppHeader.tsx`](../src/taskpane/shell/AppHeader.tsx);
+  [`src/taskpane/pages/DeterministicStyle.tsx`](../src/taskpane/pages/DeterministicStyle.tsx);
+  [`src/taskpane/App.tsx`](../src/taskpane/App.tsx);
+  [`tests/unit/architecture/moduleBoundaries.test.ts`](../tests/unit/architecture/moduleBoundaries.test.ts);
+  ADR-0130, ADR-0131.

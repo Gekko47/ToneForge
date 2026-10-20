@@ -36,7 +36,7 @@ function binding(connectionId: string, overrides: Record<string, unknown> = {}) 
 /**
  * The state the dashboard's connect path actually produces.
  *
- * `SettingsDashboard.handleConnect` writes a role binding and a connection and
+ * `LlmConnectionSettings.handleConnect` writes a role binding and a connection and
  * never touches `settings.llmProvider`, which stays `"mock"` — the legacy field
  * is only written by the older `applyLlmDraft` settings form. So this is the
  * shape a user has after connecting through the role cards, and it is the shape

@@ -10,7 +10,7 @@ Adopt the security and UX intent. Reject the sequence and the server scope as wr
 Governing rules preserved:
 
 - Word task pane is a public client; it never owns long-lived credentials — see [`gatewayClient.ts`](src/ai/gateway/gatewayClient.ts:1).
-- Collapsed settings show health; expanded settings explain and offer controls — proposal §0 mandate, compatible with [`LlmSettings.tsx`](src/taskpane/pages/LlmSettings.tsx:1) and [`SettingsDashboard.tsx`](src/taskpane/components/SettingsDashboard.tsx:1).
+- Collapsed settings show health; expanded settings explain and offer controls — proposal §0 mandate, compatible with [`LlmSettings.tsx`](src/taskpane/pages/LlmSettings.tsx:1) and [`LlmConnectionSettings.tsx`](src/taskpane/components/LlmConnectionSettings.tsx:1).
 - Deterministic work never requires AI — see [`setupStatus.ts`](src/taskpane/setupStatus.ts:18).
 - Consent is separate per feature — see [`persistence.ts`](src/core/state/persistence.ts:162).
 
@@ -135,10 +135,10 @@ flowchart TD
 
 ### Phase C — Fluent accordion UI — shared component only
 
-- Create [`src/taskpane/components/settings/ModelSettingsAccordion.tsx`](src/taskpane/components/SettingsDashboard.tsx:1), [`ModelConnectionStatus.tsx`](src/taskpane/components/SettingsDashboard.tsx:1), [`ProviderSelector.tsx`](src/taskpane/components/ModelPicker.tsx:1), [`ModelSelector.tsx`](src/taskpane/components/ModelPicker.tsx:1), [`ApiKeyConnectionForm.tsx`](src/taskpane/components/OpenRouterConnectionSettings.tsx:85), [`OAuthConnectionPanel.tsx`](src/taskpane/components/RedactionSettingsSection.tsx).
+- Create [`src/taskpane/components/settings/ModelSettingsAccordion.tsx`](src/taskpane/components/LlmConnectionSettings.tsx:1), [`ModelConnectionStatus.tsx`](src/taskpane/components/LlmConnectionSettings.tsx:1), [`ProviderSelector.tsx`](src/taskpane/components/ModelPicker.tsx:1), [`ModelSelector.tsx`](src/taskpane/components/ModelPicker.tsx:1), [`ApiKeyConnectionForm.tsx`](src/taskpane/components/OpenRouterConnectionSettings.tsx:85), [`OAuthConnectionPanel.tsx`](src/taskpane/components/RedactionSettingsSection.tsx).
 - Modify [`RedactionSettingsSection.tsx`](src/taskpane/components/RedactionSettingsSection.tsx) to render two accordions; modify [`OpenRouterConnectionSettings.tsx`](src/taskpane/components/OpenRouterConnectionSettings.tsx:85) to use transient submit via [`submitBrokerApiKey()`](src/ai/gateway/gatewayClient.ts:316) then clear; modify [`LlmSettings.tsx`](src/taskpane/pages/LlmSettings.tsx:1) IA minimally.
 - Behaviour: collapsed shows [`Connected`](src/core/domain/ProviderConnection.ts:67) plus model; `not_configured` (systematic review/ToneForge_LLM_SETTINGS_SYSTEMATIC_IMPLEMENTATION.md:218) neutral; `connection_failed` (systematic review/ToneForge_LLM_SETTINGS_SYSTEMATIC_IMPLEMENTATION.md:248) red with `Test again` (systematic review/ToneForge_LLM_SETTINGS_SYSTEMATIC_IMPLEMENTATION.md:1330); no show-key control; `Replace key` (systematic review/ToneForge_LLM_SETTINGS_SYSTEMATIC_IMPLEMENTATION.md:1368) validates before swapping; `Disconnect` (systematic review/ToneForge_LLM_SETTINGS_SYSTEMATIC_IMPLEMENTATION.md:1389) confirms then calls [`disconnect()`](src/ai/gateway/gatewayClient.ts:388) plus [`clear()`](src/ai/gateway/gatewayClient.ts:136).
-- Tests: [`SettingsDashboard.test.tsx`](tests/unit/taskpane/components/SettingsDashboard.test.tsx:1), [`OpenRouterConnectionSettings.test.tsx`](tests/unit/taskpane/components/OpenRouterConnectionSettings.test.tsx:1), axe keyboard, dark plus high-contrast, narrow pane.
+- Tests: [`LlmConnectionSettings.test.tsx`](tests/unit/taskpane/components/LlmConnectionSettings.test.tsx:1), [`OpenRouterConnectionSettings.test.tsx`](tests/unit/taskpane/components/OpenRouterConnectionSettings.test.tsx:1), axe keyboard, dark plus high-contrast, narrow pane.
 - Depends on: Phase B. Gates: Fluent v8 theme via [`toneForgeTheme.ts`](src/taskpane/theme/toneForgeTheme.ts:1).
 
 ### Phase D — Decision seam plus unresolved fallback
@@ -181,7 +181,7 @@ flowchart TD
 
 ## 5. Risks with mitigations
 
-- Dual-provider UX confusion: mitigate with shared [`ModelSettingsAccordion.tsx`](src/taskpane/components/SettingsDashboard.tsx:1) and distinct Used-for copy; gate on usability review.
+- Dual-provider UX confusion: mitigate with shared [`ModelSettingsAccordion.tsx`](src/taskpane/components/LlmConnectionSettings.tsx:1) and distinct Used-for copy; gate on usability review.
 - Migration stranding single-provider users: mitigate with v15 derivation preserving model choice; test fixtures for v7–v14.
 - Decision BYOK adoption low: mitigate with `unresolved` (systematic review/ToneForge_LLM_SETTINGS_SYSTEMATIC_IMPLEMENTATION.md:416) default so consistency still delivers deterministic value with [`usedModel`](src/taskpane/troubleshooting/checks.ts:357) false.
 - OAuth expectation without broker: mitigate by gating provider options via [`isProviderAvailable()`](src/taskpane/settings/settingsModel.ts:69) and [`unavailableReason`](src/taskpane/settings/settingsModel.ts:36) per ADR-0060.

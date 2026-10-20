@@ -1,15 +1,15 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import TaskPaneHeader from "../../../../src/taskpane/components/TaskPaneHeader";
+import AppHeader from "../../../../src/taskpane/shell/AppHeader";
 import { PaneHeader } from "../../../../src/taskpane/shell";
 
-describe("TaskPaneHeader", () => {
+describe("AppHeader", () => {
   it("opens a responsive navigation panel and marks the active destination", async () => {
     const user = userEvent.setup();
     const onNavigate = vi.fn();
     render(
-      <TaskPaneHeader
+      <AppHeader
         activePage="review"
         onNavigate={onNavigate}
         paneHeader={<PaneHeader title="Deterministic Review" />}
@@ -34,7 +34,7 @@ describe("TaskPaneHeader", () => {
 
   it("closes on Escape and returns focus to the menu trigger", async () => {
     const user = userEvent.setup();
-    render(<TaskPaneHeader activePage="review" onNavigate={vi.fn()} paneHeader={null} />);
+    render(<AppHeader activePage="review" onNavigate={vi.fn()} paneHeader={null} />);
     const trigger = screen.getByRole("button", { name: "Open navigation" });
     await user.click(trigger);
     expect(screen.getByRole("dialog", { name: "ToneForge navigation" })).toBeInTheDocument();
@@ -47,7 +47,7 @@ describe("TaskPaneHeader", () => {
 
   it("traps keyboard focus in the open navigation dialog", async () => {
     const user = userEvent.setup();
-    render(<TaskPaneHeader activePage="review" onNavigate={vi.fn()} paneHeader={null} />);
+    render(<AppHeader activePage="review" onNavigate={vi.fn()} paneHeader={null} />);
     const trigger = screen.getByRole("button", { name: "Open navigation" });
     await user.click(trigger);
     const dialog = screen.getByRole("dialog", { name: "ToneForge navigation" });
@@ -62,7 +62,7 @@ describe("TaskPaneHeader", () => {
 
   it("returns focus to the menu trigger when navigation closes", async () => {
     const user = userEvent.setup();
-    render(<TaskPaneHeader activePage="review" onNavigate={vi.fn()} paneHeader={null} />);
+    render(<AppHeader activePage="review" onNavigate={vi.fn()} paneHeader={null} />);
     const trigger = screen.getByRole("button", { name: "Open navigation" });
     await user.click(trigger);
     const closeButton = screen.getByRole("button", { name: "Close navigation" });
@@ -74,7 +74,7 @@ describe("TaskPaneHeader", () => {
   describe("the pane header slot", () => {
     it("renders the pane header content the caller supplies", () => {
       render(
-        <TaskPaneHeader
+        <AppHeader
           activePage="review"
           onNavigate={vi.fn()}
           paneHeader={
@@ -99,7 +99,7 @@ describe("TaskPaneHeader", () => {
     });
 
     it("renders no pane header when none is supplied", () => {
-      render(<TaskPaneHeader activePage="review" onNavigate={vi.fn()} />);
+      render(<AppHeader activePage="review" onNavigate={vi.fn()} />);
       expect(screen.queryByText("Deterministic Review")).not.toBeInTheDocument();
     });
   });
@@ -118,7 +118,7 @@ describe("TaskPaneHeader", () => {
       const user = userEvent.setup();
       const onNavigate = vi.fn();
       const { rerender } = render(
-        <TaskPaneHeader
+        <AppHeader
           activePage="semantic-review"
           onNavigate={onNavigate}
           paneHeader={<PaneHeader title="Semantic Review" />}
@@ -139,7 +139,7 @@ describe("TaskPaneHeader", () => {
       // And the style page is a destination in its own right, not a mode of the
       // review page — otherwise `aria-current` would never be able to mark it.
       rerender(
-        <TaskPaneHeader
+        <AppHeader
           activePage="semantic-style"
           onNavigate={onNavigate}
           paneHeader={<PaneHeader title="Semantic Style" />}
@@ -156,7 +156,7 @@ describe("TaskPaneHeader", () => {
     it("groups the three review modes together and the two styles together", async () => {
       const user = userEvent.setup();
       render(
-        <TaskPaneHeader
+        <AppHeader
           activePage="review"
           onNavigate={vi.fn()}
           paneHeader={<PaneHeader title="Deterministic Review" />}
@@ -194,7 +194,7 @@ describe("TaskPaneHeader", () => {
       const user = userEvent.setup();
       const onNavigate = vi.fn();
       render(
-        <TaskPaneHeader
+        <AppHeader
           activePage="review"
           onNavigate={onNavigate}
           paneHeader={<PaneHeader title="Deterministic Review" />}
@@ -228,7 +228,7 @@ describe("TaskPaneHeader", () => {
     it("no longer offers the single 'Semantic' page the split replaced", async () => {
       const user = userEvent.setup();
       render(
-        <TaskPaneHeader
+        <AppHeader
           activePage="review"
           onNavigate={vi.fn()}
           paneHeader={<PaneHeader title="Deterministic Review" />}

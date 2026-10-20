@@ -65,11 +65,11 @@ vi.mock("../../../src/core/state", () => ({
   subscribeToState: () => () => undefined,
 }));
 
-import Dashboard from "../../../src/taskpane/pages/Dashboard";
+import PaneRouter from "../../../src/taskpane/shell/PaneRouter";
 
 describe("one h1 per pane (ADR-0138)", () => {
   it("renders exactly one h1, with the page title as its text", () => {
-    render(<Dashboard initialPage="review" />);
+    render(<PaneRouter initialPage="review" />);
 
     const h1s = screen.getAllByRole("heading", { level: 1 });
     expect(h1s).toHaveLength(1);
@@ -77,7 +77,7 @@ describe("one h1 per pane (ADR-0138)", () => {
   });
 
   it("does not render the brand title as a heading", () => {
-    render(<Dashboard initialPage="review" />);
+    render(<PaneRouter initialPage="review" />);
 
     // The product name may appear in the navigation drawer, but not as a heading.
     const h1s = screen.getAllByRole("heading", { level: 1 });

@@ -52,7 +52,7 @@ working tree disagrees with a plan, the working tree is the finding.
   `GovernanceProfile.ts`.
 - `src/word/` — `documentObserver.ts`, `analysisAcquisition.ts`.
 - `src/analysis/` — `incrementalCoordinator.ts`, `coverage.ts`.
-- `src/taskpane/` — `pages/Dashboard.tsx`, `findingGroups.ts`,
+- `src/taskpane/` — `shell/PaneRouter.tsx`, `findingGroups.ts`,
   `coverageVerdict.ts`, `reviewGate.ts`, `batchApproval.ts`,
   `occurrenceIdentity.ts`, `approvalControls.ts`, and the deterministic
   dashboard components (`FindingsList`, `FindingCard`, `FindingGroupCard`,

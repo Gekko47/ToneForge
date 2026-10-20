@@ -6,7 +6,7 @@ The dev gateway ([`dev-gateway.mjs`](../scripts/dev-gateway.mjs)) is fully wired
 
 ## Root Cause
 
-In [`webpack.dev.js:52-62`](../webpack.dev.js:52), the `publicDevEnv` object lists every environment variable the browser bundle can access. `LLM_BROKER_URL` is missing from this list, so `env.LLM_BROKER_URL` is always `undefined` in the browser, and [`SettingsDashboard.tsx:34`](../src/taskpane/components/SettingsDashboard.tsx:34) gets an empty string for `gatewayOrigin`.
+In [`webpack.dev.js:52-62`](../webpack.dev.js:52), the `publicDevEnv` object lists every environment variable the browser bundle can access. `LLM_BROKER_URL` is missing from this list, so `env.LLM_BROKER_URL` is always `undefined` in the browser, and [`LlmConnectionSettings.tsx:34`](../src/taskpane/components/LlmConnectionSettings.tsx:34) gets an empty string for `gatewayOrigin`.
 
 ## Fix
 
@@ -42,7 +42,7 @@ request falls through to static serving and 404s. The prefix is required.
 
 1. [`env.ts:43`](../src/core/config/env.ts:43) already accepts `LLM_BROKER_URL` in its Zod schema
 2. [`gatewayClient.ts:128`](../src/ai/gateway/gatewayClient.ts:128) already validates it — a same-origin path (`/`) is accepted
-3. [`SettingsDashboard.tsx:34`](../src/taskpane/components/SettingsDashboard.tsx:34) already reads `env.LLM_BROKER_URL` and passes it to `OpenRouterConnectionSettings`
+3. [`LlmConnectionSettings.tsx:34`](../src/taskpane/components/LlmConnectionSettings.tsx:34) already reads `env.LLM_BROKER_URL` and passes it to `OpenRouterConnectionSettings`
 4. [`OpenRouterConnectionSettings.tsx:84`](../src/taskpane/components/OpenRouterConnectionSettings.tsx:84) already creates a gateway client with that origin
 5. The dev gateway middleware is already mounted on the dev server
 
@@ -112,7 +112,7 @@ showed "Connected".
 
 **Root cause.** Two surfaces read connection state through two different paths:
 
-- The role cards read [`buildRoleConnectionViews`](../src/taskpane/settings/llmDashboardModel.ts:33),
+- The role cards read [`buildRoleConnectionViews`](../src/taskpane/settings/llmSettingsModel.ts:33),
   which resolves the binding's `connectionId` against `providerConnections` and
   checks `status === "connected"`. Correct.
 - The setup checklist read [`setupStatusFromState`](../src/taskpane/setupStatus.ts:83),
@@ -120,7 +120,7 @@ showed "Connected".
   through `connectionFromSettings`, which returns `undefined` whenever
   `settings.llmProvider === "mock"`.
 
-The dashboard's connect path ([`SettingsDashboard.handleConnect`](../src/taskpane/components/SettingsDashboard.tsx:121))
+The dashboard's connect path ([`LlmConnectionSettings.handleConnect`](../src/taskpane/components/LlmConnectionSettings.tsx:121))
 writes a role binding and a `providerConnections` entry and **never touches
 `settings.llmProvider`**, so that legacy field stays `"mock"` forever. Every
 surface fed by the setup checklist therefore contradicted the role cards.

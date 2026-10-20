@@ -106,14 +106,14 @@ reachable only through `prepareTrackedEditing`. ADR-0058 recorded.
 
 **Current defect.** [`PendingChanges.tsx:16`](../src/taskpane/components/PendingChanges.tsx)
 declares `applyDisabledReason`, and lines 58-65 already gate `canApply` and wire
-`aria-describedby` on it. [`Dashboard.tsx:619-629`](../src/taskpane/pages/Dashboard.tsx)
+`aria-describedby` on it. [`Dashboard.tsx:619-629`](../src/taskpane/shell/PaneRouter.tsx)
 never passes it. A user on a host without revision support sees an enabled
 Apply, clicks, and only then reads "This Word host does not expose the revision
 capability."
 
 **Files to edit.**
 
-- `src/taskpane/pages/Dashboard.tsx` — add a `useMemo` computing the reason from
+- `src/taskpane/shell/PaneRouter.tsx` — add a `useMemo` computing the reason from
   state already held: `caps` (line 159), `pendingPlan` (line 520), and
   `isTrackedEditingEnabled()` imported from `src/reformat`. Pass it to
   `PendingChanges` at line 619.
@@ -173,14 +173,14 @@ operation. With a ready host, Apply is enabled and unchanged.
 **Goal.** The user learns what their host can do before planning, not after
 applying.
 
-**Current defect.** [`Dashboard.tsx:701`](../src/taskpane/pages/Dashboard.tsx)
+**Current defect.** [`Dashboard.tsx:701`](../src/taskpane/shell/PaneRouter.tsx)
 renders "Host readiness is checked when a review or safe reformat is attempted"
 whenever `caps === null` — and never renders the verdict when it is not null.
 The probe result from line 205 is used for the observer and nothing else.
 
 **Files to edit.**
 
-- `src/taskpane/pages/Dashboard.tsx` — replace the footnote with a
+- `src/taskpane/shell/PaneRouter.tsx` — replace the footnote with a
   `MessageBar` (Fluent, matching the design-system work in Phase 5, or
   `tf-debug-warning` if the Phase 5 work has not landed) stating one of:
   ready / no revision support / probe failed.
@@ -229,7 +229,7 @@ preview exists. The Troubleshooting panel and the main page use one wording.
 - `src/commands/commandDefinitions.json` — four entries after the collapse.
 - `manifest.json` and `manifest.xml` — ribbon controls must match; validated by
   [`scripts/validate-manifest.mjs`](../scripts/validate-manifest.mjs).
-- `src/taskpane/pages/Dashboard.tsx` — the target consumer at line 247.
+- `src/taskpane/shell/PaneRouter.tsx` — the target consumer at line 247.
 
 **Tests.**
 
@@ -262,7 +262,7 @@ dispatches `plan/selectFinding`; [`FindingsList.tsx:16`](../src/taskpane/compone
 never receives `selectedFindingIndex`. The toolbar announces "Finding 4 of 12"
 and nothing is highlighted, scrolled to, or announced as selected.
 
-**Defect B — Review.** [`Dashboard.tsx:454`](../src/taskpane/pages/Dashboard.tsx)
+**Defect B — Review.** [`Dashboard.tsx:454`](../src/taskpane/shell/PaneRouter.tsx)
 `markForReview` mutates a React copy of `status.findings`. The next observer
 emission overwrites it. Worse, `GovernanceDashboard.tsx:58`
 counts `reviewed` as **open**, so a reviewed finding still inflates the
@@ -282,7 +282,7 @@ mandatory count.
   guarded so it does not fire during initial render.
 - `src/taskpane/taskpane.css` — one new rule for the selected state using the
   existing `--tf-accent` token (line 8), not a literal.
-- `src/taskpane/pages/Dashboard.tsx` — pass `selectedIndex` through; replace
+- `src/taskpane/shell/PaneRouter.tsx` — pass `selectedIndex` through; replace
   `markForReview` with a persisted call.
 - `src/word/documentObserver.ts` — add `reviewFinding(fingerprint, status)` to the
   returned object so the owner of `state.findings` mutates its own state, and
@@ -290,7 +290,7 @@ mandatory count.
 - `src/taskpane/findingFingerprint.ts` — reuse; the ignore path already persists
   fingerprints to `localStorage` under
   `ToneForge.IgnoredFindingFingerprints.v1`
-  ([`Dashboard.tsx:54`](../src/taskpane/pages/Dashboard.tsx)). Add a parallel
+  ([`Dashboard.tsx:54`](../src/taskpane/shell/PaneRouter.tsx)). Add a parallel
   reviewed store rather than a new persistence mechanism, so a reviewed finding
   survives a rescan without a state-schema change.
 - `src/taskpane/components/GovernanceDashboard.tsx` — decide and document
@@ -311,7 +311,7 @@ not the helper — the Dashboard computes it and passes it in. Check
   carries `aria-current`; listbox roles present.
 - `tests/unit/word/documentObserver.test.ts` — extend: a reviewed finding is
   still emitted as `reviewed` after a subsequent scan.
-- `tests/unit/taskpane/pages/DashboardNoProfile.test.tsx` style render test for
+- `tests/unit/taskpane/pages/PaneRouterNoProfile.test.tsx` style render test for
   the reviewed counts.
 
 **Risk.** Medium. The observer's emission contract changes, and several
@@ -331,8 +331,8 @@ reviewed separately.
 during render.
 
 **Current defect.** `loadState()` is called in three render bodies:
-[`Dashboard.tsx:521`](../src/taskpane/pages/Dashboard.tsx),
-[`Dashboard.tsx:638`](../src/taskpane/pages/Dashboard.tsx), and
+[`Dashboard.tsx:521`](../src/taskpane/shell/PaneRouter.tsx),
+[`Dashboard.tsx:638`](../src/taskpane/shell/PaneRouter.tsx), and
 `ReformatPanel.tsx:52`.
 Nothing re-renders when a Settings section saves, so a consent or provider change
 made in Settings is not visible until the user navigates away and back. The
@@ -383,17 +383,17 @@ observable policy state).
 
 **Goal.** A user with no profile is not locked out of Settings.
 
-**Current defect.** [`Dashboard.tsx:141-153`](../src/taskpane/pages/Dashboard.tsx)
-returns a bare `<main className="tf-card">` with no `TaskPaneHeader`. Settings,
+**Current defect.** [`Dashboard.tsx:141-153`](../src/taskpane/shell/PaneRouter.tsx)
+returns a bare `<main className="tf-card">` with no `AppHeader`. Settings,
 Troubleshooting, and the theme control are unreachable until a profile exists —
 including the consent toggle the user may need before trusting any AI feature.
 
-**Files to edit.** `src/taskpane/pages/Dashboard.tsx` — render
-`TaskPaneHeader` in the no-profile branch; allow navigation to `settings` and
+**Files to edit.** `src/taskpane/shell/PaneRouter.tsx` — render
+`AppHeader` in the no-profile branch; allow navigation to `settings` and
 `troubleshooting`; keep `home` and `ai-review` disabled with the existing
 "needs a style profile" reason.
 
-**Tests.** `tests/unit/taskpane/pages/DashboardNoProfile.test.tsx` — extend:
+**Tests.** `tests/unit/taskpane/pages/PaneRouterNoProfile.test.tsx` — extend:
 with no profile, the header renders and Settings is reachable; Scan and Apply
 remain unavailable with an explanation.
 
@@ -509,11 +509,11 @@ maintainer and inflate coverage with unreachable code.
 **Clean up the re-export that made the dead path reachable.**
 [`src/reformat/index.ts:13`](../src/reformat/index.ts) exports
 `reviewEntireDocument` and line 1 exports `FullReviewResult`, and
-[`Dashboard.tsx:520`](../src/taskpane/pages/Dashboard.tsx) passes `null` for
+[`Dashboard.tsx:520`](../src/taskpane/shell/PaneRouter.tsx) passes `null` for
 both the full and spot arguments to `resolvePendingPlan` while line 5 imports
 `SpotReviewResult`. Collapse `resolvePendingPlan` to take the reformat result
 only, and delete the two dead parameters. Its test is
-[`Dashboard.test.ts:34`](../tests/unit/taskpane/pages/Dashboard.test.ts).
+[`PaneRouter.test.ts:34`](../tests/unit/taskpane/pages/PaneRouter.test.ts).
 
 **ADR.** 0059: "Phase D/E review surfaces are removed; their engines are
 retained or deleted per item, and the deterministic-first rule is unchanged."
@@ -550,7 +550,7 @@ list, and most reviewers will not open the add-in.
 - `src/taskpane/components/PendingChanges.tsx` — render the button only when
   `coverage?.complete === true`. When incomplete, the button is disabled with
   the existing coverage reason already rendered at line 121.
-- `src/taskpane/pages/Dashboard.tsx` — pass the current plan and findings.
+- `src/taskpane/shell/PaneRouter.tsx` — pass the current plan and findings.
 
 **Tests.**
 
@@ -631,7 +631,7 @@ feedback). Keep the single-purpose regions in the leaf components: a finding
 card's navigation result is not a burst and collapsing it would delay a
 per-card message the user is waiting on.
 
-**Files.** `src/taskpane/pages/Dashboard.tsx`; delete
+**Files.** `src/taskpane/shell/PaneRouter.tsx`; delete
 `tests/unit/taskpane/settings/useAnnouncement.test.tsx` only if the hook is
 deleted — it is not, so the test stays.
 
@@ -662,7 +662,7 @@ same content.
 **Files.** `src/core/state/persistence.ts`, `src/core/config/env.ts` if it is
 referenced, `src/taskpane/settings/settingsModel.ts`,
 `src/core/state/migration.ts`, `src/taskpane/components/TelemetrySettingsSection.tsx`
-(delete), `src/taskpane/components/SettingsDashboard.tsx` (remove the import), plus
+(delete), `src/taskpane/components/LlmConnectionSettings.tsx` (remove the import), plus
 every state fixture under `tests/fixtures/` and the state tests.
 
 **Migration.** Per ADR-0015 and the rule in
@@ -731,7 +731,7 @@ governance dashboard a real policy rather than a label derived from
   checkbox groups; scope checkbox groups; terminology editor reusing the
   `term: replacement` parser already proven in
   [`ProfileEditor.tsx:159`](../src/taskpane/components/ProfileEditor.tsx).
-- `src/taskpane/pages/Profile.tsx` — render it alongside
+- `src/taskpane/pages/DeterministicStyle.tsx` — render it alongside
   `ProfileRecordSection`.
 - `src/taskpane/components/ProfileEditor.tsx:33` — pass a current governance
   profile to `VersionDiff`, whose governance branch at
@@ -831,7 +831,7 @@ before the run.
 
 **Current state.** `wordParagraphEvents.ts:62`
 normalises `uniqueLocalIds` and computes `requiresFullRescan`.
-[`Dashboard.tsx:236`](../src/taskpane/pages/Dashboard.tsx) wires the adapter
+[`Dashboard.tsx:236`](../src/taskpane/shell/PaneRouter.tsx) wires the adapter
 and line 237 discards the change payload entirely, calling `onDocumentChanged()`.
 The observer then examines every acquired node
 ([`documentObserver.ts:144`](../src/word/documentObserver.ts)).
@@ -844,7 +844,7 @@ The observer then examines every acquired node
   to a full rescan otherwise. Retention must not resurrect findings for nodes
   that were deleted, which is the conservative-full-rescan bug already fixed in
   Phase 0.
-- `src/taskpane/pages/Dashboard.tsx` — pass the change payload through instead of
+- `src/taskpane/shell/PaneRouter.tsx` — pass the change payload through instead of
   discarding it.
 - `src/word/documentObserver.ts` — emit the scope actually examined so the
   coverage banner stays truthful.

@@ -5,7 +5,7 @@
  * occurrence in a group, against the review session T14 established. It does not
  * build a plan and does not apply anything. It is also not just `reviewFinding`
  * called N times: the difference is the all-or-nothing rule below, which is the
- * whole reason this module exists rather than a loop in the Dashboard.
+ * whole reason this module exists rather than a loop in the pane.
  *
  * **All or nothing.** A group of seven occurrences where three can be approved
  * and four cannot is a group where the obvious implementation records three

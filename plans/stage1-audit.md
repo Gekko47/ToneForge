@@ -99,7 +99,7 @@ Evidence: [`FindingSchema`](src/core/domain/Finding.ts) and [`ChangeSchema`](src
 Evidence: [`getDocumentSnapshot()`](src/word/documentReader.ts) reads `context.document.url` at [`documentReader.ts`](src/word/documentReader.ts) — Word JS has no such prop, always `unknown`. No chunking, hashing, or paragraph-range DTOs needed for Stage 24 perf and Stage 22 stale guard.
 
 **M3 — Dependency and UI stack drift**
-Evidence: [`package.json`](package.json) uses `@fluentui/react` v8 but [`architecture.md`](docs/architecture.md) and [`plan.md`](plans/plan.md) mandate Fluent v9. No `office-js` package, relies on [`office.d.ts`](src/types/office.d.ts). [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx) nests v8 `ThemeProvider` inside local provider. [`App.tsx`](src/taskpane/App.tsx) has no error boundary despite `react-error-boundary` dependency.
+Evidence: [`package.json`](package.json) uses `@fluentui/react` v8 but [`architecture.md`](docs/architecture.md) and [`plan.md`](plans/plan.md) mandate Fluent v9. No `office-js` package, relies on [`office.d.ts`](src/types/office.d.ts). [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx) nests v8 `ThemeProvider` inside local provider. [`App.tsx`](src/taskpane/App.tsx) has no error boundary despite `react-error-boundary` dependency.
 
 **M4 — Tooling config drift**
 Evidence: [`tsconfig.json`](tsconfig.json) omits `exactOptionalPropertyTypes` required by [`plan.md`](plans/plan.md). [`validate-manifest.mjs`](scripts/validate-manifest.mjs) version check is wrong. [`stage-verify.mjs`](scripts/stage-verify.mjs) runs full build every time with no per-stage filter. [`setup.ts`](tests/setup.ts) Office mock `getSelection: vi.fn()` returns undefined and `selection` vs `getSelection` shape mismatch, so future Word tests will throw.
@@ -178,7 +178,7 @@ Validation: persistence tests for Office path with `saveAsync` mock, corrupted J
 Completion: settings survive reload in Word, migrations tested.
 
 **R8 — Fix reader, helpers, and stack drift**
-Actions: replace `document.url` in [`documentReader.ts`](src/word/documentReader.ts) with stable doc ID via `properties` or hash of text, add `hashDocument()` via FNV or SHA-256 for stale guard, add chunked read for large docs. Fix [`officeHelpers.ts`](src/shared/office/officeHelpers.ts) typing to `Word.RequestContext`. Decide Fluent v8 vs v9 and align [`package.json`](package.json), [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx), [`architecture.md`](docs/architecture.md). Add `exactOptionalPropertyTypes` to [`tsconfig.json`](tsconfig.json) or amend plan. Add `@vitest/coverage-v8`, fix [`setup.ts`](tests/setup.ts) mock shape.
+Actions: replace `document.url` in [`documentReader.ts`](src/word/documentReader.ts) with stable doc ID via `properties` or hash of text, add `hashDocument()` via FNV or SHA-256 for stale guard, add chunked read for large docs. Fix [`officeHelpers.ts`](src/shared/office/officeHelpers.ts) typing to `Word.RequestContext`. Decide Fluent v8 vs v9 and align [`package.json`](package.json), [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx), [`architecture.md`](docs/architecture.md). Add `exactOptionalPropertyTypes` to [`tsconfig.json`](tsconfig.json) or amend plan. Add `@vitest/coverage-v8`, fix [`setup.ts`](tests/setup.ts) mock shape.
 Validation: `npm run typecheck`, `npm run build`, `npm run test:coverage` shows >=80% on touched modules.
 Completion: reader returns stable IDs and hashes, stack consistent, coverage runs.
 

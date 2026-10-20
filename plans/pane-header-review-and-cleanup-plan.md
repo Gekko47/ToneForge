@@ -32,7 +32,7 @@ missing flagship fact) and B1 (the height/padding defect the eye sees first).
 **A1. The flagship review header is missing two required markers.**
 `ReviewHeaderInput.lastScan` is declared at
 [`headerMarkers.ts:48`](src/taskpane/shell/headerMarkers.ts:48) and passed from
-[`Dashboard.tsx:366`](src/taskpane/pages/Dashboard.tsx:366), but
+[`Dashboard.tsx:366`](src/taskpane/shell/PaneRouter.tsx:366), but
 [`reviewHeaderMarkers()`](src/taskpane/shell/headerMarkers.ts:239) never reads it.
 The plan §6.2 flagship requires a `Last scan` marker ("never" when nothing has
 been scanned) and a `Scope` marker built from `scopeLabel` (§6.2). Neither is
@@ -56,8 +56,8 @@ its export once no import remains.
 **A3. Long intros live in the header instead of the body.**
 Plan §8 Phase 5 says long intros become the first `Section` description and only
 short intros become the header `description`. The delivered headers pass ~150
-chars for Semantic Review ([`Dashboard.tsx:383`](src/taskpane/pages/Dashboard.tsx:383))
-and ~300 chars for Deterministic Style ([`Dashboard.tsx:410`](src/taskpane/pages/Dashboard.tsx:410)).
+chars for Semantic Review ([`Dashboard.tsx:383`](src/taskpane/shell/PaneRouter.tsx:383))
+and ~300 chars for Deterministic Style ([`Dashboard.tsx:410`](src/taskpane/shell/PaneRouter.tsx:410)).
 §5.6 forces a single ellipsised line, so the text is clipped to a fragment that
 conveys little — and it costs a full row of height. _Recommendation:_ one clause
 in the header; the long text moves into the page body's first `Section`.
@@ -69,7 +69,7 @@ description. _Recommendation:_ drop it (and with it ~28px of height) or update �
 **A5. Contextual actions are unfulfilled.**
 §6.1/§7.2 give every review pane header actions (`Re-scan`, `Preview changes`),
 but no `PaneHeader` call in
-[`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx:314) passes `actions`; the
+[`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx:314) passes `actions`; the
 actions live in the page bodies instead. This keeps the header slim, so it is
 not urgent — but §6.1 should be corrected to match, or the actions wired.
 _Recommendation:_ correct §6.1 (page-body actions are the delivered design).

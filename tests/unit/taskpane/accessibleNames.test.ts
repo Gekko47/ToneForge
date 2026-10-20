@@ -6,7 +6,7 @@
  * asserted elsewhere: the focus-visible outline is guarded in
  * `nativeFieldMarkers.test.ts`, the single live region in the Dashboard and
  * DebuggingPanel tests, and the navigation drawer's focus trap and restore in
- * `TaskPaneHeader.test.tsx`. axe and real screen-reader announcement are manual
+ * `AppHeader.test.tsx`. axe and real screen-reader announcement are manual
  * evidence (plan §11.2) — no axe dependency is added for them (Ponytail).
  *
  * What is left, and what this file guards, is the one thing a text scan can

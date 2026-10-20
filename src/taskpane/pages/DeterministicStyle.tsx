@@ -8,7 +8,7 @@ import { saveProfileRecord } from "../../core/state/persistence";
 import type { ProfileRecord } from "../../core/domain/ProfileRecord";
 import type { WordCapabilities } from "../../word/capabilityProbe";
 
-export interface ProfileProps {
+export interface DeterministicStyleProps {
   onBack: () => void;
   /**
    * The probed Word capabilities, forwarded to the profile editor.
@@ -20,7 +20,10 @@ export interface ProfileProps {
   capabilities?: WordCapabilities | null;
 }
 
-export default function Profile({ onBack, capabilities = null }: ProfileProps): React.ReactNode {
+export default function DeterministicStyle({
+  onBack,
+  capabilities = null,
+}: DeterministicStyleProps): React.ReactNode {
   const [record, setRecord] = React.useState<ProfileRecord | null>(
     readActiveGovernanceContext().record,
   );

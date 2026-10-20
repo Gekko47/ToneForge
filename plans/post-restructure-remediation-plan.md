@@ -88,14 +88,14 @@ my position, so implementation does not repeat them:
 
 ### D1 — First run has no Home surface
 
-[`Dashboard()`](../src/taskpane/pages/Dashboard.tsx:153) returns
-[`NoProfileSetup`](../src/taskpane/pages/Dashboard.tsx:176) with no deterministic
+[`Dashboard()`](../src/taskpane/shell/PaneRouter.tsx:153) returns
+[`NoProfileSetup`](../src/taskpane/shell/PaneRouter.tsx:176) with no deterministic
 profile, and that component's
-[`navigate()`](../src/taskpane/pages/Dashboard.tsx:185) collapses every
+[`navigate()`](../src/taskpane/shell/PaneRouter.tsx:185) collapses every
 destination except `settings`, `troubleshooting`, and `home` back to `home` —
 which _is_ the profile editor. The header's other destinations are visible and
 inert. The whole pane, including the observer and auto-preview, lives in
-`DashboardWithProfile`, which never mounts without a profile.
+`PaneShellWithProfile`, which never mounts without a profile.
 
 **Fix (S1):** extract the app shell so every page renders regardless of profile
 state; add a Home page carrying the three-item checklist, per-item warnings, and
@@ -104,7 +104,7 @@ settings links; make blocked destinations honest rather than silently redirectin
 ### D2 — Naming
 
 `Document Governance` is set in
-[`TaskPaneHeader.DESTINATIONS`](../src/taskpane/components/TaskPaneHeader.tsx:24)
+[`AppHeader.DESTINATIONS`](../src/taskpane/shell/AppHeader.tsx:24)
 and repeated in `GovernanceDashboard`, seven breadcrumbs,
 `ScanningSettingsSection`, and `troubleshooting/checks.ts`.
 
@@ -118,9 +118,9 @@ Three distinct defects, all confirmed in code.
 
 **D3.1 — the gate judges in a namespace it cannot address.** The finding the user
 clicks comes from the **observer's** list
-([`Dashboard.tsx:891`](../src/taskpane/pages/Dashboard.tsx:891)); the plan comes
+([`Dashboard.tsx:891`](../src/taskpane/shell/PaneRouter.tsx:891)); the plan comes
 from the **preview run**
-([`Dashboard.tsx:927`](../src/taskpane/pages/Dashboard.tsx:927));
+([`Dashboard.tsx:927`](../src/taskpane/shell/PaneRouter.tsx:927));
 `reviewFinding` matches by `change.findingId === finding.id`
 ([`reviewGate.ts:73`](../src/taskpane/reviewGate.ts:73)). Separate runs issue
 separate uuids, so the match can never succeed and every observer-sourced finding
@@ -134,7 +134,7 @@ two different identities for one decision and disagree.** This is not a messagin
 defect: the gate's verdict carries no information.
 
 **D3.2 — the full plan silently stands in for the reviewed subset.**
-[`Dashboard.tsx:929`](../src/taskpane/pages/Dashboard.tsx:929) does
+[`Dashboard.tsx:929`](../src/taskpane/shell/PaneRouter.tsx:929) does
 `reviewedPlan(...) ?? reviewedOnly.plan`. `reviewedPlan` returns `null` both when
 nothing is reviewed and when the reviewed subset is empty, so the fallback
 substitutes the **entire unreviewed plan** — unreviewed changes presented as
@@ -142,7 +142,7 @@ reviewed, with Apply able to write them.
 
 **D3.3 — reviewed state is unversioned and unowned.** Keys live in
 `localStorage["ToneForge.ReviewedFindingFingerprints.v1"]`
-([`Dashboard.tsx:63`](../src/taskpane/pages/Dashboard.tsx:63)), outside
+([`Dashboard.tsx:63`](../src/taskpane/shell/PaneRouter.tsx:63)), outside
 `PersistedState` and outside the migration chain, so no write to it triggers the
 store subscription the rest of the pane relies on. The message shown to the user
 is set at click time and is not recomputed when a preview later lands.
@@ -203,7 +203,7 @@ The screenshot's `unprocessed` line is that exact string and the screenshot
 document is visibly quote-heavy. **This is the first thing to test in W5.**
 
 **D5.2 — the preview never passes real capabilities.**
-[`Dashboard.tsx:457`](../src/taskpane/pages/Dashboard.tsx:457) calls
+[`Dashboard.tsx:457`](../src/taskpane/shell/PaneRouter.tsx:457) calls
 `reformatDocument` with no `capabilities`, so the orchestrator falls back to
 [`FALLBACK_CAPABILITIES`](../src/reformat/orchestrator.ts:92) — every flag
 `false`. That is why the report lists `styles, styleBuiltin, isListItem, listItem,
@@ -273,7 +273,7 @@ a colour-literal guard. Word rendering remains a verification gate.
 - Reviewed is conveyed mainly by text and button state, with no distinct card
   treatment.
 - Consistency findings are appended **after** observer ignores are filtered
-  ([`Dashboard.tsx:891`](../src/taskpane/pages/Dashboard.tsx:891)), so the visible
+  ([`Dashboard.tsx:891`](../src/taskpane/shell/PaneRouter.tsx:891)), so the visible
   list and the open summary can disagree.
 - The section header count (5) and the table count (2) differ with no label
   explaining which is which.
@@ -342,7 +342,7 @@ range.start` alone satisfies neither, and `nodeId` can be absent.
 ### W1 — Home page and first-run onboarding (S1)
 
 - [ ] Extract the app shell — header, live region, navigation, page switch — out
-      of `DashboardWithProfile` so every page renders regardless of profile state.
+      of `PaneShellWithProfile` so every page renders regardless of profile state.
 - [ ] Create `src/taskpane/pages/Home.tsx` rendering the three-item checklist
       from `setupStatus`, each row stating in words what is unavailable until it is
       done and offering a link to the page that fixes it.
@@ -356,7 +356,7 @@ range.start` alone satisfies neither, and `nodeId` can be absent.
       unavailable, without implying deterministic checks are affected.
 - [ ] Keep profile creation on the Deterministic Style Profile tab; Home links to
       it rather than embedding the editor.
-- [ ] Delete [`NoProfileSetup`](../src/taskpane/pages/Dashboard.tsx:176) and its
+- [ ] Delete [`NoProfileSetup`](../src/taskpane/shell/PaneRouter.tsx:176) and its
       redirect logic.
 - [ ] Tests: with no profile, every nav item renders its page; each checklist item
       reflects its true state; the stated blocker matches the actual gate; no page is
@@ -365,7 +365,7 @@ range.start` alone satisfies neither, and `nodeId` can be absent.
 ### W2 — Rename the review surface (S2)
 
 - [ ] Rename the navigation label to **Deterministic Review** in
-      [`TaskPaneHeader.DESTINATIONS`](../src/taskpane/components/TaskPaneHeader.tsx:24).
+      [`AppHeader.DESTINATIONS`](../src/taskpane/shell/AppHeader.tsx:24).
 - [ ] Update every user-visible string: breadcrumbs on all pages, the
       `GovernanceDashboard` heading and `aria-label`, `ScanningSettingsSection` copy,
       `troubleshooting/checks.ts` remedy text, coverage and readiness copy, and
@@ -383,7 +383,7 @@ range.start` alone satisfies neither, and `nodeId` can be absent.
       list must reach Pending Changes without a re-scan. Add a test that fails against
       today's `findingId` match.
 - [ ] Remove the `?? reviewedOnly.plan` fallback in
-      [`Dashboard.tsx`](../src/taskpane/pages/Dashboard.tsx:929). A missing or empty
+      [`Dashboard.tsx`](../src/taskpane/shell/PaneRouter.tsx:929). A missing or empty
       reviewed projection must never restore the full plan. Make
       `reviewedPlan` return a discriminated result so the three states are
       distinguishable: no plan yet, plan with nothing reviewed, plan with a reviewed

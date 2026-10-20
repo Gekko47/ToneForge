@@ -15,7 +15,7 @@ import ReactDOM from "react-dom/client";
 import { ErrorBoundary } from "react-error-boundary";
 import App from "./App";
 import "./taskpane.css";
-import type { DashboardInitialPage } from "./pages/Dashboard";
+import type { PaneInitialPage } from "./shell/PaneRouter";
 
 /*
  * The ResizeObserver loop error is a benign browser warning, not a real
@@ -64,7 +64,7 @@ function renderFallback(): React.ReactNode {
   );
 }
 
-function mount(initialPage?: DashboardInitialPage): void {
+function mount(initialPage?: PaneInitialPage): void {
   const rootEl = document.getElementById("root");
   if (!rootEl) {
     document.body.innerHTML = '<div id="root"></div>';
@@ -91,7 +91,7 @@ function mount(initialPage?: DashboardInitialPage): void {
  * cannot ask an already-open pane to navigate. The page it loads is the
  * instruction (ADR-0109).
  */
-export function start(initialPage?: DashboardInitialPage): void {
+export function start(initialPage?: PaneInitialPage): void {
   if (document.readyState === "loading") {
     // Wrapped rather than passed directly: `mount` takes a page, and an event
     // listener is handed an `Event`, so passing it bare would feed the event to

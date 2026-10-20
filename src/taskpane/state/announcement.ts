@@ -1,9 +1,9 @@
 import type { DocumentObserverStatus } from "../../word/documentObserver";
 
 /**
- * One sentence per settled Dashboard event, in the user's terms.
+ * One sentence per settled pane event, in the user's terms.
  *
- * The Dashboard has three independent message sources — the document observer,
+ * The pane has three independent message sources — the document observer,
  * the apply path, and the consistency review — and before this existed each of
  * them rendered its own `role="status"` element. A scan that finished while an
  * apply refusal was still on screen produced two live regions updating in the

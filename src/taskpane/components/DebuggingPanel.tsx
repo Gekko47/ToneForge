@@ -90,7 +90,7 @@ interface DebuggingPanelProps {
   } | null;
   /**
    * Whether Semantic Review is holding a selection, `null` if it has not been
-   * opened. Held by the Dashboard for the same reason.
+   * opened. Held by the pane for the same reason.
    */
   semanticSelectionCaptured?: boolean | null;
   /**
@@ -311,7 +311,7 @@ export default function DebuggingPanel({
               One live region, not one per output. Probing and then diagnosing
               leaves both blocks on screen, and two polite regions updating in one
               session read in DOM order rather than in the order they were run —
-              the same defect ADR-0062 fixed on the Dashboard. The text therefore
+              the same defect ADR-0062 fixed on the pane. The text therefore
               follows `lastAction`, so the announcement names the run that
               actually happened last.
             */}

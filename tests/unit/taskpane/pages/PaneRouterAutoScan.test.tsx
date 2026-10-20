@@ -95,7 +95,7 @@ vi.mock("../../../../src/taskpane/components/ProfileEditor", () => ({
   },
 }));
 
-import Dashboard from "../../../../src/taskpane/pages/Dashboard";
+import PaneRouter from "../../../../src/taskpane/shell/PaneRouter";
 import { __resetPersistedStore } from "../../../../src/taskpane/state/usePersistedState";
 
 function stateWithProfile(autoScan: boolean) {
@@ -139,7 +139,7 @@ describe("settings.autoScan", () => {
   it("starts the observer when auto-scan is on", () => {
     mocks.loadState.mockReturnValue(stateWithProfile(true));
 
-    render(<Dashboard initialPage="review" />);
+    render(<PaneRouter initialPage="review" />);
 
     const observers = mocks.createDocumentObserver.mock.results.map((r) => r.value);
     expect(observers.some((o) => o?.startObserver.mock.calls.length > 0)).toBe(true);
@@ -149,7 +149,7 @@ describe("settings.autoScan", () => {
     // The stored intention the user set in Settings, honoured.
     mocks.loadState.mockReturnValue(stateWithProfile(false));
 
-    render(<Dashboard initialPage="review" />);
+    render(<PaneRouter initialPage="review" />);
 
     const observers = mocks.createDocumentObserver.mock.results.map((r) => r.value);
     expect(observers.length).toBeGreaterThan(0);
@@ -161,7 +161,7 @@ describe("settings.autoScan", () => {
     // would remove the only way to get a findings list at all.
     mocks.loadState.mockReturnValue(stateWithProfile(false));
 
-    render(<Dashboard initialPage="review" />);
+    render(<PaneRouter initialPage="review" />);
 
     expect(screen.getByRole("button", { name: "Re-scan now" })).toBeEnabled();
   });
@@ -183,7 +183,7 @@ describe("the whole-document action row", () => {
      * thing. Two controls, two different meanings of "all", and the one outside
      * the list applied changes the user had not been shown.
      */
-    render(<Dashboard initialPage="review" />);
+    render(<PaneRouter initialPage="review" />);
 
     expect(screen.queryByRole("button", { name: /apply all/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Re-scan now" })).toBeEnabled();
@@ -194,7 +194,7 @@ describe("the whole-document action row", () => {
      * The observer reports a status; the Dashboard must accept it without
      * error. This is the path that delivers findings to the UI.
      */
-    render(<Dashboard initialPage="review" />);
+    render(<PaneRouter initialPage="review" />);
     const emit = mocks.emitStatus;
     expect(emit).not.toBeNull();
 
@@ -236,7 +236,7 @@ describe("the whole-document action row", () => {
      * PendingChanges section was removed with the apply-now flow; the
      * FindingTypeList is empty and the page shows the no-findings state.
      */
-    render(<Dashboard initialPage="review" />);
+    render(<PaneRouter initialPage="review" />);
 
     expect(screen.getByText(/no open findings/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Accept/ })).not.toBeInTheDocument();
@@ -253,7 +253,7 @@ describe("the whole-document action row", () => {
      * ordering rather than the behaviour: what matters is that pressing the
      * button makes the pane ask its observer for a scan.
      */
-    render(<Dashboard initialPage="review" />);
+    render(<PaneRouter initialPage="review" />);
     const before = mocks.createDocumentObserver.mock.results.length;
     await user.click(screen.getByRole("button", { name: "Re-scan now" }));
 
@@ -273,7 +273,7 @@ describe("the whole-document action row", () => {
      * ponytail: don't test the same thing twice.
      */
     const finding = sampleFinding();
-    render(<Dashboard initialPage="review" />);
+    render(<PaneRouter initialPage="review" />);
     const emit = mocks.emitStatus;
     expect(emit).not.toBeNull();
 
@@ -334,7 +334,7 @@ describe("the review page's breadcrumb", () => {
      * with no breadcrumb at all. Its parent comes from the same map every other
      * page uses (ADR-0137), so the label is the page the press lands on.
      */
-    render(<Dashboard initialPage="review" />);
+    render(<PaneRouter initialPage="review" />);
 
     await userEvent.click(screen.getByRole("button", { name: "Back to Home" }));
 

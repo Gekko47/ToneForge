@@ -173,7 +173,7 @@ Exposed as `--tf-font-title` … `--tf-font-annotation` and `--tf-space-*` on th
 
 ### The brand lockup — uniform now, opt-out only if review says so
 
-`TaskPaneHeader` and `App.tsx`'s loading `<p>` both carry `tf-title`, so **D-d
+`AppHeader` and `App.tsx`'s loading `<p>` both carry `tf-title`, so **D-d
 moves them too**. That is deliberate: nine headings moving together is the
 uniformity being asked for, and special-casing two of them on a prediction
 about how 21px will look would pre-empt the visual review with a guess.

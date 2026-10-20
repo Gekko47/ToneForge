@@ -97,9 +97,9 @@ _substance_, and it discards a confirmed defect.
 The identity mismatch is this:
 
 - The finding the user clicks comes from the **observer's** list
-  ([`Dashboard.tsx:891`](../src/taskpane/pages/Dashboard.tsx:891)).
+  ([`Dashboard.tsx:891`](../src/taskpane/shell/PaneRouter.tsx:891)).
 - The plan comes from the **preview run**
-  ([`Dashboard.tsx:927`](../src/taskpane/pages/Dashboard.tsx:927)).
+  ([`Dashboard.tsx:927`](../src/taskpane/shell/PaneRouter.tsx:927)).
 - `reviewFinding` matches a change by `change.findingId === finding.id`
   ([`reviewGate.ts:73`](../src/taskpane/reviewGate.ts:73)).
 

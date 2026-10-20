@@ -103,7 +103,7 @@ export const NAV_GROUPS: readonly NavGroup[] = ROUTE_GROUPS.map((group) => ({
  *
  * Exported so a routing test can enumerate destinations rather than repeat them.
  * The bug this exists to prevent: a destination was added to the drawer with no
- * branch in `DashboardWithoutProfile`, and every click on it fell through to
+ * branch in `PaneShellWithoutProfile`, and every click on it fell through to
  * Home. A test listing destinations by name would have gone stale silently in
  * the same way the routing did; one that reads the list cannot.
  */

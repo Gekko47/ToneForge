@@ -116,7 +116,7 @@ vi.mock("../../../../src/reformat", () => ({
 
 // The first-run editor only needs to report that the user navigated back; the
 // profile itself is persisted by the editor, not by this page.
-vi.mock("../../../../src/taskpane/pages/Profile", () => ({
+vi.mock("../../../../src/taskpane/pages/DeterministicStyle", () => ({
   default: function ProfileSetup({ onBack }: { onBack: () => void }): React.ReactNode {
     return (
       <button type="button" onClick={onBack}>
@@ -128,7 +128,7 @@ vi.mock("../../../../src/taskpane/pages/Profile", () => ({
 
 import { __resetPersistedStore } from "../../../../src/taskpane/state/usePersistedState";
 
-import Dashboard from "../../../../src/taskpane/pages/Dashboard";
+import PaneRouter from "../../../../src/taskpane/shell/PaneRouter";
 
 const LAZY_PAGE = { timeout: 5000 } as const;
 
@@ -172,7 +172,7 @@ describe("Dashboard profile resolution", () => {
     const profile = StyleProfileSchema.parse(createEmptyProfile("Learned style profile"));
     mocks.loadState.mockReturnValue(emptyState());
 
-    render(<Dashboard />);
+    render(<PaneRouter />);
     // The Home command centre, not the editor itself: the editor is reached
     // from the navigation drawer.
     await findHome();
@@ -200,7 +200,7 @@ describe("Dashboard profile resolution", () => {
     const user = userEvent.setup();
     mocks.loadState.mockReturnValue(emptyState());
 
-    render(<Dashboard />);
+    render(<PaneRouter />);
     await user.click(screen.getByRole("button", { name: "Open navigation" }));
     await user.click(screen.getByRole("button", { name: "Deterministic Style" }));
     await user.click(await screen.findByRole("button", { name: "Leave profile setup" }));
@@ -225,7 +225,7 @@ describe("Dashboard profile resolution", () => {
       activeProfileId: record.id,
     });
 
-    render(<Dashboard />);
+    render(<PaneRouter />);
     await findHome();
     await user.click(screen.getByRole("button", { name: "Open navigation" }));
     await user.click(screen.getByRole("button", { name: label }));
@@ -261,7 +261,7 @@ describe("Dashboard profile resolution", () => {
     });
 
     // The live region is on the review page, not Home, so this test navigates there.
-    render(<Dashboard initialPage="review" />);
+    render(<PaneRouter initialPage="review" />);
     await waitFor(() => expect(mocks.createDocumentObserver).toHaveBeenCalled());
 
     const options = mocks.createDocumentObserver.mock.calls[0]?.[0] as {

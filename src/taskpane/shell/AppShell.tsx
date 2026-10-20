@@ -31,7 +31,7 @@ export interface AppShellProps {
  * a second padded card inside this one. A page renders its content directly,
  * edge-to-edge.
  *
- * ponytail: routing still lives in `Dashboard.tsx`. Extracting it into the
+ * ponytail: routing still lives in `shell/PaneRouter.tsx`. Extracting it into the
  * shell is deferred to the Home and surfaces phases, where the two render
  * functions collapse into one. The gate for this phase is the navigation and
  * the labels, both of which this shell serves.

@@ -117,10 +117,10 @@ describe("the ESLint boundary scopes are live", () => {
     expect(messages.join(" ")).toMatch(/must stay deterministic/);
   });
 
-  it("refuses the task pane inside the deterministic engine", async () => {
+  it("refuses the pane router inside the deterministic engine", async () => {
     const messages = await boundaryViolations(
       "src/analysis/deterministic/probe.ts",
-      'import { Dashboard } from "../../taskpane/pages/Dashboard";\nexport const x = Dashboard;\n',
+      'import { PaneRouter } from "../../taskpane/shell/PaneRouter";\nexport const x = PaneRouter;\n',
     );
     expect(messages.join(" ")).toMatch(/must stay deterministic/);
   });

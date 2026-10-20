@@ -14,8 +14,8 @@ vi.mock("../../../../src/core/state/persistence", () => ({
   saveState: vi.fn(),
 }));
 
-vi.mock("../../../../src/taskpane/components/SettingsDashboard", () => ({
-  SettingsDashboard: () => <div data-testid="settings-dashboard" />,
+vi.mock("../../../../src/taskpane/components/LlmConnectionSettings", () => ({
+  LlmConnectionSettings: () => <div data-testid="settings-dashboard" />,
 }));
 
 describe("LlmSettings", () => {

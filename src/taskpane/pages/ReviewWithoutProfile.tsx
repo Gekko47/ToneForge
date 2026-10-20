@@ -8,7 +8,7 @@ import { parentRoute } from "../routes";
  *
  * **This page exists because the dashboard used to show Home here instead.**
  *
- * `DashboardWithoutProfile` rendered a branch per destination and fell through to
+ * `PaneShellWithoutProfile` rendered a branch per destination and fell through to
  * Home for anything it had no branch for. Two destinations had no branch:
  * `review` and `semantic-review`. Choosing either from the drawer, or arriving
  * on Semantic Review and pressing Back to Deterministic Review, therefore landed
@@ -27,7 +27,7 @@ import { parentRoute } from "../routes";
  * the control that resolves it (ADR-0069), rather than pretending an empty list
  * means the document is clean.
  */
-export interface ReviewWithoutProfileProps {
+export interface ReviewWithoutDeterministicStyleProps {
   onBack: () => void;
   /** Opens the control that resolves it, per ADR-0069. */
   onOpenProfile: () => void;
@@ -36,7 +36,7 @@ export interface ReviewWithoutProfileProps {
 export default function ReviewWithoutProfile({
   onBack,
   onOpenProfile,
-}: ReviewWithoutProfileProps): React.ReactNode {
+}: ReviewWithoutDeterministicStyleProps): React.ReactNode {
   return (
     <div data-page="review">
       <Breadcrumb parent={parentRoute("review")} onBack={onBack} />

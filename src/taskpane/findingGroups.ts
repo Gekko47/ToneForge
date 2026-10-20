@@ -1,12 +1,12 @@
 /**
  * Occurrence groups, joined to the findings the pane is actually showing.
  *
- * **Why this module exists rather than reading `report.groups` in the Dashboard.**
+ * **Why this module exists rather than reading `report.groups` in the pane.**
  * The engine has always grouped equivalent occurrences (spec §13) and the verdict
  * has always been on the group — `safeBatchApproval`, `batchRefusalReason`. Nothing
  * consumed it, which is why the whole batch-approval module was unreachable (ND-7)
  * and why `report.groups` was computed and dropped (ND-9). The gap was presentation
- * *and* delivery: the groups the Dashboard could have reached belonged to the
+ * *and* delivery: the groups the pane could have reached belonged to the
  * preview run, whose findings issue separate uuids from the scan the list renders.
  * Joining those by id is the same defect the review gate had to be repaired for, so
  * the observer now carries its own run's groups and this module joins those to the

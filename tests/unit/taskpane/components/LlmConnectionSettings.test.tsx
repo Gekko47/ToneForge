@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { SettingsDashboard } from "../../../../src/taskpane/components/SettingsDashboard";
+import { LlmConnectionSettings } from "../../../../src/taskpane/components/LlmConnectionSettings";
 import type { PersistedState } from "../../../../src/core/state/persistence";
 import { ProviderConnectionSchema } from "../../../../src/core/domain/ProviderConnection";
 import { LlmRoleBindingsSchema } from "../../../../src/core/domain/LlmRole";
@@ -93,14 +93,14 @@ function firstStateChangeArg(onStateChange: ReturnType<typeof vi.fn>): Persisted
   return call[0] as PersistedState;
 }
 
-describe("SettingsDashboard", () => {
+describe("LlmConnectionSettings", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it("renders both role connection cards", () => {
     const state = makeState();
-    render(<SettingsDashboard state={state} onStateChange={vi.fn()} />);
+    render(<LlmConnectionSettings state={state} onStateChange={vi.fn()} />);
 
     expect(screen.getByText("General LLM")).toBeInTheDocument();
     expect(screen.getByText("Consistency decision LLM")).toBeInTheDocument();
@@ -108,7 +108,7 @@ describe("SettingsDashboard", () => {
 
   it("explains the general-role impact beside its unconfigured connection", () => {
     const state = makeState();
-    render(<SettingsDashboard state={state} onStateChange={vi.fn()} />);
+    render(<LlmConnectionSettings state={state} onStateChange={vi.fn()} />);
 
     const generalCard = screen.getByLabelText("General LLM");
     expect(
@@ -125,7 +125,7 @@ describe("SettingsDashboard", () => {
     });
     const conns = { c1: makeConnection("c1", "openai") };
     const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
-    render(<SettingsDashboard state={state} onStateChange={vi.fn()} />);
+    render(<LlmConnectionSettings state={state} onStateChange={vi.fn()} />);
 
     expect(
       screen.queryByText(
@@ -136,7 +136,7 @@ describe("SettingsDashboard", () => {
 
   it("explains the missing provider for each unbound role", () => {
     const state = makeState();
-    render(<SettingsDashboard state={state} onStateChange={vi.fn()} />);
+    render(<LlmConnectionSettings state={state} onStateChange={vi.fn()} />);
 
     expect(
       screen.getByText(/Connect a provider to enable Semantic Review and consistency extraction/i),
@@ -147,7 +147,7 @@ describe("SettingsDashboard", () => {
   });
 
   it("describes the text scope of each independent AI consent", () => {
-    render(<SettingsDashboard state={makeState()} onStateChange={vi.fn()} />);
+    render(<LlmConnectionSettings state={makeState()} onStateChange={vi.fn()} />);
 
     expect(
       screen.getByText(
@@ -171,7 +171,7 @@ describe("SettingsDashboard", () => {
     });
     const conns = { c1: makeConnection("c1", "openai") };
     const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
-    render(<SettingsDashboard state={state} onStateChange={vi.fn()} />);
+    render(<LlmConnectionSettings state={state} onStateChange={vi.fn()} />);
 
     expect(screen.getByText(/connected — openai · gpt-4/i)).toBeInTheDocument();
   });
@@ -190,7 +190,7 @@ describe("SettingsDashboard", () => {
       c2: makeConnection("c2", "anthropic"),
     };
     const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
-    render(<SettingsDashboard state={state} onStateChange={vi.fn()} />);
+    render(<LlmConnectionSettings state={state} onStateChange={vi.fn()} />);
 
     expect(screen.getByText(/reuse general connection/i)).toBeInTheDocument();
   });
@@ -205,7 +205,7 @@ describe("SettingsDashboard", () => {
     });
     const conns = { c2: makeConnection("c2", "anthropic") };
     const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
-    render(<SettingsDashboard state={state} onStateChange={vi.fn()} />);
+    render(<LlmConnectionSettings state={state} onStateChange={vi.fn()} />);
 
     expect(screen.queryByText(/reuse general connection/i)).not.toBeInTheDocument();
   });
@@ -224,7 +224,7 @@ describe("SettingsDashboard", () => {
     });
     const conns = { c1: makeConnection("c1", "openai") };
     const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
-    render(<SettingsDashboard state={state} onStateChange={vi.fn()} />);
+    render(<LlmConnectionSettings state={state} onStateChange={vi.fn()} />);
 
     expect(screen.getByText(/reuse general connection/i)).toBeInTheDocument();
   });
@@ -232,7 +232,7 @@ describe("SettingsDashboard", () => {
   it("connects a new binding when the connect section reports a connection", async () => {
     const onStateChange = vi.fn();
     const state = makeState();
-    render(<SettingsDashboard state={state} onStateChange={onStateChange} />);
+    render(<LlmConnectionSettings state={state} onStateChange={onStateChange} />);
 
     // The connect box now lives inside each role card, so scope to the general card.
     const generalCard = screen.getByLabelText("General LLM");
@@ -253,7 +253,7 @@ describe("SettingsDashboard", () => {
     });
     const conns = { c1: makeConnection("c1", "openai") };
     const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
-    render(<SettingsDashboard state={state} onStateChange={onStateChange} />);
+    render(<LlmConnectionSettings state={state} onStateChange={onStateChange} />);
 
     await userEvent.click(screen.getByText("Disconnect"));
     expect(await screen.findByText("Disconnect General LLM?")).toBeVisible();
@@ -281,7 +281,7 @@ describe("SettingsDashboard", () => {
     });
     const conns = { c1: makeConnection("c1", "openai") };
     const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
-    render(<SettingsDashboard state={state} onStateChange={onStateChange} />);
+    render(<LlmConnectionSettings state={state} onStateChange={onStateChange} />);
 
     // Both roles render a Disconnect button; disconnect the decision role.
     const decisionCard = screen.getByLabelText("Consistency decision LLM");
@@ -302,7 +302,7 @@ describe("SettingsDashboard", () => {
     });
     const conns = { c1: makeConnection("c1", "openai") };
     const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
-    render(<SettingsDashboard state={state} onStateChange={onStateChange} />);
+    render(<LlmConnectionSettings state={state} onStateChange={onStateChange} />);
 
     await userEvent.click(screen.getByText("Disconnect"));
     expect(await screen.findByText("Disconnect General LLM?")).toBeVisible();
@@ -326,7 +326,7 @@ describe("SettingsDashboard", () => {
       c2: makeConnection("c2", "anthropic"),
     };
     const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
-    render(<SettingsDashboard state={state} onStateChange={onStateChange} />);
+    render(<LlmConnectionSettings state={state} onStateChange={onStateChange} />);
 
     await userEvent.click(screen.getByText(/reuse general connection/i));
 
@@ -345,7 +345,7 @@ describe("SettingsDashboard", () => {
     });
     const conns = { c1: makeConnection("c1", "openai") };
     const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
-    render(<SettingsDashboard state={state} onStateChange={vi.fn()} />);
+    render(<LlmConnectionSettings state={state} onStateChange={vi.fn()} />);
 
     expect(screen.getByTestId("model-picker")).toBeInTheDocument();
   });
@@ -357,7 +357,7 @@ describe("SettingsDashboard", () => {
     });
     const conns = { c1: makeConnection("c1", "openai") };
     const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
-    render(<SettingsDashboard state={state} onStateChange={onStateChange} />);
+    render(<LlmConnectionSettings state={state} onStateChange={onStateChange} />);
 
     await userEvent.click(screen.getByText("Pick gpt-4o"));
 
@@ -381,7 +381,7 @@ describe("SettingsDashboard", () => {
     });
     const conns = { c1: makeConnection("c1", "openai") };
     const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
-    render(<SettingsDashboard state={state} onStateChange={onStateChange} />);
+    render(<LlmConnectionSettings state={state} onStateChange={onStateChange} />);
 
     await userEvent.click(screen.getByText("Clear model"));
 

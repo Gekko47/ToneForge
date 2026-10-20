@@ -1,6 +1,6 @@
 import React from "react";
 import { loadState, saveState, type PersistedState } from "../../core/state/index";
-import { SettingsDashboard } from "../components/SettingsDashboard";
+import { LlmConnectionSettings } from "../components/LlmConnectionSettings";
 import { Breadcrumb } from "../shell";
 import type { TaskPaneDestination } from "../routes";
 
@@ -21,7 +21,7 @@ export default function LlmSettings({ onBack, parent }: LlmSettingsProps): React
   return (
     <div data-page="llm-settings">
       <Breadcrumb parent={parent} onBack={onBack} />
-      <SettingsDashboard state={state} onStateChange={handleStateChange} />
+      <LlmConnectionSettings state={state} onStateChange={handleStateChange} />
     </div>
   );
 }

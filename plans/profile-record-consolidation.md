@@ -98,7 +98,7 @@ verifiable after the fact.
 | `ReviewRequest`  | `profileVersion: string`  | `profileRevision: number`          |
 | `ResolvedPolicy` | `profileVersion: string`  | `profileRevision: number`          |
 | `PlanOptions`    | `profileVersion?: string` | `profileRevision?: number`         |
-| `TaskPaneHeader` | `profileVersion: string`  | `profileRevision: number` (`r{n}`) |
+| `AppHeader`      | `profileVersion: string`  | `profileRevision: number` (`r{n}`) |
 
 `profileRevision` and the existing `governancePolicyRevision` are now both
 integers and mean the same kind of thing: "which version of what was this
@@ -169,10 +169,10 @@ number appears in both, the published entry is authoritative for that number.
 
 **`src/taskpane/`**
 
-- `pages/Profile.tsx` — use `loadProfileRecord`
-- `pages/Dashboard.tsx` — `activeProfileKey` uses `profile.revision`; two
-  `TaskPaneHeader` call sites pass a number
-- `components/TaskPaneHeader.tsx` — `profileRevision: number`
+- `pages/DeterministicStyle.tsx` — use `loadProfileRecord`
+- `shell/PaneRouter.tsx` — `activeProfileKey` uses `profile.revision`; two
+  `AppHeader` call sites pass a number
+- `shell/AppHeader.tsx` — `profileRevision: number`
 - `components/ProfileLifecycleSection.tsx` — becomes `ProfileRecordSection`,
   lists published versions by revision number and renders the audit trail
 - `components/ProfileEditor.tsx` — no `bumpProfileVersion`; saves go through
@@ -212,7 +212,7 @@ Rewrite or update:
 - `tests/unit/taskpane/components/ProfileEditor.test.tsx` — mocked
   `upsertProfile` → `updateDraft`
 - `tests/fixtures/sampleDocs.ts`, `GovernanceProfile.test.ts`,
-  `ResolvedPolicy.test.ts`, `reviewPipeline.test.ts`, `TaskPaneHeader.test.tsx`
+  `ResolvedPolicy.test.ts`, `reviewPipeline.test.ts`, `AppHeader.test.tsx`
   — fixture field renames
 
 ---
@@ -244,6 +244,6 @@ lower the cap rather than storing diffs.
 3. `ChangePlan`/`ReviewRequest`/`ResolvedPolicy` revision fields
 4. v7 schema + migration + selectors; delete the old persistence API
 5. Rewrite the four call sites
-6. UI: `ProfileRecordSection`, `ProfileEditor`, `TaskPaneHeader`, `Profile`
+6. UI: `ProfileRecordSection`, `ProfileEditor`, `AppHeader`, `Profile`
 7. Test sweep
 8. `npm run verify`, docs, commit

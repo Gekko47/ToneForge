@@ -66,15 +66,15 @@ Deliverables in this document:
 
 Two headers exist, and they overlap.
 
-**App header — [`TaskPaneHeader.tsx`](src/taskpane/components/TaskPaneHeader.tsx:31)**, rendered sticky by
+**App header — [`AppHeader.tsx`](src/taskpane/shell/AppHeader.tsx:31)**, rendered sticky by
 [`AppShell.tsx`](src/taskpane/shell/AppShell.tsx:37):
 
-| Element                               | Source                                                                | Notes                             |
-| ------------------------------------- | --------------------------------------------------------------------- | --------------------------------- |
-| `<h1 class="tf-title">ToneForge</h1>` | [`TaskPaneHeader.tsx`](src/taskpane/components/TaskPaneHeader.tsx:86) | identical on every page           |
-| `Active profile {name} r{rev}`        | [`TaskPaneHeader.tsx`](src/taskpane/components/TaskPaneHeader.tsx:87) | on every page, relevant on some   |
-| `Last scan: {time}`                   | [`TaskPaneHeader.tsx`](src/taskpane/components/TaskPaneHeader.tsx:95) | on every page                     |
-| Hamburger → navigation drawer         | [`TaskPaneHeader.tsx`](src/taskpane/components/TaskPaneHeader.tsx:76) | the only genuinely global element |
+| Element                               | Source                                                 | Notes                             |
+| ------------------------------------- | ------------------------------------------------------ | --------------------------------- |
+| `<h1 class="tf-title">ToneForge</h1>` | [`AppHeader.tsx`](src/taskpane/shell/AppHeader.tsx:86) | identical on every page           |
+| `Active profile {name} r{rev}`        | [`AppHeader.tsx`](src/taskpane/shell/AppHeader.tsx:87) | on every page, relevant on some   |
+| `Last scan: {time}`                   | [`AppHeader.tsx`](src/taskpane/shell/AppHeader.tsx:95) | on every page                     |
+| Hamburger → navigation drawer         | [`AppHeader.tsx`](src/taskpane/shell/AppHeader.tsx:76) | the only genuinely global element |
 
 **Page header — currently ad-hoc per page**, and the shared primitive is
 **unused**:
@@ -82,11 +82,11 @@ Two headers exist, and they overlap.
 | Page                 | Heading today                                             | Where                                                                   |
 | -------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------- |
 | Home                 | `<Text weight="semibold" size={500}>ToneForge</Text>`     | [`Home.tsx`](src/taskpane/pages/Home.tsx:99)                            |
-| Deterministic Review | **none** (goes straight to a breadcrumb)                  | [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx:1776)                |
+| Deterministic Review | **none** (goes straight to a breadcrumb)                  | [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx:1776)               |
 | Semantic Review      | `<h1 class="tf-title">Semantic Review</h1>` + intro       | [`SemanticReview.tsx`](src/taskpane/pages/SemanticReview.tsx:489)       |
 | Semantic Style       | `<h1 class="tf-title">Semantic Style</h1>` + intro        | [`SemanticStyle.tsx`](src/taskpane/pages/SemanticStyle.tsx:268)         |
 | Consistency Review   | **none** (breadcrumb only)                                | [`ConsistencyReview.tsx`](src/taskpane/pages/ConsistencyReview.tsx:225) |
-| Deterministic Style  | `<h1 class="tf-title">Deterministic Style Profile</h1>`   | [`Profile.tsx`](src/taskpane/pages/Profile.tsx:56)                      |
+| Deterministic Style  | `<h1 class="tf-title">Deterministic Style Profile</h1>`   | [`Profile.tsx`](src/taskpane/pages/DeterministicStyle.tsx:56)           |
 | Governance           | `<h1 class="tf-title">Governance Policy</h1>`             | [`GovernancePolicy.tsx`](src/taskpane/pages/GovernancePolicy.tsx:47)    |
 | Troubleshooting      | `<h1 class="tf-title">Troubleshooting & diagnostics</h1>` | [`DebuggingPanel.tsx`](src/taskpane/components/DebuggingPanel.tsx:279)  |
 | LLM Settings         | `<h2 class="tf-title">LLM Settings</h2>`                  | [`LlmSettings.tsx`](src/taskpane/pages/LlmSettings.tsx:24)              |
@@ -215,7 +215,7 @@ one `<h1>`, styling from Fluent v9.**
 ```mermaid
 flowchart TD
   Dashboard[Dashboard resolves per-page header data] --> Shell[AppShell]
-  Shell --> Bar[TaskPaneHeader sticky bar]
+  Shell --> Bar[AppHeader sticky bar]
   Bar --> Nav[NavTrigger and Drawer]
   Bar --> Pane[PaneHeader]
   Pane --> TitleRow[Title row h1 plus status plus actions]
@@ -225,7 +225,7 @@ flowchart TD
   Warn --> Sources
 ```
 
-- [`TaskPaneHeader.tsx`](src/taskpane/components/TaskPaneHeader.tsx:31) keeps its
+- [`AppHeader.tsx`](src/taskpane/shell/AppHeader.tsx:31) keeps its
   real job — the sticky bar, the hamburger, and the navigation drawer — and
   **loses the brand lockup**. It gains a `paneHeader` slot rendered in the space
   the lockup occupied.
@@ -234,10 +234,10 @@ flowchart TD
   and then deleted the orphaned `PageHeader.tsx` and its export, which reaches the
   same end state — one header, no divergent twin — without a rename that would
   have churned every import for no gain.
-- [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx:318) already holds every
+- [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx:318) already holds every
   input a header needs (`status`, `activeProfile`, `caps`, `persisted`,
   `consistencyResult`, `semanticReviewStatus`) and already constructs
-  `TaskPaneHeader`. It builds the `PaneHeader` props in the same place, so **no
+  `AppHeader`. It builds the `PaneHeader` props in the same place, so **no
   new state owner is introduced** (ADR-0126, ADR-0132).
 
 ### 5.2 Levels
@@ -474,7 +474,7 @@ Notes:
 
 - **Counts use the same list the page shows.** `summarizeOpenFindings` is already
   called with the ignore predicate in
-  [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx:1668); the header reads that
+  [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx:1668); the header reads that
   result, so the header and the Findings section cannot disagree — the exact
   defect the summary module documents.
 - **The verdict is not repeated.** "Compliant within checked scope" is a
@@ -530,7 +530,7 @@ placement; the real components are Fluent v9 (`Text`, `Badge`, `MessageBar`) wit
 `makeStyles`, so the class names below are schematic hooks, not a new stylesheet.
 
 The nav trigger is **not** part of `PaneHeader`. It belongs to the sticky bar
-([`TaskPaneHeader.tsx`](src/taskpane/components/TaskPaneHeader.tsx:68)), which
+([`AppHeader.tsx`](src/taskpane/shell/AppHeader.tsx:68)), which
 renders the trigger in one grid column and the pane header in the next. The
 visualizations below therefore start at the pane header itself.
 
@@ -714,14 +714,14 @@ records why. Do not run both header edits concurrently.
 
 ### Phase 3 — Re-home the sticky bar
 
-- [ ] [`TaskPaneHeader.tsx`](src/taskpane/components/TaskPaneHeader.tsx:31): drop
+- [ ] [`AppHeader.tsx`](src/taskpane/shell/AppHeader.tsx:31): drop
       the `ToneForge` `<h1>`, the active-profile lockup, and the `lastScan` line.
       Keep the hamburger and the drawer verbatim. Add a `paneHeader` slot prop
       rendered where the lockup was.
-- [ ] Change `TaskPaneHeaderProps`: remove `profileName`, `profileRevision`,
+- [ ] Change `AppHeaderProps`: remove `profileName`, `profileRevision`,
       `lastScan`; add `paneHeader: React.ReactNode`.
 - [ ] Update the three call sites in
-      [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx:318) (no-profile branch,
+      [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx:318) (no-profile branch,
       landing branch, general branch).
 
 ### Phase 4 — Data wiring, by level
@@ -745,7 +745,7 @@ Wire one pane per step, keeping the suite green after each.
 ### Phase 5 — Remove the duplicated page titles
 
 - [ ] Delete the per-page `<h1>/<h2 class="tf-title">` from
-      [`Profile.tsx`](src/taskpane/pages/Profile.tsx:56),
+      [`Profile.tsx`](src/taskpane/pages/DeterministicStyle.tsx:56),
       [`GovernancePolicy.tsx`](src/taskpane/pages/GovernancePolicy.tsx:47),
       [`DebuggingPanel.tsx`](src/taskpane/components/DebuggingPanel.tsx:279),
       [`GeneralSettings.tsx`](src/taskpane/pages/GeneralSettings.tsx:30),
@@ -880,7 +880,7 @@ Body must state the _why_ (a11y + density) and cite ADR-0138.
 | Severity counts                                | [`summarizeOpenFindings`](src/taskpane/findingsSummary.ts:87)                                                                      |
 | Scope labels                                   | [`scopeLabel`](src/taskpane/components/CoverageBanner.tsx:101)                                                                     |
 | Coverage verdict (not shown in header)         | [`coverageVerdict`](src/taskpane/coverageVerdict.ts:55)                                                                            |
-| Active profiles                                | [`selectActiveProfile`](src/core/state/profileSelectors.ts) in [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx:1608)            |
+| Active profiles                                | [`selectActiveProfile`](src/core/state/profileSelectors.ts) in [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx:1608)           |
 | Setup completeness and blocker text            | [`setupStatus`](src/taskpane/setupStatus.ts:83)                                                                                    |
 | Apply blocker text                             | [`applyReadiness`](src/taskpane/settings/applyReadiness.ts:72)                                                                     |
 | Semantic gates                                 | [`semantic/gates.ts`](src/taskpane/semantic/gates.ts)                                                                              |

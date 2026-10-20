@@ -40,16 +40,16 @@ Existing Stage 22 scope from [`docs/stages/22-safe-application.md`](docs/stages/
 
 ## 3. Inventory: What Already Exists vs Delta
 
-| Capability                           | Existing location                                                                                                                 | Stage 22 delta                                                                                                                                                    |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Pure stale mark on caller hash       | [`markStale()`](src/changes/staleGuard.ts) in [`src/changes/staleGuard.ts`](src/changes/staleGuard.ts)                            | Keep pure; no Word import. Add explicit unit tests for `undefined` passthrough.                                                                                   |
-| Plan-time stale flag                 | [`planChanges()`](src/changes/planner.ts) passes `currentDocHash`                                                                 | Keep. Orchestrator continues to pass snapshot hash vs caller hash.                                                                                                |
-| Adapter hash refusal                 | [`applyChangePlan()`](src/word/revisionAdapter.ts) lines 106-120                                                                  | Keep as defense-in-depth. No logic removal.                                                                                                                       |
-| Orchestrator pre-entry stale refusal | [`reformatDocument()`](src/reformat/orchestrator.ts) lines 137-147                                                                | Keep. Add live re-read before apply so `currentDocHash` is not trusted blindly.                                                                                   |
-| Conflict detection                   | [`detectConflicts()`](src/changes/conflictDetector.ts)                                                                            | Add enforcement: orchestrator refuses conflicting plans unless explicit override; adapter adds same refusal as defense-in-depth.                                  |
-| Preview without mutation             | [`reformatDocument()`](src/reformat/orchestrator.ts) preview branch                                                               | Keep. New UI consumes preview first.                                                                                                                              |
-| UI confirmation                      | None — [`src/taskpane/pages/Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx) hosts only `src/taskpane/components/SmokePanel.tsx` | New `src/taskpane/components/ReformatPanel.tsx` + preview/confirm/apply states. `src/taskpane/components/SmokePanel.tsx` stays deprecated untouched.              |
-| Live re-hash                         | Missing — orchestrator trusts `currentDocHash ?? docHash`                                                                         | New `re-read hash via` [`getDocumentSnapshot()`](src/word/documentReader.ts) `immediately before` [`applyChangePlanWithTracking()`](src/word/revisionAdapter.ts). |
+| Capability                           | Existing location                                                                                                                   | Stage 22 delta                                                                                                                                                    |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pure stale mark on caller hash       | [`markStale()`](src/changes/staleGuard.ts) in [`src/changes/staleGuard.ts`](src/changes/staleGuard.ts)                              | Keep pure; no Word import. Add explicit unit tests for `undefined` passthrough.                                                                                   |
+| Plan-time stale flag                 | [`planChanges()`](src/changes/planner.ts) passes `currentDocHash`                                                                   | Keep. Orchestrator continues to pass snapshot hash vs caller hash.                                                                                                |
+| Adapter hash refusal                 | [`applyChangePlan()`](src/word/revisionAdapter.ts) lines 106-120                                                                    | Keep as defense-in-depth. No logic removal.                                                                                                                       |
+| Orchestrator pre-entry stale refusal | [`reformatDocument()`](src/reformat/orchestrator.ts) lines 137-147                                                                  | Keep. Add live re-read before apply so `currentDocHash` is not trusted blindly.                                                                                   |
+| Conflict detection                   | [`detectConflicts()`](src/changes/conflictDetector.ts)                                                                              | Add enforcement: orchestrator refuses conflicting plans unless explicit override; adapter adds same refusal as defense-in-depth.                                  |
+| Preview without mutation             | [`reformatDocument()`](src/reformat/orchestrator.ts) preview branch                                                                 | Keep. New UI consumes preview first.                                                                                                                              |
+| UI confirmation                      | None — [`src/taskpane/shell/PaneRouter.tsx`](src/taskpane/shell/PaneRouter.tsx) hosts only `src/taskpane/components/SmokePanel.tsx` | New `src/taskpane/components/ReformatPanel.tsx` + preview/confirm/apply states. `src/taskpane/components/SmokePanel.tsx` stays deprecated untouched.              |
+| Live re-hash                         | Missing — orchestrator trusts `currentDocHash ?? docHash`                                                                           | New `re-read hash via` [`getDocumentSnapshot()`](src/word/documentReader.ts) `immediately before` [`applyChangePlanWithTracking()`](src/word/revisionAdapter.ts). |
 
 ## 4. Key Activities and Step-by-Step Sequence
 
@@ -57,7 +57,7 @@ Execute in order. Do not skip inspect-before-modify per Stage protocol.
 
 ### Step 0 — Inspect before modifying
 
-- Read [`src/reformat/orchestrator.ts`](src/reformat/orchestrator.ts), [`src/word/revisionAdapter.ts`](src/word/revisionAdapter.ts), [`src/changes/staleGuard.ts`](src/changes/staleGuard.ts), [`src/changes/conflictDetector.ts`](src/changes/conflictDetector.ts), [`src/word/documentReader.ts`](src/word/documentReader.ts), [`src/core/domain/ChangePlan.ts`](src/core/domain/ChangePlan.ts), [`src/taskpane/pages/Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx), [`tests/integration/reformatOrchestrator.test.ts`](tests/integration/reformatOrchestrator.test.ts).
+- Read [`src/reformat/orchestrator.ts`](src/reformat/orchestrator.ts), [`src/word/revisionAdapter.ts`](src/word/revisionAdapter.ts), [`src/changes/staleGuard.ts`](src/changes/staleGuard.ts), [`src/changes/conflictDetector.ts`](src/changes/conflictDetector.ts), [`src/word/documentReader.ts`](src/word/documentReader.ts), [`src/core/domain/ChangePlan.ts`](src/core/domain/ChangePlan.ts), [`src/taskpane/shell/PaneRouter.tsx`](src/taskpane/shell/PaneRouter.tsx), [`tests/integration/reformatOrchestrator.test.ts`](tests/integration/reformatOrchestrator.test.ts).
 - Confirm [`eslint.config.mjs`](eslint.config.mjs) boundaries still satisfy [`docs/architecture.md`](docs/architecture.md).
 
 ### Step 1 — Harden pure guards in [`src/changes/`](src/changes/planner.ts)
@@ -81,7 +81,7 @@ Execute in order. Do not skip inspect-before-modify per Stage protocol.
 - Keep [`STAGE_01_PASSED`](src/word/revisionAdapter.ts) gate, range validation, payload validation, reverse-offset order, per-change isolation.
 - Do not add UI imports; `word/` must not import `ai/` or `taskpane/` per [`eslint.config.mjs`](eslint.config.mjs).
 
-### Step 4 — New confirmation UI in [`src/taskpane/`](src/taskpane/pages/Dashboard.tsx)
+### Step 4 — New confirmation UI in [`src/taskpane/`](src/taskpane/shell/PaneRouter.tsx)
 
 - Create `src/taskpane/components/ReformatPanel.tsx`:
   - State machine: idle → previewing → preview-ready → confirming → applying → applied / stale / blocked.
@@ -89,7 +89,7 @@ Execute in order. Do not skip inspect-before-modify per Stage protocol.
   - Apply requires explicit button click; disabled when `stale === true` or `conflicts.length > 0` without checkbox acknowledgement.
   - Never imports [`src/word/revisionAdapter.ts`](src/word/revisionAdapter.ts) directly — only [`src/reformat/index.ts`](src/reformat/index.ts) barrel.
   - Uses Fluent v8 + `aria-live` regions; full Stage 23 hardening explicitly out of scope.
-- Wire into [`src/taskpane/pages/Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx) alongside `src/taskpane/components/SmokePanel.tsx`; do not modify SmokePanel logic.
+- Wire into [`src/taskpane/shell/PaneRouter.tsx`](src/taskpane/shell/PaneRouter.tsx) alongside `src/taskpane/components/SmokePanel.tsx`; do not modify SmokePanel logic.
 - Extract pure helpers to `src/taskpane/components/reformatView.ts` if needed for testability.
 
 ### Step 5 — Tests
@@ -130,7 +130,7 @@ flowchart TD
 
 ## 6. Essential Skills and Resources
 
-- `toneforge-scaffold` — ROADMAP alignment, module placement under [`src/reformat/`](src/reformat/orchestrator.ts), [`src/changes/`](src/changes/planner.ts), [`src/taskpane/`](src/taskpane/pages/Dashboard.tsx), barrel exports, ADR + architecture updates.
+- `toneforge-scaffold` — ROADMAP alignment, module placement under [`src/reformat/`](src/reformat/orchestrator.ts), [`src/changes/`](src/changes/planner.ts), [`src/taskpane/`](src/taskpane/shell/PaneRouter.tsx), barrel exports, ADR + architecture updates.
 - `toneforge-officejs` — `runInWord` wrapper in `src/shared/office/officeHelpers.ts`, [`getDocumentSnapshot()`](src/word/documentReader.ts), [`applyChangePlanWithTracking()`](src/word/revisionAdapter.ts), capability gate handling.
 - `toneforge-llm` — preserve `includeRawText` opt-in, `MockAdapter` semantic paths, `semanticStatus` degraded handling; no new prompt builders.
 - `toneforge-testing` — Vitest + jsdom, Office mock, `MockAdapter`, mirror structure, 80% thresholds.
@@ -160,7 +160,7 @@ flowchart TD
 - M1 Pure guards hardened: `tests/unit/changes/` green, no new imports in [`src/changes/`](src/changes/planner.ts).
 - M2 Live re-hash + conflict refusal in [`src/reformat/orchestrator.ts`](src/reformat/orchestrator.ts): integration tests prove stale aborts before adapter spy, conflicts refuse without override.
 - M3 Adapter defense-in-depth: [`validatePlanBeforeApply()`](src/word/revisionAdapter.ts) reports conflicts; existing 59 mock tests still green.
-- M4 ReformatPanel preview → confirm → apply wired in [`src/taskpane/pages/Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx) without importing [`src/word/revisionAdapter.ts`](src/word/revisionAdapter.ts); component tests green with `MockAdapter`.
+- M4 ReformatPanel preview → confirm → apply wired in [`src/taskpane/shell/PaneRouter.tsx`](src/taskpane/shell/PaneRouter.tsx) without importing [`src/word/revisionAdapter.ts`](src/word/revisionAdapter.ts); component tests green with `MockAdapter`.
 - M5 Full chain: `npm run typecheck`, `npm run lint`, `npm run format`, `npm run test`, `npm run build`, `npm run validate`, `npm run stage:verify` all pass in order.
 - M6 Docs: [`docs/architecture.md`](docs/architecture.md), [`docs/decision-log.md`](docs/decision-log.md), [`docs/stages/22-safe-application.md`](docs/stages/22-safe-application.md), [`docs/project-state.md`](docs/project-state.md) updated; commit `feat(safety)` ready.
 - Gate PASS requires M5 + M6 + module coverage 80%+ for `src/changes/` and `src/reformat/`; otherwise PASS WITH DOCUMENTED LIMITATION with gap noted, or FAIL/BLOCKED per Stage protocol in [`ROADMAP.md`](ROADMAP.md).

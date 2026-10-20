@@ -5,14 +5,14 @@ import type { LlmRole, LlmRoleBinding } from "../../core/domain/LlmRole";
 import type { ProviderConnection } from "../../core/domain/ProviderConnection";
 import { logger } from "../../shared/utils/logger";
 import { removeRoleBinding, setReuseGeneral, setRoleBinding } from "../settings/llmRoles";
-import { buildRoleConnectionViews, ROLE_LABELS } from "../settings/llmDashboardModel";
+import { buildRoleConnectionViews, ROLE_LABELS } from "../settings/llmSettingsModel";
 import { connectionForRole } from "../settings/providerComposition";
 import { createProviderGatewayClient, SessionTokenStore } from "../../ai/gateway";
 import { RoleConnectionCard } from "./RoleConnectionCard";
 import { RedactionSettingsSection } from "./RedactionSettingsSection";
 import { useConfirmDialog } from "./common/ConfirmDialog";
 
-export interface SettingsDashboardProps {
+export interface LlmConnectionSettingsProps {
   state: PersistedState;
   onStateChange: (next: PersistedState) => void;
 }
@@ -24,10 +24,10 @@ export interface SettingsDashboardProps {
  * Owns the persisted-state mutations for role bindings and consent; the
  * presentational cards own no state.
  */
-export function SettingsDashboard({
+export function LlmConnectionSettings({
   state,
   onStateChange,
-}: SettingsDashboardProps): React.ReactNode {
+}: LlmConnectionSettingsProps): React.ReactNode {
   const views = buildRoleConnectionViews(state);
   const generalBindingExists = state.llmRoleBindings?.general !== undefined;
   const gatewayOrigin = env.LLM_BROKER_URL ?? "";

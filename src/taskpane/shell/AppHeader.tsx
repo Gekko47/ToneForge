@@ -10,7 +10,7 @@ import { HOME_ROUTE, NAV_GROUPS, TASKPANE_DESTINATIONS, type TaskPaneDestination
  */
 export { TASKPANE_DESTINATIONS, type TaskPaneDestination };
 
-interface TaskPaneHeaderProps {
+interface AppHeaderProps {
   activePage: TaskPaneDestination;
   onNavigate: (destination: TaskPaneDestination) => void;
   /**
@@ -24,11 +24,11 @@ interface TaskPaneHeaderProps {
   paneHeader?: React.ReactNode | undefined;
 }
 
-export default function TaskPaneHeader({
+export default function AppHeader({
   activePage,
   onNavigate,
   paneHeader,
-}: TaskPaneHeaderProps): React.ReactNode {
+}: AppHeaderProps): React.ReactNode {
   const [isOpen, setIsOpen] = useState(false);
   const triggerRef = useRef<HTMLDivElement | null>(null);
   const drawerRef = useRef<HTMLDivElement | null>(null);

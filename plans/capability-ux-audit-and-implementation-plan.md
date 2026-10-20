@@ -41,7 +41,7 @@ Legend:
 | Resolved policy (`learned` vs `normative` merge)                                                               | F     | [`core/domain/ResolvedPolicy.ts`](src/core/domain/ResolvedPolicy.ts)                                                                                                                                                                                                                                                                                                                                                                                         |
 | Semantic deviation engine                                                                                      | M     | `analysis/deviationEngine.ts`. Every finding is `source: "ai"`, `actionable: false`, `status: "deferred"`, `nodeIds: []` (lines 111-127) and is never planned into a change. It runs only when `includeRawText` is true, which the observer never sets ([`documentObserver.ts`](src/word/documentObserver.ts)) and ReformatPanel sets only from `semanticOptIn` with no registry passed (`ReformatPanel.tsx`, line 74 passes `registry` only when injected). |
 | Document observer (debounced conservative full rescan)                                                         | P     | [`word/documentObserver.ts`](src/word/documentObserver.ts). Advertised as "incremental"; every scan examines all acquired nodes (lines 144-154). No changed-range event reaches it.                                                                                                                                                                                                                                                                          |
-| Word paragraph change events                                                                                   | P     | `word/wordParagraphEvents.ts`. Adapter exists; [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx) wires it, but the handler at line 237 discards the change payload and calls `onDocumentChanged()` — a full rescan.                                                                                                                                                                                                                                        |
+| Word paragraph change events                                                                                   | P     | `word/wordParagraphEvents.ts`. Adapter exists; [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx) wires it, but the handler at line 237 discards the change payload and calls `onDocumentChanged()` — a full rescan.                                                                                                                                                                                                                                       |
 | Source locator ("Go to text")                                                                                  | F     | [`word/sourceLocator.ts`](src/word/sourceLocator.ts), [`FindingCard.tsx`](src/taskpane/components/FindingCard.tsx)                                                                                                                                                                                                                                                                                                                                           |
 | Document hashing / stale detection                                                                             | F     | [`reformat/orchestrator.ts`](src/reformat/orchestrator.ts), [`changes/staleGuard.ts`](src/changes/staleGuard.ts)                                                                                                                                                                                                                                                                                                                                             |
 
@@ -60,19 +60,19 @@ Legend:
 
 ### 1.3 AI review
 
-| Capability                                                  | Class               | Evidence                                                                                                                                                                                                                                                         |
-| ----------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cross-report consistency engine (C1-C10) with own consent   | F (repo) / M (live) | [`analysis/consistency/engine.ts`](src/analysis/consistency/indexedEngine.ts), [`AiReviewSection.tsx`](src/taskpane/components/AiReviewSection.tsx), [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx). Never run against a real document or model.            |
-| Consistency preflight disclosure + progress + cancel        | F                   | [`ConsistencyReviewPreflight.tsx`](src/taskpane/components/ConsistencyReviewPreflight.tsx), [`ConsistencyReviewProgress.tsx`](src/taskpane/components/ConsistencyReviewProgress.tsx)                                                                             |
-| Consistency findings bridged into the ordinary finding list | F                   | [`analysis/consistency/bridge.ts`](src/analysis/consistency/bridge.ts), [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx)                                                                                                                                      |
-| Full-document editorial review pipeline                     | **X**               | `ai/review/documentEditorialReview.ts`. Reachable only through [`reformat/index.ts`](src/reformat/index.ts) → `reviewEntireDocument`, which has no UI caller. [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx) passes `null` for the full and spot arguments. |
-| Spot / selection review                                     | **X**               | `ai/review/spotReview.ts`. Same dead path. ADR-0055 removed the entry points by design but left the engine exported.                                                                                                                                             |
-| FullReview preflight/progress/results components            | **X**               | `FullReviewPreflight.tsx`, `FullReviewProgress.tsx`, `FullReviewResults.tsx` — test-only.                                                                                                                                                                        |
-| `AiReviewEntry`, `AiReviewResult`, `AiUnavailable`          | **X**               | `AiReviewEntry.tsx`, `AiReviewResult.tsx`, `AiUnavailable.tsx` — test-only.                                                                                                                                                                                      |
-| `ConsistencyReviewEntry`                                    | **X**               | `ConsistencyReviewEntry.tsx` — superseded by the in-section stage ladder in `AiReviewSection`.                                                                                                                                                                   |
-| Rewrite prompt builder                                      | **X**               | `ai/prompts/rewritePrompts.ts` — exported from [`ai/prompts/index.ts`](src/ai/prompts/index.ts), never called.                                                                                                                                                   |
-| `navigationController`                                      | **X**               | `taskpane/workflow/navigationController.ts` — test-only.                                                                                                                                                                                                         |
-| `useAnnouncement`                                           | **X**               | [`taskpane/settings/useAnnouncement.ts`](src/taskpane/settings/useAnnouncement.ts) — reduced-noise announcer written for Phase 3, never adopted; every live region in the app is a raw inline `role="status"`.                                                   |
+| Capability                                                  | Class               | Evidence                                                                                                                                                                                                                                                          |
+| ----------------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cross-report consistency engine (C1-C10) with own consent   | F (repo) / M (live) | [`analysis/consistency/engine.ts`](src/analysis/consistency/indexedEngine.ts), [`AiReviewSection.tsx`](src/taskpane/components/AiReviewSection.tsx), [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx). Never run against a real document or model.            |
+| Consistency preflight disclosure + progress + cancel        | F                   | [`ConsistencyReviewPreflight.tsx`](src/taskpane/components/ConsistencyReviewPreflight.tsx), [`ConsistencyReviewProgress.tsx`](src/taskpane/components/ConsistencyReviewProgress.tsx)                                                                              |
+| Consistency findings bridged into the ordinary finding list | F                   | [`analysis/consistency/bridge.ts`](src/analysis/consistency/bridge.ts), [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx)                                                                                                                                      |
+| Full-document editorial review pipeline                     | **X**               | `ai/review/documentEditorialReview.ts`. Reachable only through [`reformat/index.ts`](src/reformat/index.ts) → `reviewEntireDocument`, which has no UI caller. [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx) passes `null` for the full and spot arguments. |
+| Spot / selection review                                     | **X**               | `ai/review/spotReview.ts`. Same dead path. ADR-0055 removed the entry points by design but left the engine exported.                                                                                                                                              |
+| FullReview preflight/progress/results components            | **X**               | `FullReviewPreflight.tsx`, `FullReviewProgress.tsx`, `FullReviewResults.tsx` — test-only.                                                                                                                                                                         |
+| `AiReviewEntry`, `AiReviewResult`, `AiUnavailable`          | **X**               | `AiReviewEntry.tsx`, `AiReviewResult.tsx`, `AiUnavailable.tsx` — test-only.                                                                                                                                                                                       |
+| `ConsistencyReviewEntry`                                    | **X**               | `ConsistencyReviewEntry.tsx` — superseded by the in-section stage ladder in `AiReviewSection`.                                                                                                                                                                    |
+| Rewrite prompt builder                                      | **X**               | `ai/prompts/rewritePrompts.ts` — exported from [`ai/prompts/index.ts`](src/ai/prompts/index.ts), never called.                                                                                                                                                    |
+| `navigationController`                                      | **X**               | `taskpane/workflow/navigationController.ts` — test-only.                                                                                                                                                                                                          |
+| `useAnnouncement`                                           | **X**               | [`taskpane/settings/useAnnouncement.ts`](src/taskpane/settings/useAnnouncement.ts) — reduced-noise announcer written for Phase 3, never adopted; every live region in the app is a raw inline `role="status"`.                                                    |
 
 ### 1.4 Providers and configuration
 
@@ -91,13 +91,13 @@ Legend:
 | Capability                                                                            | Class             | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------------------------------------------------------------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Profile record: draft + published versions + revision trail + recall                  | F                 | [`core/domain/ProfileRecord.ts`](src/core/domain/ProfileRecord.ts), [`ProfileRecordSection.tsx`](src/taskpane/components/ProfileRecordSection.tsx)                                                                                                                                                                                                                                                                         |
-| Learn Style from selection/document with quality gate and optional AI                 | F                 | [`style/learnStyle.ts`](src/style/learnStyle.ts), [`Profile.tsx`](src/taskpane/pages/Profile.tsx)                                                                                                                                                                                                                                                                                                                          |
+| Learn Style from selection/document with quality gate and optional AI                 | F                 | [`style/learnStyle.ts`](src/style/learnStyle.ts), [`Profile.tsx`](src/taskpane/pages/DeterministicStyle.tsx)                                                                                                                                                                                                                                                                                                               |
 | Profile editor with per-field validation and version diff                             | F                 | [`ProfileEditor.tsx`](src/taskpane/components/ProfileEditor.tsx), [`VersionDiff.tsx`](src/taskpane/components/VersionDiff.tsx)                                                                                                                                                                                                                                                                                             |
 | Governance profile persistence + history                                              | F                 | [`persistence.ts`](src/core/state/persistence.ts)                                                                                                                                                                                                                                                                                                                                                                          |
 | **Governance policy editing**                                                         | **N**             | `GovernanceProfile` carries `rules`, `terminology`, `scope`, `protection`, `editorial` ([`GovernanceProfile.ts`](src/core/domain/GovernanceProfile.ts)) but `saveProfileRecord` only ever overwrites `style` ([`persistence.ts`](src/core/state/persistence.ts)). No UI can author a `GovernanceRule`, set a protection override, or set scope. The whole normative half of `resolveResolvedPolicy` is authored by nobody. |
-| `activeGovernanceProfileId`                                                           | **X**             | Persisted ([`persistence.ts`](src/core/state/persistence.ts)) and read as a fallback ([`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx), `ReformatPanel.tsx`) but **never written** anywhere outside v0-v2 migration ([`migration.ts`](src/core/state/migration.ts)). Always `null` at runtime.                                                                                                                          |
+| `activeGovernanceProfileId`                                                           | **X**             | Persisted ([`persistence.ts`](src/core/state/persistence.ts)) and read as a fallback ([`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx), `ReformatPanel.tsx`) but **never written** anywhere outside v0-v2 migration ([`migration.ts`](src/core/state/migration.ts)). Always `null` at runtime.                                                                                                                         |
 | State v9 + migration from v0-v8, legacy key purge                                     | F                 | [`core/state/migration.ts`](src/core/state/migration.ts), [`persistence.ts`](src/core/state/persistence.ts)                                                                                                                                                                                                                                                                                                                |
-| Settings section isolation (Styling / Provider+privacy / Tracked editing / Telemetry) | F                 | [`SettingsDashboard.tsx`](src/taskpane/components/SettingsDashboard.tsx)                                                                                                                                                                                                                                                                                                                                                   |
+| Settings section isolation (Styling / Provider+privacy / Tracked editing / Telemetry) | F                 | [`LlmConnectionSettings.tsx`](src/taskpane/components/LlmConnectionSettings.tsx)                                                                                                                                                                                                                                                                                                                                           |
 | Theme preference persistence                                                          | F                 | [`FluentV9Provider.tsx`](src/taskpane/theme/FluentV9Provider.tsx)                                                                                                                                                                                                                                                                                                                                                          |
 | `spotReviewConsent` / `fullDocumentReviewConsent`                                     | **U**             | Persisted ([`persistence.ts`](src/core/state/persistence.ts)) and carried in the LLM draft ([`settingsModel.ts`](src/taskpane/settings/settingsModel.ts)) but **no UI control exists** and no engine reads them. Only `consistencyReviewConsent` is exposed ([`RedactionSettingsSection.tsx`](src/taskpane/components/RedactionSettingsSection.tsx)).                                                                      |
 | `telemetryDisabled`                                                                   | **U**             | Fully wired UI (`TelemetrySettingsSection.tsx`) that controls nothing. The MessageBar at line 47 admits no endpoint is configured.                                                                                                                                                                                                                                                                                         |
@@ -108,8 +108,8 @@ Legend:
 
 | Capability                                                     | Class | Evidence                                                                                                                                                                                                                                                                         |
 | -------------------------------------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Fluent hamburger drawer with focus trap, Escape, focus restore | F     | [`TaskPaneHeader.tsx`](src/taskpane/components/TaskPaneHeader.tsx)                                                                                                                                                                                                               |
-| Ribbon → task-pane navigation bridge                           | F     | [`taskpaneNavigation.ts`](src/shared/office/taskpaneNavigation.ts), consumed once at [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx)                                                                                                                                         |
+| Fluent hamburger drawer with focus trap, Escape, focus restore | F     | [`AppHeader.tsx`](src/taskpane/shell/AppHeader.tsx)                                                                                                                                                                                                                              |
+| Ribbon → task-pane navigation bridge                           | F     | [`taskpaneNavigation.ts`](src/shared/office/taskpaneNavigation.ts), consumed once at [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx)                                                                                                                                        |
 | Typed command registry + manifest parity                       | F     | [`commandRegistry.ts`](src/commands/commandRegistry.ts), [`commandDefinitions.json`](src/commands/commandDefinitions.json)                                                                                                                                                       |
 | **Ribbon "Scan Now"**                                          | **U** | [`commandHandlers.ts`](src/commands/commandHandlers.ts) only calls `showTaskpane("governance")`. It never triggers a scan. Same for `openFindings`, `openPendingChanges`. A user clicking "Scan Now" gets a pane, not a scan.                                                    |
 | Ribbon "Review Selection"                                      | **U** | [`commandHandlers.ts`](src/commands/commandHandlers.ts) routes to `ai-review` — the whole-document consistency review, which explicitly ignores the selection. The label and supertip in [`manifest.json`](manifest.json) promise a selection spot review that no longer exists. |
@@ -123,7 +123,7 @@ Legend:
 These are the specific places where the interface implies a capability the runtime
 does not deliver.
 
-1. **Apply looks available and is not.** [`PendingChanges.tsx`](src/taskpane/components/PendingChanges.tsx) computes `canApply` from plan-level gates only. The host-readiness prop `applyDisabledReason` exists (line 16) but **is never passed** by [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx). Tracked editing, revision support, and per-change capability are discovered only after the click, as a failure message in `<p role="status">` (line 630).
+1. **Apply looks available and is not.** [`PendingChanges.tsx`](src/taskpane/components/PendingChanges.tsx) computes `canApply` from plan-level gates only. The host-readiness prop `applyDisabledReason` exists (line 16) but **is never passed** by [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx). Tracked editing, revision support, and per-change capability are discovered only after the click, as a failure message in `<p role="status">` (line 630).
 
 2. **Tracked editing is armed by default, silently.** [`trackedEditing.ts`](src/reformat/trackedEditing.ts) reads `localStorage.getItem(KEY) !== "false"`, so an absent key means **enabled**. But [`revisionAdapter.ts`](src/word/revisionAdapter.ts) starts `STAGE_01_PASSED = false`, and only [`prepareTrackedEditing`](src/reformat/trackedEditing.ts) arms it — which runs _during_ Apply, not before. The Settings toggle therefore shows "Enabled" before any probe has ever run, and the first Apply is where the user learns whether their host supports revisions.
 
@@ -135,17 +135,17 @@ does not deliver.
 
 6. **Ribbon implies five actions; runtime provides one.** Scan Now, Findings, Pending Changes open views; Review Selection/Review Document both open the same whole-document review; Active Profile and Edit Profile open the same page. Only the drawer navigation is honest.
 
-7. **`Review` on a finding card changes nothing durable.** [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx) mutates a local `status` copy; the next observer emission overwrites it. The `reviewed` status never reaches persistence and never affects a count in `GovernanceDashboard.tsx`, which counts `reviewed` as open.
+7. **`Review` on a finding card changes nothing durable.** [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx) mutates a local `status` copy; the next observer emission overwrites it. The `reviewed` status never reaches persistence and never affects a count in `GovernanceDashboard.tsx`, which counts `reviewed` as open.
 
 8. **Findings "Next / Previous" navigation updates a counter but not the view.** [`FindingsToolbar.tsx`](src/taskpane/components/FindingsToolbar.tsx) dispatches `plan/selectFinding`, but [`FindingsList.tsx`](src/taskpane/components/FindingsList.tsx) never receives `selectedFindingIndex` and renders no selection state. "Finding 4 of 12" is announced; nothing is highlighted or scrolled to.
 
-9. **The first-run profile gate hides the whole app.** [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx) returns a bare `<main>` with no header, no Settings, no Troubleshooting, no AI Review. A user who needs to grant consent or change the theme before creating a profile cannot.
+9. **The first-run profile gate hides the whole app.** [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx) returns a bare `<main>` with no header, no Settings, no Troubleshooting, no AI Review. A user who needs to grant consent or change the theme before creating a profile cannot.
 
 10. **Telemetry is a full settings section for a no-op.** `TelemetrySettingsSection.tsx`.
 
 11. **Design-system drift.** Fluent components (`Dropdown`, `Toggle`, `MessageBar`, `PrimaryButton`) sit beside raw `<button>` elements and large inline-style blocks that hardcode Fluent palette hexes: [`PendingChanges.tsx`](src/taskpane/components/PendingChanges.tsx) `#a4262c`, [`StaleBanner.tsx`](src/taskpane/components/StaleBanner.tsx) `#c00`/`#fff5f5`, `ReformatPanel.tsx`, [`CoverageBanner.tsx`](src/taskpane/components/CoverageBanner.tsx). These bypass the `--tf-*` tokens in [`taskpane.css`](src/taskpane/taskpane.css) and therefore do not respond to dark theme.
 
-12. **`loadState()` is called during render in three places**, so settings changed in one pane section are not observed by another until navigation: [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx) and `:638`, `ReformatPanel.tsx`. There is no store subscription anywhere in the app.
+12. **`loadState()` is called during render in three places**, so settings changed in one pane section are not observed by another until navigation: [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx) and `:638`, `ReformatPanel.tsx`. There is no store subscription anywhere in the app.
 
 13. **Documentation contradicts the code in three places.** [`docs/ux-state-matrix.md`](docs/ux-state-matrix.md) still describes context-menu and paragraph-resolution entry states; [`README.md`](README.md) says "no Phase H engine is implemented" while [`project-state.md`](docs/project-state.md) records Phase 5 as delivered; [`docs/ux-state-matrix.md`](docs/ux-state-matrix.md) says the tracked-editing toggle lives in Troubleshooting, but ADR-0055 moved it to Settings.
 
@@ -244,10 +244,10 @@ already-built capability actually reachable and truthful.
 
 - **User value:** removes the "clicked Apply and it failed" class of surprise,
   which is currently the most common first-run experience.
-- **Files:** [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx),
+- **Files:** [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx),
   [`PendingChanges.tsx`](src/taskpane/components/PendingChanges.tsx).
 - **Approach:** `Dashboard` already holds `caps`
-  ([`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx)) and the pending plan.
+  ([`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx)) and the pending plan.
   Compute an `applyDisabledReason` from
   [`getUnsupportedChangeIds`](src/reformat/trackedEditing.ts) +
   `isTrackedEditingEnabled()` + `caps.supportsRevisions` and pass it. Add an
@@ -262,7 +262,7 @@ already-built capability actually reachable and truthful.
 
 - **User value:** the user learns their host's capability before they plan, not
   after.
-- **Files:** [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx),
+- **Files:** [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx),
   new small component or a `MessageBar` in the governance section.
 - **Approach:** `prepareReformatHost()` already runs on mount (line 205) and its
   result is only used for a "Host readiness is checked when a review or safe
@@ -280,7 +280,7 @@ already-built capability actually reachable and truthful.
   [`taskpaneNavigation.ts`](src/shared/office/taskpaneNavigation.ts),
   [`commandDefinitions.json`](src/commands/commandDefinitions.json),
   [`manifest.json`](manifest.json) and [`manifest.xml`](manifest.xml),
-  [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx).
+  [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx).
 - **Approach:**
   - `scanNow` → extend `TaskpaneTarget` with an optional action verb
     (`"governance" | "findings" | ... ` plus `scan: true`) so the pane
@@ -304,7 +304,7 @@ already-built capability actually reachable and truthful.
 - **Files:** [`FindingsToolbar.tsx`](src/taskpane/components/FindingsToolbar.tsx),
   [`FindingsList.tsx`](src/taskpane/components/FindingsList.tsx),
   [`FindingCard.tsx`](src/taskpane/components/FindingCard.tsx),
-  [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx),
+  [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx),
   [`word/documentObserver.ts`](src/word/documentObserver.ts).
 - **Approach:**
   - Thread `selectedFindingIndex` into `FindingsList` → `FindingCard`; render
@@ -317,7 +317,7 @@ status)` to the observer, which is the owner of `state.findings`, so `reviewed`
     `GovernanceDashboard.tsx`.
 - **Risk:** medium — touches the observer's emission contract. `ignoreFinding`
   already persists via fingerprint
-  ([`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx)), so `review` can
+  ([`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx)), so `review` can
   use the same `localStorage` key rather than changing the observer.
 - **Acceptance:** Next/Previous visibly selects and scrolls; the selection is
   announced once, not per keystroke; a reviewed finding stays reviewed across a
@@ -328,7 +328,7 @@ status)` to the observer, which is the owner of `state.findings`, so `reviewed`
 - **User value:** settings changes take effect immediately rather than after
   navigation; removes three render-time storage reads.
 - **Files:** new `src/taskpane/state/usePersistedState.ts`; call sites at
-  [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx) and
+  [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx) and
   `ReformatPanel.tsx`.
 - **Approach:** a `useSyncExternalStore` over `loadState`/`saveState` with a
   module-level listener set. Purely additive; `core/state` stays Office-agnostic.
@@ -342,8 +342,8 @@ status)` to the observer, which is the owner of `state.findings`, so `reviewed`
 
 - **User value:** a new user is not locked out of Settings/Troubleshooting while
   creating their first profile.
-- **Files:** [`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx).
-- **Approach:** render `TaskPaneHeader` and allow navigation to Settings and
+- **Files:** [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx).
+- **Approach:** render `AppHeader` and allow navigation to Settings and
   Troubleshooting in the no-profile branch; keep scan/apply disabled with a stated
   reason.
 - **Acceptance:** Settings is reachable before a profile exists; Apply and Scan
@@ -460,7 +460,7 @@ as a full Settings section with a save/cancel transaction.
   migration normaliser ([`migration.ts`](src/core/state/migration.ts)), and
   the fixtures. Retire `TelemetrySettingsSection.tsx`; do not reintroduce it until
   an endpoint exists. Keep
-  [`SettingsDashboard.tsx`](src/taskpane/components/SettingsDashboard.tsx), which is
+  [`LlmConnectionSettings.tsx`](src/taskpane/components/LlmConnectionSettings.tsx), which is
   now the load-bearing LLM roles and privacy surface.
 - **Risk:** medium — state schema change. Add a v10 migration rather than editing
   v9, per ADR-0015.
@@ -525,7 +525,7 @@ report the true scope.
 exposes no verified changed-range event, so every scan is a full rescan.
 `wordParagraphEvents.ts` already normalises
 `uniqueLocalIds` and computes `requiresFullRescan`; the Dashboard throws that
-payload away ([`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx)). Wire it:
+payload away ([`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx)). Wire it:
 pass the change through, rescan only the named nodes when the ids are local and
 complete, and fall back to a full rescan otherwise. This is a performance
 improvement with a correctness fallback, and it needs the host evidence in

@@ -8,10 +8,10 @@ Owner mode: code
 Every secondary page renders the shared [`Breadcrumb`](src/taskpane/shell/Breadcrumb.tsx:28)
 control, but each page hardcodes its own `label` string and the destination is
 supplied by a `back` closure that differs between the two dashboards in
-[`Dashboard.tsx`](src/taskpane/pages/Dashboard.tsx:303). Two defects result:
+[`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx:303). Two defects result:
 
-1. **The label lies in the no-profile dashboard.** `DashboardWithoutProfile`'s
-   `back` is [`navigate("landing")`](src/taskpane/pages/Dashboard.tsx:329), but six
+1. **The label lies in the no-profile dashboard.** `PaneShellWithoutProfile`'s
+   `back` is [`navigate("landing")`](src/taskpane/shell/PaneRouter.tsx:329), but six
    pages still label their control "Back to Deterministic Review". The user presses
    one label and arrives somewhere else — the exact defect
    [ADR-0102](docs/decision-log.md:3291) forbids ("a labelled control's destination
@@ -89,7 +89,7 @@ say one thing and go somewhere else.
 
 3. **Static pages — read their parent from the map.**
    One line each, `onBack` unchanged:
-   - [`Profile.tsx`](src/taskpane/pages/Profile.tsx:54), [`ReviewWithoutProfile.tsx`](src/taskpane/pages/ReviewWithoutProfile.tsx:52),
+   - [`Profile.tsx`](src/taskpane/pages/DeterministicStyle.tsx:54), [`ReviewWithoutProfile.tsx`](src/taskpane/pages/ReviewWithoutProfile.tsx:52),
      [`SemanticReview.tsx`](src/taskpane/pages/SemanticReview.tsx:486), [`ConsistencyReview.tsx`](src/taskpane/pages/ConsistencyReview.tsx:225),
      [`GovernancePolicy.tsx`](src/taskpane/pages/GovernancePolicy.tsx:45), [`DebuggingPanel.tsx`](src/taskpane/components/DebuggingPanel.tsx:277),
      [`SemanticStyle.tsx`](src/taskpane/pages/SemanticStyle.tsx:265):
@@ -128,24 +128,24 @@ say one thing and go somewhere else.
 
 6. **`Dashboard.tsx` — use the hook in both dashboards.**
    - Replace `const [page, setPage] = useState(...)` and the local `navigate` in
-     [`DashboardWithoutProfile`](src/taskpane/pages/Dashboard.tsx:312) and
-     [`DashboardWithProfile`](src/taskpane/pages/Dashboard.tsx:529) with the hook.
+     [`PaneShellWithoutProfile`](src/taskpane/shell/PaneRouter.tsx:312) and
+     [`PaneShellWithProfile`](src/taskpane/shell/PaneRouter.tsx:529) with the hook.
    - Route the direct `setPage` calls (arrival mapping at
-     [`984`](src/taskpane/pages/Dashboard.tsx:984), and
-     [`1926`](src/taskpane/pages/Dashboard.tsx:1926),
-     [`1990`](src/taskpane/pages/Dashboard.tsx:1990),
-     [`2073`](src/taskpane/pages/Dashboard.tsx:2073)) through `navigate` so the
+     [`984`](src/taskpane/shell/PaneRouter.tsx:984), and
+     [`1926`](src/taskpane/shell/PaneRouter.tsx:1926),
+     [`1990`](src/taskpane/shell/PaneRouter.tsx:1990),
+     [`2073`](src/taskpane/shell/PaneRouter.tsx:2073)) through `navigate` so the
      previous page is recorded for the settings breadcrumb.
    - Pass `parent={parent}` and `onBack={goToParent}` to `LlmSettings`/`GeneralSettings`;
      keep each page's existing `onBack` semantics for the other routes.
    - Delete the now-dead `back` closures and the long comment at
-     [`402`-`425`](src/taskpane/pages/Dashboard.tsx:413) that justified a lie.
+     [`402`-`425`](src/taskpane/shell/PaneRouter.tsx:413) that justified a lie.
 
 ## Behaviour change to call out
 
 The three review pages now return to **Home** (spec tree), not to Deterministic
 Review. This inverts
-[`DashboardNoProfile.test.tsx`](tests/unit/taskpane/pages/DashboardNoProfile.test.tsx:211),
+[`PaneRouterNoProfile.test.tsx`](tests/unit/taskpane/pages/PaneRouterNoProfile.test.tsx:211),
 whose test is literally named "returns from Semantic Review to Deterministic Review,
 not to Home" — that test must be rewritten to assert the new parent.
 
@@ -155,7 +155,7 @@ Update (labels change):
 
 - [`activeGovernance.test.tsx`](tests/unit/taskpane/activeGovernance.test.tsx:166) — Governance → "Back to Home".
 - [`ConsistencyReview.test.tsx`](tests/unit/taskpane/pages/ConsistencyReview.test.tsx:209) — → "Back to Home".
-- [`DashboardNoProfile.test.tsx`](tests/unit/taskpane/pages/DashboardNoProfile.test.tsx:211) — rewrite to Semantic Review → Home.
+- [`PaneRouterNoProfile.test.tsx`](tests/unit/taskpane/pages/PaneRouterNoProfile.test.tsx:211) — rewrite to Semantic Review → Home.
 - [`GeneralSettings.test.tsx`](tests/unit/taskpane/pages/GeneralSettings.test.tsx:60), [`LlmSettings.test.tsx`](tests/unit/taskpane/pages/LlmSettings.test.tsx:34) — label now Home (or previous).
 
 Add:

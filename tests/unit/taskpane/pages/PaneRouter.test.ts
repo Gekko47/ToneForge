@@ -10,7 +10,7 @@ import { loadState, type PersistedState } from "../../../../src/core/state/persi
 import {
   resolveGovernanceProfile,
   resolvePendingPlan,
-} from "../../../../src/taskpane/pages/Dashboard";
+} from "../../../../src/taskpane/shell/PaneRouter";
 
 function makeState(
   governanceProfiles: Record<string, GovernanceProfile>,

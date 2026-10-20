@@ -176,18 +176,18 @@ Ignored findings (3)         ← Restore per row
 Pending changes              ← bottom of page
 ```
 
-| #    | Item                                                                                            | Where                                |
-| ---- | ----------------------------------------------------------------------------------------------- | ------------------------------------ |
-| 5.1  | Reorder; `PendingChanges` last                                                                  | `Dashboard.tsx`                      |
-| 5.2  | Header: deterministic revision right of the name; `Last scan` far right, same line              | `TaskPaneHeader.tsx`, `taskpane.css` |
-| 5.3  | **Auto-navigate on selection** via the guard                                                    | `FindingCard.tsx`                    |
-| 5.4  | Per-finding **Apply** before **Ignore**; remove Review                                          | `FindingCard.tsx`                    |
-| 5.5  | Ignored list with Restore                                                                       | new `IgnoredFindings.tsx`            |
-| 5.6  | `summarizeOpenFindings()` → "Mandatory: X / Advisory: X"                                        | new `findingSummary.ts`              |
-| 5.7  | `CoverageBanner` out of `GovernanceDashboard` into its own section                              | split `GovernanceDashboard.tsx`      |
-| 5.8  | **Auto-preview** on every full scan; no button                                                  | `Dashboard.tsx` scan effect          |
-| 5.9  | **Apply All** below prev/next; **Re-scan Now** to its right, removed from `GovernanceDashboard` | `Dashboard.tsx`                      |
-| 5.10 | Remove the Safe Reformat section                                                                | `ReformatPanel`                      |
+| #    | Item                                                                                            | Where                           |
+| ---- | ----------------------------------------------------------------------------------------------- | ------------------------------- |
+| 5.1  | Reorder; `PendingChanges` last                                                                  | `Dashboard.tsx`                 |
+| 5.2  | Header: deterministic revision right of the name; `Last scan` far right, same line              | `AppHeader.tsx`, `taskpane.css` |
+| 5.3  | **Auto-navigate on selection** via the guard                                                    | `FindingCard.tsx`               |
+| 5.4  | Per-finding **Apply** before **Ignore**; remove Review                                          | `FindingCard.tsx`               |
+| 5.5  | Ignored list with Restore                                                                       | new `IgnoredFindings.tsx`       |
+| 5.6  | `summarizeOpenFindings()` → "Mandatory: X / Advisory: X"                                        | new `findingSummary.ts`         |
+| 5.7  | `CoverageBanner` out of `GovernanceDashboard` into its own section                              | split `GovernanceDashboard.tsx` |
+| 5.8  | **Auto-preview** on every full scan; no button                                                  | `Dashboard.tsx` scan effect     |
+| 5.9  | **Apply All** below prev/next; **Re-scan Now** to its right, removed from `GovernanceDashboard` | `Dashboard.tsx`                 |
+| 5.10 | Remove the Safe Reformat section                                                                | `ReformatPanel`                 |
 
 **Severity mapping** for the counts: `error → mandatory`, `warning → advisory`, `info → informational`.
 Counts exclude ignored findings.

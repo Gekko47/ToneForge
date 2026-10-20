@@ -20,7 +20,7 @@ import {
 } from "../../shared/office/taskpaneNavigation";
 import type { SemanticFailureCode } from "../../analysis/semantic/failures";
 import DebuggingPanel from "../components/DebuggingPanel";
-import TaskPaneHeader, { type TaskPaneDestination } from "../components/TaskPaneHeader";
+import AppHeader, { type TaskPaneDestination } from "./AppHeader";
 import {
   AppShell,
   Breadcrumb,
@@ -36,7 +36,7 @@ import {
 } from "../shell";
 import { LoadingState } from "../components/common/LoadingState";
 import { DisclosurePanel } from "../components/common";
-import ReviewWithoutProfile from "./ReviewWithoutProfile";
+import ReviewWithoutProfile from "../pages/ReviewWithoutProfile";
 import CoverageBanner, { scopeLabel } from "../components/CoverageBanner";
 import StaleBanner from "../components/StaleBanner";
 import IgnoredFindings from "../components/IgnoredFindings";
@@ -89,15 +89,15 @@ import type { ChangePlan } from "../../core/domain/ChangePlan";
 import type { PersistedState } from "../../core/state/persistence";
 import type { SemanticReviewSession } from "../../core/domain/SemanticReviewSession";
 
-const LlmSettings = lazy(() => import("./LlmSettings"));
-const GeneralSettings = lazy(() => import("./GeneralSettings"));
-const Profile = lazy(() => import("./Profile"));
-const GovernancePolicy = lazy(() => import("./GovernancePolicy"));
-const ConsistencyReview = lazy(() => import("./ConsistencyReview"));
-const SemanticReview = lazy(() => import("./SemanticReview"));
-const SemanticStyle = lazy(() => import("./SemanticStyle"));
-const Home = lazy(() => import("./Home"));
-import type { HomeState } from "./homeState";
+const LlmSettings = lazy(() => import("../pages/LlmSettings"));
+const GeneralSettings = lazy(() => import("../pages/GeneralSettings"));
+const DeterministicStyle = lazy(() => import("../pages/DeterministicStyle"));
+const GovernancePolicy = lazy(() => import("../pages/GovernancePolicy"));
+const ConsistencyReview = lazy(() => import("../pages/ConsistencyReview"));
+const SemanticReview = lazy(() => import("../pages/SemanticReview"));
+const SemanticStyle = lazy(() => import("../pages/SemanticStyle"));
+const Home = lazy(() => import("../pages/Home"));
+import type { HomeState } from "../pages/homeState";
 
 /**
  * What the pane knows about the host before the probe has answered.
@@ -136,7 +136,7 @@ const UNPROBED_CAPABILITIES: AnalysisCapabilities = {
  * destination called `home`, which meant the setup checklist and the findings
  * list were the same page and the first run could only show one of them.
  */
-type DashboardPage = TaskPaneDestination;
+type PanePage = TaskPaneDestination;
 
 /**
  * Which page this pane opens on.
@@ -150,7 +150,7 @@ type DashboardPage = TaskPaneDestination;
  * runs no JavaScript of ours, so there is nothing that could tell an open pane
  * where to go; the page it loads is the instruction. (ADR-0109, on ADR-0107.)
  */
-export type DashboardInitialPage = DashboardPage;
+export type PaneInitialPage = PanePage;
 
 export function resolveGovernanceProfile(
   state: PersistedState,
@@ -261,7 +261,7 @@ function governanceMarkersFromState(state: PersistedState): PaneMarker[] {
   });
 }
 
-/** Everything the pane header reads, gathered from state the Dashboard holds. */
+/** Everything the pane header reads, gathered from state the pane holds. */
 interface PaneHeaderData {
   page: TaskPaneDestination;
   setup: SetupStatus;
@@ -279,7 +279,7 @@ interface PaneHeaderData {
 /**
  * Build the pane header for a destination (ADR-0138).
  *
- * One builder, called with state the Dashboard already holds, so the header and
+ * One builder, called with state the pane already holds, so the header and
  * the page body cannot disagree: both read the same `observerStatus`,
  * `openSummary`, and profile. The title is `routeLabel(page)`, the same source
  * the drawer and the ribbon read, so the heading cannot drift from them.
@@ -482,23 +482,23 @@ function buildPaneHeader(data: PaneHeaderData): React.ReactNode {
   }
 }
 
-export interface DashboardProps {
+export interface PaneRouterProps {
   /** The page this pane opens on. Defaults to the landing page. */
-  initialPage?: DashboardInitialPage;
+  initialPage?: PaneInitialPage;
 }
 
-export default function Dashboard({ initialPage = "landing" }: DashboardProps): React.ReactNode {
+export default function PaneRouter({ initialPage = "landing" }: PaneRouterProps): React.ReactNode {
   // Derived from the store, not snapshotted once at mount: a publish/activate
   // must swap the review to the new revision without a task-pane reload.
   const persisted = usePersistedState();
   const activeProfile = selectActiveProfile(persisted);
 
   if (!activeProfile) {
-    return <DashboardWithoutProfile activeProfile={activeProfile} initialPage={initialPage} />;
+    return <PaneShellWithoutProfile activeProfile={activeProfile} initialPage={initialPage} />;
   }
 
   return (
-    <DashboardWithProfile
+    <PaneShellWithProfile
       key={activeProfile.id}
       activeProfile={activeProfile}
       initialPage={initialPage}
@@ -517,12 +517,12 @@ export default function Dashboard({ initialPage = "landing" }: DashboardProps): 
  * it from the store and swaps this component for the full dashboard the moment a
  * profile is created.
  */
-function DashboardWithoutProfile({
+function PaneShellWithoutProfile({
   activeProfile,
   initialPage,
 }: {
   activeProfile: StyleProfile | null;
-  initialPage: DashboardInitialPage;
+  initialPage: PaneInitialPage;
 }): React.ReactNode {
   const { page, navigate, parent, goToParent } = usePageNavigation(initialPage);
   const persisted = usePersistedState();
@@ -534,7 +534,7 @@ function DashboardWithoutProfile({
       : { name: semanticProfileRecord.name, revision: semanticProfileRecord.revision };
 
   const header = (
-    <TaskPaneHeader
+    <AppHeader
       activePage={page}
       onNavigate={navigate}
       paneHeader={buildPaneHeader({
@@ -608,7 +608,7 @@ function DashboardWithoutProfile({
     return (
       <AppShell header={header}>
         <Suspense fallback={<LoadingState label="Loading profile editor…" />}>
-          <Profile onBack={leaveProfileEditor} />
+          <DeterministicStyle onBack={leaveProfileEditor} />
         </Suspense>
       </AppShell>
     );
@@ -723,12 +723,12 @@ function DashboardWithoutProfile({
   );
 }
 
-function DashboardWithProfile({
+function PaneShellWithProfile({
   activeProfile,
   initialPage,
 }: {
   activeProfile: StyleProfile;
-  initialPage: DashboardInitialPage;
+  initialPage: PaneInitialPage;
 }): React.ReactNode {
   const [caps, setCaps] = useState<WordCapabilities | null>(null);
   // Persisted state is read through the store, not `loadState()`, so a consent
@@ -1733,7 +1733,7 @@ function DashboardWithProfile({
     return (
       <AppShell
         header={
-          <TaskPaneHeader
+          <AppHeader
             activePage={page}
             onNavigate={navigate}
             paneHeader={buildPaneHeader({
@@ -1758,7 +1758,7 @@ function DashboardWithProfile({
           ) : page === "general-settings" ? (
             <GeneralSettings onBack={goToParent} parent={parent} />
           ) : page === "profile" ? (
-            <Profile onBack={goToParent} capabilities={caps} />
+            <DeterministicStyle onBack={goToParent} capabilities={caps} />
           ) : page === "governance-policy" ? (
             <GovernancePolicy onBack={goToParent} onOpenProfile={() => navigate("profile")} />
           ) : page === "consistency" ? (
@@ -1852,7 +1852,7 @@ function DashboardWithProfile({
     return (
       <AppShell
         header={
-          <TaskPaneHeader
+          <AppHeader
             activePage="landing"
             onNavigate={navigate}
             paneHeader={buildPaneHeader({
@@ -1978,7 +1978,7 @@ function DashboardWithProfile({
   return (
     <AppShell
       header={
-        <TaskPaneHeader
+        <AppHeader
           activePage={page}
           onNavigate={navigate}
           paneHeader={buildPaneHeader({

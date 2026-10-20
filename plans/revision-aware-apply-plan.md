@@ -315,7 +315,7 @@ remote edit, or no ids), so the narrowed path was only ever the rare case.
 - `src/word/documentObserver.ts` — delete `ScanScope`, `narrowTo`, the `scope`
   field, the `change?` parameter on `onDocumentChanged`, and the narrowing block
   inside `performScan`; always scan the whole acquired document.
-- `src/taskpane/pages/Dashboard.tsx` — drop the `createWordParagraphEventAdapter`
+- `src/taskpane/shell/PaneRouter.tsx` — drop the `createWordParagraphEventAdapter`
   import and wiring; call `observer.onDocumentChanged()` with no argument.
 - `tests/unit/word/wordParagraphEvents.test.ts` — delete.
 - `tests/unit/word/incrementalScanScope.test.ts` — delete.

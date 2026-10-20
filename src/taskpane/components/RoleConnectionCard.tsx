@@ -5,7 +5,7 @@ import type { ProviderConnection } from "../../core/domain/ProviderConnection";
 import { ConnectionTestButton } from "./ConnectionTestButton";
 import ModelPicker from "./ModelPicker";
 import OpenRouterConnectionSettings from "./OpenRouterConnectionSettings";
-import { ROLE_LABELS } from "../settings/llmDashboardModel";
+import { ROLE_LABELS } from "../settings/llmSettingsModel";
 
 export interface RoleConnectionCardProps {
   role: LlmRole;
