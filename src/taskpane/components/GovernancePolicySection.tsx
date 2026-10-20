@@ -293,10 +293,7 @@ function toDraft(policy: GovernanceProfile): PolicyDraft {
 export function policyProblem(draft: PolicyDraft): string | null {
   const excluded = SCOPE_FLAGS.filter((flag) => !draft.scope[flag.key]);
   if (excluded.length === SCOPE_FLAGS.length) {
-    return (
-      "This scope excludes every kind of content, so a scan would report a clean " +
-      "document over a document nothing looked at. Keep at least one category."
-    );
+    return "A scan would report clean over a document nothing looked at; keep one category.";
   }
   if (!draft.scope.includeBody && excluded.length >= SCOPE_FLAGS.length - 1) {
     return "Keep body text or at least one other content category in scope.";
@@ -460,6 +457,22 @@ export default function GovernancePolicySection({
       <p className="tf-sub">
         Version {policy.version}. {SECTION_COPY["governance.policy"].thesis}
       </p>
+
+      {/*
+        Why Save is disabled, and what went wrong last time, above the fields
+        rather than under them. A reader used to find the warning *after* the
+        whole form — past the rule being complained about — because it was
+        rendered next to the button it disables. The button is the last thing
+        they reach; the reason belongs in the path they walk to get there. The
+        success line stays with the actions: that one is feedback about the press,
+        not a condition on the form.
+      */}
+      {problem !== null && <MessageBar intent="warning">{problem}</MessageBar>}
+      {error !== null && (
+        <MessageBar intent="error" role="alert">
+          {error}
+        </MessageBar>
+      )}
 
       <section aria-labelledby="policy-rules-heading">
         <h3 id="policy-rules-heading">Rules</h3>
@@ -655,12 +668,6 @@ export default function GovernancePolicySection({
         })}
       </section>
 
-      {problem !== null && <MessageBar intent="warning">{problem}</MessageBar>}
-      {error !== null && (
-        <MessageBar intent="error" role="alert">
-          {error}
-        </MessageBar>
-      )}
       {savedAt !== null && (
         <MessageBar intent="success" role="status">
           {savedAt}

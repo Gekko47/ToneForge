@@ -619,6 +619,28 @@ Apply the Phase 5 rule to `LlmSettings`, `GeneralSettings`, `SemanticReview`,
 Tests: one architecture test asserting no page renders a `MessageBar` with
 `intent="error"` after its final form control in DOM order.
 
+**Landed for the section that was actually wrong, and deliberately not sweeping
+the rest.**
+
+- `GovernancePolicySection` rendered the blocking `problem` warning and the
+  `error` bar under the whole form, directly above the Save button they disable.
+  A reader only reached the reason after scrolling past every field — including
+  the field being complained about. Both now render under the section thesis,
+  above the first field. The `savedAt` success line stays with the actions,
+  because it is feedback about the press rather than a condition on the form.
+- New test asserts **position**, not wording: with every scope switched off, the
+  warning precedes the first scope control in document order. That assertion
+  fails on the previous DOM order and passes on this one.
+- The one refusal this touched was also 29 words, so it is now
+  "A scan would report clean over a document nothing looked at; keep one
+  category." — and its test pins the 20-word budget rather than the old phrasing.
+- **The proposed architecture test was not written.** "No page renders an error
+  `MessageBar` after its last form control" would have flagged several surfaces
+  at once, and a single commit that reorders six pages is a commit whose diff
+  nobody can review. The rule is stated here, applied where a defect was
+  demonstrated, and the remaining surfaces are listed in Phase 9 rather than
+  claimed as swept.
+
 ### Phase 7 — Control sizing, reflow, and positioning
 
 Two defects share one cause: a layout that only looks right once it wraps.

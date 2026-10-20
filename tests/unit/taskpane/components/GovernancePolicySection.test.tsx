@@ -52,13 +52,15 @@ describe("policyProblem", () => {
     expect(policyProblem(draft())).toBeNull();
   });
 
-  it("refuses a scope that excludes every kind of content", () => {
+  it("refuses a scope that would analyse nothing, and says why in one clause", () => {
     // The failure this guards: every flag off means a scan reads nothing and
     // reports a clean document. The coverage gate cannot catch it, because
     // there is nothing in the report to be incomplete about.
     const everythingOff = Object.fromEntries(SCOPE_FLAGS.map((flag) => [flag.key, false]));
     const problem = policyProblem(draft({ scope: scopeWith(everythingOff) }));
-    expect(problem).toContain("excludes every kind of content");
+    expect(problem).toContain("keep one category");
+    // A refusal is a sentence the user reads mid-form, not a paragraph.
+    expect((problem ?? "").split(/\s+/).length).toBeLessThanOrEqual(20);
   });
 
   it("accepts a scope that keeps only one category", () => {
@@ -355,5 +357,33 @@ describe("GovernancePolicySection", () => {
     fireEvent.click(screen.getByLabelText(critical.label));
     expect(screen.getByText(/will be switched off for every scan/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Keep it protected" })).toBeInTheDocument();
+  });
+
+  it("puts a blocking problem above the fields it is about, not beside the button", () => {
+    /*
+     * The reason Save is disabled used to render under the whole form, next to
+     * the button it disables — so a reader reached it only after scrolling past
+     * every field, including the one being complained about. Position is the
+     * assertion: the warning must precede the first scope control.
+     */
+    renderSection();
+    /*
+     * Only the scope section, and only the boxes that are on: several scope
+     * flags default to off, so clicking every one would turn as many back on as
+     * it turned off and the policy would stay valid.
+     */
+    const scopeSection = document.querySelector('[aria-labelledby="policy-scope-heading"]');
+    expect(scopeSection).not.toBeNull();
+    const scopeBoxes = Array.from(
+      scopeSection?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? [],
+    );
+    scopeBoxes.filter((box) => box.checked).forEach((box) => fireEvent.click(box));
+
+    const warning = screen.getByText(/keep one category/i);
+    const firstScopeControl = scopeBoxes[0];
+    expect(firstScopeControl).toBeDefined();
+    expect(
+      warning.compareDocumentPosition(firstScopeControl as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 });
