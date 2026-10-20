@@ -723,6 +723,38 @@ clientWidth` is always `0 <= 0` in jsdom, so the proposed assertion would pass
 
 Changes persisted shape, so it is last and separately approvable.
 
+**Landed: item 1 only, which is what the gate permits.**
+
+- `docs/profile-revision-practices.md` is written. It records today's model
+  (one draft, immutable published versions, an append-only audit capped at 20,
+  recall-into-draft, first-versus-latest compare, no conflict guard), compares
+  it with Word, Google Docs, Figma and Notion, and proposes two additions and
+  two refusals:
+  - **Adopt** an optional `label` on a published version — the practice every
+    compared product converges on, metadata on an immutable entry, and the
+    record already has the array.
+  - **Adopt** an `expectedRevision` compare-and-set on draft writes — the same
+    shape the `ChangePlan` already uses when it cites the revision it was built
+    from.
+  - **Refuse autosave.** Every product that autosaves treats the open document
+    _as_ the draft; here the draft is a separate record whose every write
+    appends an audit revision, so a timer would fill the trail the user reads
+    with entries they never asked for, make `Discard draft` ambiguous, and add a
+    second write path beside `Save draft` — the defect class ADR-0126 exists to
+    prevent.
+  - **Refuse a general compare surface.** The existing first-versus-latest diff
+    answers the real question, and none of the compared products expose a
+    free-form two-version picker.
+- **Items 2 and 3 are not done, deliberately.** They change the persisted shape,
+  and the document that authorises that change is a proposal, not an accepted
+  decision. Writing the class and its migration while the review is unaccepted
+  would be the exact behaviour ADR-0051 warns about: reporting a decision as
+  taken because the work around it was done.
+- The document ends with the three questions that belong to acceptance — whether
+  a label is editable after publish, whether a stale write retries or stops, and
+  whether autosave to a scratch field would answer the audit objection — so
+  acceptance can be a decision rather than a reread.
+
 ### Phase 9 — Documentation and final verification
 
 Update `docs/ux-state-matrix.md`, `docs/accessibility.md`,
@@ -768,3 +800,42 @@ counts, then run the full graph.
 - Renaming is not refactoring. Phase 1 moves and renames; it does not change
   behaviour, and any behaviour change found while doing it becomes its own item
   rather than being smuggled into the rename.
+
+## 8. What this pass actually changed
+
+Measured against the graph, not remembered:
+
+| Phase | Commit    | What it left behind                                                         |
+| ----- | --------- | --------------------------------------------------------------------------- |
+| 0     | `6cdd05e` | a 116-class allowlist and a test that fails on the 117th `.tf-*` class      |
+| 1     | `ba09245` | 11 files renamed, 72 files touched, ADR-0157, a negative lint fixture moved |
+| 2     | `6483414` | `sectionCopy.ts` with 12 theses, a word budget, and 11 rewritten notes      |
+| 3     | `7a9e64c` | `StatePill` + `StepFlow`, `Section.aside`/`divider`, 16 tests               |
+| 4     | `bf7abc7` | Home remedies name page and control, one `Ready` pill, 5 tests              |
+| 5     | `f2e3ddc` | `profileStages.ts`, the rail on both style pages, `Save draft`, 14 tests    |
+| 6     | `ed95c86` | the governance blocking reason above its fields, 1 position test            |
+| 7     | `ae1c321` | three pixel floors removed, a sizing guard over every `.tsx` and `.css`     |
+| 8     | this pass | the revision-practices review; the schema change is still gated             |
+
+Test files went from 255 at the Phase 1 boundary to **263**, with the whole
+graph green at every commit (typecheck, lint, format, secret scan, docs over 136
+Markdown files, skills, test, coverage, build, built-secret scan, manifest,
+package, package-check).
+
+**Still open, and named rather than implied:**
+
+- The review page is still a branch of `PaneShellWithProfile`, not its own file.
+  ADR-0157 records that debt; extracting it is a refactor with no rename to hide
+  behind.
+- The stage rail is read-only progress. Splitting the two editors into three
+  independently-rendered stage bodies is a separate piece of work.
+- The status-placement rule was applied to the one surface with a demonstrated
+  defect. `LlmSettings`, `GeneralSettings`, `SemanticReview`, `ConsistencyReview`
+  and `DebuggingPanel` have not been swept.
+- `set-up-row-head`, `finding-card-header` and `nav-panel-header` still use
+  `space-between` behind a wrap; that is a restyle nobody asked for, not a bug.
+- Pixel behaviour at 260/320/360/480 px is a human check in a real pane
+  (`docs/manual-verification.md`), because jsdom computes no layout.
+- Named versions, autosave and the stale-write guard wait on
+  [`docs/profile-revision-practices.md`](../docs/profile-revision-practices.md)
+  being accepted.

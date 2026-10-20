@@ -1,5 +1,43 @@
 # ToneForge — Changelog
 
+## Unreleased — Narrow-pane refactor: names, copy, stages, and sizing (2026-10-20)
+
+- **The review page is no longer called a Dashboard.** `Dashboard.tsx` was a
+  router plus two shells plus the review page; it is now
+  [`shell/PaneRouter.tsx`](src/taskpane/shell/PaneRouter.tsx), and
+  `pages/Profile.tsx` became `pages/DeterministicStyle.tsx` because that is the
+  page it renders. `SettingsDashboard` became `LlmConnectionSettings`,
+  `TaskPaneHeader` became `AppHeader`. ADR-0157 records the rule and the one
+  piece of debt the rename could not absorb.
+- **Section prose has a budget.** [`sectionCopy.ts`](src/taskpane/copy/sectionCopy.ts)
+  holds the twelve section theses, each one sentence of ten words or fewer, and
+  a test fails on a longer one. Eleven section notes were rewritten; the
+  before/after table is in [`ui-copy-audit.md`](docs/ui-copy-audit.md).
+- **State is a pill that acts only when it can.** `StatePill` is a
+  Tooltip-wrapped button when it has a destination and a plain badge when it
+  does not; its accessible name carries the value _and_ the meaning, so the
+  tooltip is never the only carrier. Home's ready state is one such pill.
+- **Both style pages share one stage rail.** `profileStages.ts` derives
+  `Create → Draft → Review → Publish` from the record alone — no new flag — and
+  both pages render it, so they cannot disagree about the same profile.
+- **Home's remedies name the control they land on.** "Set up semantic style
+  profile" became "Create empty profile: Semantic Style", taken from
+  `SetupItem.control`, which Troubleshooting already cited.
+- **One draft vocabulary.** `Save profile` became `Save draft`, matching
+  `Publish draft` and `Discard draft`.
+- **Pixel floors that made a layout only work when wrapped are gone.** The Home
+  setup row stacks at every width, the semantic style fields shrink below
+  240 px, and the editor grid track is `minmax(min(100%, 240px), 1fr)`.
+  [`controlSizing.test.ts`](tests/unit/taskpane/controlSizing.test.ts) fails on
+  any new pixel floor above 200 px.
+- **One blocking reason moved above the fields it is about.** The governance
+  policy's warning was rendered under the whole form, beside the button it
+  disables; a position test now pins it above the first scope control.
+- **`docs/profile-revision-practices.md` is new**, and it is a proposal: named
+  versions, autosave and a stale-write guard are compared against Word, Google
+  Docs, Figma and Notion, two are proposed, two are refused, and no persisted
+  shape has changed.
+
 ## Unreleased — Pane-specific header system (2026-10-10)
 
 - **The header no longer repeats the pane's own name.** Every pane rendered a
