@@ -513,7 +513,7 @@ maintainer and inflate coverage with unreachable code.
 both the full and spot arguments to `resolvePendingPlan` while line 5 imports
 `SpotReviewResult`. Collapse `resolvePendingPlan` to take the reformat result
 only, and delete the two dead parameters. Its test is
-[`PaneRouter.test.ts:34`](../tests/unit/taskpane/pages/PaneRouter.test.ts).
+[`PaneRouter.test.ts:34`](../tests/unit/taskpane/shell/PaneRouter.test.ts).
 
 **ADR.** 0059: "Phase D/E review surfaces are removed; their engines are
 retained or deleted per item, and the deterministic-first rule is unchanged."

@@ -1,5 +1,4 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
-import { Button } from "@fluentui/react-components";
 import { toAnalysisCapabilities, type WordCapabilities } from "../../word/capabilityProbe";
 import type { AnalysisCapabilities } from "../../analysis/analysisContext";
 import {
@@ -23,7 +22,6 @@ import DebuggingPanel from "../components/DebuggingPanel";
 import AppHeader, { type TaskPaneDestination } from "./AppHeader";
 import {
   AppShell,
-  Breadcrumb,
   PaneHeader,
   reviewHeaderMarkers,
   styleHeaderMarkers,
@@ -35,13 +33,8 @@ import {
   type PaneMarker,
 } from "../shell";
 import { LoadingState } from "../components/common/LoadingState";
-import { DisclosurePanel } from "../components/common";
 import ReviewWithoutProfile from "../pages/ReviewWithoutProfile";
-import CoverageBanner, { scopeLabel } from "../components/CoverageBanner";
-import StaleBanner from "../components/StaleBanner";
-import IgnoredFindings from "../components/IgnoredFindings";
-import FindingTypeList from "../components/FindingTypeList";
-import FindingDetailOverlay from "../components/FindingDetailOverlay";
+import DeterministicReview from "../pages/DeterministicReview";
 import { projectFindingsByType, type FindingTypeGroup } from "../findingsByType";
 import type { ConsistencyReport } from "../../analysis/consistency";
 import type { buildCoverage } from "../../analysis/coverage";
@@ -64,12 +57,7 @@ import {
 } from "../../core/state/reviewSession";
 import { reviewIdentity, occurrenceKey } from "../occurrenceIdentity";
 import { setupStatusFromState, type SetupStatus } from "../setupStatus";
-import {
-  describeCategoryGroups,
-  describeOpenFindings,
-  summarizeOpenFindings,
-  type OpenFindingsSummary,
-} from "../findingsSummary";
+import { summarizeOpenFindings, type OpenFindingsSummary } from "../findingsSummary";
 import {
   ignoreFinding as persistIgnore,
   loadState,
@@ -79,7 +67,7 @@ import { selectActiveProfile } from "../../core/state/profileSelectors";
 import { usePersistedState } from "../state/usePersistedState";
 import { useAnnouncement } from "../settings/useAnnouncement";
 import { usePageNavigation } from "../usePageNavigation";
-import { parentRoute, routeLabel } from "../routes";
+import { routeLabel } from "../routes";
 import { deriveAnnouncement } from "../state/announcement";
 import { hostReadinessMessage } from "../settings/applyReadiness";
 import type { StyleProfile, StyleProfileSchema } from "../../core/domain/StyleProfile";
@@ -1998,181 +1986,51 @@ function PaneShellWithProfile({
       }
       announcement={announcement.message ?? undefined}
     >
-      {page === "review" && (
-        <>
-          {/*
-            Deterministic Review renders inline rather than through a page
-            component, so it is the one destination that had to be given its
-            breadcrumb explicitly. The parent comes from the same map every other
-            page uses (ADR-0137), so the label is the page the press lands on.
-          */}
-          <Breadcrumb parent={parentRoute("review")} onBack={goToParent} />
-          <div className="tf-section">
-            <DisclosurePanel
-              title={
-                <>
-                  Findings <span>{findings.length}</span>
-                </>
-              }
-              ariaLabel="Findings section"
-              open={findingsOpen}
-              onToggle={setFindingsOpen}
-            >
-              <>
-                <p className="tf-sub">
-                  {describeOpenFindings(openSummary)}
-                  {describeCategoryGroups(openSummary.byGroup) !== "" &&
-                    ` / ${describeCategoryGroups(openSummary.byGroup)}`}
-                </p>
-                <FindingTypeList
-                  groups={projectFindingsByType(findings)}
-                  onSelect={openOverlayGroup}
-                />
-                {expiredDecisionCount > 0 && (
-                  <p className="tf-sub">
-                    {expiredDecisionCount} review decision{expiredDecisionCount === 1 ? "" : "s"}{" "}
-                    expired because the document or review policy changed. Review the findings
-                    again.
-                  </p>
-                )}
-              </>
-            </DisclosurePanel>
-          </div>
-          <FindingDetailOverlay
-            group={overlayGroup}
-            finding={overlayGroup?.findings[overlayPosition] ?? null}
-            remaining={overlayGroup ? overlayGroup.findings.length - overlayPosition - 1 : 0}
-            total={overlayGroup?.findings.length ?? 0}
-            position={overlayPosition + 1}
-            acceptDisabled={acceptBlocker !== null}
-            acceptDisabledReason={acceptBlocker}
-            applyNote={reviewNote}
-            onClose={closeOverlay}
-            onPrevious={overlayPrevious}
-            onNext={overlayNext}
-            onAccept={overlayAccept}
-            onAcceptAll={overlayAcceptAll}
-            onSkip={overlaySkip}
-            onIgnore={overlayIgnore}
-          />
-        </>
-      )}
       {/*
-       * The rest of the review page, in the order the work is done: findings,
-       * coverage, set aside, then the change list.
-       *
-       * This is a reorder, not a redesign. The same four things render in the
-       * same components. It previously read Findings then Pending changes then
-       * Coverage then Set aside, which put the qualification of the findings
-       * after the list itself, dropped a partial-review warning underneath the
-       * Apply button it was warning about, and left the set-aside entries last
-       * even though their purpose is to explain an absence from the list above.
-       * Stale, host readiness and the rescan control are conditions of the page
-       * rather than sections within it, so they stay at the top of the block.
-       */}
+        The review page, given its state rather than written here. It used to be
+        six guarded blocks in this component, which made the router contain a page.
+      */}
       {page === "review" && (
-        <>
-          <StaleBanner
-            stale={status?.stale ?? false}
-            hostUnavailable={status?.hostUnavailable ?? false}
-            onRescan={() => observerRef.current?.onDocumentChanged(true)}
-          />
-          {/*
-            The host verdict, stated before any preview exists. It used to be a
-            footnote saying readiness would be checked later, which told the user
-            nothing until after they had clicked Apply.
-          */}
-          {hostReadiness.verdict !== "ready" && (
-            <p
-              className={
-                hostReadiness.verdict === "blocked"
-                  ? "tf-readiness tf-readiness-blocked"
-                  : "tf-readiness"
-              }
-            >
-              {hostReadiness.message}{" "}
-              {hostReadiness.verdict === "blocked" && (
-                <Button onClick={() => navigate("general-settings")}>Open General Settings</Button>
-              )}
-            </p>
-          )}
-          {/*
-            The one thing auto-preview owes the user when it declines: the
-            reason, and what would produce a preview instead. Silence here
-            would read as "the pane is working" while nothing was planned.
-          */}
-          {previewNote !== null && <p className="tf-sub">{previewNote}</p>}
-        </>
-      )}
-      {page === "review" && (
-        <IgnoredFindings
-          entries={persisted.ignoredFindings ?? []}
-          onRestore={(occurrence) => restoreFinding(occurrence)}
+        <DeterministicReview
+          onBack={goToParent}
+          findings={findings}
+          findingsOpen={findingsOpen}
+          onToggleFindings={setFindingsOpen}
+          onOpenGroup={openOverlayGroup}
+          summary={openSummary}
+          expiredDecisions={expiredDecisionCount}
+          overlayGroup={overlayGroup}
+          overlayPosition={overlayPosition}
+          acceptBlocker={acceptBlocker}
+          reviewNote={reviewNote}
+          onCloseOverlay={closeOverlay}
+          onPreviousFinding={overlayPrevious}
+          onNextFinding={overlayNext}
+          onAcceptFinding={overlayAccept}
+          onAcceptAllOfType={overlayAcceptAll}
+          onSkipFinding={overlaySkip}
+          onIgnoreFinding={overlayIgnore}
+          status={status}
+          hostReadiness={hostReadiness}
+          previewNote={previewNote}
+          onRescanStale={() => observerRef.current?.onDocumentChanged(true)}
+          onOpenGeneralSettings={() => navigate("general-settings")}
+          ignoredEntries={persisted.ignoredFindings ?? []}
+          onRestoreIgnored={(occurrence) => restoreFinding(occurrence)}
+          coverage={status?.coverage ?? null}
+          deterministicCoverage={status?.deterministicCoverage ?? null}
+          openFindings={openSummary.total}
+          coverageIncomplete={coverageIncomplete}
+          coverageOpen={coverageOpen}
+          onToggleCoverage={() => setCoverageOpen((open) => !open)}
+          onRescanCoverage={() => {
+            setCoverageOpen(true);
+            rescanNow();
+          }}
+          uncheckedScopes={remainingScopes}
+          onRescanNow={rescanNow}
+          scanning={status?.phase === "scanning"}
         />
-      )}
-      {page === "review" && (
-        <div className="tf-section tf-section-divider">
-          {/*
-            Coverage sits at the bottom of the review page, under Ignored findings.
-            It qualifies the findings list above, but it is not a warning the user
-            must act on before reviewing — it is a statement about the analysis
-            that produced the list. Placing it at the bottom keeps the findings
-            list as the primary surface and lets the user review first, then
-            check coverage when they are ready to apply.
-          */}
-          {/*
-            Collapsible like Findings and Pending changes, and open by default
-            only when the scan is incomplete.
-
-            The asymmetry is deliberate: an incomplete analysis is a warning the
-            user has to act on, so it stays open; a complete one is a statement
-            of fact that has been true since the scan and needs no attention
-            until the next scan changes it. The verdict stays readable in the
-            collapsed header, so collapsing never hides *whether* it passed —
-            only the detail behind it.
-          */}
-          <CoverageBanner
-            coverage={status?.coverage ?? null}
-            deterministicCoverage={status?.deterministicCoverage ?? null}
-            openFindings={openSummary.total}
-            open={coverageIncomplete || coverageOpen}
-            onToggle={() => setCoverageOpen((open) => !open)}
-            onRescan={() => {
-              setCoverageOpen(true);
-              rescanNow();
-            }}
-          />
-          {remainingScopes.length > 0 && (
-            <p className="tf-coverage-blocked" role="status">
-              Not checked: {remainingScopes.map(scopeLabel).join(", ")}. Apply stays unavailable
-              until the scope is read, or until you stop requiring it in the governance policy.
-            </p>
-          )}
-        </div>
-      )}
-      {/*
-       * Apply All and Re-scan Now, on one row below the findings navigation.
-       *
-       * Both are decisions about the whole document rather than about the
-       * selected finding, so they sit outside the per-card actions: a user
-       * stepping through findings should not be offered a button that rewrites
-       * all of them. Re-scan Now is always available â€” it is the only way back
-       * to a fresh list when auto-scan is off.
-       */}
-      {page === "review" && (
-        <div className="tf-actions">
-          {/*
-            Only Re-scan now. The row used to carry an "Apply all changes" button
-            that applied the whole plan, which is the exact behaviour the
-            reviewed-only list exists to prevent â€” and it sat beside a Pending
-            Changes section that Apply already owned, so the two disagreed about
-            what "all" meant. One Apply, in the section that lists what it will
-            do, is the only version a user can read before pressing it.
-          */}
-          <Button onClick={rescanNow} disabled={status?.phase === "scanning"}>
-            {status?.phase === "scanning" ? "Re-scanningâ€¦" : "Re-scan now"}
-          </Button>
-        </div>
       )}
     </AppShell>
   );

@@ -7,8 +7,11 @@
   [`shell/PaneRouter.tsx`](src/taskpane/shell/PaneRouter.tsx), and
   `pages/Profile.tsx` became `pages/DeterministicStyle.tsx` because that is the
   page it renders. `SettingsDashboard` became `LlmConnectionSettings`,
-  `TaskPaneHeader` became `AppHeader`. ADR-0157 records the rule and the one
-  piece of debt the rename could not absorb.
+  `TaskPaneHeader` became `AppHeader`. ADR-0157 records the rule, and the review
+  page the rename could not also extract is now
+  [`pages/DeterministicReview.tsx`](src/taskpane/pages/DeterministicReview.tsx):
+  six `page === "review"` blocks became one component that takes the shell's
+  state and handlers as props and owns none of its own.
 - **Section prose has a budget.** [`sectionCopy.ts`](src/taskpane/copy/sectionCopy.ts)
   holds the twelve section theses, each one sentence of ten words or fewer, and
   a test fails on a longer one. Eleven section notes were rewritten; the

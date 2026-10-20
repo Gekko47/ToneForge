@@ -6605,16 +6605,29 @@ so it survives a repair that throws.
   - Cost: every importer and roughly a hundred documentation links had to move in
     one change. `npm run docs:validate` fails on a dangling path, which is what
     makes the rename provable — and therefore unsplittable across commits.
-  - **Recorded debt**: `shell/PaneRouter.tsx` still holds the Deterministic
-    Review surface inline, in `PaneShellWithProfile`. Extracting it into
-    `pages/DeterministicReview.tsx` is a behaviour-preserving refactor of a
-    two-thousand-line component that closes over dozens of state values. It is
-    not a rename, and bundling it with one would have put a mechanical diff and a
-    structural diff in the same commit. It stays open in
-    [`plans/taskpane-modern-ux-refactor-plan.md`](../plans/taskpane-modern-ux-refactor-plan.md).
+  - **Follow-up, now landed**: `shell/PaneRouter.tsx` held the Deterministic
+    Review surface inline, as six `page === "review"` blocks inside
+    `PaneShellWithProfile`. It is now
+    [`pages/DeterministicReview.tsx`](../src/taskpane/pages/DeterministicReview.tsx),
+    which takes the state and the handlers as props and owns no state of its own.
+    The extraction changed no behaviour: the blocks keep their DOM order, and the
+    order is the design — findings, their qualification, the set-aside list,
+    coverage, then the whole-document action. It was held back from the rename
+    because a two-thousand-line structural diff does not belong in a commit whose
+    diff is mechanical.
+  - Positive: the review page is now testable with props and nothing else. Its
+    six conditionals previously could only be reached by mounting the whole pane
+    with a store, an observer and a probe behind it; seven tests now render the
+    page directly.
+  - Cost: the page's prop surface is wide — thirty-odd fields — because it is a
+    projection of state the shell owns. That is the honest shape of the split:
+    the alternative was the page reaching into the shell, which is what made the
+    two inseparable.
   - **Not claimed**: a green automated run is not a release (ADR-0051). The
     `word-host-evidence` gate stays open.
 - **Evidence**: [`src/taskpane/shell/PaneRouter.tsx`](../src/taskpane/shell/PaneRouter.tsx);
+  [`src/taskpane/pages/DeterministicReview.tsx`](../src/taskpane/pages/DeterministicReview.tsx);
+  [`tests/unit/taskpane/pages/DeterministicReview.test.tsx`](../tests/unit/taskpane/pages/DeterministicReview.test.tsx);
   [`src/taskpane/components/LlmConnectionSettings.tsx`](../src/taskpane/components/LlmConnectionSettings.tsx);
   [`src/taskpane/settings/llmSettingsModel.ts`](../src/taskpane/settings/llmSettingsModel.ts);
   [`src/taskpane/shell/AppHeader.tsx`](../src/taskpane/shell/AppHeader.tsx);

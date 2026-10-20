@@ -401,11 +401,14 @@ module under `src/core/`.
 
 **Steps**
 
-1. **Deferred, and recorded as debt in ADR-0157.** Splitting the Deterministic
-   Review surface out of `PaneShellWithProfile` into
-   `pages/DeterministicReview.tsx` is a refactor of a 2,180-line component that
-   closes over dozens of state values. It is not a rename, so it is not bundled
-   with one.
+1. **Landed in a later pass.** The Deterministic Review surface moved out of
+   `PaneShellWithProfile` into `pages/DeterministicReview.tsx`: six guarded
+   blocks became one component that takes the shell's state and handlers as props
+   and owns none of its own. It was held back from the rename commit because a
+   structural diff does not belong beside a mechanical one; ADR-0157 records both
+   the rule and the follow-up. The router test that covered router helpers moved
+   to `tests/unit/taskpane/shell/`, and the review page got its own
+   `tests/unit/taskpane/pages/DeterministicReview.test.tsx`.
 2. Move and rename `shell/PaneRouter.tsx` → `shell/PaneRouter.tsx` with its
    symbols. Update `App.tsx`, `bootstrap.tsx`, `semantic.tsx`.
 3. Rename `LlmConnectionSettings` and `llmSettingsModel` with their test file.
@@ -413,10 +416,11 @@ module under `src/core/`.
    `TASKPANE_DESTINATIONS` re-export until its importers move to `routes.ts`.
 5. Rename `pages/DeterministicStyle.tsx` → `pages/DeterministicStyle.tsx` and update the
    two `vi.mock` entries.
-6. Rename the test files to follow their subjects (`PaneRouterNoProfile` →
-   `PaneRouterNoProfile`, `PaneRouterProfileResolution` →
-   `PaneRouterProfileResolution`, `PaneRouterAutoScan` → `PaneRouterAutoScan`,
-   `shell/PaneRouter.test.ts` → `pages/DeterministicReview.test.ts`).
+6. Rename the test files to follow their subjects: `DashboardNoProfile` →
+   `PaneRouterNoProfile`, `DashboardProfileResolution` →
+   `PaneRouterProfileResolution`, `DashboardAutoScan` → `PaneRouterAutoScan`.
+   `PaneRouter.test.ts` covers router helpers, so it followed its subject to
+   `tests/unit/taskpane/shell/` rather than to the page.
 7. **Update the negative lint fixture** at
    `tests/unit/architecture/moduleBoundaries.test.ts:123` to the new router path,
    and assert the old path is no longer importable.
@@ -809,6 +813,7 @@ Measured against the graph, not remembered:
 | ----- | --------- | --------------------------------------------------------------------------- |
 | 0     | `6cdd05e` | a 116-class allowlist and a test that fails on the 117th `.tf-*` class      |
 | 1     | `ba09245` | 11 files renamed, 72 files touched, ADR-0157, a negative lint fixture moved |
+| 1b    | this pass | `pages/DeterministicReview.tsx`: 176 router lines became one page, 7 tests  |
 | 2     | `6483414` | `sectionCopy.ts` with 12 theses, a word budget, and 11 rewritten notes      |
 | 3     | `7a9e64c` | `StatePill` + `StepFlow`, `Section.aside`/`divider`, 16 tests               |
 | 4     | `bf7abc7` | Home remedies name page and control, one `Ready` pill, 5 tests              |
@@ -824,9 +829,9 @@ package, package-check).
 
 **Still open, and named rather than implied:**
 
-- The review page is still a branch of `PaneShellWithProfile`, not its own file.
-  ADR-0157 records that debt; extracting it is a refactor with no rename to hide
-  behind.
+- ~~The review page is still a branch of `PaneShellWithProfile`~~ — extracted to
+  `pages/DeterministicReview.tsx` with seven tests of its own. ADR-0157 records
+  the split and the reason it followed the rename rather than riding with it.
 - The stage rail is read-only progress. Splitting the two editors into three
   independently-rendered stage bodies is a separate piece of work.
 - The status-placement rule was applied to the one surface with a demonstrated
