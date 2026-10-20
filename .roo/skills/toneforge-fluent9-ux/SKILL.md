@@ -120,9 +120,9 @@ page; ask only when two surfaces would get contradictory behavior.
 7. **Validate copy and states.** Apply the copy budgets, the status vocabulary,
    and the empty/loading/error primitives. Remove any second status signal or
    tooltip-only essential information.
-8. **Run the checks.** `npm run typecheck`, `npm run lint`, `npm run test`, and
-   the relevant taskpane guards. Add a test only where the behavior is not
-   already pinned.
+8. **Run the checks for the surface you touched.** The mirrored taskpane tests,
+   the relevant guards, `npx tsc --noEmit`, and `npx eslint` over the changed
+   paths. Add a test only where the behavior is not already pinned.
 9. **Review against the gate.** Read
    [`references/acceptance-review.md`](references/acceptance-review.md) and
    complete its checklist before claiming the surface is done.
@@ -142,6 +142,17 @@ page; ask only when two surfaces would get contradictory behavior.
 | Empty/loading/error | `EmptyState`, `LoadingState`, `ErrorState`; one action or one recovery path each.         |
 | Tooltip             | `Tooltip` with `relationship="description"`; never the sole carrier of an essential fact. |
 
+## Shell map
+
+| Concern                     | Source                                                                                               |
+| --------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Destinations                | [`routes.ts`](../../../src/taskpane/routes.ts:1) — the single source; do not add a second route list |
+| Router and shells           | [`PaneRouter.tsx`](../../../src/taskpane/shell/PaneRouter.tsx:1)                                     |
+| Page title and marker strip | [`PaneHeader.tsx`](../../../src/taskpane/shell/PaneHeader.tsx:1) — owns the pane's single `h1`       |
+| Page container              | [`PageContainer.tsx`](../../../src/taskpane/shell/PageContainer.tsx:1)                               |
+| Section heading             | [`Section.tsx`](../../../src/taskpane/shell/Section.tsx:1)                                           |
+| Parent navigation           | [`Breadcrumb.tsx`](../../../src/taskpane/shell/Breadcrumb.tsx:1)                                     |
+
 ## Responsive and density guardrails
 
 - The pane can be docked below 320px. Never add a hard pixel floor wider than
@@ -158,17 +169,17 @@ page; ask only when two surfaces would get contradictory behavior.
 
 ## Commands
 
+Narrow first, full once:
+
 ```bash
-npm run typecheck
-npm run lint
-npm run test
-npm run test:coverage
-npm run skills:validate
-npm run verify
+npx vitest run tests/unit/taskpane/   # the guards for the surface you changed
+npx tsc --noEmit
+npx eslint src/taskpane/<path> tests/unit/taskpane/<path>
 ```
 
-Use `npm run verify` before a commit. A green automated run does not close the
-Word-host gate.
+Fix those, then run `npm run verify` a single time before a commit. It re-runs
+the suite for coverage and rebuilds for packaging, so it is a finish line, not
+an edit loop. A green automated run does not close the Word-host gate.
 
 ## Files
 

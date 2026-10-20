@@ -15,6 +15,12 @@ Use this skill when writing or running tests for ToneForge.
 
 Trigger phrases: "add a test", "failing test", "mock Office", "mock the LLM", "coverage failed", "run the test suite".
 
+## When NOT to use
+
+- Deciding where a module belongs: use `toneforge-architecture`.
+- UI behavior, states, or accessibility: use `toneforge-fluent9-ux`.
+- Proving a release: the host gate is human; see `toneforge-scaffold`.
+
 ## Stack
 
 - **Runner**: Vitest (ESM, fast, native TypeScript).
@@ -44,19 +50,48 @@ Mirror the source path: `src/word/documentReader.ts` →
 `src/rules`, `src/shared`, `src/style`, `src/word`, `src/ai`, and
 `src/commands`.
 
+`all: false` is deliberate: the gate measures modules a test exercised, so a new
+source file without a test does not quietly change the denominator. `src/taskpane`
+is outside the `include` list by design; pane behaviour is covered by component
+tests and the production build. Both facts matter before reading a coverage drop
+as a regression. Current baseline: 255 files, 3 473 tests, 92.44% lines.
+
 No per-directory overrides are configured, and you should not add one. If a
 module legitimately cannot reach 80%, document the gap in
 [`docs/project-state.md`](../../../docs/project-state.md) as "PASS WITH
 DOCUMENTED LIMITATION" rather than lowering the threshold. If coverage collapses
 unexpectedly, check for case-duplicated paths first (ADR-0034).
 
-## Commands
+## Commands — narrow first, full once
 
 ```bash
-npm run test           # run once
-npm run test:watch     # watch mode
-npm run test:coverage  # with coverage report
+npx vitest run tests/unit/word/documentReader.test.ts   # one mirrored file
+npx vitest run tests/unit/word                         # one module directory
+npx vitest run -t "reports a stale plan"               # one behaviour
+npm run test:watch                                     # while editing
 ```
+
+Run the tests that mirror what you changed, plus `npx tsc --noEmit` and
+`npx eslint <changed paths>`, and fix those failures before anything else. Then,
+once the narrow loop is green, run the whole suite: `npm run test`.
+
+`npm run test:coverage` only when the threshold itself is in question — it runs
+the same suite again with instrumentation. `npm run verify` is a once-per-change
+gate, not an inner loop: it also rebuilds for packaging.
+
+## Timeouts
+
+[`tests/setup.ts`](../../../tests/setup.ts:15) raises Testing Library's async query
+timeout to 20 s, and [`vitest.config.ts`](../../../vitest.config.ts:43) sets
+`testTimeout: 30_000` so the query timeout fires first. A `findBy*` failing at 5 s
+means one of those values was overridden, or the test set its own timeout.
+
+## Component tests
+
+Pane behaviour lives in `tests/unit/taskpane/`, rendering through the real Fluent
+provider and asserting roles, accessible names, and state transitions. jsdom
+computes no styles, so a layout claim is pinned as a rule (the `controlSizing`
+and `responsive` guards), never as a computed value.
 
 ## Mocking Office
 

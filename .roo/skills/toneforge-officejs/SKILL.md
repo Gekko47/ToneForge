@@ -17,6 +17,12 @@ Use this skill when working with Word-specific code in `src/word/`.
 
 Trigger phrases: "read the Word document", "probe Word capabilities", "apply ChangePlan", "revision adapter blocked", "Office.js sync error".
 
+## When NOT to use
+
+- Planning, gates, or approval policy: use `toneforge-findings-pipeline`.
+- Prompts or providers: use `toneforge-llm`.
+- Pane layout or review presentation: use `toneforge-fluent9-ux`.
+
 ## Entry point — always use the wrapper
 
 Do not call `Office.run` directly. Route all host access through
@@ -33,6 +39,11 @@ await runInWord(async (context: Office.Context) => {
 });
 ```
 
+`runInWord` prefers `Word.run` and falls back to a legacy `Office.run` only for
+test doubles ([`officeHelpers.ts`](../../../src/shared/office/officeHelpers.ts:50)).
+`Office.run` does not exist in the real Word runtime, so nothing new may call it
+directly.
+
 Helpers in `src/shared/office/officeHelpers.ts`:
 
 - `isOfficeReady()` / `ensureOfficeReady()` — runtime detection.
@@ -46,6 +57,10 @@ Helpers in `src/shared/office/officeHelpers.ts`:
 - `range.insertText(text, "Replace")` — replace selection text.
 - `range.insertBreak(Office.InsertBreakBehavior.Paragraph)` — insert paragraph break.
 - `context.sync()` — flush queued commands to the host; required after every `load()`.
+- `range.set({ start, end })` — `end` is the **last character**, not exclusive.
+  Route every half-open range through
+  [`toWordRangeBounds`](../../../src/shared/office/officeHelpers.ts:74); feeding an
+  exclusive end selects one character too many (ADR-0156).
 
 ## Type declarations
 
@@ -55,7 +70,7 @@ includes it.
 
 ## Safety — one mutation path
 
-- Never mutate Word directly from rules or UI. Route all mutations through `src/word/revisionAdapter.ts` (`applyChangePlan`).
+- Never mutate Word directly from rules or UI. Route all mutations through `src/word/revisionAdapter.ts` (`applyChangePlan`, the adapter entry; production callers reach it through `applyReviewedPlan`).
 - The production chain is `prepareTrackedEditing()` in `src/reformat/trackedEditing.ts` — a fresh non-destructive probe that arms the adapter only when the **complete** plan is supported — then `applyReviewedPlan()` in `src/reformat/orchestrator.ts`, which re-checks freshness, refuses conflicts and protected ranges, establishes managed Track Changes, applies in reverse offset order, and reports mutation and verification separately.
 - **Do not reintroduce a mutation bypass.** The Stage 18 smoke helpers (`SmokePanel`, `smokePlan`, `smokeApply`, `enableSmokeMutations`) were deleted because they made the user-facing claim "Track Changes can never be bypassed" untrue (ADR-0058). `setStage01Passed()` is called from `prepareTrackedEditing` only, and stays false until a real host has been probed.
 - Always call `context.sync()` after loading properties.
@@ -66,6 +81,9 @@ includes it.
 - `src/word/analysisAcquisition.ts` — the production single-pass analysis read, producing identity, structured nodes, formatting provenance, and explicit unsupported scope.
 - `src/word/documentReader.ts` — the compatibility text and structured reader.
 - `src/word/sourceLocator.ts` — selection and paragraph location.
+- [`selectionScope.ts`](../../../src/word/selectionScope.ts:165) — reads the selection at the size of the selection for semantic review.
+- [`selectionWatcher.ts`](../../../src/word/selectionWatcher.ts:1) — the debounced caret/selection signal.
+- [`documentObserver.ts`](../../../src/word/documentObserver.ts:1) — the conservative debounced rescan; it has no verified changed-range source.
 
 ## Testing
 
