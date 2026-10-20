@@ -555,7 +555,8 @@ Per host (Windows desktop, Mac desktop, Word on the web):
 6. From the Review page, press **Semantic Style**. Confirm the style editor
    opens; press its breadcrumb and confirm it returns to **Semantic Review**, not
    to Deterministic Review.
-7. With **no** deterministic profile configured, open Home and press
+7. With **no** deterministic profile configured, open Home and press the remedy
+   on the semantic row — it reads "Create empty profile: Semantic Style", not
    "Set up semantic style profile". Confirm it lands on Semantic Style. The
    style editor is the one page that can _create_ a profile, so it must be
    reachable without one.

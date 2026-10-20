@@ -80,8 +80,9 @@ describe(
       expect(screen.getByText("Deterministic style profile")).toBeInTheDocument();
       expect(screen.getByText("Semantic style profile")).toBeInTheDocument();
       expect(screen.getByText("AI provider")).toBeInTheDocument();
+      // The remedy names the control it lands on, not the act of setting up.
       expect(
-        screen.getByRole("button", { name: "Set up Deterministic style profile" }),
+        screen.getByRole("button", { name: "Save profile: Deterministic Style Profile" }),
       ).toBeInTheDocument();
     });
 

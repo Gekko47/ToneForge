@@ -2,6 +2,8 @@ import React from "react";
 import { Button, Text, makeStyles, tokens } from "@fluentui/react-components";
 import type { TaskPaneDestination } from "../shell/AppHeader";
 import { ReviewModeCard } from "../components/common/ReviewModeCard";
+import { StatePill } from "../components/common/StatePill";
+import { statusTone } from "../components/common/StatusBadge";
 import { computeHomeCards, type HomeState } from "./homeState";
 
 const useStyles = makeStyles({
@@ -69,6 +71,21 @@ const useStyles = makeStyles({
   },
 });
 
+/**
+ * Split a setup item's `Page → Control` path into the two things the row shows.
+ *
+ * `SetupItem.control` is already written that way, because it is how a user
+ * names the control out loud and how Troubleshooting cites it. The row shows the
+ * page and the button shows the control, so the two together carry the path once
+ * — rather than the button saying "Set up", which names no control at all and
+ * told the user nothing about where they were about to land.
+ */
+function setupControl(control: string): { page: string; label: string } {
+  const parts = control.split("→").map((part) => part.trim());
+  const label = parts.at(-1) ?? control;
+  return { page: parts.length > 1 ? (parts[0] ?? label) : label, label };
+}
+
 export interface HomeProps {
   /** The raw pane state, computed by the caller. */
   state: HomeState;
@@ -99,6 +116,23 @@ export default function Home({ state, onNavigate }: HomeProps): React.ReactNode 
 
   return (
     <div className={styles.root} data-page="home">
+      {/*
+        One statement of the page's own state. It sits above the cards because it
+        is a fact about all three of them, and it is the counterpart to the setup
+        card below: a page that only ever speaks when something is wrong leaves a
+        configured user unable to tell whether anything is still missing.
+      */}
+      {state.setup.complete ? (
+        <div>
+          <StatePill
+            value="Ready"
+            tone={statusTone("Ready")}
+            meaning="Everything required is set up."
+            impact="Every review mode below is available."
+          />
+        </div>
+      ) : null}
+
       <div className={styles.cards}>
         <ReviewModeCard
           mode="deterministic"
@@ -187,26 +221,40 @@ export default function Home({ state, onNavigate }: HomeProps): React.ReactNode 
           <div className={styles.setupItems}>
             {state.setup.items
               .filter((item) => !item.ready)
-              .map((item) => (
-                <div className={styles.setupItem} key={item.id}>
-                  <div className={styles.setupItemContent}>
-                    <Text size={300} className={styles.setupItemLabel}>
-                      {item.label}
-                    </Text>
-                    <Text size={200} className={styles.setupText}>
-                      {item.blocked}
-                    </Text>
+              .map((item) => {
+                const { page, label } = setupControl(item.control);
+                return (
+                  <div className={styles.setupItem} key={item.id}>
+                    <div className={styles.setupItemContent}>
+                      <Text size={300} className={styles.setupItemLabel}>
+                        {item.label}
+                      </Text>
+                      <Text size={200} className={styles.setupText}>
+                        {item.blocked}
+                      </Text>
+                      <Text size={200} className={styles.setupText}>
+                        {page}
+                      </Text>
+                    </div>
+                    <Button
+                      as="button"
+                      appearance="outline"
+                      size="small"
+                      /*
+                       * The row is not a group, so a reader who tabs straight to
+                       * the button hears only "Save profile". Naming the page in
+                       * the accessible name supplies the context the sighted user
+                       * gets from the line above, and starts with the visible
+                       * label so voice control still matches it.
+                       */
+                      aria-label={`${label}: ${page}`}
+                      onClick={() => onNavigate(item.destination)}
+                    >
+                      {label}
+                    </Button>
                   </div>
-                  <Button
-                    as="button"
-                    appearance="outline"
-                    size="small"
-                    onClick={() => onNavigate(item.destination)}
-                  >
-                    Set up {item.label}
-                  </Button>
-                </div>
-              ))}
+                );
+              })}
           </div>
         </section>
       )}

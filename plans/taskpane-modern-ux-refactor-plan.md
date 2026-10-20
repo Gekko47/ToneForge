@@ -528,6 +528,39 @@ call sites rather than about the primitive and the call site at once.
 5. Tests: every `SetupItem.destination` resolves to a route; the remedy changes
    with the cause; Home re-reads after a store write.
 
+**Landed, with two items deliberately not built.**
+
+- **Setup rows now name the page and the control.** `SetupItem.control` was
+  already written as `Page → Control` — the exact string Troubleshooting cites —
+  and Home simply did not render it. A `setupControl()` split puts the page in
+  the row and the control on the button: the row reads "Deterministic style
+  profile", then the blocked sentence, then "Deterministic Style Profile", then
+  a **Save profile** button whose accessible name is
+  `Save profile: Deterministic Style Profile`. "Set up Deterministic style
+  profile" named an act and no destination; this names the press.
+- **The ready state is one pill.** `Ready`, toned from
+  [`statusTone`](../src/taskpane/components/common/StatusBadge.tsx:60) rather than
+  a hand-picked tone, so the vocabulary stays one source. It renders above the
+  cards because it is a fact about all three.
+- **`attention` was left as a string.** Its only cause today is deterministic
+  staleness, and its only destination is `review`, which the adjacent "Run review
+  again" button already names. A `{ text, destination, control }` shape whose
+  every field is constant is a schema for a second cause that does not exist yet
+  — the honest move is to add the shape with the second cause, not before it.
+  `homeState.test.ts` pins the one cause that exists.
+- **"Every destination resolves to a route" was already guarded** by
+  `oneTaskpane.test.ts`'s pane-page resolution and by the manifest stage, which
+  compares JSON and XML destinations. A third copy of that check inside a Home
+  test would be a third thing that can disagree; the new test asserts what the
+  others cannot — that the three rows navigate to three _different_ pages.
+- `tests/unit/taskpane/pages/Home.test.tsx` — 5 tests: the three accessible
+  names, three distinct destinations, one pill and no card when complete, no
+  pill while incomplete, and the attention line paired with the review.
+- `tests/unit/taskpane/pages/PaneRouterNoProfile.test.tsx` and
+  `docs/manual-verification.md` were updated where they named the old
+  "Set up …" label, rather than leaving a manual step that no longer matches the
+  screen.
+
 ### Phase 5 — One stepped profile flow
 
 1. `pages/DeterministicStyle.tsx`: wrap in `StepFlow` with
