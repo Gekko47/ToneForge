@@ -1,5 +1,5 @@
 import React from "react";
-import { makeStyles, mergeClasses, Text, tokens } from "@fluentui/react-components";
+import { Divider, makeStyles, mergeClasses, Text, tokens } from "@fluentui/react-components";
 
 const useStyles = makeStyles({
   root: {
@@ -38,7 +38,22 @@ const useStyles = makeStyles({
 export interface SectionProps {
   title?: string;
   description?: string;
+  /**
+   * A passive state display — a pill, a count — placed in the header before the
+   * controls. Kept separate from `action` so a section can show where it stands
+   * without also implying that reading it does anything.
+   */
+  aside?: React.ReactNode;
   action?: React.ReactNode;
+  /**
+   * Draw a rule above this section.
+   *
+   * A page of five stacked sections reads as one long block otherwise, and the
+   * alternative — a horizontal rule hand-placed between components — is the
+   * arbitrary layout system §27 set out to remove. Opt in per section, so the
+   * first one on a page does not open with a stray line.
+   */
+  divider?: boolean;
   children: React.ReactNode;
   className?: string | undefined;
 }
@@ -54,14 +69,17 @@ export interface SectionProps {
 export function Section({
   title,
   description,
+  aside,
   action,
+  divider = false,
   children,
   className,
 }: SectionProps): React.ReactNode {
   const styles = useStyles();
-  const hasHeader = Boolean(title) || Boolean(description) || Boolean(action);
+  const hasHeader = Boolean(title) || Boolean(description) || Boolean(aside) || Boolean(action);
   return (
     <section className={mergeClasses(styles.root, className)}>
+      {divider ? <Divider /> : null}
       {hasHeader ? (
         <div className={styles.header}>
           <div className={styles.heading}>
@@ -76,6 +94,7 @@ export function Section({
               </Text>
             ) : null}
           </div>
+          {aside ? <div className={styles.action}>{aside}</div> : null}
           {action ? <div className={styles.action}>{action}</div> : null}
         </div>
       ) : null}

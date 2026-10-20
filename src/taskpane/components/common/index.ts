@@ -18,5 +18,12 @@ export { StickyActionBar, type StickyActionBarProps } from "./StickyActionBar";
 export { MetadataRow, type MetadataRowProps } from "./MetadataRow";
 export { DiffCardList, type DiffCardListProps, type DiffCardListChange } from "./DiffCardList";
 export { DisclosurePanel, type DisclosurePanelProps } from "./DisclosurePanel";
+export {
+  StatePill,
+  StepFlow,
+  type StatePillProps,
+  type Stage,
+  type StepFlowProps,
+} from "./StatePill";
 export { useConfirmDialog, type ConfirmDialogHandle, type ConfirmOptions } from "./ConfirmDialog";
 export { useToaster, type ToasterHandle } from "./useToast";

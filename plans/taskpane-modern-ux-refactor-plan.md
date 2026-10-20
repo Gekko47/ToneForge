@@ -468,20 +468,54 @@ compact" so the remainder is tracked rather than implied.
 
 1. `components/common/StatePill.tsx` — `{ value, tone, meaning, impact,
 destination?, onNavigate? }`. `Tooltip` around a `Button` when a destination
-   exists, otherwise `ToneBadge`. Accessible name is `value — meaning`;
+   exists, otherwise `ToneBadge`. Accessible name is `value: meaning`;
    `aria-describedby` carries `impact`. `maxWidth: 100%`, `minWidth: 0`,
-   ellipsis on the inner `Text`.
-2. `components/common/StepFlow.tsx` — `{ stages, current, onSelect?, children }`.
-   Compact rail (`1 Create · 2 Draft · 3 Review · 4 Publish`) with
-   `aria-current="step"`, a `Step {n} of {m}` sentence under 360 px, and only the
-   current stage body.
+   ellipsis on the inner span.
+2. The same file also exports `StepFlow` — `{ stages, onSelect?, children }`,
+   where each `Stage` carries `state: "done" | "current" | "upcoming" |
+"blocked"`. A per-stage 3 px marker with `data-stage-state`, `aria-current="step"`
+   on exactly one stage, and a `Step {n} of {m}: {label}` sentence for a reader
+   who cannot see the markers.
 3. Extend [`Section`](../src/taskpane/shell/Section.tsx:54) with
-   `divider?: boolean`, `summary?: string`, `aside?: React.ReactNode`.
-4. Export the three from `components/common/index.ts`.
-5. Tests: a pill without a destination is not a button; a pill with one has the
-   control name in its accessible name; tooltip content is also in the
-   accessible description; the stepper exposes `aria-current` on exactly one
-   stage.
+   `divider?: boolean` and `aside?: React.ReactNode`.
+4. Export both primitives from `components/common/index.ts`.
+5. Tests: a pill without a destination is not a button; a destination with no
+   handler is still not a button; a pill with one has `value: meaning` as its
+   accessible name and `impact` as its `aria-describedby` target; the stepper
+   exposes `aria-current="step"` on exactly one stage, carries every stage's
+   state as an attribute, and renders stages as controls only when a select
+   handler exists.
+
+**Landed.**
+
+- `src/taskpane/components/common/StatePill.tsx` — **one file, two primitives.**
+  `StepFlow` is fifteen lines of the same `makeStyles` block and neither is
+  useful without the other, so a second file would have bought a directory entry
+  and nothing else.
+- `Stage` carries its own `state` rather than the caller passing a separate
+  `current` index. One source for "where this stage stands" means a rail cannot
+  show a `done` marker on the stage it also calls current.
+- **`summary` was dropped.** `Section` already has `description`, and a second
+  string prop that renders into the same slot is two names for one thing — the
+  defect this refactor is removing, not adding. `aside` earns its place because
+  it renders a _node_ in the header's action slot, which is where a pill goes.
+- `tests/unit/taskpane/components/common/StatePill.test.tsx` — 10 tests.
+  The tooltip test does not assert "absent before hover": Fluent renders the
+  tooltip eagerly and hides it, so the real guarantee is that the impact is the
+  trigger's own `aria-describedby`, which is what the test asserts.
+- `tests/unit/taskpane/shell/Section.test.tsx` — 6 tests, including that `aside`
+  is the _only_ thing in a header row when it is all there is, and that a
+  section draws no rule unless asked.
+- The pane's responsive guard (`tests/unit/taskpane/responsive.test.ts`) caught
+  the stage button on its first full run: it requires `flexWrap` of **every**
+  style block that positions content on the main axis, not only `space-between`
+  ones. That is stricter than its own docblock, and stricter is right — a
+  `flex-start` row overflows just as readily. The primitive declares `flexWrap`,
+  and the guard was not relaxed.
+
+**Still open in this phase.** Nothing. The three primitives are unused until
+Phases 4–6 wire them; that is deliberate, so the wiring review is about the
+call sites rather than about the primitive and the call site at once.
 
 ### Phase 4 — Home as routing hub
 
