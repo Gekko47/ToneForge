@@ -58,23 +58,46 @@ function deterministicCard(
   status: DocumentObserverStatus | null,
   profile: { name: string; revision: number } | null,
 ): HomeCardState {
-  if (status === null || profile === null) {
+  /*
+   * No profile at all is the empty state, and it now answers exactly as the
+   * Semantic card does: one guidance line and one enabled way forward to the
+   * page that creates the profile. It used to be a disabled "Run review" with no
+   * destination and no line explaining why — a dead end directly above an
+   * enabled "Choose style" on the card below it.
+   */
+  if (profile === null) {
+    return {
+      status: "neutral",
+      statusText: "Unavailable",
+      metadata: "No active Deterministic Style",
+      primaryAction: { label: "Choose style", disabled: false, destination: "profile" },
+    };
+  }
+
+  const profileLabel = `${profile.name} r${profile.revision}`;
+
+  /*
+   * A profile exists but no scan has run yet, which is the ordinary first open.
+   * This is the only branch where "Run review" is the right invitation, and it
+   * is enabled: style selection is no longer what the card is asking for.
+   */
+  if (status === null) {
     return {
       status: "neutral",
       statusText: "Not checked",
-      primaryAction: { label: "Run review", disabled: profile === null },
+      profileLabel,
+      primaryAction: { label: "Run review", disabled: false, destination: "review" },
     };
   }
 
   const findings = status.findings.length;
-  const profileLabel = `${profile.name} r${profile.revision}`;
 
   if (status.phase === "scanning") {
     return {
       status: "neutral",
       statusText: "In progress",
       profileLabel,
-      primaryAction: { label: "View review", disabled: true },
+      primaryAction: { label: "View review", disabled: true, destination: "review" },
     };
   }
   if (status.phase === "stale" || status.stale) {
@@ -83,7 +106,7 @@ function deterministicCard(
       statusText: "Stale",
       profileLabel,
       metadata: "Document changed since last review",
-      primaryAction: { label: "Run again", disabled: false },
+      primaryAction: { label: "Run again", disabled: false, destination: "review" },
     };
   }
   if (status.phase === "incomplete" || status.deterministicCoverage?.complete === false) {
@@ -92,7 +115,7 @@ function deterministicCard(
       statusText: "Incomplete",
       profileLabel,
       metadata: "Some requested document scope was not checked",
-      primaryAction: { label: "View review", disabled: false },
+      primaryAction: { label: "View review", disabled: false, destination: "review" },
     };
   }
   if (status.phase === "failed") {
@@ -101,7 +124,7 @@ function deterministicCard(
       statusText: "Error",
       profileLabel,
       metadata: "The last review could not be completed",
-      primaryAction: { label: "Run review", disabled: false },
+      primaryAction: { label: "Run review", disabled: false, destination: "review" },
     };
   }
   if (findings === 0) {
@@ -110,7 +133,7 @@ function deterministicCard(
       statusText: "Complete",
       profileLabel,
       metadata: "No deterministic issues",
-      primaryAction: { label: "View review", disabled: false },
+      primaryAction: { label: "View review", disabled: false, destination: "review" },
     };
   }
   return {
@@ -118,7 +141,7 @@ function deterministicCard(
     statusText: "Needs review",
     profileLabel,
     metadata: `${findings} finding${findings === 1 ? "" : "s"}`,
-    primaryAction: { label: "Continue review", disabled: false },
+    primaryAction: { label: "Continue review", disabled: false, destination: "review" },
   };
 }
 
@@ -183,7 +206,11 @@ function consistencyCard(report: ConsistencyReport | null): HomeCardState {
     return {
       status: "neutral",
       statusText: "Not checked",
-      primaryAction: { label: "Run consistency check", disabled: false },
+      primaryAction: {
+        label: "Run consistency check",
+        disabled: false,
+        destination: "consistency",
+      },
     };
   }
 
@@ -195,14 +222,14 @@ function consistencyCard(report: ConsistencyReport | null): HomeCardState {
       status: "success",
       statusText: "Complete",
       metadata: `No presented inconsistencies · Last checked ${lastChecked}`,
-      primaryAction: { label: "View review", disabled: false },
+      primaryAction: { label: "View review", disabled: false, destination: "consistency" },
     };
   }
   return {
     status: "warning",
     statusText: "Needs review",
     metadata: `${issues} unresolved issue${issues === 1 ? "" : "s"} · Last checked ${lastChecked}`,
-    primaryAction: { label: "Review issues", disabled: false },
+    primaryAction: { label: "Review issues", disabled: false, destination: "consistency" },
   };
 }
 

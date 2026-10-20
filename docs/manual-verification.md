@@ -309,6 +309,17 @@ theme, and keyboard/screen-reader setup before checking these flows.
    remain visible, controls are keyboard reachable, dialogs restore focus, and
    status/refusal announcements are understandable. Repeat in light/dark and
    forced-colors where supported; spot-check screen-reader names and reasons.
+7. **Home two-state uniformity:** At 320 and 480 px, open Home with no
+   deterministic profile and no semantic profile. Confirm both cards read
+   "Unavailable", name the missing style, and show an enabled **Choose style**
+   that lands on the matching style page. Delete both profiles again and repeat
+   at both widths. Then configure both profiles and a provider, restart the pane,
+   and confirm: no **Ready** pill above the cards, no setup card, three cards of
+   equal height with aligned footers, and no horizontal scroll. Force a long
+   status into the header (for example by editing a profile name with many
+   characters) and confirm the pill truncates rather than pushing the row, and
+   that hovering it reveals the full value. A unit test covers the DOM shape;
+   only a real pane can confirm the pixels.
 
 Record each result as PASS/FAIL/NOT RUN with host/version evidence. Unit tests
 and this checklist are not evidence that a Word-host check has passed.

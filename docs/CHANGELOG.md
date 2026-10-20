@@ -19,13 +19,24 @@
 - **State is a pill that acts only when it can.** `StatePill` is a
   Tooltip-wrapped button when it has a destination and a plain badge when it
   does not; its accessible name carries the value _and_ the meaning, so the
-  tooltip is never the only carrier. Home's ready state is one such pill.
+  tooltip is never the only carrier. Home no longer renders one: the header
+  marker strip already carries that fact, and repeating it on the page gave the
+  same status two places to disagree.
 - **Both style pages share one stage rail.** `profileStages.ts` derives
   `Create → Draft → Review → Publish` from the record alone — no new flag — and
   both pages render it, so they cannot disagree about the same profile.
 - **Home's remedies name the control they land on.** "Set up semantic style
   profile" became "Create empty profile: Semantic Style", taken from
   `SetupItem.control`, which Troubleshooting already cited.
+- **Home's two real states agree with each other.** An empty Deterministic card
+  used to be a disabled "Run review" with no destination and no explanation,
+  directly above an enabled "Choose style" on the Semantic card. Both empty
+  cards now read "Unavailable", name the missing style, and offer the same
+  enabled "Choose style", each routing to its own style page through one
+  destination rule. The card header's status truncates inside its slot and keeps
+  the full value as its `title`, both metadata lines are always present so every
+  card is the same height with an aligned footer, and Home's redundant "Ready"
+  pill is removed.
 - **One draft vocabulary.** `Save profile` became `Save draft`, matching
   `Publish draft` and `Discard draft`.
 - **Pixel floors that made a layout only work when wrapped are gone.** The Home

@@ -148,14 +148,34 @@ describe("computeHomeCards — deterministic (spec §11.1)", () => {
     expect(cards.deterministic.profileLabel).toBe("House Style r3");
   });
 
-  it("disables Run review when no deterministic profile exists", () => {
+  it("offers Choose style when no deterministic profile exists", () => {
+    /*
+     * The empty state answers exactly as the Semantic card does: one guidance
+     * line, and one enabled route to the page that creates the style. It used to
+     * be a disabled "Run review" with no destination and no line explaining why,
+     * sitting directly above an enabled "Choose style" on the next card.
+     */
     const cards = computeHomeCards(
       homeState({
         deterministic: observerStatus({ phase: "clean", findings: [] }),
         activeDeterministicProfile: null,
       }),
     );
-    expect(cards.deterministic.primaryAction.disabled).toBe(true);
+    expect(cards.deterministic.statusText).toBe("Unavailable");
+    expect(cards.deterministic.metadata).toBe("No active Deterministic Style");
+    expect(cards.deterministic.primaryAction.label).toBe("Choose style");
+    expect(cards.deterministic.primaryAction.disabled).toBe(false);
+    expect(cards.deterministic.primaryAction.destination).toBe("profile");
+  });
+
+  it("invites a review, not a style, once a profile exists and no scan has run", () => {
+    const cards = computeHomeCards(
+      homeState({ deterministic: null, activeDeterministicProfile: PROFILE_A }),
+    );
+    expect(cards.deterministic.statusText).toBe("Not checked");
+    expect(cards.deterministic.primaryAction.label).toBe("Run review");
+    expect(cards.deterministic.primaryAction.disabled).toBe(false);
+    expect(cards.deterministic.primaryAction.destination).toBe("review");
   });
 });
 

@@ -28,15 +28,57 @@ const useStyles = makeStyles({
   description: {
     color: tokens.colorNeutralForeground2,
   },
-  metadata: {
+  /*
+   * The header's action slot is a flex child that will not shrink on its own, so
+   * a long status beside a long title pushed the header row wider than the pane.
+   * This wrapper is what lets the badge shrink; the badge truncates inside it.
+   */
+  statusSlot: {
+    display: "flex",
+    justifyContent: "flex-end",
+    /* The repository guard asks for flexWrap on every block that sets
+       justifyContent. There is one child here, so it never wraps; the guard is
+       stricter than its name suggests. */
+    flexWrap: "wrap",
+    minWidth: 0,
+    maxWidth: "100%",
+  },
+  statusBadge: {
+    maxWidth: "100%",
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
+  /*
+   * Two metadata lines are always present, so every card is the same height and
+   * every footer sits at the same offset — whether or not the card has a profile
+   * line to show. The placeholder is a non-breaking space: it occupies the line
+   * box and says nothing to a reader.
+   */
+  metadataBlock: {
+    display: "flex",
+    flexDirection: "column",
+    gap: tokens.spacingVerticalXXS,
+    minWidth: 0,
+  },
+  metadataLine: {
     color: tokens.colorNeutralForeground3,
+    display: "block",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
   },
   footer: {
     display: "flex",
     flexWrap: "wrap",
+    alignItems: "center",
     gap: tokens.spacingHorizontalS,
   },
 });
+
+/** Holds a metadata line's height open when the card has nothing to say in it. */
+const EMPTY_LINE = "\u00A0";
 
 export interface ReviewModeCardProps {
   /** The review mode this card launches, used as the accessible name. */
@@ -88,18 +130,30 @@ export function ReviewModeCard({
             {description}
           </Text>
         }
-        action={<ToneBadge tone={status} label={statusText} />}
+        action={
+          <span className={styles.statusSlot}>
+            {/*
+              `title` carries the untruncated status. A pill that has to truncate
+              at a narrow width still has to be readable somewhere, and hover is
+              where the rest of this pane puts the value it cannot fit.
+            */}
+            <ToneBadge
+              tone={status}
+              label={statusText}
+              title={statusText}
+              className={styles.statusBadge}
+            />
+          </span>
+        }
       />
-      {profileLabel ? (
-        <Text size={200} className={styles.metadata}>
-          {profileLabel}
+      <div className={styles.metadataBlock}>
+        <Text size={200} className={styles.metadataLine} title={profileLabel}>
+          {profileLabel ?? EMPTY_LINE}
         </Text>
-      ) : null}
-      {metadata ? (
-        <Text size={200} className={styles.metadata}>
-          {metadata}
+        <Text size={200} className={styles.metadataLine} title={metadata}>
+          {metadata ?? EMPTY_LINE}
         </Text>
-      ) : null}
+      </div>
       <CardFooter className={styles.footer}>
         {primaryAction}
         {secondaryAction}

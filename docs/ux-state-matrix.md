@@ -58,6 +58,26 @@ listed with the service condition that must be satisfied before it can run.
 | AI review entry                   | AI Review page                                                          | One `AI Review` section with a whole-document-only button, disabled with a single adjacent hint when consent or a provider is missing. The hint is stated once, not once per control.        | Open LLM Settings from the hint, otherwise the review | The consistency run             | `AiReviewSection`; the engine's own consent gate refuses a second time                                       |
 | Navigation unsupported            | Host rejects range selection                                            | Logged safe no-op and user message                                                                                                                                                           | Return to findings                                    | Unsupported Go to text          | Source locator cannot select range                                                                           |
 
+## Home command centre states
+
+Home is the routing hub: it reads workflow state and owns none (ADR-0132). Each
+of its three `ReviewModeCard`s states one status, two metadata lines and one
+primary action, and the card that owns the destination is the card that renders
+the route. Home carries no page-level status pill — the header marker strip is
+the pane's one status signal, and a second one below it read as a separate
+opinion on the same fact.
+
+| State      | Trigger                              | Expected visual/status                                                                                                                                                                                                                                                              | Enabled actions                                                                               | Disabled actions             | Service state                                                                                       |
+| ---------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------- |
+| Empty      | First open, or both profiles deleted | The Deterministic and Semantic cards both read "Unavailable", name the missing style on their first metadata line, and offer the same enabled **Choose style**; each routes to its own style page. The setup card lists every unmet item with the page and the control it lands on. | Choose style (Deterministic → Deterministic Style; Semantic → Semantic Style), setup remedies | Run review, Review selection | `activeDeterministicProfile === null`, `activeSemanticProfile === null`, `setup.complete === false` |
+| Configured | Both profiles and a provider exist   | Each card names its profile and revision on the first metadata line and its last result on the second; every card has the same two lines, so the cards are equal height and their footers align. No setup card and no page-level pill.                                              | Run review, Review selection, Run consistency check                                           | View review while scanning   | `setup.complete === true`; the header marker strip carries the status                               |
+
+A status word that cannot fit its slot truncates inside the header and carries
+the untruncated value as its `title`, so truncation moves the text to hover
+rather than removing it. The layout is guarded rather than asserted by eye:
+`tests/unit/taskpane/pages/Home.test.tsx` pins both states, and
+`tests/unit/taskpane/controlSizing.test.ts` fails on any new pixel floor.
+
 ## Deterministic Style profile states
 
 The deterministic editor starts from a saved profile when one exists. A new

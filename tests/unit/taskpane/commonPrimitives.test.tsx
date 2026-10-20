@@ -55,6 +55,12 @@ describe("common primitives", () => {
     );
     expect(screen.getByText("Deterministic review")).toBeInTheDocument();
     expect(screen.getByText("Not checked")).toBeInTheDocument();
+    /*
+     * The status carries its own full text as a title. A pill that has to
+     * truncate at a narrow pane width still has to be readable somewhere, and
+     * hover is where this pane puts the value it cannot fit.
+     */
+    expect(screen.getByTitle("Not checked")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start review" })).toBeInTheDocument();
     resetGriffelStyles();
   });

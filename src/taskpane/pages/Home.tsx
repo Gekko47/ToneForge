@@ -2,9 +2,7 @@ import React from "react";
 import { Button, Text, makeStyles, tokens } from "@fluentui/react-components";
 import type { TaskPaneDestination } from "../shell/AppHeader";
 import { ReviewModeCard } from "../components/common/ReviewModeCard";
-import { StatePill } from "../components/common/StatePill";
-import { statusTone } from "../components/common/StatusBadge";
-import { computeHomeCards, type HomeState } from "./homeState";
+import { computeHomeCards, type HomeCardState, type HomeState } from "./homeState";
 
 const useStyles = makeStyles({
   root: {
@@ -119,25 +117,37 @@ export default function Home({ state, onNavigate }: HomeProps): React.ReactNode 
   const styles = useStyles();
   const cards = computeHomeCards(state);
 
+  /*
+   * One rule for every card's primary action.
+   *
+   * The destination belongs to the card, because the card is what knows whether
+   * the user needs the review or the style page they have not created yet. Three
+   * hand-written buttons here meant the pressed route depended on which card it
+   * was — the Semantic card read the destination and the other two did not — so
+   * the empty Deterministic card could not have offered a way forward even once
+   * its state said it should. The fallback keeps every route the cards had before
+   * destinations were declared.
+   */
+  function cardAction(card: HomeCardState, fallback: TaskPaneDestination): React.ReactNode {
+    return (
+      <Button
+        as="button"
+        appearance="primary"
+        disabled={card.primaryAction.disabled}
+        onClick={() => onNavigate(card.primaryAction.destination ?? fallback)}
+      >
+        {card.primaryAction.label}
+      </Button>
+    );
+  }
+
   return (
     <div className={styles.root} data-page="home">
       {/*
-        One statement of the page's own state. It sits above the cards because it
-        is a fact about all three of them, and it is the counterpart to the setup
-        card below: a page that only ever speaks when something is wrong leaves a
-        configured user unable to tell whether anything is still missing.
+        No page-level status pill. The header marker strip already states where the
+        pane stands, and repeating it here gave the page two signals for one fact —
+        with the lower one reading as a second, possibly different, opinion.
       */}
-      {state.setup.complete ? (
-        <div>
-          <StatePill
-            value="Ready"
-            tone={statusTone("Ready")}
-            meaning="Everything required is set up."
-            impact="Every review mode below is available."
-          />
-        </div>
-      ) : null}
-
       <div className={styles.cards}>
         <ReviewModeCard
           mode="deterministic"
@@ -148,16 +158,7 @@ export default function Home({ state, onNavigate }: HomeProps): React.ReactNode 
           statusText={cards.deterministic.statusText}
           profileLabel={cards.deterministic.profileLabel}
           metadata={cards.deterministic.metadata}
-          primaryAction={
-            <Button
-              as="button"
-              appearance="primary"
-              disabled={cards.deterministic.primaryAction.disabled}
-              onClick={() => onNavigate("review")}
-            >
-              {cards.deterministic.primaryAction.label}
-            </Button>
-          }
+          primaryAction={cardAction(cards.deterministic, "review")}
         />
         <ReviewModeCard
           mode="semantic"
@@ -168,18 +169,7 @@ export default function Home({ state, onNavigate }: HomeProps): React.ReactNode 
           statusText={cards.semantic.statusText}
           profileLabel={cards.semantic.profileLabel}
           metadata={cards.semantic.metadata}
-          primaryAction={
-            <Button
-              as="button"
-              appearance="primary"
-              disabled={cards.semantic.primaryAction.disabled}
-              onClick={() =>
-                onNavigate(cards.semantic.primaryAction.destination ?? "semantic-review")
-              }
-            >
-              {cards.semantic.primaryAction.label}
-            </Button>
-          }
+          primaryAction={cardAction(cards.semantic, "semantic-review")}
         />
         <ReviewModeCard
           mode="consistency"
@@ -189,16 +179,7 @@ export default function Home({ state, onNavigate }: HomeProps): React.ReactNode 
           status={cards.consistency.status}
           statusText={cards.consistency.statusText}
           metadata={cards.consistency.metadata}
-          primaryAction={
-            <Button
-              as="button"
-              appearance="primary"
-              disabled={cards.consistency.primaryAction.disabled}
-              onClick={() => onNavigate("consistency")}
-            >
-              {cards.consistency.primaryAction.label}
-            </Button>
-          }
+          primaryAction={cardAction(cards.consistency, "consistency")}
         />
       </div>
 
