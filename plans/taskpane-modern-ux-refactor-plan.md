@@ -358,11 +358,18 @@ A phase that cannot commit green is fixed or reverted; it is not skipped.
 
 ### Phase 0 — Baseline and a guard against growth
 
-1. Re-run `npm run verify` and record the real counts in this file.
-2. Add `tests/unit/architecture/noNewLegacyCss.test.ts`: no file under
-   `src/taskpane/**` may introduce a `.tf-*` class outside a checked-in
-   allowlist. Existing classes are permitted and are deleted from the allowlist
-   as they migrate.
+1. **Baseline recorded** at commit `bdb8816` (`chore: capture pre-refactor
+baseline`). `npm run verify` passed every stage on this tree: **255 test files
+   and 3,515 tests**, with `word-host-evidence` the one open external gate. The
+   legacy stylesheet declares **116** `.tf-*` classes.
+2. Added `tests/unit/architecture/noNewLegacyCss.test.ts` plus
+   `tests/unit/architecture/legacyCssAllowlist.json`: the stylesheet may declare
+   nothing outside the allowlist, and the allowlist may list nothing the
+   stylesheet no longer declares. The second half is what forces a migrated class
+   out of the list instead of leaving it as a record of everything ever written.
+
+   Regenerate the allowlist after a migration; the extraction and the command
+   live in the test's own docblock, where a maintainer will look for them.
 
 ### Phase 1 — Naming alignment
 
