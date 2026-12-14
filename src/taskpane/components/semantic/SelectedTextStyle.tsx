@@ -13,6 +13,7 @@
 
 import React from "react";
 import { Button, Input, Textarea, makeStyles, tokens } from "@fluentui/react-components";
+import { SECTION_COPY } from "../../copy/sectionCopy";
 import { DisclosurePanel } from "../common";
 import {
   isDefaultSemanticStyle,
@@ -154,10 +155,7 @@ export default function SelectedTextStyle({
   return (
     <section aria-labelledby="selected-text-style-heading">
       <h2 id="selected-text-style-heading">Selected Text Style</h2>
-      <p className="tf-sub">
-        What the model identified from your sample. These values are a starting point — edit them
-        below to match your voice.
-      </p>
+      <p className="tf-sub">{SECTION_COPY["semanticStyle.selectedText"].thesis}</p>
 
       <Section
         title="Voice and tone"

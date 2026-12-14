@@ -19,6 +19,8 @@
  * is indistinguishable from a project with no rules.
  */
 
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { ESLint } from "eslint";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -123,6 +125,12 @@ describe("the ESLint boundary scopes are live", () => {
       'import { PaneRouter } from "../../taskpane/shell/PaneRouter";\nexport const x = PaneRouter;\n',
     );
     expect(messages.join(" ")).toMatch(/must stay deterministic/);
+  });
+
+  it("retires the old Dashboard path rather than keeping a second router", () => {
+    // The negative fixture above names the real module; if the old path still
+    // existed, a boundary test could pass against a copy nobody imports.
+    expect(existsSync(resolve(process.cwd(), "src/taskpane/pages/Dashboard.tsx"))).toBe(false);
   });
 
   it("refuses a provider import inside a deterministic rule", async () => {

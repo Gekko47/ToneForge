@@ -10,7 +10,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createEmptyProfile } from "../../../../src/core/domain/StyleProfile";
 import { createRecord } from "../../../../src/core/domain/ProfileRecord";
@@ -176,6 +176,18 @@ describe("the Semantic Style page", () => {
     mocks.isRemoteProviderConfigured.mockReturnValue(true);
   });
 
+  it("frames the page in the four profile stages and says where the record stands", () => {
+    renderPage();
+
+    const rail = screen.getByRole("navigation", { name: "Stages" });
+    expect(
+      within(rail)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent?.trim() ?? ""),
+    ).toEqual(["Create", "Draft", "Review", "Publish"]);
+    expect(screen.getByText("Step 2 of 4: Draft")).toBeTruthy();
+  });
+
   // "the measured block" tests removed — the "Sample diagnostics" section was
   // removed (R12). Measured metrics are available on the Deterministic Style
   // Profile tab.
@@ -203,6 +215,21 @@ describe("the Semantic Style page", () => {
       // from a broken one.
       expect(screen.getByRole("button", { name: /identify style/i })).toBeDisabled();
       expect(screen.getByRole("button", { name: /open llm settings/i })).toBeInTheDocument();
+    });
+
+    it("puts the learn blocker above Identify style and connects the disabled button to it", () => {
+      mocks.state = semanticState(false);
+      renderPage();
+
+      const blocker = screen.getByText(/needs its own consent in LLM Settings/i);
+      const identify = screen.getByRole("button", { name: /identify style/i });
+      expect(identify).toBeDisabled();
+      expect(
+        blocker.compareDocumentPosition(identify) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      const describedBy = identify.getAttribute("aria-describedby");
+      expect(describedBy).not.toBeNull();
+      expect(document.getElementById(describedBy ?? "")).toBe(blocker);
     });
   });
 
@@ -520,6 +547,17 @@ describe("the Semantic Style page", () => {
     // "Revision audit trail" region below it.
     expect(screen.getByRole("heading", { name: "Profile revisions" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /publish draft/i })).toBeInTheDocument();
+  });
+
+  it("places the publish action in the sticky bar beside its consequence", () => {
+    renderPage();
+
+    const publish = screen.getByRole("button", { name: /publish draft/i });
+    const summary = screen.getByText("Draft r1 ready to publish.");
+    expect(summary.parentElement?.contains(publish)).toBe(true);
+    expect(
+      summary.compareDocumentPosition(publish) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("keeps exactly one live region, even with the record section mounted", () => {

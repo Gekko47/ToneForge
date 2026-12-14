@@ -292,7 +292,7 @@ export function reviewedPlan(
         plan.changes.length === 0
           ? "No changes are ready to apply for this document."
           : `${plan.changes.length} change${plan.changes.length === 1 ? " is" : "s are"} ready. ` +
-            "Open a finding and choose Approve to add its correction here — nothing is applied until you do.",
+            "Approve a finding to add its correction; nothing applies until you do.",
     };
   }
 

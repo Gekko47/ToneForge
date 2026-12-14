@@ -7,6 +7,7 @@ import {
   markSaved,
   type SectionStatus,
 } from "../settings/settingsModel";
+import { SECTION_COPY } from "../copy/sectionCopy";
 import SettingsSectionCard from "./SettingsSectionCard";
 
 /** Appearance only. No document or provider behaviour is affected here. */
@@ -19,7 +20,7 @@ export default function StylingSettingsSection(): React.ReactNode {
   return (
     <SettingsSectionCard
       title="Styling"
-      description="Choose how ToneForge follows the current Office or system appearance."
+      description={SECTION_COPY["settings.styling"].thesis}
       status={{ ...status, dirty }}
       saveLabel="Save styling"
       onSave={() => {

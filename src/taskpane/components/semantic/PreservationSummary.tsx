@@ -69,8 +69,7 @@ export default function PreservationSummary({
 
       {hard.length > 0 && (
         <p className="tf-debug-warning">
-          {report.summary} Nothing has been written, and regenerating is the only way to change this
-          answer.
+          {report.summary} Nothing written; regenerate to change this.
         </p>
       )}
 
@@ -94,10 +93,9 @@ export default function PreservationSummary({
 
       {unpreserved.length > 0 && (
         <p className="tf-sub">
-          The model also reported that it did not preserve{" "}
-          {unpreserved.map((key) => MEANING_LABEL[key].toLowerCase()).join(", ")}. That is the
-          model's account of its own work, so read it beside the comparison rather than as a
-          clearance.
+          Model reported not preserving{" "}
+          {unpreserved.map((key) => MEANING_LABEL[key].toLowerCase()).join(", ")}. Treat that as
+          evidence, not clearance.
         </p>
       )}
     </section>

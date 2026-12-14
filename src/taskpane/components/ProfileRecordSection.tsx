@@ -9,8 +9,9 @@ import {
   restoreAsDraft,
   type ProfileRecord,
 } from "../../core/domain/ProfileRecord";
+import { SECTION_COPY } from "../copy/sectionCopy";
 import ProfileHistoryCompare from "./ProfileHistoryCompare";
-import { DisclosurePanel } from "./common";
+import { DisclosurePanel, StickyActionBar } from "./common";
 
 export interface ProfileRecordSectionProps {
   record: ProfileRecord;
@@ -143,39 +144,55 @@ export default function ProfileRecordSection({
     <section aria-labelledby="profile-record-heading">
       <Card className="tf-section" appearance="subtle">
         <h2 id="profile-record-heading">Profile revisions</h2>
-        <p className="tf-sub">
-          Published versions are immutable. Reviews use the active version; restoring another
-          version creates a draft.
-        </p>
+        <p className="tf-sub">{SECTION_COPY["profileRecord.revisions"].thesis}</p>
 
         <p className="tf-sub" data-testid="record-summary">
           Draft: {record.draft ? `revision ${record.draft.revision}` : "none"} · Published versions:{" "}
           {total} · Active revision: {active ? active.revision : "—"}
         </p>
 
-        <div className="tf-lifecycle-actions">
-          <Button
-            appearance="primary"
-            onClick={handlePublish}
-            disabled={!record.draft}
-            aria-describedby="publish-draft-hint"
-          >
-            Publish draft
-          </Button>
-          <Button onClick={handleDiscard} disabled={!record.draft}>
-            Discard draft
-          </Button>
-        </div>
+        {/*
+          Status and the destructive/cancel action sit above the body they
+          affect, not beside Publish. The body below is the workspace; the
+          primary progression is alone in the sticky bar at the bottom.
+        */}
+        {error && (
+          <MessageBar intent="error" role="alert">
+            {error}
+          </MessageBar>
+        )}
+
+        {/*
+          Rendered only when this component owns the page's region. A caller with
+          its own live region passes `onAnnounce` and this div must not appear, or
+          the pane has two regions that update independently.
+        */}
+        {onAnnounce === undefined && (
+          <div role="status" aria-live="polite" className="tf-sub">
+            {announcement}
+          </div>
+        )}
+
         <p id="publish-draft-hint" className="tf-sub">
           {record.draft
             ? "Publishing creates a new immutable version and activates it."
-            : "Create or edit a draft to publish a version."}
+            : "Create or edit a draft to publish or discard."}
         </p>
+
+        <div className="tf-lifecycle-actions">
+          <Button
+            onClick={handleDiscard}
+            disabled={!record.draft}
+            aria-describedby={record.draft ? undefined : "publish-draft-hint"}
+          >
+            Discard draft
+          </Button>
+        </div>
 
         {total === 0 ? (
           <p className="tf-sub">
-            No published versions yet. Reviews use the draft until you publish it. Use{" "}
-            <strong>Recall</strong> below to create a draft from an earlier revision.
+            No published versions yet. Reviews use the draft; <strong>Recall</strong> below makes a
+            draft.
           </p>
         ) : (
           <ul aria-label="Published versions" className="tf-published-list">
@@ -211,9 +228,7 @@ export default function ProfileRecordSection({
 
         <section aria-labelledby="revision-trail-heading">
           <h3 id="revision-trail-heading">Revision audit trail</h3>
-          <p className="tf-sub">
-            Recall copies an earlier revision into a draft. Publish it to make it active.
-          </p>
+          <p className="tf-sub">Recall copies a revision into a draft; publish to activate.</p>
           {/*
           The trail is collapsed by default and the count is stated before it is
           hidden. A record with twenty revisions pushed the Typography and House
@@ -280,21 +295,22 @@ export default function ProfileRecordSection({
           />
         ) : null}
 
-        {/*
-        Rendered only when this component owns the page's region. A caller with
-        its own live region passes `onAnnounce` and this div must not appear, or
-        the pane has two regions that update independently.
-      */}
-        {onAnnounce === undefined && (
-          <div role="status" aria-live="polite" className="tf-sub">
-            {announcement}
-          </div>
-        )}
-        {error && (
-          <MessageBar intent="error" role="alert">
-            {error}
-          </MessageBar>
-        )}
+        <StickyActionBar
+          summary={
+            record.draft
+              ? `Draft r${record.draft.revision} ready to publish.`
+              : "No draft ready to publish."
+          }
+        >
+          <Button
+            appearance="primary"
+            onClick={handlePublish}
+            disabled={!record.draft}
+            aria-describedby="publish-draft-hint"
+          >
+            Publish draft
+          </Button>
+        </StickyActionBar>
       </Card>
     </section>
   );

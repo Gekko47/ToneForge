@@ -44,9 +44,7 @@ describe("AiReviewSection", () => {
     renderSection();
 
     expect(
-      screen.getByText(
-        /This review always covers the whole document\. Semantic Review sends selected text under its own consent\./,
-      ),
+      screen.getByText(/Whole-document review, not selection; separate consent, on request\./),
     ).toBeInTheDocument();
   });
 
@@ -57,7 +55,7 @@ describe("AiReviewSection", () => {
     expect(blocker).toHaveTextContent(/needs its own consent/i);
     expect(
       screen.getAllByText(
-        /needs its own consent in LLM Settings before any document text can be sent/,
+        /needs its own consent in LLM Settings before sending document text; other permissions do not cover it/,
       ),
     ).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Open LLM Settings" })).toBeInTheDocument();

@@ -117,8 +117,8 @@ export default function FindingGroupCard({
         )}
         {missing > 0 && (
           <p id={missingId} className="tf-sub">
-            {`${missing} of the occurrences this group was built from are no longer in this ` +
-              `document. They are not shown and cannot be approved.`}
+            {`${missing} of the occurrences this group was built from are gone; they are hidden and ` +
+              `cannot be approved.`}
           </p>
         )}
       </header>

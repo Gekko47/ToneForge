@@ -1,14 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Button } from "@fluentui/react-components";
 import { Dismiss24Regular, Navigation24Regular } from "@fluentui/react-icons";
-import { HOME_ROUTE, NAV_GROUPS, TASKPANE_DESTINATIONS, type TaskPaneDestination } from "../routes";
-
-/*
- * Re-exported from the single `ROUTES` source (ADR-0131) so existing importers
- * keep working while the drawer, Home, and any breadcrumb read one list. The
- * type and the enumeration used to live here; they now live in `routes.ts`.
- */
-export { TASKPANE_DESTINATIONS, type TaskPaneDestination };
+import { HOME_ROUTE, NAV_GROUPS, type TaskPaneDestination } from "../routes";
 
 interface AppHeaderProps {
   activePage: TaskPaneDestination;

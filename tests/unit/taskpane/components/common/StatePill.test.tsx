@@ -28,6 +28,43 @@ describe("StatePill", () => {
     expect(screen.getByText("Probed")).toBeTruthy();
   });
 
+  it("exposes value, meaning, and impact without hover and reaches the detail by keyboard", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <StatePill
+        value="Probed"
+        tone="success"
+        meaning="The host answered the capability check."
+        impact="Nothing to do."
+      />,
+    );
+    const trigger = container.querySelector<HTMLElement>('[tabindex="0"]');
+    expect(trigger).not.toBeNull();
+    // A generic span cannot be named (ARIA 1.2), so the focusable wrapper has a
+    // namable role and an accessible name carrying value and meaning, while the
+    // detail remains real DOM text.
+    expect(trigger).toHaveAttribute("role", "note");
+    expect(trigger).toHaveTextContent("Probed");
+    expect(trigger).toHaveAccessibleName("Probed: The host answered the capability check.");
+    expect(
+      screen.getByRole("note", { name: "Probed: The host answered the capability check." }),
+    ).toBe(trigger);
+    const describedBy = trigger?.getAttribute("aria-describedby");
+    expect(describedBy).toBeTruthy();
+    const detail = document.getElementById(describedBy ?? "");
+    expect(detail).not.toBeNull();
+    expect(detail).toHaveClass("sr-only");
+    expect(detail).toHaveTextContent("The host answered the capability check.");
+    expect(detail).toHaveTextContent("Nothing to do.");
+    // No hover has happened: the detail is linked and focusable, and tab
+    // reaches it rather than leaving it reachable only by pointer hover.
+    await user.tab();
+    expect(document.activeElement).toBe(trigger);
+    expect(trigger).toHaveAccessibleDescription(
+      "The host answered the capability check. Nothing to do.",
+    );
+  });
+
   it("treats a destination with no handler as a state, not a control", () => {
     render(
       <StatePill

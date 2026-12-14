@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import OpenRouterConnectionSettings from "../../../../src/taskpane/components/OpenRouterConnectionSettings";
@@ -331,5 +331,75 @@ describe("OpenRouterConnectionSettings", () => {
     renderSection({ connection: connection() });
     // Anchored so this does not match "Disconnect OpenRouter".
     expect(screen.queryByRole("button", { name: /^connect openrouter$/i })).not.toBeInTheDocument();
+  });
+
+  it("puts the failure above the Connect action and describes that action with it", async () => {
+    const user = userEvent.setup();
+    renderSection();
+    await user.type(screen.getByLabelText(/OpenRouter API key/i), "short");
+    const connect = screen.getByRole("button", { name: /Connect OpenRouter/i });
+    await user.click(connect);
+
+    const errorText = await screen.findByText(/complete API key/i);
+    const describedBy = connect.getAttribute("aria-describedby");
+    expect(describedBy).not.toBeNull();
+    const errorBar = document.getElementById(describedBy ?? "");
+    expect(errorBar).not.toBeNull();
+    if (errorBar === null) return;
+    expect(errorBar).toHaveTextContent(/complete API key/i);
+    expect(errorBar.contains(errorText)).toBe(true);
+    expect(
+      errorBar.compareDocumentPosition(connect) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("gives two mounted instances distinct error ids and links each button to its own error", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <div data-testid="first">
+          <OpenRouterConnectionSettings
+            gatewayOrigin={GATEWAY_ORIGIN}
+            connection={undefined}
+            selectedModel=""
+            onSelectModel={vi.fn()}
+          />
+        </div>
+        <div data-testid="second">
+          <OpenRouterConnectionSettings
+            gatewayOrigin={GATEWAY_ORIGIN}
+            connection={undefined}
+            selectedModel=""
+            onSelectModel={vi.fn()}
+          />
+        </div>
+      </>,
+    );
+    const first = within(screen.getByTestId("first"));
+    const second = within(screen.getByTestId("second"));
+
+    await user.type(first.getByLabelText(/OpenRouter API key/i), "short");
+    await user.type(second.getByLabelText(/OpenRouter API key/i), "short");
+    await user.click(first.getByRole("button", { name: /Connect OpenRouter/i }));
+    await user.click(second.getByRole("button", { name: /Connect OpenRouter/i }));
+
+    const firstErrorText = await first.findByText(/complete API key/i);
+    const secondErrorText = await second.findByText(/complete API key/i);
+    const firstConnect = first.getByRole("button", { name: /Connect OpenRouter/i });
+    const secondConnect = second.getByRole("button", { name: /Connect OpenRouter/i });
+    const firstDescribedBy = firstConnect.getAttribute("aria-describedby");
+    const secondDescribedBy = secondConnect.getAttribute("aria-describedby");
+
+    expect(firstDescribedBy).not.toBeNull();
+    expect(secondDescribedBy).not.toBeNull();
+    expect(firstDescribedBy).not.toBe(secondDescribedBy);
+    const firstErrorBar = document.getElementById(firstDescribedBy ?? "");
+    const secondErrorBar = document.getElementById(secondDescribedBy ?? "");
+    expect(firstErrorBar).not.toBeNull();
+    expect(secondErrorBar).not.toBeNull();
+    expect(firstErrorBar?.contains(firstErrorText)).toBe(true);
+    expect(secondErrorBar?.contains(secondErrorText)).toBe(true);
+    expect(firstErrorBar?.contains(secondErrorText)).toBe(false);
+    expect(secondErrorBar?.contains(firstErrorText)).toBe(false);
   });
 });

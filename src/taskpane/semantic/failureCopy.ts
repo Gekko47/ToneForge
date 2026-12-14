@@ -121,13 +121,11 @@ const COPY: Readonly<Record<SemanticFailureCode, SemanticFailureCopy>> = {
     recovery: RETRY("Try again"),
   },
   E_PRESERVATION_SPAN_MISMATCH: {
-    message:
-      "The model's revision did not match the selected text, so it cannot be applied. Nothing has been changed in the document.",
+    message: "Revision did not match the selected text; nothing was applied or changed.",
     recovery: { kind: "regenerate", label: "Regenerate review" },
   },
   E_PRESERVATION_FACT_MOVED: {
-    message:
-      "The revision changes a protected fact — a date, number, name or reference — so it cannot be applied. Nothing has been changed in the document.",
+    message: "Revision changed a protected fact: date, number, name or reference; nothing written.",
     recovery: { kind: "regenerate", label: "Regenerate review" },
   },
   E_PRESERVATION_MEANING_FLAG: {
@@ -140,8 +138,7 @@ const COPY: Readonly<Record<SemanticFailureCode, SemanticFailureCopy>> = {
     recovery: { kind: "regenerate", label: "Regenerate review" },
   },
   E_APPLY_TARGET_NOT_FOUND: {
-    message:
-      "The selected text could not be located in the document, so nothing was written. It may have changed since the review.",
+    message: "Selected text could not be located; nothing was written.",
     recovery: { kind: "read-selection", label: "Use current selection" },
   },
   E_APPLY_HOST_UNSUPPORTED: {

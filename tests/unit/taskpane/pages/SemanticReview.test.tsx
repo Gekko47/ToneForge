@@ -222,9 +222,7 @@ describe("the Semantic Review page", () => {
       renderPage();
       await userEvent.click(screen.getByRole("button", { name: /use current selection/i }));
 
-      expect(
-        await screen.findByText(/the paragraph the cursor is in, not a selection you made/),
-      ).toBeInTheDocument();
+      expect(await screen.findByText(/cursor paragraph, not your selection/)).toBeInTheDocument();
     });
 
     it("says it is following the cursor, so a pause is not read as a frozen pane", async () => {
@@ -344,6 +342,116 @@ describe("the Semantic Review page", () => {
       expect(screen.getByRole("button", { name: /apply revision/i })).toBeDisabled(),
     );
     expect(screen.getByText(/cannot be applied/i)).toBeInTheDocument();
+  });
+
+  it("puts the Apply blocker above the action group and connects Apply to it", async () => {
+    mocks.reviewSemanticSelection.mockResolvedValue({
+      ...reviewResult(),
+      actionable: false,
+      preservation: {
+        ...reviewResult().preservation,
+        pass: false,
+        warnings: [
+          {
+            kind: "date" as const,
+            term: "3 March 2026",
+            surface: "3 March 2026",
+            tier: "hard" as const,
+            direction: "removed" as const,
+            message: "The proposed revision removes a date.",
+          },
+        ],
+        summary: "ToneForge detected a factual difference in the proposed revision.",
+      },
+    });
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: /use current selection/i }));
+    await userEvent.click(screen.getByRole("button", { name: /review selection/i }));
+
+    const apply = await screen.findByRole("button", { name: /apply revision/i });
+    await waitFor(() => expect(apply).toBeDisabled());
+    const blocker = screen.getByText(/cannot be applied/i);
+    const regenerate = screen.getByRole("button", { name: /regenerate review/i });
+    expect(
+      blocker.compareDocumentPosition(regenerate) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(blocker.compareDocumentPosition(apply) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const describedBy = apply.getAttribute("aria-describedby");
+    expect(describedBy).not.toBeNull();
+    expect(document.getElementById(describedBy ?? "")).toBe(blocker);
+    // Regenerate is enabled here, so it must not be described by Apply's blocker.
+    expect(regenerate).toBeEnabled();
+    expect(regenerate).not.toHaveAttribute("aria-describedby");
+  });
+
+  it("describes Regenerate with the busy reason, not Apply's acknowledgement blocker, while reviewing", async () => {
+    const warned = {
+      ...reviewResult(),
+      preservation: {
+        ...reviewResult().preservation,
+        requiresAcknowledgement: true,
+        summary: "The proposed revision needs your acknowledgement.",
+      },
+    };
+    mocks.reviewSemanticSelection
+      .mockResolvedValueOnce(warned)
+      .mockImplementationOnce(() => new Promise(() => undefined));
+
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: /use current selection/i }));
+    await userEvent.click(screen.getByRole("button", { name: /review selection/i }));
+
+    const apply = await screen.findByRole("button", { name: /apply revision/i });
+    await waitFor(() => expect(apply).toBeDisabled());
+    const acknowledgement = screen.getByText(
+      "Confirm the warnings above before applying this revision.",
+    );
+    expect(document.getElementById(apply.getAttribute("aria-describedby") ?? "")).toBe(
+      acknowledgement,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: /regenerate review/i }));
+    await waitFor(() => expect(mocks.reviewSemanticSelection).toHaveBeenCalledTimes(2));
+
+    const regenerate = await screen.findByRole("button", { name: /asking again/i });
+    expect(regenerate).toBeDisabled();
+    const describedBy = regenerate.getAttribute("aria-describedby");
+    expect(describedBy).not.toBeNull();
+    const description = document.getElementById(describedBy ?? "");
+    expect(description).not.toBeNull();
+    expect(description).toHaveTextContent("Wait for the current request to finish.");
+    expect(description).not.toHaveTextContent("Confirm the warnings");
+    // Apply's own reason is still the acknowledgement blocker.
+    expect(document.getElementById(apply.getAttribute("aria-describedby") ?? "")).toBe(
+      acknowledgement,
+    );
+  });
+
+  it("describes Regenerate and Keep original with the busy reason while applying", async () => {
+    mocks.applyApprovedSemanticRevision.mockImplementation(() => new Promise(() => undefined));
+
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: /use current selection/i }));
+    await userEvent.click(screen.getByRole("button", { name: /review selection/i }));
+    const apply = await screen.findByRole("button", { name: /apply revision/i });
+    await waitFor(() => expect(apply).toBeEnabled());
+
+    await userEvent.click(apply);
+
+    const applying = await screen.findByRole("button", { name: /applying/i });
+    await waitFor(() => expect(applying).toBeDisabled());
+    const regenerate = screen.getByRole("button", { name: /regenerate review/i });
+    const keep = screen.getByRole("button", { name: /keep original/i });
+    expect(regenerate).toBeDisabled();
+    expect(keep).toBeDisabled();
+    [applying, regenerate, keep].forEach((control) => {
+      const describedBy = control.getAttribute("aria-describedby");
+      expect(describedBy).not.toBeNull();
+      expect(document.getElementById(describedBy ?? "")).toHaveTextContent(
+        "Wait for the current request to finish.",
+      );
+    });
   });
 
   it("says why a capture is impossible rather than asking for a selection it cannot read", async () => {

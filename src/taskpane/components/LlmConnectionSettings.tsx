@@ -18,7 +18,7 @@ export interface LlmConnectionSettingsProps {
 }
 
 /**
- * The LLM settings dashboard.
+ * The LLM Settings page body.
  *
  * Composes the role connection cards and the redaction/consent section.
  * Owns the persisted-state mutations for role bindings and consent; the
@@ -122,7 +122,7 @@ export function LlmConnectionSettings({
     const confirmed = await confirm({
       title: `Disconnect ${ROLE_LABELS[role].title}?`,
       message:
-        "This removes the provider binding for this role. If no other role uses the connection, its saved connection is also removed and ToneForge asks the gateway to disconnect it. Features that need this role remain unavailable until it is connected again.",
+        "Removes this role's binding and any unused connection, including gateway disconnect; features stay unavailable until reconnected.",
       confirmLabel: "Disconnect",
       danger: true,
     });

@@ -64,11 +64,16 @@ describe("the consistency preflight", () => {
     );
     // Every statement is indexed now, so the honest limitation is the work per
     // subject — not statements past a bound, which the old wording claimed and
-    // which is no longer true.
-    const text = screen.getByText(/capped at/).textContent ?? "";
+    // which is no longer true. The copy must still say *how* comparison is
+    // scoped and *what* the cap applies to, not only that a cap exists.
+    const text = screen.getByText(/statements are compared/).textContent ?? "";
     expect(text).toMatch(/900 statements/);
     expect(text).toMatch(/share a subject/);
-    expect(text).toMatch(/would not mean the whole document is consistent/);
+    expect(text).toMatch(/first 400 per subject/);
+    expect(text).toMatch(/skipped reported/);
+    expect(
+      screen.getByText("Clean results do not mean the whole document is consistent."),
+    ).toBeTruthy();
     expect(text).not.toMatch(/will not be examined/i);
   });
 
@@ -85,7 +90,7 @@ describe("the consistency preflight", () => {
     );
     // The cap is stated unconditionally: it is the bound of the run, not a
     // warning that appears only for long documents.
-    expect(screen.getByText(/capped at/)).toBeTruthy();
+    expect(screen.getByText(/first 400 per subject/)).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

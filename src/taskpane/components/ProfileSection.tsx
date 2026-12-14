@@ -128,7 +128,7 @@ export default function ProfileSection({
         {whollyUnsupported && (
           <p className="tf-coverage-blocked" role="note">
             {unsupportedReason ??
-              "This Word version does not serve the content this section governs, so a standard set here is stored but never compared. Everything else on this page still applies."}
+              "Not examined in this Word version; standards are stored but never compared."}
           </p>
         )}
         {partlyUnsupported && (

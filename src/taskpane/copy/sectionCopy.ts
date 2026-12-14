@@ -48,11 +48,51 @@ export const SECTION_COPY = {
   "settings.trackedEditing": {
     thesis: "Changes are Word revisions; Track Changes is never bypassed.",
   },
+  "settings.scanning": { thesis: "Choose when ToneForge checks this document." },
+  "settings.styling": {
+    thesis: "Choose how ToneForge follows the Office or system appearance.",
+  },
+  "profileRecord.revisions": {
+    thesis: "Published versions are immutable; reviews use the active version.",
+  },
+  "consistencyReview.intro": {
+    thesis: "Finds figures, dates, or terms that disagree across the document.",
+  },
+  "consistencyReview.scope": {
+    thesis: "Whole-document review, not selection; separate consent, on request.",
+  },
   "semanticStyle.identify": { thesis: "Identifying sends only your sample, and never stores it." },
   "semanticStyle.profiles": { thesis: "A profile is the voice review matches." },
   "semanticStyle.editor": { thesis: "How the writing sounds, not how it is punctuated." },
+  "semanticStyle.selectedText": {
+    thesis: "Identified from your sample; edit below to match your voice.",
+  },
   "deterministicStyle.editor": { thesis: "These rules define what Deterministic Review checks." },
+  "deterministicStyle.preferredTerminology": {
+    thesis: "House spellings; replacements offered, never automatic.",
+  },
+  "deterministicStyle.requiredTerms": {
+    thesis: "Required words are reported when absent, never inserted.",
+  },
+  "deterministicStyle.listConsistency": {
+    thesis: "Majority convention wins; deviations reported, never rewritten.",
+  },
+  "deterministicStyle.delimiterPairing": {
+    thesis: "Odd quote or bracket counts reported, never rewritten.",
+  },
+  "deterministicStyle.typographyPointer": {
+    thesis: "Typography settings are in the Typography section below.",
+  },
+  "deterministicStyle.percentSpacing": {
+    thesis: "Percent spacing lives under Language → Numbers.",
+  },
+  "debuggingPanel.why": {
+    thesis: "Current blockers only, with the setting behind each.",
+  },
   "review.noProfile": { thesis: "No scan has run, so there is nothing to report." },
+  "review.ignoredFindings": {
+    thesis: "Ignored findings are not fixed, leave the count, remain detectable.",
+  },
 } as const satisfies Record<string, SectionCopy>;
 
 export type SectionCopyId = keyof typeof SECTION_COPY;

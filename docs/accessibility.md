@@ -15,12 +15,17 @@
 
 ## Motion
 
-- `src/taskpane/theme.tsx` respects `prefers-reduced-motion`. No auto-running animations when reduced motion is set.
+- `src/taskpane/theme/FluentV9Provider.tsx` reads `prefers-reduced-motion: reduce`, tracks media-query changes, and exposes the reduced-motion state through `useTheme()`. No auto-running animations when reduced motion is set.
 
 ## Contrast
 
 - Fluent UI theme tokens meet WCAG AA contrast ratios.
-- Error text uses `#d13438` on white background — verified AA.
+- Fluent error components (`ErrorState`, `MessageBar`) use Fluent status/danger
+  tokens directly (such as `tokens.colorStatusDangerForeground1`) rather than a
+  raw hex literal, so contrast follows the active Fluent theme. Legacy `.tf-*`
+  error text still resolves through the raw `--tf-danger` values in
+  `src/taskpane/taskpane.css` pending the legacy CSS migration, and
+  `toneForgeTokens.danger` is a background token with no consumers.
 
 ## Forms
 
@@ -45,16 +50,33 @@
 
 `title` is not an accessible description. It is invisible until a pointer hovers,
 absent on touch, and — on a **disabled** control — unreachable by keyboard focus
-altogether. Every disabled reason in the pane is therefore rendered as visible
-text that the control points at with `aria-describedby`, so one sentence reaches
-the eye and the accessibility tree at the same time. That covers the finding
-overlay's Accept, a mandatory governance scope excluded from the analysis, Recall
-on the current draft, and the AI Review trigger. A `title` may supplement a
+altogether. Every disabled reason that a shared gate or blocker states is
+therefore rendered as visible text that the control points at with
+`aria-describedby`, so one sentence reaches the eye and the accessibility tree
+at the same time. That covers the finding overlay's Accept and Accept all controls,
+a mandatory governance scope excluded from the analysis, Recall on the current
+draft, the AI Review trigger, the profile actions (`Save draft` and `Publish
+draft` in the sticky bar, `Reset changes` and `Discard draft` above the
+workspace), and the Semantic Review action buttons. A `title` may supplement a
 visible label; it may never be the only carrier of a refusal or a disclosure.
 
+**Documented limitations — disabled controls with no visible linked reason.**
+This list is not exhaustive. Pre-existing busy/no-input disabled states still
+disable a control without a separate `aria-describedby` reason because no
+distinct visible reason is rendered beside them. Known examples are
+`OpenRouterConnectionSettings`' Connect and Disconnect while a connection request
+is in flight, `LearnSemanticStyle`'s Identify style when no sample is captured,
+when a thin sample awaits acknowledgement, or while identification is running,
+`PendingChanges`' Apply and `Reject all` while applying, `DebuggingPanel`'s Copy
+diagnostics with no output, and `ModelPicker`'s Refresh model list while loading.
+Their button text or adjacent labels indicate the state; wiring them remains open
+until a copy pass gives each state its own visible reason. Screen-reader evidence
+for the wired controls remains open in `docs/manual-verification.md`.
+
 The finding overlay keeps exactly one live region (ADR-0062): the apply note. The
-reason above the actions is deliberately static text, because a blocker that never
-changes on its own does not need to announce itself.
+reason above the actions is deliberately static text, referenced by both disabled
+Accept controls with `aria-describedby`, because a blocker that never changes on
+its own does not need to announce itself.
 
 ## Repeated controls must name their target
 
@@ -78,7 +100,7 @@ legitimate reason to announce something.
 
 ## One live region per pane
 
-The Dashboard's document observer, apply path, and consistency review each have
+The pane's document observer, apply path, and consistency review each have
 their own message, and each of them used to render its own polite live region.
 A scan completing while an apply refusal was still on screen updated two
 regions in the same tick, and a screen reader read them in DOM order rather than

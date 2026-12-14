@@ -36,8 +36,8 @@ const NO_SCAN = "No scan has completed yet, so there is nothing to preview.";
 const ALREADY = "A preview for this document is already available.";
 const BUSY = "A preview is already being built.";
 const NARROWED =
-  "This scan examined only the paragraphs Word reported as changed, so it " +
-  "cannot produce a preview of the whole document. Use Re-scan to preview.";
+  "This scan covered only changed paragraphs, so no whole-document preview is " +
+  "possible. Re-scan.";
 
 export function decidePreview(input: PreviewDecisionInput): PreviewDecision {
   if (input.previewing) return { kind: "skip", reason: BUSY };

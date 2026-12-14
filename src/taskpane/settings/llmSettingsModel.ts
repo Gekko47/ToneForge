@@ -1,5 +1,5 @@
 /**
- * Pure dashboard model for the LLM role connections UI.
+ * Pure model for the LLM role connections UI.
  *
  * Types and helpers that operate on `PersistedState` to build and validate
  * the role connection view. No React, no persistence — just data functions.
@@ -61,16 +61,12 @@ export const FALLBACK_POLICY_OPTIONS: {
   {
     key: "unresolved",
     text: "Report as unresolved",
-    detail:
-      "Ambiguous candidates are surfaced honestly without a model verdict. " +
-      "The deterministic engine still produces its provable outcomes.",
+    detail: "Ambiguous candidates stay unresolved; deterministic results still stand.",
   },
   {
     key: "general_model",
     text: "Use general model",
-    detail:
-      "The general LLM adjudicates. Degraded — it was not prompted for adjudication, " +
-      "and only available when the general connection is independently configured.",
+    detail: "General model adjudicates; degraded, needs its own connection.",
   },
 ];
 
@@ -81,13 +77,10 @@ export function fallbackPolicyDescription(policy: DecisionFallbackPolicy): strin
 export const ROLE_LABELS: Record<LlmRole, { title: string; description: string }> = {
   general: {
     title: "General LLM",
-    description:
-      "Semantic review and consistency extraction. This is the primary language model connection.",
+    description: "Primary model for semantic review and consistency extraction.",
   },
   consistency_decision: {
     title: "Consistency decision LLM",
-    description:
-      "Adjudicates bounded ambiguity the deterministic engine cannot resolve. " +
-      "May reuse the general connection with a different model.",
+    description: "Adjudicates ambiguity the deterministic engine cannot resolve.",
   },
 };

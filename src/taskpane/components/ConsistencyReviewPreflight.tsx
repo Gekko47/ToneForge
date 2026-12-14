@@ -66,22 +66,18 @@ export default function ConsistencyReviewPreflight({
     <section aria-label="Consistency review preflight">
       <h2>Consistency review — please confirm</h2>
       <p>
-        Scope: the whole document, about {approximateWords} words. Unlike the other reviews, this
-        one always sends the entire document to {providerName} and cannot be limited to a selection.
+        Scope: whole document, about {approximateWords} words; sent to {providerName}, never limited
+        to a selection.
       </p>
       <p>
-        A language model is used to judge the comparisons the direct check cannot settle on its own.
-        Its answers can be wrong, so every result below shows what it compared and how confident it
-        was.
+        A model judges comparisons the direct check cannot settle; answers may be wrong, so results
+        show confidence.
       </p>
       <p>
-        The document splits into {statementCount} statements. Statements are compared when they
-        share a subject, not when they sit next to each other, so no statement is left out for being
-        far away. The work per subject is capped at {maxPerSubject} statements: a subject with more
-        statements than that contributes the first {maxPerSubject} and reports the rest as skipped.
-        The report states how many comparisons were skipped, so a clean result would not mean the
-        whole document is consistent.
+        {statementCount} statements are compared when they share a subject; first {maxPerSubject}{" "}
+        per subject, skipped reported.
       </p>
+      <p>Clean results do not mean the whole document is consistent.</p>
       <div>
         <p>What is withheld before anything is sent:</p>
         <ul>

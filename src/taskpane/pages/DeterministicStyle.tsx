@@ -15,7 +15,7 @@ export interface DeterministicStyleProps {
   /**
    * The probed Word capabilities, forwarded to the profile editor.
    *
-   * The dashboard has already probed by the time this page can be reached; the
+   * The pane has already probed by the time this page can be reached; the
    * value is passed rather than re-probed so the sections are marked from the
    * same evidence the review used.
    */

@@ -86,7 +86,7 @@ export interface SemanticReviewProps {
    *
    * The prop stays so the pane's arrival mapping still has one shape, and so
    * a ribbon route that does write an instruction keeps working. Removing it
-   * would mean the two dashboards \u2014 profiled and not \u2014 diverge again for no gain.
+   * would mean the two pane branches \u2014 profiled and not \u2014 diverge again for no gain.
    */
   navigation?: TaskpaneNavigation | null;
   /** The session the pane holds, so a navigation does not discard it. */
@@ -444,6 +444,7 @@ export default function SemanticReview({
 
   const reviewGate = semanticGate(gateInput, "review");
   const applyGate = semanticGate(gateInput, "apply");
+  const regenerateGate = semanticGate(gateInput, "regenerate");
   const keepGate = semanticGate(gateInput, "keep-original");
 
   async function runReview(): Promise<void> {
@@ -732,6 +733,18 @@ export default function SemanticReview({
   }
 
   const progress = reviewing ? stageLabel(stage) : null;
+  const applyBlocker = !applyGate.allowed ? applyGate.blocker : null;
+  const regenerateBlocker = !regenerateGate.allowed ? regenerateGate.blocker : null;
+  const keepBlocker = !keepGate.allowed ? keepGate.blocker : null;
+  const pendingBlockers = Array.from(
+    new Set(
+      [applyBlocker, regenerateBlocker, keepBlocker].filter(
+        (blocker): blocker is string => blocker !== null,
+      ),
+    ),
+  );
+  const blockerId = (blocker: string | null): string | undefined =>
+    blocker === null ? undefined : `tf-semantic-blocker-${pendingBlockers.indexOf(blocker)}`;
 
   const announcement = deriveSemanticAnnouncement({
     status,
@@ -847,15 +860,38 @@ export default function SemanticReview({
                 <p className="tf-debug-warning">{result.refusalReason}</p>
               )}
 
+              {/*
+                Each disabled action's reason sits above the action group, not
+                below it where a reader only reached it after the buttons, and
+                each control points at the blocker that actually disabled it.
+                Distinct reasons get distinct ids; a shared reason (such as a
+                request in flight) is rendered once and referenced by each
+                control it explains.
+              */}
+              {pendingBlockers.map((blocker, index) => (
+                <p key={blocker} id={`tf-semantic-blocker-${index}`} className="tf-sub">
+                  {blocker}
+                </p>
+              ))}
+
               <div className="tf-pending-actions">
                 <Button
                   appearance="primary"
                   disabled={!applyGate.allowed || applying}
                   onClick={() => void applyRevision()}
+                  aria-describedby={
+                    !applyGate.allowed || applying ? blockerId(applyGate.blocker) : undefined
+                  }
                 >
                   {applying ? "Applying…" : "Apply revision"}
                 </Button>
-                <Button disabled={reviewing || applying} onClick={regenerate}>
+                <Button
+                  disabled={!regenerateGate.allowed}
+                  onClick={regenerate}
+                  aria-describedby={
+                    !regenerateGate.allowed ? blockerId(regenerateGate.blocker) : undefined
+                  }
+                >
                   {reviewing ? "Asking again…" : "Regenerate review"}
                 </Button>
                 {/*
@@ -866,14 +902,14 @@ export default function SemanticReview({
                   "Regenerate" would leave "do not change this" expressible only by
                   closing the pane.
                 */}
-                <Button disabled={!keepGate.allowed} onClick={keepOriginal}>
+                <Button
+                  disabled={!keepGate.allowed}
+                  onClick={keepOriginal}
+                  aria-describedby={!keepGate.allowed ? blockerId(keepGate.blocker) : undefined}
+                >
                   Keep original
                 </Button>
               </div>
-
-              {!applyGate.allowed && applyGate.blocker !== null && (
-                <p className="tf-sub">{applyGate.blocker}</p>
-              )}
             </>
           )}
         </>

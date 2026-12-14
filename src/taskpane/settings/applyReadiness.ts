@@ -93,7 +93,7 @@ export function applyReadiness(input: ApplyReadinessInput): ApplyReadiness {
   if (!capabilities.supportsRevisions) {
     return {
       reason:
-        "This Word host does not expose the revision capability, so changes cannot be applied as tracked revisions. Preview and review stay available.",
+        "This host lacks revision support, so Apply is blocked; preview and review stay available.",
       verdict: "noRevisionSupport",
       probePendingOnly: false,
     };
@@ -111,7 +111,7 @@ export function applyReadiness(input: ApplyReadinessInput): ApplyReadiness {
       ),
     ];
     return {
-      reason: `This Word host cannot ${operations.join(", ")}. Re-run the preview so the plan contains only supported changes.`,
+      reason: `This host cannot ${operations.join(", ")}; re-run the preview.`,
       verdict: "unsupportedOperations",
       probePendingOnly: false,
     };

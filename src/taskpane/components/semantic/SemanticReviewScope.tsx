@@ -55,6 +55,9 @@ export default function SemanticReviewScope({
   onOpenSettings,
   onOpenSemanticStyle,
 }: SemanticReviewScopeProps): React.ReactNode {
+  const reviewBlocker =
+    !reviewGate.allowed && reviewGate.blocker !== null ? reviewGate.blocker : null;
+
   return (
     <section aria-labelledby="tf-semantic-scope">
       <h2 id="tf-semantic-scope">Selection</h2>
@@ -76,8 +79,7 @@ export default function SemanticReviewScope({
               the paragraph; saying "48 words" alone would let them believe they
               had selected it.
             */}
-            {scope.source === "caret-paragraph" &&
-              " · the paragraph the cursor is in, not a selection you made"}
+            {scope.source === "caret-paragraph" && " · cursor paragraph, not your selection"}
             {/*
               How far the anchor could be verified, stated rather than implied.
 
@@ -88,37 +90,25 @@ export default function SemanticReviewScope({
               reports it as unverified.
             */}
             {scope.verification === "offsets-and-text" &&
-              " · this host did not name the paragraph, so the target is held by its text"}
+              " · paragraph unnamed by host; target held by text"}
             {scope.coversWholeParagraph && " · whole paragraph"}
           </p>
         </>
       )}
 
-      <div className="tf-actions">
-        <Button onClick={onReadSelection} disabled={!readGate.allowed}>
-          Use current selection
-        </Button>
-        <Button appearance="primary" onClick={onReview} disabled={!reviewGate.allowed || reviewing}>
-          {reviewing ? "Reviewing…" : "Review selection"}
-        </Button>
-      </div>
-
-      <p className="tf-sub" data-testid="tf-semantic-tracking">
-        {tracking
-          ? "This pane follows the cursor. Click into any paragraph and it is read here."
-          : "This Word build does not report cursor movement, so press Use current selection to read it."}
-      </p>
-
       {/*
-        The blocker, beside the control it explains.
+        The blocker, above the controls it explains.
 
         Rendered only when something is actually blocked, and never in a live
         region: it is present on mount, and a region that speaks the pane's opening
-        state before the user has done anything is noise (ADR-0062).
+        state before the user has done anything is noise (ADR-0062). A disabled
+        control can be neither hovered nor focused, so each one it explains points
+        at this paragraph with aria-describedby rather than hiding the reason in a
+        tooltip.
       */}
-      {!reviewGate.allowed && reviewGate.blocker !== null && (
-        <p className="tf-debug-warning">
-          {reviewGate.blocker}
+      {reviewBlocker !== null && (
+        <p id="tf-semantic-review-blocker" className="tf-debug-warning">
+          {reviewBlocker}
           {reviewGate.remedy?.destination === "llm-settings" && (
             <>
               {" "}
@@ -137,6 +127,36 @@ export default function SemanticReviewScope({
           )}
         </p>
       )}
+
+      <div className="tf-actions">
+        <Button
+          onClick={onReadSelection}
+          disabled={!readGate.allowed}
+          aria-describedby={
+            reviewBlocker !== null && !readGate.allowed ? "tf-semantic-review-blocker" : undefined
+          }
+        >
+          Use current selection
+        </Button>
+        <Button
+          appearance="primary"
+          onClick={onReview}
+          disabled={!reviewGate.allowed || reviewing}
+          aria-describedby={
+            reviewBlocker !== null && (!reviewGate.allowed || reviewing)
+              ? "tf-semantic-review-blocker"
+              : undefined
+          }
+        >
+          {reviewing ? "Reviewing…" : "Review selection"}
+        </Button>
+      </div>
+
+      <p className="tf-sub" data-testid="tf-semantic-tracking">
+        {tracking
+          ? "Follows the cursor; click a paragraph to read it."
+          : "This Word build does not report cursor movement; press Use current selection."}
+      </p>
     </section>
   );
 }

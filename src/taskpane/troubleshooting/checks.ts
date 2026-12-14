@@ -33,7 +33,7 @@ import { MAX_REVIEW_SELECTION_CHARS } from "../semantic/gates";
  * destinations (`TaskPaneDestination`) and the command layer's
  * (`TaskpaneTarget`) are different unions with no mapping between them, and
  * inventing one to make these buttons work would couple this registry to the
- * Dashboard for no gain: the user still has to find the control on the page
+ * pane for no gain: the user still has to find the control on the page
  * they are sent to. Naming the control precisely is what makes the remedy
  * actionable; a link that lands them one screen early is not.
  */
@@ -281,7 +281,7 @@ const CHECKS: readonly TroubleshootingCheck[] = [
      *
      * There is no control called Review anywhere in the pane: the finding card
      * offers Approve (include this correction in the reviewed plan) and Skip, and
-     * `Dashboard` states the same definition. A remedy that names a button the
+     * `PaneRouter` states the same definition. A remedy that names a button the
      * reader cannot find is the failure ADR-0069 exists to prevent.
      */
     remedy:

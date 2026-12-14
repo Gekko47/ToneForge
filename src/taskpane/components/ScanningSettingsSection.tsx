@@ -2,7 +2,7 @@
  * When the pane scans the document.
  *
  * The setting already existed, was migrated, and was honoured by the
- * Dashboard — the observer only subscribes when it is on. What was missing was
+ * pane — the observer only subscribes when it is on. What was missing was
  * any way to change it, so it was a stored intention with no control behind it.
  *
  * It is its own section rather than another toggle inside Styling, because that
@@ -20,6 +20,7 @@ import {
   markSaved,
   type SectionStatus,
 } from "../settings/settingsModel";
+import { SECTION_COPY } from "../copy/sectionCopy";
 import SettingsSectionCard from "./SettingsSectionCard";
 
 /**
@@ -30,8 +31,8 @@ import SettingsSectionCard from "./SettingsSectionCard";
  * scan still works, and that is the way back.
  */
 export const AUTO_SCAN_OFF_NOTE =
-  "ToneForge will stop scanning as you type. Re-scan now on Deterministic Review still works, " +
-  "and the findings and pending changes you already have are not affected.";
+  "ToneForge will stop scanning as you type. Re-scan now on Deterministic Review still works; " +
+  "existing findings and pending changes stay.";
 
 export default function ScanningSettingsSection(): React.ReactNode {
   const [committed, setCommitted] = React.useState(() => loadState().settings.autoScan);
@@ -49,7 +50,7 @@ export default function ScanningSettingsSection(): React.ReactNode {
   return (
     <SettingsSectionCard
       title="Scanning"
-      description="Choose when ToneForge checks this document."
+      description={SECTION_COPY["settings.scanning"].thesis}
       status={{ ...status, dirty }}
       saveLabel="Save scanning"
       onSave={save}
@@ -68,7 +69,7 @@ export default function ScanningSettingsSection(): React.ReactNode {
       />
       <p className="tf-sub">
         {draft
-          ? "Findings update a moment after you stop typing. Nothing is ever changed in the document without your approval."
+          ? "Findings update as you pause; nothing changes without your approval."
           : AUTO_SCAN_OFF_NOTE}
       </p>
     </SettingsSectionCard>

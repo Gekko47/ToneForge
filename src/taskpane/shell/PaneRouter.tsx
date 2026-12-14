@@ -19,7 +19,7 @@ import {
 } from "../../shared/office/taskpaneNavigation";
 import type { SemanticFailureCode } from "../../analysis/semantic/failures";
 import DebuggingPanel from "../components/DebuggingPanel";
-import AppHeader, { type TaskPaneDestination } from "./AppHeader";
+import AppHeader from "./AppHeader";
 import {
   AppShell,
   PaneHeader,
@@ -67,7 +67,7 @@ import { selectActiveProfile } from "../../core/state/profileSelectors";
 import { usePersistedState } from "../state/usePersistedState";
 import { useAnnouncement } from "../settings/useAnnouncement";
 import { usePageNavigation } from "../usePageNavigation";
-import { routeLabel } from "../routes";
+import { routeLabel, type TaskPaneDestination } from "../routes";
 import { deriveAnnouncement } from "../state/announcement";
 import { hostReadinessMessage } from "../settings/applyReadiness";
 import type { StyleProfile, StyleProfileSchema } from "../../core/domain/StyleProfile";
@@ -311,8 +311,8 @@ function buildPaneHeader(data: PaneHeaderData): React.ReactNode {
           status={{
             label: data.setup.complete ? "Ready" : "Incomplete",
             title: data.setup.complete
-              ? "Setup is complete: a deterministic style profile, a semantic style profile, and an AI provider are all in place."
-              : "Setup is incomplete: at least one of the deterministic style profile, the semantic style profile, or the AI provider is still missing.",
+              ? "Setup complete: style, semantic style, and provider are ready."
+              : "Setup incomplete: a style, semantic style, or provider is missing.",
           }}
           markers={markers}
         />
@@ -433,8 +433,8 @@ function buildPaneHeader(data: PaneHeaderData): React.ReactNode {
           status={{
             label: data.setup.complete ? "Ready" : "Incomplete",
             title: data.setup.complete
-              ? "Setup is complete: a deterministic style profile, a semantic style profile, and an AI provider are all in place."
-              : "Setup is incomplete: at least one of the deterministic style profile, the semantic style profile, or the AI provider is still missing.",
+              ? "Setup complete: style, semantic style, and provider are ready."
+              : "Setup incomplete: a style, semantic style, or provider is missing.",
           }}
           warning={warning}
         />
@@ -502,7 +502,7 @@ export default function PaneRouter({ initialPage = "landing" }: PaneRouterProps)
  * Home page, with a link to the control that resolves it.
  *
  * `activeProfile` is passed through rather than resolved again; the parent derives
- * it from the store and swaps this component for the full dashboard the moment a
+ * it from the store and swaps this component for the profiled shell the moment a
  * profile is created.
  */
 function PaneShellWithoutProfile({
@@ -607,7 +607,7 @@ function PaneShellWithoutProfile({
    *
    * The two semantic pages are routable with no active style profile at all —
    * that is precisely when a user needs to learn one — so this branch is here
-   * as well as in the profiled dashboard below. It used to live only in the
+   * as well as in the profiled shell below. It used to live only in the
    * profiled branch, which made the one page that can create a profile the one
    * page you could not reach without already having one.
    */

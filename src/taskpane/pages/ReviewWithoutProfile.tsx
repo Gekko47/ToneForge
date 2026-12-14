@@ -7,7 +7,7 @@ import { SECTION_COPY } from "../copy/sectionCopy";
 /**
  * Deterministic Review, with no deterministic style profile.
  *
- * **This page exists because the dashboard used to show Home here instead.**
+ * **This page exists because the pane used to show Home here instead.**
  *
  * `PaneShellWithoutProfile` rendered a branch per destination and fell through to
  * Home for anything it had no branch for. Two destinations had no branch:

@@ -10,9 +10,9 @@ export interface PageNavigation {
 }
 
 /**
- * Page state for one dashboard, plus the breadcrumb's parent (ADR-0137).
+ * Page state for one pane, plus the breadcrumb's parent (ADR-0137).
  *
- * Both dashboards need the same thing — the current page, a `navigate` that
+ * Both pane shells need the same thing — the current page, a `navigate` that
  * records where the user came from, and the destination a breadcrumb should
  * press — so it lives here rather than being copied. The history is a stack
  * because a settings page returns to the page it was opened from, and a single

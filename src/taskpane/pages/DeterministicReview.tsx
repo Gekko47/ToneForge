@@ -274,8 +274,8 @@ export default function DeterministicReview({
         />
         {uncheckedScopes.length > 0 && (
           <p className="tf-coverage-blocked" role="status">
-            Not checked: {uncheckedScopes.join(", ")}. Apply stays unavailable until the scope is
-            read, or until you stop requiring it in the governance policy.
+            Not checked: {uncheckedScopes.join(", ")}. Apply stays unavailable until read or made
+            optional.
           </p>
         )}
       </div>

@@ -61,13 +61,23 @@ describe("ProfileRecordSection", () => {
     expect(screen.queryByText("No revisions recorded yet.")).not.toBeInTheDocument();
   });
 
-  it("disables publish and discard when there is no draft", () => {
+  it("disables publish and discard when there is no draft and links both to the visible reason", () => {
     const discarded = { ...published(), draft: null };
     render(<ProfileRecordSection record={discarded} onChange={vi.fn()} />);
 
-    expect(screen.getByRole("button", { name: "Publish draft" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Discard draft" })).toBeDisabled();
-    expect(screen.getByText("Create or edit a draft to publish a version.")).toBeInTheDocument();
+    const reason = screen.getByText("Create or edit a draft to publish or discard.");
+    expect(reason).toHaveAttribute("id");
+    const publish = screen.getByRole("button", { name: "Publish draft" });
+    const discard = screen.getByRole("button", { name: "Discard draft" });
+    expect(publish).toBeDisabled();
+    expect(discard).toBeDisabled();
+    [publish, discard].forEach((control) => {
+      const describedBy = control.getAttribute("aria-describedby");
+      expect(describedBy).toBe(reason.id);
+      expect(document.getElementById(describedBy ?? "")).toBe(reason);
+    });
+    expect(publish).toHaveAccessibleDescription("Create or edit a draft to publish or discard.");
+    expect(discard).toHaveAccessibleDescription("Create or edit a draft to publish or discard.");
   });
 
   it("publishes a draft and announces the new revision in one status region", async () => {
@@ -228,5 +238,27 @@ describe("ProfileRecordSection", () => {
       expect(recall).toBeEnabled();
       expect(recall).not.toHaveAttribute("aria-describedby");
     });
+  });
+
+  it("puts status and Discard above the body and Publish in the sticky bar", () => {
+    render(<ProfileRecordSection record={record()} onChange={vi.fn()} />);
+
+    const bodyStart = screen.getByText("Revision audit trail");
+    const hint = screen.getByText(/Publishing creates a new immutable version/);
+    const discard = screen.getByRole("button", { name: "Discard draft" });
+    expect(hint.compareDocumentPosition(bodyStart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      discard.compareDocumentPosition(bodyStart) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    const publish = screen.getByRole("button", { name: "Publish draft" });
+    const summary = screen.getByText("Draft r1 ready to publish.");
+    expect(summary.parentElement?.contains(publish)).toBe(true);
+    expect(
+      summary.compareDocumentPosition(publish) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      bodyStart.compareDocumentPosition(publish) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 });

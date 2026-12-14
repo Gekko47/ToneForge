@@ -42,7 +42,7 @@ vi.mock("../../../../src/taskpane/pages/DeterministicStyle", () => ({
 }));
 
 import PaneRouter from "../../../../src/taskpane/shell/PaneRouter";
-import { TASKPANE_DESTINATIONS } from "../../../../src/taskpane/shell/AppHeader";
+import { TASKPANE_DESTINATIONS } from "../../../../src/taskpane/routes";
 
 /**
  * How long to wait for a lazily imported page.

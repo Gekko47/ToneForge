@@ -75,7 +75,7 @@ export default function ExportChangesButton({
       </Button>
       {blocked && (
         <p id={statusId} className="tf-sub" role="status" aria-live="polite">
-          Export is unavailable until analysis coverage is complete. Unsupported:{" "}
+          Export needs complete coverage; re-scan to enable. Unsupported:{" "}
           {(coverage?.unsupported ?? []).join(", ") || "none reported"}. Unprocessed:{" "}
           {(coverage?.unprocessed ?? []).join(", ") || "none reported"}.
         </p>

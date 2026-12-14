@@ -18,6 +18,7 @@ import { formatDiagnostics, probeOfficeRuntime } from "../../shared/office/diagn
 import { loadState } from "../../core/state/persistence";
 import { isDecisionRoleConfigured, isGeneralRoleConfigured } from "../settings/providerComposition";
 import type { SemanticFailureCode } from "../../analysis/semantic/failures";
+import { SECTION_COPY } from "../copy/sectionCopy";
 import { diagnoseSituation, type TroubleshootingInput } from "../troubleshooting/checks";
 
 /**
@@ -77,7 +78,7 @@ interface DebuggingPanelProps {
    * How much of the document the last Consistency Review actually compared.
    *
    * Passed in rather than derived here because the report belongs to the
-   * Dashboard and is shared with the Deterministic Review findings list. Reading
+   * pane and is shared with the Deterministic Review findings list. Reading
    * it a second time in this panel would produce a second copy of a report the
    * user can already see on the other tab, and could disagree with it.
    */
@@ -358,10 +359,7 @@ export default function DebuggingPanel({
         <AccordionItem value="why">
           <AccordionHeader>Why something may not be working</AccordionHeader>
           <AccordionPanel>
-            <p className="tf-sub">
-              Everything the other pages would refuse to do, and the setting behind each one. Only
-              situations that are true right now are listed.
-            </p>
+            <p className="tf-sub">{SECTION_COPY["debuggingPanel.why"].thesis}</p>
             {notes.length === 0 ? (
               /*
                * Enumerated rather than "nothing is wrong", because this registry
@@ -370,24 +368,19 @@ export default function DebuggingPanel({
                * adding one here is the cost of a new input field.
                */
               <p className="tf-sub">
-                Nothing is currently standing in the way: automatic scanning is on, tracked editing
-                is enabled, a semantic profile is active, a provider is configured, sending your
-                text to that provider is allowed, every finding waiting to be applied has been
-                reviewed, the Semantic tab is holding a paragraph if one was wanted, and any
-                analysis that has run covered the whole document.
+                Nothing is currently standing in the way.
                 {/*
-                  Only the checks that have actually run. This sentence is a claim
-                  about the host and about past runs, and "no review has been run"
+                  Only the checks that have actually run. "No review has been run"
                   is not the same as "every review that ran was complete" — a
                   registry that only sees what it is handed cannot tell the user the
                   second thing from the first.
                 */}
                 {consistency === null
-                  ? " No consistency review has been run in this session, so this panel cannot say whether one would be complete."
-                  : " Any consistency review that has run compared everything it set out to compare."}
+                  ? " No consistency review has run."
+                  : " Consistency reviews compared everything."}
                 {contextMenuApi === null
-                  ? " The context-menu capability has not been probed on this host yet, so this panel cannot say whether the host supports it."
-                  : " The host exposes the context-menu API."}
+                  ? " Context menu not probed."
+                  : " Context menu is supported."}
               </p>
             ) : (
               <ul className={styles.noteList}>

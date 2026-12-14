@@ -54,7 +54,8 @@ export interface FindingDetailOverlayProps {
    * Not a tooltip. A disabled button cannot be focused, so a reason carried
    * only in `title` is a reason the user never sees — which is how a disabled
    * Accept read as a broken button rather than a blocked one (§15.2 copy rule 2).
-   * The `title` below is supplemental detail for a pointer user.
+   * The disabled controls point at the paragraph with `aria-describedby`; the
+   * `title` below is supplemental detail for a pointer user.
    */
   acceptDisabledReason?: string | null;
   /** Called when the overlay is closed. */
@@ -109,6 +110,9 @@ export default function FindingDetailOverlay({
   const open = group !== null && finding !== null;
   const hasPrevious = position > 1;
   const hasNext = position < total;
+  const acceptDisabledReasonId = React.useId();
+  const showAcceptDisabledReason =
+    acceptDisabled && acceptDisabledReason !== null && acceptDisabledReason !== undefined;
 
   return (
     <Drawer
@@ -197,8 +201,10 @@ export default function FindingDetailOverlay({
             own does not need to announce itself. The reason and the remedy come
             from one sentence, owned by `reviewGate.acceptBlockerReason`.
           */}
-          {acceptDisabled && acceptDisabledReason !== null && acceptDisabledReason !== undefined ? (
-            <p className="tf-finding-overlay-blocked">{acceptDisabledReason}</p>
+          {showAcceptDisabledReason ? (
+            <p id={acceptDisabledReasonId} className="tf-finding-overlay-blocked">
+              {acceptDisabledReason}
+            </p>
           ) : null}
           <div className="tf-finding-overlay-actions">
             {isIgnored ? (
@@ -211,6 +217,7 @@ export default function FindingDetailOverlay({
                   appearance="primary"
                   disabled={acceptDisabled}
                   title={acceptDisabledReason ?? undefined}
+                  aria-describedby={showAcceptDisabledReason ? acceptDisabledReasonId : undefined}
                   onClick={() => {
                     if (acceptDisabled) {
                       return;
@@ -223,6 +230,7 @@ export default function FindingDetailOverlay({
                 <Button
                   disabled={acceptDisabled}
                   title={acceptDisabledReason ?? undefined}
+                  aria-describedby={showAcceptDisabledReason ? acceptDisabledReasonId : undefined}
                   onClick={() => {
                     if (acceptDisabled) {
                       return;

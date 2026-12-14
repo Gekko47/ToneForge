@@ -281,7 +281,7 @@ export function isRoleConfigured(
  * Prefers the v15 general binding. When no general binding exists — a fresh or
  * migrated store the user has not yet bound — falls back to the legacy
  * single-connection path, so an existing configuration keeps working until the
- * user binds the role explicitly in the dashboard.
+ * user binds the role explicitly in LLM Settings.
  */
 export function generalRegistryFromState(
   state: PersistedState,

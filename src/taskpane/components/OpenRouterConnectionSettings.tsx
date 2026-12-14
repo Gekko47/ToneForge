@@ -59,6 +59,7 @@ export default function OpenRouterConnectionSettings({
   const [baseUrl, setBaseUrl] = React.useState(OPENROUTER_DEFAULT_BASE_URL);
   const [phase, setPhase] = React.useState<Phase>("idle");
   const [error, setError] = React.useState<string | null>(null);
+  const errorId = React.useId();
   const { confirm, dialog } = useConfirmDialog();
   // One client, one token store, both discarded on unmount.
   const session = React.useRef<{ client: ReturnType<typeof createProviderGatewayClient> } | null>(
@@ -194,15 +195,25 @@ export default function OpenRouterConnectionSettings({
       {dialog}
       <Card className="tf-section" appearance="subtle">
         <MessageBar intent="info">
-          Your OpenRouter API key is sent once to the local gateway and is not stored by ToneForge.
-          Only the opaque connection reference the gateway returns is saved.
+          Your API key goes once to the local gateway; ToneForge stores only its opaque connection
+          reference.
         </MessageBar>
         <Field
           label="OpenRouter base URL"
-          hint="Where the gateway sends requests. The add-in never calls this address itself."
+          hint="Gateway request target; the add-in never calls it directly."
         >
           <Input value={baseUrl} onChange={(_event, data) => setBaseUrl(data.value)} />
         </Field>
+        {/*
+          The failure sits above the action it came from, not beneath it. A
+          reader reaches the reason before the button rather than after it, and
+          the button that failed carries the same sentence as its description.
+        */}
+        {error ? (
+          <MessageBar intent="error" id={errorId}>
+            {error}
+          </MessageBar>
+        ) : null}
         {connected ? (
           <>
             <Button
@@ -210,6 +221,7 @@ export default function OpenRouterConnectionSettings({
                 void disconnect();
               }}
               disabled={phase === "connecting" || phase === "loadingModels"}
+              aria-describedby={error ? errorId : undefined}
             >
               Disconnect OpenRouter
             </Button>
@@ -218,7 +230,7 @@ export default function OpenRouterConnectionSettings({
           <>
             <Field
               label="OpenRouter API key"
-              hint="Submitted once, then cleared from the pane. It is never saved to settings or logs."
+              hint="Sent once, then cleared; never saved to settings or logs."
             >
               <Input
                 type="password"
@@ -233,12 +245,12 @@ export default function OpenRouterConnectionSettings({
                 void connect();
               }}
               disabled={phase === "connecting" || phase === "loadingModels"}
+              aria-describedby={error ? errorId : undefined}
             >
               Connect OpenRouter
             </Button>
           </>
         )}
-        {error ? <MessageBar intent="error">{error}</MessageBar> : null}
         {connected ? (
           <ModelPicker
             provider={connection.provider}

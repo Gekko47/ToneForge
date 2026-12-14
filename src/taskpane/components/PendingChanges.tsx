@@ -267,8 +267,7 @@ export default function PendingChanges({
       {totalCount > cards.length ? (
         <p className="tf-sub">
           {cards.length} of {totalCount} proposed change
-          {totalCount === 1 ? "" : "s"} shown. The rest are waiting for you to review the finding
-          they came from.
+          {totalCount === 1 ? "" : "s"} shown; the rest await finding review.
         </p>
       ) : (
         <p className="tf-sub">
@@ -300,8 +299,8 @@ export default function PendingChanges({
       )}
       {coverage && !coverage.complete && (
         <p role="status" aria-live="polite" className="tf-sub">
-          Coverage is incomplete; this plan is advisory until the missing scope is understood.
-          Unsupported: {(coverage.unsupported ?? []).join(", ") || "none reported"}. Unprocessed:{" "}
+          Coverage is incomplete; this plan is advisory until you re-scan. Unsupported:{" "}
+          {(coverage.unsupported ?? []).join(", ") || "none reported"}. Unprocessed:{" "}
           {(coverage.unprocessed ?? []).join(", ") || "none reported"}.
         </p>
       )}

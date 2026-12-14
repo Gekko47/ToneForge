@@ -10,7 +10,7 @@
  * instruction** (ADR-0109).
  *
  * So this is a second *page*, not a second pane: `taskpane.html` and
- * `semantic.html` share one `TaskpaneId`, one `Dashboard`, one Office runtime,
+ * `semantic.html` share one `TaskpaneId`, one pane, one Office runtime,
  * one session, and one selection subscription. They differ in exactly one value.
  *
  * **The text arrives for free.** Semantic Review reads the selection when it

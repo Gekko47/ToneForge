@@ -58,8 +58,7 @@ export interface ConsistencyReviewResultsProps {
 }
 
 const UNLOCATABLE_NOTE =
-  "Cannot be located in the document: the engine could not place either statement in the " +
-  "text it read, so there is nothing to jump to. The statements above are what it saw.";
+  "Cannot be located in the document; nothing to jump to. Statements above are what the engine saw.";
 const LOCATABLE_NOTE = "Located in the document.";
 
 /**
@@ -259,7 +258,7 @@ export default function ConsistencyReviewResults({
             : // Every statement is indexed; the bound is the work per subject.
               // Saying "X of Y statements" here would claim a truncation that is
               // no longer true, and it would hide the much narrower real limit.
-              `Partial review: all ${coverage.statementsConsidered} statements were examined, and ${coverage.comparisonsMade} comparisons were made. ${coverage.blockOverflowSkipped} comparison(s) were skipped by the per-subject cap, so this is not a complete review of the document.`}
+              `Partial review: all ${coverage.statementsConsidered} statements were examined; ${coverage.blockOverflowSkipped} comparison(s) skipped by per-subject cap, so not a complete review.`}
         </p>
         <p className="tf-sub">
           {report.usedModel
@@ -295,8 +294,8 @@ export default function ConsistencyReviewResults({
       </p>
       {groups.length === 0 && (
         <p>
-          No contradictions were found in the part of the document that was reviewed. Check the
-          coverage above before treating that as a clean bill of health.
+          No contradictions found in the reviewed part. Check the coverage above before trusting
+          this.
         </p>
       )}
 

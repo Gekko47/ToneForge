@@ -27,6 +27,8 @@ const useStyles = makeStyles({
 export interface StickyActionBarProps {
   /** A short statement of what the actions will do, e.g. "3 changes ready". */
   summary?: string | undefined;
+  /** Id for the summary text, so a disabled control can point at it. */
+  summaryId?: string | undefined;
   children: React.ReactNode;
   className?: string | undefined;
 }
@@ -37,6 +39,7 @@ export interface StickyActionBarProps {
  */
 export function StickyActionBar({
   summary,
+  summaryId,
   children,
   className,
 }: StickyActionBarProps): React.ReactNode {
@@ -44,7 +47,7 @@ export function StickyActionBar({
   return (
     <div className={mergeClasses(styles.root, className)}>
       {summary ? (
-        <Text size={300} className={styles.summary}>
+        <Text id={summaryId} size={300} className={styles.summary}>
           {summary}
         </Text>
       ) : null}

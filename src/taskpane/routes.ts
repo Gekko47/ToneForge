@@ -38,7 +38,7 @@ export type TaskPaneDestination =
    * `llm-settings` is the provider and consent surface; `general-settings` is
    * the project-wide surface (scanning, tracked editing, styling). They were one
    * page until the LLM connector change replaced the composed Settings page with
-   * the LLM dashboard and left the general sections unmounted; the split
+   * the LLM Settings page and left the general sections unmounted; the split
    * restores them and names each page for what it holds.
    */
   | "llm-settings"

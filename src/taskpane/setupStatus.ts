@@ -92,7 +92,7 @@ export function setupStatus(state: PersistedState, providerUsable: boolean): Set
       blocked: deterministicReady
         ? null
         : "Scanning this document and applying corrections are unavailable until a deterministic " +
-          "style profile exists, because every deterministic check is measured against one.",
+          "style profile exists.",
       destination: "profile",
       control: "Deterministic Style Profile → Save draft",
     },
@@ -102,8 +102,8 @@ export function setupStatus(state: PersistedState, providerUsable: boolean): Set
       ready: semanticReady,
       blocked: semanticReady
         ? null
-        : "Semantic Review and the measured-style comparison are unavailable until a semantic " +
-          "style profile exists. Create an empty one by hand, or learn one from a sample.",
+        : "Semantic review and measured-style comparison need a semantic style profile; " +
+          "create or learn one.",
       destination: "semantic-style",
       control: "Semantic Style → Semantic profiles → Create empty profile",
     },
@@ -130,7 +130,7 @@ export function setupStatus(state: PersistedState, providerUsable: boolean): Set
  * Convenience wrapper that reads provider availability the same way the
  * capability gates do.
  *
- * `isGeneralRoleConfigured`, not `isRemoteProviderConfigured`: the dashboard's
+ * `isGeneralRoleConfigured`, not `isRemoteProviderConfigured`: the pane's
  * connect path writes a role binding and a connection and never touches the
  * legacy `settings.llmProvider`, which stays `"mock"`. Reading only that field
  * reported a working connection as missing, so Home and the LLM-settings header

@@ -167,10 +167,7 @@ export default function ModelPicker({
 
   if (connection === undefined) {
     return (
-      <Field
-        label="Model"
-        hint="Leave blank to use the provider's default model. This provider has no active connection, so its model list is unavailable."
-      >
+      <Field label="Model" hint="Blank uses the default; no active connection, so no model list.">
         <Input
           value={value}
           onChange={(_event, data) => onChange(data.value)}
@@ -185,8 +182,8 @@ export default function ModelPicker({
       <div data-testid="model-picker-manual">
         {unknownConnection ? (
           <MessageBar intent="warning">
-            The gateway no longer knows this connection, so it cannot list the models it can use.
-            Disconnect and connect again to re-establish it.
+            The gateway no longer knows this connection. Disconnect and connect again to
+            re-establish it.
           </MessageBar>
         ) : null}
         <Field
@@ -194,7 +191,7 @@ export default function ModelPicker({
           hint={
             status === "loading"
               ? "Loading the models this connection can use…"
-              : "Enter a model id manually. The provider did not return a list of models."
+              : "Enter a model id manually; no model list returned."
           }
         >
           <Input
@@ -250,8 +247,7 @@ export default function ModelPicker({
       </Field>
       {filtered.length === 0 ? <p className="tf-sub">No models match your search.</p> : null}
       <p className="tf-settings-note">
-        {options.length} model(s) available on this connection. Leave blank to use the provider's
-        own default.
+        {options.length} model(s) available; blank uses the default.
       </p>
       <div className="tf-settings-actions">
         <Button onClick={() => void refresh()} disabled={loading}>

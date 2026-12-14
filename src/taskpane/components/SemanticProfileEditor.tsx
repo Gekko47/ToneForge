@@ -42,6 +42,7 @@ import {
   SemanticStyleProfileSchema,
   type SemanticStyleProfile,
 } from "../../core/domain/SemanticStyleProfile";
+import { SECTION_COPY } from "../copy/sectionCopy";
 import { DisclosurePanel } from "./common";
 
 export interface SemanticProfileEditorProps {
@@ -409,11 +410,7 @@ export default function SemanticProfileEditor({
   return (
     <section aria-labelledby="semantic-heading">
       <h2 id="semantic-heading">Semantic style</h2>
-      <p className="tf-sub">
-        How the writing sounds rather than how it is punctuated. These values are what the semantic
-        review reasons about and what a proposed rewrite is asked to match. Punctuation, spacing and
-        house terminology are deterministic rules measured on the Deterministic Style Profile tab.
-      </p>
+      <p className="tf-sub">{SECTION_COPY["semanticStyle.editor"].thesis}</p>
 
       <Section
         title="Voice and tone"
@@ -1034,8 +1031,7 @@ export default function SemanticProfileEditor({
         <p className="tf-sub">
           Carried from an earlier style profile: reading grade target{" "}
           {semantic.legacyV1.readingGradeTarget ?? "none"}, vocabulary register{" "}
-          {label(semantic.legacyV1.vocabularyRegister)}. These have no equivalent in the current set
-          of dimensions, so nothing reads them.
+          {label(semantic.legacyV1.vocabularyRegister)}; nothing reads them.
         </p>
       )}
     </section>

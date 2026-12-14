@@ -85,26 +85,18 @@ export function verdictDetail(verdict: CoverageVerdict, input: CoverageVerdictIn
   const scope = examined.length === 0 ? "nothing" : listOf(examined);
   switch (verdict) {
     case "unknown":
-      return (
-        "This pane cannot say how much of the document was checked. Re-scan with a " +
-        "deterministic style profile to get a coverage verdict."
-      );
+      return "This pane cannot say how much was checked; re-scan with a style profile.";
     case "incomplete":
       return (
-        "At least one scope the profile made mandatory was not examined, so this run " +
-        `cannot speak for the document. What was examined: ${scope}.`
+        "A mandatory scope was not examined, so this run cannot speak for the document. " +
+        `Examined: ${scope}.`
       );
     case "compliant":
-      return (
-        `Every scope the profile asked for was examined (${scope}) and nothing is open. ` +
-        "Scopes the profile did not ask for, and anything this host cannot read, were " +
-        "not checked."
-      );
+      return `Examined ${scope}; other scopes not checked. Nothing is open.`;
     case "findings-open":
       return (
-        `Every scope the profile asked for was examined (${scope}). ` +
-        `${input.openFindings} finding${input.openFindings === 1 ? " is" : "s are"} still open. ` +
-        "Scopes the profile did not ask for were not checked."
+        `Examined ${scope}; ${input.openFindings} finding${input.openFindings === 1 ? " is" : "s are"} ` +
+        "open; other scopes not checked."
       );
   }
 }

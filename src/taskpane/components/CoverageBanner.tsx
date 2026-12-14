@@ -223,8 +223,8 @@ export default function CoverageBanner({
             (deterministicCoverage.unsupportedScopes ?? []).length > 0 && (
               <p className="tf-detail tf-detail-spaced-2">
                 Not checked because this Word host cannot read them:{" "}
-                {listScopes(deterministicCoverage.unsupportedScopes)}. A different Word version, or
-                turning the scope off in the governance policy, will change this.
+                {listScopes(deterministicCoverage.unsupportedScopes)}. Use another Word version or
+                disable that scope.
               </p>
             )}
 

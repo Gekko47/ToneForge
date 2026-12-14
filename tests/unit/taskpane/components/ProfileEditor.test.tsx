@@ -613,6 +613,51 @@ describe("ProfileEditor", () => {
     expect(container.querySelector('[aria-labelledby="typography-heading"]')).toBeNull();
   });
 
+  it("links the disabled Save draft and Reset changes controls to the visible no-change reason", () => {
+    render(<ProfileEditor />);
+    const reason = screen.getByText("No unsaved changes to save.");
+    expect(reason).toHaveAttribute("id");
+    const save = lastByRole("button", { name: "Save draft" });
+    const reset = screen.getByRole("button", { name: "Reset changes" });
+    expect(save).toBeDisabled();
+    expect(reset).toBeDisabled();
+    [save, reset].forEach((control) => {
+      const describedBy = control.getAttribute("aria-describedby");
+      expect(describedBy).toBe(reason.id);
+      expect(document.getElementById(describedBy ?? "")).toBe(reason);
+    });
+    expect(save).toHaveAccessibleDescription("No unsaved changes to save.");
+    expect(reset).toHaveAccessibleDescription("No unsaved changes to save.");
+  });
+
+  it("puts status and Reset changes above the form and Save draft in the sticky bar", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<ProfileEditor />);
+    const bannedInput = inputByValue(container, "utilize");
+    await user.clear(bannedInput);
+    await user.type(bannedInput, "leverage");
+
+    const firstControl = within(container).getByRole("textbox", { name: "Profile name" });
+    const warning = screen.getByText(/Unsaved changes\. Resetting/);
+    const reset = screen.getByRole("button", { name: "Reset changes" });
+    expect(
+      warning.compareDocumentPosition(firstControl) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      reset.compareDocumentPosition(firstControl) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    const save = screen.getByRole("button", { name: "Save draft" });
+    const summary = screen.getByText("Saving assigns the next draft revision.");
+    // The summary and the primary action share the sticky bar; the summary sits
+    // beside the action rather than the action alone being the only signal.
+    expect(summary.parentElement?.contains(save)).toBe(true);
+    expect(summary.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      firstControl.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   /*
    * Removed rather than skipped.
    *

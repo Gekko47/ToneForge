@@ -46,8 +46,7 @@ export const PROVIDER_OPTIONS: ProviderOption[] = [
   {
     key: "openrouter",
     text: "OpenRouter",
-    authNote:
-      "You supply an API key. It is sent once to the gateway over the same-origin loopback channel and is not stored in ToneForge, in the browser, or in the bundle.",
+    authNote: "You supply the key; sent once to local gateway, not stored.",
     unavailableReason: null,
   },
   {

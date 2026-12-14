@@ -96,11 +96,16 @@ export interface StatePillProps {
  * is deliberate: a pill that looks pressable and does nothing is worse than plain
  * text, and the pane already had states that looked like controls and were not.
  *
- * **The tooltip is never the only carrier.** The accessible name is
- * `value: meaning`, so a screen-reader user hears what the value is without
- * hovering, and `impact` rides along as the description. `title` is not used: it
- * is invisible until hovered, absent on touch, and unreachable when a control is
- * disabled — the rule this refactor holds everywhere else.
+ * **The tooltip is never the only carrier.** For an actionable pill the
+ * accessible name is `value: meaning`, so a screen-reader user hears what the
+ * value is without hovering, and `impact` rides along as the description. For a
+ * read-only pill the focusable wrapper has `role="note"` and `aria-label`
+ * `value: meaning` (a generic span cannot be named under ARIA 1.2), while
+ * `meaning` and `impact` are real (visually hidden) DOM text referenced by
+ * `aria-describedby`; the wrapper is focusable so keyboard users can reach the
+ * same detail the hover tooltip shows. `title` is not used: it is invisible
+ * until hovered, absent on touch, and unreachable when a control is disabled —
+ * the rule this refactor holds everywhere else.
  *
  * The Button carries the pill shape through Fluent's own `shape="circular"`
  * rather than nesting a `Badge` inside a button, which would put a `div` where
@@ -117,11 +122,25 @@ export function StatePill({
 }: StatePillProps): React.ReactNode {
   const styles = useStyles();
   const label = `${value}: ${meaning}`;
+  const descriptionId = React.useId();
 
   if (destination === undefined || onNavigate === undefined) {
     return (
       <span className={mergeClasses(styles.shrinkable, className)}>
-        <ToneBadge tone={tone} label={value} />
+        <Tooltip content={impact} relationship="description" withArrow>
+          <span
+            className={styles.shrinkable}
+            role="note"
+            tabIndex={0}
+            aria-label={label}
+            aria-describedby={descriptionId}
+          >
+            <ToneBadge tone={tone} label={value} />
+          </span>
+        </Tooltip>
+        <span id={descriptionId} className="sr-only">
+          {`${meaning} ${impact}`}
+        </span>
       </span>
     );
   }

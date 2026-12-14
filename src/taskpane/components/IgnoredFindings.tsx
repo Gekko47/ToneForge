@@ -24,6 +24,7 @@
 import React from "react";
 import { makeStyles, tokens } from "@fluentui/react-components";
 import type { Finding, IgnoredFinding } from "../../core/domain/Finding";
+import { SECTION_COPY } from "../copy/sectionCopy";
 import { describeCategory, iconForCategory, type FindingTypeGroup } from "../findingsByType";
 import { DisclosurePanel } from "./common";
 import FindingTypeList from "./FindingTypeList";
@@ -207,10 +208,7 @@ export default function IgnoredFindings({
       >
         {open && (
           <>
-            <p className="tf-sub">
-              These findings were set aside, not fixed. They are excluded from the open count and
-              will keep being re-detected until the underlying text changes.
-            </p>
+            <p className="tf-sub">{SECTION_COPY["review.ignoredFindings"].thesis}</p>
             <FindingTypeList
               groups={groups}
               onSelect={handleSelect}

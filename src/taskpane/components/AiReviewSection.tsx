@@ -21,6 +21,7 @@
 
 import React from "react";
 import { Button } from "@fluentui/react-components";
+import { SECTION_COPY } from "../copy/sectionCopy";
 import ConsistencyReviewPreflight from "./ConsistencyReviewPreflight";
 import ConsistencyReviewProgress from "./ConsistencyReviewProgress";
 import ConsistencyReviewResults from "./ConsistencyReviewResults";
@@ -82,7 +83,7 @@ export function aiReviewBlocker(input: {
   if (!input.hasConsent) {
     return {
       message:
-        "AI Review needs its own consent in LLM Settings before any document text can be sent. It is separate from the other review permissions and is not covered by them.",
+        "AI Review needs its own consent in LLM Settings before sending document text; other permissions do not cover it.",
       action: "Open LLM Settings",
     };
   }
@@ -117,15 +118,8 @@ export default function AiReviewSection({
 
   return (
     <section aria-label="Consistency Review" className="tf-governance-reformat">
-      <p>
-        Checks whether different parts of the document disagree with each other - the same figure
-        given two values, two different dates for one event, a term used two ways.
-      </p>
-      <p className="tf-sub">
-        This review always covers the whole document. Semantic Review sends selected text under its
-        own consent. This review runs only when you start it, and its separate consent can be
-        withdrawn in Settings.
-      </p>
+      <p>{SECTION_COPY["consistencyReview.intro"].thesis}</p>
+      <p className="tf-sub">{SECTION_COPY["consistencyReview.scope"].thesis}</p>
 
       {/*
         The blocker, and the id the trigger below points at.

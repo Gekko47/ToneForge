@@ -185,9 +185,8 @@ export default function LearnSemanticStyle({
             onChange={(event) => void onFileChosen(event)}
           />
           <p className="tf-sub">
-            Up to {Math.round(MAX_TEXT_FILE_BYTES / 1024)} KB, read on this machine. Document
-            formats are not accepted: a .docx is a binary archive, and reading it as text would send
-            the file's internal structure rather than your writing.
+            Up to {Math.round(MAX_TEXT_FILE_BYTES / 1024)} KB, read locally. .docx is a binary
+            archive and is refused.
           </p>
         </div>
 
@@ -237,7 +236,7 @@ export default function LearnSemanticStyle({
           follows. Stated once — the gate owns the sentence, this owns the place.
         */}
         {!gate.allowed && gate.blocker !== null && (
-          <p className="tf-debug-warning">
+          <p id="learn-style-blocker" className="tf-debug-warning">
             {gate.blocker}
             {gate.remedy?.destination === "llm-settings" && (
               <>
@@ -254,6 +253,9 @@ export default function LearnSemanticStyle({
           appearance="primary"
           onClick={submit}
           disabled={!gate.allowed || sample === null || needsAcknowledgement || busy}
+          aria-describedby={
+            !gate.allowed && gate.blocker !== null ? "learn-style-blocker" : undefined
+          }
         >
           {busy ? "Identifying…" : "Identify style"}
         </Button>

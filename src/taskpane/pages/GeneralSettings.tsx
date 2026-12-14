@@ -16,7 +16,7 @@ export interface GeneralSettingsProps {
  *
  * A composition shell over three independently-saved sections, exactly as
  * ADR-0047 described Settings before the LLM connector change replaced the page
- * with the LLM dashboard. Each section owns its own draft/commit/persist
+ * with the LLM Settings page. Each section owns its own draft/commit/persist
  * behaviour, so this page adds no data plumbing — it only mounts them.
  *
  * Scanning, tracked editing, and styling are deliberately not on the LLM page:

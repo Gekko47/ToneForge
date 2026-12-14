@@ -31,7 +31,7 @@ import { selectAllProfiles } from "../../core/state/profileSelectors";
 import { diffProfiles } from "../../style/versioning";
 import VersionDiff from "./VersionDiff";
 import DeterministicStyleSections from "./DeterministicStyleSections";
-import { DisclosurePanel, useConfirmDialog } from "./common";
+import { DisclosurePanel, StickyActionBar, useConfirmDialog } from "./common";
 import type { WordCapabilities } from "../../word/capabilityProbe";
 import { SECTION_COPY } from "../copy/sectionCopy";
 
@@ -532,6 +532,7 @@ export default function ProfileEditor({
   const revision: Revision = baseProfile.revision;
   const hasHistory = history.length > 0;
   const historyCount = history.length;
+  const saveSummaryId = "profile-editor-save-summary";
 
   return (
     <div>
@@ -562,6 +563,23 @@ export default function ProfileEditor({
           them.
         </MessageBar>
       ) : null}
+
+      {/*
+        Status and the non-commit actions sit above the workspace they affect,
+        rather than beside Save. The primary progression lives in the sticky bar
+        below, so the first viewport carries the state and a way out before the
+        form.
+      */}
+      <div className="tf-editor-actions tf-editor-actions-spaced">
+        <Button
+          onClick={() => void reset()}
+          disabled={!derivedDirty}
+          aria-describedby={!derivedDirty ? saveSummaryId : undefined}
+        >
+          Reset changes
+        </Button>
+        <Button onClick={() => void createNewProfile()}>New profile</Button>
+      </div>
 
       <div className="tf-editor-actions tf-editor-actions-spaced">
         <Field label="Saved profiles" hint="Selecting a saved profile makes it active for review.">
@@ -624,9 +642,9 @@ export default function ProfileEditor({
       */}
       <p className="tf-sub tf-editor-note">
         {baseProfile.sourceSampleIds.length === 0
-          ? "No source samples are linked to this profile."
-          : `${baseProfile.sourceSampleIds.length} source sample(s) linked.`}{" "}
-        Measured style and semantic style are on the Semantic tab; saving here does not change them.
+          ? "No samples linked."
+          : `${baseProfile.sourceSampleIds.length} sample(s) linked.`}{" "}
+        Measured style and semantic style are on the Semantic tab; saving here changes neither.
       </p>
 
       {/*
@@ -675,22 +693,21 @@ export default function ProfileEditor({
 
       <VersionDiff savedProfile={savedProfile} currentProfile={validation.profile} />
 
-      <div className="tf-editor-actions">
+      <StickyActionBar
+        summaryId={saveSummaryId}
+        summary={
+          derivedDirty ? "Saving assigns the next draft revision." : "No unsaved changes to save."
+        }
+      >
         <Button
           appearance="primary"
           onClick={save}
           disabled={!derivedDirty}
-          className="tf-editor-action"
+          aria-describedby={!derivedDirty ? saveSummaryId : undefined}
         >
           Save draft
         </Button>
-        <Button onClick={() => void reset()} disabled={!derivedDirty} className="tf-editor-action">
-          Reset changes
-        </Button>
-        <Button onClick={() => void createNewProfile()} className="tf-editor-action">
-          New profile
-        </Button>
-      </div>
+      </StickyActionBar>
     </div>
   );
 }

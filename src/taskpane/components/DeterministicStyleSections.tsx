@@ -34,6 +34,7 @@ import {
 import ProfileSection from "./ProfileSection";
 import ProfileSubsection from "./ProfileSubsection";
 import TerminologyBulkAdd from "./TerminologyBulkAdd";
+import { SECTION_COPY } from "../copy/sectionCopy";
 import { newTerminologyRule, nextTermId } from "../terminologyRows";
 import {
   AbbreviationProfileSchema,
@@ -872,14 +873,14 @@ export default function DeterministicStyleSections({
       <ProfileSection
         id="language"
         title="Language"
-        summary="Terminology, capitalisation, abbreviations, numbers, dates, times, currency, units, and the list and delimiter conventions this house writes in."
+        summary="Terminology, capitalisation, abbreviations, numbers, dates, times, currency, units, lists, delimiters."
         supported={capabilities === null ? null : true}
         defaultOpen
       >
         <ProfileSubsection
           id="language-terminology"
           title="Terminology"
-          summary="The words this house spells one way, and the words it will not use."
+          summary="Preferred, banned, and required terms."
           defaultOpen
         >
           {/*
@@ -892,10 +893,7 @@ export default function DeterministicStyleSections({
            * standard — so they are authored beside the rules that consume them.
            */}
           <h4 className="tf-subheading">Preferred terminology</h4>
-          <p className="tf-sub">
-            Words the house always spells one way. A replacement is offered; accepting it is the
-            user's decision, never automatic.
-          </p>
+          <p className="tf-sub">{SECTION_COPY["deterministicStyle.preferredTerminology"].thesis}</p>
           {profile.language.terminology.map((rule) => (
             <TerminologyRow
               key={rule.id}
@@ -1000,10 +998,7 @@ export default function DeterministicStyleSections({
           />
 
           <h4 className="tf-subheading">Required terms</h4>
-          <p className="tf-sub">
-            Words that must appear somewhere in the document. Reported when absent; never inserted
-            automatically.
-          </p>
+          <p className="tf-sub">{SECTION_COPY["deterministicStyle.requiredTerms"].thesis}</p>
           {profile.language.requiredTerms.map((rule) => (
             <TerminologyRow
               key={rule.id}
@@ -1055,10 +1050,7 @@ export default function DeterministicStyleSections({
            * typo in a free-text field would parse cleanly and then match no rule,
            * which is the ND-13 failure wearing a different hat.
            */}
-          <Field
-            label="Locale"
-            hint="Sets the default numeric date shape. A preferred date format set elsewhere always wins."
-          >
+          <Field label="Locale" hint="Default date shape; a chosen date format always wins.">
             <Dropdown
               value={`${profile.language.locale} — ${LOCALE_DATE_SHAPES[profile.language.locale].format}`}
               selectedOptions={[profile.language.locale]}
@@ -1099,13 +1091,13 @@ export default function DeterministicStyleSections({
         <ProfileSubsection
           id="language-capitalisation"
           title="Capitalisation"
-          summary="Proper nouns, words that must never be capitalised, and heading case."
+          summary="Proper nouns, lower-case terms, and heading case."
         >
           <fieldset className="tf-standard-block">
             <legend>Capitalisation</legend>
             <LineListField
               label="Proper nouns (one per line)"
-              hint="Always written with a capital letter. Enter a word here and a report will look for it in lower case."
+              hint="Always capitalised; lower-case uses are reported."
               value={capitalisation.properNouns}
               onChange={(next) => patchCapitalisation({ properNouns: next })}
             />
@@ -1117,7 +1109,7 @@ export default function DeterministicStyleSections({
             />
             <OptionalEnumSelect
               label="Heading case"
-              hint="Left unset, headings are not checked at all — which is a different answer from choosing sentence case. A heading is recognised by its paragraph style, so this check does nothing on a non-English Word, where the style is named “Überschrift” rather than “Heading”."
+              hint="Unset disables checking; needs English Word heading styles."
               value={capitalisation.headingCase}
               options={HEADING_CASE_OPTIONS}
               onChange={(next) => setHeadingCase(next as HeadingCase | undefined)}
@@ -1128,20 +1120,20 @@ export default function DeterministicStyleSections({
         <ProfileSubsection
           id="language-abbreviations"
           title="Abbreviations"
-          summary="The short forms this house allows, and the long forms they stand for."
+          summary="Allowed short forms and their long forms."
         >
           <fieldset className="tf-standard-block">
             <legend>Abbreviations</legend>
             <PairListField
               label="Approved abbreviations (one “short form: long form” per line)"
-              hint="The short forms this house permits, and the expansion each one stands for."
+              hint="Permitted short forms and their expansions."
               value={abbreviations.approved}
               nouns={{ subject: "Approved abbreviation", left: "short form", right: "long form" }}
               onChange={(next) => patchAbbreviations({ approved: next })}
             />
             <OptionalEnumSelect
               label="Expansion on first use"
-              hint="Left unset, the first use is not checked at all — which is a different answer from deciding it is not required."
+              hint="Unset disables checking, not the same as not required."
               value={
                 abbreviations.requireFirstUseExpansion === undefined
                   ? undefined
@@ -1156,7 +1148,7 @@ export default function DeterministicStyleSections({
             />
             <PairListField
               label="Preferred short form (one “long form: short form” per line)"
-              hint="Where the running text should use the short form. The long form is still required once, on first use, if you have asked for an expansion."
+              hint="Preferred in text; first-use expansion still required if set."
               value={abbreviations.preferredExpanded}
               nouns={{ subject: "Preferred short form", left: "long form", right: "short form" }}
               onChange={(next) => patchAbbreviations({ preferredExpanded: next })}
@@ -1169,7 +1161,7 @@ export default function DeterministicStyleSections({
             />
             <OptionalEnumSelect
               label="Full stops in abbreviations"
-              hint="Whether e.g./i.e./etc. carry their full stops. Left unset, the Latin abbreviations are not checked at all — a different answer from choosing one of these forms."
+              hint="Full stops in e.g./i.e./etc.; unset disables this check."
               value={abbreviations.punctuation}
               options={ABBREVIATION_PUNCTUATION_OPTIONS}
               onChange={(next) =>
@@ -1195,7 +1187,7 @@ export default function DeterministicStyleSections({
             />
             <Field
               label="Spell out numbers up to"
-              hint="Left blank, numbers are never spelled out. This is reported only — rewriting “10” as “ten” changes the author’s prose, so no correction is offered."
+              hint="Blank disables; reported only, never rewritten."
             >
               <Input
                 type="number"
@@ -1243,7 +1235,7 @@ export default function DeterministicStyleSections({
                  */}
                 <Field
                   label="Shape"
-                  hint="The shape the rule recognises in the document. “unrecognised” is not offered: a profile cannot prefer a shape the tool cannot read."
+                  hint="Shape the rule recognises; unreadable shapes are not offered."
                 >
                   <Dropdown
                     value={DATE_SHAPE_OPTIONS.find(([id]) => id === format.id)?.[1] ?? format.id}
@@ -1291,7 +1283,7 @@ export default function DeterministicStyleSections({
         <ProfileSubsection
           id="language-currency"
           title="Currency"
-          summary="How amounts are written, and the magnitude words that follow them."
+          summary="Amount format and magnitude wording."
         >
           <fieldset className="tf-standard-block">
             <legend>Currency</legend>
@@ -1319,7 +1311,7 @@ export default function DeterministicStyleSections({
              */}
             <EnumSelect
               label="How large amounts are written"
-              hint="Stored as the house’s house rule. Abbreviating a figure changes what it says, so it is reported and never corrected."
+              hint="Reported only; abbreviations change meaning, never rewritten."
               value={currency.magnitude}
               options={CURRENCY_MAGNITUDE_OPTIONS}
               onChange={(next) => patchCurrency({ magnitude: next })}
@@ -1330,7 +1322,7 @@ export default function DeterministicStyleSections({
         <ProfileSubsection
           id="language-units"
           title="Units"
-          summary="The symbols this house prints, and the spellings it will not use."
+          summary="Preferred unit symbols and prohibited spellings."
         >
           <fieldset className="tf-standard-block">
             <legend>Units</legend>
@@ -1348,7 +1340,7 @@ export default function DeterministicStyleSections({
             />
             <PairListField
               label="Preferred symbol (one “unit name: symbol” per line)"
-              hint="The named unit is what the rule looks for; the symbol is what it wants in its place."
+              hint="Rule matches the unit name and expects this symbol."
               value={units.symbols}
               nouns={{ subject: "Preferred symbol", left: "unit name", right: "symbol" }}
               onChange={(next) => patchUnits({ symbols: next })}
@@ -1359,13 +1351,13 @@ export default function DeterministicStyleSections({
         <ProfileSubsection
           id="language-time"
           title="Time"
-          summary="How a time of day is written: spacing, the case of the am/pm marker, and the clock."
+          summary="Time spacing, am/pm case, and clock convention."
         >
           <fieldset className="tf-standard-block">
             <legend>Time</legend>
             <OptionalEnumSelect
               label="Between the time and its am/pm marker"
-              hint="Left unset, the spacing around an am/pm marker is not checked at all."
+              hint="Unset disables this spacing check."
               value={time.spacing}
               options={TIME_SPACING_OPTIONS}
               onChange={(next) =>
@@ -1376,7 +1368,7 @@ export default function DeterministicStyleSections({
             />
             <OptionalEnumSelect
               label="Case of the am/pm marker"
-              hint="Left unset, the marker's case is not checked at all."
+              hint="Unset disables this case check."
               value={time.meridiemCase}
               options={TIME_MERIDIEM_CASE_OPTIONS}
               onChange={(next) =>
@@ -1387,7 +1379,7 @@ export default function DeterministicStyleSections({
             />
             <OptionalEnumSelect
               label="Clock convention"
-              hint="Reported only — ToneForge never rewrites a time between the 12- and 24-hour clock, because that decides which half of the day it is in."
+              hint="Reported only; never rewritten, because it changes the time."
               value={time.format}
               options={TIME_FORMAT_OPTIONS}
               onChange={(next) =>
@@ -1400,14 +1392,11 @@ export default function DeterministicStyleSections({
         <ProfileSubsection
           id="language-lists"
           title="List consistency"
-          summary="Whether the items of one list must agree on their opening capitalisation and their end punctuation."
+          summary="Whether list items agree on capitals and end punctuation."
         >
           <fieldset className="tf-standard-block">
             <legend>List consistency</legend>
-            <p className="tf-sub">
-              The majority convention across a list is taken as the standard, and an item that
-              deviates is reported — never rewritten. Left off, no list item is examined.
-            </p>
+            <p className="tf-sub">{SECTION_COPY["deterministicStyle.listConsistency"].thesis}</p>
             <Checkbox
               checked={profile.language.lists}
               onChange={(_event, data) => patchLanguage({ lists: data.checked === true })}
@@ -1423,11 +1412,7 @@ export default function DeterministicStyleSections({
         >
           <fieldset className="tf-standard-block">
             <legend>Delimiter pairing</legend>
-            <p className="tf-sub">
-              An odd number of double quotes or brackets in one paragraph means one is unclosed.
-              Which one is missing is your decision, so the finding is reported and never rewritten.
-              The quote style set under Typography decides which glyph is counted.
-            </p>
+            <p className="tf-sub">{SECTION_COPY["deterministicStyle.delimiterPairing"].thesis}</p>
             <Checkbox
               checked={profile.language.delimiterPairing}
               onChange={(_event, data) =>
@@ -1438,17 +1423,13 @@ export default function DeterministicStyleSections({
           </fieldset>
         </ProfileSubsection>
 
-        <p className="tf-sub">
-          Typography — dashes, quotes, ellipsis and the spacing conventions — is set in the
-          Typography section below. Every other convention this section governs has a control on
-          this page.
-        </p>
+        <p className="tf-sub">{SECTION_COPY["deterministicStyle.typographyPointer"].thesis}</p>
       </ProfileSection>
 
       <ProfileSection
         id="typography"
         title="Typography"
-        summary="Dashes, quotes, ellipses, and the whitespace and spacing conventions this house prints in."
+        summary="Dashes, quotes, ellipses, and whitespace and spacing conventions."
         supported={capabilities === null ? null : true}
       >
         {/*
@@ -1580,7 +1561,7 @@ export default function DeterministicStyleSections({
         <ProfileSubsection
           id="typography-spacing"
           title="Whitespace and spacing"
-          summary="Runs of spaces, tabs, non-breaking spaces, and how symbols are spaced."
+          summary="Whitespace runs, tabs, non-breaking spaces, and symbol spacing."
         >
           <fieldset className="tf-standard-block">
             <legend>Whitespace</legend>
@@ -1609,7 +1590,7 @@ export default function DeterministicStyleSections({
             <legend>Spacing</legend>
             <EnumSelect
               label="Around a solidus"
-              hint="None means this house has no opinion and the rule does not run."
+              hint="No opinion disables this rule."
               value={typography.slashSpacing}
               options={[
                 ["none", "No opinion"],
@@ -1629,17 +1610,14 @@ export default function DeterministicStyleSections({
               onChange={(next) => patchTypography({ spaceAfterHyphen: next })}
             />
           </fieldset>
-          <p className="tf-sub">
-            The space before a percent sign is set under Language → Numbers, which owns that
-            convention; this section defers to it.
-          </p>
+          <p className="tf-sub">{SECTION_COPY["deterministicStyle.percentSpacing"].thesis}</p>
         </ProfileSubsection>
       </ProfileSection>
 
       <ProfileSection
         id="formatting"
         title="Document formatting"
-        summary="The Word style each paragraph kind must carry, and the list, table, header/footer and page-setup standards."
+        summary="The Word style each paragraph kind must carry."
         supported={capabilities === null ? null : true}
         uncheckedStandards={uncheckedStandards}
       >
@@ -1818,7 +1796,7 @@ export default function DeterministicStyleSections({
       <ProfileSection
         id="structure"
         title="Document structure"
-        summary="Whether a skipped heading level or an empty heading is a finding, and how deep the document may nest."
+        summary="Whether a skipped heading level is a finding."
         supported={capabilities === null ? null : true}
       >
         <Checkbox

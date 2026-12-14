@@ -101,8 +101,8 @@ export default function TrackedEditingSettingsSection(): React.ReactNode {
         )}
         {capabilities !== null && capabilities.supportsRevisions === false && (
           <MessageBar intent="error" role="alert">
-            This Word host does not expose the revision capability, so tracked editing cannot be
-            armed here. Preview and review remain available.
+            This host lacks revision support, so tracked editing cannot arm; preview and review
+            remain.
           </MessageBar>
         )}
       </div>

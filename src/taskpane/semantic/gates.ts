@@ -87,7 +87,7 @@ function blocked(blocker: string, remedy: SemanticRemedy | null): SemanticGate {
 }
 
 const CONSENT_BLOCKER =
-  "Semantic review sends the text you select to your configured provider, which needs its own consent in LLM Settings. It is not covered by the other review permissions.";
+  "Semantic review needs its own consent in LLM Settings before sending selected text; other permissions do not cover it.";
 const PROVIDER_BLOCKER = "No AI provider is configured, so there is nothing to ask.";
 const PROFILE_BLOCKER = "There is no semantic style to review against yet.";
 const SELECTION_BLOCKER = "Select the paragraph or text you want ToneForge to review.";
@@ -99,7 +99,7 @@ const SELECTION_BLOCKER = "Select the paragraph or text you want ToneForge to re
  * Troubleshooting formats it, so the two surfaces cannot disagree about it.
  */
 function selectionCapBlocker(selectionChars: number): string {
-  return `The selection is ${selectionChars.toLocaleString()} characters, and a single review is capped at ${MAX_REVIEW_SELECTION_CHARS.toLocaleString()}. Select less text, or split the review into two.`;
+  return `Selection is ${selectionChars.toLocaleString()} characters; limit is ${MAX_REVIEW_SELECTION_CHARS.toLocaleString()}. Select less text or split the review.`;
 }
 const NO_PROPOSAL_BLOCKER = "Review the selection first.";
 /*
@@ -109,7 +109,7 @@ const NO_PROPOSAL_BLOCKER = "Review the selection first.";
  * forward, which is the dead end a user could not get out of.
  */
 const PRESERVATION_BLOCKER =
-  "This revision cannot be applied. It changes something the checks guard, or it was written for a different selection — regenerate the review to get one you can apply.";
+  "This revision cannot be applied; it changed protected content or selection. Regenerate.";
 const ACKNOWLEDGEMENT_BLOCKER = "Confirm the warnings above before applying this revision.";
 const BUSY_BLOCKER = "Wait for the current request to finish.";
 

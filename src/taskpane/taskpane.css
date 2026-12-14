@@ -829,7 +829,7 @@ h4 {
  * that gets a filled treatment rather than a coloured border. It sits above the
  * reasons because a reader who fixes nothing else will read it, and a reader
  * who scrolls to the bottom will not — which is why the same text is repeated
- * outside the collapsible on the Dashboard.
+ * outside the collapsible on the page.
  */
 .tf-coverage-blocked {
   margin: 0.25rem 0 0;

@@ -135,6 +135,24 @@ describe("FindingDetailOverlay", () => {
     );
   });
 
+  it("links both disabled Accept controls to the visible reason", () => {
+    const { dialog } = renderInDialog({
+      acceptDisabled: true,
+      acceptDisabledReason: "Coverage is incomplete.",
+    });
+
+    const reason = dialog.querySelector(".tf-finding-overlay-blocked");
+    expect(reason).not.toBeNull();
+    expect(reason).toHaveAttribute("id");
+    const reasonId = reason?.getAttribute("id");
+    const accept = within(dialog).getByRole("button", { name: "Accept" });
+    const acceptAll = within(dialog).getByRole("button", { name: "Accept all of this type" });
+    expect(accept).toHaveAccessibleDescription("Coverage is incomplete.");
+    expect(acceptAll).toHaveAccessibleDescription("Coverage is incomplete.");
+    expect(accept.getAttribute("aria-describedby")).toBe(reasonId);
+    expect(acceptAll.getAttribute("aria-describedby")).toBe(reasonId);
+  });
+
   it("states the reason above the buttons it disables", () => {
     const { dialog } = renderInDialog({
       acceptDisabled: true,
