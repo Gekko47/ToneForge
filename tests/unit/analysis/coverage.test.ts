@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildCoverage } from "../../../src/analysis/coverage";
+import type { AcquisitionDiagnostics } from "../../../src/analysis/analysisContext";
 import {
   CoverageReportSchema,
   DocumentNodeSchema,
@@ -24,6 +25,24 @@ function makeNode(
   });
 }
 
+function acquisition(overrides: Partial<AcquisitionDiagnostics> = {}): AcquisitionDiagnostics {
+  return {
+    runId: "coverage-test:hash",
+    acquisitionReadCount: 1,
+    syncCount: 2,
+    analyzedCharacterCount: 20,
+    completeDocumentCharacterCount: 20,
+    fullBodyReadCount: 1,
+    paragraphCollectionRead: true,
+    structuralCoverage: "complete",
+    unsupported: [],
+    notAttempted: [],
+    incremental: false,
+    incrementalReason: "none",
+    ...overrides,
+  };
+}
+
 describe("buildCoverage", () => {
   it("counts nodes by type", () => {
     const nodes = [
@@ -31,7 +50,7 @@ describe("buildCoverage", () => {
       makeNode("paragraph", "Second paragraph"),
       makeNode("heading", "Title"),
     ];
-    const report = buildCoverage({ nodes, text: "Hello world\nSecond paragraph\nTitle" });
+    const report = buildCoverage({ nodes });
     const paragraphCount = report.counts.find((c) => c.nodeType === "paragraph");
     const headingCount = report.counts.find((c) => c.nodeType === "heading");
     expect(paragraphCount?.count).toBe(2);
@@ -40,13 +59,13 @@ describe("buildCoverage", () => {
 
   it("computes processed character count", () => {
     const nodes = [makeNode("paragraph", "Hello"), makeNode("paragraph", "World")];
-    const report = buildCoverage({ nodes, text: "Hello\nWorld" });
+    const report = buildCoverage({ nodes });
     expect(report.processedCharacterCount).toBe(10);
   });
 
   it("reports complete when no exclusions", () => {
     const nodes = [makeNode("body"), makeNode("paragraph")];
-    const report = buildCoverage({ nodes, text: "hello" });
+    const report = buildCoverage({ nodes });
     expect(report.complete).toBe(true);
     expect(report.unprocessed).toEqual([]);
   });
@@ -58,7 +77,6 @@ describe("buildCoverage", () => {
     const nodes = [makeNode("textBox")];
     const report = buildCoverage({
       nodes,
-      text: "hello",
       requiredNodeTypes: ["paragraph"],
     });
     expect(report.complete).toBe(false);
@@ -68,13 +86,13 @@ describe("buildCoverage", () => {
   it("marks incomplete when no content was acquired at all", () => {
     // The one condition that genuinely means "we read nothing". A body node
     // with no text, and nothing else, is the shape of a failed acquisition.
-    const report = buildCoverage({ nodes: [makeNode("body", "")], text: "" });
+    const report = buildCoverage({ nodes: [makeNode("body", "")] });
     expect(report.complete).toBe(false);
     expect(report.unprocessed).toContain("No document content was acquired");
   });
 
   it("handles empty nodes array", () => {
-    const report = buildCoverage({ nodes: [], text: "" });
+    const report = buildCoverage({ nodes: [] });
     expect(report.counts).toEqual([]);
     expect(report.processedCharacterCount).toBe(0);
     expect(report.complete).toBe(false);
@@ -106,7 +124,7 @@ describe("buildCoverage", () => {
       makeNode("paragraph", "Use an em dash, not a hyphen.", "body/paragraph/0", false),
       makeNode("paragraph", 'She said "quote me" and left.', "body/paragraph/1", false),
     ];
-    const report = buildCoverage({ nodes, text: nodes.map((n) => n.text).join("\n") });
+    const report = buildCoverage({ nodes });
 
     expect(report.unprocessed).toEqual([]);
     expect(report.complete).toBe(true);
@@ -122,14 +140,14 @@ describe("buildCoverage", () => {
       makeNode("paragraph", "An ordinary paragraph."),
       makeNode("paragraph", "A quoted one.", "body/paragraph/1", false),
     ];
-    const report = buildCoverage({ nodes, text: nodes.map((n) => n.text).join("\n") });
+    const report = buildCoverage({ nodes });
 
     expect(report.protectedOnly).toBe(false);
     expect(report.complete).toBe(true);
   });
 
   it("still refuses a document that was never read", () => {
-    const report = buildCoverage({ nodes: [makeNode("body", "")], text: "" });
+    const report = buildCoverage({ nodes: [makeNode("body", "")] });
     expect(report.complete).toBe(false);
     // Distinguishable from the protected case, which is the whole point: one
     // means "we read nothing" and the other means "we read it and excluded it".
@@ -154,13 +172,12 @@ describe("buildCoverage", () => {
     ];
     const report = buildCoverage({
       nodes,
-      text: "Some document text",
-      acquisition: {
+      acquisition: acquisition({
         structuralCoverage: "partial",
         unsupported: ["tables", "headers", "footers"],
         analyzedCharacterCount: 20,
         completeDocumentCharacterCount: 20,
-      },
+      }),
     });
 
     expect(report.unprocessed).toEqual([]);
@@ -177,13 +194,12 @@ describe("buildCoverage", () => {
     ];
     const report = buildCoverage({
       nodes,
-      text: "Some document text",
-      acquisition: {
+      acquisition: acquisition({
         structuralCoverage: "partial",
         unsupported: ["tables", "headers", "footers", "sections", "fields"],
         analyzedCharacterCount: 20,
         completeDocumentCharacterCount: 20,
-      },
+      }),
     });
 
     expect(report.unsupported).toHaveLength(5);
@@ -194,14 +210,13 @@ describe("buildCoverage", () => {
     const nodes = [makeNode("body"), makeNode("paragraph"), makeNode("caption")];
     const report = buildCoverage({
       nodes,
-      text: "hello\ncaption text",
       exclusions: [{ reason: "captions excluded", nodeTypes: ["caption"] }],
-      acquisition: {
+      acquisition: acquisition({
         structuralCoverage: "partial",
         unsupported: ["tables", "headers", "footers"],
         analyzedCharacterCount: 22,
         completeDocumentCharacterCount: 22,
-      },
+      }),
     });
     expect(report.excluded).toHaveLength(1);
     expect(report.excluded[0]!.reason).toBe("captions excluded");
@@ -214,13 +229,12 @@ describe("buildCoverage", () => {
     const nodes = [makeNode("body"), makeNode("paragraph")];
     const report = buildCoverage({
       nodes,
-      text: "hello",
-      acquisition: {
+      acquisition: acquisition({
         structuralCoverage: "partial",
         unsupported: ["tables"],
         analyzedCharacterCount: 5,
         completeDocumentCharacterCount: 50,
-      },
+      }),
     });
     expect(report.complete).toBe(false);
     expect(report.unprocessed).toContain("Analysis window is shorter than the complete document");
@@ -233,7 +247,6 @@ describe("buildCoverage", () => {
     ];
     const report = buildCoverage({
       nodes,
-      text: "hello\nprotected",
       requiredNodeTypes: ["paragraph"],
     });
 
@@ -246,8 +259,8 @@ describe("buildCoverage", () => {
 
   it("generates a unique runId each call", () => {
     const nodes = [makeNode("paragraph")];
-    const report1 = buildCoverage({ nodes, text: "hello" });
-    const report2 = buildCoverage({ nodes, text: "hello" });
+    const report1 = buildCoverage({ nodes });
+    const report2 = buildCoverage({ nodes });
     expect(report1.runId).not.toBe(report2.runId);
   });
 
@@ -260,20 +273,19 @@ describe("buildCoverage", () => {
    * the value, because the value alone passes with a schema that would still
    * reject it in production.
    */
-  it("round-trips a report that declares a narrowed scope", () => {
+  it("round-trips a narrowed report without claiming whole-document coverage", () => {
     // Shaped like the observer really builds it: the narrowed set *is* the node
-    // list, and `examinedNodeIds` covers all of it. A run does not exclude a
-    // required node type from its own list — it never had that node to examine.
+    // list, and `examinedNodeIds` covers all of it. A narrowed run cannot speak
+    // for the whole acquired document, so it must not satisfy completeness.
     const nodes = [makeNode("body", "Hello", "body/0"), makeNode("heading", "Title", "body/1")];
     const report = buildCoverage({
       nodes,
-      text: "Hello Title",
-      acquisition: {
+      acquisition: acquisition({
         structuralCoverage: "complete",
         unsupported: [],
         analyzedCharacterCount: 11,
         completeDocumentCharacterCount: 11,
-      },
+      }),
       examinedNodeIds: nodes.map((node) => node.nodeId),
       incremental: true,
       incrementalReason: "Word reported 1 changed paragraph.",
@@ -282,24 +294,88 @@ describe("buildCoverage", () => {
     const parsed = CoverageReportSchema.parse(report);
     expect(parsed.acquisition?.incremental).toBe(true);
     expect(parsed.acquisition?.incrementalReason).toBe("Word reported 1 changed paragraph.");
-    // Narrowed is not the same as broken: the nodes it did examine were still
-    // fully processed, so it must not be reported as an incomplete analysis.
-    // The two facts are separate, and conflating them would make every
-    // incremental scan refuse to apply.
-    expect(parsed.complete).toBe(true);
+    expect(parsed.unprocessed).toContain("Word reported 1 changed paragraph.");
+    expect(parsed.complete).toBe(false);
+  });
+
+  it("carries the acquisition diagnostics a caller supplies instead of fabricating them", () => {
+    const nodes = [makeNode("body", "Hello", "body/0"), makeNode("paragraph", "Hello")];
+    const report = buildCoverage({
+      nodes,
+      acquisition: {
+        runId: "doc-1:hash-1",
+        acquisitionReadCount: 3,
+        syncCount: 7,
+        analyzedCharacterCount: 5,
+        completeDocumentCharacterCount: 9,
+        fullBodyReadCount: 2,
+        paragraphCollectionRead: false,
+        structuralCoverage: "partial",
+        unsupported: ["tables"],
+        notAttempted: ["headers"],
+        incremental: true,
+        incrementalReason: "Word reported 1 changed paragraph.",
+      },
+    });
+
+    expect(report.acquisition).toEqual({
+      runId: "doc-1:hash-1",
+      acquisitionReadCount: 3,
+      syncCount: 7,
+      analyzedCharacterCount: 5,
+      completeDocumentCharacterCount: 9,
+      fullBodyReadCount: 2,
+      paragraphCollectionRead: false,
+      incremental: true,
+      incrementalReason: "Word reported 1 changed paragraph.",
+    });
+    expect(report.complete).toBe(false);
+  });
+
+  it("omits acquisition diagnostics when no acquisition was supplied", () => {
+    const report = buildCoverage({ nodes: [makeNode("paragraph", "Hello")] });
+    expect(report.acquisition).toBeUndefined();
+  });
+
+  it("filters unknown examined node ids out of the report", () => {
+    const body = makeNode("body", "Hello", "body/0");
+    const paragraph = makeNode("paragraph", "Hello");
+    const report = buildCoverage({
+      nodes: [body, paragraph],
+      examinedNodeIds: [body.nodeId, paragraph.nodeId, paragraph.nodeId, "not-a-node"],
+    });
+
+    expect(report.examinedNodeIds).toEqual([body.nodeId, paragraph.nodeId]);
+    expect(report.unprocessed).toEqual([]);
+    expect(report.complete).toBe(true);
+  });
+
+  it("propagates deterministic blockers into the shared report completeness", () => {
+    const nodes = [makeNode("body", "Hello", "body/0"), makeNode("paragraph", "Hello")];
+    const report = buildCoverage({
+      nodes,
+      deterministicCoverage: {
+        complete: false,
+        blockers: [{ reason: "tables is required but could not be read in this Word host" }],
+      },
+    });
+
+    expect(report.complete).toBe(false);
+    expect(report.unprocessed).toContain(
+      "tables is required but could not be read in this Word host",
+    );
   });
 
   it("round-trips a full-scope report without an incremental claim", () => {
     const nodes = [makeNode("paragraph", "Hello")];
     const report = buildCoverage({
       nodes,
-      text: "Hello",
-      acquisition: {
+      acquisition: acquisition({
         structuralCoverage: "complete",
         unsupported: [],
         analyzedCharacterCount: 5,
         completeDocumentCharacterCount: 5,
-      },
+      }),
     });
 
     const parsed = CoverageReportSchema.parse(report);

@@ -42,24 +42,26 @@ export interface ContextExpansionResult {
   readonly source: "index" | "document";
 }
 
-/** Expand context for a set of requests. */
+/** Expand context for a set of requests, capped by the expansion budget. */
 export function expandContext(
   requests: readonly ContextRequest[],
   indices: ConsistencyIndices,
   claims: readonly NormalisedClaim[],
   candidates: readonly ConsistencyCandidate[],
   documentText: string,
+  maxExpansions: number = Number.POSITIVE_INFINITY,
 ): ContextExpansionResult[] {
   const results: ContextExpansionResult[] = [];
+  if (maxExpansions <= 0) return results;
 
-  for (const request of requests) {
-    const content = expandSingleContext(request, indices, claims, candidates, documentText);
+  requests.slice(0, maxExpansions).forEach((request) => {
+    const expanded = expandSingleContext(request, indices, claims, candidates, documentText);
     results.push({
       request,
-      content,
-      source: "index",
+      content: expanded.content,
+      source: expanded.source,
     });
-  }
+  });
 
   return results;
 }
@@ -140,39 +142,92 @@ export function resolveContextParameters(
   }
 }
 
-/** Expand a single context request. */
+type ExpandedSingle = { content: string; source: "index" | "document" };
+
+/** Expand a single context request, tracking whether document text was used. */
 function expandSingleContext(
   request: ContextRequest,
   indices: ConsistencyIndices,
   claims: readonly NormalisedClaim[],
   candidates: readonly ConsistencyCandidate[],
   documentText: string,
-): string {
+): ExpandedSingle {
   switch (request.type) {
     case "CTX-SURROUNDING-PARAGRAPHS":
-      return expandSurroundingParagraphs(request, indices, claims, candidates, documentText);
+      return {
+        content: expandSurroundingParagraphs(request, indices, claims, candidates, documentText),
+        source: "document",
+      };
     case "CTX-EVENT-HISTORY":
-      return expandEventHistory(request, indices, claims);
+      return { content: expandEventHistory(request, indices, claims), source: "index" };
     case "CTX-PROGRAMME-HISTORY":
-      return expandProgrammeHistory(request, indices, claims);
+      return { content: expandProgrammeHistory(request, indices, claims), source: "index" };
     case "CTX-TERM-DEFINITION":
-      return expandTermDefinition(request, indices, claims);
+      return { content: expandTermDefinition(request, indices, claims), source: "index" };
     case "CTX-RELATED-CLAIMS":
-      return expandRelatedClaims(request, indices, claims, candidates);
+      return {
+        content: expandRelatedClaims(request, indices, claims, candidates),
+        source: "index",
+      };
     case "CTX-VALUATION-BASIS":
-      return expandValuationBasis(request, indices, claims, candidates);
+      return {
+        content: expandValuationBasis(request, indices, claims, candidates),
+        source: "index",
+      };
     case "CTX-MEASUREMENT-BASIS":
-      return expandMeasurementBasis(request, indices, claims, candidates);
+      return {
+        content: expandMeasurementBasis(request, indices, claims, candidates),
+        source: "index",
+      };
     case "CTX-REFERENCE-CONTENT":
-      return expandReferenceContent(request, indices, claims);
-    case "CTX-SECTION-SUMMARY":
-      return expandSectionSummary(request, indices, claims, documentText);
+      return { content: expandReferenceContent(request, indices, claims), source: "index" };
+    case "CTX-SECTION-SUMMARY": {
+      const section = expandSectionSummary(request, indices, claims, documentText);
+      return { content: section.content, source: section.source };
+    }
     default:
-      return `Unknown context type: ${request.type}`;
+      return { content: `Unknown context type: ${request.type}`, source: "index" };
   }
 }
 
-/** CTX-SURROUNDING-PARAGRAPHS: surrounding paragraph text. */
+/** Paragraph character spans separated by blank lines. */
+function paragraphSpans(documentText: string): { start: number; end: number }[] {
+  const breaks = [...documentText.matchAll(/\r?\n\s*\r?\n/g)].map((match) => {
+    const start = match.index ?? 0;
+    return { start, end: start + match[0].length };
+  });
+  const spans: { start: number; end: number }[] = [];
+  let cursor = 0;
+  breaks.forEach((entry) => {
+    if (entry.start > cursor) spans.push({ start: cursor, end: entry.start });
+    cursor = entry.end;
+  });
+  if (cursor < documentText.length) spans.push({ start: cursor, end: documentText.length });
+  return spans;
+}
+
+/** Slice the paragraph containing the anchor plus its immediate neighbours. */
+function sliceSurroundingParagraphs(
+  documentText: string,
+  startOffset: number,
+  endOffset: number,
+): string | null {
+  if (documentText.length === 0) return null;
+  const spans = paragraphSpans(documentText);
+  if (spans.length === 0) return null;
+  const index = spans.findIndex((span) => startOffset >= span.start && startOffset <= span.end);
+  const resolvedIndex =
+    index !== -1
+      ? index
+      : spans.findIndex((span) => endOffset >= span.start && endOffset <= span.end);
+  if (resolvedIndex === -1) return null;
+  const first = spans[Math.max(0, resolvedIndex - 1)]!;
+  const last = spans[Math.min(spans.length - 1, resolvedIndex + 1)]!;
+  const sliced = documentText.slice(first.start, last.end).trim();
+  return sliced.length > 0 ? sliced : null;
+}
+
+/** CTX-SURROUNDING-PARAGRAPHS: surrounding paragraph text from evidence offsets. */
 function expandSurroundingParagraphs(
   request: ContextRequest,
   _indices: ConsistencyIndices,
@@ -183,18 +238,11 @@ function expandSurroundingParagraphs(
   const candidateClaims = claimsForCandidate(request.candidateId, candidates, claims);
   if (candidateClaims.length === 0) return "Candidate not found";
 
-  const paragraphId = candidateClaims[0]?.claim.evidence?.paragraphId;
-  if (paragraphId === undefined) return "No paragraph ID";
+  const anchor = candidateClaims[0]?.claim.evidence;
+  if (anchor === undefined) return "No evidence anchor";
 
-  // Extract surrounding paragraphs from document text
-  // This is a simplified implementation - in practice would use the section index
-  const lines = documentText.split("\n");
-  const paraIndex = lines.findIndex((line) => line.includes(paragraphId));
-  if (paraIndex === -1) return "Paragraph not found in document";
-
-  const start = Math.max(0, paraIndex - 2);
-  const end = Math.min(lines.length, paraIndex + 3);
-  return lines.slice(start, end).join("\n");
+  const sliced = sliceSurroundingParagraphs(documentText, anchor.startOffset, anchor.endOffset);
+  return sliced ?? anchor.exactText;
 }
 
 /** CTX-EVENT-HISTORY: all claims about an event. */
@@ -235,6 +283,20 @@ function expandProgrammeHistory(
   return programmeClaims.map((c) => `${c.claim.id}: ${c.claim.predicate.text}`).join("\n");
 }
 
+/** Whether a claim states or qualifies a term definition. */
+function isDefinitionLike(claim: NormalisedClaim): boolean {
+  const kind = claim.claim.predicate.kind?.toLowerCase();
+  if (kind === "definition" || kind === "defines") return true;
+  if (claim.claim.claimClass === "QUALIFICATION") return true;
+  if (
+    claim.claim.claimClass === "EXPERT_OPINION" ||
+    claim.claim.claimClass === "EXPERT_CONCLUSION"
+  ) {
+    return true;
+  }
+  return /\bmeans\b/i.test(claim.claim.predicate.text);
+}
+
 /** CTX-TERM-DEFINITION: definition of a term. */
 function expandTermDefinition(
   request: ContextRequest,
@@ -248,9 +310,7 @@ function expandTermDefinition(
   const definitions = claimIds
     .map((id: string) => claims.find((c) => c.claim.id === id))
     .filter((c): c is NormalisedClaim => c !== undefined)
-    .filter(
-      (c) => c.claim.claimClass === "EXPERT_OPINION" || c.claim.claimClass === "EXPERT_CONCLUSION",
-    );
+    .filter(isDefinitionLike);
 
   if (definitions.length === 0) return "No definition found for term";
 
@@ -374,16 +434,16 @@ function expandSectionSummary(
   indices: ConsistencyIndices,
   claims: readonly NormalisedClaim[],
   documentText: string,
-): string {
+): { content: string; source: "index" | "document" } {
   const section = request.parameters.section as string | undefined;
-  if (section === undefined) return "No section provided";
+  if (section === undefined) return { content: "No section provided", source: "index" };
 
   const claimIds = indices.sections.claimsFor(section);
   const sectionClaims = claimIds
     .map((id: string) => claims.find((c) => c.claim.id === id))
     .filter((c): c is NormalisedClaim => c !== undefined);
 
-  if (sectionClaims.length === 0) return "No claims in section";
+  if (sectionClaims.length === 0) return { content: "No claims in section", source: "index" };
 
   // Also try to extract section text from document
   const sectionIndex = documentText.indexOf(`## ${section}`);
@@ -391,8 +451,14 @@ function expandSectionSummary(
     const nextSectionIndex = documentText.indexOf("\n## ", sectionIndex + 1);
     const end = nextSectionIndex !== -1 ? nextSectionIndex : sectionIndex + 2000;
     const sectionText = documentText.slice(sectionIndex, end);
-    return `Section text:\n${sectionText}\n\nClaims in section:\n${sectionClaims.map((c) => `${c.claim.id}: ${c.claim.predicate.text}`).join("\n")}`;
+    return {
+      content: `Section text:\n${sectionText}\n\nClaims in section:\n${sectionClaims.map((c) => `${c.claim.id}: ${c.claim.predicate.text}`).join("\n")}`,
+      source: "document",
+    };
   }
 
-  return sectionClaims.map((c) => `${c.claim.id}: ${c.claim.predicate.text}`).join("\n");
+  return {
+    content: sectionClaims.map((c) => `${c.claim.id}: ${c.claim.predicate.text}`).join("\n"),
+    source: "index",
+  };
 }

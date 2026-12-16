@@ -8,8 +8,12 @@
 
 ## Screen reader
 
-- All dynamic regions have `aria-live="polite"` or `role="alert"` for error states.
-- Loading states announce themselves (`aria-live="polite"`).
+- The pane keeps exactly one polite live region, owned above the shells by
+  `AnnouncementProvider` (ADR-0062). Surfaces route outcome messages through
+  its controller rather than rendering their own status regions.
+- Loading states render visual busy text (`aria-busy="true"`) without adding a
+  second polite live region; `role="alert"` is reserved for assertive inline
+  error states that are documented where they are used.
 - Icons used decoratively are hidden from AT (`aria-hidden="true"`).
 - Card headings use semantic `<h1>`–`<h3>`.
 
@@ -32,15 +36,16 @@
 - All inputs have associated `<label>` or `aria-labelledby`.
 - Error messages are programmatically associated with the fields they describe.
 
-## Reformat and pending-change readiness
+## Deterministic review and apply readiness
 
-- Safe reformat and pending-change Apply controls expose disabled reasons through
-  `aria-describedby` and announce stale, conflict, approval, precondition, host,
-  tracking, and coverage states with polite status regions.
-- Apply is unavailable until at least one finding has been reviewed, and the
-  reason is rendered on the section rather than left to a disabled button. A
-  disabled control whose reason is not adjacent is indistinguishable from a
-  broken one.
+- Deterministic Review opens findings in the review overlay; Accept, Accept all
+  of this type, Skip, and Ignore render their outcome as ordinary visible text
+  and announce the same sentence through the pane's single shell live region.
+- Apply and Accept actions go through `applyReviewedPlan`, which re-checks
+  freshness, conflicts, protection, tracked-editing support, and coverage. A
+  refusal is rendered as visible text named by the action rather than left to a
+  disabled control. A disabled control whose reason is not adjacent is
+  indistinguishable from a broken one.
 - Per-change previews use semantic tables and explicit text when before/after
   values are unavailable; absence is never rendered as a successful preview.
 - Navigation retains initial focus, traps Tab while the modal drawer is open,
@@ -67,16 +72,18 @@ distinct visible reason is rendered beside them. Known examples are
 `OpenRouterConnectionSettings`' Connect and Disconnect while a connection request
 is in flight, `LearnSemanticStyle`'s Identify style when no sample is captured,
 when a thin sample awaits acknowledgement, or while identification is running,
-`PendingChanges`' Apply and `Reject all` while applying, `DebuggingPanel`'s Copy
-diagnostics with no output, and `ModelPicker`'s Refresh model list while loading.
-Their button text or adjacent labels indicate the state; wiring them remains open
-until a copy pass gives each state its own visible reason. Screen-reader evidence
-for the wired controls remains open in `docs/manual-verification.md`.
+`DebuggingPanel`'s Copy diagnostics with no output, and `ModelPicker`'s Refresh
+model list while loading. Their button text or adjacent labels indicate the
+state; wiring them remains open until a copy pass gives each state its own
+visible reason. Screen-reader evidence for the wired controls remains open in
+`docs/manual-verification.md`.
 
-The finding overlay keeps exactly one live region (ADR-0062): the apply note. The
-reason above the actions is deliberately static text, referenced by both disabled
-Accept controls with `aria-describedby`, because a blocker that never changes on
-its own does not need to announce itself.
+The pane keeps exactly one polite live region (ADR-0062), owned above the shells
+by `AnnouncementProvider`. The finding overlay adds no region of its own: its
+apply note and the blocker reason above the actions are ordinary visible text,
+and the blocker is referenced by both disabled Accept controls with
+`aria-describedby` because a blocker that never changes on its own does not need
+to announce itself.
 
 ## Repeated controls must name their target
 
@@ -125,14 +132,14 @@ and Word-host evidence remains a release gate and is not claimed by unit tests.
 
 ## The two semantic pages
 
-**One live region per page, and the two pages are not both on screen.** The old
-single tab had one; each page has its own, because only one is ever mounted. The
-subtle case was the record section: `ProfileRecordSection` renders a polite region
-of its own, and mounting it on the Semantic Style page would have produced a second.
-It now renders that region only when it is the only thing speaking and hands the
-sentence to the page's region when it is not — so publishing a draft and learning
-a style cannot speak from two places in the same tick, which is the failure ADR-0062
-was written to prevent. The header's scan time is plain text for the same reason.
+**One live region per pane, owned by the shell.** Semantic Review and Semantic
+Style route their derived outcome sentences through `AnnouncementProvider`; neither
+renders a page-owned status region. `ProfileRecordSection` never renders one:
+it hands its sentence to Semantic Style's composed announcement, or directly to
+the shell controller when mounted on the Deterministic Style page. So publishing
+a draft and learning a style cannot speak from two places in the same tick, which
+is the failure ADR-0062 was written to prevent. The header's scan time is plain
+text for the same reason.
 
 **Every disabled control states its reason beside it.** The two pages share one pure
 gate module, so a button and the sentence next to it cannot disagree, and the

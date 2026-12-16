@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
   BaseOriginSchema,
   ConnectionStatusSchema,
@@ -6,6 +7,7 @@ import {
   ProviderConnectionSchema,
   ProviderIdSchema,
   TERMINAL_CONNECTION_STATUSES,
+  assertProviderConnectionIsSecretFree,
   createDisconnectedConnection,
   isBaseOriginUsable,
   isModelSelectable,
@@ -99,12 +101,62 @@ describe("ProviderConnectionSchema", () => {
   });
 
   it("has no field capable of holding a secret", () => {
-    // The persisted record must never be able to carry a key or token. Guard
-    // the shape itself, because a later "convenience" field would be a
-    // credential-storage regression.
-    const keys = Object.keys(ProviderConnectionSchema.shape);
-    const forbidden = /key|token|secret|verifier|password|auth_?header/i;
-    expect(keys.filter((key) => forbidden.test(key))).toEqual([]);
+    // Walk every leaf and allowlist only verified non-secret strings. A new
+    // arbitrary string field fails even if its name matches no secret keyword.
+    expect(() => assertProviderConnectionIsSecretFree()).not.toThrow();
+  });
+
+  it("rejects a schema extended with a new non-allowlisted string field", () => {
+    const extended = ProviderConnectionSchema.extend({
+      arbitraryNewField: z.string().optional(),
+    });
+    expect(() => assertProviderConnectionIsSecretFree(extended)).toThrow(/arbitraryNewField/);
+  });
+
+  it("rejects a schema extended with a credential-shaped field", () => {
+    const extended = ProviderConnectionSchema.extend({ apiKey: z.string() });
+    expect(() => assertProviderConnectionIsSecretFree(extended)).toThrow(/apiKey/);
+  });
+
+  it("rejects a refined string hidden behind a wrapper", () => {
+    const extended = ProviderConnectionSchema.extend({
+      secretNote: z.string().refine(() => true),
+    });
+    expect(() => assertProviderConnectionIsSecretFree(extended)).toThrow(/secretNote/);
+  });
+
+  it("rejects a map of strings", () => {
+    const extended = ProviderConnectionSchema.extend({
+      apiTokens: z.record(z.string(), z.string()),
+    });
+    expect(() => assertProviderConnectionIsSecretFree(extended)).toThrow(/apiTokens/);
+  });
+
+  it("rejects a refined string under an allowlisted field name", () => {
+    const extended = ProviderConnectionSchema.extend({
+      connectionId: z.string().refine((value) => value.length > 0),
+    });
+    expect(() => assertProviderConnectionIsSecretFree(extended)).toThrow(/connectionId/);
+  });
+
+  it("rejects unknown, any, and intersection fields as secret-capable", () => {
+    const unknownField = ProviderConnectionSchema.extend({ unknownToken: z.unknown() });
+    expect(() => assertProviderConnectionIsSecretFree(unknownField)).toThrow(/unknownToken/);
+    const anyField = ProviderConnectionSchema.extend({ anyToken: z.any() });
+    expect(() => assertProviderConnectionIsSecretFree(anyField)).toThrow(/anyToken/);
+    const intersectionField = ProviderConnectionSchema.extend({
+      intersectionToken: z.intersection(z.object({}), z.object({ token: z.string() })),
+    });
+    expect(() => assertProviderConnectionIsSecretFree(intersectionField)).toThrow(
+      /intersectionToken/,
+    );
+  });
+
+  it("rejects a record of strings under an allowlisted field name", () => {
+    const extended = ProviderConnectionSchema.extend({
+      connectionId: z.record(z.string(), z.string()),
+    });
+    expect(() => assertProviderConnectionIsSecretFree(extended)).toThrow(/connectionId/);
   });
 });
 

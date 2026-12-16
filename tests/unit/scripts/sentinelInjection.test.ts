@@ -97,6 +97,7 @@ describe("findSentinels", () => {
 
 describe("runSentinelBuild", () => {
   const build = { name: "production", config: "webpack.prod.js", mode: "production" };
+  const emptyDist = { leaks: [], files: [] };
 
   it("injects the sentinel environment into the build", () => {
     let captured: { env: NodeJS.ProcessEnv } | null = null;
@@ -104,7 +105,11 @@ describe("runSentinelBuild", () => {
       captured = options;
       return { status: 0, stdout: "" };
     };
-    runSentinelBuild(build, { envImpl, scan: () => ({ status: 0, stdout: "" }) });
+    runSentinelBuild(build, {
+      envImpl,
+      scan: () => ({ status: 0, stdout: "" }),
+      scanDirectory: () => emptyDist,
+    });
 
     expect(captured).not.toBeNull();
     const env = (captured as unknown as { env: NodeJS.ProcessEnv } | null)?.env ?? {};
@@ -117,6 +122,7 @@ describe("runSentinelBuild", () => {
     const result = runSentinelBuild(build, {
       envImpl: () => ({ status: 0, stdout: "" }),
       scan: () => ({ status: 0, stdout: "" }),
+      scanDirectory: () => emptyDist,
     });
     expect(result.built).toBe(true);
     expect(result.leaks).toEqual([]);
@@ -126,6 +132,7 @@ describe("runSentinelBuild", () => {
     const result = runSentinelBuild(build, {
       envImpl: () => ({ status: 0, stdout: "" }),
       scan: () => ({ status: 1, stdout: "found a secret" }),
+      scanDirectory: () => emptyDist,
     });
     expect(result.leaks).toHaveLength(1);
   });

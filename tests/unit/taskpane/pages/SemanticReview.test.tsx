@@ -14,12 +14,15 @@ import { createEmptyProfile } from "../../../../src/core/domain/StyleProfile";
 import { createRecord } from "../../../../src/core/domain/ProfileRecord";
 import { hashText } from "../../../../src/shared/utils/text";
 import SemanticReview from "../../../../src/taskpane/pages/SemanticReview";
+import { AnnouncementProvider } from "../../../../src/taskpane/shell/announcementContext";
+import type { AnnouncementController } from "../../../../src/taskpane/settings/useAnnouncement";
 
 const mocks = vi.hoisted(() => ({
   readSelectionScope: vi.fn(),
   reviewSemanticSelection: vi.fn(),
   applyApprovedSemanticRevision: vi.fn(),
   saveSemanticReviewOutcome: vi.fn(),
+  announced: vi.fn(),
   /*
    * The watcher is mocked so these tests can decide, deliberately, whether the
    * host reports cursor movement. What it does with each answer is covered in
@@ -61,6 +64,24 @@ vi.mock("../../../../src/taskpane/settings/providerComposition", () => ({
   generalRegistryFromState: () => ({ name: "test-registry" }),
   createRegistryFromSettings: () => ({ name: "test" }),
 }));
+
+vi.mock("../../../../src/taskpane/settings/useAnnouncement", async (importOriginal) => {
+  const actual = (await importOriginal()) as {
+    useAnnouncement: (delayMs?: number) => AnnouncementController;
+  };
+  return {
+    useAnnouncement: (delayMs?: number) => {
+      const controller = actual.useAnnouncement(delayMs);
+      return {
+        ...controller,
+        announce: (message: string, owner?: object) => {
+          mocks.announced(message);
+          controller.announce(message, owner);
+        },
+      };
+    },
+  };
+});
 
 const SELECTION = "The pour completed on 3 March 2026 and the cube cured for 28 days.";
 const REVISED = "The pour finished on 3 March 2026 and the cube cured for 28 days.";
@@ -123,7 +144,7 @@ function reviewResult() {
 /** A real uuid: `ProfileRecordSchema` requires one, and the page reads the id back. */
 const PROFILE_ID = "3f1c8f2e-6f2a-4a3f-9a5e-2f0a1b2c3d4e";
 
-function semanticState(): Record<string, unknown> {
+function semanticState(semanticOptIn = true): Record<string, unknown> {
   const profile = createEmptyProfile("Learned semantic style", 1, "semantic");
   return {
     version: 14,
@@ -132,7 +153,7 @@ function semanticState(): Record<string, unknown> {
       openAiCredentialMode: "broker",
       autoScan: false,
       consistencyReviewConsent: false,
-      semanticOptIn: true,
+      semanticOptIn,
     },
     providerConnections: [],
     activeSemanticProfileId: PROFILE_ID,
@@ -150,8 +171,8 @@ function semanticState(): Record<string, unknown> {
 
 mocks.state = semanticState();
 
-function renderPage(overrides: Record<string, unknown> = {}) {
-  return render(
+function pageElement(overrides: Record<string, unknown> = {}) {
+  return (
     <SemanticReview
       onBack={() => undefined}
       onOpenSettings={() => undefined}
@@ -159,8 +180,12 @@ function renderPage(overrides: Record<string, unknown> = {}) {
       session={null}
       onSession={() => undefined}
       {...overrides}
-    />,
+    />
   );
+}
+
+function renderPage(overrides: Record<string, unknown> = {}) {
+  return render(<AnnouncementProvider>{pageElement(overrides)}</AnnouncementProvider>);
 }
 
 describe("the Semantic Review page", () => {
@@ -172,6 +197,7 @@ describe("the Semantic Review page", () => {
     mocks.saveSemanticReviewOutcome.mockReset();
     mocks.watchDocumentSelection.mockReset();
     mocks.stopWatchingDocumentSelection.mockReset();
+    mocks.announced.mockReset();
     // Subscribed, by default. Every pre-P16 test in this file would otherwise be
     // asserting against a host with no selection event, which is the degraded
     // path and is asserted separately below.
@@ -198,6 +224,10 @@ describe("the Semantic Review page", () => {
 
     await waitFor(() => expect(mocks.reviewSemanticSelection).toHaveBeenCalledTimes(1));
     expect(document.querySelectorAll('[role="status"], [role="alert"]')).toHaveLength(1);
+    expect(document.querySelector('[role="status"]')).toHaveAttribute(
+      "data-shell-announcement",
+      "true",
+    );
   });
 
   describe("following the cursor", () => {
@@ -242,6 +272,41 @@ describe("the Semantic Review page", () => {
       );
       // The manual control is the fallback, so it has to still be there.
       expect(screen.getByRole("button", { name: /use current selection/i })).toBeInTheDocument();
+    });
+
+    it("keeps the tracking copy truthful when the subscription refuses asynchronously", async () => {
+      let resolveSubscription!: (value: boolean) => void;
+      mocks.watchDocumentSelection.mockImplementation(
+        () =>
+          new Promise<boolean>((resolve) => {
+            resolveSubscription = resolve;
+          }),
+      );
+      renderPage();
+
+      // A refusal that arrives after mount must not leave "follows the cursor"
+      // on screen; the promise resolves only from the host callback.
+      resolveSubscription(false);
+      expect(await screen.findByTestId("tf-semantic-tracking")).toHaveTextContent(
+        /does not report cursor movement/i,
+      );
+      expect(screen.queryByText(/follows the cursor/i)).not.toBeInTheDocument();
+    });
+
+    it("turns tracking copy on when the subscription succeeds asynchronously", async () => {
+      let resolveSubscription!: (value: boolean) => void;
+      mocks.watchDocumentSelection.mockImplementation(
+        () =>
+          new Promise<boolean>((resolve) => {
+            resolveSubscription = resolve;
+          }),
+      );
+      renderPage();
+
+      resolveSubscription(true);
+      await waitFor(() =>
+        expect(screen.getByTestId("tf-semantic-tracking")).toHaveTextContent(/follows the cursor/i),
+      );
     });
 
     it("stops following the cursor once a review is on screen", async () => {
@@ -465,5 +530,55 @@ describe("the Semantic Review page", () => {
     await waitFor(() =>
       expect(screen.getByText(/cannot replace part of a paragraph/)).toBeInTheDocument(),
     );
+  });
+
+  it("does not call the provider when semantic consent is off", async () => {
+    mocks.state = semanticState(false);
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: /use current selection/i }));
+
+    expect(screen.getByRole("button", { name: /review selection/i })).toBeDisabled();
+    expect(screen.getByText(/needs its own consent/i)).toBeInTheDocument();
+    expect(mocks.reviewSemanticSelection).not.toHaveBeenCalled();
+  });
+
+  it("gates a failed review's retry after consent is withdrawn", async () => {
+    mocks.reviewSemanticSelection.mockRejectedValue(new Error("provider failed"));
+    const view = renderPage();
+    await userEvent.click(screen.getByRole("button", { name: /use current selection/i }));
+    await userEvent.click(screen.getByRole("button", { name: /review selection/i }));
+
+    const retry = await screen.findByRole("button", { name: /try again/i });
+    expect(retry).toBeEnabled();
+    expect(mocks.reviewSemanticSelection).toHaveBeenCalledTimes(1);
+
+    mocks.state = semanticState(false);
+    view.rerender(<AnnouncementProvider>{pageElement()}</AnnouncementProvider>);
+    const blockedRetry = await screen.findByRole("button", { name: /try again/i });
+    expect(blockedRetry).toBeDisabled();
+    expect(mocks.reviewSemanticSelection).toHaveBeenCalledTimes(1);
+  });
+
+  it("announces an assertive review error once through role=alert, not the polite region", async () => {
+    const errorCopy = "Something went wrong asking your provider. Try again.";
+    mocks.reviewSemanticSelection.mockRejectedValue(new Error("provider failed"));
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: /use current selection/i }));
+    mocks.announced.mockClear();
+    await userEvent.click(screen.getByRole("button", { name: /review selection/i }));
+
+    const alerts = await screen.findAllByRole("alert");
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toHaveTextContent(errorCopy);
+    /*
+     * The polite controller writes through a 400 ms timer, so checking the
+     * region immediately would pass even if the error were queued politely.
+     * The spy observes `announce` at call time, before the debounce, and proves
+     * the assertive error never enters the polite path at all.
+     */
+    expect(mocks.announced).not.toHaveBeenCalled();
+    const region = document.querySelector('[data-shell-announcement="true"]');
+    expect(region).not.toHaveTextContent(errorCopy);
+    expect(document.querySelectorAll('[data-shell-announcement="true"]')).toHaveLength(1);
   });
 });

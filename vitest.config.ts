@@ -13,6 +13,12 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text", "json", "html", "lcov"],
+      /*
+       * The V8 coverage gate measures the exercised core modules below. The
+       * taskpane layer and entrypoint TSX files are intentionally excluded: they
+       * are verified by component tests and the production build, not by this
+       * gate. Their absence here is not a coverage claim.
+       */
       include: [
         "src/analysis/**/*.ts",
         "src/changes/**/*.ts",

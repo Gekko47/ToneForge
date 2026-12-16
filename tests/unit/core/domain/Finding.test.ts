@@ -52,4 +52,48 @@ describe("FindingSchema", () => {
     const result = FindingSchema.safeParse({ ...base, confidence: 1.5 });
     expect(result.success).toBe(false);
   });
+
+  it("requires a matching target on structural range units", () => {
+    expect(
+      FindingSchema.safeParse({ ...base, range: { start: 0, end: 1, unit: "table" } }).success,
+    ).toBe(false);
+    expect(
+      FindingSchema.safeParse({
+        ...base,
+        range: { start: 0, end: 1, unit: "table" },
+        target: { kind: "table", index: 0 },
+      }).success,
+    ).toBe(true);
+    expect(
+      FindingSchema.safeParse({
+        ...base,
+        range: { start: 0, end: 1, unit: "header" },
+        target: { kind: "header", index: 0, sectionIndex: 0 },
+      }).success,
+    ).toBe(true);
+  });
+
+  it("rejects a target whose kind does not match the range unit", () => {
+    expect(
+      FindingSchema.safeParse({
+        ...base,
+        range: { start: 0, end: 1, unit: "section" },
+        target: { kind: "table", index: 0 },
+      }).success,
+    ).toBe(false);
+    expect(
+      FindingSchema.safeParse({
+        ...base,
+        range: { start: 0, end: 5, unit: "character" },
+        target: { kind: "paragraph", index: 0 },
+      }).success,
+    ).toBe(false);
+    expect(
+      FindingSchema.safeParse({
+        ...base,
+        range: { start: 0, end: 1, unit: "paragraph" },
+        target: { kind: "list", paragraphIndex: 0 },
+      }).success,
+    ).toBe(true);
+  });
 });

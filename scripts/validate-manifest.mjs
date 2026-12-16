@@ -85,6 +85,95 @@ function flattenJsonActions(manifest) {
   return actions;
 }
 
+function flattenJsonSurfaceControls(manifest) {
+  const controls = [];
+  for (const extension of manifest?.extensions ?? []) {
+    for (const ribbon of extension?.ribbons ?? []) {
+      for (const tab of ribbon?.tabs ?? []) {
+        for (const group of tab?.groups ?? []) {
+          for (const control of group?.controls ?? []) {
+            if (control?.id) controls.push(control);
+          }
+        }
+      }
+    }
+    for (const menuSurface of extension?.contextMenus ?? []) {
+      for (const menu of menuSurface?.menus ?? []) {
+        for (const control of menu?.controls ?? []) {
+          if (control?.id) controls.push(control);
+        }
+      }
+    }
+  }
+  return controls;
+}
+
+/** Require the unified manifest to expose one control for the general taskpane. */
+function validateJsonTaskpaneOpener(manifest, errors) {
+  const openers = flattenJsonSurfaceControls(manifest).filter(
+    (control) => control.actionId === "ToneForgeTaskpane",
+  );
+  if (openers.length !== 1) {
+    errors.push(
+      `manifest.json must declare exactly one control that opens the general taskpane (actionId ToneForgeTaskpane); found ${openers.length}`,
+    );
+  }
+  const ribbonOpeners = [];
+  const allTabs = [];
+  for (const extension of manifest?.extensions ?? []) {
+    for (const ribbon of extension?.ribbons ?? []) {
+      for (const tab of ribbon?.tabs ?? []) {
+        allTabs.push(tab);
+        for (const group of tab?.groups ?? []) {
+          for (const control of group?.controls ?? []) {
+            if (control?.actionId === "ToneForgeTaskpane") {
+              ribbonOpeners.push({ control, tab });
+            }
+          }
+        }
+      }
+    }
+  }
+  if (openers.length === 1 && ribbonOpeners.length !== 1) {
+    errors.push(
+      "manifest.json general taskpane opener must be placed on a ribbon tab, not only a context menu",
+    );
+  }
+  if (ribbonOpeners.length === 1) {
+    const { tab } = ribbonOpeners[0];
+    const label = typeof tab?.label === "string" ? tab.label.trim() : "";
+    if (label.length === 0) {
+      errors.push("manifest.json general taskpane opener tab must have a label");
+    } else if (allTabs.some((other) => other !== tab && other?.label === tab.label)) {
+      errors.push(
+        `manifest.json general taskpane opener tab label "${tab.label}" duplicates another ribbon tab label; Word would show two identical tabs`,
+      );
+    }
+  }
+  const action = flattenJsonActions(manifest).get("ToneForgeTaskpane");
+  if (!action) {
+    errors.push(
+      "manifest.json is missing runtime action for the general taskpane: ToneForgeTaskpane",
+    );
+  } else {
+    if (action.type !== "openPage") {
+      errors.push(
+        `manifest.json general taskpane action ToneForgeTaskpane must be openPage, got ${action.type}`,
+      );
+    }
+    if (action.runtimeId !== "taskpane") {
+      errors.push(`ToneForgeTaskpane must belong to runtime taskpane, got ${action.runtimeId}`);
+    }
+  }
+  const taskpaneRuntime = (manifest.extensions ?? [])
+    .flatMap((extension) => extension?.runtimes ?? [])
+    .find((runtime) => runtime?.id === "taskpane");
+  const page = taskpaneRuntime?.code?.page;
+  if (typeof page !== "string" || !page.endsWith("/taskpane.html")) {
+    errors.push(`manifest.json taskpane runtime must open taskpane.html, got ${page ?? "none"}`);
+  }
+}
+
 function validateUnifiedStructure(manifest, errors) {
   if (manifest.manifestVersion !== "1.30") {
     errors.push(`Expected manifestVersion "1.30", got ${manifest.manifestVersion}`);
@@ -765,6 +854,7 @@ export async function validateManifests({
   if (!manifest || !definitions) return errors;
 
   validateUnifiedStructure(manifest, errors);
+  validateJsonTaskpaneOpener(manifest, errors);
   const xml = suppliedXml ?? validateXmlFallback(xmlManifestPath, manifest.id, errors);
   if (xml) {
     // Here, not inside validateXmlFallback: a caller supplying the XML directly

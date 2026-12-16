@@ -48,8 +48,8 @@ describe("every typography finding carries a correction the planner can build (C
     { category: "typography.decimalSeparator", text: "a 3,5 b", rules: typography() },
     {
       category: "typography.thousandsSeparator",
-      text: "a 1.000 b",
-      rules: typography({ thousandsSeparator: "comma" }),
+      text: "a 1,000 b",
+      rules: typography({ decimalSeparator: "dot", thousandsSeparator: "space" }),
     },
     { category: "typography.ellipsis", text: "a ... b", rules: typography() },
     { category: "typography.whitespace", text: "a  b", rules: typography() },

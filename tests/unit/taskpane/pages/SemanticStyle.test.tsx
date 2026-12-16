@@ -15,6 +15,8 @@ import userEvent from "@testing-library/user-event";
 import { createEmptyProfile } from "../../../../src/core/domain/StyleProfile";
 import { createRecord } from "../../../../src/core/domain/ProfileRecord";
 import SemanticStyle from "../../../../src/taskpane/pages/SemanticStyle";
+import { AnnouncementProvider } from "../../../../src/taskpane/shell/announcementContext";
+import type { AnnouncementController } from "../../../../src/taskpane/settings/useAnnouncement";
 
 const mocks = vi.hoisted(() => ({
   learnStyleDraft: vi.fn(),
@@ -26,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   isRemoteProviderConfigured: vi.fn(() => true),
   getDocumentSnapshot: vi.fn(),
   getSelectionText: vi.fn(async () => ""),
+  announced: vi.fn(),
   state: {} as Record<string, unknown>,
 }));
 
@@ -61,6 +64,24 @@ vi.mock("../../../../src/taskpane/settings/providerComposition", () => ({
   createRegistryFromSettings: () => ({ name: "test" }),
 }));
 
+vi.mock("../../../../src/taskpane/settings/useAnnouncement", async (importOriginal) => {
+  const actual = (await importOriginal()) as {
+    useAnnouncement: (delayMs?: number) => AnnouncementController;
+  };
+  return {
+    useAnnouncement: (delayMs?: number) => {
+      const controller = actual.useAnnouncement(delayMs);
+      return {
+        ...controller,
+        announce: (message: string, owner?: object) => {
+          mocks.announced(message);
+          controller.announce(message, owner);
+        },
+      };
+    },
+  };
+});
+
 const PROFILE_ID = "3f1c8f2e-6f2a-4a3f-9a5e-2f0a1b2c3d4e";
 /** A different id, so a freshly learned draft is visibly not the active one. */
 const LEARNED_ID = "7c4b1e90-3d55-4a1c-8e6b-91d0f2a3b5c7";
@@ -91,7 +112,11 @@ function semanticState(semanticOptIn = true): Record<string, unknown> {
 }
 
 function renderPage() {
-  return render(<SemanticStyle onBack={() => undefined} onOpenSettings={() => undefined} />);
+  return render(
+    <AnnouncementProvider>
+      <SemanticStyle onBack={() => undefined} onOpenSettings={() => undefined} />
+    </AnnouncementProvider>,
+  );
 }
 
 /**
@@ -174,6 +199,7 @@ describe("the Semantic Style page", () => {
     mocks.syncSemanticRibbon.mockReset();
     mocks.setActiveSemanticProfile.mockReset();
     mocks.isRemoteProviderConfigured.mockReturnValue(true);
+    mocks.announced.mockReset();
   });
 
   it("frames the page in the four profile stages and says where the record stands", () => {
@@ -335,6 +361,30 @@ describe("the Semantic Style page", () => {
       expect(identify).toBeDisabled();
       await userEvent.click(screen.getByLabelText(/identify from this sample anyway/i));
       expect(screen.getByRole("button", { name: /identify style/i })).toBeEnabled();
+    });
+
+    it("announces an assertive learn error once through role=alert, not the polite region", async () => {
+      mocks.learnStyleDraft.mockRejectedValue(new Error("Learning failed."));
+      renderPage();
+
+      await userEvent.click(screen.getByLabelText(/paste a sample of your writing/i));
+      await userEvent.paste(sampleOf(320));
+      await userEvent.click(screen.getByRole("button", { name: /use this text/i }));
+      await userEvent.click(await screen.findByRole("button", { name: /identify style/i }));
+
+      const alerts = await screen.findAllByRole("alert");
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0]).toHaveTextContent("Learning failed.");
+      /*
+       * The polite controller writes through a 400 ms timer, so checking the
+       * region immediately would pass even if the error were queued politely.
+       * The spy observes `announce` at call time, before the debounce, and proves
+       * the assertive error never enters the polite path at all.
+       */
+      expect(mocks.announced).not.toHaveBeenCalled();
+      const region = document.querySelector('[data-shell-announcement="true"]');
+      expect(region).toHaveTextContent("");
+      expect(document.querySelectorAll('[data-shell-announcement="true"]')).toHaveLength(1);
     });
   });
 
@@ -563,20 +613,25 @@ describe("the Semantic Style page", () => {
   it("keeps exactly one live region, even with the record section mounted", () => {
     renderPage();
 
-    // ADR-0062: one per page. `ProfileRecordSection` renders its own polite
-    // region on the Profile page, where nothing else speaks; mounted here it
-    // hands the sentence to this page's region instead, so publishing a draft
-    // cannot speak from a second place.
+    // ADR-0062: one per pane. `ProfileRecordSection` never renders its own
+    // region; its sentence is folded into this page's derived announcement and
+    // announced through the shell controller.
     expect(document.querySelectorAll('[role="status"], [role="alert"]')).toHaveLength(1);
+    expect(document.querySelector('[role="status"]')).toHaveAttribute(
+      "data-shell-announcement",
+      "true",
+    );
   });
 
-  it("speaks a record action from the page's own region", async () => {
+  it("speaks a record action through the shell's single region", async () => {
     renderPage();
 
     await userEvent.click(screen.getByRole("button", { name: /publish draft/i }));
 
     // The one region's content, not a second region's.
-    const region = document.querySelector('[role="status"]');
-    expect(region?.textContent).toMatch(/draft published/i);
+    await waitFor(() => {
+      const region = document.querySelector('[role="status"]');
+      expect(region?.textContent).toMatch(/draft published/i);
+    });
   });
 });

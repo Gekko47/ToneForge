@@ -205,8 +205,9 @@ const WARNING_INTENT: Record<PaneWarning["tone"], "warning" | "error"> = {
  * grows the header rather than clipping a pill.
  *
  * Accessibility (spec §5.8): the warning is `role="note"`, never a live region.
- * The pane's one live region stays in [`AppShell`](./AppShell.tsx:42) (ADR-0062),
- * so a header warning cannot announce over a scan result.
+ * The pane's one live region lives in
+ * [`announcementContext.tsx`](./announcementContext.tsx) (`AnnouncementProvider`,
+ * ADR-0062), so a header warning cannot announce over a scan result.
  */
 export function PaneHeader({
   title,

@@ -179,6 +179,108 @@ describe("OpenAiAdapter (gateway-routed)", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["null", null],
+    ["scalar", "not an object"],
+    ["empty object", {}],
+    ["missing content", { choices: [{ message: {} }] }],
+    ["wrong choices type", { choices: "nope" }],
+    ["invalid usage", { choices: [{ message: { content: "ok" } }], usage: { prompt_tokens: 1.5 } }],
+  ])("rejects a malformed response envelope (%s) without retrying", async (_label, payload) => {
+    const fetchImpl = mockFetch(() => jsonResponse(payload));
+    const instance = new OpenAiAdapter({
+      gatewayBaseUrl: GATEWAY,
+      connection: connection(),
+      fetchImpl,
+      maxRetries: 2,
+    });
+    const error = (await instance
+      .complete({ prompt: "hi" })
+      .catch((err: unknown) => err)) as LlmError;
+    expect(error).toBeInstanceOf(LlmError);
+    expect(error.retryable).toBe(false);
+    expect(error.status).toBe(200);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("treats an abort during an in-flight request as a non-retryable caller abort", async () => {
+    const controller = new AbortController();
+    let calls = 0;
+    const fetchImpl = mockFetch((_url, init) => {
+      calls += 1;
+      return new Promise((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () =>
+          reject(new DOMException("aborted", "AbortError")),
+        );
+      });
+    });
+    const instance = new OpenAiAdapter({
+      gatewayBaseUrl: GATEWAY,
+      connection: connection(),
+      fetchImpl,
+      maxRetries: 2,
+    });
+    const pending = instance
+      .complete({ prompt: "hi", signal: controller.signal })
+      .catch((err: unknown) => err);
+    controller.abort();
+    const error = (await pending) as LlmError;
+    expect(error).toBeInstanceOf(LlmError);
+    expect(error.retryable).toBe(false);
+    expect(error.message).toMatch(/aborted by caller/);
+    expect(calls).toBe(1);
+  });
+
+  it("stops retrying when the caller aborts during the backoff wait", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(1);
+    try {
+      const controller = new AbortController();
+      let calls = 0;
+      const fetchImpl = mockFetch(() => {
+        calls += 1;
+        return jsonResponse({}, 503, "Unavailable");
+      });
+      const instance = new OpenAiAdapter({
+        gatewayBaseUrl: GATEWAY,
+        connection: connection(),
+        fetchImpl,
+        maxRetries: 2,
+      });
+      const pending = instance
+        .complete({ prompt: "hi", signal: controller.signal })
+        .catch((err: unknown) => err);
+      await vi.advanceTimersByTimeAsync(0);
+      controller.abort();
+      const error = (await pending) as LlmError;
+      expect(error).toBeInstanceOf(LlmError);
+      expect(error.retryable).toBe(false);
+      expect(error.message).toMatch(/aborted by caller/);
+      expect(calls).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("rejects invalid programmatic retry and timeout values", () => {
+    expect(
+      () =>
+        new OpenAiAdapter({
+          gatewayBaseUrl: GATEWAY,
+          connection: connection(),
+          maxRetries: -1,
+        }),
+    ).toThrow(RangeError);
+    expect(
+      () =>
+        new OpenAiAdapter({
+          gatewayBaseUrl: GATEWAY,
+          connection: connection(),
+          timeoutMs: -1,
+        }),
+    ).toThrow(RangeError);
+  });
+
   it("treats 401 as non-retryable so a rejected connection is not retried", async () => {
     const fetchImpl = mockFetch(() => jsonResponse({}, 401, "Unauthorized"));
     const error = (await adapter(fetchImpl)

@@ -8,7 +8,7 @@
  *
  * The rule: a preview is built from a full scan, and never from a narrowed
  * one. A narrowed scan examined a few paragraphs; a plan derived from it would
- * describe changes to a document that was never read, and `applyPendingPlan`
+ * describe changes to a document that was never read, and `applyReviewedPlan`
  * would then refuse it on a hash mismatch at exactly the moment the user
  * believed they had reviewed something real. Reporting the gap instead is
  * honest and costs one button press the user chose to make themselves.

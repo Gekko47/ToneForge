@@ -8,8 +8,9 @@
  * one the user most recently asked for.
  */
 
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { sampleFinding } from "../../fixtures/sampleDocs";
+import { subscribeToHostMoves } from "../../../src/word/selectionWatcher";
 
 const mocks = vi.hoisted(() => ({
   navigateToFinding: vi.fn(),
@@ -148,5 +149,52 @@ describe("the shared finding-navigation guard", () => {
 
     const result = await outcome;
     expect(result.superseded).toBe(true);
+  });
+
+  describe("host selection moves", () => {
+    const originalOffice = (globalThis as { Office?: unknown }).Office;
+
+    afterEach(() => {
+      (globalThis as { Office?: unknown }).Office = originalOffice;
+    });
+
+    it("invalidates the guard when the host reports a selection move", async () => {
+      let hostHandler: (() => void) | undefined;
+      (globalThis as { Office?: unknown }).Office = {
+        context: {
+          document: {
+            addHandlerAsync: (
+              _event: string,
+              handler: () => void,
+              callback?: (result: { status: number }) => void,
+            ) => {
+              hostHandler = handler;
+              callback?.({ status: 0 });
+            },
+            removeHandlerAsync: (
+              _event: string,
+              _options: unknown,
+              callback?: (result: { status: number }) => void,
+            ) => callback?.({ status: 0 }),
+          },
+        },
+      };
+      mocks.navigateToFinding.mockResolvedValue({
+        navigated: true,
+        method: "offsets",
+        message: "Selected.",
+      });
+      const finding = sampleFinding();
+      const unsubscribe = await subscribeToHostMoves(reportHostMoved);
+      try {
+        await goToFinding(finding);
+        hostHandler?.();
+        await goToFinding(finding);
+      } finally {
+        await unsubscribe();
+      }
+
+      expect(mocks.navigateToFinding).toHaveBeenCalledTimes(2);
+    });
   });
 });

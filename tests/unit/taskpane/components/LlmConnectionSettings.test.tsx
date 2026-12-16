@@ -113,7 +113,7 @@ describe("LlmConnectionSettings", () => {
     const generalCard = screen.getByLabelText("General LLM");
     expect(
       within(generalCard).getByText(
-        /Connect a provider to enable Semantic Review and consistency extraction/i,
+        /Connect OpenRouter to enable Semantic Review and consistency extraction/i,
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/no general llm binding is configured yet/i)).not.toBeInTheDocument();
@@ -129,7 +129,7 @@ describe("LlmConnectionSettings", () => {
 
     expect(
       screen.queryByText(
-        /Connect a provider to enable Semantic Review and consistency extraction/i,
+        /Connect OpenRouter to enable Semantic Review and consistency extraction/i,
       ),
     ).not.toBeInTheDocument();
   });
@@ -139,11 +139,26 @@ describe("LlmConnectionSettings", () => {
     render(<LlmConnectionSettings state={state} onStateChange={vi.fn()} />);
 
     expect(
-      screen.getByText(/Connect a provider to enable Semantic Review and consistency extraction/i),
+      screen.getByText(/Connect OpenRouter to enable Semantic Review and consistency extraction/i),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Connect a provider to enable consistency adjudication/i),
+      screen.getByText(/Connect OpenRouter to enable consistency adjudication/i),
     ).toBeInTheDocument();
+  });
+
+  it("does not show Connected for a connection the runtime refuses", () => {
+    const bindings = LlmRoleBindingsSchema.parse({
+      general: { role: "general", provider: "openai", connectionId: "c1" },
+    });
+    const conns = {
+      c1: makeConnection("c1", "openai", {
+        baseOrigin: { origin: "https://evil.example", classification: "policyRejected" },
+      }),
+    };
+    const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
+    render(<LlmConnectionSettings state={state} onStateChange={vi.fn()} />);
+
+    expect(screen.queryByText(/Connected — openai/)).not.toBeInTheDocument();
   });
 
   it("states that each permission covers one feature, and what consistency sends", () => {

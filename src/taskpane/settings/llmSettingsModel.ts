@@ -14,6 +14,8 @@ import {
 } from "../../core/domain/LlmRole";
 import type { ProviderConnection } from "../../core/domain/ProviderConnection";
 import { connectionsById } from "./llmRoles";
+import { effectiveRoleConnection } from "./providerComposition";
+import { CONTROL_LABEL } from "../../shared/utils/controlLabels";
 
 export interface RoleConnectionView {
   role: LlmRole;
@@ -27,7 +29,7 @@ export interface RoleConnectionView {
 /**
  * Build the view state for both LLM roles from persisted state.
  *
- * Uses `connectionForRole` to resolve the effective connection, which
+ * Uses `effectiveRoleConnection` to resolve the effective connection, which
  * honours the `reuseGeneral` toggle on the decision role.
  */
 export function buildRoleConnectionViews(state: PersistedState): RoleConnectionView[] {
@@ -36,19 +38,14 @@ export function buildRoleConnectionViews(state: PersistedState): RoleConnectionV
   const roles: LlmRole[] = ["general", "consistency_decision"];
   return roles.map((role) => {
     const binding = bindings?.[role];
-    const effectiveRole: LlmRole =
-      role === "consistency_decision" && binding?.reuseGeneral ? "general" : role;
-    const effectiveBinding = bindings?.[effectiveRole];
-    const connection = effectiveBinding ? connections[effectiveBinding.connectionId] : undefined;
-    const reuseGeneral = role === "consistency_decision" && binding?.reuseGeneral === true;
+    const runtime = effectiveRoleConnection(role, state.settings, bindings, connections);
     return {
       role,
       binding,
-      connection,
+      connection: runtime.connection,
       purpose: binding?.purpose ?? DEFAULT_ROLE_PURPOSE[role],
-      reuseGeneral,
-      configured:
-        binding !== undefined && connection !== undefined && connection.status === "connected",
+      reuseGeneral: role === "consistency_decision" && binding?.reuseGeneral === true,
+      configured: binding !== undefined && runtime.usable,
     };
   });
 }
@@ -76,11 +73,11 @@ export function fallbackPolicyDescription(policy: DecisionFallbackPolicy): strin
 
 export const ROLE_LABELS: Record<LlmRole, { title: string; description: string }> = {
   general: {
-    title: "General LLM",
+    title: CONTROL_LABEL.generalLlm,
     description: "Primary model for semantic review and consistency extraction.",
   },
   consistency_decision: {
-    title: "Consistency decision LLM",
+    title: CONTROL_LABEL.consistencyDecisionLlm,
     description: "Adjudicates ambiguity the deterministic engine cannot resolve.",
   },
 };

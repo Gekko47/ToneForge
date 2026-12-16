@@ -189,6 +189,94 @@ describe("R5 decision: contextExpansion", () => {
     expect(result[0]?.source).toBeDefined();
   });
 
+  it("slices surrounding paragraph text from evidence offsets with document provenance", () => {
+    const documentText = "First paragraph.\n\nSecond paragraph with delay.\n\nThird paragraph.";
+    const middleStart = documentText.indexOf("Second paragraph with delay.");
+    const middleText = "Second paragraph with delay.";
+    const claimsForSlice = [
+      normalisedClaim({
+        id: "claim-1",
+        evidence: {
+          documentId: "doc-1",
+          sectionPath: [],
+          paragraphId: "p-1-1",
+          startOffset: middleStart,
+          endOffset: middleStart + middleText.length,
+          exactText: middleText,
+          evidenceHash: "hash",
+        },
+      }),
+    ];
+    const candidatesForSlice = [candidate(["claim-1"])];
+    const result = expandContext(
+      [{ type: "CTX-SURROUNDING-PARAGRAPHS", candidateId: "cand-1", parameters: {} }],
+      indices,
+      claimsForSlice,
+      candidatesForSlice,
+      documentText,
+    );
+    expect(result[0]?.content).toContain("First paragraph.");
+    expect(result[0]?.content).toContain("Second paragraph with delay.");
+    expect(result[0]?.content).toContain("Third paragraph.");
+    expect(result[0]?.source).toBe("document");
+  });
+
+  it("includes definition-like claims whose class is QUALIFICATION", () => {
+    const definition = normalisedClaim({
+      id: "claim-def",
+      claimClass: "QUALIFICATION",
+      predicate: { text: "handover means the date the works are completed", kind: "definition" },
+      evidence: {
+        documentId: "doc-1",
+        sectionPath: [],
+        paragraphId: "p-1-0",
+        startOffset: 0,
+        endOffset: 10,
+        exactText: "handover m",
+        evidenceHash: "hash",
+      },
+    });
+    const definitionIndices: ConsistencyIndices = {
+      ...indices,
+      terminology: {
+        terms: ["handover"],
+        claimsFor: (term) => (term === "handover" ? ["claim-def"] : []),
+      },
+    };
+    const result = expandContext(
+      [{ type: "CTX-TERM-DEFINITION", candidateId: "cand-1", parameters: { term: "handover" } }],
+      definitionIndices,
+      [definition],
+      [candidate(["claim-def"])],
+      documentText,
+    );
+    expect(result[0]?.content).toContain("handover means the date the works are completed");
+    expect(result[0]?.source).toBe("index");
+  });
+
+  it("reports index provenance for index-sourced expansion", () => {
+    const result = expandContext(
+      [{ type: "CTX-EVENT-HISTORY", candidateId: "cand-1", parameters: { eventId: "event-1" } }],
+      indices,
+      claims,
+      candidates,
+      documentText,
+    );
+    expect(result[0]?.source).toBe("index");
+  });
+
+  it("caps expansion requests at the maxExpansions budget", () => {
+    const requests: readonly ContextRequest[] = [
+      { type: "CTX-EVENT-HISTORY", candidateId: "cand-1", parameters: { eventId: "event-1" } },
+      { type: "CTX-PROGRAMME-HISTORY", candidateId: "cand-1", parameters: { programmeId: "p-1" } },
+      { type: "CTX-RELATED-CLAIMS", candidateId: "cand-1", parameters: {} },
+      { type: "CTX-VALUATION-BASIS", candidateId: "cand-1", parameters: {} },
+    ];
+    const capped = expandContext(requests, indices, claims, candidates, documentText, 2);
+    expect(capped).toHaveLength(2);
+    expect(expandContext(requests, indices, claims, candidates, documentText, 0)).toEqual([]);
+  });
+
   it("resolves a candidate's claims rather than treating the candidate id as a claim id", () => {
     const requests: readonly ContextRequest[] = [
       { type: "CTX-RELATED-CLAIMS", candidateId: "cand-1", parameters: {} },

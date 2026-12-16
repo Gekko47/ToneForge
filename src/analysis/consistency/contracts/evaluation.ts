@@ -43,6 +43,7 @@ export const EvaluationVectorSchema = z.object({
   samePeriod: z.boolean().optional(),
   sameScenario: z.boolean().optional(),
   sameBasis: z.boolean().optional(),
+  sameProgrammeBasis: z.boolean().optional(),
   sameAttribution: z.boolean().optional(),
   sameScope: z.boolean().optional(),
   valuesAgree: z.boolean().optional(),

@@ -18,6 +18,8 @@
 import { describe, expect, it } from "vitest";
 
 import { buildDeterministicCoverage } from "../../../../src/analysis/deterministic/coverage";
+import { coverageVerdict } from "../../../../src/taskpane/coverageVerdict";
+import { acceptBlockerReason } from "../../../../src/taskpane/reviewGate";
 import { createAnalysisContext } from "../../../../src/analysis/analysisContext";
 import { createGovernanceProfile } from "../../../../src/core/domain/GovernanceProfile";
 import { DocumentNodeSchema } from "../../../../src/core/domain/DocumentSnapshot";
@@ -54,14 +56,26 @@ const NO_STRUCTURAL_SUPPORT: AnalysisCapabilities = {
 
 interface ContextOptions {
   text?: string;
+  /** Text carried by the p-1 paragraph node when it differs from the analysis text. */
+  nodeText?: string;
   scope?: Partial<GovernanceProfile["scope"]>;
   capabilities?: Partial<AnalysisCapabilities>;
   /** Acquisition tokens naming what the host could not read. */
   unsupported?: string[];
   /** Acquisition tokens naming what this pass did not attempt. */
   notAttempted?: string[];
+  structuralCoverage?: "complete" | "partial" | "unsupported";
+  paragraphCollectionRead?: boolean;
+  analyzedCharacterCount?: number;
+  completeDocumentCharacterCount?: number;
+  analysisTruncated?: boolean;
   /** Extra nodes, so `sectionsExamined` and friends are not always zero. */
-  extraNodes?: Array<{ type: string; nodeId: string }>;
+  extraNodes?: Array<{
+    type: string;
+    nodeId: string;
+    text?: string;
+    includedInGovernance?: boolean;
+  }>;
 }
 
 function contextFor(options: ContextOptions = {}) {
@@ -83,7 +97,7 @@ function contextFor(options: ContextOptions = {}) {
     DocumentNodeSchema.parse({
       nodeId: "p-1",
       type: "paragraph",
-      text,
+      text: options.nodeText ?? text,
       sourcePath: "body/paragraph/0",
       editable: true,
       includedInGovernance: true,
@@ -93,11 +107,12 @@ function contextFor(options: ContextOptions = {}) {
       DocumentNodeSchema.parse({
         nodeId: node.nodeId,
         type: node.type,
+        ...(node.text === undefined ? {} : { text: node.text }),
         sourcePath: `body/${node.nodeId}`,
         editable: false,
-        includedInGovernance: true,
+        includedInGovernance: node.includedInGovernance ?? true,
         includedInAIReview: false,
-        protectionReason: "read-only-scope",
+        protectionReason: node.includedInGovernance === false ? "quoted-text" : "read-only-scope",
       }),
     ),
   ];
@@ -112,7 +127,7 @@ function contextFor(options: ContextOptions = {}) {
       analysisText: text,
       analysisStart: 0,
       analysisEnd: text.length,
-      analysisTruncated: false,
+      analysisTruncated: options.analysisTruncated ?? false,
       nodes,
     },
     formatting: {
@@ -129,11 +144,11 @@ function contextFor(options: ContextOptions = {}) {
       runId: "coverage-test",
       acquisitionReadCount: 1,
       syncCount: 2,
-      analyzedCharacterCount: text.length,
-      completeDocumentCharacterCount: text.length,
+      analyzedCharacterCount: options.analyzedCharacterCount ?? text.length,
+      completeDocumentCharacterCount: options.completeDocumentCharacterCount ?? text.length,
       fullBodyReadCount: 1,
-      paragraphCollectionRead: true,
-      structuralCoverage: "complete",
+      paragraphCollectionRead: options.paragraphCollectionRead ?? true,
+      structuralCoverage: options.structuralCoverage ?? "complete",
       unsupported: options.unsupported ?? [],
       notAttempted: options.notAttempted ?? [],
       incremental: false,
@@ -171,6 +186,82 @@ describe("coverage truthfulness (spec §9, §20, gate 12)", () => {
     const blocker = coverage.blockers.find((entry) => entry.scope === "tables");
     expect(blocker?.cause).toBe("unsupportedByHost");
     expect(blocker?.reason).toMatch(/required/);
+  });
+
+  it("treats degraded acquisition without a paragraph collection as incomplete", () => {
+    for (const unsupported of [["wordParagraphCollection"], ["paragraphCollection"]]) {
+      const coverage = buildDeterministicCoverage({
+        context: contextFor({
+          structuralCoverage: "unsupported",
+          paragraphCollectionRead: false,
+          unsupported,
+        }),
+      });
+
+      expect(coverage.complete).toBe(false);
+      expect(coverage.examinedScopes).not.toContain("body");
+      expect(coverage.examinedScopes).not.toContain("headings");
+      expect(coverage.examinedScopes).not.toContain("lists");
+      expect(coverage.unsupportedScopes).toEqual(
+        expect.arrayContaining(["body", "headings", "lists"]),
+      );
+      expect(coverage.excludedScopes).toEqual(
+        expect.arrayContaining(["body", "headings", "lists"]),
+      );
+      const bodyBlocker = coverage.blockers.find((blocker) => blocker.scope === "body");
+      expect(bodyBlocker?.cause).toBe("unsupportedByHost");
+      expect(bodyBlocker?.reason).toMatch(/paragraph|body/i);
+    }
+  });
+
+  it("treats structuralCoverage unsupported as a missing paragraph collection even without a token", () => {
+    const coverage = buildDeterministicCoverage({
+      context: contextFor({ structuralCoverage: "unsupported" }),
+    });
+
+    expect(coverage.complete).toBe(false);
+    expect(coverage.unsupportedScopes).toEqual(
+      expect.arrayContaining(["body", "headings", "lists"]),
+    );
+    expect(coverage.blockers.some((blocker) => blocker.scope === "body")).toBe(true);
+  });
+
+  it("refuses compliance when degraded acquisition meets a body-off policy", () => {
+    /*
+     * The policy can exclude the body from `requestedScopes`, so the
+     * requested-scope blocker loop has nothing to report. Degraded acquisition
+     * is still an unconditional body blocker, and the verdict cannot claim
+     * compliance.
+     */
+    for (const degraded of [
+      {
+        structuralCoverage: "unsupported" as const,
+        paragraphCollectionRead: false,
+        unsupported: ["wordParagraphCollection"],
+      },
+      {
+        structuralCoverage: "partial" as const,
+        paragraphCollectionRead: false,
+        unsupported: ["paragraphCollection"],
+      },
+    ]) {
+      const coverage = buildDeterministicCoverage({
+        context: contextFor({
+          scope: { includeBody: false, mandatoryScopes: [] },
+          ...degraded,
+        }),
+      });
+
+      expect(coverage.complete).toBe(false);
+      expect(coverage.requestedScopes).not.toContain("body");
+      expect(coverage.unsupportedScopes).toEqual(
+        expect.arrayContaining(["body", "headings", "lists"]),
+      );
+      const bodyBlocker = coverage.blockers.find((blocker) => blocker.scope === "body");
+      expect(bodyBlocker?.cause).toBe("unsupportedByHost");
+      expect(bodyBlocker?.reason).toMatch(/paragraph|body/i);
+      expect(coverageVerdict({ coverage, openFindings: 0 })).toBe("incomplete");
+    }
   });
 
   it("reports compliance for the same scan when the scope is not mandatory", () => {
@@ -231,6 +322,75 @@ describe("coverage truthfulness (spec §9, §20, gate 12)", () => {
 
     expect(coverage.complete).toBe(false);
     expect(coverage.blockers.some((blocker) => blocker.scope === "body")).toBe(true);
+  });
+
+  it("does not count duplicate or unknown examined node ids toward completeness", () => {
+    const coverage = buildDeterministicCoverage({
+      context: contextFor(),
+      examinedNodeIds: ["p-1", "p-1", "not-a-node"],
+    });
+
+    expect(coverage.paragraphsExamined).toBe(1);
+    expect(coverage.complete).toBe(false);
+    expect(coverage.blockers.some((blocker) => blocker.scope === "body")).toBe(true);
+  });
+
+  it("omits unexamined scopes and characters from a narrowed run", () => {
+    const coverage = buildDeterministicCoverage({
+      context: contextFor({
+        text: "First paragraph. Second paragraph.",
+        nodeText: "First paragraph.",
+        capabilities: {
+          supportsTables: true,
+          supportsSections: true,
+          supportsHeadersFooters: true,
+        },
+        scope: {
+          includeHeadersFooters: true,
+          mandatoryScopes: ["body", "headings"],
+        },
+        extraNodes: [
+          { type: "heading", nodeId: "hd-1", text: "Heading" },
+          { type: "listItem", nodeId: "l-1", text: "List item" },
+          { type: "table", nodeId: "t-1", text: "Table" },
+          { type: "section", nodeId: "s-1" },
+          { type: "header", nodeId: "h-1", text: "Header" },
+        ],
+      }),
+      examinedNodeIds: ["p-1"],
+      incremental: true,
+      incrementalReason: "Word reported 1 changed paragraph.",
+    });
+
+    expect(coverage.examinedScopes).toEqual(["body"]);
+    expect(coverage.excludedScopes).toEqual(
+      expect.arrayContaining(["headings", "lists", "tables", "sections", "headersFooters"]),
+    );
+    expect(coverage.textCharactersExamined).toBe("First paragraph.".length);
+  });
+
+  it("maps protected nodes to their own scopes rather than always body and headings", () => {
+    const coverage = buildDeterministicCoverage({
+      context: contextFor({
+        capabilities: {
+          supportsTables: true,
+          supportsSections: true,
+          supportsHeadersFooters: true,
+        },
+        scope: {
+          includeHeadersFooters: true,
+          mandatoryScopes: ["body", "headings"],
+        },
+        extraNodes: [
+          { type: "table", nodeId: "t-1", includedInGovernance: false },
+          { type: "header", nodeId: "h-1", includedInGovernance: false },
+        ],
+      }),
+    });
+
+    expect(coverage.protectedScopes).toContain("tables");
+    expect(coverage.protectedScopes).toContain("headersFooters");
+    expect(coverage.protectedScopes).not.toContain("headings");
   });
 
   it("counts the structural objects it actually examined", () => {
@@ -306,6 +466,19 @@ describe("coverage truthfulness (spec §9, §20, gate 12)", () => {
     expect(base.coverageFingerprint).not.toBe(widened.coverageFingerprint);
   });
 
+  it("changes the fingerprint when headings or lists examined change", () => {
+    const base = buildDeterministicCoverage({ context: contextFor() });
+    const withHeading = buildDeterministicCoverage({
+      context: contextFor({ extraNodes: [{ type: "heading", nodeId: "hd-1" }] }),
+    });
+    const withList = buildDeterministicCoverage({
+      context: contextFor({ extraNodes: [{ type: "listItem", nodeId: "l-1" }] }),
+    });
+
+    expect(withHeading.coverageFingerprint).not.toBe(base.coverageFingerprint);
+    expect(withList.coverageFingerprint).not.toBe(base.coverageFingerprint);
+  });
+
   it("excludes every mandatory scope it could not examine, with a stated cause", () => {
     const coverage = buildDeterministicCoverage({
       context: contextFor({
@@ -320,7 +493,9 @@ describe("coverage truthfulness (spec §9, §20, gate 12)", () => {
     coverage.blockers.forEach((blocker) => {
       expect(blocker.reason.length).toBeGreaterThan(10);
       expect(
-        (["unsupportedByHost", "excludedByPolicy", "protected"] as const).includes(blocker.cause),
+        (
+          ["unsupportedByHost", "excludedByPolicy", "truncatedAnalysisWindow", "protected"] as const
+        ).includes(blocker.cause),
       ).toBe(true);
     });
   });
@@ -338,5 +513,55 @@ describe("coverage truthfulness (spec §9, §20, gate 12)", () => {
       coverage.excludedScopes.includes(scope),
     );
     expect(overlap).toEqual([]);
+  });
+
+  it("refuses compliance and blocks Accept when the analysis window is shorter than the document", () => {
+    const coverage = buildDeterministicCoverage({
+      context: contextFor({
+        analyzedCharacterCount: 8,
+        completeDocumentCharacterCount: 60,
+      }),
+    });
+
+    expect(coverage.complete).toBe(false);
+    const bodyBlocker = coverage.blockers.find((blocker) => blocker.scope === "body");
+    expect(bodyBlocker?.reason).toBe("Analysis window is shorter than the complete document");
+    expect(bodyBlocker?.cause).toBe("truncatedAnalysisWindow");
+    expect(coverageVerdict({ coverage, openFindings: 0 })).toBe("incomplete");
+    expect(
+      acceptBlockerReason({
+        coverageIncomplete: !coverage.complete,
+        remainingScopes: coverage.blockers.map((blocker) => blocker.scope),
+        refreshingAfterApply: false,
+      }),
+    ).toBe("Coverage is incomplete. Re-scan the document before applying changes.");
+  });
+
+  it("refuses compliance when the identity flags the analysis as truncated", () => {
+    const coverage = buildDeterministicCoverage({
+      context: contextFor({ analysisTruncated: true }),
+    });
+
+    expect(coverage.complete).toBe(false);
+    expect(coverageVerdict({ coverage, openFindings: 0 })).toBe("incomplete");
+  });
+
+  it("keeps the truncation cause alongside another body blocker", () => {
+    const coverage = buildDeterministicCoverage({
+      context: contextFor({
+        structuralCoverage: "unsupported",
+        paragraphCollectionRead: false,
+        unsupported: ["wordParagraphCollection"],
+        analyzedCharacterCount: 8,
+        completeDocumentCharacterCount: 60,
+      }),
+    });
+
+    expect(coverage.complete).toBe(false);
+    const bodyCauses = coverage.blockers
+      .filter((blocker) => blocker.scope === "body")
+      .map((blocker) => blocker.cause);
+    expect(bodyCauses).toContain("unsupportedByHost");
+    expect(bodyCauses).toContain("truncatedAnalysisWindow");
   });
 });

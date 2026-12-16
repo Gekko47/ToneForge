@@ -324,7 +324,7 @@ function styleChange(finding: Finding, styleName: string): Change | null {
 
 function listLevelChange(finding: Finding, level: number): Change | null {
   const precondition = formattingPrecondition(finding);
-  if (!Number.isInteger(level) || level < 0 || precondition === null) return null;
+  if (!Number.isInteger(level) || level < 0 || level > 8 || precondition === null) return null;
   return makeChange({
     type: "setListLevel",
     range: toChangeRange(finding.range),

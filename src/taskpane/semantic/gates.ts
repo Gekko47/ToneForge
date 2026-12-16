@@ -19,15 +19,9 @@
  * caller already has.
  */
 
-/**
- * The longest selection a review will accept.
- *
- * Linear in the selection for both the prompt and the local preservation check,
- * so an unbounded selection is an unbounded request. A stated refusal above the
- * cap, rather than a silent truncation: a review of the first 20 000 characters of
- * someone's paragraph is not a review of their paragraph (spec §29, plan §14).
- */
-export const MAX_REVIEW_SELECTION_CHARS = 20_000;
+import { MAX_REVIEW_SELECTION_CHARS } from "../../shared/semanticReview";
+
+export { MAX_REVIEW_SELECTION_CHARS };
 
 /** What a blocked action needs the user to do, and where that lives. */
 export type SemanticRemedy =

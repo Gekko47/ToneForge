@@ -197,6 +197,61 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
   }, debounceMs);
 
   state.debouncedScan = debouncedScan;
+  let contentCheckTimer: ReturnType<typeof setTimeout> | null = null;
+  let contentCheckInFlight = false;
+
+  async function checkContentChanged(): Promise<void> {
+    contentCheckInFlight = true;
+    try {
+      await runInWord(async (context) => {
+        /*
+         * Compare against the same view and hash that produced
+         * `state.documentVersion`: the scan sets it from
+         * `report.documentIdentity.contentHash`, which is `hashDocument` over the
+         * accept-all view (`readBodyTextViews().fullText`). Hashing raw
+         * `body.text` here compared two different coordinate spaces, so a
+         * tracked deletion made the hashes disagree and every selection event
+         * scheduled a scan.
+         */
+        const views = await readBodyTextViews(context);
+        const text = views.fullText;
+        // If the host did not serve body text, we cannot compare content —
+        // scan conservatively rather than skip.
+        if (text.length === 0) {
+          scheduleScan();
+          return;
+        }
+        const currentHash = hashDocument(text);
+        if (currentHash === state.documentVersion) return;
+        scheduleScan();
+      });
+    } catch {
+      // If the content check itself fails, scan conservatively.
+      scheduleScan();
+    } finally {
+      contentCheckInFlight = false;
+    }
+  }
+
+  function scheduleContentCheck(): void {
+    if (!state.running) return;
+    // Skip the content guard before the first scan completes — we haven't
+    // recorded a document version yet, so we cannot know whether content changed.
+    if (state.documentVersion === "") {
+      scheduleScan();
+      return;
+    }
+    if (contentCheckTimer !== null) clearTimeout(contentCheckTimer);
+    contentCheckTimer = setTimeout(() => {
+      contentCheckTimer = null;
+      if (!state.running) return;
+      if (contentCheckInFlight) {
+        scheduleContentCheck();
+        return;
+      }
+      void checkContentChanged();
+    }, debounceMs);
+  }
 
   /** Perform the actual scan: get snapshot, find dirty nodes, run rules. */
   async function performScan(): Promise<void> {
@@ -217,6 +272,9 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
       if (isCurrent()) return false;
       state.supersededRuns += 1;
       logger.info("Superseded document scan result discarded", { runId });
+      // Surface the discard count on the current status rather than leaving it
+      // only visible on a later unrelated emit.
+      emitStatus();
       return true;
     };
 
@@ -245,8 +303,8 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
 
       const coverage = buildCoverage({
         nodes: full.nodes,
-        text: full.text,
         acquisition: full.acquisition,
+        deterministicCoverage: report.coverage,
       });
       state.findings = report.findings;
       /*
@@ -413,6 +471,10 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
     state.scanScheduled = false;
     state.replacementPending = false;
     unsubscribeFromDocumentChanges();
+    if (contentCheckTimer !== null) {
+      clearTimeout(contentCheckTimer);
+      contentCheckTimer = null;
+    }
     if (state.debouncedScan) {
       state.debouncedScan = debounce(() => {}, debounceMs);
     }
@@ -443,37 +505,14 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
       return;
     }
     const handler = (): void => {
-      // Skip the content guard before the first scan completes — we haven't
-      // recorded a document version yet, so we cannot know whether content changed.
-      if (state.documentVersion === "") {
-        scheduleScan();
-        return;
-      }
-      void runInWord(async (context) => {
-        /*
-         * Compare against the same view and hash that produced
-         * `state.documentVersion`: the scan sets it from
-         * `report.documentIdentity.contentHash`, which is `hashDocument` over the
-         * accept-all view (`readBodyTextViews().fullText`). Hashing raw
-         * `body.text` here compared two different coordinate spaces, so a
-         * tracked deletion made the hashes disagree and every selection event
-         * scheduled a scan.
-         */
-        const views = await readBodyTextViews(context);
-        const text = views.fullText;
-        // If the host did not serve body text, we cannot compare content —
-        // scan conservatively rather than skip.
-        if (text.length === 0) {
-          scheduleScan();
-          return;
-        }
-        const currentHash = hashDocument(text);
-        if (currentHash === state.documentVersion) return;
-        scheduleScan();
-      }).catch(() => {
-        // If the content check itself fails, scan conservatively.
-        scheduleScan();
-      });
+      /*
+       * Debounce the content-change probe itself. The host fires
+       * `documentSelectionChanged` on every keystroke; running a full body read
+       * in the handler meant a burst of typing paid one host read per event
+       * before the debounced scan even started. One debounced probe per burst
+       * keeps selection events coalesced without losing the eventual scan.
+       */
+      scheduleContentCheck();
     };
     state.eventHandler = handler;
     hostDocument.addHandlerAsync("documentSelectionChanged", handler, (asyncResult) => {

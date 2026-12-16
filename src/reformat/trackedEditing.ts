@@ -1,5 +1,9 @@
 import { probeWordCapabilities, type WordCapabilities } from "../word/capabilityProbe";
-import { setStage01Passed } from "../word/revisionAdapter";
+import {
+  getUnsupportedChanges,
+  getUnsupportedRangeReason,
+  setStage01Passed,
+} from "../word/revisionAdapter";
 import type { Change } from "../core/domain/Change";
 
 const TRACKED_EDITING_KEY = "ToneForge.TrackedEditingEnabled";
@@ -55,47 +59,11 @@ export function isTrackedEditingReadinessKnown(): boolean {
   return trackedEditingPrepared;
 }
 
-function requiredCapability(
-  change: Change,
-): keyof Pick<
-  WordCapabilities,
-  | "supportsInsertText"
-  | "supportsReplaceText"
-  | "supportsInsertBreak"
-  | "supportsStyles"
-  | "supportsParagraphFormat"
-  | "supportsCharacterFormat"
-  | "supportsResetCharacterFormatting"
-  | "supportsListLevel"
-> {
-  switch (change.type) {
-    case "insertText":
-      return "supportsInsertText";
-    case "replaceText":
-    case "deleteRange":
-      return "supportsReplaceText";
-    case "insertBreak":
-      return "supportsInsertBreak";
-    case "applyStyle":
-      return "supportsStyles";
-    case "setParagraphFormat":
-      return "supportsParagraphFormat";
-    case "setCharacterFormat":
-      return "supportsCharacterFormat";
-    case "resetCharacterFormatting":
-      return "supportsResetCharacterFormatting";
-    case "setListLevel":
-      return "supportsListLevel";
-  }
-}
-
 export function getUnsupportedChangeIds(
   changes: readonly Change[],
   capabilities: WordCapabilities,
 ): string[] {
-  return changes
-    .filter((change) => capabilities[requiredCapability(change)] === false)
-    .map((change) => change.id);
+  return getUnsupportedChanges(changes, capabilities).map((item) => item.changeId);
 }
 
 /** Probe and arm the sole mutation adapter immediately before strict Apply. */
@@ -114,11 +82,22 @@ export async function prepareTrackedEditing(
   }
 
   // From here the host has been, or is about to be, probed for real.
+  let capabilities: WordCapabilities;
+  try {
+    capabilities = await probeWordCapabilities();
+  } catch {
+    setStage01Passed(false);
+    return {
+      enabled: true,
+      capabilities: null,
+      unsupportedChangeIds: changes.map((change) => change.id),
+      error: "This Word host could not be probed for tracked editing, so nothing was armed.",
+      warnings: [],
+    };
+  }
   trackedEditingPrepared = true;
-
-  const capabilities = await probeWordCapabilities();
   if (!capabilities.supportsRevisions) {
-    setStage01Passed(false, capabilities);
+    setStage01Passed(false);
     return {
       enabled: true,
       capabilities,
@@ -128,12 +107,12 @@ export async function prepareTrackedEditing(
     };
   }
 
-  const unsupportedChangeIds = getUnsupportedChangeIds(changes, capabilities);
-  setStage01Passed(unsupportedChangeIds.length === 0, capabilities);
-  // Unsupported change IDs and missing required capabilities are errors — they
-  // prevent the plan from being verified before it applies.
   const warnings: string[] = [];
-  if (capabilities.supportsTrackedChangeInspection === false) {
+  if (capabilities.supportsInsertOoxml === false) {
+    warnings.push("OOXML insertion (revisions will be authored under the signed-in user)");
+  }
+  if (capabilities.supportsTrackedChangeInspection !== true) {
+    setStage01Passed(false);
     return {
       enabled: true,
       capabilities,
@@ -143,17 +122,50 @@ export async function prepareTrackedEditing(
       warnings,
     };
   }
-  if (capabilities.supportsInsertOoxml === false) {
-    warnings.push("OOXML insertion (revisions will be authored under the signed-in user)");
+  if (changes.length === 0) {
+    setStage01Passed(false);
+    return {
+      enabled: true,
+      capabilities,
+      unsupportedChangeIds: [],
+      error: "No changes were supplied, so tracked editing was not armed for apply.",
+      warnings,
+    };
   }
+
+  const unsupportedChangeIds = getUnsupportedChangeIds(changes, capabilities);
+  if (unsupportedChangeIds.length > 0) {
+    setStage01Passed(false);
+    return {
+      enabled: true,
+      capabilities,
+      unsupportedChangeIds,
+      error: "The Word host does not support every operation required by this plan.",
+      warnings,
+    };
+  }
+
+  const unsupportedRanges = changes.flatMap((change) => {
+    const reason = getUnsupportedRangeReason(change);
+    return reason === undefined ? [] : [{ id: change.id, reason }];
+  });
+  if (unsupportedRanges.length > 0) {
+    setStage01Passed(false);
+    return {
+      enabled: true,
+      capabilities,
+      unsupportedChangeIds: unsupportedRanges.map((entry) => entry.id),
+      error: unsupportedRanges[0]?.reason ?? "The plan contains an unsupported range unit.",
+      warnings,
+    };
+  }
+
+  setStage01Passed(true, capabilities);
   return {
     enabled: true,
     capabilities,
-    unsupportedChangeIds,
-    error:
-      unsupportedChangeIds.length === 0
-        ? null
-        : "The Word host does not support every operation required by this plan.",
+    unsupportedChangeIds: [],
+    error: null,
     warnings,
   };
 }

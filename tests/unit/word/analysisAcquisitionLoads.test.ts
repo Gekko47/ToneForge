@@ -94,6 +94,47 @@ describe("planAcquisitionLoads", () => {
     expect(plan.skipped).toContain("headers");
   });
 
+  it("keeps a policy-excluded scope that the host also lacks out of skipped", () => {
+    // Policy decides *wanted* before capability decides *served*: a scope the
+    // author switched off is `notAttempted` even on a host that could not
+    // serve it, and the missing-capability scope the policy wants stays
+    // `skipped`.
+    const plan = planAcquisitionLoads({ ...ALL_ON, supportsTables: false }, false, {
+      includeBody: true,
+      includeLists: true,
+      includeTables: false,
+      includeSections: true,
+      includeHeadersFooters: false,
+    } as Parameters<typeof planAcquisitionLoads>[2]);
+    expect(plan.tableCollection).toBe(false);
+    expect(plan.notAttempted).toContain("tables");
+    expect(plan.skipped).not.toContain("tables");
+    expect(plan.notAttempted).toContain("headers");
+    expect(plan.notAttempted).toContain("footers");
+    expect(plan.skipped).not.toContain("headers");
+    expect(plan.skipped).not.toContain("footers");
+
+    const missingHost = planAcquisitionLoads(
+      { ...ALL_ON, supportsTables: false, supportsHeadersFooters: false },
+      false,
+      {
+        includeBody: true,
+        includeLists: true,
+        includeTables: true,
+        includeSections: true,
+        includeHeadersFooters: false,
+      } as Parameters<typeof planAcquisitionLoads>[2],
+    );
+    // Wanted but host-limited: still a host limitation.
+    expect(missingHost.skipped).toContain("tables");
+    expect(missingHost.notAttempted).not.toContain("tables");
+    // Excluded by policy and missing: not attempted, not blamed on the host.
+    expect(missingHost.notAttempted).toContain("headers");
+    expect(missingHost.notAttempted).toContain("footers");
+    expect(missingHost.skipped).not.toContain("headers");
+    expect(missingHost.skipped).not.toContain("footers");
+  });
+
   it("treats a structural scope the policy switched off as not wanted", () => {
     // The policy decides whether a scope is *wanted*; the capability decides
     // whether the host can serve it. Both are recorded, and in separate lists:
@@ -173,5 +214,24 @@ describe("planAcquisitionLoads", () => {
     expect(plan.paragraphProperties).toEqual(["text", "uniqueLocalId"]);
     expect(plan.skipped).toContain("font");
     expect(plan.skipped).toContain("styles");
+  });
+
+  it("keeps policy-excluded scopes out of skipped in a degraded plan", () => {
+    const plan = planAcquisitionLoads(ALL_ON, true, {
+      includeBody: true,
+      includeLists: true,
+      includeTables: false,
+      includeSections: true,
+      includeHeadersFooters: false,
+    } as Parameters<typeof planAcquisitionLoads>[2]);
+    expect(plan.tableCollection).toBe(false);
+    expect(plan.sectionCollection).toBe(false);
+    expect(plan.headerFooterCollection).toBe(false);
+    expect(plan.notAttempted).toEqual(expect.arrayContaining(["tables", "headers", "footers"]));
+    expect(plan.skipped).not.toContain("tables");
+    expect(plan.skipped).not.toContain("headers");
+    expect(plan.skipped).not.toContain("footers");
+    // Wanted but unread because the rich request degraded: host limitation.
+    expect(plan.skipped).toContain("sections");
   });
 });

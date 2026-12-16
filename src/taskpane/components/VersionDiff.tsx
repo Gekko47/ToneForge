@@ -1,6 +1,7 @@
 import React from "react";
 import type { StyleProfile } from "../../core/domain/StyleProfile";
 import type { GovernanceProfile } from "../../core/domain/GovernanceProfile";
+import { useShellAnnouncementOnChange } from "../shell/announcementContext";
 import {
   diffGovernanceProfiles,
   diffProfiles,
@@ -18,7 +19,7 @@ interface VersionDiffProps {
 
 function diffNotice(message: string): React.ReactNode {
   return (
-    <p className="tf-sub" role="status" aria-live="polite" data-testid="version-diff-message-text">
+    <p className="tf-sub" data-testid="version-diff-message-text">
       {message}
     </p>
   );
@@ -39,22 +40,25 @@ export default function VersionDiff({
     savedGovernanceProfile && currentGovernanceProfile
       ? diffGovernanceProfiles(savedGovernanceProfile, currentGovernanceProfile)
       : null;
+  const notice = !savedProfile
+    ? "Save this profile to establish a baseline for change previews."
+    : !currentProfile
+      ? "Resolve validation errors to preview profile changes."
+      : null;
+  const styleDiff =
+    savedProfile !== null && currentProfile !== null
+      ? diffProfiles(savedProfile, currentProfile)
+      : null;
+  const noChanges =
+    styleDiff !== null && styleDiff.changedCount === 0 && (governanceDiff?.changedCount ?? 0) === 0;
+  useShellAnnouncementOnChange(notice ?? (noChanges ? "No unsaved profile changes." : null));
 
-  if (!savedProfile) {
-    return diffNotice("Save this profile to establish a baseline for change previews.");
-  }
-
-  if (!currentProfile) {
-    return diffNotice("Resolve validation errors to preview profile changes.");
-  }
-
-  const styleDiff = diffProfiles(savedProfile, currentProfile);
-  if (styleDiff.changedCount === 0 && (governanceDiff?.changedCount ?? 0) === 0) {
-    return diffNotice("No unsaved profile changes.");
-  }
+  if (!savedProfile) return diffNotice(notice ?? "");
+  if (!currentProfile) return diffNotice(notice ?? "");
+  if (styleDiff === null || noChanges) return diffNotice("No unsaved profile changes.");
 
   return (
-    <section aria-labelledby="version-diff-heading" aria-live="polite">
+    <section aria-labelledby="version-diff-heading">
       <h2 id="version-diff-heading">Unsaved profile changes</h2>
       <p className="tf-sub">This preview compares the current draft with the last saved profile.</p>
       {styleDiff.changedCount > 0 && (
@@ -69,7 +73,7 @@ export default function VersionDiff({
         </>
       )}
       {savedGovernanceProfile && currentGovernanceProfile && governanceDiff?.changedCount ? (
-        <section aria-labelledby="governance-version-diff-heading" aria-live="polite">
+        <section aria-labelledby="governance-version-diff-heading">
           <h2 id="governance-version-diff-heading">Governance policy changes</h2>
           <p className="tf-sub">
             Policy revision {savedGovernanceProfile.version} to {currentGovernanceProfile.version}.

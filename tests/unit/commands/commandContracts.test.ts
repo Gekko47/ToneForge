@@ -117,9 +117,111 @@ describe("command and manifest contracts", () => {
     // ribbon. They remain registered and reachable from the pane.
     expect(definitions.filter(({ paneOnly }) => paneOnly === true).map(({ id }) => id)).toEqual([
       "ToneForgeGovernancePolicy",
-      "ToneForgePendingChanges",
       "ToneForgeTroubleshooting",
     ]);
+  });
+
+  it("requires exactly one JSON control that opens the main taskpane", async () => {
+    type TaskpaneControl = { id: string; actionId?: string };
+    type TaskpaneManifest = {
+      extensions: Array<{
+        ribbons: Array<{
+          tabs: Array<{
+            id: string;
+            label: string;
+            groups: Array<{ controls: TaskpaneControl[] }>;
+          }>;
+        }>;
+        contextMenus?: Array<{
+          menus: Array<{ controls: TaskpaneControl[] }>;
+        }>;
+      }>;
+    };
+    const manifest = JSON.parse(
+      readFileSync(repositoryPath("manifest.json"), "utf8"),
+    ) as TaskpaneManifest;
+    const controls = (candidate: TaskpaneManifest): TaskpaneControl[] =>
+      candidate.extensions[0]!.ribbons.flatMap((ribbon) =>
+        ribbon.tabs.flatMap((tab) => tab.groups.flatMap((group) => group.controls)),
+      );
+    const tabs = manifest.extensions[0]!.ribbons.flatMap((ribbon) => ribbon.tabs);
+    // The opener's custom tab must not duplicate the existing ToneForge tab label.
+    expect(tabs.map((tab) => tab.label)).toEqual(["ToneForge Home", "ToneForge"]);
+    expect(new Set(tabs.map((tab) => `${tab.id}:${tab.label}`)).size).toBe(tabs.length);
+
+    expect(
+      controls(manifest).filter((control) => control.actionId === "ToneForgeTaskpane"),
+    ).toHaveLength(1);
+
+    const withoutOpener = structuredClone(manifest);
+    withoutOpener.extensions[0]!.ribbons = withoutOpener.extensions[0]!.ribbons.map((ribbon) => ({
+      ...ribbon,
+      tabs: ribbon.tabs.map((tab) => ({
+        ...tab,
+        groups: tab.groups.map((group) => ({
+          ...group,
+          controls: group.controls.filter((control) => control.actionId !== "ToneForgeTaskpane"),
+        })),
+      })),
+    }));
+    expect(
+      await validateManifests({
+        manifest: withoutOpener as unknown as object,
+        runOfficialValidator: false,
+      }),
+    ).toContain(
+      "manifest.json must declare exactly one control that opens the general taskpane (actionId ToneForgeTaskpane); found 0",
+    );
+
+    const duplicateOpener = structuredClone(manifest);
+    const firstGroup = duplicateOpener.extensions[0]!.ribbons[0]!.tabs[0]!.groups[0]!;
+    firstGroup.controls.push({
+      id: "ToneForgeTaskpaneDuplicateControl",
+      actionId: "ToneForgeTaskpane",
+    });
+    expect(
+      await validateManifests({
+        manifest: duplicateOpener as unknown as object,
+        runOfficialValidator: false,
+      }),
+    ).toContain(
+      "manifest.json must declare exactly one control that opens the general taskpane (actionId ToneForgeTaskpane); found 2",
+    );
+
+    const duplicateTabLabel = structuredClone(manifest);
+    const tabsInRibbon = duplicateTabLabel.extensions[0]!.ribbons[0]!.tabs;
+    const openerTab = tabsInRibbon.find((tab) => tab.id === "ToneForgeHome");
+    if (openerTab) openerTab.label = "ToneForge";
+    expect(
+      await validateManifests({
+        manifest: duplicateTabLabel as unknown as object,
+        runOfficialValidator: false,
+      }),
+    ).toContain(
+      'manifest.json general taskpane opener tab label "ToneForge" duplicates another ribbon tab label; Word would show two identical tabs',
+    );
+
+    const contextMenuOnly = structuredClone(manifest);
+    const ribbonWithoutOpener = contextMenuOnly.extensions[0]!.ribbons[0]!.tabs.map((tab) => ({
+      ...tab,
+      groups: tab.groups.map((group) => ({
+        ...group,
+        controls: group.controls.filter((control) => control.actionId !== "ToneForgeTaskpane"),
+      })),
+    }));
+    contextMenuOnly.extensions[0]!.ribbons[0]!.tabs = ribbonWithoutOpener;
+    contextMenuOnly.extensions[0]!.contextMenus?.[0]?.menus[0]?.controls.push({
+      id: "ToneForgeTaskpaneControl",
+      actionId: "ToneForgeTaskpane",
+    });
+    expect(
+      await validateManifests({
+        manifest: contextMenuOnly as unknown as object,
+        runOfficialValidator: false,
+      }),
+    ).toContain(
+      "manifest.json general taskpane opener must be placed on a ribbon tab, not only a context menu",
+    );
   });
 
   it("rejects missing runtime actions, mismatched destinations, and missing XML resources", async () => {

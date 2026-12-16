@@ -39,6 +39,33 @@ describe("privacy redaction", () => {
     });
   });
 
+  it.each([
+    "answer",
+    "response",
+    "completion",
+    "selection",
+    "selected",
+    "body",
+    "paragraph",
+    "original",
+    "proposed",
+    "sample",
+    "excerpt",
+    "quote",
+    "notes",
+  ])("redacts content-bearing key %s", (key) => {
+    expect(redactDiagnosticContext({ [key]: "private content" })).toEqual({
+      [key]: "[REDACTED_CONTENT]",
+    });
+  });
+
+  it.each(["operation", "status", "safe", "target", "action", "verificationResult"])(
+    "preserves safe metadata key %s",
+    (key) => {
+      expect(redactDiagnosticContext({ [key]: "completed" })).toEqual({ [key]: "completed" });
+    },
+  );
+
   it("hardens warning logs without including untrusted content", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     logger.warn("operation failed", {

@@ -129,11 +129,7 @@ describe("inline type in the task pane", () => {
 
     expect(files.length).toBeGreaterThan(5);
     expect(files).toEqual(
-      expect.arrayContaining([
-        "CoverageBanner.tsx",
-        "PendingChanges.tsx",
-        "FindingDetailOverlay.tsx",
-      ]),
+      expect.arrayContaining(["CoverageBanner.tsx", "FindingDetailOverlay.tsx"]),
     );
     expect(blockOf(".tf-detail")).not.toBe("");
   });
@@ -179,11 +175,11 @@ describe("the detail line", () => {
     expect(blockOf(".tf-detail-list")).toContain("padding-left: 1.1rem");
   });
 
-  it("is used in all three components that used to repeat the literal", () => {
+  it("is used in components that used to repeat the literal", () => {
     const files = tsxFiles(TASKPANE);
     const users = files.filter((file) => readFileSync(file, "utf8").includes("tf-detail"));
     const names = users.map((file) => file.replace(/\\/g, "/").split("/").pop());
 
-    expect(names).toEqual(expect.arrayContaining(["CoverageBanner.tsx", "PendingChanges.tsx"]));
+    expect(names).toEqual(expect.arrayContaining(["CoverageBanner.tsx"]));
   });
 });

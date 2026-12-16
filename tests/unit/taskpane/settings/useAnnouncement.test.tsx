@@ -49,4 +49,30 @@ describe("useAnnouncement", () => {
 
     expect(result.current.message).toBeNull();
   });
+
+  it("cancels only the pending message owned by the caller and keeps the settled message", () => {
+    const { result } = renderHook(() => useAnnouncement(400));
+    const ownerA = {};
+    const ownerB = {};
+
+    act(() => {
+      result.current.announce("First.", ownerA);
+      vi.advanceTimersByTime(400);
+    });
+    expect(result.current.message).toBe("First.");
+
+    act(() => {
+      result.current.announce("Second.", ownerA);
+      result.current.cancelPending(ownerB);
+      vi.advanceTimersByTime(400);
+    });
+    expect(result.current.message).toBe("Second.");
+
+    act(() => {
+      result.current.announce("Third.", ownerA);
+      result.current.cancelPending(ownerA);
+      vi.advanceTimersByTime(400);
+    });
+    expect(result.current.message).toBe("Second.");
+  });
 });

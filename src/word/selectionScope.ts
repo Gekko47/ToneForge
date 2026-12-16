@@ -4,11 +4,11 @@
  *
  * **Why this module exists.** The semantic page used to call
  * `getStructuredSnapshot()` before every proposal — body text, the whole
- * paragraph collection, and a per-paragraph property load — purely to give
- * `resolveAnchor` some nodes to search. That is a whole-document read paid for
- * a selection-sized answer. This module returns the anchor the specification's
- * §18 asks for directly from the selection, so the read is proportional to what
- * the user highlighted.
+ * paragraph collection, and a per-paragraph property load — a whole-document
+ * read paid for a selection-sized answer. This module returns the anchor the
+ * specification's §18 asks for directly from the selection, so the read is
+ * proportional to what the user highlighted (the current selection-anchor path,
+ * ADR-0097).
  *
  * **No whole-document hash, deliberately.** Producing one requires reading the
  * whole document, which is the read this module exists to remove. The document's
@@ -221,15 +221,15 @@ async function captureSelection(): Promise<CaptureOutcome> {
       }
 
       /*
-       * The offsets are requested only where the host serves them.
+       * Offsets are requested unconditionally, in one `load` with the text.
        *
        * `Range.start` / `Range.end` are WordApiDesktop 1.4, the same requirement
-       * set as `Range.set`. Asking for them on a host without it does not yield
-       * absent numbers — the host refuses the transaction, which is what the
-       * `catch` below has always been reporting as "no offsets here". So the
-       * question is asked of the requirement set, and on a host without it only the
-       * text is loaded: the paragraph ids and paragraph texts are still readable,
-       * so the pane can say what it did read rather than describing a failure.
+       * set as `Range.set`, but hosts have disagreed with the requirement-set
+       * check, so this module does not gate on it. A host that cannot serve the
+       * offsets refuses the transaction, and the catch below reports that as
+       * `NO_OFFSETS_REASON` (after a caret-paragraph attempt that also requires
+       * offsets); there is deliberately no text-only fallback because a selection
+       * without offsets cannot be applied safely.
        *
        * Still one load. Splitting text from offsets would cost a second round trip
        * that could observe a different selection if the user moved between the two.

@@ -19,6 +19,7 @@
  */
 
 import React from "react";
+import { CONTROL_LABEL } from "../../shared/utils/controlLabels";
 import {
   Button,
   Drawer,
@@ -142,9 +143,7 @@ export default function FindingDetailOverlay({
             so they read as one thing rather than two.
           */}
           <div className="tf-finding-overlay-header-side">
-            <span className="tf-finding-overlay-header-count" aria-live="polite">
-              {remaining} remaining
-            </span>
+            <span className="tf-finding-overlay-header-count">{remaining} remaining</span>
             <div className="tf-finding-overlay-header-nav">
               <Button
                 appearance="subtle"
@@ -186,18 +185,16 @@ export default function FindingDetailOverlay({
               are shown: a confirmed apply, and a refusal with its reason — which
               previously surfaced only in the console and on the findings page
               behind this overlay, so a refused Apply looked like a dead button.
+              Ordinary visible text; the pane's single shell live region announces
+              the same sentence through the controller (ADR-0062).
             */}
-            {applyNote !== null && (
-              <p className="tf-finding-overlay-note" role="status" aria-live="polite">
-                {applyNote}
-              </p>
-            )}
+            {applyNote !== null && <p className="tf-finding-overlay-note">{applyNote}</p>}
           </div>
           {/*
             Why Accept is unavailable, stated above the buttons it disables.
 
-            Plain text, not a live region: the overlay's one live region is the
-            apply note above (ADR-0062), and a blocker that never changes on its
+            Plain text, not a live region: the pane's single shell live region is
+            the only region (ADR-0062), and a blocker that never changes on its
             own does not need to announce itself. The reason and the remedy come
             from one sentence, owned by `reviewGate.acceptBlockerReason`.
           */}
@@ -225,7 +222,7 @@ export default function FindingDetailOverlay({
                     if (finding) onAccept(finding);
                   }}
                 >
-                  Accept
+                  {CONTROL_LABEL.acceptFinding}
                 </Button>
                 <Button
                   disabled={acceptDisabled}
@@ -238,7 +235,7 @@ export default function FindingDetailOverlay({
                     if (group) onAcceptAll(group);
                   }}
                 >
-                  Accept all of this type
+                  {CONTROL_LABEL.acceptAllOfType}
                 </Button>
               </>
             )}

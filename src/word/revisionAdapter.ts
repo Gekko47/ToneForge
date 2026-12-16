@@ -41,19 +41,103 @@ export function setStage01Passed(passed: boolean, capabilities?: WordCapabilitie
   STAGE_01_CAPABILITIES = passed ? capabilities : undefined;
 }
 
+export type RequiredChangeCapability = keyof Pick<
+  WordCapabilities,
+  | "supportsInsertText"
+  | "supportsReplaceText"
+  | "supportsInsertBreak"
+  | "supportsStyles"
+  | "supportsParagraphFormat"
+  | "supportsCharacterFormat"
+  | "supportsResetCharacterFormatting"
+  | "supportsListLevel"
+  | "supportsRangedReplacement"
+  | "supportsParagraphResolution"
+>;
+
+/**
+ * Every capability a change requires, from its type, range unit and payload.
+ *
+ * Preparation and the adapter's own preflight both read this one mapping, so a
+ * plan cannot be armed by checking only the type while failing mid-apply on the
+ * range unit or a payload sub-operation.
+ */
+export function getRequiredChangeCapabilities(change: Change): RequiredChangeCapability[] {
+  const required: RequiredChangeCapability[] = [];
+  switch (change.type) {
+    case "insertText":
+      required.push("supportsInsertText");
+      break;
+    case "replaceText":
+    case "deleteRange":
+      required.push("supportsReplaceText");
+      break;
+    case "insertBreak":
+      required.push("supportsInsertBreak");
+      break;
+    case "applyStyle":
+      required.push("supportsStyles");
+      break;
+    case "setParagraphFormat":
+      required.push("supportsParagraphFormat");
+      if ((change.payload as { listLevel?: unknown }).listLevel !== undefined) {
+        required.push("supportsListLevel");
+      }
+      break;
+    case "setCharacterFormat":
+      required.push("supportsCharacterFormat");
+      break;
+    case "resetCharacterFormatting":
+      required.push("supportsResetCharacterFormatting");
+      break;
+    case "setListLevel":
+      required.push("supportsListLevel");
+      break;
+  }
+  if (change.range.unit === "paragraph") {
+    required.push("supportsParagraphResolution");
+  } else if (change.range.unit !== "section") {
+    required.push("supportsRangedReplacement");
+  }
+  return required;
+}
+
+/**
+ * Why a change's range unit cannot be resolved by the Word adapter, if it cannot.
+ *
+ * Both preparation and the adapter's own preflight call this, so an unsupported
+ * range is refused before the adapter is armed or any earlier change is written.
+ */
+export function getUnsupportedRangeReason(change: Change): string | undefined {
+  if (change.range.unit === "section") {
+    return `Section-unit range is not supported by the Word adapter (change ${change.id})`;
+  }
+  if (change.range.unit === "paragraph" && change.range.end !== change.range.start + 1) {
+    return `Multi-paragraph range [${change.range.start}, ${change.range.end}] is not supported; planning must create one change per paragraph (change ${change.id})`;
+  }
+  return undefined;
+}
+
+export interface UnsupportedChange {
+  changeId: string;
+  missing: RequiredChangeCapability[];
+}
+
+export function getUnsupportedChanges(
+  changes: readonly Change[],
+  capabilities: WordCapabilities,
+): UnsupportedChange[] {
+  return changes.flatMap((change) => {
+    const missing = getRequiredChangeCapabilities(change).filter(
+      (capability) => capabilities[capability] !== true,
+    );
+    return missing.length === 0 ? [] : [{ changeId: change.id, missing }];
+  });
+}
+
 function requireVerifiedCapability(
   changeId: string,
-  capability: keyof Pick<
-    WordCapabilities,
-    | "supportsInsertText"
-    | "supportsReplaceText"
-    | "supportsInsertBreak"
-    | "supportsStyles"
-    | "supportsParagraphFormat"
-    | "supportsCharacterFormat"
-    | "supportsResetCharacterFormatting"
-    | "supportsListLevel"
-  >,
+  capability: RequiredChangeCapability,
   changeLabel: string,
 ): void {
   if (STAGE_01_CAPABILITIES === undefined) {
@@ -61,7 +145,7 @@ function requireVerifiedCapability(
       `${changeLabel} requires a verified Stage 01 capability snapshot (change ${changeId})`,
     );
   }
-  if (STAGE_01_CAPABILITIES[capability] === false) {
+  if (STAGE_01_CAPABILITIES[capability] !== true) {
     throw new Error(
       `${changeLabel} is not supported by the verified Stage 01 host (change ${changeId})`,
     );
@@ -84,7 +168,9 @@ function orderChanges(changes: readonly Change[]): Change[] {
         (left, right) => right.range.start - left.range.start || right.range.end - left.range.end,
       );
     const next = ready[0];
-    if (!next) return [...changes].sort((left, right) => right.range.start - left.range.start);
+    if (!next) {
+      throw new Error("ChangePlan has a cyclic dependency; cannot order changes for apply");
+    }
     ordered.push(next);
     applied.add(next.id);
     remaining.splice(remaining.indexOf(next), 1);
@@ -186,6 +272,32 @@ export async function applyChangePlan(
     return results;
   }
 
+  if (STAGE_01_CAPABILITIES !== undefined) {
+    const unsupportedChanges = getUnsupportedChanges(plan.changes, STAGE_01_CAPABILITIES);
+    if (unsupportedChanges.length > 0) {
+      logger.warn("Unsupported change capabilities; refusing the entire plan", {
+        planId: plan.id,
+        changeIds: unsupportedChanges.map((item) => item.changeId),
+        refusalCategory: "unsupported_capability",
+        verificationResult: "refused",
+      });
+      const unsupportedById = new Map(
+        unsupportedChanges.map((item) => [item.changeId, item.missing]),
+      );
+      for (const change of plan.changes) {
+        const missing = unsupportedById.get(change.id);
+        results.push({
+          changeId: change.id,
+          applied: false,
+          error: missing
+            ? `Change ${change.id} is not supported by the verified host; missing capabilities: ${missing.join(", ")}`
+            : "Plan refused because another change is not supported by the verified host",
+        });
+      }
+      return results;
+    }
+  }
+
   if (currentDocHash !== plan.docHash) {
     logger.warn("Document hash mismatch; refusing to apply ChangePlan", {
       planId: plan.id,
@@ -205,6 +317,18 @@ export async function applyChangePlan(
     return results;
   }
 
+  if (STAGE_01_CAPABILITIES?.supportsTrackedChangeInspection !== true) {
+    for (const change of plan.changes) {
+      results.push({
+        changeId: change.id,
+        applied: false,
+        error:
+          "Tracked change inspection is not supported by this host; cannot verify revision overlap",
+      });
+    }
+    return results;
+  }
+
   const orderedChanges = orderChanges(plan.changes);
 
   /*
@@ -214,7 +338,7 @@ export async function applyChangePlan(
    * offset without depending on `getTrackedChanges`, which the host does not
    * populate for ToneForge's OOXML-authored revisions.
    */
-  const views = await readBodyTextViews(await runInWord(async (context) => context));
+  const views = await runInWord((context) => readBodyTextViews(context));
 
   /*
    * The tracked deleted ranges, read once with the revisions and reused by the
@@ -225,7 +349,7 @@ export async function applyChangePlan(
 
   // Revision-overlap preflight: inspect tracked changes and refuse the whole
   // plan if any change overlaps a foreign or unknown revision.
-  if (STAGE_01_CAPABILITIES?.supportsTrackedChangeInspection === true) {
+  if (STAGE_01_CAPABILITIES !== undefined) {
     let revisions: readonly TrackedRevision[] = [];
     try {
       const readResult = await readTrackedRevisions();
@@ -280,7 +404,15 @@ export async function applyChangePlan(
       }
       const overlap = assessRevisionOverlap(
         located.ok
-          ? { ...change, range: { ...change.range, start: located.start, end: located.end } }
+          ? {
+              ...change,
+              range: {
+                ...change.range,
+                start: located.start,
+                end: located.end,
+                unit: "character",
+              },
+            }
           : change,
         revisions,
       );
@@ -337,7 +469,8 @@ export async function applyChangePlan(
       locatedTargets.set(change.id, { start: located.start, end: located.end });
       const verifiedByText =
         change.precondition?.kind === "text" &&
-        (change.range.unit === undefined || change.range.unit === "character");
+        (change.range.unit === undefined || change.range.unit === "character") &&
+        (change.precondition.expectedText.length > 0 || change.range.start === change.range.end);
       if (verifiedByText) {
         /*
          * A located text target is verified by construction: it was found by
@@ -405,6 +538,8 @@ export interface TrackingReport {
   modeAfter?: string;
   /** Tracked-revision count observed after applying (WordApi 1.6 only). */
   recordedCount?: number;
+  /** True when the previous tracking mode could not be restored. */
+  restoreFailed?: boolean;
 }
 
 export interface ApplyWithTrackingResult {
@@ -428,11 +563,32 @@ export async function applyChangePlanWithTracking(
   currentGovernancePolicyRevision?: number,
   policy?: GovernanceProfile,
 ): Promise<ApplyWithTrackingResult> {
-  const parsed = ChangePlanSchema.safeParse(plan);
-  const refusalProblems = parsed.success
-    ? validatePlanBeforeApply(plan, allowConflicts, nodes, currentGovernancePolicyRevision, policy)
-    : ["ChangePlan schema is incompatible"];
+  let refusalProblems: string[];
+  try {
+    const parsed = ChangePlanSchema.safeParse(plan);
+    refusalProblems = parsed.success
+      ? validatePlanBeforeApply(
+          plan,
+          allowConflicts,
+          nodes,
+          currentGovernancePolicyRevision,
+          policy,
+        )
+      : ["ChangePlan schema is incompatible"];
+  } catch (err) {
+    setStage01Passed(false);
+    const message = err instanceof Error ? err.message : String(err);
+    return {
+      results: plan.changes.map((change) => ({
+        changeId: change.id,
+        applied: false,
+        error: `Plan validation failed: ${message}`,
+      })),
+      tracking: { managed: false },
+    };
+  }
   if (refusalProblems.length > 0) {
+    setStage01Passed(false);
     return {
       results: plan.changes.map((change) => ({
         changeId: change.id,
@@ -442,8 +598,23 @@ export async function applyChangePlanWithTracking(
       tracking: { managed: false },
     };
   }
-  const enablement = await enableRevisionTracking();
+  let enablement: TrackingEnablement;
+  try {
+    enablement = await enableRevisionTracking();
+  } catch (err) {
+    setStage01Passed(false);
+    const message = err instanceof Error ? err.message : String(err);
+    return {
+      results: plan.changes.map((change) => ({
+        changeId: change.id,
+        applied: false,
+        error: `Managed Track Changes enablement failed; no changes were applied: ${message}`,
+      })),
+      tracking: { managed: false },
+    };
+  }
   if (!enablement.managed) {
+    setStage01Passed(false);
     return {
       results: plan.changes.map((change) => ({
         changeId: change.id,
@@ -453,15 +624,56 @@ export async function applyChangePlanWithTracking(
       tracking: { managed: false },
     };
   }
-  const results = await applyChangePlan(
-    plan,
-    currentDocHash,
-    allowConflicts,
-    nodes,
-    currentGovernancePolicyRevision,
-  );
-  const modeAfter = await restoreRevisionTracking(enablement);
-  const recordedCount = enablement.managed ? await countRecordedRevisions() : undefined;
+  let results: RevisionResult[] = [];
+  let modeAfter: string | undefined;
+  try {
+    try {
+      results = await applyChangePlan(
+        plan,
+        currentDocHash,
+        allowConflicts,
+        nodes,
+        currentGovernancePolicyRevision,
+        policy,
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      results = plan.changes.map((change) => ({
+        changeId: change.id,
+        applied: false,
+        error: `Apply aborted: ${message}`,
+      }));
+    }
+  } finally {
+    /*
+     * Disarm before awaiting the restore.
+     *
+     * The guarantee cannot depend on the restore promise settling or succeeding:
+     * if the awaited restore hangs or rejects, the adapter must already be
+     * disarmed. The catch keeps an unexpected restore rejection from replacing
+     * the typed result with a thrown error, while `restoreFailed` still records
+     * that the previous tracking mode was not restored.
+     */
+    setStage01Passed(false);
+    try {
+      modeAfter = await restoreRevisionTracking(enablement);
+    } catch (err) {
+      modeAfter = undefined;
+      try {
+        logger.warn("Failed to restore change tracking mode", {
+          message: err instanceof Error ? err.message : String(err),
+        });
+      } catch {
+        // Logging must never mask the disarm or the typed result.
+      }
+    }
+  }
+  let recordedCount: number | undefined;
+  try {
+    recordedCount = enablement.managed ? await countRecordedRevisions() : undefined;
+  } catch {
+    recordedCount = undefined;
+  }
   const tracking: TrackingReport = { managed: enablement.managed };
   if (enablement.modeBefore !== undefined) {
     tracking.modeBefore = enablement.modeBefore;
@@ -471,6 +683,9 @@ export async function applyChangePlanWithTracking(
   }
   if (recordedCount !== undefined) {
     tracking.recordedCount = recordedCount;
+  }
+  if (enablement.changed && modeAfter === undefined) {
+    tracking.restoreFailed = true;
   }
   return { results, tracking };
 }
@@ -902,6 +1117,18 @@ async function getRangeByChange(
 /** A change's target located in the live document, in `body.text` offsets. */
 type LiveTarget = { ok: true; start: number; end: number } | { ok: false; reason: string };
 
+function alignReviewedOffset(
+  views: BodyTextViews | undefined,
+  reviewedOffset: number,
+  deletedRanges: readonly { start: number; end: number }[],
+): number {
+  if (views !== undefined) {
+    const aligned = alignReviewedToRaw(views.fullText, views.rawText, reviewedOffset);
+    if (aligned !== -1) return aligned;
+  }
+  return reviewedToRawOffset(reviewedOffset, deletedRanges);
+}
+
 /**
  * Locate a change's target in the live document before any write.
  *
@@ -952,7 +1179,21 @@ async function locateLiveTarget(
         reason: `Range [${change.range.start}, ${change.range.end}] is out of bounds for document of length ${live.length}`,
       };
     }
+    const rawCoordinates = change.range.coordinateSpace === "raw";
     if (expected.length === 0) {
+      if (rawCoordinates) {
+        return { ok: true, start: change.range.start, end: change.range.end };
+      }
+      const collapsedStart = alignReviewedOffset(views, change.range.start, deletedRanges);
+      return { ok: true, start: collapsedStart, end: collapsedStart };
+    }
+    if (rawCoordinates) {
+      if (live.slice(change.range.start, change.range.end) !== expected) {
+        return {
+          ok: false,
+          reason: `expected text ${JSON.stringify(expected)} was not found at the raw range [${change.range.start}, ${change.range.end}]`,
+        };
+      }
       return { ok: true, start: change.range.start, end: change.range.end };
     }
     /*
@@ -974,13 +1215,7 @@ async function locateLiveTarget(
      * user cannot see. Shared with the highlight path (`word/sourceLocator`),
      * which relocates a finding's text the same way.
      */
-    let rawStart =
-      views !== undefined
-        ? alignReviewedToRaw(views.fullText, views.rawText, change.range.start)
-        : reviewedToRawOffset(change.range.start, deletedRanges);
-    if (rawStart === -1) {
-      rawStart = reviewedToRawOffset(change.range.start, deletedRanges);
-    }
+    const rawStart = alignReviewedOffset(views, change.range.start, deletedRanges);
     const located = locateInRawView(live, expected, rawStart, deletedRanges);
     if (located === -1) {
       return {
@@ -1100,7 +1335,12 @@ async function verifyLivePrecondition(
       "lineSpacing",
       "spaceAfter",
       "spaceBefore",
-      "font",
+      "font/name",
+      "font/size",
+      "font/color",
+      "font/bold",
+      "font/italic",
+      "font/underline",
     ]);
     await context.sync();
     const styleName =
@@ -1251,12 +1491,43 @@ export function validatePlanBeforeApply(
     });
   }
   const changeIds = new Set(plan.changes.map((change) => change.id));
+  if (changeIds.size !== plan.changes.length) {
+    const seen = new Set<string>();
+    plan.changes.forEach((change) => {
+      if (seen.has(change.id)) {
+        problems.push(`ChangePlan contains duplicate change id ${change.id}`);
+      }
+      seen.add(change.id);
+    });
+  }
+  const changeById = new Map(plan.changes.map((change) => [change.id, change]));
   plan.changes.forEach((change) => {
     (change.dependsOn ?? []).forEach((dependency) => {
       if (!changeIds.has(dependency))
         problems.push(`Change ${change.id} depends on missing change ${dependency}`);
     });
   });
+  const visitState = new Map<string, "visiting" | "done">();
+  const cyclicIds = new Set<string>();
+  const visit = (id: string): boolean => {
+    const current = visitState.get(id);
+    if (current === "visiting") return true;
+    if (current === "done") return false;
+    visitState.set(id, "visiting");
+    let foundCycle = false;
+    for (const dependency of changeById.get(id)?.dependsOn ?? []) {
+      if (!changeById.has(dependency)) continue;
+      if (visit(dependency)) {
+        foundCycle = true;
+        cyclicIds.add(dependency);
+      }
+    }
+    visitState.set(id, "done");
+    if (foundCycle) cyclicIds.add(id);
+    return foundCycle;
+  };
+  plan.changes.forEach((change) => visit(change.id));
+  cyclicIds.forEach((id) => problems.push(`Change ${id} has a cyclic dependency`));
   for (const change of plan.changes) {
     if (
       !Number.isInteger(change.range.start) ||
@@ -1273,6 +1544,17 @@ export function validatePlanBeforeApply(
     if (payloadProblem !== undefined) {
       problems.push(`Change ${change.id}: ${payloadProblem}`);
     }
+    const rangeProblem = getUnsupportedRangeReason(change);
+    if (rangeProblem !== undefined) {
+      problems.push(rangeProblem);
+    }
+    if (
+      change.precondition?.kind === "text" &&
+      change.precondition.expectedText.length === 0 &&
+      change.range.start !== change.range.end
+    ) {
+      problems.push(`Change ${change.id} has an empty text precondition for a non-collapsed range`);
+    }
   }
 
   // Second layer: protection and preservation checks.
@@ -1288,12 +1570,26 @@ export function validatePlanBeforeApply(
   // which finding produced a change, and where it is present it is still the most
   // specific statement of intent available.
   const findingsById = new Map((plan.findings ?? []).map((finding) => [finding.id, finding]));
-  if (nodes && nodes.length > 0) {
+  if (nodes === undefined) {
+    problems.push("Apply-time document node set is required to verify protected ranges");
+  } else if (nodes.length === 0) {
+    problems.push("Apply-time document node set is empty; cannot verify protected ranges");
+  } else if (!nodes.some((node) => node.type !== "body")) {
+    problems.push(
+      "Apply-time document node set is degraded (no paragraph nodes were resolved); cannot verify protected ranges",
+    );
+  } else {
     plan.changes.forEach((change) => {
       const targetIds = resolveTargetNodeIds(change, nodes, findingsById);
-      const protectedNode = nodes.find(
-        (node) =>
-          targetIds.has(node.nodeId) && (!node.editable || isProtectedNode(node, [], policy)),
+      const resolvedNodes = nodes.filter((node) => targetIds.has(node.nodeId));
+      if (targetIds.size === 0 || resolvedNodes.length === 0) {
+        problems.push(
+          `Change ${change.id} targets no resolvable document node; cannot verify protected ranges`,
+        );
+        return;
+      }
+      const protectedNode = resolvedNodes.find(
+        (node) => !node.editable || isProtectedNode(node, [], policy),
       );
       if (protectedNode) {
         problems.push(
@@ -1316,7 +1612,7 @@ export function validatePlanBeforeApply(
         : change.precondition?.kind === "node"
           ? change.precondition.expectedText
           : undefined;
-    const proposed = change.payload["text"];
+    const proposed = change.type === "deleteRange" ? "" : change.payload["text"];
     if (typeof original !== "string" || typeof proposed !== "string") return;
     const missing = preservationLiterals(original).filter((literal) => !proposed.includes(literal));
     if (missing.length > 0) {
@@ -1330,8 +1626,17 @@ export function validatePlanBeforeApply(
 /**
  * Which document nodes a change is about, most specific source first.
  *
- * 1. `range.target.nodeId` — the change says which node it means.
- * 2. `range.target.structuralPath` — the same claim by path.
+ * 1. A declared node identity: `precondition.nodeId` (when the precondition is a
+ *    node precondition), `range.target.nodeId`, or `range.target.structuralPath`.
+ *    `precondition.nodeId` is included because the live paragraph check resolves
+ *    the target by `target.index` and compares against that precondition; ignoring
+ *    it here let a paragraph-unit change name a protected node in its precondition
+ *    while its offsets matched an unprotected one.
+ * 2. For a paragraph-unit change, the node whose `sourceRange.paragraphIndex`
+ *    equals `target.index`, falling back to `change.range.start` only when no
+ *    paragraph target kind/index is present. A paragraph-unit range's `start`/`end`
+ *    are paragraph indices, never character offsets, so it is never compared
+ *    against `sourceRange.startOffset`/`endOffset`.
  * 3. `findingId` → the finding's node ids, filtered to nodes that exist. Provenance
  *    is still the most specific thing a deterministic change carries, and dropping
  *    it would weaken the deterministic path for no gain. **Filtered to what is
@@ -1339,13 +1644,18 @@ export function validatePlanBeforeApply(
  *    the span rather than returning an empty set — an empty result is read as "this
  *    change covered nothing at all", which skips the span check the fallback exists
  *    to perform.
- * 4. The span, resolved against the nodes' source ranges — the fallback that makes
- *    the check fire for a change that names nothing at all.
+ * 4. The span for a character-unit change, resolved against the nodes' source
+ *    ranges — the fallback that makes the check fire for a change that names nothing
+ *    at all. Both coordinate spaces stay separate: a `coordinateSpace: "raw"` change
+ *    compares against each node's `rawStartOffset`/`rawEndOffset`, never its analysis
+ *    offsets, and a node that carries no raw offsets cannot match a raw change (fail
+ *    closed).
  *
- * An empty result means the change named nothing *and* covered no node. That is
- * reported rather than passed: a text change whose span overlaps no known node is
- * an offset the document does not back, which is precisely the condition this check
- * exists to catch.
+ * A declared identity that resolves to no node, or ambiguously to more than one, is
+ * refused (empty set) rather than passed. An empty result means the change named
+ * nothing *and* covered no node; that is reported rather than passed, because a
+ * change whose span overlaps no known node is precisely what this check exists to
+ * catch.
  */
 function resolveTargetNodeIds(
   change: Change,
@@ -1353,13 +1663,57 @@ function resolveTargetNodeIds(
   findingsById: ReadonlyMap<string, { nodeIds?: readonly string[] }>,
 ): Set<string> {
   const target = change.range.target;
+  const unit = change.range.unit;
+  const resolved = new Set<string>();
+  let unresolved = false;
+
+  const addIdentity = (candidates: readonly DocumentNode[]): void => {
+    // Exactly one node: none is an unresolved identity and more than one is
+    // ambiguous. Both fail closed rather than checking the wrong node.
+    if (candidates.length !== 1) {
+      unresolved = true;
+      return;
+    }
+    const node = candidates[0];
+    if (node !== undefined) resolved.add(node.nodeId);
+  };
+
+  const preconditionNodeId =
+    change.precondition?.kind === "node" ? change.precondition.nodeId : undefined;
+  if (preconditionNodeId !== undefined) {
+    addIdentity(nodes.filter((node) => node.nodeId === preconditionNodeId));
+  }
+
+  if (unit === "paragraph") {
+    if (target === undefined || target.kind !== "paragraph") {
+      addIdentity(nodes.filter((node) => node.sourceRange?.paragraphIndex === change.range.start));
+    } else {
+      const hasNodeIdentity =
+        typeof target.nodeId === "string" || typeof target.structuralPath === "string";
+      if (typeof target.nodeId === "string") {
+        addIdentity(nodes.filter((node) => node.nodeId === target.nodeId));
+      }
+      if (typeof target.structuralPath === "string") {
+        addIdentity(nodes.filter((node) => node.sourcePath === target.structuralPath));
+      }
+      if (!hasNodeIdentity) {
+        addIdentity(nodes.filter((node) => node.sourceRange?.paragraphIndex === target.index));
+      }
+    }
+    return unresolved ? new Set() : resolved;
+  }
+
   if (target !== undefined && target.kind === "paragraph") {
-    if (typeof target.nodeId === "string") return new Set([target.nodeId]);
+    if (typeof target.nodeId === "string") {
+      addIdentity(nodes.filter((node) => node.nodeId === target.nodeId));
+    }
     if (typeof target.structuralPath === "string") {
-      const byPath = nodes.filter((node) => node.sourcePath === target.structuralPath);
-      if (byPath.length > 0) return new Set(byPath.map((node) => node.nodeId));
+      addIdentity(nodes.filter((node) => node.sourcePath === target.structuralPath));
     }
   }
+  if (unresolved) return new Set();
+  if (resolved.size > 0) return resolved;
+
   if (change.findingId !== undefined) {
     const finding = findingsById.get(change.findingId);
     const declared = new Set(finding?.nodeIds ?? []);
@@ -1368,14 +1722,23 @@ function resolveTargetNodeIds(
       if (present.length > 0) return new Set(present);
     }
   }
+  // Section-unit spans are indices/counts, not character offsets: never compare
+  // them against node source ranges.
+  if (unit !== undefined && unit !== "character") return new Set();
+  const rawCoordinates = change.range.coordinateSpace === "raw";
   return new Set(
     nodes
       .filter((node) => {
         const range = node.sourceRange;
         if (range === undefined) return false;
-        if (range.startOffset === undefined || range.endOffset === undefined) return false;
-        // Half-open overlap, so a zero-width insertion matches the node it lands in.
-        return range.startOffset < change.range.end && range.endOffset > change.range.start;
+        const startOffset = rawCoordinates ? range.rawStartOffset : range.startOffset;
+        const endOffset = rawCoordinates ? range.rawEndOffset : range.endOffset;
+        if (startOffset === undefined || endOffset === undefined) return false;
+        if (change.range.start === change.range.end) {
+          return startOffset <= change.range.start && endOffset >= change.range.end;
+        }
+        // Half-open overlap, so a non-empty span matches every node it touches.
+        return startOffset < change.range.end && endOffset > change.range.start;
       })
       .map((node) => node.nodeId),
   );

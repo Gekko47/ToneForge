@@ -213,6 +213,115 @@ describe("getStructuredSnapshot", () => {
       expect(node.includedInAIReview).toBe(true);
     }
   });
+
+  it("tags quoted paragraphs with the quoted-text protection reason", async () => {
+    const text = 'He said "leave it alone".';
+    setOffice({
+      run: async (func: (context: unknown) => Promise<unknown>) =>
+        func({
+          document: {
+            body: {
+              text,
+              load: vi.fn(),
+              paragraphs: {
+                load: vi.fn(),
+                items: [
+                  {
+                    text,
+                    style: "Normal",
+                    load: vi.fn(),
+                    getRange: vi.fn(() => ({ load: vi.fn(), start: 0, end: text.length })),
+                  },
+                ],
+              },
+            },
+            sync: vi.fn(),
+          },
+          sync: vi.fn(),
+        }),
+      roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
+    });
+
+    const snapshot = await getStructuredSnapshot();
+    const paragraph = snapshot.nodes.find((node) => node.type === "paragraph");
+    expect(paragraph?.protectionReason).toBe("quoted-text");
+  });
+
+  it("tags caption-styled paragraphs with the caption protection reason", async () => {
+    const text = "Figure 1. Results";
+    setOffice({
+      run: async (func: (context: unknown) => Promise<unknown>) =>
+        func({
+          document: {
+            body: {
+              text,
+              load: vi.fn(),
+              paragraphs: {
+                load: vi.fn(),
+                items: [
+                  {
+                    text,
+                    style: "Caption",
+                    load: vi.fn(),
+                    getRange: vi.fn(() => ({ load: vi.fn(), start: 0, end: text.length })),
+                  },
+                ],
+              },
+            },
+            sync: vi.fn(),
+          },
+          sync: vi.fn(),
+        }),
+      roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
+    });
+
+    const snapshot = await getStructuredSnapshot();
+    const paragraph = snapshot.nodes.find((node) => node.type === "paragraph");
+    expect(paragraph?.protectionReason).toBe("caption");
+  });
+
+  it("recognises a caption style object and does not fabricate caption protection without a style", async () => {
+    const captionText = "Figure 2. Results";
+    setOffice({
+      run: async (func: (context: unknown) => Promise<unknown>) =>
+        func({
+          document: {
+            body: {
+              text: `${captionText}\n\nPlain text.`,
+              load: vi.fn(),
+              paragraphs: {
+                load: vi.fn(),
+                items: [
+                  {
+                    text: captionText,
+                    style: { name: "Caption" },
+                    load: vi.fn(),
+                    getRange: vi.fn(() => ({ load: vi.fn(), start: 0, end: captionText.length })),
+                  },
+                  {
+                    text: "Plain text.",
+                    load: vi.fn(),
+                    getRange: vi.fn(() => ({
+                      load: vi.fn(),
+                      start: captionText.length + 2,
+                      end: captionText.length + 13,
+                    })),
+                  },
+                ],
+              },
+            },
+          },
+          sync: vi.fn(),
+        }),
+      roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
+    });
+
+    const snapshot = await getStructuredSnapshot();
+    const caption = snapshot.nodes.find((node) => node.text === captionText);
+    const plain = snapshot.nodes.find((node) => node.text === "Plain text.");
+    expect(caption?.protectionReason).toBe("caption");
+    expect(plain?.protectionReason).toBeUndefined();
+  });
 });
 
 describe("resolveSourceRange", () => {

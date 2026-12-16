@@ -23,8 +23,8 @@
  */
 import type { CoverageReport } from "../../core/domain/DocumentSnapshot";
 import type { DecisionFallbackPolicy } from "../../core/domain/LlmRole";
-import type { SemanticFailureCode } from "../../analysis/semantic/failures";
-import { MAX_REVIEW_SELECTION_CHARS } from "../semantic/gates";
+import { MAX_REVIEW_SELECTION_CHARS, type SemanticFailureCode } from "../../shared/semanticReview";
+import { CONTROL_LABEL, REMEDY_PATH } from "../../shared/utils/controlLabels";
 
 /**
  * Where a remedy actually lives.
@@ -72,9 +72,8 @@ export interface TroubleshootingInput {
    * configure something they already have.
    */
   rawTextConsent: boolean;
-  /** Changes queued in the plan, and how many of them the user has reviewed. */
-  plannedCount: number;
-  reviewedCount: number;
+  /** Why the current Accept control is unavailable, or `null` when it is allowed. */
+  acceptBlocker: string | null;
   /**
    * Whether Semantic Review currently holds a selection to review.
    *
@@ -249,7 +248,7 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     cause:
       "Automatic scanning is switched off. ToneForge is not watching the document, so nothing it has not already read can change.",
     remedy:
-      "Switch it back on, or press Re-scan now on Deterministic Review. The manual scan is not affected by this setting, and the findings and pending changes you already have are not affected either.",
+      "Switch it back on, or press Re-scan now on Deterministic Review. The manual scan is not affected by this setting, and the findings you already have are not affected either.",
     remedyTarget: {
       label: "General Settings → Scanning → Scan automatically as the document changes",
     },
@@ -267,27 +266,14 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     },
   },
   {
-    id: "nothing-reviewed",
-    appliesTo: (input) => input.plannedCount > 0 && input.reviewedCount === 0,
-    situation: "Apply is unavailable even though there are pending changes",
-    cause: (input) =>
-      `Apply writes only the findings you have reviewed. ${
-        input.plannedCount === 1
-          ? "One change is waiting"
-          : `${input.plannedCount} changes are waiting`
-      }, and none has been marked reviewed yet. This is deliberate: ToneForge will not write a change you have not looked at.`,
-    /*
-     * The action is named "Approve", not "Review".
-     *
-     * There is no control called Review anywhere in the pane: the finding card
-     * offers Approve (include this correction in the reviewed plan) and Skip, and
-     * `PaneRouter` states the same definition. A remedy that names a button the
-     * reader cannot find is the failure ADR-0069 exists to prevent.
-     */
+    id: "accept-blocked",
+    appliesTo: (input) => input.acceptBlocker !== null,
+    situation: "Accept is unavailable for the findings on screen",
+    cause: (input) => input.acceptBlocker ?? "",
     remedy:
-      "Approve each finding you want applied, then Apply becomes available for exactly those findings and no others.",
+      "Resolve that blocker, then open a finding and press Accept. Accept writes through Track Changes and nothing is applied without it.",
     remedyTarget: {
-      label: "Deterministic Review → Findings → Approve on each finding you want applied",
+      label: REMEDY_PATH.acceptFindingsControl,
     },
   },
   {
@@ -312,7 +298,7 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     remedy:
       "Add a provider and a key. Nothing is sent anywhere until you also allow it — the two permissions are separate and both are yours to grant.",
     remedyTarget: {
-      label: "LLM Settings → LLM connections → Connect a provider",
+      label: REMEDY_PATH.generalProvider,
     },
   },
   {
@@ -325,7 +311,7 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     remedy:
       "Turn it on. Nothing is sent anywhere until you do, and you can withdraw it again in Settings at any time.",
     remedyTarget: {
-      label: "LLM Settings → Redaction and consent → Allow semantic analysis",
+      label: REMEDY_PATH.semanticConsent,
     },
   },
   {
@@ -342,7 +328,7 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     remedy:
       "Review the selection again in a moment. If it keeps failing, check the connection's endpoint and key in LLM Settings.",
     remedyTarget: {
-      label: "LLM Settings → LLM connections → the connection Semantic Review uses",
+      label: `LLM Settings → ${CONTROL_LABEL.generalLlm}`,
     },
   },
   {
@@ -461,7 +447,7 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     },
     remedyTarget: (input) =>
       input.consistency?.usedModel === false && modelBlockedBySettings(input)
-        ? { label: "LLM Settings → LLM connections → Connect a provider" }
+        ? { label: REMEDY_PATH.generalProvider }
         : { label: "Consistency Review → Results → the coverage line above the findings" },
   },
   {
@@ -478,7 +464,7 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     remedy:
       "Bind a decision model on the AI roles dashboard, or set the fallback policy to reuse the general model. Binding a dedicated model is the intended path: the general model was not prompted for adjudication.",
     remedyTarget: {
-      label: "LLM Settings → LLM connections → Consistency decision LLM → Connect a provider",
+      label: REMEDY_PATH.decisionProvider,
     },
   },
   {
@@ -496,7 +482,7 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     remedy:
       "Bind a dedicated decision model. The general model stays in use for extraction and semantic review; the decision role is a separate binding with its own prompt.",
     remedyTarget: {
-      label: "LLM Settings → LLM connections → Consistency decision LLM → Connect a provider",
+      label: REMEDY_PATH.decisionProvider,
     },
   },
   {
@@ -509,7 +495,7 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     remedy:
       "Try a different decision model, or run the review again. The deterministic comparisons ran and are unaffected.",
     remedyTarget: {
-      label: "LLM Settings → LLM connections → Consistency decision LLM → Model",
+      label: REMEDY_PATH.decisionModel,
     },
   },
   {

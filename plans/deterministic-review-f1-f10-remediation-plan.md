@@ -69,7 +69,7 @@ F2 must land before F4 (it removes the `typography.percentageSpacing` profile-pa
 
 - **F5** — delete `src/rules/registry.ts`, its re-export block in [`src/rules/index.ts`](../src/rules/index.ts), and `tests/unit/rules/registry.test.ts`; delete `src/shared/utils/result.ts` and its `export *` in [`src/shared/utils/index.ts`](../src/shared/utils/index.ts).
 - **F6** — add to [`tests/unit/changes/deterministicChanges.test.ts`](../tests/unit/changes/deterministicChanges.test.ts): every category a `correctable: false` rule emits is in `DETERMINISTIC_REPORTED_ONLY_CATEGORIES`. If it surfaces a genuine omission, add that category to the set and cite the rule.
-- **F7** — delete `undoGroup` from [`src/taskpane/batchApproval.ts`](../src/taskpane/batchApproval.ts) and its cases in `tests/unit/taskpane/batchApproval.test.ts`.
+- **F7** — delete `undoGroup` from `src/taskpane/batchApproval.ts` and its cases in `tests/unit/taskpane/batchApproval.test.ts`.
 - **F8** — remove the `WORD_STYLE_MAPPING` line from [`src/formatting/index.ts`](../src/formatting/index.ts).
 - **F9** — in [`src/taskpane/components/ProfileEditor.tsx`](../src/taskpane/components/ProfileEditor.tsx), remove the vestigial `preferredTerminology`/`bannedTerms` fields from `ProfileFormValues`, `profileToValues` and `buildCandidate`. First confirm no control still renders them; if `foldTerminology` becomes unused, delete it too.
 - **F10** — update the bulk-add hint in [`src/taskpane/components/TerminologyBulkAdd.tsx`](../src/taskpane/components/TerminologyBulkAdd.tsx) to state that a term containing a colon must be added as a row.

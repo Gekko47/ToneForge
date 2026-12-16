@@ -1,8 +1,4 @@
 export {
-  acquireAnalysisContext,
-  type AnalysisAcquisitionOptions,
-} from "../word/analysisAcquisition";
-export {
   createAnalysisContext,
   type AnalysisCapabilities,
   type AnalysisContext,

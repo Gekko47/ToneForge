@@ -29,6 +29,7 @@
 import { z } from "zod";
 
 import { logger } from "../../shared/utils/logger";
+import { MAX_REVIEW_SELECTION_CHARS } from "../../shared/semanticReview";
 import {
   SemanticSampleEvidenceSchema,
   SemanticSelectionAnchorSchema,
@@ -37,6 +38,7 @@ import {
 } from "../../core/domain/SemanticReviewSession";
 import {
   SEMANTIC_DIMENSIONS,
+  SemanticStyleProfileSchema,
   type SemanticStyleProfile,
 } from "../../core/domain/SemanticStyleProfile";
 import type { SemanticStage } from "./failures";
@@ -79,24 +81,37 @@ const DIMENSION_BY_KEY = new Map(
 );
 
 /**
+ * Reject an unrecognised model enum value without logging its text.
+ *
+ * The supplied value may have been derived from document content, so the fixed
+ * `field` and its length are the only diagnostic context recorded. Adding the
+ * schema issue makes the whole response fail validation and enter the repair
+ * path rather than being coerced into a fabricated default.
+ */
+function rejectUnknownModelEnum(field: string, value: string, ctx: z.RefinementCtx): never {
+  logger.warn("Semantic review reported an unknown enum value", {
+    field,
+    valueLength: value.length,
+  });
+  ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Unknown ${field} value` });
+  return z.NEVER;
+}
+
+/**
  * The dimension as it arrives from a model, coerced to `SemanticDimension`.
  *
  * The schema enforces the sixteen names, so a model that answers "Tone" used to
  * fail the whole response over a difference in case — a refusal the user cannot
- * act on. Coercion normalises the value, matches it against the names and the
- * known flat aliases, and falls back to `tone` for a value that matches nothing,
- * logging what it discarded so a real gap in the prompt stays visible.
+ * act on. Coercion normalises the value and matches it against the names and the
+ * known flat aliases; a value that matches nothing is rejected into the repair
+ * path rather than silently replaced with a fabricated dimension.
  */
-const ModelDimensionSchema = z
-  .string()
-  .transform((value): SemanticDimension => {
-    const key = normaliseKey(value);
-    const resolved = DIMENSION_BY_KEY.get(key) ?? DIMENSION_ALIASES[key];
-    if (resolved !== undefined) return resolved;
-    logger.warn("Semantic review reported an unknown dimension", { dimension: value });
-    return "tone";
-  })
-  .pipe(SemanticDimensionSchema);
+const ModelDimensionSchema = z.string().transform((value, ctx): SemanticDimension => {
+  const key = normaliseKey(value);
+  const resolved = DIMENSION_BY_KEY.get(key) ?? DIMENSION_ALIASES[key];
+  if (resolved !== undefined) return resolved;
+  return rejectUnknownModelEnum("dimension", value, ctx);
+});
 
 /**
  * How far one dimension of the selection departs from the learned style.
@@ -122,21 +137,16 @@ const ALIGNMENT_ALIASES: Readonly<Record<string, Alignment>> = {
  * The alignment as it arrives from a model, coerced to `Alignment`.
  *
  * Shorthand ("minor", "material") is common and unambiguous; an unrecognised
- * value falls back to `aligned`, which is the state that lists the dimension as
- * examined and in agreement rather than hiding a value the model meant.
+ * value is rejected into the repair path rather than silently becoming
+ * `aligned`.
  */
-const ModelAlignmentSchema = z
-  .string()
-  .transform((value): Alignment => {
-    const resolved = ALIGNMENT_ALIASES[normaliseKey(value)];
-    if (resolved !== undefined) return resolved;
-    logger.warn("Semantic review reported an unknown alignment", { alignment: value });
-    return "aligned";
-  })
-  .pipe(AlignmentSchema);
+const ModelAlignmentSchema = z.string().transform((value, ctx): Alignment => {
+  const resolved = ALIGNMENT_ALIASES[normaliseKey(value)];
+  if (resolved !== undefined) return resolved;
+  return rejectUnknownModelEnum("alignment", value, ctx);
+});
 
-const OVERALL_ALIGNMENT_VALUES = ["high", "moderate", "low"] as const;
-type OverallAlignment = (typeof OVERALL_ALIGNMENT_VALUES)[number];
+type OverallAlignment = "high" | "moderate" | "low";
 
 const OVERALL_ALIGNMENT_ALIASES: Readonly<Record<string, OverallAlignment>> = {
   high: "high",
@@ -146,50 +156,49 @@ const OVERALL_ALIGNMENT_ALIASES: Readonly<Record<string, OverallAlignment>> = {
 };
 
 /** The overall alignment as it arrives from a model, coerced to the enum. */
-const ModelOverallAlignmentSchema = z
-  .string()
-  .transform((value): OverallAlignment => {
-    const resolved = OVERALL_ALIGNMENT_ALIASES[normaliseKey(value)];
-    if (resolved !== undefined) return resolved;
-    logger.warn("Semantic review reported an unknown overall alignment", {
-      overallAlignment: value,
-    });
-    return "moderate";
-  })
-  .pipe(z.enum(OVERALL_ALIGNMENT_VALUES));
+const ModelOverallAlignmentSchema = z.string().transform((value, ctx): OverallAlignment => {
+  const resolved = OVERALL_ALIGNMENT_ALIASES[normaliseKey(value)];
+  if (resolved !== undefined) return resolved;
+  return rejectUnknownModelEnum("overallAlignment", value, ctx);
+});
 
 /** One dimension's verdict, with the model's reason attached. */
-export const SemanticObservationSchema = z.object({
-  dimension: ModelDimensionSchema,
-  alignment: ModelAlignmentSchema,
-  /** Why. Bounded, because this is rendered to the user verbatim. */
-  explanation: z.string().trim().min(1).max(600),
-  /**
-   * A span the observation is about, when the model can name one.
-   *
-   * Optional and honestly so: a model quoting a span it cannot locate produces a
-   * quote the user has to search for. The review reports a dimension, not an
-   * offset, so an absent quote costs nothing except the ability to jump to it.
-   */
-  evidenceQuote: z.string().trim().min(1).max(400).optional(),
-});
+export const SemanticObservationSchema = z
+  .object({
+    dimension: ModelDimensionSchema,
+    alignment: ModelAlignmentSchema,
+    /** Why. Bounded, because this is rendered to the user verbatim. */
+    explanation: z.string().trim().min(1).max(600),
+    /**
+     * A span the observation is about, when the model can name one.
+     *
+     * Optional and honestly so: a model quoting a span it cannot locate produces a
+     * quote the user has to search for. The review reports a dimension, not an
+     * offset, so an absent quote costs nothing except the ability to jump to it.
+     * Nullish because a model that writes `null` means absent, not invalid.
+     */
+    evidenceQuote: z.string().trim().min(1).max(400).nullish(),
+  })
+  .strict();
 export type SemanticObservation = z.infer<typeof SemanticObservationSchema>;
 
 /** The review as a whole. */
-export const SemanticAssessmentSchema = z.object({
-  overallAlignment: ModelOverallAlignmentSchema,
-  summary: z.string().trim().min(1).max(800),
-  /**
-   * Bounded, but not minimum-one.
-   *
-   * A model that lists no observation has still answered, and the engine
-   * substitutes a placeholder so the surface never renders an assessment with no
-   * rows. Refusing the whole response over an empty list is a refusal the user
-   * cannot act on; the substituted observation says plainly that nothing specific
-   * was named.
-   */
-  observations: z.array(SemanticObservationSchema).max(24),
-});
+export const SemanticAssessmentSchema = z
+  .object({
+    overallAlignment: ModelOverallAlignmentSchema,
+    summary: z.string().trim().min(1).max(800),
+    /**
+     * Bounded, but not minimum-one.
+     *
+     * A model that lists no observation has still answered, and the engine
+     * substitutes a placeholder so the surface never renders an assessment with no
+     * rows. Refusing the whole response over an empty list is a refusal the user
+     * cannot act on; the substituted observation says plainly that nothing specific
+     * was named.
+     */
+    observations: z.array(SemanticObservationSchema).max(24),
+  })
+  .strict();
 export type SemanticAssessment = z.infer<typeof SemanticAssessmentSchema>;
 
 /**
@@ -207,21 +216,23 @@ export type SemanticAssessment = z.infer<typeof SemanticAssessmentSchema>;
  * the cost of asking the user is one acknowledgement while the cost of ignoring
  * it is a silently wrong document.
  */
-export const MeaningPreservationAssessmentSchema = z.object({
-  /**
-   * Defaulted to `true` individually as well as taken as a whole.
-   *
-   * A model that omits a flag has not claimed the meaning was lost; refusing the
-   * response over a missing key turns a caution into a dead end. Every default
-   * fires only for a key that is absent, so a model that reports `false` is
-   * still believed.
-   */
-  qualificationPreserved: z.boolean().default(true),
-  attributionPreserved: z.boolean().default(true),
-  causationPreserved: z.boolean().default(true),
-  responsibilityPreserved: z.boolean().default(true),
-  certaintyPreserved: z.boolean().default(true),
-});
+export const MeaningPreservationAssessmentSchema = z
+  .object({
+    /**
+     * Defaulted to `true` individually as well as taken as a whole.
+     *
+     * A model that omits a flag has not claimed the meaning was lost; refusing the
+     * response over a missing key turns a caution into a dead end. Every default
+     * fires only for a key that is absent, so a model that reports `false` is
+     * still believed.
+     */
+    qualificationPreserved: z.boolean().default(true),
+    attributionPreserved: z.boolean().default(true),
+    causationPreserved: z.boolean().default(true),
+    responsibilityPreserved: z.boolean().default(true),
+    certaintyPreserved: z.boolean().default(true),
+  })
+  .strict();
 export type MeaningPreservationAssessment = z.infer<typeof MeaningPreservationAssessmentSchema>;
 
 /** Which of the five flags the model reported as not preserved. */
@@ -241,10 +252,10 @@ export function unpreservedFlags(assessment: MeaningPreservationAssessment): str
 
 /** What the caller hands the engine. */
 export const SemanticReviewRequestSchema = z.object({
-  selectedText: z.string().min(1),
+  selectedText: z.string().min(1).max(MAX_REVIEW_SELECTION_CHARS),
   selectionAnchor: SemanticSelectionAnchorSchema,
   profile: z.object({ id: z.string().uuid(), revision: z.number().int().positive() }),
-  semantic: z.custom<SemanticStyleProfile>(),
+  semantic: SemanticStyleProfileSchema,
   /**
    * The consent gate, typed as a literal.
    *

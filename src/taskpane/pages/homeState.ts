@@ -110,11 +110,17 @@ function deterministicCard(
     };
   }
   if (status.phase === "incomplete" || status.deterministicCoverage?.complete === false) {
+    const truncated =
+      status.deterministicCoverage?.blockers.some(
+        (blocker) => blocker.cause === "truncatedAnalysisWindow",
+      ) ?? false;
     return {
       status: "warning",
       statusText: "Incomplete",
       profileLabel,
-      metadata: "Some requested document scope was not checked",
+      metadata: truncated
+        ? "The analysis window was shorter than the document"
+        : "Some requested document scope was not checked",
       primaryAction: { label: "View review", disabled: false, destination: "review" },
     };
   }

@@ -16,20 +16,25 @@ import { z } from "zod";
  */
 
 /** One anchored span of source text (original §6 EvidenceAnchor). */
-export const EvidenceAnchorSchema = z.object({
-  documentId: z.string().trim().min(1),
-  sectionId: z.string().trim().optional(),
-  sectionPath: z.array(z.string().trim()).default([]),
-  paragraphId: z.string().trim().min(1),
-  /** Character range within the document text. */
-  startOffset: z.number().int().min(0),
-  endOffset: z.number().int().min(0),
-  /** The exact text, as extracted. */
-  exactText: z.string(),
-  /** Content hash of the anchored text, for integrity and staleness. */
-  evidenceHash: z.string().trim().min(1),
-  nearbyContextHash: z.string().trim().optional(),
-});
+export const EvidenceAnchorSchema = z
+  .object({
+    documentId: z.string().trim().min(1),
+    sectionId: z.string().trim().optional(),
+    sectionPath: z.array(z.string().trim()).default([]),
+    paragraphId: z.string().trim().min(1),
+    /** Character range within the document text. */
+    startOffset: z.number().int().min(0),
+    endOffset: z.number().int().min(0),
+    /** The exact text, as extracted. */
+    exactText: z.string().min(1),
+    /** Content hash of the anchored text, for integrity and staleness. */
+    evidenceHash: z.string().trim().min(1),
+    nearbyContextHash: z.string().trim().optional(),
+  })
+  .refine((anchor) => anchor.startOffset < anchor.endOffset, {
+    message: "startOffset must be less than endOffset",
+    path: ["endOffset"],
+  });
 
 export type EvidenceAnchor = z.infer<typeof EvidenceAnchorSchema>;
 

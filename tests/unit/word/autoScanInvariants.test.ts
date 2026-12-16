@@ -441,4 +441,95 @@ describe("auto-scan invariants (spec §23)", () => {
 
     expect(statuses.at(-1)?.phase).toBe("failed");
   });
+
+  it("discards a superseded in-flight scan and keeps the accepted run identity", async () => {
+    const firstAcquire = deferred<ReturnType<typeof context>>();
+    const secondAcquire = deferred<ReturnType<typeof context>>();
+    mocks.acquireAnalysisContext
+      .mockImplementationOnce(() => firstAcquire.promise)
+      .mockImplementationOnce(() => secondAcquire.promise);
+
+    const statuses: DocumentObserverStatus[] = [];
+    const observer = createDocumentObserver({
+      debounceMs: 0,
+      onStatus: (status) => statuses.push(status),
+      profile: createEmptyProfile("Test"),
+    });
+    observer.startObserver();
+    await flush();
+
+    const firstRunId = statuses.at(-1)?.currentRunId;
+    expect(firstRunId).not.toBeNull();
+
+    // A newer change arrives while the first scan is still in flight.
+    observer.onDocumentChanged();
+    await flush();
+    expect(mocks.acquireAnalysisContext).toHaveBeenCalledTimes(2);
+    const secondRunId = statuses.at(-1)?.currentRunId;
+    expect(secondRunId).not.toBeNull();
+    expect(secondRunId).not.toBe(firstRunId);
+    expect(statuses.at(-1)?.lastAcceptedRunId).toBeNull();
+
+    // The newer run settles first and is accepted.
+    secondAcquire.resolve(context());
+    await flush();
+    const accepted = statuses.at(-1);
+    expect(accepted?.lastAcceptedRunId).toBe(secondRunId);
+    expect(accepted?.findings).toHaveLength(2);
+
+    // The older run settles afterwards and must be discarded.
+    firstAcquire.resolve(context());
+    await flush();
+    const afterOld = statuses.at(-1);
+    expect(afterOld?.supersededRuns).toBe(1);
+    expect(afterOld?.lastAcceptedRunId).toBe(secondRunId);
+    expect(afterOld?.findings).toHaveLength(2);
+    expect(mocks.runDeterministicReview).toHaveBeenCalledTimes(1);
+    observer.stopObserver();
+  });
+
+  it("reports a host outage separately and clears it on a later successful scan", async () => {
+    const statuses: DocumentObserverStatus[] = [];
+    const observer = createDocumentObserver({
+      debounceMs: 0,
+      onStatus: (status) => statuses.push(status),
+      profile: createEmptyProfile("Test"),
+    });
+    observer.startObserver();
+    await flush();
+
+    const first = statuses.at(-1);
+    expect(first?.hostUnavailable).toBe(false);
+    expect(first?.currentRunId).not.toBeNull();
+    expect(first?.lastAcceptedRunId).toBe(first?.currentRunId);
+
+    mocks.acquireAnalysisContext.mockRejectedValue(new Error("Office is unavailable"));
+    observer.onDocumentChanged();
+    await flush();
+    const outage = statuses.at(-1);
+    expect(outage?.phase).toBe("failed");
+    expect(outage?.hostUnavailable).toBe(true);
+    expect(outage?.stale).toBe(false);
+    expect(outage?.error).toMatch(/Office is unavailable/);
+    expect(outage?.lastAcceptedRunId).toBe(first?.lastAcceptedRunId);
+
+    mocks.acquireAnalysisContext.mockImplementation(async () => context());
+    observer.onDocumentChanged();
+    await flush();
+    const recovered = statuses.at(-1);
+    expect(recovered?.hostUnavailable).toBe(false);
+    expect(recovered?.error).toBeNull();
+    expect(recovered?.currentRunId).toBe(recovered?.lastAcceptedRunId);
+    expect(recovered?.currentRunId).not.toBe(first?.currentRunId);
+    observer.stopObserver();
+  });
 });
+
+/** A promise whose settlement a test controls. */
+function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}

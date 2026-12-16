@@ -14,7 +14,17 @@ export interface ProductionManifestCheckResult {
   readonly developmentArtifacts: readonly DevelopmentArtifact[];
 }
 
-export function checkReleasePackage(staging?: string): ReleasePackageResult;
+export interface ReleasePackageCheckOptions {
+  /** Release mode rejects a local/localhost package and requires a production origin. */
+  releaseMode?: boolean;
+  /** Production origin; defaults to `TONEFORGE_PRODUCTION_ORIGIN`. */
+  productionOrigin?: string;
+}
+
+export function checkReleasePackage(
+  staging?: string,
+  options?: ReleasePackageCheckOptions,
+): ReleasePackageResult;
 
 export function checkProductionManifest(
   manifest: unknown,

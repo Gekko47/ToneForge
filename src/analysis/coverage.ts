@@ -16,7 +16,6 @@ import type { AcquisitionDiagnostics } from "./analysisContext";
 
 export interface CoverageOptions {
   nodes: readonly DocumentNode[];
-  text: string;
   /**
    * Node types the caller genuinely requires, as `type/alternative` groups.
    *
@@ -30,13 +29,8 @@ export interface CoverageOptions {
    */
   requiredNodeTypes?: readonly string[];
   exclusions?: Array<{ reason: string; nodeTypes?: readonly string[] }>;
-  acquisition?: Pick<
-    AcquisitionDiagnostics,
-    | "structuralCoverage"
-    | "unsupported"
-    | "analyzedCharacterCount"
-    | "completeDocumentCharacterCount"
-  >;
+  /** Full real acquisition diagnostics; never a fabricated subset. */
+  acquisition?: AcquisitionDiagnostics;
   plannedChangeCount?: number;
   examinedNodeIds?: readonly string[];
   appliedChangeCount?: number;
@@ -53,19 +47,34 @@ export interface CoverageOptions {
    */
   incremental?: boolean;
   incrementalReason?: string;
+  /**
+   * The deterministic review projection, when the caller has one.
+   *
+   * A mandatory-scope blocker or narrowed deterministic run makes the shared
+   * report incomplete too; this is what keeps the Apply and export gates from
+   * reading a shared `complete` that ignores the review's own blockers.
+   */
+  deterministicCoverage?: {
+    complete: boolean;
+    blockers: ReadonlyArray<{ reason: string }>;
+  };
 }
 
 export function buildCoverage(options: CoverageOptions): CoverageReport {
   const { nodes, exclusions = [], requiredNodeTypes = [] } = options;
   const counts = new Map<string, CoverageItem>();
+  const nodeById = new Map(nodes.map((node) => [node.nodeId, node]));
   const examinedNodeIds = [
-    ...(options.examinedNodeIds ??
-      nodes.filter((node) => node.includedInGovernance).map((node) => node.nodeId)),
+    ...new Set(
+      (
+        options.examinedNodeIds ??
+        nodes.filter((node) => node.includedInGovernance).map((node) => node.nodeId)
+      ).filter((nodeId) => nodeById.has(nodeId)),
+    ),
   ];
   const excluded: CoverageReport["excluded"] = [];
   const unprocessed: string[] = [];
   const unsupported = [...(options.acquisition?.unsupported ?? [])];
-  const nodeById = new Map(nodes.map((node) => [node.nodeId, node]));
 
   nodes.forEach((node) => {
     const existing = counts.get(node.type);
@@ -168,6 +177,31 @@ export function buildCoverage(options: CoverageOptions): CoverageReport {
   ) {
     unprocessed.push("Analysis window is shorter than the complete document");
   }
+  const incremental = options.incremental ?? options.acquisition?.incremental ?? false;
+  const incrementalReason = resolveIncrementalReason(
+    options.incrementalReason ?? options.acquisition?.incrementalReason,
+  );
+  if (incremental) {
+    unprocessed.push(incrementalReason);
+  }
+  if (options.examinedNodeIds !== undefined) {
+    const examined = new Set(examinedNodeIds);
+    if (nodes.some((node) => !examined.has(node.nodeId))) {
+      unprocessed.push("Examined node set is narrower than the acquired document");
+    }
+  }
+  if (options.deterministicCoverage !== undefined && !options.deterministicCoverage.complete) {
+    const reasons = options.deterministicCoverage.blockers
+      .map((blocker) => blocker.reason)
+      .filter((reason) => reason.trim().length > 0);
+    if (reasons.length === 0) {
+      unprocessed.push("Deterministic review coverage is incomplete");
+    } else {
+      reasons.forEach((reason) => {
+        if (!unprocessed.includes(reason)) unprocessed.push(reason);
+      });
+    }
+  }
 
   const totalProcessed = Array.from(counts.values()).reduce(
     (sum, item) => sum + item.processedCharacterCount,
@@ -182,16 +216,15 @@ export function buildCoverage(options: CoverageOptions): CoverageReport {
   const revisedCharacterCount = changedCharacterCount;
   const acquisitionDiagnostics = options.acquisition
     ? {
-        acquisitionReadCount: 1,
-        syncCount: 2,
+        runId: options.acquisition.runId,
+        acquisitionReadCount: options.acquisition.acquisitionReadCount,
+        syncCount: options.acquisition.syncCount,
         analyzedCharacterCount: options.acquisition.analyzedCharacterCount,
         completeDocumentCharacterCount: options.acquisition.completeDocumentCharacterCount,
-        fullBodyReadCount: 1,
-        paragraphCollectionRead: options.acquisition.structuralCoverage !== "unsupported",
-        incremental: options.incremental ?? false,
-        incrementalReason:
-          options.incrementalReason ??
-          "No verified Word changed-range event; conservative full rescan is supported.",
+        fullBodyReadCount: options.acquisition.fullBodyReadCount,
+        paragraphCollectionRead: options.acquisition.paragraphCollectionRead,
+        incremental,
+        incrementalReason,
       }
     : undefined;
   // `complete` describes the requested analysis scope. Declared unsupported
@@ -215,4 +248,9 @@ export function buildCoverage(options: CoverageOptions): CoverageReport {
     protectedOnly,
     ...(acquisitionDiagnostics ? { acquisition: acquisitionDiagnostics } : {}),
   });
+}
+
+function resolveIncrementalReason(reason: string | undefined): string {
+  const fallback = "No verified Word changed-range event; conservative full rescan is supported.";
+  return reason !== undefined && reason.trim().length > 0 ? reason : fallback;
 }

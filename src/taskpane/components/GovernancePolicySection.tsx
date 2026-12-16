@@ -21,6 +21,7 @@ import { updateGovernancePolicy } from "../../core/state/persistence";
 import { useConfirmDialog } from "./common/ConfirmDialog";
 import { useToaster } from "./common/useToast";
 import { SECTION_COPY } from "../copy/sectionCopy";
+import { useShellAnnouncementOnChange } from "../shell/announcementContext";
 
 /**
  * Authoring for the normative half of the policy contract.
@@ -74,6 +75,18 @@ const PROTECTION_FLAGS: ReadonlyArray<{
     label: "Never change comment text",
     detail: "Comments are addressed to a person, not edited as prose.",
     safetyCritical: true,
+  },
+  {
+    key: "protectTextBoxes",
+    label: "Never change text boxes",
+    detail: "Text boxes hold positioned content outside the body flow.",
+    safetyCritical: false,
+  },
+  {
+    key: "protectShapes",
+    label: "Never change shape text",
+    detail: "Shape text belongs to the drawing rather than the surrounding prose.",
+    safetyCritical: false,
   },
   {
     key: "protectAltText",
@@ -299,15 +312,15 @@ export function policyProblem(draft: PolicyDraft): string | null {
     return "Keep body text or at least one other content category in scope.";
   }
 
-  const sources = new Set<string>();
-  for (const rule of draft.rules) {
-    if (rule.description.trim().length === 0) {
-      return "Every rule needs a description; an unnamed rule cannot be cited in Pending Changes.";
-    }
-    if (sources.has(rule.source)) {
-      return `Two rules are bound to "${SOURCE_LABEL[rule.source]}". Only one rule governs a category.`;
-    }
-    sources.add(rule.source);
+  const unnamed = draft.rules.find((rule) => rule.description.trim().length === 0);
+  if (unnamed) {
+    return "Every rule needs a description; an unnamed rule cannot be cited in a change plan.";
+  }
+  const duplicate = draft.rules.find((rule, index) =>
+    draft.rules.slice(0, index).some((previous) => previous.source === rule.source),
+  );
+  if (duplicate) {
+    return `Two rules are bound to "${SOURCE_LABEL[duplicate.source]}". Only one rule governs a category.`;
   }
   return null;
 }
@@ -327,6 +340,7 @@ export default function GovernancePolicySection({
   const [draft, setDraft] = React.useState<PolicyDraft>(() => toDraft(policy));
   const [savedAt, setSavedAt] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  useShellAnnouncementOnChange(savedAt);
   // A protection flag switched off is held until confirmed, so the act of
   // exploring a looser policy cannot itself change what Apply will write.
   const [pendingProtection, setPendingProtection] = React.useState<keyof ProtectionPolicy | null>(
@@ -469,6 +483,7 @@ export default function GovernancePolicySection({
       */}
       {problem !== null && <MessageBar intent="warning">{problem}</MessageBar>}
       {error !== null && (
+        // Assertive: a refused policy save needs immediate attention.
         <MessageBar intent="error" role="alert">
           {error}
         </MessageBar>
@@ -668,11 +683,7 @@ export default function GovernancePolicySection({
         })}
       </section>
 
-      {savedAt !== null && (
-        <MessageBar intent="success" role="status">
-          {savedAt}
-        </MessageBar>
-      )}
+      {savedAt !== null && <MessageBar intent="success">{savedAt}</MessageBar>}
       <div className="tf-settings-actions">
         <Button appearance="primary" onClick={save} disabled={!dirty || problem !== null}>
           Save governance policy

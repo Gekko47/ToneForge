@@ -194,6 +194,13 @@ describe("migrateSemanticStyleFromV1", () => {
     const twice = StoredSemanticStyleSchema.parse(once);
     expect(twice).toEqual(once);
   });
+
+  it("falls back instead of throwing on a corrupt V1 block", () => {
+    const malformed = { tone: "formal", formality: "not-a-number" };
+    expect(() => migrateSemanticStyleFromV1(malformed)).not.toThrow();
+    expect(() => StoredSemanticStyleSchema.parse(malformed)).not.toThrow();
+    expect(StoredSemanticStyleSchema.parse(malformed).formality.score).toBe(50);
+  });
 });
 
 describe("StoredSemanticStyleSchema", () => {

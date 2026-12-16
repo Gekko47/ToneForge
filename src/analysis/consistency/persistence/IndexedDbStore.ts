@@ -37,6 +37,15 @@ function request<T>(req: IDBRequest<T>): Promise<T> {
   });
 }
 
+function reasonOf(error: unknown, fallback: string): Error {
+  if (error instanceof Error) return error;
+  if (typeof error === "object" && error !== null && "message" in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === "string") return new Error(message);
+  }
+  return new Error(fallback);
+}
+
 export class IndexedDbStore implements ConsistencyStore {
   readonly name = "indexedDb" as const;
   private db: Promise<IDBDatabase> | null = null;
@@ -93,37 +102,60 @@ export class IndexedDbStore implements ConsistencyStore {
 
   async wipeExpired(nowIso: string): Promise<number> {
     const db = await this.open();
-    // Keep the entire wipe in a single transaction: getAll + delete must not
-    // yield to the event loop, or the transaction auto-commits and the deletes
-    // fail with TransactionInactiveError.
+    // Keep the entire wipe in a single transaction: getAll/getAllKeys + delete
+    // must not yield to the event loop, or the transaction auto-commits and the
+    // deletes fail with TransactionInactiveError. Resolve only after the
+    // transaction completes; an abort or error rejects.
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      const store = tx.objectStore(STORE_NAME);
-      const getAllReq = store.getAll();
-      getAllReq.onsuccess = () => {
-        const all = getAllReq.result as unknown[];
-        const expired = all
-          .map((raw) => ConsistencyStoreRecordSchema.safeParse(raw))
-          .filter(
-            (parsed): parsed is { success: true; data: ConsistencyStoreRecord } =>
-              parsed.success && isExpired(parsed.data.updatedAt, nowIso),
-          )
-          .map((parsed) => parsed.data.revision);
-        if (expired.length === 0) {
-          resolve(0);
-          return;
-        }
-        let completed = 0;
-        expired.forEach((revision) => {
-          const delReq = store.delete(revision);
-          delReq.onsuccess = () => {
-            completed += 1;
-            if (completed === expired.length) resolve(expired.length);
-          };
-          delReq.onerror = () => reject(delReq.error ?? new Error("IndexedDB delete failed."));
+      const transaction = db.transaction(STORE_NAME, "readwrite");
+      const store = transaction.objectStore(STORE_NAME);
+      let removed = 0;
+      let settled = false;
+      const fail = (error: unknown): void => {
+        if (settled) return;
+        settled = true;
+        reject(reasonOf(error, "IndexedDB wipe failed."));
+      };
+      transaction.oncomplete = () => {
+        if (settled) return;
+        settled = true;
+        resolve(removed);
+      };
+      transaction.onerror = () =>
+        fail(transaction.error ?? new Error("IndexedDB transaction failed."));
+      transaction.onabort = () =>
+        fail(transaction.error ?? new Error("IndexedDB transaction aborted."));
+
+      const valuesReq = store.getAll();
+      const keysReq = store.getAllKeys();
+      let values: unknown[] | null = null;
+      let keys: IDBValidKey[] | null = null;
+
+      const deleteExpiredIfReady = (): void => {
+        if (values === null || keys === null) return;
+        values.forEach((raw, index) => {
+          const key = keys?.[index];
+          if (key === undefined) return;
+          const parsed = ConsistencyStoreRecordSchema.safeParse(raw);
+          // Malformed or obsolete records are treated as expired: the store
+          // cannot prove them current, and the safe failure is a wipe.
+          if (parsed.success && !isExpired(parsed.data.updatedAt, nowIso)) return;
+          const deleteReq = store.delete(key);
+          deleteReq.onerror = () => fail(deleteReq.error ?? new Error("IndexedDB delete failed."));
+          removed += 1;
         });
       };
-      getAllReq.onerror = () => reject(getAllReq.error ?? new Error("IndexedDB getAll failed."));
+
+      valuesReq.onsuccess = () => {
+        values = valuesReq.result as unknown[];
+        deleteExpiredIfReady();
+      };
+      keysReq.onsuccess = () => {
+        keys = keysReq.result;
+        deleteExpiredIfReady();
+      };
+      valuesReq.onerror = () => fail(valuesReq.error ?? new Error("IndexedDB getAll failed."));
+      keysReq.onerror = () => fail(keysReq.error ?? new Error("IndexedDB getAllKeys failed."));
     });
   }
 }

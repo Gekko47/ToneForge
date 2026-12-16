@@ -26,7 +26,8 @@
 import { z } from "zod";
 import { logger } from "../../shared/utils/logger";
 import { redactSensitiveText } from "../../shared/utils/redaction";
-import { withRetry, type RetryOptions } from "../providers/retry";
+import { isAllowedGatewayOrigin } from "../../shared/utils/gatewayOrigin";
+import { assertRetryOptions, withRetry, type RetryOptions } from "../providers/retry";
 import {
   ModelCatalogSchema,
   ProviderConnectionSchema,
@@ -111,15 +112,6 @@ export function describeGatewayError(kind: GatewayErrorKind): string {
   }
 }
 
-function isLoopbackHostname(hostname: string): boolean {
-  return (
-    hostname === "localhost" ||
-    hostname === "127.0.0.1" ||
-    hostname === "[::1]" ||
-    hostname === "::1"
-  );
-}
-
 /**
  * Whether a gateway origin is acceptable.
  *
@@ -127,19 +119,11 @@ function isLoopbackHostname(hostname: string): boolean {
  * broker. Everything else must be a production origin supplied by deployment
  * configuration — a user-entered production URL is never accepted here, so the
  * Settings form has no field that can point the add-in at an arbitrary host.
+ * The rule lives in one shared helper so env loading and this client cannot
+ * disagree about backslashes, control characters, or loopback forms.
  */
 export function isValidGatewayOrigin(value: string): boolean {
-  const trimmed = value.trim();
-  if (trimmed.length === 0) return false;
-  if (trimmed.startsWith("/")) return !trimmed.startsWith("//");
-  try {
-    const url = new URL(trimmed);
-    if (url.protocol !== "http:" && url.protocol !== "https:") return false;
-    if (url.username !== "" || url.password !== "" || url.hash !== "") return false;
-    return isLoopbackHostname(url.hostname);
-  } catch {
-    return false;
-  }
+  return isAllowedGatewayOrigin(value.trim());
 }
 
 /**
@@ -362,6 +346,7 @@ export class HttpProviderGatewayClient implements ProviderGatewayClient {
     this.fetchImpl = opts.fetchImpl ?? fetch.bind(globalThis);
     this.timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.maxRetries = opts.maxRetries ?? DEFAULT_MAX_RETRIES;
+    assertRetryOptions({ maxRetries: this.maxRetries, timeoutMs: this.timeoutMs });
   }
 
   /** True when a usable deployment origin is configured. */
@@ -370,7 +355,16 @@ export class HttpProviderGatewayClient implements ProviderGatewayClient {
   }
 
   async startAuthorization(provider: ProviderId, signal?: AbortSignal): Promise<string> {
-    const body = await this.request("POST", "/v1/connections/authorize", { provider }, signal);
+    // Authorization creation is non-idempotent: a retry could issue a second
+    // flow, so it is sent once like the key submission.
+    const body = await this.request(
+      "POST",
+      "/v1/connections/authorize",
+      { provider },
+      signal,
+      undefined,
+      0,
+    );
     const url = (body as { authorizationUrl?: unknown }).authorizationUrl;
     if (typeof url !== "string" || url.length === 0) {
       throw new GatewayError(
@@ -392,6 +386,8 @@ export class HttpProviderGatewayClient implements ProviderGatewayClient {
       "/v1/connections/callback",
       { provider, callbackUrl },
       signal,
+      undefined,
+      0,
     );
     return parseConnection(body, provider);
   }
@@ -418,6 +414,8 @@ export class HttpProviderGatewayClient implements ProviderGatewayClient {
       "/v1/connections/api-key",
       { provider, apiKey: trimmedKey, baseUrl },
       signal,
+      undefined,
+      0,
     );
     return parseConnection(body, provider);
   }
@@ -553,25 +551,36 @@ export class HttpProviderGatewayClient implements ProviderGatewayClient {
     const token = connectionId ? this.tokenStore.get(connectionId) : undefined;
     const retryOptions: RetryOptions = {
       // A per-call override lets a caller that must not retry (a connection
-      // probe) opt out without changing the client's default for every request.
+      // probe, credential submission, or authorization creation) opt out
+      // without changing the client's default for every request.
       maxRetries: maxRetriesOverride ?? this.maxRetries,
       baseDelayMs: 500,
       maxDelayMs: 4000,
       isRetryable: (err: unknown) => err instanceof GatewayError && err.retryable,
+      ...(signal ? { signal } : {}),
     };
 
-    return withRetry(
-      () =>
-        this.performRequest(
-          method,
-          this.origin === "/" ? path : `${this.origin}${path}`,
-          payload,
-          signal,
-          token,
-          connectionId,
-        ),
-      retryOptions,
-    );
+    try {
+      return await withRetry(
+        () =>
+          this.performRequest(
+            method,
+            this.origin === "/" ? path : `${this.origin}${path}`,
+            payload,
+            signal,
+            token,
+            connectionId,
+          ),
+        retryOptions,
+      );
+    } catch (err) {
+      // An abort during the backoff wait surfaces as AbortError; normalise it
+      // to the same non-retryable caller-abort error as an in-flight abort.
+      if (signal?.aborted && err instanceof DOMException && err.name === "AbortError") {
+        throw new GatewayError("Gateway request aborted by caller", "aborted", false);
+      }
+      throw err;
+    }
   }
 
   private async performRequest(
@@ -583,7 +592,7 @@ export class HttpProviderGatewayClient implements ProviderGatewayClient {
     connectionId?: string,
   ): Promise<unknown> {
     logger.warn("Gateway request", { method, url });
-    let abortedByCaller = false;
+    let abortedByCaller = signal?.aborted === true;
     const onAbort = (): void => {
       abortedByCaller = true;
     };
@@ -626,7 +635,7 @@ export class HttpProviderGatewayClient implements ProviderGatewayClient {
     } catch (err) {
       if (err instanceof GatewayError) throw err;
       if (err instanceof DOMException && err.name === "AbortError") {
-        if (abortedByCaller) {
+        if (abortedByCaller || signal?.aborted === true) {
           throw new GatewayError("Gateway request aborted by caller", "aborted", false);
         }
         throw new GatewayError("Gateway request timed out", "timeout", true);

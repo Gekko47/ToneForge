@@ -38,7 +38,7 @@ await runInWord(async (context) => {
   parameter inside the callback — do not import `Word` types directly.
 - Never call `Office.run` inline in a component, command, or rule module.
 
-**Evidence:** `src/shared/office/officeHelpers.ts` lines 37-42;
+**Evidence:** `runInWord` in `src/shared/office/officeHelpers.ts`;
 `toneforge-officejs` skill "Entry point — always use the wrapper".
 
 ### 2. Only `src/word/revisionAdapter.ts` mutates Word

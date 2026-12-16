@@ -96,6 +96,6 @@ describe("migration v3 to v5", () => {
     };
     const result = migrate(v3);
     expect(result.governanceProfiles["bad-id"]).toBeUndefined();
-    expect(result.activeGovernanceProfileId).toBe("bad-id");
+    expect(result.activeGovernanceProfileId).toBeNull();
   });
 });

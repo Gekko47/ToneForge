@@ -52,7 +52,9 @@ typecheck -> lint -> format -> secret-scan -> docs -> skills
 - `no-restricted-syntax` forbids `ForStatement` — use array methods or
   `forEach`.
 
-**Evidence:** `eslint.config.mjs` lines 39-55.
+**Evidence:** `eslint.config.mjs` base `rules` block (`no-explicit-any`,
+`no-restricted-syntax`), the per-module `no-restricted-imports` scopes, and the
+taskpane `no-restricted-syntax` block.
 
 ### 3. Format with Prettier, then verify with `prettier --check`
 
@@ -79,7 +81,7 @@ files exist.
   kept in sync.
 
 **Evidence:** ADR-0001 in `docs/decision-log.md`;
-`scripts/validate-manifest.mjs`; `package.json` line 20.
+`scripts/validate-manifest.mjs`; `package.json` script `validate`.
 
 ### 5. Build must succeed
 
@@ -87,7 +89,7 @@ files exist.
 `dist/` with content-hashed bundles. If the build fails, the add-in cannot
 be sideloaded — fix before commit.
 
-**Evidence:** `package.json` line 15; `webpack.prod.js`.
+**Evidence:** `package.json` script `build`; `webpack.prod.js`.
 
 ## Referenced resources
 

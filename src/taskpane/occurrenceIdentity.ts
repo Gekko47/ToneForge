@@ -17,8 +17,9 @@
  * A single shared key cannot serve both. The one key this module replaces tried,
  * and produced two defects at once: ignoring one em dash hid the other
  * eighty-nine (a rule identity used for an occurrence decision), and a reviewed
- * finding vanished from Pending Changes whenever the document shifted by one
- * character (an occurrence identity used where relocation had to be tolerated).
+ * finding stopped matching its planned change whenever the document shifted by
+ * one character (an occurrence identity used where relocation had to be
+ * tolerated).
  *
  * Pure: no React, no Office, no storage. Every policy here is a pure function so
  * it can be pinned by a test without a host.

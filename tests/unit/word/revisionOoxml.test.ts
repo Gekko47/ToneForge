@@ -50,6 +50,12 @@ describe("escapeXmlText", () => {
   it("escapes ampersand first so double-escaping does not occur", () => {
     expect(escapeXmlText("<")).toBe("&lt;");
   });
+
+  it("rejects XML 1.0-invalid control characters", () => {
+    expect(() => escapeXmlText("safe\u0001text")).toThrow(/invalid control characters/i);
+    expect(() => escapeXmlText("\u000b")).toThrow(/invalid control characters/i);
+    expect(escapeXmlText("tab\tline\ncarriage\rreturn")).toBe("tab\tline\ncarriage\rreturn");
+  });
 });
 
 describe("buildTrackedRevisionOoxml", () => {
@@ -206,5 +212,11 @@ describe("buildTrackedRevisionOoxml", () => {
 
     expect(xml).toContain("<w:body><w:p>");
     expect(xml).toContain("</w:p></w:body>");
+  });
+
+  it("rejects an XML-invalid control character in the change payload", () => {
+    expect(() =>
+      buildTrackedRevisionOoxml(change({ payload: { text: "bad\u0000text" } }), ctx()),
+    ).toThrow(/invalid control characters/i);
   });
 });

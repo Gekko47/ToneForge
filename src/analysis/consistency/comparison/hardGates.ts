@@ -17,7 +17,6 @@ import type { ConsistencyCheckId } from "../contracts";
 import type { ClaimPairDiff } from "./claimPairDiff";
 import { evaluationProfile } from "./evaluationProfiles";
 import { runComparabilityGates } from "./deterministicEvaluationResolver";
-import { attributionKey } from "../checks/primitives";
 
 /** Result of running the pre-model hard gates. */
 export interface PreModelGateResult {
@@ -51,7 +50,7 @@ export function runPreModelGates(
   checkId: ConsistencyCheckId,
   diff: ClaimPairDiff,
 ): PreModelGateResult {
-  // Reuse the comparability gates from the deterministic resolver
+  // One gate implementation: the deterministic resolver owns comparability gates.
   const gateResult = runComparabilityGates(claims, checkId, diff);
   if (gateResult !== null) {
     return {
@@ -60,19 +59,6 @@ export function runPreModelGates(
       reasonCodes: gateResult.reasonCodes,
     };
   }
-
-  // Check if the profile has any hard gates that apply
-  const profile = evaluationProfile(checkId);
-  const applicableGates = profile.hardGates.filter((gate) => gateApplies(gate, claims));
-
-  if (applicableGates.length > 0) {
-    return {
-      proceedToModel: false,
-      state: "not_comparable",
-      reasonCodes: applicableGates,
-    };
-  }
-
   return { proceedToModel: true, state: null, reasonCodes: [] };
 }
 
@@ -131,77 +117,6 @@ export function runPostModelGates(
   return { accept: true, overrideState: null, reasonCodes: [] };
 }
 
-/** Check if a hard gate applies to the given claims. */
-function gateApplies(gate: string, claims: readonly NormalisedClaim[]): boolean {
-  const [left, right] = claims;
-  if (left === undefined || right === undefined) return false;
-
-  switch (gate) {
-    case "different-scenario": {
-      const leftScenario = left.claim.scenario?.type;
-      const rightScenario = right.claim.scenario?.type;
-      return (
-        leftScenario !== undefined && rightScenario !== undefined && leftScenario !== rightScenario
-      );
-    }
-    case "different-attribution-domain": {
-      const leftAttribution = attributionKey(left.claim);
-      const rightAttribution = attributionKey(right.claim);
-      return leftAttribution !== rightAttribution;
-    }
-    case "different-valuation-period": {
-      const leftValuation = left.claim.quantum?.valuationPeriod;
-      const rightValuation = right.claim.quantum?.valuationPeriod;
-      if (leftValuation === undefined || rightValuation === undefined) return false;
-      const leftStart = leftValuation.start?.iso ?? leftValuation.start?.raw ?? "";
-      const rightStart = rightValuation.start?.iso ?? rightValuation.start?.raw ?? "";
-      const leftEnd = leftValuation.end?.iso ?? leftValuation.end?.raw ?? "";
-      const rightEnd = rightValuation.end?.iso ?? rightValuation.end?.raw ?? "";
-      return leftStart !== rightStart || leftEnd !== rightEnd;
-    }
-    case "different-programme-basis": {
-      const leftProgrammes = new Set(left.claim.programmeIds);
-      const rightProgrammes = new Set(right.claim.programmeIds);
-      const sharedProgrammes = [...leftProgrammes].filter((id) => rightProgrammes.has(id));
-      return leftProgrammes.size > 0 && rightProgrammes.size > 0 && sharedProgrammes.length === 0;
-    }
-    case "forecast-vs-actual": {
-      const leftForecast = left.claim.temporal.forecastDate;
-      const rightData = right.claim.temporal.dataDate;
-      const rightForecast = right.claim.temporal.forecastDate;
-      const leftData = left.claim.temporal.dataDate;
-      return (
-        (leftForecast !== undefined && rightData !== undefined) ||
-        (rightForecast !== undefined && leftData !== undefined)
-      );
-    }
-    case "different-measurement-basis": {
-      const leftMethod = left.claim.delay?.analysisMethod;
-      const rightMethod = right.claim.delay?.analysisMethod;
-      return leftMethod !== undefined && rightMethod !== undefined && leftMethod !== rightMethod;
-    }
-    case "entity-or-event-mismatch": {
-      const sharedEntities = left.claim.subjectIds.filter((id) =>
-        right.claim.subjectIds.includes(id),
-      );
-      const sharedEvents = left.claim.eventIds.filter((id) => right.claim.eventIds.includes(id));
-      const hasEntities = left.claim.subjectIds.length > 0 && right.claim.subjectIds.length > 0;
-      const hasEvents = left.claim.eventIds.length > 0 && right.claim.eventIds.length > 0;
-      return (
-        (hasEntities && sharedEntities.length === 0) || (hasEvents && sharedEvents.length === 0)
-      );
-    }
-    case "insufficient-evidence": {
-      return left.claim.evidence === undefined || right.claim.evidence === undefined;
-    }
-    case "unresolved-source-evidence": {
-      return left.claim.evidenceBasis.length === 0 && right.claim.evidenceBasis.length === 0;
-    }
-    default:
-      return false;
-  }
-}
-
 /** Whether an E-question represents a conflict when it holds. */
 function isConflictQuestion(question: string): boolean {
   return [
@@ -210,5 +125,8 @@ function isConflictQuestion(question: string): boolean {
     "E-DEFINITION-INCOMPATIBLE",
     "E-CRITICALITY-INCOMPATIBLE",
     "E-SUBSTANTIVE-CONFLICT",
+    "E-REFERENCE-SUPPORTS-CLAIM",
+    "E-SECTION-FULFILS-PROMISE",
+    "E-SCOPE-EXCEPTION",
   ].includes(question);
 }

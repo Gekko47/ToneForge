@@ -7,6 +7,15 @@
  */
 
 import { COMMAND_REGISTRY, type CommandEvent } from "./commandRegistry";
+import {
+  ToneForgeFindings,
+  ToneForgeGovernancePolicy,
+  ToneForgeProfile,
+  ToneForgeReview,
+  ToneForgeScan,
+  ToneForgeSemantic,
+  ToneForgeTroubleshooting,
+} from "./commandHandlers";
 import { syncSemanticRibbon } from "./ribbonState";
 import { loadSemanticProfileRecord, loadState } from "../core/state/persistence";
 import { effectiveProfile } from "../core/domain/ProfileRecord";
@@ -14,6 +23,23 @@ import { effectiveProfile } from "../core/domain/ProfileRecord";
 export * from "./commandHandlers";
 export { COMMAND_REGISTRY, duplicateNavigationTargets } from "./commandRegistry";
 export type { CommandDefinition, CommandEvent, CommandHandler } from "./commandRegistry";
+
+/*
+ * Office resolves the XML manifest's ExecuteFunction `<FunctionName>` against a
+ * global on the commands page, not against the JSON action registry. This entry
+ * is a webpack module bundle with no library output, so its exports never
+ * become globals on their own. Expose the aliases explicitly, using the exact
+ * names the XML manifest calls.
+ */
+Object.assign(globalThis, {
+  ToneForgeScan,
+  ToneForgeFindings,
+  ToneForgeSemantic,
+  ToneForgeReview,
+  ToneForgeProfile,
+  ToneForgeGovernancePolicy,
+  ToneForgeTroubleshooting,
+});
 
 /** Associate every JSON executeFunction action with its registered handler. */
 export function associateCommandActions(): void {

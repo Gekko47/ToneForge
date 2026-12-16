@@ -184,7 +184,7 @@ export default function Home({ state, onNavigate }: HomeProps): React.ReactNode 
       </div>
 
       {cards.attention !== null && (
-        <div className={styles.attention} role="status">
+        <div className={styles.attention}>
           <Text size={300} className={styles.attentionText}>
             {cards.attention}
           </Text>

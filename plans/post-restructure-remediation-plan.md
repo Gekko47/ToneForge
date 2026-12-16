@@ -54,7 +54,7 @@ my position, so implementation does not repeat them:
 | #                     | Item                                                             | Verdict                               | Note                                                                                                                                                                                                                                           |
 | --------------------- | ---------------------------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 3.1                   | Navigation guard                                                 | Built, not wired                      | [`navigationGuard.ts`](../src/word/navigationGuard.ts) exists and is tested; nothing imports it. Contract is one-in-flight plus one-queued (S8).                                                                                               |
-| 3.1b                  | Guard wired into selection                                       | Not built                             | [`FindingCard`](../src/taskpane/components/FindingCard.tsx:51) only scrolls.                                                                                                                                                                   |
+| 3.1b                  | Guard wired into selection                                       | Not built                             | `FindingCard` only scrolls.                                                                                                                                                                                                                    |
 | 3.2                   | Persistent ignore list                                           | Built, defective                      | Dedupe on fingerprint only — D4.                                                                                                                                                                                                               |
 | 4.1–4.4               | Profile namespaces, migration v11, publish-in-place, auto-scan   | Built                                 | No further work (S3).                                                                                                                                                                                                                          |
 | 5.1                   | `PendingChanges` last                                            | Not built                             | Currently second on the page.                                                                                                                                                                                                                  |
@@ -196,7 +196,7 @@ deterministic chain with no host dependency:
    with text and pushes `No in-scope document content was acquired`.
 3. [`coverage.ts:176`](../src/analysis/coverage.ts:176) derives `complete` from
    `unprocessed.length === 0`.
-4. [`PendingChanges.tsx:76`](../src/taskpane/components/PendingChanges.tsx:76) and
+4. `PendingChanges.tsx:76` and
    [`orchestrator.ts:543`](../src/reformat/orchestrator.ts:543) both refuse Apply.
 
 The screenshot's `unprocessed` line is that exact string and the screenshot

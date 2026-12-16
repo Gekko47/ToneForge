@@ -200,6 +200,95 @@ describe("createDevGatewayBroker", () => {
     expect(res.statusCode).toBe(403);
   });
 
+  it("refuses a different loopback port without a nonce", async () => {
+    const res = response();
+    await createDevGatewayBroker({ expectedNonce: NONCE })(
+      request({
+        method: "POST",
+        url: `${GATEWAY_PATH_PREFIX}/connections/api-key`,
+        body: { provider: "openrouter", apiKey: "sk-or-test" },
+        origin: "https://localhost:3001",
+        host: "localhost:3000",
+        nonce: null,
+      }) as never,
+      res as never,
+      vi.fn(),
+    );
+    expect(res.statusCode).toBe(403);
+  });
+
+  it("refuses a different loopback hostname without a nonce", async () => {
+    const res = response();
+    await createDevGatewayBroker({ expectedNonce: NONCE })(
+      request({
+        method: "GET",
+        url: `${GATEWAY_PATH_PREFIX}/connections/or_1/models`,
+        origin: "http://127.0.0.1:3000",
+        host: "localhost:3000",
+        nonce: null,
+      }) as never,
+      res as never,
+      vi.fn(),
+    );
+    expect(res.statusCode).toBe(403);
+  });
+
+  it("refuses an HTTP origin against the HTTPS dev gateway without a nonce", async () => {
+    const res = response();
+    await createDevGatewayBroker({ expectedNonce: NONCE })(
+      request({
+        method: "GET",
+        url: `${GATEWAY_PATH_PREFIX}/connections/or_1/models`,
+        origin: "http://localhost:3000",
+        host: "localhost:3000",
+        nonce: null,
+      }) as never,
+      res as never,
+      vi.fn(),
+    );
+    expect(res.statusCode).toBe(403);
+  });
+
+  it("accepts a matching same-origin request without a nonce", async () => {
+    const res = response();
+    await createDevGatewayBroker({ expectedNonce: NONCE })(
+      request({
+        method: "POST",
+        url: `${GATEWAY_PATH_PREFIX}/connections/api-key`,
+        body: { provider: "openrouter", apiKey: "sk-or-test" },
+        origin: "https://localhost:3000",
+        host: "localhost:3000",
+        nonce: null,
+      }) as never,
+      res as never,
+      vi.fn(),
+    );
+    expect(res.statusCode).toBe(200);
+  });
+
+  it("accepts a different loopback origin when it presents the session nonce", async () => {
+    const mockFetchImpl = vi.fn(async () => okJson({ data: [{ id: "vendor/model" }] }));
+    const connections = new Map([
+      ["or_1", { apiKey: "sk-or-secret", baseUrl: OPENROUTER_DEFAULT_BASE_URL }],
+    ]);
+    const res = response();
+    await createDevGatewayBroker({
+      expectedNonce: NONCE,
+      fetchImpl: asFetch(mockFetchImpl),
+      connections,
+    })(
+      request({
+        method: "GET",
+        url: `${GATEWAY_PATH_PREFIX}/connections/or_1/models`,
+        origin: "https://localhost:3001",
+        host: "localhost:3000",
+      }) as never,
+      res as never,
+      vi.fn(),
+    );
+    expect(res.statusCode).toBe(200);
+  });
+
   it("returns only non-secret metadata for a new API-key connection", async () => {
     const res = response();
     const connections = new Map();
@@ -571,6 +660,42 @@ describe("createDevGatewayBroker", () => {
       vi.fn(),
     );
     expect(res.statusCode).toBe(400);
+  });
+
+  it("refuses a callback whose body provider differs from the authorization state", async () => {
+    const connections = new Map();
+    const broker = createDevGatewayBroker({ expectedNonce: NONCE, connections });
+    const authorizeRes = response();
+    await broker(
+      request({
+        method: "POST",
+        url: `${GATEWAY_PATH_PREFIX}/connections/authorize`,
+        body: { provider: "openai" },
+      }) as never,
+      authorizeRes as never,
+      vi.fn(),
+    );
+    const state = new URL(
+      authorizeRes.json().authorizationUrl,
+      "http://localhost",
+    ).searchParams.get("state");
+
+    const res = response();
+    await broker(
+      request({
+        method: "POST",
+        url: `${GATEWAY_PATH_PREFIX}/connections/callback`,
+        body: {
+          provider: "anthropic",
+          callbackUrl: `https://localhost:3000/callback?code=abc&state=${state}`,
+        },
+      }) as never,
+      res as never,
+      vi.fn(),
+    );
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toMatch(/provider/i);
+    expect(connections.size).toBe(0);
   });
 
   it("refuses a callback for an unapproved self-hosted origin", async () => {

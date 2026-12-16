@@ -121,6 +121,51 @@ describe("verdictDetail", () => {
     expect(text).toContain("cannot speak for the document");
   });
 
+  it("names a truncated analysis window instead of claiming a missing scope", () => {
+    const text = verdictDetail(
+      "incomplete",
+      input({
+        coverage: coverage({
+          complete: false,
+          blockers: [
+            {
+              scope: "body",
+              reason: "Analysis window is shorter than the complete document",
+              cause: "truncatedAnalysisWindow",
+            },
+          ],
+        }),
+      }),
+    );
+    expect(text).toContain("analysis window was shorter than the complete document");
+    expect(text).not.toContain("mandatory scope");
+  });
+
+  it("reports both a truncated window and another missing mandatory scope", () => {
+    const text = verdictDetail(
+      "incomplete",
+      input({
+        coverage: coverage({
+          complete: false,
+          blockers: [
+            {
+              scope: "body",
+              reason: "Analysis window is shorter than the complete document",
+              cause: "truncatedAnalysisWindow",
+            },
+            {
+              scope: "tables",
+              reason: "tables is required but was not examined",
+              cause: "excludedByPolicy",
+            },
+          ],
+        }),
+      }),
+    );
+    expect(text).toContain("analysis window was shorter than the complete document");
+    expect(text).toContain("mandatory scope was not examined");
+  });
+
   it("counts the open findings, in the singular for one", () => {
     expect(verdictDetail("findings-open", input({ openFindings: 1 }))).toContain("1 finding is");
     expect(verdictDetail("findings-open", input({ openFindings: 4 }))).toContain("4 findings are");

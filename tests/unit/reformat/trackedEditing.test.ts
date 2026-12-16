@@ -30,6 +30,7 @@ const FULL_CAPABILITIES: WordCapabilities = {
   supportsHeadersFooters: false,
   supportsSections: false,
   supportsRibbonUpdate: true,
+  supportsTrackedChangeInspection: true,
   hostName: "Word",
   hostVersion: "16.0",
 };
@@ -84,6 +85,75 @@ describe("tracked editing preparation", () => {
     expect(getUnsupportedChangeIds([makeChange()], capabilities)).toEqual(["change-1"]);
   });
 
+  it("maps range-unit and payload sub-capabilities into the same check", () => {
+    expect(
+      getUnsupportedChangeIds([makeChange()], {
+        ...FULL_CAPABILITIES,
+        supportsRangedReplacement: false,
+      }),
+    ).toEqual(["change-1"]);
+    expect(
+      getUnsupportedChangeIds(
+        [makeChange({ type: "setParagraphFormat", payload: { listLevel: 1 } })],
+        { ...FULL_CAPABILITIES, supportsListLevel: false },
+      ),
+    ).toEqual(["change-1"]);
+    expect(
+      getUnsupportedChangeIds(
+        [
+          makeChange({
+            range: { start: 0, end: 1, unit: "paragraph" },
+            precondition: { kind: "node", nodeId: "node-1" },
+          }),
+        ],
+        { ...FULL_CAPABILITIES, supportsParagraphResolution: false },
+      ),
+    ).toEqual(["change-1"]);
+  });
+
+  it("does not arm when tracked-change inspection capability is absent or false", async () => {
+    const withoutInspection: WordCapabilities = { ...FULL_CAPABILITIES };
+    delete withoutInspection.supportsTrackedChangeInspection;
+    const probe = vi
+      .spyOn(capabilityProbe, "probeWordCapabilities")
+      .mockResolvedValueOnce(withoutInspection)
+      .mockResolvedValueOnce({ ...FULL_CAPABILITIES, supportsTrackedChangeInspection: false });
+
+    const absent = await prepareTrackedEditing([makeChange()]);
+    expect(absent.error).toContain("tracked change inspection");
+    expect(STAGE_01_PASSED).toBe(false);
+    const disabled = await prepareTrackedEditing([makeChange()]);
+    expect(disabled.error).toContain("tracked change inspection");
+    expect(STAGE_01_PASSED).toBe(false);
+    expect(probe).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not arm when revisions or an operation in the plan are unsupported", async () => {
+    const probe = vi
+      .spyOn(capabilityProbe, "probeWordCapabilities")
+      .mockResolvedValueOnce({ ...FULL_CAPABILITIES, supportsRevisions: false })
+      .mockResolvedValueOnce({ ...FULL_CAPABILITIES, supportsRangedReplacement: false });
+
+    const revisions = await prepareTrackedEditing([makeChange()]);
+    expect(revisions.error).toContain("revision capability");
+    expect(STAGE_01_PASSED).toBe(false);
+
+    const operation = await prepareTrackedEditing([makeChange()]);
+    expect(operation.unsupportedChangeIds).toEqual(["change-1"]);
+    expect(operation.error).toContain("does not support every operation");
+    expect(STAGE_01_PASSED).toBe(false);
+    expect(probe).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not arm from an empty plan", async () => {
+    vi.spyOn(capabilityProbe, "probeWordCapabilities").mockResolvedValue(FULL_CAPABILITIES);
+
+    const result = await prepareTrackedEditing([]);
+
+    expect(result.error).toContain("No changes were supplied");
+    expect(STAGE_01_PASSED).toBe(false);
+  });
+
   it("does not probe when tracked editing is disabled", async () => {
     setTrackedEditingEnabled(false);
     const probe = vi.spyOn(capabilityProbe, "probeWordCapabilities");
@@ -92,5 +162,42 @@ describe("tracked editing preparation", () => {
 
     expect(probe).not.toHaveBeenCalled();
     expect(result.error).toContain("Tracked editing is disabled");
+  });
+
+  it("does not arm for a section or multi-paragraph range", async () => {
+    const probe = vi
+      .spyOn(capabilityProbe, "probeWordCapabilities")
+      .mockResolvedValue(FULL_CAPABILITIES);
+
+    const section = await prepareTrackedEditing([
+      makeChange({ range: { start: 0, end: 1, unit: "section" } }),
+    ]);
+    expect(section.error).toContain("Section-unit range");
+    expect(section.unsupportedChangeIds).toEqual(["change-1"]);
+    expect(STAGE_01_PASSED).toBe(false);
+
+    const multiParagraph = await prepareTrackedEditing([
+      makeChange({
+        range: { start: 0, end: 2, unit: "paragraph" },
+        precondition: { kind: "node", nodeId: "node-1" },
+      }),
+    ]);
+    expect(multiParagraph.error).toContain("Multi-paragraph range");
+    expect(multiParagraph.unsupportedChangeIds).toEqual(["change-1"]);
+    expect(STAGE_01_PASSED).toBe(false);
+    expect(probe).toHaveBeenCalledTimes(2);
+  });
+
+  it("disarms the adapter when the host probe rejects", async () => {
+    setStage01Passed(true, FULL_CAPABILITIES);
+    vi.spyOn(capabilityProbe, "probeWordCapabilities").mockRejectedValue(
+      new Error("host went away"),
+    );
+
+    const result = await prepareTrackedEditing([makeChange()]);
+
+    expect(result.error).toContain("could not be probed");
+    expect(result.capabilities).toBeNull();
+    expect(STAGE_01_PASSED).toBe(false);
   });
 });

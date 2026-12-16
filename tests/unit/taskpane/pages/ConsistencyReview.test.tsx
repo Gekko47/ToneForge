@@ -1,7 +1,15 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ConsistencyReview from "../../../../src/taskpane/pages/ConsistencyReview";
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
 
 const mocks = vi.hoisted(() => ({
   loadState: vi.fn(),
@@ -27,7 +35,6 @@ vi.mock("../../../../src/analysis/consistency", () => ({
     maxAdjudications: 60,
     allowUnredacted: input.allowUnredacted,
     redactionList: [],
-    storageNote: "Temporary on this device · 7 days",
   }),
   runConsistencyReview: (...args: unknown[]) => mocks.runConsistencyReview(...args),
 }));
@@ -39,16 +46,19 @@ vi.mock("../../../../src/taskpane/components/AiReviewSection", () => ({
     onConfirm,
     onCancelRun,
     message,
+    providerName,
   }: {
     stage: string;
     onStart: () => void;
     onConfirm: () => void;
     onCancelRun: () => void;
     message: string | null;
+    providerName: string;
   }) => (
     <section aria-label="Consistency Review">
       <p data-testid="stage">{stage}</p>
       <p data-testid="message">{message ?? ""}</p>
+      <p data-testid="provider-name">{providerName}</p>
       <button type="button" onClick={onStart}>
         Check Consistency
       </button>
@@ -125,6 +135,42 @@ describe("ConsistencyReview page", () => {
     expect(screen.getByTestId("message")).toHaveTextContent(/needs its own consent/i);
   });
 
+  it("shows the provider from the effective general role connection, not the legacy field", () => {
+    mocks.loadState.mockReturnValue({
+      settings: {
+        llmProvider: "mock",
+        openAiBaseUrl: "http://127.0.0.1:8787",
+        consistencyReviewConsent: true,
+        openAiModel: "gpt-test",
+      },
+      llmRoleBindings: {
+        general: {
+          role: "general",
+          provider: "openrouter",
+          connectionId: "conn-or",
+        },
+      },
+      providerConnections: {
+        "conn-or": {
+          connectionId: "conn-or",
+          provider: "openrouter",
+          authMode: "brokerApiKey",
+          status: "connected",
+        },
+      },
+    });
+    render(
+      <ConsistencyReview
+        onBack={vi.fn()}
+        onOpenSettings={vi.fn()}
+        result={null}
+        onResult={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId("provider-name")).toHaveTextContent("openrouter");
+  });
+
   it("opens a preflight that counts the document it will send", async () => {
     render(
       <ConsistencyReview
@@ -193,6 +239,69 @@ describe("ConsistencyReview page", () => {
       expect(screen.getByTestId("message")).toHaveTextContent(/consent is required/i),
     );
     expect(mocks.runConsistencyReview).not.toHaveBeenCalled();
+  });
+
+  it("aborts the in-flight run on unmount", async () => {
+    const pending = deferred<unknown>();
+    mocks.runConsistencyReview.mockReturnValue(pending.promise);
+    const { unmount } = render(
+      <ConsistencyReview
+        onBack={vi.fn()}
+        onOpenSettings={vi.fn()}
+        result={null}
+        onResult={vi.fn()}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Check Consistency" }));
+    await waitFor(() => expect(screen.getByTestId("stage")).toHaveTextContent("preflight"));
+    await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    const options = mocks.runConsistencyReview.mock.calls[0]?.[1] as
+      { signal?: AbortSignal } | undefined;
+    expect(options?.signal?.aborted).toBe(false);
+    unmount();
+    expect(options?.signal?.aborted).toBe(true);
+  });
+
+  it("ignores a superseded run's late result", async () => {
+    const first = deferred<unknown>();
+    const second = deferred<unknown>();
+    mocks.runConsistencyReview
+      .mockImplementationOnce(() => first.promise)
+      .mockImplementationOnce(() => second.promise);
+    const onResult = vi.fn();
+    render(
+      <ConsistencyReview
+        onBack={vi.fn()}
+        onOpenSettings={vi.fn()}
+        result={null}
+        onResult={onResult}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Check Consistency" }));
+    await waitFor(() => expect(screen.getByTestId("stage")).toHaveTextContent("preflight"));
+    onResult.mockClear();
+    await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(mocks.runConsistencyReview).toHaveBeenCalledTimes(2);
+    const firstOptions = mocks.runConsistencyReview.mock.calls[0]?.[1] as
+      { signal?: AbortSignal; isCurrent?: () => boolean } | undefined;
+    expect(firstOptions?.signal?.aborted).toBe(true);
+    expect(firstOptions?.isCurrent?.()).toBe(false);
+
+    const staleReport = { revision: "hash-1", issues: [], coverage: {}, usedModel: false };
+    const freshReport = { revision: "hash-1", issues: [], coverage: {}, usedModel: true };
+    await act(async () => {
+      first.resolve(staleReport);
+      await Promise.resolve();
+    });
+    expect(onResult).not.toHaveBeenCalled();
+    await act(async () => {
+      second.resolve(freshReport);
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith(freshReport));
   });
 
   it("offers a route back to Home", async () => {

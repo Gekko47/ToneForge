@@ -39,6 +39,7 @@ const CAPABILITIES: WordCapabilities = {
   supportsHeadersFooters: false,
   supportsSections: false,
   supportsRibbonUpdate: true,
+  supportsTrackedChangeInspection: true,
   hostName: "Word",
   hostVersion: "16.0",
 };
@@ -59,6 +60,8 @@ let paragraphProtected = false;
  * why the suite stayed green while a real Word refused every apply.
  */
 let paragraphMark = "";
+/** Whether the mocked host exposes the accept-all readback view. */
+let readbackReviewed = true;
 
 vi.mock("../../src/word/capabilityProbe", async (importOriginal) => {
   // Only the probe is replaced; `setStage01Passed` still has to be the real one,
@@ -100,6 +103,8 @@ vi.mock("../../src/word/documentReader", async (importOriginal) => {
             structuralPath: "body/paragraph/0",
             startOffset: 0,
             endOffset: documentText.length,
+            rawStartOffset: 0,
+            rawEndOffset: documentText.length,
           },
           editable: !paragraphProtected,
           includedInGovernance: true,
@@ -110,11 +115,17 @@ vi.mock("../../src/word/documentReader", async (importOriginal) => {
   };
   return {
     ...actual,
-    getStructuredSnapshot: vi.fn(async () => structured()),
+    getStructuredSnapshot: vi.fn(async () => ({
+      ...structured(),
+      rawText: documentText,
+      reviewed: readbackReviewed,
+    })),
     getDocumentSnapshot: vi.fn(async () => ({
       id: "doc-1",
       text: documentText,
       fullText: documentText,
+      rawText: documentText,
+      reviewed: readbackReviewed,
       fullDocumentHash: hashDocument(documentText),
       hash: hashDocument(documentText),
       paragraphs: [documentText],
@@ -134,6 +145,12 @@ vi.mock("../../src/word/documentReader", async (importOriginal) => {
  */
 function makeRange(whole = false) {
   const range = {
+    get start() {
+      return whole ? 0 : (appliedRange?.start ?? 0);
+    },
+    get end() {
+      return whole ? documentText.length : (appliedRange?.end ?? 0);
+    },
     text: "",
     insertText: vi.fn((text: string) => {
       const start = whole ? 0 : (appliedRange?.start ?? 0);
@@ -232,6 +249,7 @@ describe("applying an approved semantic revision", () => {
     appliedRange = null;
     paragraphProtected = false;
     paragraphMark = "";
+    readbackReviewed = true;
     window.localStorage.setItem("ToneForge.TrackedEditingEnabled", "true");
     installOffice();
     const { setStage01Passed } = await import("../../src/word/revisionAdapter");
@@ -318,5 +336,19 @@ describe("applying an approved semantic revision", () => {
 
     expect(result.applied).toBe(false);
     expect(documentText).toBe(ORIGINAL);
+  });
+
+  it("reports an unverified semantic write with a refusal rather than success", async () => {
+    readbackReviewed = false;
+    const { applyApprovedSemanticRevision } = await import("../../src/reformat/semanticApply");
+
+    const result = await applyApprovedSemanticRevision({ revision: revision() });
+
+    expect(result.applied).toBe(true);
+    expect(result.verified).toBe(false);
+    expect(result.outcome.verifiedCount).toBe(0);
+    expect(result.outcome.changes[0]?.verified).toBe(false);
+    expect(result.refusal).not.toBeNull();
+    expect(result.refusal).toMatch(/getReviewedText/);
   });
 });

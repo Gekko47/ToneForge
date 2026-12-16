@@ -13,9 +13,11 @@
  * 1. **`kind: "consistency"`.** A user reviewing a plan must be able to tell
  *    that a finding came from a comparison that could be wrong.
  * 2. **Confidence survives.** `Finding.confidence` carries the adjudicator's
- *    confidence, and a non-actionable issue becomes `actionable: false` so the
- *    planner produces nothing from it. A non-deterministic engine that quietly
- *    rewrites prose is worse than one that asks.
+ *    confidence. Consistency findings are advisory-only: the engine never names
+ *    a faulty side or proposes replacement text, so every bridged finding is
+ *    `actionable: false` with an advisory reason and the planner produces
+ *    nothing from it. A non-deterministic engine that quietly rewrites prose is
+ *    worse than one that asks.
  */
 
 import { FindingSchema, type Finding, type Range } from "../../core/domain/index";
@@ -40,10 +42,9 @@ function targetedStatement(issue: ConsistencyIssue): { text: string; range: Rang
   if (index !== 0 && index !== 1) return null;
   const range = index === 0 ? issue.ranges.left : issue.ranges.right;
   const text = index === 0 ? issue.evidence.left : issue.evidence.right;
-  // A statement the engine never located cannot be pointed at. Emitting a range
-  // of zeroes here would put the finding at the very start of the document, which
-  // is a location, and a wrong one is worse than none.
-  if (range.end < range.start) return null;
+  // A statement the engine never located cannot be pointed at, and a zero-length
+  // or reversed range is not a location. A wrong location is worse than none.
+  if (range.start < 0 || range.end <= range.start) return null;
   return { text, range: { start: range.start, end: range.end, unit: "character" } };
 }
 
@@ -52,14 +53,12 @@ function targetedStatement(issue: ConsistencyIssue): { text: string; range: Rang
  *
  * `nodeIds` carries both statements so navigation can reach either, and the
  * evidence quotes both because a user cannot judge a contradiction without seeing
- * what it was compared against. The *range* points only at the statement the
- * engine says is wrong — a range spanning both would select a region of the
- * document that contains the contradiction rather than the text to change, and
- * the planner turns a range into a document edit.
- *
- * When the engine names no faulty side, there is nothing to point at, so the
- * finding is marked non-actionable: it is displayed as a report of a conflict
- * and cannot become a change.
+ * what it was compared against. Consistency findings are advisory-only: the
+ * engine never names a faulty side or proposes replacement text, so the finding
+ * is always `actionable: false` with an advisory reason and never becomes a
+ * change. A defensive named-side target is validated if a caller supplies one,
+ * but the fallback range is a non-locatable placeholder because `Finding` requires
+ * a range.
  */
 export function toFinding(issue: ConsistencyIssue, identity: () => string): Finding {
   const target = targetedStatement(issue);
@@ -67,20 +66,21 @@ export function toFinding(issue: ConsistencyIssue, identity: () => string): Find
     id: identity(),
     kind: "consistency",
     category: consistencyCategory(issue),
+    // `Finding` requires a range; when the engine names no faulty side a
+    // zero-length placeholder keeps the finding advisory and unlocatable.
     range: target?.range ?? { start: 0, end: 0, unit: "character" },
     message: issue.detail,
     severity: issue.severity,
     evidence: `${issue.evidence.left}\n\n—\n\n${issue.evidence.right}`,
     ruleId: `consistency:${issue.checkId}`,
     confidence: issue.confidence,
-    actionable: issue.actionable && target !== null,
-    ...(target === null
-      ? { advisoryReason: "No statement was identified as wrong, so this cannot be applied." }
-      : {}),
+    actionable: false,
+    advisoryReason:
+      "Consistency findings are advisory: the engine identifies no faulty side and proposes no replacement text, so this cannot be applied.",
     nodeIds: issue.nodeIds,
     source: "ai",
-    // A consistency finding rewrites prose, so it is reversible only in the
-    // sense the orchestrator verifies: the hash check catches a stale plan.
+    // Consistency findings are advisory-only; the flag records that they are
+    // not a proposed rewrite. The orchestrator still verifies any reviewed plan.
     reversible: true,
     risk: issue.severity === "error" ? "medium" : "low",
     status: "new",
@@ -94,9 +94,10 @@ export function toFinding(issue: ConsistencyIssue, identity: () => string): Find
 /**
  * Convert a whole report.
  *
- * A report is always tied to the revision it was produced against, which is
- * carried into each finding's evidence so a later consumer can tell that a
- * finding belongs to text that has since changed.
+ * The report is tied to the revision it was produced against; `Finding` has no
+ * revision provenance field, so callers that need the revision read
+ * `report.revision` from the report they passed here. No revision is fabricated
+ * into finding evidence.
  */
 export function toFindings(report: ConsistencyReport, identity: () => string): Finding[] {
   return report.issues.map((issue) => toFinding(issue, identity));
@@ -104,11 +105,13 @@ export function toFindings(report: ConsistencyReport, identity: () => string): F
 
 /** A one-line plain-language summary, for the results header. */
 export function summarizeReport(report: ConsistencyReport): string {
+  const partial = !report.coverage.complete || report.coverage.limitations.length > 0;
   if (report.issues.length === 0) {
-    return report.coverage.limitations.length > 0
+    return partial
       ? "No conflicts found, but the review did not cover the whole document."
       : "No cross-section conflicts found.";
   }
   const count = report.issues.length;
-  return `${count} possible conflict${count === 1 ? "" : "s"} found across the document.`;
+  const summary = `${count} possible conflict${count === 1 ? "" : "s"} found across the document.`;
+  return partial ? `${summary} The review did not cover the whole document.` : summary;
 }

@@ -7,6 +7,7 @@ import {
   normalizeLlmDraft,
   toLlmDraft,
   validateBrokerBaseUrl,
+  validateOpenRouterBaseUrl,
   type LlmSettingsDraft,
 } from "../../../../src/taskpane/settings/settingsModel";
 import type { PersistedState } from "../../../../src/core/state/index";
@@ -69,6 +70,21 @@ describe("settings model", () => {
     expect(validateBrokerBaseUrl("https://user:pass@localhost:3000")).toContain("loopback");
     expect(validateBrokerBaseUrl("ftp://localhost:3000")).toContain("loopback");
     expect(validateBrokerBaseUrl("http://localhost:3000/#frag")).toContain("loopback");
+  });
+
+  it("rejects a loopback broker URL carrying a query string or bare query marker", () => {
+    expect(validateBrokerBaseUrl("http://localhost:3000/?debug=1")).toContain("query");
+    expect(validateBrokerBaseUrl("http://127.0.0.1:3000?")).toContain("query");
+    expect(validateBrokerBaseUrl("http://localhost:3000/#")).toContain("query");
+  });
+
+  it("validates the OpenRouter base URL as HTTPS with no raw query or fragment markers", () => {
+    expect(validateOpenRouterBaseUrl("https://openrouter.ai/api/v1")).toBeNull();
+    expect(validateOpenRouterBaseUrl("http://openrouter.ai/api/v1")).toContain("HTTPS");
+    expect(validateOpenRouterBaseUrl("https://openrouter.ai/api/v1?debug=1")).toContain("query");
+    expect(validateOpenRouterBaseUrl("https://openrouter.ai/api/v1?")).toContain("query");
+    expect(validateOpenRouterBaseUrl("https://openrouter.ai/api/v1#")).toContain("query");
+    expect(validateOpenRouterBaseUrl("https://user:pass@openrouter.ai/api/v1")).toContain("query");
   });
 
   it("keeps section status transitions free of stale flags", () => {

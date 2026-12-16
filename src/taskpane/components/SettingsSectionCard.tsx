@@ -1,6 +1,7 @@
 import React from "react";
 import { Button, MessageBar } from "@fluentui/react-components";
 import { INITIAL_SECTION_STATUS, type SectionStatus } from "../settings/settingsModel";
+import { useShellAnnouncementOnChange } from "../shell/announcementContext";
 
 export interface SettingsSectionCardProps {
   title: string;
@@ -15,8 +16,9 @@ export interface SettingsSectionCardProps {
 /**
  * Shared chrome for one independently-saved settings section.
  *
- * Exactly one live region is rendered per card and it only appears after a
- * successful save, so unsaved edits are not announced as if they were applied.
+ * The saved message is ordinary visible text; it announces through the pane's
+ * single shell live region (ADR-0062), and only after a successful save, so
+ * unsaved edits are not announced as if they were applied.
  */
 export default function SettingsSectionCard({
   title,
@@ -28,6 +30,8 @@ export default function SettingsSectionCard({
   children,
 }: SettingsSectionCardProps): React.ReactNode {
   const headingId = `${title.replace(/\s+/g, "-").toLowerCase()}-heading`;
+  const savedMessage = status.savedAt ? `${title} settings saved.` : null;
+  useShellAnnouncementOnChange(savedMessage);
   return (
     <section className="tf-settings-section" aria-labelledby={headingId}>
       <h2 id={headingId}>{title}</h2>
@@ -37,11 +41,7 @@ export default function SettingsSectionCard({
           {status.error}
         </MessageBar>
       )}
-      {status.savedAt && (
-        <MessageBar intent="success" role="status" aria-live="polite">
-          {title} settings saved.
-        </MessageBar>
-      )}
+      {savedMessage !== null && <MessageBar intent="success">{savedMessage}</MessageBar>}
       <div className="tf-settings-fields">{children}</div>
       <div className="tf-settings-actions">
         <Button appearance="primary" onClick={onSave} disabled={!status.dirty}>

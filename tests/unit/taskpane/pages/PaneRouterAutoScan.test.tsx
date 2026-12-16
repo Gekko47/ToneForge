@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyProfile, StyleProfileSchema } from "../../../../src/core/domain/StyleProfile";
@@ -22,7 +22,36 @@ const mocks = vi.hoisted(() => ({
   emitStatus: null as ((status: unknown) => void) | null,
   prepareReformatHost: vi.fn(),
   isTrackedEditingEnabled: vi.fn(),
+  reformatDocument: vi.fn(),
+  applyReviewedPlan: vi.fn(),
+  saveReviewDecision: vi.fn(),
 }));
+
+const FULL_CAPABILITIES = {
+  supportsInsertText: true,
+  supportsReplaceText: true,
+  supportsInsertParagraph: true,
+  supportsInsertBreak: true,
+  supportsStyles: true,
+  supportsParagraphFormat: true,
+  supportsCharacterFormat: true,
+  supportsResetCharacterFormatting: true,
+  supportsListLevel: true,
+  supportsRevisions: true,
+  supportsSelection: true,
+  supportsRangedReplacement: true,
+  supportsParagraphResolution: true,
+  supportsHighlight: true,
+  supportsContextMenuApi: true,
+  supportsRibbonUpdate: true,
+  supportsTables: true,
+  supportsHeadersFooters: true,
+  supportsSections: true,
+  supportsTrackedChangeInspection: true,
+  supportsInsertOoxml: true,
+  hostName: "Word" as const,
+  hostVersion: "16.0",
+};
 
 /**
  * Re-establish every mock's behaviour.
@@ -48,6 +77,19 @@ function installMockBehaviour(): void {
   );
   mocks.prepareReformatHost.mockResolvedValue(null);
   mocks.isTrackedEditingEnabled.mockReturnValue(false);
+  mocks.reformatDocument.mockResolvedValue({
+    plan: null,
+    report: { findings: [], coverage: null },
+  });
+  mocks.applyReviewedPlan.mockResolvedValue({
+    applied: true,
+    verified: true,
+    results: [],
+    tracking: {},
+    stale: false,
+    outcome: {},
+  });
+  mocks.saveReviewDecision.mockReturnValue(undefined);
 }
 
 vi.mock("../../../../src/core/state/persistence", () => ({
@@ -77,12 +119,15 @@ vi.mock("../../../../src/word/documentObserver", () => ({
 
 vi.mock("../../../../src/reformat", () => ({
   prepareReformatHost: mocks.prepareReformatHost,
-  applyReviewedPlan: vi.fn(),
+  applyReviewedPlan: mocks.applyReviewedPlan,
   isTrackedEditingEnabled: mocks.isTrackedEditingEnabled,
-  reformatDocument: vi.fn(async () => ({
-    plan: null,
-    report: { findings: [], coverage: null },
-  })),
+  reformatDocument: mocks.reformatDocument,
+}));
+
+vi.mock("../../../../src/core/state/reviewSession", () => ({
+  ensureReviewSession: vi.fn(() => ({ invalidatedBy: [] })),
+  loadReviewSession: vi.fn(() => null),
+  saveReviewDecision: mocks.saveReviewDecision,
 }));
 
 vi.mock("../../../../src/taskpane/components/ProfileEditor", () => ({
@@ -233,7 +278,6 @@ describe("the whole-document action row", () => {
   it("shows no findings before a scan completes", () => {
     /*
      * The findings list starts empty before any scan result arrives. The
-     * PendingChanges section was removed with the apply-now flow; the
      * FindingTypeList is empty and the page shows the no-findings state.
      */
     render(<PaneRouter initialPage="review" />);
@@ -315,6 +359,333 @@ describe("the whole-document action row", () => {
      */
     const typeRow = await screen.findByRole("button", { name: /em dash/i });
     expect(typeRow).toBeInTheDocument();
+  });
+  it("applies one Accept through the overlay with one shell announcement and one live region", async () => {
+    const finding = sampleFinding();
+    const previewFinding = sampleFinding({
+      id: "44444444-4444-4444-8444-444444444444",
+    });
+    const previewResult = {
+      plan: {
+        id: "55555555-5555-4555-8555-555555555555",
+        docHash: "v1",
+        baseDocId: "doc-1",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        changes: [
+          {
+            id: "66666666-6666-4666-8666-666666666666",
+            type: "replaceText",
+            range: { start: 0, end: 12, unit: "character" },
+            payload: { text: "replacement text" },
+            findingId: previewFinding.id,
+            precondition: { kind: "text", expectedText: "original text" },
+            approvalRequired: false,
+            approvalState: "notRequired",
+          },
+        ],
+        conflicts: [],
+      },
+      report: { findings: [previewFinding], coverage: null },
+      sharedCoverage: null,
+    };
+    let resolvePreview: ((value: unknown) => void) | null = null;
+    const previewPromise = new Promise<unknown>((resolve) => {
+      resolvePreview = resolve;
+    });
+    mocks.prepareReformatHost.mockResolvedValue(FULL_CAPABILITIES);
+    mocks.reformatDocument.mockReturnValue(previewPromise);
+    render(<PaneRouter initialPage="review" />);
+    act(() => {
+      mocks.emitStatus?.({
+        phase: "fresh",
+        lastScan: "2026-01-01T00:00:00.000Z",
+        dirtyCount: 1,
+        stale: false,
+        hostUnavailable: false,
+        findings: [finding],
+        coverage: { complete: true },
+        deterministicCoverage: { complete: true },
+        reviewSessionIdentity: {
+          documentId: "doc-1",
+          documentVersion: "v1",
+          contentHash: "content-1",
+          structuralHash: "structure-1",
+          profileId: "44444444-4444-4444-8444-444444444444",
+          profileRevision: 1,
+          governancePolicyRevision: 1,
+          coverageFingerprint: "coverage-1",
+        },
+        currentRunId: "r1",
+        lastAcceptedRunId: "r1",
+        documentVersion: "v1",
+        supersededRuns: 0,
+        error: null,
+      });
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: /em dash/i }, { timeout: 15000 }));
+    await waitFor(() => expect(mocks.reformatDocument).toHaveBeenCalled(), { timeout: 15000 });
+    await act(async () => {
+      resolvePreview?.(previewResult);
+      await previewPromise;
+      await Promise.resolve();
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Accept" }, { timeout: 15000 }));
+
+    await waitFor(
+      () =>
+        expect(document.querySelector('[data-shell-announcement="true"]')).toHaveTextContent(
+          "Change applied.",
+        ),
+      { timeout: 15000 },
+    );
+    expect(document.querySelectorAll('[data-shell-announcement="true"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[role="status"]')).toHaveLength(1);
+    expect(document.querySelector('[data-shell-announcement="true"]')).toHaveTextContent(
+      "Change applied.",
+    );
+  });
+
+  it("records Skip in the overlay with one shell announcement and one live region", async () => {
+    const finding = sampleFinding();
+    render(<PaneRouter initialPage="review" />);
+    act(() => {
+      mocks.emitStatus?.({
+        phase: "fresh",
+        lastScan: "2026-01-01T00:00:00.000Z",
+        dirtyCount: 1,
+        stale: false,
+        hostUnavailable: false,
+        findings: [finding],
+        coverage: { complete: true },
+        deterministicCoverage: { complete: true },
+        reviewSessionIdentity: {
+          documentId: "doc-1",
+          documentVersion: "v1",
+          contentHash: "content-1",
+          structuralHash: "structure-1",
+          profileId: "44444444-4444-4444-8444-444444444444",
+          profileRevision: 1,
+          governancePolicyRevision: 1,
+          coverageFingerprint: "coverage-1",
+        },
+        currentRunId: "r1",
+        lastAcceptedRunId: "r1",
+        documentVersion: "v1",
+        supersededRuns: 0,
+        error: null,
+      });
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: /em dash/i }, { timeout: 15000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Skip" }, { timeout: 15000 }));
+
+    await waitFor(
+      () =>
+        expect(document.querySelector('[data-shell-announcement="true"]')).toHaveTextContent(
+          "Skipped. This occurrence stays in the document unchanged.",
+        ),
+      { timeout: 15000 },
+    );
+    expect(document.querySelectorAll('[data-shell-announcement="true"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[role="status"]')).toHaveLength(1);
+    expect(mocks.saveReviewDecision).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("overlay outcome announcements", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    installMockBehaviour();
+    window.localStorage.clear();
+    __resetPersistedStore();
+    mocks.loadState.mockReturnValue(stateWithProfile(true));
+  });
+
+  const FINDING = sampleFinding();
+  const PREVIEW_FINDING = sampleFinding({ id: "44444444-4444-4444-8444-444444444444" });
+
+  function emitScan(): void {
+    act(() => {
+      mocks.emitStatus?.({
+        phase: "fresh",
+        lastScan: "2026-01-01T00:00:00.000Z",
+        dirtyCount: 1,
+        stale: false,
+        hostUnavailable: false,
+        findings: [FINDING],
+        coverage: { complete: true },
+        deterministicCoverage: { complete: true },
+        reviewSessionIdentity: {
+          documentId: "doc-1",
+          documentVersion: "v1",
+          contentHash: "content-1",
+          structuralHash: "structure-1",
+          profileId: "44444444-4444-4444-8444-444444444444",
+          profileRevision: 1,
+          governancePolicyRevision: 1,
+          coverageFingerprint: "coverage-1",
+        },
+        currentRunId: "r1",
+        lastAcceptedRunId: "r1",
+        documentVersion: "v1",
+        supersededRuns: 0,
+        error: null,
+      });
+    });
+  }
+
+  function change(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+    return {
+      id: "66666666-6666-4666-8666-666666666666",
+      type: "replaceText",
+      range: { start: 0, end: 12, unit: "character" },
+      payload: { text: "replacement text" },
+      findingId: PREVIEW_FINDING.id,
+      precondition: { kind: "text", expectedText: "original text" },
+      approvalRequired: false,
+      approvalState: "notRequired",
+      ...overrides,
+    };
+  }
+
+  function previewResult(changes: readonly Record<string, unknown>[]): unknown {
+    return {
+      plan: {
+        id: "55555555-5555-4555-8555-555555555555",
+        docHash: "v1",
+        baseDocId: "doc-1",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        changes,
+        conflicts: [],
+      },
+      report: { findings: [PREVIEW_FINDING], coverage: null },
+      sharedCoverage: null,
+    };
+  }
+
+  async function openWithPreview(result: unknown): Promise<void> {
+    let resolvePreview: ((value: unknown) => void) | null = null;
+    const previewPromise = new Promise<unknown>((resolve) => {
+      resolvePreview = resolve;
+    });
+    mocks.prepareReformatHost.mockResolvedValue(FULL_CAPABILITIES);
+    mocks.reformatDocument.mockReturnValue(previewPromise);
+    render(<PaneRouter initialPage="review" />);
+    emitScan();
+    fireEvent.click(await screen.findByRole("button", { name: /em dash/i }, { timeout: 15000 }));
+    await waitFor(() => expect(mocks.reformatDocument).toHaveBeenCalled(), { timeout: 15000 });
+    await act(async () => {
+      resolvePreview?.(result);
+      await previewPromise;
+      await Promise.resolve();
+    });
+  }
+
+  async function expectOutcomeAnnounced(expected: string): Promise<void> {
+    const visible = await waitFor(
+      () => {
+        const note = document.querySelector(".tf-finding-overlay-note");
+        expect(note?.textContent).toBe(expected);
+        return note;
+      },
+      { timeout: 15000 },
+    );
+    await waitFor(
+      () => {
+        const region = document.querySelector('[data-shell-announcement="true"]');
+        expect(region).toHaveTextContent(expected);
+        expect(region?.textContent).toBe(visible?.textContent);
+      },
+      { timeout: 15000 },
+    );
+    expect(visible?.closest('[aria-live], [role="status"]')).toBeNull();
+    expect(document.querySelectorAll('[data-shell-announcement="true"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[aria-live="polite"], [role="status"]')).toHaveLength(1);
+  }
+
+  it("announces a no-plan refusal once", async () => {
+    render(<PaneRouter initialPage="review" />);
+    emitScan();
+    fireEvent.click(await screen.findByRole("button", { name: /em dash/i }, { timeout: 15000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Accept" }, { timeout: 15000 }));
+
+    await expectOutcomeAnnounced(
+      "No change has been previewed for this document yet. Scan, or press Re-scan now.",
+    );
+  });
+
+  it("announces a no-correction refusal once", async () => {
+    await openWithPreview(previewResult([]));
+    fireEvent.click(await screen.findByRole("button", { name: "Accept" }, { timeout: 15000 }));
+
+    await expectOutcomeAnnounced(
+      "The preview proposes no correction for this finding, so there is nothing to apply.",
+    );
+  });
+
+  it("announces a change refusal with its reason", async () => {
+    await openWithPreview(previewResult([change({ precondition: undefined })]));
+    fireEvent.click(await screen.findByRole("button", { name: "Accept" }, { timeout: 15000 }));
+
+    await expectOutcomeAnnounced(
+      "Cannot apply: the change has no exact precondition, so ToneForge cannot prove the text it replaced.",
+    );
+  });
+
+  it("announces a verification error once", async () => {
+    mocks.applyReviewedPlan.mockResolvedValue({
+      applied: false,
+      verified: false,
+      verificationError: "Verification failed after the write.",
+      results: [],
+      tracking: {},
+      stale: false,
+      outcome: {},
+    });
+    await openWithPreview(previewResult([change()]));
+    fireEvent.click(await screen.findByRole("button", { name: "Accept" }, { timeout: 15000 }));
+
+    await expectOutcomeAnnounced("Verification failed after the write.");
+  });
+
+  it("announces a thrown apply error once", async () => {
+    mocks.applyReviewedPlan.mockRejectedValue(new Error("Apply threw unexpectedly."));
+    await openWithPreview(previewResult([change()]));
+    fireEvent.click(await screen.findByRole("button", { name: "Accept" }, { timeout: 15000 }));
+
+    await expectOutcomeAnnounced("Apply threw unexpectedly.");
+  });
+
+  it("announces an Accept-all refusal once", async () => {
+    render(<PaneRouter initialPage="review" />);
+    emitScan();
+    fireEvent.click(await screen.findByRole("button", { name: /em dash/i }, { timeout: 15000 }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Accept all of this type" }, { timeout: 15000 }),
+    );
+
+    await expectOutcomeAnnounced(
+      "No change has been previewed for this document yet. Scan, or press Re-scan now.",
+    );
+  });
+
+  it("announces a skip-save failure once and keeps the overlay on the current finding", async () => {
+    mocks.saveReviewDecision.mockImplementation(() => {
+      throw new Error("Session storage refused.");
+    });
+    render(<PaneRouter initialPage="review" />);
+    emitScan();
+    fireEvent.click(await screen.findByRole("button", { name: /em dash/i }, { timeout: 15000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Skip" }, { timeout: 15000 }));
+
+    await expectOutcomeAnnounced("That decision could not be recorded: Session storage refused.");
+    const overlay = document.querySelector(".tf-finding-overlay");
+    expect(overlay).not.toBeNull();
+    expect(overlay).toHaveTextContent("Go to text");
+    expect(overlay?.querySelector(".tf-finding-overlay-note")).toHaveTextContent(
+      "That decision could not be recorded: Session storage refused.",
+    );
   });
 });
 

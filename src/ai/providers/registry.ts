@@ -12,6 +12,7 @@ import { OpenAiAdapter } from "./openaiAdapter";
 import { AnthropicAdapter } from "./anthropicAdapter";
 import { OpenRouterAdapter } from "./openRouterAdapter";
 import { MockAdapter } from "./mockAdapter";
+import { assertRetryOptions } from "./retry";
 import { withSemanticHelpers, type LlmSemanticProvider } from "./LlmProvider";
 import {
   createDisconnectedConnection,
@@ -45,12 +46,16 @@ export class LlmRegistry {
 
   constructor(opts: LlmRegistryOptions = {}) {
     this.providers = new Map();
+    assertRetryOptions({
+      maxRetries: opts.maxRetries ?? 0,
+      ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
+    });
     const gatewayBaseUrl = opts.gatewayBaseUrl ?? "";
     const connection = opts.connection;
 
     // A remote adapter is only registered when it is actually usable. This is
-    // what keeps an unconnected or policy-rejected provider from being selected
-    // and failing at request time.
+    // what keeps an unconnected, revoked, policy-rejected, or origin-less
+    // provider from being selected and failing at request time.
     const openai =
       connection?.provider === "openai"
         ? new OpenAiAdapter({
@@ -82,9 +87,9 @@ export class LlmRegistry {
           })
         : null;
 
-    if (openai) this.providers.set("openai", openai);
-    if (anthropic) this.providers.set("anthropic", anthropic);
-    if (openrouter) this.providers.set("openrouter", openrouter);
+    if (openai?.configured) this.providers.set("openai", openai);
+    if (anthropic?.configured) this.providers.set("anthropic", anthropic);
+    if (openrouter?.configured) this.providers.set("openrouter", openrouter);
     this.providers.set("mock", new MockAdapter(opts.mock ?? {}));
 
     // An explicit provider request is honoured only when that provider is

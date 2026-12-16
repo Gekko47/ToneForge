@@ -107,6 +107,39 @@ describe("ChangeSchema", () => {
     expect(result.success).toBe(true);
   });
 
+  it("accepts setListLevel at the documented cap and rejects beyond it", () => {
+    expect(
+      ChangeSchema.safeParse({
+        ...base,
+        type: "setListLevel",
+        payload: { level: 8 },
+      }).success,
+    ).toBe(true);
+    expect(
+      ChangeSchema.safeParse({
+        ...base,
+        type: "setListLevel",
+        payload: { level: 9 },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("rejects no-op formatting payloads", () => {
+    expect(
+      ChangeSchema.safeParse({ ...base, type: "setParagraphFormat", payload: {} }).success,
+    ).toBe(false);
+    expect(
+      ChangeSchema.safeParse({
+        ...base,
+        type: "setParagraphFormat",
+        payload: { alignment: "center" },
+      }).success,
+    ).toBe(true);
+    expect(
+      ChangeSchema.safeParse({ ...base, type: "setCharacterFormat", payload: {} }).success,
+    ).toBe(false);
+  });
+
   it("accepts deleteRange with empty payload", () => {
     const result = ChangeSchema.safeParse({
       ...base,
@@ -167,9 +200,21 @@ describe("ChangeSchema", () => {
       expect(result.success).toBe(true);
     });
 
-    it("accepts an empty payload", () => {
+    it("rejects an empty payload", () => {
       const result = ChangeSchema.safeParse({ ...charBase, payload: {} });
-      expect(result.success).toBe(true);
+      expect(result.success).toBe(false);
+    });
+
+    it("rejects a blank font name or color", () => {
+      expect(ChangeSchema.safeParse({ ...charBase, payload: { name: "" } }).success).toBe(false);
+      expect(ChangeSchema.safeParse({ ...charBase, payload: { name: "   " } }).success).toBe(false);
+      expect(ChangeSchema.safeParse({ ...charBase, payload: { color: "" } }).success).toBe(false);
+      expect(ChangeSchema.safeParse({ ...charBase, payload: { color: "   " } }).success).toBe(
+        false,
+      );
+      expect(ChangeSchema.safeParse({ ...charBase, payload: { name: "Arial" } }).success).toBe(
+        true,
+      );
     });
 
     it("rejects non-string font name", () => {

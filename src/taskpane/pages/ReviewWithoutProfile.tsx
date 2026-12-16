@@ -43,11 +43,10 @@ export default function ReviewWithoutProfile({
       <Breadcrumb parent={parentRoute("review")} onBack={onBack} />
 
       {/*
-        This page's one live region (ADR-0062). The remedy is an ordinary button
-        beside the sentence that explains it, not a second region, so opening the
-        page does not announce itself before the user has done anything.
+        Ordinary visible text: the pane's one live region belongs to the shell
+        provider (ADR-0062), and a static remedy sentence does not announce itself.
       */}
-      <p role="status" className="tf-sub tf-review-no-profile-status">
+      <p className="tf-sub tf-review-no-profile-status">
         No deterministic style profile is active. Open Deterministic Style Profile to create one.
       </p>
 

@@ -5,12 +5,8 @@ import {
   type GovernanceProfile,
 } from "../../../../src/core/domain/GovernanceProfile";
 import { createEmptyProfile, StyleProfileSchema } from "../../../../src/core/domain/StyleProfile";
-import { createChangePlan, type ChangePlan } from "../../../../src/core/domain/ChangePlan";
 import { loadState, type PersistedState } from "../../../../src/core/state/persistence";
-import {
-  resolveGovernanceProfile,
-  resolvePendingPlan,
-} from "../../../../src/taskpane/shell/PaneRouter";
+import { resolveGovernanceProfile } from "../../../../src/taskpane/shell/PaneRouter";
 
 function makeState(
   governanceProfiles: Record<string, GovernanceProfile>,
@@ -26,40 +22,6 @@ function makeState(
     activeGovernanceProfileId,
   };
 }
-
-function makePlan(id: string): ChangePlan {
-  return createChangePlan(`hash-${id}`, "base", []);
-}
-
-describe("resolvePendingPlan", () => {
-  it("keeps the plan paired with the coverage from its own run", () => {
-    const reformatPlan = makePlan("reformat");
-    /*
-     * `sharedCoverage`, not `report.coverage`.
-     *
-     * The two are different questions. The deterministic report's coverage
-     * projection answers "was every requested scope examined"; the shared report
-     * answers "was there an unexpected processing gap", and it is the second the
-     * Apply gate reads. A test that seeded the first and asserted on the result
-     * would pass while the banner quoted a field nothing had populated.
-     */
-    const pending = resolvePendingPlan({
-      plan: reformatPlan,
-      sharedCoverage: { complete: true, unprocessed: [] },
-    } as never);
-
-    expect(pending?.plan).toBe(reformatPlan);
-    expect(pending?.coverage).toEqual({ complete: true, unprocessed: [] });
-  });
-
-  it("has no plan when nothing has been previewed", () => {
-    expect(resolvePendingPlan(null)).toBeNull();
-  });
-
-  it("has no plan when a preview produced no change plan", () => {
-    expect(resolvePendingPlan({ report: { coverage: null } } as never)).toBeNull();
-  });
-});
 
 describe("resolveGovernanceProfile", () => {
   it("uses the first stored profile in active governance, active style, then style ID order", () => {

@@ -23,29 +23,29 @@ export interface ConsistencyIssueGroup {
 /**
  * Whether one issue can be placed in the document text.
  *
- * Placement needs a named faulty side, not just ranges: `suggestedNodeId` is
- * the only statement-level identification the engine produces, and it is set
- * only when the adjudicator said which side is wrong. Ranges without a named
+ * Placement needs a named faulty side, not just ranges. Ranges without a named
  * side locate nothing — emitting them would put the finding at a position the
- * engine never chose.
+ * engine never chose. A zero-length or reversed range is not locatable.
  */
 export function isLocatable(issue: ConsistencyIssue): boolean {
   if (issue.suggestedNodeId === undefined || issue.ranges === undefined) return false;
   const index = issue.nodeIds.indexOf(issue.suggestedNodeId);
   if (index !== 0 && index !== 1) return false;
   const range = index === 0 ? issue.ranges.left : issue.ranges.right;
-  return range.end >= range.start;
+  return range.start >= 0 && range.end > range.start;
 }
 
 /**
  * The group key for one issue: the comparison, not the report.
  *
- * Same check and same two statements is the same disagreement, however many
- * times the pipeline reported it. Different evidence is a different
- * disagreement, even under the same check.
+ * Same check, same two statements, and same evidence is the same disagreement
+ * however many times the pipeline reported it. Statement identity is the sorted
+ * nodeIds, and evidence is JSON-encoded so a `|` in the text cannot merge two
+ * unrelated comparisons.
  */
 export function issueGroupKey(issue: ConsistencyIssue): string {
-  return `${issue.checkId}:${issue.evidence.left}|${issue.evidence.right}`;
+  const nodeIds = [...issue.nodeIds].sort().join(",");
+  return `${issue.checkId}:${nodeIds}:${JSON.stringify([issue.evidence.left, issue.evidence.right])}`;
 }
 
 /** Collapse issues into groups by comparison, in first-seen order. */

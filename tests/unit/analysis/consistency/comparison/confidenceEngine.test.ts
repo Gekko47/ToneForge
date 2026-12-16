@@ -159,6 +159,94 @@ describe("confidenceEngine", () => {
 
       expect(widthLow).toBeGreaterThan(widthHigh);
     });
+
+    it("ignores non-relevant answers in the interval ratios", () => {
+      const vector: EvaluationVector = {
+        sameSubject: true,
+        samePeriod: true,
+        sameScenario: true,
+        sameBasis: true,
+        sameAttribution: true,
+        sameScope: true,
+        valuesAgree: true,
+        unitsCompatible: true,
+        qualifiersCompatible: true,
+      };
+      const relevantDeterministic = [
+        { question: "E-ENTITY-SAME", holds: true, reason: "same entity" },
+      ];
+      const irrelevantDeterministic = [
+        { question: "E-ENTITY-SAME", holds: true, reason: "same entity" },
+        { question: "E-VALUE-INCOMPATIBLE", holds: false, reason: "irrelevant to C1" },
+        { question: "E-TEMPORAL-COMPARABLE", holds: true, reason: "irrelevant to C1" },
+      ];
+      const relevantModel = [
+        {
+          question: "E-DEFINITION-INCOMPATIBLE",
+          holds: false,
+          confidence: 0.8,
+          reason: "compatible",
+        },
+      ];
+      const withIrrelevantModel = [
+        ...relevantModel,
+        {
+          question: "E-EVENT-SAME",
+          holds: true,
+          confidence: 0.2,
+          reason: "irrelevant to C1",
+        },
+      ];
+
+      const base = computeConfidence(
+        "C1",
+        vector,
+        relevantModel,
+        relevantDeterministic,
+        "D-CONSISTENT",
+      );
+      const polluted = computeConfidence(
+        "C1",
+        vector,
+        withIrrelevantModel,
+        irrelevantDeterministic,
+        "D-CONSISTENT",
+      );
+
+      expect(polluted).toEqual(base);
+    });
+
+    it("uses E-vector dispersion to widen the interval for unresolved facets", () => {
+      const fullVector: EvaluationVector = {
+        sameSubject: true,
+        samePeriod: true,
+        sameScenario: true,
+        sameBasis: true,
+        sameAttribution: true,
+        sameScope: true,
+        valuesAgree: true,
+        unitsCompatible: true,
+        qualifiersCompatible: true,
+      };
+      const sparseVector: EvaluationVector = { sameSubject: true };
+      const deterministicAnswers = [
+        { question: "E-ENTITY-SAME", holds: true, reason: "same entity" },
+        { question: "E-PREDICATE-COMPARABLE", holds: true, reason: "comparable" },
+        { question: "E-DEFINITION-INCOMPATIBLE", holds: false, reason: "compatible" },
+        { question: "E-EVIDENCE-SUFFICIENT", holds: true, reason: "evidence" },
+        { question: "E-SUBSTANTIVE-CONFLICT", holds: false, reason: "no conflict" },
+      ];
+
+      const full = computeConfidence("C1", fullVector, [], deterministicAnswers, "D-CONSISTENT");
+      const sparse = computeConfidence(
+        "C1",
+        sparseVector,
+        [],
+        deterministicAnswers,
+        "D-CONSISTENT",
+      );
+      expect(sparse.upper - sparse.lower).toBeGreaterThan(full.upper - full.lower);
+    });
   });
 
   describe("meetsReviewThreshold", () => {

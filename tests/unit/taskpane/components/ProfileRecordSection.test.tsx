@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createEmptyProfile } from "../../../../src/core/domain/StyleProfile";
 import {
@@ -10,6 +10,7 @@ import {
   type ProfileRecord,
 } from "../../../../src/core/domain/ProfileRecord";
 import ProfileRecordSection from "../../../../src/taskpane/components/ProfileRecordSection";
+import { AnnouncementProvider } from "../../../../src/taskpane/shell/announcementContext";
 
 const STAMP = "2026-01-01T00:00:00.000Z";
 
@@ -80,10 +81,14 @@ describe("ProfileRecordSection", () => {
     expect(discard).toHaveAccessibleDescription("Create or edit a draft to publish or discard.");
   });
 
-  it("publishes a draft and announces the new revision in one status region", async () => {
+  it("publishes a draft and announces the new revision through the shell region", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    const { container } = render(<ProfileRecordSection record={record()} onChange={onChange} />);
+    const { container } = render(
+      <AnnouncementProvider>
+        <ProfileRecordSection record={record()} onChange={onChange} />
+      </AnnouncementProvider>,
+    );
 
     await user.click(screen.getByRole("button", { name: "Publish draft" }));
 
@@ -95,7 +100,8 @@ describe("ProfileRecordSection", () => {
     const statuses = within(container).getAllByRole("status");
     expect(statuses).toHaveLength(1);
     expect(statuses[0]).toHaveAttribute("aria-live", "polite");
-    expect(statuses[0]).toHaveTextContent("Draft published.");
+    expect(statuses[0]).toHaveAttribute("data-shell-announcement", "true");
+    await waitFor(() => expect(statuses[0]).toHaveTextContent("Draft published."));
   });
 
   it("marks the active published version instead of offering to activate it", () => {

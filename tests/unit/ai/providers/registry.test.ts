@@ -94,18 +94,41 @@ describe("LlmRegistry", () => {
     expect(registry.activeName).toBe("openai");
   });
 
-  it("refuses a request through a connection that is not ready", async () => {
+  it.each([
+    ["disconnected", { status: "disconnected" }],
+    ["revoked", { status: "revoked" }],
+    [
+      "policy-rejected",
+      { baseOrigin: { origin: "https://evil.example", classification: "policyRejected" } },
+    ],
+  ])("falls back to the offline mock for a %s connection", async (_label, overrides) => {
     const fetchImpl = vi.fn(async () =>
       jsonResponse({ choices: [{ message: { content: "ok" } }] }),
     ) as unknown as typeof fetch;
     const registry = new LlmRegistry({
       gatewayBaseUrl: GATEWAY,
-      connection: connection("openai", { status: "disconnected" }),
+      connection: connection("openai", overrides),
       fetchImpl,
+      mock: { defaultResponse: "offline" },
     });
-    // The provider is a known provider, so it is registered and selected, but
-    // the adapter refuses the request before touching the network.
-    await expect(registry.complete({ prompt: "hi" })).rejects.toThrow(LlmError);
+    expect(registry.availableProviders()).toEqual(["mock"]);
+    expect(registry.activeName).toBe("mock");
+    await expect(registry.complete({ prompt: "hi" })).resolves.toMatchObject({ text: "offline" });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the offline mock when no gateway origin is configured", async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({ choices: [{ message: { content: "ok" } }] }),
+    ) as unknown as typeof fetch;
+    const registry = new LlmRegistry({
+      gatewayBaseUrl: "",
+      connection: connection("openai"),
+      fetchImpl,
+      mock: { defaultResponse: "offline" },
+    });
+    expect(registry.activeName).toBe("mock");
+    expect(registry.availableProviders()).toEqual(["mock"]);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
@@ -147,11 +170,13 @@ describe("LlmRegistry", () => {
 });
 
 describe("createLlmRegistry", () => {
-  it("attaches the semantic helpers", async () => {
+  it("attaches only the current semantic helpers", async () => {
     const registry = createLlmRegistry({ mock: { defaultResponse: "profiled" } });
     expect(typeof registry.profile).toBe("function");
-    expect(typeof registry.deviations).toBe("function");
-    expect(typeof registry.rewrite).toBe("function");
+    expect(typeof registry.review).toBe("function");
+    const methods = registry as unknown as Record<string, unknown>;
+    expect(methods.deviations).toBeUndefined();
+    expect(methods.rewrite).toBeUndefined();
     const result = await registry.profile({ prompt: "hi" });
     expect(result.text).toBe("profiled");
   });

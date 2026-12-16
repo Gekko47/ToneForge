@@ -15,6 +15,7 @@
  */
 
 import type { ConsistencyCheckId, DOutcome, EvaluationVector } from "../contracts";
+import type { ContextRequestKind } from "../contracts/plan";
 import type { EQuestion } from "./deterministicEvaluationResolver";
 
 /** One C-check's evaluation profile. */
@@ -29,7 +30,7 @@ export interface EvaluationProfile {
   /** D-derivation: map from E-vector to D-outcome. */
   readonly deriveDOutcome: (vector: EvaluationVector) => DOutcome | null;
   /** Context types the model may request for this check. */
-  readonly allowedContextRequests: readonly string[];
+  readonly allowedContextRequests: readonly ContextRequestKind[];
   /** Confidence profile for this check. */
   readonly confidenceProfile: {
     readonly version: string;
@@ -54,11 +55,11 @@ export const EVALUATION_PROFILES: Record<ConsistencyCheckId, EvaluationProfile> 
     ],
     hardGates: ["different-scenario", "different-attribution-domain", "insufficient-evidence"],
     deriveDOutcome: (vector) => {
-      if (!vector.sameSubject) return "D-NOT-COMPARABLE";
-      if (vector.sameSubject && vector.valuesAgree === false) return "D-CONFLICT";
+      if (vector.sameSubject === false) return "D-NOT-COMPARABLE";
+      if (vector.valuesAgree === false) return "D-CONFLICT";
       return null; // needs model for definition incompatibility
     },
-    allowedContextRequests: ["CTX-DEFINITION", "CTX-USAGE"],
+    allowedContextRequests: ["CTX-TERM-DEFINITION", "CTX-SURROUNDING-PARAGRAPHS"],
     confidenceProfile: {
       version: "1.0",
       weights: {
@@ -122,25 +123,39 @@ export const EVALUATION_PROFILES: Record<ConsistencyCheckId, EvaluationProfile> 
       "unresolved-source-evidence",
     ],
     deriveDOutcome: (vector) => {
-      if (!vector.sameSubject) return "D-NOT-COMPARABLE";
-      if (!vector.samePeriod) return "D-DIFFERENT-PERIOD";
-      if (!vector.sameScenario) return "D-DIFFERENT-SCENARIO";
-      if (!vector.sameBasis) return "D-DIFFERENT-BASIS";
-      if (!vector.sameAttribution) return "D-DIFFERENT-ATTRIBUTION";
+      if (vector.sameSubject === false) return "D-NOT-COMPARABLE";
+      if (vector.samePeriod === false) return "D-DIFFERENT-PERIOD";
+      if (vector.sameScenario === false) return "D-DIFFERENT-SCENARIO";
+      if (vector.sameProgrammeBasis === false) return "D-DIFFERENT-PROGRAMME-BASIS";
+      if (vector.sameBasis === false) return "D-DIFFERENT-BASIS";
+      if (vector.sameAttribution === false) return "D-DIFFERENT-ATTRIBUTION";
       if (vector.valuesAgree === false) {
-        if (vector.unitsCompatible) return "D-CONFLICT";
-        return "D-DIFFERENT-MEASUREMENT-BASIS";
+        if (vector.unitsCompatible === true) return "D-CONFLICT";
+        if (vector.unitsCompatible === false) return "D-DIFFERENT-MEASUREMENT-BASIS";
+        return null;
       }
-      if (!vector.unitsCompatible) return "D-DIFFERENT-MEASUREMENT-BASIS";
-      if (!vector.qualifiersCompatible) return "D-QUALIFIED-POSITION";
+      if (vector.unitsCompatible === false) return "D-DIFFERENT-MEASUREMENT-BASIS";
+      if (vector.qualifiersCompatible === false) return "D-QUALIFIED-POSITION";
+      if (
+        vector.samePeriod === undefined ||
+        vector.sameScenario === undefined ||
+        vector.sameBasis === undefined ||
+        vector.sameAttribution === undefined ||
+        vector.valuesAgree === undefined ||
+        vector.unitsCompatible === undefined ||
+        vector.qualifiersCompatible === undefined
+      ) {
+        return null;
+      }
       return "D-CONSISTENT";
     },
     allowedContextRequests: [
-      "CTX-BASIS",
-      "CTX-SCENARIO",
-      "CTX-PERIOD",
-      "CTX-PROGRAMME",
-      "CTX-ATTRIBUTION",
+      "CTX-VALUATION-BASIS",
+      "CTX-MEASUREMENT-BASIS",
+      "CTX-PROGRAMME-HISTORY",
+      "CTX-SURROUNDING-PARAGRAPHS",
+      "CTX-RELATED-CLAIMS",
+      "CTX-EVENT-HISTORY",
     ],
     confidenceProfile: {
       version: "1.0",
@@ -175,12 +190,13 @@ export const EVALUATION_PROFILES: Record<ConsistencyCheckId, EvaluationProfile> 
       "insufficient-evidence",
     ],
     deriveDOutcome: (vector) => {
-      if (!vector.sameSubject) return "D-NOT-COMPARABLE";
-      if (!vector.samePeriod) return "D-DIFFERENT-PERIOD";
+      if (vector.sameSubject === false) return "D-NOT-COMPARABLE";
+      if (vector.samePeriod === false) return "D-CONFLICT";
+      if (vector.samePeriod === undefined || vector.valuesAgree === undefined) return null;
       if (vector.valuesAgree === false) return "D-CONFLICT";
       return "D-CONSISTENT";
     },
-    allowedContextRequests: ["CTX-TEMPORAL", "CTX-EVENT"],
+    allowedContextRequests: ["CTX-SURROUNDING-PARAGRAPHS", "CTX-EVENT-HISTORY"],
     confidenceProfile: {
       version: "1.0",
       weights: {
@@ -208,12 +224,12 @@ export const EVALUATION_PROFILES: Record<ConsistencyCheckId, EvaluationProfile> 
     ],
     hardGates: ["different-scenario", "different-attribution-domain", "insufficient-evidence"],
     deriveDOutcome: (vector) => {
-      if (!vector.sameSubject) return "D-NOT-COMPARABLE";
-      if (!vector.sameScenario) return "D-DIFFERENT-SCENARIO";
+      if (vector.sameSubject === false) return "D-NOT-COMPARABLE";
+      if (vector.sameScenario === false) return "D-DIFFERENT-SCENARIO";
       if (vector.valuesAgree === false) return "D-CONFLICT";
       return null; // needs model for attribute incompatibility
     },
-    allowedContextRequests: ["CTX-ATTRIBUTE", "CTX-ENTITY"],
+    allowedContextRequests: ["CTX-SURROUNDING-PARAGRAPHS", "CTX-RELATED-CLAIMS"],
     confidenceProfile: {
       version: "1.0",
       weights: {
@@ -240,10 +256,10 @@ export const EVALUATION_PROFILES: Record<ConsistencyCheckId, EvaluationProfile> 
     ],
     hardGates: ["different-scenario", "different-attribution-domain", "insufficient-evidence"],
     deriveDOutcome: (vector) => {
-      if (!vector.sameSubject) return "D-NOT-COMPARABLE";
+      if (vector.sameSubject === false) return "D-NOT-COMPARABLE";
       return null; // definition incompatibility needs model
     },
-    allowedContextRequests: ["CTX-DEFINITION", "CTX-USAGE"],
+    allowedContextRequests: ["CTX-TERM-DEFINITION", "CTX-SURROUNDING-PARAGRAPHS"],
     confidenceProfile: {
       version: "1.0",
       weights: {
@@ -276,12 +292,13 @@ export const EVALUATION_PROFILES: Record<ConsistencyCheckId, EvaluationProfile> 
       "insufficient-evidence",
     ],
     deriveDOutcome: (vector) => {
-      if (!vector.sameSubject) return "D-NOT-COMPARABLE";
-      if (!vector.unitsCompatible) return "D-DIFFERENT-MEASUREMENT-BASIS";
+      if (vector.sameSubject === false) return "D-NOT-COMPARABLE";
+      if (vector.unitsCompatible === false) return "D-DIFFERENT-MEASUREMENT-BASIS";
       if (vector.valuesAgree === false) return "D-CONFLICT";
+      if (vector.unitsCompatible === undefined || vector.valuesAgree === undefined) return null;
       return "D-CONSISTENT";
     },
-    allowedContextRequests: ["CTX-UNIT", "CTX-CURRENCY"],
+    allowedContextRequests: ["CTX-SURROUNDING-PARAGRAPHS", "CTX-EVENT-HISTORY"],
     confidenceProfile: {
       version: "1.0",
       weights: {
@@ -316,13 +333,26 @@ export const EVALUATION_PROFILES: Record<ConsistencyCheckId, EvaluationProfile> 
       "insufficient-evidence",
     ],
     deriveDOutcome: (vector) => {
-      if (!vector.sameSubject) return "D-NOT-COMPARABLE";
-      if (!vector.samePeriod) return "D-DIFFERENT-PERIOD";
-      if (!vector.sameBasis) return "D-DIFFERENT-BASIS";
+      if (vector.sameSubject === false) return "D-NOT-COMPARABLE";
+      if (vector.samePeriod === false) return "D-DIFFERENT-PERIOD";
+      if (vector.sameProgrammeBasis === false) return "D-DIFFERENT-PROGRAMME-BASIS";
+      if (vector.sameBasis === false) return "D-DIFFERENT-BASIS";
       if (vector.valuesAgree === false) return "D-CONFLICT";
+      if (
+        vector.samePeriod === undefined ||
+        vector.sameBasis === undefined ||
+        vector.valuesAgree === undefined
+      ) {
+        return null;
+      }
       return "D-CONSISTENT";
     },
-    allowedContextRequests: ["CTX-STATUS", "CTX-PROGRAMME"],
+    allowedContextRequests: [
+      "CTX-SURROUNDING-PARAGRAPHS",
+      "CTX-PROGRAMME-HISTORY",
+      "CTX-RELATED-CLAIMS",
+      "CTX-EVENT-HISTORY",
+    ],
     confidenceProfile: {
       version: "1.0",
       weights: {
@@ -347,10 +377,10 @@ export const EVALUATION_PROFILES: Record<ConsistencyCheckId, EvaluationProfile> 
     ],
     hardGates: ["different-scenario", "different-attribution-domain", "insufficient-evidence"],
     deriveDOutcome: (vector) => {
-      if (!vector.sameSubject) return "D-NOT-COMPARABLE";
+      if (vector.sameSubject === false) return "D-NOT-COMPARABLE";
       return null; // reference support needs model
     },
-    allowedContextRequests: ["CTX-REFERENCE", "CTX-CITATION"],
+    allowedContextRequests: ["CTX-REFERENCE-CONTENT", "CTX-RELATED-CLAIMS"],
     confidenceProfile: {
       version: "1.0",
       // E-SUBSTANTIVE-CONFLICT is the decisive question for C8: the profile
@@ -377,10 +407,10 @@ export const EVALUATION_PROFILES: Record<ConsistencyCheckId, EvaluationProfile> 
     ],
     hardGates: ["different-scenario", "different-attribution-domain", "insufficient-evidence"],
     deriveDOutcome: (vector) => {
-      if (!vector.sameSubject) return "D-NOT-COMPARABLE";
+      if (vector.sameSubject === false) return "D-NOT-COMPARABLE";
       return null; // section fulfilment needs model
     },
-    allowedContextRequests: ["CTX-SECTION", "CTX-PROMISE"],
+    allowedContextRequests: ["CTX-SECTION-SUMMARY", "CTX-SURROUNDING-PARAGRAPHS"],
     confidenceProfile: {
       version: "1.0",
       // E-SUBSTANTIVE-CONFLICT is the decisive question for C9: the profile
@@ -409,12 +439,13 @@ export const EVALUATION_PROFILES: Record<ConsistencyCheckId, EvaluationProfile> 
     ],
     hardGates: ["different-scenario", "different-attribution-domain", "insufficient-evidence"],
     deriveDOutcome: (vector) => {
-      if (!vector.sameSubject) return "D-NOT-COMPARABLE";
-      if (!vector.sameScope) return "D-DIFFERENT-SCOPE";
-      if (!vector.qualifiersCompatible) return "D-QUALIFIED-POSITION";
+      if (vector.sameSubject === false) return "D-NOT-COMPARABLE";
+      if (vector.sameScope === false) return "D-DIFFERENT-SCOPE";
+      if (vector.qualifiersCompatible === false) return "D-QUALIFIED-POSITION";
+      if (vector.sameScope === undefined || vector.qualifiersCompatible === undefined) return null;
       return "D-CONSISTENT";
     },
-    allowedContextRequests: ["CTX-SCOPE", "CTX-QUALIFIER"],
+    allowedContextRequests: ["CTX-SURROUNDING-PARAGRAPHS", "CTX-RELATED-CLAIMS"],
     confidenceProfile: {
       version: "1.0",
       weights: {

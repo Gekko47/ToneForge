@@ -78,7 +78,7 @@ export function buildSemanticReviewPrompt(
   request: SemanticReviewRequest,
   opts: SemanticReviewPromptOptions = { includeRawText: false },
 ): string {
-  if (!opts.includeRawText) {
+  if (opts.includeRawText !== true) {
     throw new Error(
       "buildSemanticReviewPrompt requires includeRawText: true — raw document text must not leave the add-in without explicit user opt-in",
     );

@@ -9,6 +9,7 @@ import SemanticRewriteComparison from "../components/semantic/SemanticRewriteCom
 import PreservationSummary from "../components/semantic/PreservationSummary";
 import { semanticGate, type SemanticGateInput } from "../semantic/gates";
 import { deriveSemanticAnnouncement } from "../state/semanticAnnouncement";
+import { useShellAnnouncementOnChange } from "../shell/announcementContext";
 import { readSelectionScope, type SelectionScope } from "../../word/selectionScope";
 import { stopWatchingDocumentSelection, watchDocumentSelection } from "../../word/selectionWatcher";
 import { watchTaskpaneVisibility } from "../../shared/office/taskpaneVisibility";
@@ -58,12 +59,10 @@ import type { LlmAttemptTiming } from "../../ai/providers/LlmProvider";
  * controls. A user who reads only the first three sections can already decide, and
  * "Keep original" is as available as "Apply".
  *
- * **Nothing happens without a click.** The selection is read only when the user
- * presses *Use current selection* or arrives from the context menu with
- * `read-selection`; the provider is called only from *Review selection*; and no
- * effect here watches the document. The old pane was re-reading the selection on
- * navigation and offering a button whose state depended on when it had last been
- * asked.
+ * **Nothing is sent without a click.** The selection is read on mount and on
+ * pane visibility changes, and the optional document-selection watcher follows
+ * the caret while no review is on screen. The provider is called only from
+ * *Review selection*, so reading the selection remains a local host call.
  *
  * **The session is owned above this page** by the pane, so navigating away
  * and back does not discard a review the user has paid for. What this page owns is
@@ -414,8 +413,9 @@ export default function SemanticReview({
    * read the same answer.
    */
   const applyConcern = result === null ? null : applyConcernFor(result);
+  const consent = settings.semanticOptIn === true;
   const gateInput: SemanticGateInput = {
-    consent: settings.semanticOptIn === true,
+    consent,
     providerConfigured,
     hasProfile: profile !== null,
     hasSelection: scope !== null,
@@ -449,6 +449,14 @@ export default function SemanticReview({
 
   async function runReview(): Promise<void> {
     if (scope === null || profile === null || sessionContext === null) return;
+    /*
+     * The disabled buttons are a surface affordance, not the gate. Consent can be
+     * withdrawn in another pane between a render and a recovery click, and this
+     * function is also the target of Regenerate and the failure recovery action, so
+     * it must re-check the same gate before creating a controller or calling the
+     * engine. Passing `includeRawText: true` is safe only after this check.
+     */
+    if (!consent || !reviewGate.allowed) return;
     /*
      * Refuse an offline review before anything is sent, and without waiting for a
      * timeout. `navigator.onLine` is a hint rather than a fact, so it is read only to
@@ -700,6 +708,7 @@ export default function SemanticReview({
         return;
       case "retry":
       case "regenerate":
+        if (!reviewGate.allowed) return;
         void runReview();
         return;
     }
@@ -736,6 +745,10 @@ export default function SemanticReview({
   const applyBlocker = !applyGate.allowed ? applyGate.blocker : null;
   const regenerateBlocker = !regenerateGate.allowed ? regenerateGate.blocker : null;
   const keepBlocker = !keepGate.allowed ? keepGate.blocker : null;
+  const recoveryNeedsReview =
+    failure !== null &&
+    (failure.recovery.kind === "retry" || failure.recovery.kind === "regenerate");
+  const recoveryBlocked = recoveryNeedsReview && !reviewGate.allowed;
   const pendingBlockers = Array.from(
     new Set(
       [applyBlocker, regenerateBlocker, keepBlocker].filter(
@@ -751,29 +764,36 @@ export default function SemanticReview({
     error,
     selection: scope === null ? null : `${scope.wordCount} words selected`,
   });
+  /*
+   * Polite outcome sentences route through the pane's one shell live region
+   * (ADR-0062). An assertive error is announced by its own visible
+   * `role="alert"` paragraph instead, exactly once, and is deliberately not
+   * also sent through the polite controller.
+   */
+  useShellAnnouncementOnChange(announcement?.assertive ? null : (announcement?.text ?? null));
 
   return (
     <div data-page="semantic-review">
       <Breadcrumb parent={parentRoute("semantic-review")} onBack={onBack} />
 
       {/*
-        This page's one live region (ADR-0062). Blockers are rendered as ordinary
-        text beside their control rather than in a region, so the pane does not
-        announce its own opening state before the user has done anything.
+        The outcome stays visible text; polite updates are spoken through the
+        shell's live region (ADR-0062), and an assertive error carries
+        `role="alert"` here because it is an interruption rather than a status.
       */}
-      <p
-        role={announcement?.assertive === true ? "alert" : "status"}
-        className={announcement?.assertive === true ? "tf-error" : "tf-sub"}
-      >
-        {announcement?.text ?? ""}
-      </p>
+      {announcement !== null && (
+        <p
+          className={announcement.assertive ? "tf-error" : "tf-sub"}
+          role={announcement.assertive ? "alert" : undefined}
+        >
+          {announcement.text}
+        </p>
+      )}
 
       {/*
-        Progress is visible text, not a second live region.
-
-        ADR-0062 allows one live region per pane, and this page's is the paragraph
-        above. A stage sentence that announced itself on every step would talk over
-        the outcome the user is waiting to hear.
+        Progress is visible text, not a live region. A stage sentence that
+        announced itself on every step would talk over the outcome the user is
+        waiting to hear in the shell's one live region.
       */}
       {progress !== null && (
         <p className="tf-sub" data-stage={stage}>
@@ -792,7 +812,12 @@ export default function SemanticReview({
           <h2 id="tf-semantic-failure">Review failed</h2>
           <p>{failure.message}</p>
           <div className="tf-actions">
-            <Button appearance="primary" onClick={() => runRecovery(failure.recovery)}>
+            <Button
+              appearance="primary"
+              onClick={() => runRecovery(failure.recovery)}
+              disabled={recoveryBlocked}
+              aria-describedby={recoveryBlocked ? "tf-semantic-review-blocker" : undefined}
+            >
               {failure.recovery.label}
             </Button>
             {/*

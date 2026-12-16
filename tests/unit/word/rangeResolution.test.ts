@@ -49,6 +49,8 @@ function paragraphNode(
       structuralPath: `body/paragraph/${paragraphIndex}`,
       startOffset,
       endOffset,
+      rawStartOffset: startOffset,
+      rawEndOffset: endOffset,
     },
     editable: true,
     includedInGovernance: true,
@@ -113,6 +115,27 @@ describe("resolveWholeParagraphIndex", () => {
 
   it("refuses when the snapshot has no paragraph nodes at all", () => {
     expect(resolveWholeParagraphIndex(SAMPLE, [])).toBeNull();
+  });
+
+  it("refuses when a node has only analysis offsets, never comparing raw anchor offsets to them", () => {
+    const analysisOnly: DocumentNode = {
+      nodeId: "word-paragraph-p-1",
+      type: "paragraph",
+      text: "x",
+      sourcePath: "body/paragraph/0",
+      sourceRange: {
+        nodeId: "word-paragraph-p-1",
+        paragraphIndex: 0,
+        structuralPath: "body/paragraph/0",
+        startOffset: 0,
+        endOffset: SAMPLE.endOffset,
+      },
+      editable: true,
+      includedInGovernance: true,
+      includedInAIReview: true,
+    };
+
+    expect(resolveWholeParagraphIndex(SAMPLE, [analysisOnly])).toBeNull();
   });
 });
 

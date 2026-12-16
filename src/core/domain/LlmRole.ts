@@ -128,43 +128,202 @@ export function isBindingUsable(
 const KNOWN_SAFE_STRING_FIELDS = new Set(["connectionId", "selectedModel"]);
 
 /**
- * Whether a schema could hold a credential: a plain string, once any
- * optional/default/nullable wrapper is unwrapped.
+ * Peel wrappers that do not change whether a schema can hold a secret.
  *
- * A string field wrapped in `.optional()`, `.default()`, or `.nullable()` is
- * still a string field, so the wrapper must be peeled before the check — a
- * bare `instanceof z.ZodString` would let an optional string slip past.
+ * `.optional()`, `.default()`, `.nullable()`, `.readonly()`, `.catch()`,
+ * `.brand()`, `ZodEffects` (`.refine()`/`.transform()`) and `.lazy()` all wrap
+ * another schema; the reflection guard has to see through them or a refined or
+ * branded string slips past.
  */
-export function schemaCouldHoldSecret(schema: z.ZodTypeAny): boolean {
+function unwrapSchema(schema: z.ZodTypeAny): z.ZodTypeAny {
+  let current = schema;
+  const seen = new Set<z.ZodTypeAny>();
+  while (!seen.has(current)) {
+    seen.add(current);
+    if (
+      current instanceof z.ZodOptional ||
+      current instanceof z.ZodDefault ||
+      current instanceof z.ZodNullable ||
+      current instanceof z.ZodReadonly ||
+      current instanceof z.ZodCatch
+    ) {
+      current = (current._def as unknown as { innerType: z.ZodTypeAny }).innerType;
+      continue;
+    }
+    if (current instanceof z.ZodBranded) {
+      current = (current._def as unknown as { type: z.ZodTypeAny }).type;
+      continue;
+    }
+    if (current instanceof z.ZodEffects) {
+      current = (current._def as unknown as { schema: z.ZodTypeAny }).schema;
+      continue;
+    }
+    if (current instanceof z.ZodLazy) {
+      current = (current._def as unknown as { getter: () => z.ZodTypeAny }).getter();
+      continue;
+    }
+    break;
+  }
+  return current;
+}
+
+/** Unwrap the transparent wrappers allowed around an allowlisted string field. */
+export function isPlainStringSchema(schema: z.ZodTypeAny): boolean {
   let current = schema;
   while (
     current instanceof z.ZodOptional ||
     current instanceof z.ZodDefault ||
     current instanceof z.ZodNullable
   ) {
-    current = (current._def as { innerType: z.ZodTypeAny }).innerType;
+    current = (current._def as unknown as { innerType: z.ZodTypeAny }).innerType;
   }
   return current instanceof z.ZodString;
 }
 
 /**
- * Reflection test: the binding and fallback-policy schemas have no field
- * capable of holding a credential.
+ * Whether a schema could hold a credential: a string leaf, once wrappers are
+ * unwrapped, including a record of strings and any union option that can hold
+ * one.
+ *
+ * A string field wrapped in `.optional()`, `.default()`, `.nullable()`,
+ * `ZodEffects` (`.refine()`/`.transform()`), `.readonly()`, `.catch()`,
+ * `.brand()` or `.lazy()` is still a string field, so every transparent wrapper
+ * must be peeled before the check. Records and unions are searched because
+ * either can carry a secret under a field name that is otherwise harmless.
+ */
+export function schemaCouldHoldSecret(
+  schema: z.ZodTypeAny,
+  seen: Set<z.ZodTypeAny> = new Set(),
+): boolean {
+  const current = unwrapSchema(schema);
+  if (seen.has(current)) return false;
+  seen.add(current);
+  if (current instanceof z.ZodString) return true;
+  if (
+    current instanceof z.ZodNumber ||
+    current instanceof z.ZodBigInt ||
+    current instanceof z.ZodBoolean ||
+    current instanceof z.ZodDate ||
+    current instanceof z.ZodSymbol ||
+    current instanceof z.ZodUndefined ||
+    current instanceof z.ZodNull ||
+    current instanceof z.ZodNever ||
+    current instanceof z.ZodVoid ||
+    current instanceof z.ZodLiteral ||
+    current instanceof z.ZodEnum ||
+    current instanceof z.ZodNativeEnum
+  ) {
+    return false;
+  }
+  if (current instanceof z.ZodRecord) {
+    return schemaCouldHoldSecret(
+      (current._def as unknown as { valueType: z.ZodTypeAny }).valueType,
+      seen,
+    );
+  }
+  if (current instanceof z.ZodUnion) {
+    return (current._def as unknown as { options: z.ZodTypeAny[] }).options.some((option) =>
+      schemaCouldHoldSecret(option, seen),
+    );
+  }
+  if (current instanceof z.ZodDiscriminatedUnion) {
+    const options =
+      (current._def as unknown as { options?: z.ZodTypeAny[] }).options ??
+      (current as unknown as { options?: z.ZodTypeAny[] }).options ??
+      [];
+    return options.some((option) => schemaCouldHoldSecret(option, seen));
+  }
+  if (current instanceof z.ZodArray) {
+    return schemaCouldHoldSecret((current._def as unknown as { type: z.ZodTypeAny }).type, seen);
+  }
+  if (current instanceof z.ZodObject) {
+    return Object.values(current.shape as Record<string, z.ZodTypeAny>).some((child) =>
+      schemaCouldHoldSecret(child, seen),
+    );
+  }
+  if (current instanceof z.ZodIntersection) {
+    const def = current._def as unknown as { left: z.ZodTypeAny; right: z.ZodTypeAny };
+    return schemaCouldHoldSecret(def.left, seen) || schemaCouldHoldSecret(def.right, seen);
+  }
+  if (current instanceof z.ZodTuple) {
+    const items = (current._def as unknown as { items: z.ZodTypeAny[] }).items;
+    return items.some((item) => schemaCouldHoldSecret(item, seen));
+  }
+  if (current instanceof z.ZodMap) {
+    const def = current._def as unknown as { keyType: z.ZodTypeAny; valueType: z.ZodTypeAny };
+    return schemaCouldHoldSecret(def.keyType, seen) || schemaCouldHoldSecret(def.valueType, seen);
+  }
+  if (current instanceof z.ZodSet) {
+    return schemaCouldHoldSecret(
+      (current._def as unknown as { valueType: z.ZodTypeAny }).valueType,
+      seen,
+    );
+  }
+  if (current instanceof z.ZodPipeline) {
+    const def = current._def as unknown as { in: z.ZodTypeAny; out: z.ZodTypeAny };
+    return schemaCouldHoldSecret(def.in, seen) || schemaCouldHoldSecret(def.out, seen);
+  }
+  if (current instanceof z.ZodPromise) {
+    return schemaCouldHoldSecret((current._def as unknown as { type: z.ZodTypeAny }).type, seen);
+  }
+  /*
+   * Fail closed. `ZodAny`, `ZodUnknown`, and any composite this guard does not
+   * understand could hold a credential, so an unrecognised schema is treated as
+   * secret-capable rather than as secret-free.
+   */
+  return true;
+}
+
+export interface RoleSecretGuardSchemas {
+  binding?: z.ZodTypeAny;
+  bindings?: z.ZodTypeAny;
+  fallbackPolicy?: z.ZodTypeAny;
+}
+
+/**
+ * Reflection test: the binding, bindings, and fallback-policy schemas have no
+ * field capable of holding a credential.
  *
  * Mirrors the `ProviderConnection` credential test. A future field that could
- * hold a secret would fail here rather than silently persisting one.
+ * hold a secret would fail here rather than silently persisting one. A name in
+ * `KNOWN_SAFE_STRING_FIELDS` is allowlisted only when its schema is still a
+ * plain string — replacing it with a refined string, record or other shape that
+ * could carry a secret is caught rather than trusted by name. The top-level
+ * bindings shape is inspected too, so a new top-level field is not exempt just
+ * because it is not inside a single binding; existing role entries are allowed
+ * only when they are the validated binding schema itself.
  */
-export function assertRoleSchemasAreSecretFree(): void {
-  const bindingShape = LlmRoleBindingSchema.shape;
+export function assertRoleSchemasAreSecretFree(schemas: RoleSecretGuardSchemas = {}): void {
+  const bindingSchema = schemas.binding ?? LlmRoleBindingSchema;
+  if (!(bindingSchema instanceof z.ZodObject)) {
+    throw new Error("LlmRoleBindingSchema must be an object schema");
+  }
+  const bindingShape = bindingSchema.shape as Record<string, z.ZodTypeAny>;
   for (const key of Object.keys(bindingShape)) {
-    if (KNOWN_SAFE_STRING_FIELDS.has(key)) continue;
-    const value = bindingShape[key as keyof typeof bindingShape];
+    const value = bindingShape[key];
+    if (value === undefined) continue;
+    if (KNOWN_SAFE_STRING_FIELDS.has(key) && isPlainStringSchema(value)) continue;
     if (schemaCouldHoldSecret(value)) {
-      throw new Error(`LlmRoleBinding.${key} is a string and could hold a secret`);
+      throw new Error(`LlmRoleBinding.${key} could hold a secret`);
     }
   }
-  // The fallback policy is an enum of two literals; it cannot hold a secret.
-  if (DecisionFallbackPolicySchema.options.length !== 2) {
-    throw new Error("DecisionFallbackPolicySchema must have exactly two options");
+
+  const bindingsSchema = schemas.bindings ?? LlmRoleBindingsSchema;
+  if (!(bindingsSchema instanceof z.ZodObject)) {
+    throw new Error("LlmRoleBindingsSchema must be an object schema");
+  }
+  const bindingsShape = bindingsSchema.shape as Record<string, z.ZodTypeAny>;
+  for (const key of Object.keys(bindingsShape)) {
+    const value = bindingsShape[key];
+    if (value === undefined) continue;
+    if (unwrapSchema(value) === bindingSchema) continue;
+    if (schemaCouldHoldSecret(value)) {
+      throw new Error(`LlmRoleBindings.${key} could hold a secret`);
+    }
+  }
+
+  const fallbackPolicy = schemas.fallbackPolicy ?? DecisionFallbackPolicySchema;
+  if (schemaCouldHoldSecret(fallbackPolicy)) {
+    throw new Error("DecisionFallbackPolicySchema could hold a secret");
   }
 }

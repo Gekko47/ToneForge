@@ -124,6 +124,16 @@ describe("deterministic rule registry", () => {
     expect(ruleByCategory("no.such.category")).toBeUndefined();
   });
 
+  it("resolves secondary emitted categories to their owning rule", () => {
+    expect(ruleByCategory("typography.enDashSpacing")?.id).toBe("typography/dashes");
+    expect(ruleByCategory("language.terminology.missing")?.id).toBe("language/terminology");
+    expect(ruleByCategory("formatting.listStyle")?.id).toBe("formatting/lists");
+  });
+
+  it("rejects a category no rule owns", () => {
+    expect(ruleByCategory("typography.notARealCategory")).toBeUndefined();
+  });
+
   it("partitions every rule into exactly one group", () => {
     const total = RULE_GROUPS.reduce((sum, group) => sum + rulesInGroup(group).length, 0);
     expect(total).toBe(DETERMINISTIC_RULES.length);

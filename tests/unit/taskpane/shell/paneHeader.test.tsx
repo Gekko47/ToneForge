@@ -84,7 +84,8 @@ describe("PaneHeader", () => {
     const note = screen.getByRole("note");
     expect(note).toBeInTheDocument();
     expect(note).not.toHaveAttribute("aria-live");
-    // The pane's one live region stays in AppShell (ADR-0062), so a header
+    // The pane's one live region lives in AnnouncementProvider
+    // (src/taskpane/shell/announcementContext.tsx, ADR-0062), so a header
     // warning cannot announce over a scan result.
     expect(screen.queryByRole("status")).toBeNull();
     expect(screen.getByRole("button", { name: "Connect" })).toBeInTheDocument();

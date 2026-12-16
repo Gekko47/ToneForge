@@ -122,12 +122,45 @@ describe("computeHomeCards — deterministic (spec §11.1)", () => {
       homeState({
         deterministic: observerStatus({
           phase: "incomplete",
-          deterministicCoverage: { complete: false },
+          deterministicCoverage: { complete: false, blockers: [] },
         }),
       }),
     );
     expect(cards.deterministic.statusText).toBe("Incomplete");
     expect(cards.deterministic.status).toBe("warning");
+  });
+
+  it("names a truncated analysis window rather than a generic missing scope", () => {
+    const cards = computeHomeCards(
+      homeState({
+        deterministic: observerStatus({
+          phase: "incomplete",
+          deterministicCoverage: {
+            complete: false,
+            blockers: [{ cause: "truncatedAnalysisWindow", scope: "body" }],
+          },
+        }),
+      }),
+    );
+    expect(cards.deterministic.metadata).toBe("The analysis window was shorter than the document");
+  });
+
+  it("keeps the truncation cause when another body blocker is combined with it", () => {
+    const cards = computeHomeCards(
+      homeState({
+        deterministic: observerStatus({
+          phase: "incomplete",
+          deterministicCoverage: {
+            complete: false,
+            blockers: [
+              { cause: "unsupportedByHost", scope: "body" },
+              { cause: "truncatedAnalysisWindow", scope: "body" },
+            ],
+          },
+        }),
+      }),
+    );
+    expect(cards.deterministic.metadata).toBe("The analysis window was shorter than the document");
   });
 
   it("reports Error when the scan failed", () => {

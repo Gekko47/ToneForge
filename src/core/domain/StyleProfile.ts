@@ -23,15 +23,14 @@ export type {
 } from "./SemanticStyleProfile";
 
 /**
- * A profile revision is a plain monotonically increasing integer.
+ * A profile revision is a plain monotonically increasing positive integer.
  *
  * It is assigned by the owning ProfileRecord when a revision is written, so a
  * stored snapshot is self-identifying and a ChangePlan can cite the exact
- * revision it was built from. There is deliberately no semantic version here:
- * two unrelated counters previously wrote to the same `patch` field, which made
- * a "version" ambiguous.
+ * revision it was built from. Revision 0 is not a persisted revision: every
+ * persisted profile starts at 1, matching ProfileRecord and ChangePlan.
  */
-export const RevisionSchema = z.number().int().nonnegative();
+export const RevisionSchema = z.number().int().positive();
 export type Revision = z.infer<typeof RevisionSchema>;
 
 /** Human-facing label for a revision, used in the task pane. */
@@ -625,7 +624,11 @@ export const ListFormattingStandardSchema = z.object({
   /** The level a list item of this depth should carry. */
   level: z.number().int().min(0).max(8).optional(),
   /**
-   * Whether the house asked for list levels to be compared.
+   * Whether the house asked for the list standard to be compared.
+   *
+   * The list style is compared where the host serves style names and the list
+   * level only where it serves list levels, so each half is gated by its own
+   * capability.
    *
    * `false` by default on purpose: a profile parsed from a record written before
    * this field existed must not start firing a check nobody asked for.
@@ -798,8 +801,8 @@ export const HouseStyleSchema = z.object({
 export type HouseStyle = z.infer<typeof HouseStyleSchema>;
 
 // The V1 semantic shape is declared in `SemanticStyleProfile.ts`, not here.
-// Re-exported so the migration has one import site to change when V1 is retired;
-// see that module's header for why declaring it here would make the two files
+// Re-exported so callers have one import site while legacy V1 blocks are still
+// mapped on read; see that module's header for why declaring it here would make the two files
 // import each other.
 export {
   LegacySemanticProfileV1Schema,
@@ -906,8 +909,8 @@ export type StyleProfile = z.infer<typeof StyleProfileSchema>;
  * A blank profile scaffold.
  *
  * `revision` defaults to 1 because that is the number the record assigns on
- * first save. A revision of 0 would mean "not yet persisted", which no
- * ChangePlan may cite.
+ * first save. Revision 0 is rejected by the schema: no persisted profile or
+ * ChangePlan may cite it.
  */
 export function createEmptyProfile(
   name: string,

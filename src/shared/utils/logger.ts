@@ -1,6 +1,7 @@
 /**
  * Minimal structured logger that redacts sensitive fields.
- * Respects env.TELEMETRY_DISABLED.
+ * Respects env.TELEMETRY_DISABLED for info logs; debug logs are gated by
+ * env.DEBUG_CONSISTENCY instead so diagnostics work with telemetry disabled.
  */
 
 import { env } from "../../core/config/env";
@@ -10,7 +11,12 @@ interface LogContext {
   [key: string]: unknown;
 }
 
-function base(level: "info" | "warn" | "error", message: string, context: LogContext = {}): void {
+function base(
+  level: "info" | "warn" | "error" | "debug",
+  message: string,
+  context: LogContext = {},
+): void {
+  if (level === "debug" && !env.DEBUG_CONSISTENCY) return;
   if (env.TELEMETRY_DISABLED && level === "info") return;
   const entry = {
     ts: new Date().toISOString(),
@@ -26,6 +32,7 @@ export const logger = {
   info: (message: string, context?: LogContext) => base("info", message, context),
   warn: (message: string, context?: LogContext) => base("warn", message, context),
   error: (message: string, context?: LogContext) => base("error", message, context),
+  debug: (message: string, context?: LogContext) => base("debug", message, context),
 };
 
 interface HostErrorLike {

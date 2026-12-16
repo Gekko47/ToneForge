@@ -11,13 +11,16 @@
  * fabricated claim, and it is the failure this module is built to make
  * impossible.
  *
- * So every group is required, every leaf within a group is required, and no
- * field has a default. A sparse or evasive response throws at the point the user
- * can be told "the provider returned an empty analysis — try again", which is
- * true, rather than producing a profile that looks learned.
+ * So every group is required. A leaf omitted inside a group the model did answer
+ * is filled from the persisted default, while a response that answers every group
+ * only with defaults is refused as an empty analysis with
+ * `EMPTY_ANALYSIS_MESSAGE`. A response that omits a group yields a returned
+ * `schema` refusal naming the missing group, rather than producing a profile
+ * that looks learned.
  *
- * The two schemas are then joined by one function, `toPersistedSemanticStyle`,
- * so there is exactly one place a group travels from the wire to the store.
+ * `parseSemanticStyleExtraction` is the single place a group travels from the
+ * wire to the store: it validates the strict response shape and fills the
+ * persisted defaults for leaves the answer omitted.
  *
  * Boundary rule: this module may import `core/domain` and the local preservation
  * modules. It must not import a provider — it is the thing that decides whether
@@ -265,9 +268,9 @@ export function parseSemanticStyleExtraction(
  *
  * Without this, `{...defaults, ...extraction}` would overwrite a default with
  * `undefined` for a leaf the model legitimately omitted, and the profile would
- * store `undefined` where the schema promises a value. Every leaf is required by
- * `SemanticStyleExtractionSchema`, so in practice nothing is dropped — the
- * helper exists so the merge stays correct if that ever stops being true.
+ * store `undefined` where the schema promises a value. `SemanticStyleExtractionSchema`
+ * requires every group but allows leaves inside an answered group to be omitted,
+ * so this drop is what lets those leaves take the persisted defaults.
  */
 function stripUndefined<T extends Record<string, unknown>>(value: T): Partial<T> {
   return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as Partial<T>;

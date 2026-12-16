@@ -8,19 +8,24 @@
  * a change was unconfirmed. Each arm below therefore gets its own case, and the
  * aggregate case is the one that pins the counts.
  *
- * The probe case is here for the same reason: `prepareReformatHost` is the only
- * production entry point that arms the mutation adapter's capability set, and it
- * was untested.
+ * The probe case is here for the same reason: `prepareReformatHost` is the
+ * non-destructive production probe, while `prepareTrackedEditing` is the only
+ * entry point that arms the mutation adapter's capability set, immediately
+ * before Apply.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { applyReviewedPlan, prepareReformatHost, reformatDocument } from "../../src/reformat";
+import {
+  createGovernanceProfile,
+  ScopePolicySchema,
+} from "../../src/core/domain/GovernanceProfile";
 import { toAnalysisCapabilities } from "../../src/word/capabilityProbe";
 import * as formattingReader from "../../src/word/formattingReader";
 import * as capabilityProbe from "../../src/word/capabilityProbe";
 import * as planner from "../../src/changes/planner";
 import * as revisionAdapter from "../../src/word/revisionAdapter";
-import { setStage01Passed } from "../../src/word/revisionAdapter";
+import { STAGE_01_PASSED, setStage01Passed } from "../../src/word/revisionAdapter";
 import type { WordCapabilities } from "../../src/word/capabilityProbe";
 import { v4 as uuidv4 } from "uuid";
 import { StyleProfileSchema } from "../../src/core/domain/StyleProfile";
@@ -28,6 +33,7 @@ import { SAMPLE_PROFILE } from "../fixtures/sampleDocs";
 import type { ChangePlan } from "../../src/core/domain/ChangePlan";
 import { ChangePlanSchema } from "../../src/core/domain/ChangePlan";
 import { hashDocument } from "../../src/word/documentReader";
+import * as documentReader from "../../src/word/documentReader";
 import type { FormattingSnapshot } from "../../src/formatting/formattingSnapshot";
 
 /*
@@ -70,11 +76,15 @@ const FULL_CAPABILITIES: WordCapabilities = {
   supportsHeadersFooters: false,
   supportsSections: false,
   supportsRibbonUpdate: true,
+  supportsTrackedChangeInspection: true,
   hostName: "Word",
   hostVersion: "16.0",
 };
 
-function makeRangeMock(onInsert?: (text: string) => void, textProvider?: () => string) {
+function makeRangeMock(
+  onInsert?: (text: string, start: number, end: number) => void,
+  textProvider?: () => string,
+) {
   let lastStart = 0;
   let lastEnd = 0;
   return {
@@ -85,7 +95,7 @@ function makeRangeMock(onInsert?: (text: string) => void, textProvider?: () => s
       return "";
     },
     insertText: vi.fn(function (this: unknown, text: string) {
-      onInsert?.(text);
+      onInsert?.(text, lastStart, lastEnd);
       return this;
     }),
     insertBreak: vi.fn(),
@@ -120,9 +130,15 @@ function installOffice(
   textProvider?: () => string,
 ) {
   let currentText = bodyText;
+  let lastReadText: string | undefined;
+  const readBodyText = (): string => {
+    const value = textProvider ? textProvider() : currentText;
+    lastReadText = value;
+    return value;
+  };
   const rangeMock = makeRangeMock(
-    (text) => {
-      currentText = `${currentText}${text}`;
+    (text, start, end) => {
+      currentText = `${currentText.slice(0, start)}${text}${currentText.slice(end)}`;
     },
     () => currentText,
   );
@@ -134,6 +150,12 @@ function installOffice(
   const body: Record<string, unknown> = {
     load: vi.fn(),
     getRange: vi.fn(() => rangeMock),
+    getReviewedText: vi.fn(() => ({
+      load: vi.fn(),
+      get value() {
+        return lastReadText ?? (textProvider ? textProvider() : currentText);
+      },
+    })),
     getTrackedChanges: vi.fn(() => ({
       load: vi.fn(),
       items: [
@@ -143,6 +165,7 @@ function installOffice(
           author: "Test Author",
           date: null,
           text: "inserted text",
+          getRange: vi.fn(() => ({ load: vi.fn(), start: 100, end: 105 })),
         },
       ],
     })),
@@ -151,6 +174,9 @@ function installOffice(
       items: [
         {
           load: vi.fn(),
+          get text() {
+            return currentText;
+          },
           style: { name: "Normal" },
           format: { alignment: null, lineSpacing: null, spaceAfter: null, spaceBefore: null },
           font: { name: null, size: null, color: null, bold: null, italic: null, underline: null },
@@ -159,10 +185,9 @@ function installOffice(
     },
   };
   Object.defineProperty(body, "text", {
-    get: () => (textProvider ? textProvider() : currentText),
+    get: () => readBodyText(),
     configurable: true,
   });
-  sharedDoc["body"] = body;
   sharedDoc["body"] = body;
   sharedDoc["getSelection"] = vi.fn(() => ({ getRange: vi.fn(() => rangeMock) }));
   sharedDoc["styles"] = { load: vi.fn(), items: [] };
@@ -325,6 +350,56 @@ describe("reformatDocument integration", () => {
     expect(result.results.every((item) => !item.applied)).toBe(true);
     expect(result.results[0]?.error).toContain("Tracked editing is disabled");
     expect(result.tracking).toEqual({ managed: false });
+    expect(result.applied).toBe(false);
+    expect(applySpy).not.toHaveBeenCalled();
+  });
+
+  it("refuses to plan or apply when deterministic coverage has a mandatory-scope blocker", async () => {
+    installOffice("hello world");
+    setStage01Passed(true, FULL_CAPABILITIES);
+    const applySpy = vi.spyOn(revisionAdapter, "applyChangePlanWithTracking");
+    const basePolicy = createGovernanceProfile(PROFILE);
+    const policy = {
+      ...basePolicy,
+      scope: ScopePolicySchema.parse({
+        ...basePolicy.scope,
+        mandatoryScopes: ["body", "headings", "tables"],
+      }),
+    };
+
+    const result = await reformatDocument({ profile: PROFILE, policy });
+
+    expect(result.report.coverage.complete).toBe(false);
+    expect(result.report.coverage.blockers.some((blocker) => blocker.scope === "tables")).toBe(
+      true,
+    );
+    expect(result.sharedCoverage.complete).toBe(false);
+    expect(result.plan.changes).toHaveLength(0);
+    expect(result.applied).toBe(false);
+    expect(applySpy).not.toHaveBeenCalled();
+  });
+
+  it("refuses to plan or apply when the analysis window is truncated", async () => {
+    installOffice("hello world");
+    setStage01Passed(true, FULL_CAPABILITIES);
+    const applySpy = vi.spyOn(revisionAdapter, "applyChangePlanWithTracking");
+
+    const result = await reformatDocument({ profile: PROFILE, maxChars: 5 });
+
+    expect(result.report.coverage.complete).toBe(false);
+    expect(result.report.coverage.blockers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          scope: "body",
+          reason: "Analysis window is shorter than the complete document",
+        }),
+      ]),
+    );
+    expect(result.sharedCoverage.complete).toBe(false);
+    expect(result.sharedCoverage.unprocessed).toContain(
+      "Analysis window is shorter than the complete document",
+    );
+    expect(result.plan.changes).toHaveLength(0);
     expect(result.applied).toBe(false);
     expect(applySpy).not.toHaveBeenCalled();
   });
@@ -552,8 +627,11 @@ describe("reformatDocument integration", () => {
 
     const result = await applyReviewedPlan({ plan });
 
-    expect(result.applied).toBe(false);
+    expect(result.applied).toBe(true);
     expect(result.verified).toBe(false);
+    expect(result.outcome.verifiedCount).toBe(0);
+    expect(result.outcome.unverifiedCount).toBe(1);
+    expect(result.outcome.failedCount).toBe(0);
     expect(result.verificationError).toContain("expected list level 2");
   });
 
@@ -641,6 +719,7 @@ describe("reformatDocument integration", () => {
 
     const result = await applyReviewedPlan({ plan });
 
+    expect(result.applied).toBe(true);
     expect(result.verified).toBe(false);
     expect(result.outcome.changes).toHaveLength(2);
     expect(result.outcome.verifiedCount).toBe(1);
@@ -826,7 +905,8 @@ describe("reformatDocument integration", () => {
       tracking: { managed: true },
     });
 
-    // A cleared paragraph: every font property null, no emphasis.
+    // A cleared paragraph: every font property null, no emphasis, and the
+    // provenance states the character properties were actually read.
     const clearedSnapshot = makeFormattingSnapshot("hello world");
     clearedSnapshot.paragraphs = [
       {
@@ -844,12 +924,41 @@ describe("reformatDocument integration", () => {
         bold: null,
         italic: null,
         underline: null,
+        provenance: {
+          fontName: "style",
+          fontSize: "style",
+          fontColor: "style",
+          bold: "style",
+          italic: "style",
+          underline: "style",
+        },
       },
     ];
     vi.spyOn(formattingReader, "getFormattingSnapshot").mockResolvedValue(clearedSnapshot);
 
     const confirmed = await applyReviewedPlan({ plan });
     expect(confirmed.outcome.verifiedCount).toBe(1);
+
+    // Null font fields without read provenance are "not read", not "cleared".
+    const unreadSnapshot = makeFormattingSnapshot("hello world");
+    unreadSnapshot.paragraphs = [
+      {
+        ...(clearedSnapshot.paragraphs[0] as (typeof clearedSnapshot.paragraphs)[number]),
+        provenance: {
+          fontName: "unknown",
+          fontSize: "unknown",
+          fontColor: "unknown",
+          bold: "unknown",
+          italic: "unknown",
+          underline: "unknown",
+        },
+      },
+    ];
+    vi.spyOn(formattingReader, "getFormattingSnapshot").mockResolvedValue(unreadSnapshot);
+    const unverified = await applyReviewedPlan({ plan });
+    expect(unverified.outcome.verifiedCount).toBe(0);
+    expect(unverified.outcome.changes[0]?.error).toMatch(/could not confirm/i);
+    vi.spyOn(formattingReader, "getFormattingSnapshot").mockResolvedValue(clearedSnapshot);
 
     // The same plan against a paragraph that still carries bold: the reset did not
     // take, and saying so is the whole point of the readback.
@@ -1110,6 +1219,7 @@ describe("reformatDocument integration", () => {
       findings: [],
     });
     vi.spyOn(revisionAdapter, "applyChangePlanWithTracking").mockImplementation(async () => {
+      rangeMock.set({ start: 0, end: 5 });
       rangeMock.insertText("HELLO");
       return {
         results: [{ changeId: plan.changes[0]?.id ?? "", applied: true }],
@@ -1145,6 +1255,7 @@ describe("reformatDocument integration", () => {
       false,
       expect.any(Array),
       governanceRevision,
+      undefined,
     );
     expect(result.applied).toBe(true);
     expect(result.stale).toBe(false);
@@ -1166,8 +1277,981 @@ describe("reformatDocument integration", () => {
     expect(result.stale).toBe(true);
     expect(result.applied).toBe(false);
     expect(applySpy).not.toHaveBeenCalled();
+    expect(STAGE_01_PASSED).toBe(false);
+  });
+
+  it("forwards the governance policy through reviewed apply so protection overrides work", async () => {
+    const quotedText = 'He said "leave it alone".';
+    installOffice(quotedText);
+    const basePolicy = createGovernanceProfile(PROFILE);
+    const policy = {
+      ...basePolicy,
+      protection: { ...basePolicy.protection, protectQuotedText: false },
+    };
+    const plan = ChangePlanSchema.parse({
+      schemaVersion: 2,
+      id: uuidv4(),
+      docHash: hashDocument(quotedText),
+      baseDocId: "doc-1",
+      createdAt: new Date().toISOString(),
+      changes: [
+        {
+          id: uuidv4(),
+          type: "replaceText",
+          range: { start: 0, end: 2 },
+          payload: { text: "They" },
+          rationale: "test policy override",
+          reversible: true,
+          source: "deterministic",
+          risk: "none",
+          approvalRequired: false,
+          approvalState: "notRequired",
+          precondition: { kind: "text", expectedText: "He" },
+        },
+      ],
+      conflicts: [],
+      stale: false,
+      findings: [],
+    });
+
+    const result = await applyReviewedPlan({
+      plan,
+      governanceProfile: policy,
+      skipRemainingFindingsRefresh: true,
+    });
+
+    expect(result.results[0]?.applied).toBe(true);
+    expect(result.applied).toBe(true);
+  });
+
+  it("preserves adapter protection refusal reasons in reformatDocument", async () => {
+    installOffice("hello world");
+    setStage01Passed(true, FULL_CAPABILITIES);
+    vi.spyOn(revisionAdapter, "applyChangePlanWithTracking").mockImplementation(async (plan) => ({
+      results: plan.changes.map((change) => ({
+        changeId: change.id,
+        applied: false,
+        error: "Change targets protected range: quoted-text",
+      })),
+      tracking: { managed: false },
+    }));
+
+    const result = await reformatDocument({ profile: PROFILE });
+
+    expect(result.results[0]?.error).toContain("targets protected range");
+    expect(result.verificationError).toContain("targets protected range");
+    expect(result.verificationError).not.toContain("Managed Track Changes");
+    expect(result.applied).toBe(false);
+    expect(result.verified).toBe(false);
+    expect(result.outcome.failedCount).toBe(result.plan.changes.length);
+  });
+
+  it("reports a partial adapter failure without claiming verification", async () => {
+    installOffice("hello world");
+    setStage01Passed(true, FULL_CAPABILITIES);
+    const plan = ChangePlanSchema.parse({
+      schemaVersion: 2,
+      id: uuidv4(),
+      docHash: hashDocument("hello world"),
+      baseDocId: "doc-1",
+      createdAt: new Date().toISOString(),
+      changes: [
+        {
+          id: uuidv4(),
+          type: "replaceText",
+          range: { start: 0, end: 5 },
+          payload: { text: "HELLO" },
+          rationale: "test partial apply",
+          reversible: true,
+          source: "deterministic",
+          risk: "none",
+          approvalRequired: false,
+          approvalState: "notRequired",
+          precondition: { kind: "text", expectedText: "hello" },
+        },
+        {
+          id: uuidv4(),
+          type: "replaceText",
+          range: { start: 6, end: 11 },
+          payload: { text: "WORLD" },
+          rationale: "test partial apply",
+          reversible: true,
+          source: "deterministic",
+          risk: "none",
+          approvalRequired: false,
+          approvalState: "notRequired",
+          precondition: { kind: "text", expectedText: "world" },
+        },
+      ],
+      conflicts: [],
+      stale: false,
+      findings: [],
+    });
+    vi.spyOn(planner, "planChanges").mockReturnValue(plan);
+    vi.spyOn(revisionAdapter, "applyChangePlanWithTracking").mockImplementation(
+      async (received) => ({
+        results: received.changes.map((change, index) =>
+          index === 0
+            ? { changeId: change.id, applied: true }
+            : { changeId: change.id, applied: false, error: "host rejected the second write" },
+        ),
+        tracking: { managed: true },
+      }),
+    );
+
+    const result = await reformatDocument({ profile: PROFILE });
+
+    expect(result.applied).toBe(false);
+    expect(result.verified).toBe(false);
+    expect(result.outcome.failedCount).toBe(1);
+    expect(result.outcome.unverifiedCount).toBe(1);
+    expect(result.outcome.changes[1]?.error).toContain("host rejected the second write");
+  });
+
+  it("verifies mixed text and formatting plans against the formatting readback", async () => {
+    const { rangeMock } = installOffice("hello world");
+    setStage01Passed(true, FULL_CAPABILITIES);
+    const plan = ChangePlanSchema.parse({
+      schemaVersion: 2,
+      id: uuidv4(),
+      docHash: hashDocument("hello world"),
+      baseDocId: "doc-1",
+      createdAt: new Date().toISOString(),
+      changes: [
+        {
+          id: uuidv4(),
+          type: "replaceText",
+          range: { start: 0, end: 5 },
+          payload: { text: "greetings" },
+          rationale: "mixed text change",
+          reversible: true,
+          source: "deterministic",
+          risk: "none",
+          approvalRequired: false,
+          approvalState: "notRequired",
+          precondition: { kind: "text", expectedText: "hello" },
+        },
+        {
+          id: uuidv4(),
+          type: "applyStyle",
+          range: { start: 0, end: 1 },
+          payload: { styleName: "Heading 2" },
+          rationale: "mixed style change",
+          reversible: true,
+          source: "deterministic",
+          risk: "none",
+          approvalRequired: false,
+          approvalState: "notRequired",
+          precondition: {
+            kind: "node",
+            nodeId: "word-paragraph-style-0",
+            expectedText: "hello world",
+          },
+        },
+      ],
+      conflicts: [],
+      stale: false,
+      findings: [],
+    });
+    vi.spyOn(planner, "planChanges").mockReturnValue(plan);
+    const snapshot = makeFormattingSnapshot("hello world");
+    snapshot.paragraphs = [
+      {
+        index: 0,
+        nodeId: "word-paragraph-style-0",
+        text: "hello world",
+        styleName: "Normal",
+        alignment: null,
+        lineSpacing: null,
+        spaceAfter: null,
+        spaceBefore: null,
+        listLevel: null,
+        fontName: null,
+        fontSize: null,
+        fontColor: null,
+        bold: null,
+        italic: null,
+        underline: null,
+      },
+    ];
+    vi.spyOn(formattingReader, "getFormattingSnapshot").mockResolvedValue(snapshot);
+    vi.spyOn(revisionAdapter, "applyChangePlanWithTracking").mockImplementation(
+      async (received) => {
+        rangeMock.set({ start: 0, end: 5 });
+        rangeMock.insertText("greetings");
+        return {
+          results: received.changes.map((change) => ({ changeId: change.id, applied: true })),
+          tracking: { managed: true },
+        };
+      },
+    );
+
+    const result = await reformatDocument({ profile: PROFILE });
+
+    expect(result.verified).toBe(false);
+    const styleEntry = result.outcome.changes.find((entry) => {
+      const change = plan.changes.find((item) => item.id === entry.changeId);
+      return change?.type === "applyStyle";
+    });
+    const textEntry = result.outcome.changes.find((entry) => {
+      const change = plan.changes.find((item) => item.id === entry.changeId);
+      return change?.type === "replaceText";
+    });
+    expect(textEntry?.verified).toBe(true);
+    expect(styleEntry?.verified).toBe(false);
+    expect(styleEntry?.error).toMatch(/Heading 2/);
+  });
+
+  it("disarms the adapter after a reviewed-plan conflict refusal", async () => {
+    installOffice("hello world");
+    setStage01Passed(false);
+    const plan = ChangePlanSchema.parse({
+      schemaVersion: 2,
+      id: uuidv4(),
+      docHash: hashDocument("hello world"),
+      baseDocId: "doc-1",
+      createdAt: new Date().toISOString(),
+      changes: [
+        {
+          id: uuidv4(),
+          type: "replaceText",
+          range: { start: 0, end: 5 },
+          payload: { text: "HELLO" },
+          rationale: "test conflict refusal",
+          reversible: true,
+          source: "deterministic",
+          risk: "none",
+          approvalRequired: false,
+          approvalState: "notRequired",
+          precondition: { kind: "text", expectedText: "hello" },
+        },
+      ],
+      conflicts: ["conflict"],
+      stale: false,
+      findings: [],
+    });
+    const applySpy = vi.spyOn(revisionAdapter, "applyChangePlanWithTracking");
+
+    const result = await applyReviewedPlan({ plan });
+
+    expect(result.applied).toBe(false);
+    expect(applySpy).not.toHaveBeenCalled();
+    expect(STAGE_01_PASSED).toBe(false);
+  });
+
+  it("verifies each text change separately when only one of two landed", async () => {
+    const { rangeMock } = installOffice("hello world");
+    setStage01Passed(true, FULL_CAPABILITIES);
+    const firstId = uuidv4();
+    const secondId = uuidv4();
+    const plan = ChangePlanSchema.parse({
+      schemaVersion: 2,
+      id: uuidv4(),
+      docHash: hashDocument("hello world"),
+      baseDocId: "doc-1",
+      createdAt: new Date().toISOString(),
+      changes: [
+        {
+          id: firstId,
+          type: "replaceText",
+          range: { start: 0, end: 5 },
+          payload: { text: "greetings" },
+          rationale: "first text change",
+          reversible: true,
+          source: "deterministic",
+          risk: "none",
+          approvalRequired: false,
+          approvalState: "notRequired",
+          precondition: { kind: "text", expectedText: "hello" },
+        },
+        {
+          id: secondId,
+          type: "replaceText",
+          range: { start: 6, end: 11 },
+          payload: { text: "earth" },
+          rationale: "second text change",
+          reversible: true,
+          source: "deterministic",
+          risk: "none",
+          approvalRequired: false,
+          approvalState: "notRequired",
+          precondition: { kind: "text", expectedText: "world" },
+        },
+      ],
+      conflicts: [],
+      stale: false,
+      findings: [],
+    });
+    vi.spyOn(revisionAdapter, "applyChangePlanWithTracking").mockImplementation(
+      async (received) => {
+        // The host applies only the first change; the second is reported applied
+        // but never reaches the document.
+        rangeMock.set({ start: 0, end: 5 });
+        rangeMock.insertText("greetings");
+        return {
+          results: received.changes.map((change) => ({ changeId: change.id, applied: true })),
+          tracking: { managed: true },
+        };
+      },
+    );
+
+    const result = await applyReviewedPlan({ plan, skipRemainingFindingsRefresh: true });
+
+    expect(result.applied).toBe(true);
+    expect(result.verified).toBe(false);
+    expect(result.outcome.changes.find((entry) => entry.changeId === firstId)?.verified).toBe(true);
+    expect(result.outcome.changes.find((entry) => entry.changeId === secondId)?.verified).toBe(
+      false,
+    );
+    expect(result.outcome.verifiedCount).toBe(1);
+    expect(result.outcome.unverifiedCount).toBe(1);
+  });
+
+  it("reports a change type with no readback rule as unverified rather than verified", async () => {
+    installOffice("hello world");
+    setStage01Passed(true, FULL_CAPABILITIES);
+    const changeId = uuidv4();
+    const plan = ChangePlanSchema.parse({
+      schemaVersion: 2,
+      id: uuidv4(),
+      docHash: hashDocument("hello world"),
+      baseDocId: "doc-1",
+      createdAt: new Date().toISOString(),
+      changes: [
+        {
+          id: changeId,
+          type: "insertBreak",
+          range: { start: 0, end: 0 },
+          payload: { breakType: "line" },
+          rationale: "unhandled readback type",
+          reversible: true,
+          source: "deterministic",
+          risk: "none",
+          approvalRequired: false,
+          approvalState: "notRequired",
+          precondition: { kind: "text", expectedText: "" },
+        },
+      ],
+      conflicts: [],
+      stale: false,
+      findings: [],
+    });
+    vi.spyOn(revisionAdapter, "applyChangePlanWithTracking").mockResolvedValue({
+      results: [{ changeId, applied: true }],
+      tracking: { managed: true },
+    });
+
+    const result = await applyReviewedPlan({ plan, skipRemainingFindingsRefresh: true });
+
+    expect(result.applied).toBe(true);
+    expect(result.verified).toBe(false);
+    expect(result.outcome.changes[0]?.verified).toBe(false);
+    expect(result.outcome.changes[0]?.error).toMatch(/No post-apply readback rule/);
+  });
+
+  it("disarms the adapter when the post-preparation snapshot read rejects", async () => {
+    installOffice("hello world");
+    setStage01Passed(false);
+    const plan = ChangePlanSchema.parse({
+      schemaVersion: 2,
+      id: uuidv4(),
+      docHash: hashDocument("hello world"),
+      baseDocId: "doc-1",
+      createdAt: new Date().toISOString(),
+      changes: [
+        {
+          id: uuidv4(),
+          type: "replaceText",
+          range: { start: 0, end: 5 },
+          payload: { text: "HELLO" },
+          rationale: "test post-preparation rejection",
+          reversible: true,
+          source: "deterministic",
+          risk: "none",
+          approvalRequired: false,
+          approvalState: "notRequired",
+          precondition: { kind: "text", expectedText: "hello" },
+        },
+      ],
+      conflicts: [],
+      stale: false,
+      findings: [],
+    });
+    const applySpy = vi.spyOn(revisionAdapter, "applyChangePlanWithTracking");
+    vi.spyOn(documentReader, "getStructuredSnapshot").mockRejectedValue(
+      new Error("host went away"),
+    );
+
+    const result = await applyReviewedPlan({ plan });
+
+    expect(result.applied).toBe(false);
+    expect(result.verified).toBe(false);
+    expect(result.results[0]?.error).toContain("could not be re-read before Apply");
+    expect(applySpy).not.toHaveBeenCalled();
+    expect(STAGE_01_PASSED).toBe(false);
+  });
+
+  it("disarms the adapter when the post-preparation snapshot read rejects in reformatDocument", async () => {
+    installOffice("hello world");
+    setStage01Passed(false);
+    const original = documentReader.getStructuredSnapshot;
+    vi.spyOn(documentReader, "getStructuredSnapshot").mockImplementation(async (opts) => {
+      if (STAGE_01_PASSED) throw new Error("host went away");
+      return original(opts);
+    });
+    const applySpy = vi.spyOn(revisionAdapter, "applyChangePlanWithTracking");
+
+    const result = await reformatDocument({ profile: PROFILE });
+
+    expect(result.applied).toBe(false);
+    expect(result.verified).toBe(false);
+    expect(result.results[0]?.error).toContain("could not be re-read before Apply");
+    expect(applySpy).not.toHaveBeenCalled();
+    expect(STAGE_01_PASSED).toBe(false);
+  });
+
+  it("returns a typed unverified result when the post-apply snapshot read rejects in reformatDocument", async () => {
+    installOffice("hello world");
+    setStage01Passed(true, FULL_CAPABILITIES);
+    const original = documentReader.getDocumentSnapshot;
+    let reads = 0;
+    vi.spyOn(documentReader, "getDocumentSnapshot").mockImplementation(async (opts) => {
+      reads += 1;
+      if (reads > 1) throw new Error("post-apply host went away");
+      return original(opts);
+    });
+
+    const result = await reformatDocument({ profile: PROFILE });
+
+    expect(result.applied).toBe(true);
+    expect(result.results.every((item) => item.applied)).toBe(true);
+    expect(result.verified).toBe(false);
+    expect(result.verificationError).toContain("could not be re-read after Apply");
+    expect(result.verificationError).toContain("post-apply host went away");
+    expect(result.outcome.changes).toHaveLength(result.plan.changes.length);
+    expect(result.outcome.changes.every((entry) => !entry.verified)).toBe(true);
+    expect(result.outcome.verifiedCount).toBe(0);
+    expect(result.outcome.unverifiedCount).toBe(result.plan.changes.length);
+    expect(STAGE_01_PASSED).toBe(false);
+  });
+
+  it("reports a raw-coordinate no-op write as unverified when the payload already exists", async () => {
+    installOffice("Hello world");
+    setStage01Passed(true, FULL_CAPABILITIES);
+    const changeId = uuidv4();
+    const plan = readbackPlan("Hello world", [
+      {
+        id: changeId,
+        type: "replaceText",
+        range: { start: 0, end: 11, unit: "character", coordinateSpace: "raw" },
+        payload: { text: "Hello" },
+        rationale: "raw no-op",
+        reversible: true,
+        source: "ai",
+        risk: "none",
+        approvalRequired: false,
+        approvalState: "approved",
+        precondition: { kind: "text", expectedText: "Hello world" },
+      },
+    ]);
+    vi.spyOn(revisionAdapter, "applyChangePlanWithTracking").mockResolvedValue({
+      results: [{ changeId, applied: true }],
+      tracking: { managed: true },
+    });
+
+    const result = await applyReviewedPlan({ plan, skipRemainingFindingsRefresh: true });
+
+    expect(result.applied).toBe(true);
+    expect(result.verified).toBe(false);
+    expect(result.outcome.changes[0]?.verified).toBe(false);
+    expect(result.outcome.verifiedCount).toBe(0);
+    expect(result.outcome.unverifiedCount).toBe(1);
+  });
+
+  it("reports a paragraph-unit no-op write as unverified when the paragraph still holds its old text", async () => {
+    installOffice("Hello world");
+    setStage01Passed(true, FULL_CAPABILITIES);
+    const changeId = uuidv4();
+    const plan = readbackPlan("Hello world", [
+      {
+        id: changeId,
+        type: "replaceText",
+        range: {
+          start: 0,
+          end: 1,
+          unit: "paragraph",
+          target: { kind: "paragraph", index: 0 },
+        },
+        payload: { text: "Hello" },
+        rationale: "paragraph no-op",
+        reversible: true,
+        source: "ai",
+        risk: "none",
+        approvalRequired: false,
+        approvalState: "approved",
+        precondition: {
+          kind: "node",
+          nodeId: "word-paragraph-p-1",
+          expectedText: "Hello world",
+        },
+      },
+    ]);
+    const paragraphSnapshot = makeFormattingSnapshot("Hello world");
+    paragraphSnapshot.paragraphs = [
+      {
+        index: 0,
+        nodeId: "word-paragraph-p-1",
+        sourcePath: "body/paragraph/0",
+        text: "Hello world",
+        styleName: "Normal",
+        alignment: null,
+        lineSpacing: null,
+        spaceAfter: null,
+        spaceBefore: null,
+        listLevel: null,
+        fontName: null,
+        fontSize: null,
+        fontColor: null,
+        bold: null,
+        italic: null,
+        underline: null,
+      },
+    ];
+    vi.spyOn(formattingReader, "getFormattingSnapshot").mockResolvedValue(paragraphSnapshot);
+    vi.spyOn(revisionAdapter, "applyChangePlanWithTracking").mockResolvedValue({
+      results: [{ changeId, applied: true }],
+      tracking: { managed: true },
+    });
+
+    const result = await applyReviewedPlan({ plan, skipRemainingFindingsRefresh: true });
+
+    expect(result.applied).toBe(true);
+    expect(result.verified).toBe(false);
+    expect(result.outcome.changes[0]?.verified).toBe(false);
+    expect(result.outcome.verifiedCount).toBe(0);
+    expect(result.outcome.unverifiedCount).toBe(1);
+  });
+
+  it("reports a wrong-location write as unverified even when the payload appears elsewhere", async () => {
+    const { rangeMock } = installOffice("hello world");
+    setStage01Passed(true, FULL_CAPABILITIES);
+    const changeId = uuidv4();
+    const plan = readbackPlan("hello world", [
+      {
+        id: changeId,
+        type: "replaceText",
+        range: { start: 0, end: 5 },
+        payload: { text: "HELLO" },
+        rationale: "wrong-location write",
+        reversible: true,
+        source: "deterministic",
+        risk: "none",
+        approvalRequired: false,
+        approvalState: "notRequired",
+        precondition: { kind: "text", expectedText: "hello" },
+      },
+    ]);
+    vi.spyOn(revisionAdapter, "applyChangePlanWithTracking").mockImplementation(async () => {
+      rangeMock.set({ start: 11, end: 11 });
+      rangeMock.insertText(" HELLO");
+      return {
+        results: [{ changeId, applied: true }],
+        tracking: { managed: true },
+      };
+    });
+
+    const result = await applyReviewedPlan({ plan, skipRemainingFindingsRefresh: true });
+
+    expect(result.applied).toBe(true);
+    expect(result.verified).toBe(false);
+    expect(result.outcome.changes[0]?.verified).toBe(false);
+    expect(result.outcome.verifiedCount).toBe(0);
+  });
+
+  it("reports a wrong-content write as unverified", async () => {
+    const { rangeMock } = installOffice("hello world");
+    setStage01Passed(true, FULL_CAPABILITIES);
+    const changeId = uuidv4();
+    const plan = readbackPlan("hello world", [
+      {
+        id: changeId,
+        type: "replaceText",
+        range: { start: 0, end: 5 },
+        payload: { text: "HELLO" },
+        rationale: "wrong-content write",
+        reversible: true,
+        source: "deterministic",
+        risk: "none",
+        approvalRequired: false,
+        approvalState: "notRequired",
+        precondition: { kind: "text", expectedText: "hello" },
+      },
+    ]);
+    vi.spyOn(revisionAdapter, "applyChangePlanWithTracking").mockImplementation(async () => {
+      rangeMock.set({ start: 0, end: 5 });
+      rangeMock.insertText("HEXXo");
+      return {
+        results: [{ changeId, applied: true }],
+        tracking: { managed: true },
+      };
+    });
+
+    const result = await applyReviewedPlan({ plan, skipRemainingFindingsRefresh: true });
+
+    expect(result.applied).toBe(true);
+    expect(result.verified).toBe(false);
+    expect(result.outcome.changes[0]?.verified).toBe(false);
+  });
+
+  it("does not let a landed change's payload mask an unlanded change in a mixed plan", async () => {
+    const { rangeMock } = installOffice("alpha beta");
+    setStage01Passed(true, FULL_CAPABILITIES);
+    const landedId = uuidv4();
+    const unlandedId = uuidv4();
+    const plan = readbackPlan("alpha beta", [
+      {
+        id: landedId,
+        type: "replaceText",
+        range: { start: 0, end: 5, unit: "character", coordinateSpace: "raw" },
+        payload: { text: "omega" },
+        rationale: "landed raw change",
+        reversible: true,
+        source: "ai",
+        risk: "none",
+        approvalRequired: false,
+        approvalState: "approved",
+        precondition: { kind: "text", expectedText: "alpha" },
+      },
+      {
+        id: unlandedId,
+        type: "replaceText",
+        range: { start: 6, end: 10 },
+        payload: { text: "omega" },
+        rationale: "unlanded reviewed change",
+        reversible: true,
+        source: "deterministic",
+        risk: "none",
+        approvalRequired: false,
+        approvalState: "notRequired",
+        precondition: { kind: "text", expectedText: "beta" },
+      },
+    ]);
+    vi.spyOn(revisionAdapter, "applyChangePlanWithTracking").mockImplementation(async () => {
+      rangeMock.set({ start: 0, end: 5 });
+      rangeMock.insertText("omega");
+      return {
+        results: [
+          { changeId: landedId, applied: true },
+          { changeId: unlandedId, applied: true },
+        ],
+        tracking: { managed: true },
+      };
+    });
+
+    const result = await applyReviewedPlan({ plan, skipRemainingFindingsRefresh: true });
+
+    expect(result.applied).toBe(true);
+    expect(result.verified).toBe(false);
+    expect(result.outcome.changes.find((entry) => entry.changeId === landedId)?.verified).toBe(
+      true,
+    );
+    expect(result.outcome.changes.find((entry) => entry.changeId === unlandedId)?.verified).toBe(
+      false,
+    );
+    expect(result.outcome.verifiedCount).toBe(1);
+    expect(result.outcome.unverifiedCount).toBe(1);
+  });
+
+  it("reports a deleteRange no-op as unverified", async () => {
+    installOffice("hello world");
+    setStage01Passed(true, FULL_CAPABILITIES);
+    const changeId = uuidv4();
+    const plan = readbackPlan("hello world", [
+      {
+        id: changeId,
+        type: "deleteRange",
+        range: { start: 6, end: 11 },
+        payload: {},
+        rationale: "delete no-op",
+        reversible: true,
+        source: "deterministic",
+        risk: "none",
+        approvalRequired: false,
+        approvalState: "notRequired",
+        precondition: { kind: "text", expectedText: "world" },
+      },
+    ]);
+    vi.spyOn(revisionAdapter, "applyChangePlanWithTracking").mockResolvedValue({
+      results: [{ changeId, applied: true }],
+      tracking: { managed: true },
+    });
+
+    const result = await applyReviewedPlan({ plan, skipRemainingFindingsRefresh: true });
+
+    expect(result.applied).toBe(true);
+    expect(result.verified).toBe(false);
+    expect(result.outcome.changes[0]?.verified).toBe(false);
+    expect(result.outcome.unverifiedCount).toBe(1);
+  });
+
+  it("reports duplicate change identifiers as unverified rather than guessing attribution", async () => {
+    installOffice("hello world");
+    setStage01Passed(true, FULL_CAPABILITIES);
+    const duplicateId = uuidv4();
+    const plan = readbackPlan("hello world", [
+      {
+        id: duplicateId,
+        type: "replaceText",
+        range: { start: 0, end: 5 },
+        payload: { text: "HELLO" },
+        rationale: "duplicate id change one",
+        reversible: true,
+        source: "deterministic",
+        risk: "none",
+        approvalRequired: false,
+        approvalState: "notRequired",
+        precondition: { kind: "text", expectedText: "hello" },
+      },
+      {
+        id: duplicateId,
+        type: "replaceText",
+        range: { start: 6, end: 11 },
+        payload: { text: "WORLD" },
+        rationale: "duplicate id change two",
+        reversible: true,
+        source: "deterministic",
+        risk: "none",
+        approvalRequired: false,
+        approvalState: "notRequired",
+        precondition: { kind: "text", expectedText: "world" },
+      },
+    ]);
+    vi.spyOn(revisionAdapter, "applyChangePlanWithTracking").mockResolvedValue({
+      results: [
+        { changeId: duplicateId, applied: true },
+        { changeId: duplicateId, applied: true },
+      ],
+      tracking: { managed: true },
+    });
+
+    const result = await applyReviewedPlan({ plan, skipRemainingFindingsRefresh: true });
+
+    expect(result.applied).toBe(true);
+    expect(result.verified).toBe(false);
+    expect(result.outcome.changes.every((entry) => !entry.verified)).toBe(true);
+    expect(result.outcome.verifiedCount).toBe(0);
+    expect(result.outcome.changes[0]?.error).toMatch(/Duplicate change identifiers/);
+  });
+
+  it("returns a typed unverified result when the post-apply snapshot read rejects", async () => {
+    installOffice("hello world");
+    setStage01Passed(true, FULL_CAPABILITIES);
+    const changeId = uuidv4();
+    const plan = readbackPlan("hello world", [
+      {
+        id: changeId,
+        type: "replaceText",
+        range: { start: 0, end: 5 },
+        payload: { text: "HELLO" },
+        rationale: "post-apply snapshot rejection",
+        reversible: true,
+        source: "deterministic",
+        risk: "none",
+        approvalRequired: false,
+        approvalState: "notRequired",
+        precondition: { kind: "text", expectedText: "hello" },
+      },
+    ]);
+    const applySpy = vi.spyOn(revisionAdapter, "applyChangePlanWithTracking").mockResolvedValue({
+      results: [{ changeId, applied: true }],
+      tracking: { managed: true },
+    });
+    vi.spyOn(documentReader, "getDocumentSnapshot").mockRejectedValue(
+      new Error("post-apply host went away"),
+    );
+
+    const result = await applyReviewedPlan({ plan, skipRemainingFindingsRefresh: true });
+
+    expect(applySpy).toHaveBeenCalledTimes(1);
+    expect(result.applied).toBe(true);
+    expect(result.results[0]?.applied).toBe(true);
+    expect(result.verified).toBe(false);
+    expect(result.verificationError).toContain("could not be re-read after Apply");
+    expect(result.verificationError).toContain("post-apply host went away");
+    expect(result.outcome.changes).toHaveLength(1);
+    expect(result.outcome.changes[0]?.verified).toBe(false);
+    expect(result.outcome.changes[0]?.error).toContain("could not be re-read after Apply");
+    expect(result.outcome.verifiedCount).toBe(0);
+    expect(result.outcome.unverifiedCount).toBe(1);
+    expect(STAGE_01_PASSED).toBe(false);
+  });
+
+  it("does not simulate text readback when the plan contains a text-altering insertBreak", async () => {
+    const { rangeMock } = installOffice("HELLO world");
+    setStage01Passed(true, FULL_CAPABILITIES);
+    const replaceId = uuidv4();
+    const breakId = uuidv4();
+    const plan = readbackPlan("HELLO world", [
+      {
+        id: replaceId,
+        type: "replaceText",
+        range: { start: 0, end: 11 },
+        payload: { text: "HELLO" },
+        rationale: "replace beside break",
+        reversible: true,
+        source: "deterministic",
+        risk: "none",
+        approvalRequired: false,
+        approvalState: "notRequired",
+        precondition: { kind: "text", expectedText: "HELLO world" },
+      },
+      {
+        id: breakId,
+        type: "insertBreak",
+        range: { start: 0, end: 0 },
+        payload: { breakType: "line" },
+        rationale: "newline insertion",
+        reversible: true,
+        source: "deterministic",
+        risk: "none",
+        approvalRequired: false,
+        approvalState: "notRequired",
+        precondition: { kind: "text", expectedText: "" },
+      },
+    ]);
+    vi.spyOn(revisionAdapter, "applyChangePlanWithTracking").mockImplementation(async () => {
+      rangeMock.set({ start: 0, end: 0 });
+      rangeMock.insertText("X");
+      return {
+        results: [
+          { changeId: replaceId, applied: true },
+          { changeId: breakId, applied: true },
+        ],
+        tracking: { managed: true },
+      };
+    });
+
+    const result = await applyReviewedPlan({ plan, skipRemainingFindingsRefresh: true });
+
+    expect(result.applied).toBe(true);
+    expect(result.verified).toBe(false);
+    expect(result.outcome.changes.find((entry) => entry.changeId === replaceId)?.verified).toBe(
+      false,
+    );
+    expect(result.outcome.changes.find((entry) => entry.changeId === breakId)?.verified).toBe(
+      false,
+    );
+    expect(result.outcome.verifiedCount).toBe(0);
+  });
+
+  it("does not trust raw text readback when the host lacks getReviewedText", async () => {
+    const { rangeMock, sharedDoc } = installOffice("hello world");
+    const body = sharedDoc["body"] as Record<string, unknown>;
+    delete body["getReviewedText"];
+    setStage01Passed(true, FULL_CAPABILITIES);
+    const changeId = uuidv4();
+    const plan = readbackPlan("hello world", [
+      {
+        id: changeId,
+        type: "replaceText",
+        range: { start: 0, end: 5 },
+        payload: { text: "HELLO" },
+        rationale: "raw fallback host",
+        reversible: true,
+        source: "deterministic",
+        risk: "none",
+        approvalRequired: false,
+        approvalState: "notRequired",
+        precondition: { kind: "text", expectedText: "hello" },
+      },
+    ]);
+    vi.spyOn(revisionAdapter, "applyChangePlanWithTracking").mockImplementation(async () => {
+      rangeMock.set({ start: 0, end: 5 });
+      rangeMock.insertText("HELLO");
+      return {
+        results: [{ changeId, applied: true }],
+        tracking: { managed: true },
+      };
+    });
+
+    const result = await applyReviewedPlan({ plan, skipRemainingFindingsRefresh: true });
+
+    expect(result.applied).toBe(true);
+    expect(result.verified).toBe(false);
+    expect(result.outcome.changes[0]?.verified).toBe(false);
+    expect(result.outcome.changes[0]?.error).toMatch(/getReviewedText/);
+    expect(result.verificationError).toMatch(/getReviewedText/);
+  });
+
+  it("disarms and returns a typed refusal when the adapter rejects during reformatDocument apply", async () => {
+    installOffice("hello world");
+    setStage01Passed(false);
+    const applySpy = vi
+      .spyOn(revisionAdapter, "applyChangePlanWithTracking")
+      .mockRejectedValue(new Error("adapter exploded"));
+
+    const result = await reformatDocument({ profile: PROFILE });
+
+    expect(applySpy).toHaveBeenCalledTimes(1);
+    expect(STAGE_01_PASSED).toBe(false);
+    expect(result.applied).toBe(false);
+    expect(result.verified).toBe(false);
+    expect(result.results.every((item) => !item.applied)).toBe(true);
+    expect(result.results[0]?.error).toContain("Apply could not be completed");
+    expect(result.results[0]?.error).toContain("adapter exploded");
+    expect(result.outcome.failedCount).toBe(result.plan.changes.length);
+    expect(result.outcome.verifiedCount).toBe(0);
+  });
+
+  it("disarms and returns a typed refusal when the adapter rejects during reviewed apply", async () => {
+    installOffice("hello world");
+    setStage01Passed(false);
+    const changeId = uuidv4();
+    const plan = readbackPlan("hello world", [
+      {
+        id: changeId,
+        type: "replaceText",
+        range: { start: 0, end: 5 },
+        payload: { text: "HELLO" },
+        rationale: "adapter rejection",
+        reversible: true,
+        source: "deterministic",
+        risk: "none",
+        approvalRequired: false,
+        approvalState: "notRequired",
+        precondition: { kind: "text", expectedText: "hello" },
+      },
+    ]);
+    const applySpy = vi
+      .spyOn(revisionAdapter, "applyChangePlanWithTracking")
+      .mockRejectedValue(new Error("adapter exploded"));
+
+    const result = await applyReviewedPlan({ plan, skipRemainingFindingsRefresh: true });
+
+    expect(applySpy).toHaveBeenCalledTimes(1);
+    expect(STAGE_01_PASSED).toBe(false);
+    expect(result.applied).toBe(false);
+    expect(result.verified).toBe(false);
+    expect(result.results.every((item) => !item.applied)).toBe(true);
+    expect(result.results[0]?.error).toContain("adapter exploded");
+    expect(result.outcome.failedCount).toBe(1);
+    expect(result.outcome.verifiedCount).toBe(0);
   });
 });
+
+function readbackPlan(documentText: string, changes: unknown[]): ChangePlan {
+  return ChangePlanSchema.parse({
+    schemaVersion: 2,
+    id: uuidv4(),
+    docHash: hashDocument(documentText),
+    baseDocId: "doc-1",
+    createdAt: new Date().toISOString(),
+    changes,
+    conflicts: [],
+    stale: false,
+    findings: [],
+  });
+}
 
 function createConflictingPlan(): ChangePlan {
   const docHash = hashDocument("hello world");

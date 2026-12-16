@@ -9,13 +9,16 @@ describe("preflight", () => {
       expect(list[0]).toContain("Nothing is withheld");
     });
 
-    it("returns the four redacted fields when unredacted is not allowed", () => {
+    it("states truthfully that nothing is sent without the opt-out", () => {
       const list = redactionListFor(false);
-      expect(list).toHaveLength(4);
-      expect(list).toContain("Party names and other named entities");
-      expect(list).toContain("Monetary amounts and quantities");
-      expect(list).toContain("Dates and periods");
-      expect(list).toContain("Quoted source text");
+      expect(list).toHaveLength(1);
+      expect(list[0]).toContain("no class-level redaction is implemented");
+      expect(list[0]).toContain("nothing is sent");
+      // The old false classes must not be claimed as stripped.
+      expect(list.join(" ")).not.toContain("Party names");
+      expect(list.join(" ")).not.toContain("Monetary amounts");
+      expect(list.join(" ")).not.toContain("Dates and periods");
+      expect(list.join(" ")).not.toContain("Quoted source text");
     });
   });
 
@@ -73,14 +76,15 @@ describe("preflight", () => {
       expect(preflight.redactionList[0]).toContain("Nothing is withheld");
     });
 
-    it("includes the seven-day TTL in the storage note", () => {
+    it("does not claim persistence or a TTL that is not wired", () => {
       const preflight = buildPreflight({
         text: "text",
         maxPerSubject: 5,
         maxAdjudications: 60,
         allowUnredacted: false,
       });
-      expect(preflight.storageNote).toContain("7 days");
+      expect("storageNote" in preflight).toBe(false);
+      expect(JSON.stringify(preflight)).not.toMatch(/7 days|Temporary on this device/);
     });
   });
 });

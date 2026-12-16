@@ -17,7 +17,6 @@ import commandDefinitionData from "./commandDefinitions.json";
 import {
   openFindings,
   openGovernancePolicy,
-  openPendingChanges,
   openProfile,
   openSemanticReview,
   openTroubleshooting,
@@ -70,7 +69,6 @@ const CommandDefinitionSchema = z.object({
     "ai-review",
     "profile",
     "governance-policy",
-    "pending-changes",
     "debugging",
     "semantic-review",
   ]),
@@ -83,7 +81,6 @@ const handlers: Readonly<Record<(typeof commandDefinitions)[number]["id"], Comma
   ToneForgeReview: reviewForConsistency,
   ToneForgeProfile: openProfile,
   ToneForgeGovernancePolicy: openGovernancePolicy,
-  ToneForgePendingChanges: openPendingChanges,
   ToneForgeTroubleshooting: openTroubleshooting,
   ToneForgeSemantic: openSemanticReview,
 };

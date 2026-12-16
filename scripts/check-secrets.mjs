@@ -12,6 +12,13 @@ const ignoredDirectories = new Set([
   "node_modules",
   "ToneForge_Refactor_Implementation",
 ]);
+/*
+ * Only committed source/config extensions are scanned. The gitignored local
+ * `.env` and runtime `*.log` files are deliberately outside this scope: a
+ * developer's real local credential or log must not be committed or make the
+ * source scan fail. The bundle scan uses its own extension allowlist against
+ * `dist/`.
+ */
 const allowedExtensions = new Set(
   scanDist
     ? [".css", ".html", ".js", ".map", ".json", ".txt"]

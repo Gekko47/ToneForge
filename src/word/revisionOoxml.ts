@@ -44,8 +44,13 @@ const XML_ENTITIES: Record<string, string> = {
   [SINGLE_QUOTE]: AMP + "apos;",
 };
 
+const XML_INVALID_CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/;
+
 /** Escape the five XML special characters in text content. */
 export function escapeXmlText(text: string): string {
+  if (XML_INVALID_CONTROL_CHARS.test(text)) {
+    throw new Error("XML text contains invalid control characters");
+  }
   return text.replace(
     new RegExp("[" + AMP + LT + GT + DBL_QUOTE + SINGLE_QUOTE + "]", "g"),
     (char) => XML_ENTITIES[char] ?? char,

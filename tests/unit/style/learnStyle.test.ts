@@ -18,8 +18,8 @@ describe("learnStyleDraft", () => {
   });
 
   it("adds semantic interpretation only after explicit opt-in", async () => {
-    // A V2 answer, because that is what `buildStyleProfile` now sends by
-    // default. The V1 path is covered in `profiler.test.ts` and goes away in P4.
+    // A V2 answer: `buildStyleProfile` is strict V2-only and rejects a V1
+    // answer rather than falling back to the old prompt.
     const registry = createLlmRegistry({
       provider: "mock",
       mock: {

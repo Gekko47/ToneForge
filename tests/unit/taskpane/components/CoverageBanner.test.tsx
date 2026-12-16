@@ -158,7 +158,7 @@ describe("CoverageBanner", () => {
     );
 
     expect(screen.getByRole("button", { name: "Coverage Incomplete" })).toBeInTheDocument();
-    expect(screen.getByText(/Apply is unavailable/)).toBeInTheDocument();
+    expect(screen.getByText(/Accept is unavailable/)).toBeInTheDocument();
     expect(screen.getByText(/tables is required but could not be read/)).toBeInTheDocument();
   });
 
@@ -187,7 +187,7 @@ describe("CoverageBanner", () => {
     expect(screen.getByRole("button", { name: /^Coverage (?!Incomplete)/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Coverage Incomplete/ })).toBeNull();
     expect(screen.getByText(/this Word host cannot read them: tables/)).toBeInTheDocument();
-    expect(screen.queryByText(/Apply is unavailable/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Accept is unavailable/)).not.toBeInTheDocument();
   });
 
   it("offers the re-scan remedy only when a blocker exists", async () => {
@@ -297,6 +297,131 @@ describe("CoverageBanner", () => {
     // Word host cannot read them", and the two have different remedies.
     expect(
       screen.getByText(/Outside the current analysis scope: headers and footers/),
+    ).toBeInTheDocument();
+  });
+
+  it("refuses a compliance claim and blocks Apply when the analysis window is truncated", () => {
+    render(
+      <CoverageBanner
+        coverage={SHARED}
+        deterministicCoverage={deterministic({
+          complete: false,
+          blockers: [
+            {
+              scope: "body",
+              reason: "Analysis window is shorter than the complete document",
+              cause: "truncatedAnalysisWindow",
+            },
+          ],
+        })}
+        open
+        onToggle={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Coverage Incomplete" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Compliant/ })).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "The analysis window is shorter than the complete document, so Accept is unavailable.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Analysis window is shorter than the complete document"),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/shorter than the complete document, so this run/)).toBeInTheDocument();
+  });
+
+  it("keeps the truncation cause in the banner when another body blocker exists", () => {
+    render(
+      <CoverageBanner
+        coverage={SHARED}
+        deterministicCoverage={deterministic({
+          complete: false,
+          blockers: [
+            {
+              scope: "body",
+              reason: "body is required but the paragraph collection could not be read",
+              cause: "unsupportedByHost",
+            },
+            {
+              scope: "body",
+              reason: "Analysis window is shorter than the complete document",
+              cause: "truncatedAnalysisWindow",
+            },
+          ],
+        })}
+        open
+        onToggle={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        "The analysis window is shorter than the complete document and another cause blocks the same scope, so Accept is unavailable.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/shorter than the complete document and a mandatory scope was not examined/),
+    ).toBeInTheDocument();
+  });
+
+  it("counts distinct blocked scopes and uses single-scope wording for two reasons in one scope", () => {
+    const { unmount } = render(
+      <CoverageBanner
+        coverage={SHARED}
+        deterministicCoverage={deterministic({
+          complete: false,
+          blockers: [
+            {
+              scope: "body",
+              reason: "body is required but the paragraph collection could not be read",
+              cause: "unsupportedByHost",
+            },
+            {
+              scope: "headings",
+              reason: "headings are required but the host cannot read them",
+              cause: "unsupportedByHost",
+            },
+          ],
+        })}
+        open
+        onToggle={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText("2 required scopes were not checked, so Accept is unavailable."),
+    ).toBeInTheDocument();
+    unmount();
+
+    render(
+      <CoverageBanner
+        coverage={SHARED}
+        deterministicCoverage={deterministic({
+          complete: false,
+          blockers: [
+            {
+              scope: "body",
+              reason: "body is required but the paragraph collection could not be read",
+              cause: "unsupportedByHost",
+            },
+            {
+              scope: "body",
+              reason: "body is required but the analysis scope excluded it",
+              cause: "excludedByPolicy",
+            },
+          ],
+        })}
+        open
+        onToggle={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        "One required scope was not checked for more than one reason, so Accept is unavailable.",
+      ),
     ).toBeInTheDocument();
   });
 });

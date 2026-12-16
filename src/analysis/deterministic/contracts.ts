@@ -17,7 +17,7 @@
  */
 
 import { z } from "zod";
-import { FindingSchema } from "../../core/domain/Finding";
+import { FindingBaseSchema, refineFindingTarget } from "../../core/domain/Finding";
 import type { Finding } from "../../core/domain/Finding";
 import type { AnalysisContext, AnalysisIdentity } from "../analysisContext";
 import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
@@ -57,9 +57,9 @@ export type ScopeKind = (typeof SCOPE_KINDS)[number];
  * style, list and table comparisons. The other two are not reachable from here,
  * and narrowing the type is what makes that structural rather than a convention.
  */
-export const DeterministicFindingSchema = FindingSchema.extend({
+export const DeterministicFindingSchema = FindingBaseSchema.extend({
   kind: z.enum(["deterministic", "formatting"]),
-});
+}).superRefine(refineFindingTarget);
 export type DeterministicFinding = z.infer<typeof DeterministicFindingSchema>;
 
 /**
@@ -74,8 +74,8 @@ export const CoverageBlockerSchema = z.object({
   scope: z.enum(SCOPE_KINDS),
   /** The user's words, not an internal symbol. */
   reason: z.string().trim().min(1),
-  /** Whether the policy asked for this scope and the host could not serve it. */
-  cause: z.enum(["unsupportedByHost", "excludedByPolicy", "protected"]),
+  /** Why the required scope was not examined. */
+  cause: z.enum(["unsupportedByHost", "excludedByPolicy", "truncatedAnalysisWindow", "protected"]),
 });
 export type CoverageBlocker = z.infer<typeof CoverageBlockerSchema>;
 
@@ -217,7 +217,7 @@ export const DeterministicReviewReportSchema = z.object({
     structuralHash: z.string().trim().min(1),
   }),
   profileId: z.string().uuid(),
-  profileRevision: z.number().int().nonnegative(),
+  profileRevision: z.number().int().positive(),
   findings: z.array(DeterministicFindingSchema).default([]),
   groups: z.array(DeterministicFindingGroupSchema).default([]),
   coverage: DeterministicCoverageSchema,

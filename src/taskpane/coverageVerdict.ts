@@ -39,8 +39,8 @@ export interface CoverageVerdictInput {
    *
    * The *open* ones, not every finding. A user who has approved or skipped an
    * occurrence has dealt with it, and counting it would leave "compliant" showing
-   * on a document whose work is sitting in Pending Changes — the one state where
-   * that word would be most misleading.
+   * on a document whose work is still waiting to be accepted — the one state
+   * where that word would be most misleading.
    */
   openFindings: number;
 }
@@ -86,11 +86,17 @@ export function verdictDetail(verdict: CoverageVerdict, input: CoverageVerdictIn
   switch (verdict) {
     case "unknown":
       return "This pane cannot say how much was checked; re-scan with a style profile.";
-    case "incomplete":
-      return (
-        "A mandatory scope was not examined, so this run cannot speak for the document. " +
-        `Examined: ${scope}.`
-      );
+    case "incomplete": {
+      const blockers = coverage?.blockers ?? [];
+      const truncated = blockers.some((blocker) => blocker.cause === "truncatedAnalysisWindow");
+      const missingScope = blockers.some((blocker) => blocker.cause !== "truncatedAnalysisWindow");
+      const reason = truncated
+        ? missingScope
+          ? "The analysis window was shorter than the complete document and a mandatory scope was not examined"
+          : "The analysis window was shorter than the complete document"
+        : "A mandatory scope was not examined";
+      return `${reason}, so this run cannot speak for the document. Examined: ${scope}.`;
+    }
     case "compliant":
       return `Examined ${scope}; other scopes not checked. Nothing is open.`;
     case "findings-open":

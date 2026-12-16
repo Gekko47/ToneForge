@@ -18,23 +18,48 @@ import { UNIT_MULTIPLIERS } from "../checks/primitives";
 import type { ClaimValue } from "../contracts";
 
 /**
+ * Parse a decimal into its numeric magnitude, a recognised multiplier, and
+ * the trailing suffix tokens.
+ *
+ * Spaces are kept while tokenising so `1.5 million USD` yields the magnitude
+ * `1.5`, the multiplier `million`, and the suffix `USD` rather than one
+ * concatenated `millionUSD` token. A bare `m` is not a multiplier: in
+ * construction quantities it is the metre unit.
+ */
+function parseNumericParts(
+  raw: string,
+): { value: number; multiplier: number; suffix: string } | undefined {
+  const cleaned = raw.replace(/[£$€,]/g, "").trim();
+  const match = /^(-?\d[\d.]*)\s*(.*)$/.exec(cleaned);
+  if (match === null) return undefined;
+  const value = Number(match[1]);
+  if (!Number.isFinite(value)) return undefined;
+  const tokens = (match[2] ?? "")
+    .trim()
+    .split(/\s+/)
+    .filter((token) => token.length > 0);
+  const multiplier = UNIT_MULTIPLIERS[(tokens[0] ?? "").toLowerCase()];
+  if (multiplier !== undefined) {
+    tokens.shift();
+    return { value, multiplier, suffix: tokens.join(" ") };
+  }
+  return { value, multiplier: 1, suffix: tokens.join(" ") };
+}
+
+/**
  * Parse a decimal written with thousands separators, currency
- * marks, or a unit suffix, so `1,250,000` is `1250000` and
+ * marks, or a multiplier suffix, so `1,250,000` is `1250000` and
  * `1.5k` is `1500`.
  *
  * A recognized multiplier suffix is applied; an unrecognized
- * suffix is dropped rather than guessed at, so `1,250,000 USD`
- * parses as `1250000` and `six weeks` does not parse at all.
+ * suffix is left to the unit/currency path rather than guessed at,
+ * so `1,250,000 USD` parses as `1250000`, `20 m` parses as `20`,
+ * and `six weeks` does not parse at all.
  */
 export function parseDecimal(raw: string): number | undefined {
-  const compact = raw.replace(/[£$€]/g, "").replace(/[,\s]/g, "");
-  const match = /^(-?\d[\d.]*)([a-zA-Z%]*)$/.exec(compact);
-  if (match === null) return undefined;
-  const parsed = Number(match[1]);
-  if (!Number.isFinite(parsed)) return undefined;
-  const suffix = match[2] ?? "";
-  const multiplier = UNIT_MULTIPLIERS[suffix.toLowerCase()] ?? 1;
-  return parsed * multiplier;
+  const parts = parseNumericParts(raw);
+  if (parts === undefined) return undefined;
+  return parts.value * parts.multiplier;
 }
 
 /**
@@ -87,16 +112,25 @@ export function currencyCode(raw: string): string | undefined {
  */
 export function normaliseValue(value: ClaimValue): ClaimValue {
   const normalised: ClaimValue = { raw: value.raw };
+  const parts = parseNumericParts(value.raw);
   if (value.normalized !== undefined) {
     normalised.normalized = value.normalized;
-  } else {
-    const parsed = parseDecimal(value.raw);
-    if (parsed !== undefined) normalised.normalized = parsed;
+  } else if (parts !== undefined) {
+    normalised.normalized = parts.value * parts.multiplier;
   }
   if (value.unit !== undefined) {
     normalised.unit = value.unit.toLowerCase();
-  } else if (/%\s*$/.test(value.raw)) {
-    normalised.unit = "%";
+  } else if (parts !== undefined) {
+    const suffix = parts.suffix.toLowerCase();
+    if (suffix === "%") {
+      normalised.unit = "%";
+    } else if (
+      suffix.length > 0 &&
+      UNIT_MULTIPLIERS[suffix] === undefined &&
+      !CURRENCY_CODES.has(parts.suffix.toUpperCase())
+    ) {
+      normalised.unit = suffix;
+    }
   }
   if (value.currency !== undefined) {
     normalised.currency = value.currency.toUpperCase();
@@ -142,19 +176,23 @@ const DURATION_UNITS: Readonly<Record<string, number>> = Object.freeze({
 });
 
 const DURATION_PATTERN =
-  /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(day|week|month|year)s?\b/i;
+  /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(day|week|month|year)s?\b/gi;
 
 /**
  * Parse a duration like "six weeks" or "42 days" into days.
  *
  * A month is 30 days and a year 365 — the calendar
  * approximation the delay vocabulary uses — so "six weeks" and
- * "42 days" meet as one duration. Returns null when the text is
- * not a single duration the engine knows.
+ * "42 days" meet as one duration. Returns null when the text does
+ * not contain exactly one duration the engine knows, so a compound
+ * like "six weeks and two days" is not silently truncated to its
+ * first component.
  */
 export function parseDurationDays(text: string): number | null {
-  const match = DURATION_PATTERN.exec(text);
-  if (match === null) return null;
+  const matches = [...text.matchAll(DURATION_PATTERN)];
+  if (matches.length !== 1) return null;
+  const match = matches[0];
+  if (match === undefined) return null;
   const amount = DURATION_NUMBER_WORDS[(match[1] ?? "").toLowerCase()] ?? Number(match[1]);
   const unit = (match[2] ?? "").toLowerCase();
   const days = DURATION_UNITS[unit];

@@ -22,6 +22,7 @@
  */
 
 import { createLlmRegistry } from "../../ai/providers/registry";
+import { connectionRefusal } from "../../ai/providers/gatewayAdapter";
 import type { LlmProvider } from "../../ai/providers/LlmProvider";
 import { env } from "../../core/config/env";
 import { isProviderAvailable } from "./settingsModel";
@@ -72,6 +73,7 @@ export function connectionFromSettings(
    * (ADR-0060).
    */
   if (!isProviderAvailable(settings.llmProvider)) return undefined;
+  if (gatewayOriginFromSettings(settings).length === 0) return undefined;
 
   // A stored connection is authoritative: it was issued by the gateway, and
   // re-deriving one from the OpenAI-shaped settings fields would discard the
@@ -84,6 +86,7 @@ export function connectionFromSettings(
   // correct for v14-and-earlier stores that have at most one per provider.
   const stored = findConnectionByProvider(providerConnections, settings.llmProvider);
   if (stored) {
+    if (connectionRefusal(settings.llmProvider, stored) !== null) return undefined;
     if (!settings.openAiModel) return stored;
     return ProviderConnectionSchema.parse({ ...stored, selectedModel: settings.openAiModel });
   }
@@ -120,10 +123,7 @@ function findConnectionByProvider(
   provider: string,
 ): ProviderConnection | undefined {
   if (!connections) return undefined;
-  for (const connection of Object.values(connections)) {
-    if (connection.provider === provider) return connection;
-  }
-  return undefined;
+  return Object.values(connections).find((connection) => connection.provider === provider);
 }
 
 /**
@@ -182,6 +182,57 @@ function gatewayOriginFromSettings(settings: Settings): string {
   );
 }
 
+/** The gateway origin the runtime will actually use for this state. */
+export function effectiveGatewayOrigin(settings: Settings): string {
+  return gatewayOriginFromSettings(settings);
+}
+
+export interface EffectiveRoleConnection {
+  connection: ProviderConnection | undefined;
+  gatewayOrigin: string;
+  /** True only when the registry will use the remote provider rather than mock. */
+  usable: boolean;
+}
+
+/**
+ * Resolve the exact connection decision the role registry makes.
+ *
+ * The settings cards read this rather than checking `status === "connected"`
+ * themselves, so a connection the runtime refuses or an origin-less state can
+ * never be presented as Connected while the registry falls back to the mock.
+ */
+export function effectiveRoleConnection(
+  role: LlmRole,
+  settings: Settings,
+  bindings: LlmRoleBindings | undefined,
+  connections: Connections,
+): EffectiveRoleConnection {
+  const connection = connectionForRole(role, bindings, connections);
+  const gatewayOrigin = gatewayOriginFromSettings(settings);
+  const usable =
+    connection !== undefined &&
+    connectionRefusal(connection.provider, connection) === null &&
+    gatewayOrigin.length > 0;
+  return { connection, gatewayOrigin, usable };
+}
+
+/** The provider the general role's effective runtime will use, or `"mock"`. */
+export function generalProviderNameFromState(state: PersistedState): string {
+  const bindings = state.llmRoleBindings;
+  if (bindings?.general) {
+    const runtime = effectiveRoleConnection(
+      "general",
+      state.settings,
+      bindings,
+      state.providerConnections,
+    );
+    return runtime.usable && runtime.connection !== undefined
+      ? runtime.connection.provider
+      : "mock";
+  }
+  return connectionFromSettings(state.settings, state.providerConnections)?.provider ?? "mock";
+}
+
 /**
  * Build a registry from persisted settings (legacy, pre-v15).
  *
@@ -223,9 +274,9 @@ export function createRegistryForRole(
   connections: Connections,
   fetchImpl?: typeof fetch,
 ): ReturnType<typeof createLlmRegistry> {
-  const connection = connectionForRole(role, bindings, connections);
-  if (!connection || connection.status !== "connected") {
-    // Unbound or disconnected role: offline mock.
+  const runtime = effectiveRoleConnection(role, settings, bindings, connections);
+  if (!runtime.usable || runtime.connection === undefined) {
+    // Unbound, disconnected, refused, or origin-less role: offline mock.
     return createLlmRegistry({
       provider: "mock",
       gatewayBaseUrl: "",
@@ -234,11 +285,10 @@ export function createRegistryForRole(
       maxRetries: env.OPENAI_MAX_RETRIES,
     });
   }
-  const gatewayBaseUrl = gatewayOriginFromSettings(settings);
   return createLlmRegistry({
-    provider: connection.provider,
-    gatewayBaseUrl,
-    connection,
+    provider: runtime.connection.provider,
+    gatewayBaseUrl: runtime.gatewayOrigin,
+    connection: runtime.connection,
     ...(fetchImpl ? { fetchImpl } : {}),
     timeoutMs: env.OPENAI_TIMEOUT_MS,
     maxRetries: env.OPENAI_MAX_RETRIES,
@@ -251,28 +301,6 @@ export function isRemoteProviderConfigured(
   providerConnections?: Connections,
 ): boolean {
   return connectionFromSettings(settings, providerConnections) !== undefined;
-}
-
-/**
- * Whether a specific role has a usable connection.
- *
- * A role is configured when its binding exists, its connection exists in the
- * connections map, and the connection status is `connected`.
- */
-export function isRoleConfigured(
-  role: LlmRole,
-  bindings: LlmRoleBindings | undefined,
-  connections: Connections,
-): boolean {
-  const binding = bindings?.[role];
-  if (!binding) return false;
-  const effectiveRole: LlmRole =
-    role === "consistency_decision" && binding.reuseGeneral ? "general" : role;
-  const effectiveBinding = bindings?.[effectiveRole];
-  if (!effectiveBinding) return false;
-  const connection = connections?.[effectiveBinding.connectionId];
-  if (!connection) return false;
-  return connection.status === "connected";
 }
 
 /**
@@ -354,12 +382,18 @@ export function decisionModelFromState(state: PersistedState): string | undefine
 export function isGeneralRoleConfigured(state: PersistedState): boolean {
   const bindings = state.llmRoleBindings;
   if (bindings?.general) {
-    return isRoleConfigured("general", bindings, state.providerConnections);
+    return effectiveRoleConnection("general", state.settings, bindings, state.providerConnections)
+      .usable;
   }
   return isRemoteProviderConfigured(state.settings, state.providerConnections);
 }
 
 /** Whether the decision role has a usable connection, for UI affordances. */
 export function isDecisionRoleConfigured(state: PersistedState): boolean {
-  return isRoleConfigured("consistency_decision", state.llmRoleBindings, state.providerConnections);
+  return effectiveRoleConnection(
+    "consistency_decision",
+    state.settings,
+    state.llmRoleBindings,
+    state.providerConnections,
+  ).usable;
 }

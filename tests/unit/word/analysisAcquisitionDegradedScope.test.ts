@@ -92,15 +92,34 @@ const SERVED_VALUES: Record<string, unknown> = {
  * what this transaction asked for — a real host rejects the whole `sync`, not
  * the individual `load()` call.
  */
+function createHostFont(served: Set<string>): Record<string, unknown> {
+  const font: Record<string, unknown> = {};
+  (["name", "size", "color", "bold", "italic", "underline"] as const).forEach((key) => {
+    Object.defineProperty(font, key, {
+      get() {
+        const path = `font/${key}`;
+        READS.push(path);
+        if (!served.has(path)) throw propertyNotLoaded(path);
+        return (SERVED_VALUES["font"] as Record<string, unknown>)[key];
+      },
+    });
+  });
+  return font;
+}
+
 function createHostParagraph(requested: Set<string>, isList: boolean): Record<string, unknown> {
   const served = new Set<string>();
   const rangeServed = new Set<string>();
+  const font = createHostFont(served);
   return new Proxy(
     {
       load: (properties: string | string[]) => {
         (Array.isArray(properties) ? properties : [properties]).forEach((property) => {
           served.add(property);
           requested.add(property);
+          // Loading a nested path makes its parent object readable too.
+          const parent = property.split("/")[0];
+          if (parent !== undefined) served.add(parent);
         });
       },
       getRange: () => ({
@@ -134,6 +153,7 @@ function createHostParagraph(requested: Set<string>, isList: boolean): Record<st
         if (property === "isListItem") return isList;
         if (property === "listItem" && !isList) throw propertyNotLoaded(property);
         if (!served.has(property)) throw propertyNotLoaded(property);
+        if (property === "font") return font;
         return SERVED_VALUES[property];
       },
       has: () => true,
@@ -195,6 +215,12 @@ const HOST_PARAGRAPH_PROPERTIES: ReadonlySet<string> = new Set([
   "rightIndent",
   "firstLineIndent",
   "font",
+  "font/name",
+  "font/size",
+  "font/color",
+  "font/bold",
+  "font/italic",
+  "font/underline",
 ]);
 
 /** Number of `Office.run` transactions the current host has served. */
@@ -233,7 +259,56 @@ function installHost(failRichScope: boolean | "always", hostIsList = true): void
           },
         },
       },
-      styles: { load: () => undefined, items: [] },
+      get styles() {
+        const loaded = new Set<string>();
+        const styleFont: Record<string, unknown> = {};
+        (["name", "size", "color", "bold", "italic", "underline"] as const).forEach((key) => {
+          Object.defineProperty(styleFont, key, {
+            get() {
+              const path = `font/${key}`;
+              if (!loaded.has(path)) throw propertyNotLoaded(path);
+              return (SERVED_VALUES["font"] as Record<string, unknown>)[key];
+            },
+          });
+        });
+        const allowedStyleProperties = new Set([
+          "name",
+          "nameLocal",
+          "font/name",
+          "font/size",
+          "font/color",
+          "font/bold",
+          "font/italic",
+          "font/underline",
+        ]);
+        return {
+          load: () => undefined,
+          items: [
+            {
+              load(properties: string | string[]) {
+                (Array.isArray(properties) ? properties : [properties]).forEach((property) => {
+                  if (!allowedStyleProperties.has(property)) {
+                    throw hostError(
+                      `The property '${property}' does not exist on Word.Style.`,
+                      "GeneralException",
+                    );
+                  }
+                  loaded.add(property);
+                });
+              },
+              get name() {
+                return "List Paragraph";
+              },
+              get nameLocal() {
+                return "List Paragraph";
+              },
+              get font() {
+                return styleFont;
+              },
+            },
+          ],
+        };
+      },
     },
     host: { name: "Word", version: "16.0" },
     /*

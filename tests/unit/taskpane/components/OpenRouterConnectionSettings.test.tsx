@@ -30,18 +30,21 @@ const mocks = vi.hoisted(() => ({
   loggerWarn: vi.fn(),
 }));
 
-vi.mock("../../../../src/ai/gateway", () => ({
-  createProviderGatewayClient: () => ({
-    submitBrokerApiKey: mocks.submitBrokerApiKey,
-    fetchModelCatalog: mocks.fetchModelCatalog,
-    disconnect: mocks.disconnect,
-  }),
-  SessionTokenStore: class {
-    set(): void {}
-    clear(): void {}
-  },
-  GatewayError: class extends Error {},
-}));
+vi.mock("../../../../src/ai/gateway", async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    createProviderGatewayClient: () => ({
+      submitBrokerApiKey: mocks.submitBrokerApiKey,
+      fetchModelCatalog: mocks.fetchModelCatalog,
+      disconnect: mocks.disconnect,
+    }),
+    SessionTokenStore: class {
+      set(): void {}
+      clear(): void {}
+    },
+  };
+});
 
 vi.mock("../../../../src/core/state/index", () => ({
   loadState: () => mocks.loadState(),
@@ -223,6 +226,29 @@ describe("OpenRouterConnectionSettings", () => {
     // An internal address is not something the user can act on, so it is not
     // put on screen.
     expect(screen.queryByText(/ECONNREFUSED/)).not.toBeInTheDocument();
+  });
+
+  it("uses the stable gateway description for a network failure instead of raw transport text", async () => {
+    const user = userEvent.setup();
+    mocks.submitBrokerApiKey.mockRejectedValue(
+      new GatewayError(
+        "Gateway network error: connect ECONNREFUSED 10.0.0.5:3000/__toneforge/gateway",
+        "network",
+        true,
+      ),
+    );
+    renderSection();
+    await user.type(screen.getByLabelText(/OpenRouter API key/i), API_KEY);
+    await user.click(screen.getByRole("button", { name: /Connect OpenRouter/i }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          /Could not reach the provider gateway\. Check that the local broker is running\./,
+        ),
+      ).toBeVisible(),
+    );
+    expect(screen.queryByText(/ECONNREFUSED|10\.0\.0\.5/)).not.toBeInTheDocument();
   });
 
   it("refuses to submit a key that fails validation", async () => {

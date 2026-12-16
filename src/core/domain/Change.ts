@@ -41,6 +41,13 @@ export const ChangeRangeSchema = z
     end: z.number().int().nonnegative(),
     unit: ChangeRangeUnitSchema.optional(),
     target: ChangeTargetSchema.optional(),
+    /**
+     * Which text view `start`/`end` count. Character ranges from deterministic
+     * planning and semantic anchors are explicitly marked `"raw"` when they use
+     * Word range offsets that keep tracked deletions; absent means the
+     * accept-all analysis view.
+     */
+    coordinateSpace: z.enum(["reviewed", "raw"]).optional(),
   })
   .refine((range) => range.start <= range.end, {
     message: "Change.range.start must be <= Change.range.end",
@@ -106,28 +113,39 @@ export const ChangePreconditionSchema = z.discriminatedUnion("kind", [
 ]);
 export type ChangePrecondition = z.infer<typeof ChangePreconditionSchema>;
 
+const hasEffectiveField = (payload: Record<string, unknown>): boolean =>
+  Object.values(payload).some((value) => value !== undefined);
+
 const payloadFor = (type: ChangeType): z.ZodTypeAny => {
   switch (type) {
     case "insertText":
     case "replaceText":
       return z.object({ text: z.string().min(1) });
     case "setParagraphFormat":
-      return z.object({
-        alignment: z.enum(["left", "center", "right", "justified"]).optional(),
-        lineSpacing: z.number().positive().optional(),
-        spaceAfter: z.number().min(0).max(100).optional(),
-        spaceBefore: z.number().min(0).max(100).optional(),
-        listLevel: z.number().int().min(0).max(8).optional(),
-      });
+      return z
+        .object({
+          alignment: z.enum(["left", "center", "right", "justified"]).optional(),
+          lineSpacing: z.number().positive().optional(),
+          spaceAfter: z.number().min(0).max(100).optional(),
+          spaceBefore: z.number().min(0).max(100).optional(),
+          listLevel: z.number().int().min(0).max(8).optional(),
+        })
+        .refine(hasEffectiveField, {
+          message: "setParagraphFormat requires at least one formatting field",
+        });
     case "setCharacterFormat":
-      return z.object({
-        name: z.string().optional(),
-        size: z.number().optional(),
-        color: z.string().optional(),
-        bold: z.boolean().optional(),
-        italic: z.boolean().optional(),
-        underline: z.boolean().optional(),
-      });
+      return z
+        .object({
+          name: z.string().trim().min(1).optional(),
+          size: z.number().optional(),
+          color: z.string().trim().min(1).optional(),
+          bold: z.boolean().optional(),
+          italic: z.boolean().optional(),
+          underline: z.boolean().optional(),
+        })
+        .refine(hasEffectiveField, {
+          message: "setCharacterFormat requires at least one formatting field",
+        });
     case "resetCharacterFormatting":
     case "deleteRange":
       return z.object({}).partial();
@@ -136,7 +154,7 @@ const payloadFor = (type: ChangeType): z.ZodTypeAny => {
     case "insertBreak":
       return z.object({ breakType: z.enum(["line", "page", "nextParagraph"]).optional() });
     case "setListLevel":
-      return z.object({ level: z.number().int().nonnegative() });
+      return z.object({ level: z.number().int().min(0).max(8) });
   }
 };
 

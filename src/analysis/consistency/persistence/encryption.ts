@@ -1,9 +1,11 @@
 /**
  * WebCrypto AES-GCM field encryption (R7, D2).
  *
- * Per-document data key generated per review session, wrapped by a device key.
- * Evidence text, claim text, and decision prompts encrypted at field level;
- * hashes, IDs, versions, and counts stay plaintext for indexing.
+ * A per-session data key is generated in memory for `ConsistencySessionStore`.
+ * It is ephemeral and session-only: no wrapped-key or device-key persistence is
+ * implemented, and losing the session key is equivalent to wiping the session
+ * record. Evidence text, claim text, and decision prompts are encrypted at field
+ * level; hashes, IDs, versions, and counts stay plaintext for indexing.
  *
  * No credential ever stored — ProviderConnection.ts rule unchanged.
  */
@@ -43,61 +45,14 @@ function fromBase64(base64: string): Uint8Array<ArrayBuffer> {
 
 /**
  * Generate a new AES-GCM data key for one review session.
- * The key is ephemeral: loss equals wipe, which is the safe failure.
+ * The key is ephemeral and non-extractable: it lives only in the session's
+ * memory, is never wrapped or persisted, and loss equals wipe.
  */
 export async function generateDataKey(): Promise<CryptoKey> {
-  // extractable: true — the data key must be exportable so wrapDataKey can
-  // wrap it with the device key for storage. The wrapped form is what gets
-  // persisted; the raw key is never stored.
-  return getCrypto().subtle.generateKey({ name: "AES-GCM", length: AES_KEY_LENGTH }, true, [
+  return getCrypto().subtle.generateKey({ name: "AES-GCM", length: AES_KEY_LENGTH }, false, [
     "encrypt",
     "decrypt",
   ]);
-}
-
-/**
- * Wrap a data key with the device key using AES-GCM.
- * The wrapped key is stored alongside the ciphertext; the device key
- * never leaves this module.
- */
-export async function wrapDataKey(
-  dataKey: CryptoKey,
-  deviceKey: CryptoKey,
-): Promise<EncryptedPayload> {
-  const iv = getCrypto().getRandomValues(new Uint8Array(AES_IV_LENGTH));
-  const exported = await getCrypto().subtle.exportKey("raw", dataKey);
-  const wrapped = await getCrypto().subtle.encrypt(
-    { name: "AES-GCM", iv: iv as BufferSource },
-    deviceKey,
-    exported,
-  );
-  return {
-    ciphertext: toBase64(new Uint8Array(wrapped)),
-    nonce: toBase64(iv),
-  };
-}
-
-/**
- * Unwrap a data key with the device key.
- */
-export async function unwrapDataKey(
-  wrapped: EncryptedPayload,
-  deviceKey: CryptoKey,
-): Promise<CryptoKey> {
-  const iv = fromBase64(wrapped.nonce);
-  const ciphertext = fromBase64(wrapped.ciphertext);
-  const unwrapped = await getCrypto().subtle.decrypt(
-    { name: "AES-GCM", iv },
-    deviceKey,
-    ciphertext,
-  );
-  return getCrypto().subtle.importKey(
-    "raw",
-    unwrapped,
-    { name: "AES-GCM", length: AES_KEY_LENGTH },
-    false,
-    ["encrypt", "decrypt"],
-  );
 }
 
 /**
@@ -147,27 +102,4 @@ export async function decryptString(
     ciphertext,
   );
   return new TextDecoder().decode(decrypted);
-}
-
-/**
- * Derive a device key from a passphrase using PBKDF2.
- * The device key wraps per-document data keys and is never persisted.
- */
-export async function deriveDeviceKey(passphrase: string, salt: Uint8Array): Promise<CryptoKey> {
-  const encoded = new TextEncoder().encode(passphrase);
-  const baseKey = await getCrypto().subtle.importKey("raw", encoded, "PBKDF2", false, [
-    "deriveKey",
-  ]);
-  return getCrypto().subtle.deriveKey(
-    {
-      name: "PBKDF2",
-      salt: salt as BufferSource,
-      iterations: 100_000,
-      hash: "SHA-256",
-    },
-    baseKey,
-    { name: "AES-GCM", length: AES_KEY_LENGTH },
-    false,
-    ["encrypt", "decrypt"],
-  );
 }

@@ -7,6 +7,7 @@ import {
   EditorialPolicySchema,
   GovernanceRuleSchema,
   ruleForSource,
+  sourceMatchesCategory,
   EDITORIAL_OVERRIDE_FIELDS,
 } from "../../../../src/core/domain/GovernanceProfile";
 import { StyleProfileSchema, createEmptyProfile } from "../../../../src/core/domain/StyleProfile";
@@ -164,6 +165,50 @@ describe("ruleForSource", () => {
 
   it("returns null for a category no rule governs", () => {
     expect(ruleForSource([rule], "typography")).toBeNull();
+  });
+
+  it("binds a coarse source to its family's concrete categories", () => {
+    const coarse = GovernanceRuleSchema.parse({
+      id: uuidv4(),
+      description: "Typography rule",
+      scope: "typography",
+      source: "typography",
+      severity: "advisory",
+    });
+    expect(ruleForSource([coarse], "typography.emDash")?.id).toBe(coarse.id);
+    expect(ruleForSource([coarse], "formatting.bodyStyle")).toBeNull();
+  });
+});
+
+describe("sourceMatchesCategory", () => {
+  it.each([
+    ["typography", "typography", true],
+    ["typography", "typography.emDash", true],
+    ["typography", "typography.whitespace", true],
+    ["formatting", "formatting.bodyStyle", true],
+    ["formatting", "formatting.listStyle", true],
+    ["semantic", "semantic.tone", true],
+    ["protection", "protection", true],
+    ["protection", "protection.quoted", true],
+    ["language.terminology.preferred", "language.terminology.preferred", true],
+    ["language.terminology.preferred", "language.terminology.preferred.extra", false],
+    ["language.terminology.preferred", "language.terminology", false],
+    ["typography", "formatting.bodyStyle", false],
+    ["formatting", "typography.emDash", false],
+    ["semantic", "formatting.listStyle", false],
+    ["protection", "typography.emDash", false],
+    ["typography", "typographyx.emDash", false],
+  ])("matches %s against %s as %s", (source, category, expected) => {
+    expect(sourceMatchesCategory(source, category)).toBe(expected);
+  });
+});
+
+describe("GovernanceProfileSchema version", () => {
+  it("requires a positive version and defaults it to 1", () => {
+    const style = createEmptyProfile("Test");
+    const base = createGovernanceProfile(style);
+    expect(GovernanceProfileSchema.parse(base).version).toBe(1);
+    expect(GovernanceProfileSchema.safeParse({ ...base, version: 0 }).success).toBe(false);
   });
 });
 

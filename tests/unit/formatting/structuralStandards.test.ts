@@ -134,6 +134,13 @@ describe("familiesNotEnabled: what the editor marks", () => {
     expect(STRUCTURAL_STANDARD_LABELS.headersFooters.label).toBe("Headers and footers");
     expect(STRUCTURAL_STANDARD_LABELS.page.label).toBe("Page setup");
   });
+
+  it("qualifies the list-style comparison in the lists reason", () => {
+    // The lists family is gated on list-level support, while list style is
+    // compared independently when the host serves style names. The note must not
+    // promise a style comparison a styles-less host cannot perform.
+    expect(STRUCTURAL_STANDARD_LABELS.lists.reason).toContain("style names");
+  });
 });
 
 describe("the four profile schemas carry `requested`, not `supported`", () => {

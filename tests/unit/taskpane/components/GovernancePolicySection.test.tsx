@@ -88,7 +88,7 @@ describe("policyProblem", () => {
   });
 
   it("refuses a rule with no description", () => {
-    // An unnamed rule cannot be cited in Pending Changes, which is the only
+    // An unnamed rule cannot be cited in a change plan, which is the only
     // place the author would see it taking effect.
     const problem = policyProblem(
       draft({
@@ -177,9 +177,7 @@ describe("protection overrides take effect", () => {
     expect(isProtectedNode(node, ["quoted-text"], policy)).toBe(true);
   });
 
-  it("never unprotects a comment, whatever the policy says", () => {
-    // A comment is addressed to a person. Unprotecting it would mean editing
-    // text the author cannot see change.
+  it("follows the comment protection flag like every other protection policy field", () => {
     const node = DocumentNodeSchema.parse({
       nodeId: "n3",
       type: "comment",
@@ -195,7 +193,8 @@ describe("protection overrides take effect", () => {
         protectShapes: false,
       }),
     } as unknown as Parameters<typeof isProtectedNode>[2];
-    expect(isProtectedNode(node, [], permissive)).toBe(true);
+    expect(isProtectedNode(node)).toBe(true);
+    expect(isProtectedNode(node, [], permissive)).toBe(false);
   });
 
   it("honours a user-locked range", () => {
@@ -283,6 +282,14 @@ function renderSection(
 }
 
 describe("GovernancePolicySection", () => {
+  it("renders every boolean protection flag in the policy schema", () => {
+    const schemaFlags = Object.keys(ProtectionPolicySchema.shape)
+      .filter((key) => key !== "userLockedRanges")
+      .sort();
+    const renderedFlags = PROTECTION_FLAGS.map((flag) => flag.key).sort();
+    expect(renderedFlags).toEqual(schemaFlags);
+  });
+
   it("marks exactly the safety-critical flags and no others", () => {
     renderSection();
     const critical = PROTECTION_FLAGS.filter((flag) => flag.safetyCritical);

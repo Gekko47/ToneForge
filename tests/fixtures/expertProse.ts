@@ -337,6 +337,32 @@ export const PROTECTED_FACT_PRESERVATION_CASES: readonly PreservationCase[] = [
     },
   },
   {
+    id: "duration-hyphen-changed",
+    protectedClass: "duration",
+    original: PRESERVATION_BASE_PARAGRAPH.replace("42 days", "42-day"),
+    proposed: PRESERVATION_BASE_PARAGRAPH.replace("42 days", "24-day"),
+    expected: {
+      tier: "hard",
+      kind: "duration",
+      value: "42-day",
+      replacement: "24-day",
+      note: "A hyphenated duration is the same protected class as a spaced one, so changing it is still a hard factual difference.",
+    },
+  },
+  {
+    id: "duration-unit-changed-hyphen",
+    protectedClass: "duration",
+    original: PRESERVATION_BASE_PARAGRAPH.replace("42 days", "42-day"),
+    proposed: PRESERVATION_BASE_PARAGRAPH.replace("42 days", "42-week"),
+    expected: {
+      tier: "hard",
+      kind: "duration",
+      value: "42-day",
+      replacement: "42-week",
+      note: "A hyphenated duration still keys on its unit, so 42-day becoming 42-week is a hard change.",
+    },
+  },
+  {
     id: "percentage-changed",
     protectedClass: "percentage",
     original: PRESERVATION_BASE_PARAGRAPH,

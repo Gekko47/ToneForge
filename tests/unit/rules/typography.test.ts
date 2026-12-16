@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { TypographyRulesSchema } from "../../../src/core/domain/StyleProfile";
 import type { TypographyRules } from "../../../src/core/domain/StyleProfile";
 import { findTypographyIssues } from "../../../src/rules/typography";
+import { planChanges } from "../../../src/changes/planner";
 import {
   ELLIPSIS,
   EM_DASH,
@@ -318,38 +319,20 @@ describe("findTypographyIssues", () => {
     expect(findings[0]?.message).toContain("three dots");
   });
 
-  it("flags decimal and thousands separators against the profile", () => {
+  it("does not flag the configured decimal separator as a wrong thousands separator", () => {
     /*
-     * The fixture carries one violation of each rule, at different offsets.
-     *
-     * The previous version used `1,234.56` and expected *two* findings both at
-     * offset 7 - the decimal rule and the thousands rule both claiming the same
-     * comma. That assertion encoded the ND-1/ND-2 defect: the comma in `1,234`
-     * is a group mark, not a decimal separator, so the decimal rule had no
-     * business reporting it, and two findings over one character is a plan the
-     * planner is entitled to refuse as conflicting.
-     *
-     * `1.234,56` under a dot-decimal, no-group profile inverts both: the dot at 7
-     * is a group mark the profile disallows, and the comma at 11 is a genuine
-     * decimal separator. Two findings, two distinct offsets.
+     * `1.234,56` under a dot-decimal, no-group profile: the comma at 11 is a
+     * genuine decimal separator. The dot at 7 is the configured decimal
+     * separator and must not be reported as a thousands mark, because "remove
+     * the thousands separator" would rewrite a valid decimal figure.
      */
     const findings = findTypographyIssues({
       text: "Total 1.234,56",
       rules: { ...defaultRules, decimalSeparator: "dot", thousandsSeparator: "none" },
     });
 
-    /*
-     * Order-independent on purpose. The scanner runs the decimal check before the
-     * thousands check, so the categories arrive as decimal then thousands even
-     * though the offsets are ascending; asserting the sequence would pin an
-     * implementation detail and fail on a harmless reorder. What matters is that
-     * each rule fired once, at its own offset.
-     */
-    expect(findings).toHaveLength(2);
-    expect(new Set(findings.map((finding) => finding.category))).toEqual(
-      new Set(["typography.decimalSeparator", "typography.thousandsSeparator"]),
-    );
-    expect(findings.map((finding) => finding.range.start).sort((a, b) => a - b)).toEqual([7, 11]);
+    expect(findings.map((finding) => finding.category)).toEqual(["typography.decimalSeparator"]);
+    expect(findings[0]?.range.start).toBe(11);
   });
 
   it("does not report a group mark as a decimal separator", () => {
@@ -415,6 +398,31 @@ describe("findTypographyIssues", () => {
       end: 6,
       unit: "character",
     });
+  });
+
+  it("gives a trailing multi-space run one owner (S06-F02)", () => {
+    const findings = findTypographyIssues({
+      text: "hello  \nworld",
+      rules: defaultRules,
+    });
+
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.range).toEqual({ start: 5, end: 7, unit: "character" });
+    expect(findings[0]?.message).toMatch(/trailing/i);
+  });
+
+  it("does not double-report multi-space slash gaps (S06-F02)", () => {
+    const findings = findTypographyIssues({
+      text: "a  /  b",
+      rules: { ...defaultRules, slashSpacing: "tight" },
+    });
+
+    expect(findings).toHaveLength(2);
+    expect(findings.every((finding) => finding.category === "typography.whitespace")).toBe(true);
+    expect(findings.map((finding) => finding.range)).toEqual([
+      { start: 1, end: 3, unit: "character" },
+      { start: 4, end: 6, unit: "character" },
+    ]);
   });
 
   it("flags tabs", () => {
@@ -566,6 +574,57 @@ describe("every typography finding carries the correction it wants (C1)", () => 
 
     const trailing = findTypographyIssues({ text: "hello \nworld", rules: defaultRules });
     expect(trailing[0]?.expected).toBe("");
+  });
+});
+
+describe("thousands separator is decimal-aware (S06-F01)", () => {
+  it.each([
+    ["dot", "comma", "1.234"],
+    ["dot", "space", "1.234"],
+    ["dot", "none", "1.234"],
+  ] as const)(
+    "does not alter 1.234 with %s decimals and %s thousands",
+    (decimalSeparator, thousandsSeparator, text) => {
+      const findings = findTypographyIssues({
+        text,
+        rules: { ...defaultRules, decimalSeparator, thousandsSeparator },
+      });
+      expect(findings).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["comma", "space", "1,234"],
+    ["comma", "none", "1,234"],
+  ] as const)(
+    "does not alter 1,234 with %s decimals and %s thousands",
+    (decimalSeparator, thousandsSeparator, text) => {
+      const findings = findTypographyIssues({
+        text,
+        rules: { ...defaultRules, decimalSeparator, thousandsSeparator },
+      });
+      expect(findings).toEqual([]);
+    },
+  );
+});
+
+describe("whitespace findings do not conflict in a plan (S06-F02)", () => {
+  const planFor = (text: string, rules: TypographyRules = defaultRules) => {
+    const findings = findTypographyIssues({ text, rules });
+    return planChanges({ findings, docHash: "hash", baseDocId: "doc" });
+  };
+
+  it("plans the trailing multi-space run without a conflict", () => {
+    const plan = planFor("hello  \nworld");
+    expect(plan.findings).toHaveLength(1);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.conflicts).toEqual([]);
+  });
+
+  it("plans both slash gap runs without a conflict", () => {
+    const plan = planFor("a  /  b", { ...defaultRules, slashSpacing: "tight" });
+    expect(plan.changes).toHaveLength(2);
+    expect(plan.conflicts).toEqual([]);
   });
 });
 

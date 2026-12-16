@@ -49,6 +49,33 @@
           "contexts": ["default"],
           "tabs": [
             {
+              "id": "ToneForgeHome",
+              "label": "ToneForge Home",
+              "groups": [
+                {
+                  "id": "ToneForgeGroup",
+                  "label": "ToneForge",
+                  "controls": [
+                    {
+                      "id": "ToneForgeTaskpaneControl",
+                      "type": "button",
+                      "label": "ToneForge task pane",
+                      "actionId": "ToneForgeTaskpane",
+                      "icons": [
+                        { "size": 16, "url": "https://localhost:3000/assets/icon-16.png" },
+                        { "size": 32, "url": "https://localhost:3000/assets/icon-32.png" },
+                        { "size": 80, "url": "https://localhost:3000/assets/icon-80.png" }
+                      ],
+                      "supertip": {
+                        "title": "ToneForge task pane",
+                        "description": "Learn a style from samples and check consistency across Word documents."
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
               "id": "ToneForge",
               "label": "ToneForge",
               "groups": [
@@ -235,7 +262,6 @@
             { "id": "ToneForgeReview", "type": "executeFunction" },
             { "id": "ToneForgeProfile", "type": "executeFunction" },
             { "id": "ToneForgeGovernancePolicy", "type": "executeFunction" },
-            { "id": "ToneForgePendingChanges", "type": "executeFunction" },
             { "id": "ToneForgeTroubleshooting", "type": "executeFunction" },
             { "id": "ToneForgeSemantic", "type": "executeFunction" }
           ]

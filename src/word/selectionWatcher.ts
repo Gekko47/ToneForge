@@ -99,33 +99,153 @@ export async function watchDocumentSelection(
     }, debounceMs);
   };
 
-  try {
-    /*
-     * `addHandlerAsync` is callback-style and returns `void` — there is no
-     * registration id to keep. Removal is by handler reference.
-     */
-    registered = { context, handler };
-    notify = onChanged;
-    context.addHandlerAsync(DOCUMENT_SELECTION_CHANGED, handler, (asyncResult) => {
-      if (asyncResult?.status === Office.AsyncResultStatus.Failed) {
-        registered = null;
-        notify = null;
-        logger.warn("Word refused the document-selection subscription", {
-          verificationResult: "refused",
-          refusalCategory: "selection_event_refused",
+  /*
+   * `addHandlerAsync` is callback-style and returns `void` — there is no
+   * registration id to keep. Removal is by handler reference. The returned
+   * promise resolves only when the host's callback reports success, so a
+   * refused subscription cannot be reported as `true` before the refusal
+   * arrives.
+   */
+  const addHandler = context.addHandlerAsync;
+  const hostDocument = context;
+  registered = { context, handler };
+  notify = onChanged;
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (value: boolean): void => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
+    const refuse = (): void => {
+      registered = null;
+      notify = null;
+      logger.warn("Word refused the document-selection subscription", {
+        verificationResult: "refused",
+        refusalCategory: "selection_event_refused",
+      });
+      finish(false);
+    };
+    try {
+      const maybePromise = addHandler.call(
+        hostDocument,
+        DOCUMENT_SELECTION_CHANGED,
+        handler,
+        (asyncResult) => {
+          if (isFailedAsyncResult(asyncResult)) {
+            refuse();
+            return;
+          }
+          finish(true);
+        },
+      ) as unknown;
+      if (maybePromise && typeof (maybePromise as PromiseLike<unknown>).then === "function") {
+        (maybePromise as PromiseLike<unknown>).then(undefined, () => {
+          refuse();
         });
       }
-    });
-    return true;
-  } catch {
-    registered = null;
-    notify = null;
-    logger.warn("Word refused the document-selection subscription", {
-      verificationResult: "refused",
-      refusalCategory: "selection_event_refused",
-    });
-    return false;
+    } catch {
+      refuse();
+    }
+  });
+}
+
+/**
+ * Subscribe a listener to host selection moves without taking over the live
+ * caret-tracking subscription.
+ *
+ * Semantic Review owns `watchDocumentSelection` for caret reads. The navigation
+ * guard also needs to know that the user moved the host selection, so this
+ * registers its own handler and returns a disposer that removes only that
+ * handler. A host without the event simply gets a no-op disposer.
+ */
+export async function subscribeToHostMoves(onMoved: () => void): Promise<() => Promise<void>> {
+  const context = currentContext();
+  const addHandler = context?.addHandlerAsync;
+  if (context === null || typeof addHandler !== "function") {
+    return async () => undefined;
   }
+  const handler = (): void => onMoved();
+  let registered = false;
+  await new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = (): void => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    try {
+      const maybePromise = addHandler.call(
+        context,
+        DOCUMENT_SELECTION_CHANGED,
+        handler,
+        (asyncResult) => {
+          if (isFailedAsyncResult(asyncResult)) {
+            registered = false;
+            finish();
+            return;
+          }
+          registered = true;
+          finish();
+        },
+      ) as unknown;
+      if (maybePromise && typeof (maybePromise as PromiseLike<unknown>).then === "function") {
+        (maybePromise as PromiseLike<unknown>).then(undefined, () => {
+          registered = false;
+          finish();
+        });
+      }
+    } catch {
+      registered = false;
+      finish();
+    }
+  });
+  if (!registered) return async () => undefined;
+  const removeHandler = context.removeHandlerAsync;
+  return async () => {
+    if (typeof removeHandler !== "function") {
+      logger.warn(
+        "This host cannot remove a document-selection handler, so one may outlive the pane",
+        {
+          verificationResult: "unavailable",
+          refusalCategory: "selection_event_unsubscribable",
+        },
+      );
+      return;
+    }
+    await new Promise<void>((resolve) => {
+      let settled = false;
+      const finish = (): void => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      try {
+        const maybePromise = removeHandler.call(
+          context,
+          DOCUMENT_SELECTION_CHANGED,
+          { handler },
+          (asyncResult) => {
+            if (isFailedAsyncResult(asyncResult)) {
+              logger.warn("Word refused to remove the document-selection subscription", {
+                verificationResult: "refused",
+                refusalCategory: "selection_event_unsubscribe_failed",
+              });
+            }
+            finish();
+          },
+        ) as unknown;
+        if (maybePromise && typeof (maybePromise as PromiseLike<unknown>).then === "function") {
+          (maybePromise as PromiseLike<unknown>).then(
+            () => finish(),
+            () => finish(),
+          );
+        }
+      } catch {
+        finish();
+      }
+    });
+  };
 }
 
 /**
@@ -163,22 +283,61 @@ export async function stopWatchingDocumentSelection(): Promise<void> {
     return;
   }
 
-  try {
-    active.context.removeHandlerAsync(DOCUMENT_SELECTION_CHANGED, { handler: active.handler });
-  } catch {
-    // Unsubscribing is cleanup on a host that may already be tearing down. There
-    // is nothing the user can do about a failure here, so it is logged and not
-    // propagated: an unmount must not reject.
-    logger.warn("Word refused to remove the document-selection subscription", {
-      verificationResult: "refused",
-      refusalCategory: "selection_event_unsubscribe_failed",
-    });
-  }
+  const removeHandler = active.context.removeHandlerAsync;
+  const hostDocument = active.context;
+  await new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = (): void => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    const refuse = (): void => {
+      // Unsubscribing is cleanup on a host that may already be tearing down.
+      // There is nothing the user can do about a failure here, so it is logged
+      // and the promise still resolves: an unmount must not reject.
+      logger.warn("Word refused to remove the document-selection subscription", {
+        verificationResult: "refused",
+        refusalCategory: "selection_event_unsubscribe_failed",
+      });
+      finish();
+    };
+    try {
+      const maybePromise = removeHandler.call(
+        hostDocument,
+        DOCUMENT_SELECTION_CHANGED,
+        { handler: active.handler },
+        (asyncResult) => {
+          if (isFailedAsyncResult(asyncResult)) refuse();
+          else finish();
+        },
+      ) as unknown;
+      if (maybePromise && typeof (maybePromise as PromiseLike<unknown>).then === "function") {
+        (maybePromise as PromiseLike<unknown>).then(
+          () => finish(),
+          () => refuse(),
+        );
+      }
+    } catch {
+      refuse();
+    }
+  });
 }
 
 /** Whether this module currently holds a subscription. */
 export function isWatchingDocumentSelection(): boolean {
   return registered !== null;
+}
+
+function isFailedAsyncResult(result: unknown): boolean {
+  /*
+   * `Office.AsyncResultStatus` is present in a real host and absent in some
+   * unit doubles; the enum's `Failed` value is 1 in the declaration.
+   */
+  const failed =
+    (globalThis as { Office?: { AsyncResultStatus?: { Failed?: number } } }).Office
+      ?.AsyncResultStatus?.Failed ?? 1;
+  return (result as { status?: number } | undefined)?.status === failed;
 }
 
 /**

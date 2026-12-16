@@ -6,10 +6,10 @@ precision at or above the presentation bar (0.75).
 
 | Model | Precision | Recall | D-accuracy | E-calibration | FP rate | FN rate | Stability | Latency (ms) | Tokens in | Tokens out |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| oracle | 100% | 100% | 100% | 95% | 0% | 0% | 100% | 0 | 2160 | 720 |
-| over-eager | 67% | 100% | 61% | 54% | 63% | 0% | 100% | 0 | 2160 | 720 |
-| under-eager | 0% | 0% | 44% | 46% | 0% | 100% | 100% | 0 | 2160 | 720 |
-| definition-blind | 100% | 80% | 89% | 81% | 0% | 20% | 100% | 0 | 2160 | 720 |
+| oracle | 100% | 100% | 100% | 95% | 0% | 0% | 100% | 0 | 2280 | 760 |
+| over-eager | 60% | 90% | 58% | 52% | 67% | 10% | 100% | 0 | 2280 | 760 |
+| under-eager | 0% | 0% | 47% | 48% | 0% | 100% | 100% | 0 | 2280 | 760 |
+| definition-blind | 100% | 80% | 89% | 82% | 0% | 20% | 100% | 0 | 2280 | 760 |
 
 ## Per-check precision and recall
 
@@ -26,8 +26,8 @@ precision at or above the presentation bar (0.75).
 | oracle | C9 | 100% | 100% |
 | oracle | C10 | 100% | 100% |
 | over-eager | C1 | 50% | 100% |
-| over-eager | C2 | 50% | 100% |
-| over-eager | C3 | 100% | 100% |
+| over-eager | C2 | 33% | 100% |
+| over-eager | C3 | 0% | 0% |
 | over-eager | C4 | 100% | 100% |
 | over-eager | C5 | 100% | 100% |
 | over-eager | C6 | 50% | 100% |
@@ -82,5 +82,13 @@ worse than one that fires on nothing.
 - **A real model is not yet scored.** Wiring a live provider into the harness
   is the open calibration gate recorded in `docs/project-state.md`. Until then,
   no release claim rests on these numbers.
+- **Context quality is not measured.** The harness scores per-check precision and
+  recall, D-accuracy, E-calibration, stability, latency, and tokens; it has no
+  context-quality metric, and the synthetic candidates ignore expanded context.
+  This is an open R7 gap, not a passing result.
+- **Corpus coverage has known gaps.** The fixtures cover C1–C10 with
+  terminology/definitions, numeric/period, temporal, entity-attribute, unit and
+  measurement-basis, status/update, reference, section-promise, and scope cases.
+  They do not yet include attribution, delay, or quantum fixtures.
 - **The report is byte-for-byte asserted** by `report.test.ts`, so a change to
   the corpus or the scoring must be reflected here in the same commit.

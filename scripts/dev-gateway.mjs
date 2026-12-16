@@ -8,9 +8,11 @@
  * state, a URL, or a log line.
  *
  * The trust model is unchanged from the existing local broker: every route
- * requires a loopback same-origin request or the per-session nonce, the key
- * lives only in this Node process's memory, and only an opaque connection
- * reference travels back to the add-in.
+ * requires a loopback same-origin request (Host and Origin must match including
+ * port) or the per-session nonce, the key lives only in this Node process's
+ * memory, and only an opaque connection reference travels back to the add-in.
+ * An Origin-less loopback GET is accepted because browsers omit Origin on a
+ * same-origin simple GET; it cannot read a response without CORS permission.
  *
  * Routes: `POST /connections/api-key` (user key), `POST /connections/authorize`
  * and `POST /connections/callback` (OAuth handshake stubs), `POST
@@ -30,6 +32,16 @@ import {
 export const OPENROUTER_DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
 
 export const GATEWAY_PATH_PREFIX = "/__toneforge/gateway/v1";
+
+/** Strict same-origin match for the HTTPS dev server: Host, port, and scheme. */
+function isSameHttpsOrigin(headers) {
+  if (!validateBrokerOrigin(headers).allowed) return false;
+  try {
+    return new URL(String(headers?.origin ?? "")).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
 
 /** Loopback origins are permitted so a locally proxied OpenRouter can be tested. */
 function isLoopbackHostname(hostname) {
@@ -223,28 +235,19 @@ export function createDevGatewayBroker({
       return;
     }
 
-    // CORS headers for the cross-origin iframe scenario (Word desktop).
-    // The task pane runs in an iframe with a different origin, so the browser
-    // requires CORS headers for the request to succeed.
-    const requestOrigin = req.headers.origin;
-    if (requestOrigin) {
-      // Guard against a malformed Origin header throwing outside the route
-      // try block. A missing or unparseable origin gets no CORS headers.
-      let originHost = "";
-      try {
-        originHost = new URL(requestOrigin).hostname;
-      } catch {
-        originHost = "";
-      }
-      if (isLoopbackHostname(originHost)) {
-        res.setHeader("Access-Control-Allow-Origin", requestOrigin);
-        res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
-        res.setHeader(
-          "Access-Control-Allow-Headers",
-          "Content-Type, Authorization, X-ToneForge-Session-Nonce",
-        );
-        res.setHeader("Access-Control-Allow-Credentials", "true");
-      }
+    // CORS headers only for a request that already passes the same-origin guard.
+    // A different loopback port is still a different origin and must not be
+    // granted read access just because its hostname is local.
+    const headers = req.headers ?? {};
+    const requestOrigin = headers.origin;
+    if (requestOrigin && isSameHttpsOrigin(headers)) {
+      res.setHeader("Access-Control-Allow-Origin", requestOrigin);
+      res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+      res.setHeader(
+        "Access-Control-Allow-Headers",
+        "Content-Type, Authorization, X-ToneForge-Session-Nonce",
+      );
+      res.setHeader("Access-Control-Allow-Credentials", "true");
     }
     if (req.method === "OPTIONS") {
       res.statusCode = 204;
@@ -255,32 +258,35 @@ export function createDevGatewayBroker({
     // Every gateway route is behind the same loopback/origin or nonce guard as
     // the existing LLM broker. A route that forgot this check would be a
     // credential-forwarding hole.
-    const origin = validateBrokerOrigin(req.headers ?? {});
-    if (!origin.allowed && !validateSessionNonce(req.headers ?? {}, expectedNonce)) {
-      // Development-only relaxation, and only for a loopback Host.
-      //
+    const origin = validateBrokerOrigin(headers);
+    if (!isSameHttpsOrigin(headers) && !validateSessionNonce(headers, expectedNonce)) {
       // A same-origin GET with no custom headers is a CORS "simple request", so
       // the browser omits the Origin header entirely — the model-catalog fetch
-      // arrives with no Origin and would otherwise be refused. Word desktop also
-      // hosts the task pane in a cross-origin iframe, so a present Origin can
-      // differ from the Host even though both are local.
-      //
-      // A non-loopback Host is always refused, and a present non-loopback Origin
-      // is always refused, so a remote page cannot reach the gateway.
-      const host = String(req.headers.host ?? "").split(":")[0];
-      const requestOrigin = String(req.headers.origin ?? "");
-      let originHost = "";
+      // arrives with no Origin and would otherwise be refused. No other
+      // mismatch is relaxed: a present Origin must match the Host (including
+      // port) or present the per-session nonce.
+      let hostIsLoopback = false;
       try {
-        originHost = new URL(requestOrigin).hostname;
+        hostIsLoopback = isLoopbackHostname(
+          new URL(`http://${String(headers.host ?? "")}`).hostname,
+        );
       } catch {
-        originHost = "";
+        hostIsLoopback = false;
       }
-      const originIsLoopbackOrAbsent = requestOrigin === "" || isLoopbackHostname(originHost);
-      const allowed = isLoopbackHostname(host) && originIsLoopbackOrAbsent;
-      if (!allowed) {
+      const hasOrigin = typeof headers.origin === "string" && headers.origin.length > 0;
+      const method = String(req.method ?? "").toUpperCase();
+      const originlessLoopbackGet =
+        !hasOrigin && hostIsLoopback && (method === "GET" || method === "HEAD");
+      if (!originlessLoopbackGet) {
         res.statusCode = 403;
         res.setHeader("Content-Type", "application/json");
-        res.end(JSON.stringify({ error: origin.reason }));
+        res.end(
+          JSON.stringify({
+            error: origin.allowed
+              ? "Origin must use the same HTTPS scheme as the development gateway"
+              : origin.reason,
+          }),
+        );
         return;
       }
     }
@@ -441,6 +447,12 @@ export function createDevGatewayBroker({
         });
         return;
       }
+      if (body.provider !== authorizedProvider) {
+        sendJson(response, 400, {
+          error: "Callback provider does not match the authorization request",
+        });
+        return;
+      }
       const classified = classifyUpstreamBaseUrl(
         deploymentManaged?.baseUrl ?? OPENROUTER_DEFAULT_BASE_URL,
       );
@@ -454,12 +466,16 @@ export function createDevGatewayBroker({
         // The development gateway cannot exchange a real authorization code, so
         // the upstream credential is the deployment-managed key when present.
         apiKey: deploymentManaged?.apiKey ?? null,
-        provider: body.provider,
+        provider: authorizedProvider,
         authMode: "oauth",
         ...classified,
         createdAt: now().toISOString(),
       });
-      sendJson(response, 200, connectionResponse(connectionId, body.provider, "oauth", classified));
+      sendJson(
+        response,
+        200,
+        connectionResponse(connectionId, authorizedProvider, "oauth", classified),
+      );
     }
 
     async function handleDeployment(request, response) {

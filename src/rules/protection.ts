@@ -16,6 +16,23 @@ export interface ProtectionFinding {
   nodeType: string;
 }
 
+/**
+ * The protection reason a paragraph carries, or `undefined` when it is ordinary.
+ *
+ * Shared by analysis acquisition and `documentReader.getStructuredSnapshot` so
+ * the live node graph the apply gate checks classifies quoted text and captions
+ * exactly as the analysis graph does. A quoted span wins over a caption style:
+ * the paragraph's text is someone else's words either way.
+ */
+export function paragraphProtectionReason(paragraph: {
+  text?: string | undefined;
+  styleName?: string | undefined;
+}): "quoted-text" | "caption" | undefined {
+  if (/"(?:[^"\\]|\\.)*"/.test(paragraph.text ?? "")) return "quoted-text";
+  if (/^(?:caption|figure|table)\b/i.test(paragraph.styleName ?? "")) return "caption";
+  return undefined;
+}
+
 export function detectQuotedRanges(text: string): ProtectionFinding[] {
   const findings: ProtectionFinding[] = [];
   const regex = /("(?:[^"\\]|\\.)*")/g;
@@ -52,27 +69,43 @@ export function detectCommentRanges(nodes: DocumentNode[]): ProtectionFinding[] 
 }
 
 /** Node types no author may unprotect, whatever the policy says. */
-const ALWAYS_PROTECTED_TYPES: readonly string[] = [
-  "comment",
-  "textBox",
-  "shape",
-  "smartArt",
-  "contentControl",
-];
+const ALWAYS_PROTECTED_TYPES: readonly string[] = ["smartArt", "contentControl"];
+
+/** Reasons that are always protected, independent of a policy flag. */
+const ALWAYS_PROTECTED_REASONS: readonly string[] = ["read-only-scope"];
 
 /**
  * Node types the author controls, each bound to the policy flag that governs it.
  *
- * `footnote`/`endnote`/`field` are here rather than in the fixed list because
- * they are genuinely optional in a house style — a legal document that never
- * uses fields should not have field content silently skipped. `caption` is here
- * for the same reason. The comment, text-box, shape, smart-art, and
- * content-control types are not: those are containers whose contents the
- * formatter cannot address safely, so unprotecting them would mean changing
- * text the user cannot see changed.
+ * Every flag exposed by the governance editor appears here or in the reason
+ * map below, so turning a flag off actually changes protection.
  */
 const POLICY_CONTROLLED_TYPES: Readonly<Record<string, keyof ProtectionPolicyFlags>> = {
   caption: "protectCaptions",
+  footnote: "protectFootnotes",
+  endnote: "protectFootnotes",
+  field: "protectFields",
+  header: "protectHeadersFooters",
+  footer: "protectHeadersFooters",
+  comment: "protectComments",
+  textBox: "protectTextBoxes",
+  shape: "protectShapes",
+  image: "protectAltText",
+};
+
+/** Protection reasons the author controls, each bound to a policy flag. */
+const POLICY_CONTROLLED_REASONS: Readonly<Record<string, keyof ProtectionPolicyFlags>> = {
+  "quoted-text": "protectQuotedText",
+  quote: "protectQuotedText",
+  caption: "protectCaptions",
+  "tracked-deletion": "protectTrackedDeletions",
+  trackedDeletion: "protectTrackedDeletions",
+  comment: "protectComments",
+  textBox: "protectTextBoxes",
+  textbox: "protectTextBoxes",
+  shape: "protectShapes",
+  "alt-text": "protectAltText",
+  altText: "protectAltText",
   footnote: "protectFootnotes",
   endnote: "protectFootnotes",
   field: "protectFields",
@@ -112,20 +145,32 @@ export function isProtectedNode(
   policy?: GovernanceProfile,
 ): boolean {
   if (!node.editable) return true;
-  if (protectedReasons.includes(node.protectionReason ?? "")) return true;
+  const reason = node.protectionReason ?? "";
+  if (protectedReasons.includes(reason)) return true;
+  if (ALWAYS_PROTECTED_REASONS.includes(reason)) return true;
   const protection = policy?.protection;
   if (protection?.userLockedRanges.includes(node.nodeId)) return true;
 
-  const flag = POLICY_CONTROLLED_TYPES[node.type];
-  // Absent flag means the schema default, which is to protect.
-  if (flag !== undefined) return (protection?.[flag] ?? true) === true;
+  const isEnabled = (flag: keyof ProtectionPolicyFlags): boolean =>
+    (protection?.[flag] ?? true) === true;
+
+  const reasonFlag = POLICY_CONTROLLED_REASONS[reason];
+  if (reasonFlag !== undefined) return isEnabled(reasonFlag);
+
+  const typeFlag = POLICY_CONTROLLED_TYPES[node.type];
+  if (typeFlag !== undefined) return isEnabled(typeFlag);
   return ALWAYS_PROTECTED_TYPES.includes(node.type);
 }
 
-/** Check if a range is protected. */
-export function isProtectedRange(nodeIds: string[], nodes: DocumentNode[]): boolean {
+/** Check if a range is protected under the same policy as an individual node. */
+export function isProtectedRange(
+  nodeIds: string[],
+  nodes: DocumentNode[],
+  protectedReasons: string[] = [],
+  policy?: GovernanceProfile,
+): boolean {
   return nodeIds.some((id) => {
     const node = nodes.find((n) => n.nodeId === id);
-    return node ? isProtectedNode(node) : false;
+    return node ? isProtectedNode(node, protectedReasons, policy) : false;
   });
 }

@@ -347,6 +347,7 @@ describe("DeterministicStyleSections", () => {
     ["List level", "Tables", "Headers and footers", "Page setup"].forEach((label) => {
       expect(within(limits).getByText(`${label}:`)).toBeInTheDocument();
     });
+    expect(within(limits).getByText(/style names/)).toBeInTheDocument();
   });
 
   it("counts the unchecked standards in the header rather than saying 'partly'", () => {

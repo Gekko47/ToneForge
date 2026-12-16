@@ -16,8 +16,9 @@ The windowed pairwise engine is gone; retrieval is indexed by subject.
   Maps a report to ordinary `Finding` objects with `kind: "consistency"`.
 - [`grouping.ts`](grouping.ts:1) — collapses repeats of one disagreement for
   the results surface. Replaces the old grouping.
-- [`checks/`](checks/) — the ten check identities with their
-  deterministic-first flags and the shared pure primitives.
+- [`contracts/registry.ts`](contracts/registry.ts:7) — the ten check identities
+  with their deterministic-first flags.
+- [`checks/`](checks/) — the shared pure primitives (`checks/primitives.ts`).
 
 ## What R1–R7 delivered
 
@@ -25,14 +26,16 @@ The windowed pairwise engine is gone; retrieval is indexed by subject.
   validator (R2).
 - `normalisation/` — dates, quantities, currencies, durations, units,
   terminology, aliases (R3).
-- `index/` — nine blocking indices with add, remove, replace (R3).
+- `indices/` — nine blocking indices with add, remove, replace (R3).
 - `candidates/` — `c1` through `c10` plus registry (R3).
 - `comparison/` — diff, deterministic resolver, profiles, 16-outcome
   derivation, hard gates, confidence engine with intervals (R4, R6).
 - `decision/` — provider interface, plan compiler, context expansion,
   question registry, `systemOne/` adapter triple (R5).
 - `persistence/` — `ConsistencyStore` interface, `IndexedDbStore`,
-  `MemoryStore`, schema versioning, WebCrypto field encryption, TTL wipe (R7).
+  `MemoryStore`, schema versioning, WebCrypto field encryption with an ephemeral
+  session-only data key, TTL wipe helpers (R7). The store is not wired into the
+  production page, and no wrapped-key/device-key lifecycle exists.
 - `benchmark/` — expert-labelled corpus and the decision-model benchmark (R7).
 
 ## Properties this engine holds to
@@ -43,15 +46,23 @@ The windowed pairwise engine is gone; retrieval is indexed by subject.
    only up to the adjudication budget.
 3. **Unclear never becomes a finding.** Malformed model output is counted in
    coverage, not silently dropped.
-4. **Below threshold is advisory.** Under
-   `CONSISTENCY_ACTIONABLE_CONFIDENCE` a finding is shown, explained, and
-   never applied.
+4. **Advisory only.** Every consistency finding is shown, explained, and never
+   applied. The engine never names a faulty side or proposes replacement text,
+   so the bridge maps every finding to `actionable: false` with an advisory
+   reason and the planner produces no change from it. The confidence score is
+   unvalidated presentation metadata, not permission to rewrite prose.
 5. **Coverage is honest.** `complete` is true only when nothing was skipped.
    A capped run says what it skipped.
+6. **Redaction is all-or-nothing.** No class-level redaction is implemented for
+   consistency extraction: nothing is sent unless the run opts out of redaction,
+   in which case exact statement text is sent to the provider.
 
 ## Module boundary
 
-Per ADR-0052 this engine is the single sanctioned exception to
-deterministic-first. It may import from `ai/providers`; it may not import
-from `word`, `taskpane`, `commands`, `reformat`, or `changes`. It is never
-reached from the typing path, and its output is an ordinary `Finding`.
+Per ADR-0052, as amended by ADR-0096, this engine is one of the two
+sanctioned non-deterministic engines: `analysis/consistency/` and
+`analysis/semantic/`. The consistency engine may import from
+`core/domain`, `ai/providers`, and `shared/utils`; it may not import from
+`word`, `taskpane`, `commands`, `reformat`, `changes`, `shared/office`, or
+`core/state`. It is never reached from the typing path, and its output is
+an ordinary `Finding`.

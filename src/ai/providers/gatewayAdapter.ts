@@ -26,7 +26,7 @@ import {
   type LlmResponse,
 } from "./LlmProvider";
 import { normalizeGatewayOrigin } from "../gateway/gatewayClient";
-import { withRetry, type RetryOptions } from "./retry";
+import { assertRetryOptions, withRetry, type RetryOptions } from "./retry";
 import { logger } from "../../shared/utils/logger";
 import { redactSensitiveText } from "../../shared/utils/redaction";
 import {
@@ -107,6 +107,7 @@ export abstract class GatewayRoutedAdapter implements LlmProvider {
     this.fetchImpl = opts.fetchImpl ?? fetch.bind(globalThis);
     this.timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.maxRetries = opts.maxRetries ?? DEFAULT_MAX_RETRIES;
+    assertRetryOptions({ maxRetries: this.maxRetries, timeoutMs: this.timeoutMs });
   }
 
   /** True when this adapter has a usable connection and a gateway origin. */
@@ -143,6 +144,7 @@ export abstract class GatewayRoutedAdapter implements LlmProvider {
       maxDelayMs: 8000,
       isRetryable: (err: unknown) => err instanceof LlmError && err.retryable,
       retryAfterMs: (err: unknown) => (err instanceof LlmError ? err.retryAfterMs : undefined),
+      ...(request.signal ? { signal: request.signal } : {}),
       onAttempt: ({ index, durationMs, waitMs, outcome }) => {
         const record = attemptTimings[index];
         if (record === undefined) return;
@@ -180,6 +182,22 @@ export abstract class GatewayRoutedAdapter implements LlmProvider {
           attemptTimings,
         );
       }
+      // An abort during the backoff wait surfaces as AbortError; normalise it to
+      // the same non-retryable caller-abort failure as an in-flight abort.
+      if (
+        request.signal?.aborted === true &&
+        error instanceof DOMException &&
+        error.name === "AbortError"
+      ) {
+        throw new LlmError(
+          `${this.name} request aborted by caller`,
+          this.name,
+          false,
+          undefined,
+          undefined,
+          attemptTimings,
+        );
+      }
       throw error;
     }
   }
@@ -188,9 +206,16 @@ export abstract class GatewayRoutedAdapter implements LlmProvider {
     return redactSensitiveText(text);
   }
 
+  private abortFailure(abortedByCaller: boolean, external: AbortSignal | undefined): LlmError {
+    if (abortedByCaller || external?.aborted === true) {
+      return new LlmError(`${this.name} request aborted by caller`, this.name, false);
+    }
+    return new LlmError(`${this.name} request timed out`, this.name, true);
+  }
+
   private async doComplete(request: LlmRequest, record: LlmAttemptTiming): Promise<LlmResponse> {
     const external = request.signal;
-    let abortedByCaller = false;
+    let abortedByCaller = external?.aborted === true;
     const onAbort = (): void => {
       abortedByCaller = true;
     };
@@ -225,17 +250,35 @@ export abstract class GatewayRoutedAdapter implements LlmProvider {
 
     try {
       const sentAt = Date.now();
-      const res = await this.fetchImpl(
-        `${this.gatewayBaseUrl}/v1/connections/${encodeURIComponent(
-          this.connection.connectionId,
-        )}/chat/completions`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(this.buildRequestBody(request)),
-          signal,
-        },
-      );
+      let res: Response;
+      try {
+        res = await this.fetchImpl(
+          `${this.gatewayBaseUrl}/v1/connections/${encodeURIComponent(
+            this.connection.connectionId,
+          )}/chat/completions`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(this.buildRequestBody(request)),
+            signal,
+          },
+        );
+      } catch (err) {
+        if (err instanceof LlmError) throw err;
+        if (err instanceof DOMException && err.name === "AbortError") {
+          throw this.abortFailure(abortedByCaller, external);
+        }
+        if (err instanceof TypeError) {
+          throw new LlmError(`${this.name} network error`, this.name, true);
+        }
+        // Log the type only; the untrusted message is redacted before it could be
+        // recorded, because an error body may echo a credential.
+        logger.error(`${this.name} request failed`, {
+          errorType: err instanceof Error ? err.name : "Unknown",
+          detail: redactSensitiveText(err instanceof Error ? err.message : String(err)),
+        });
+        throw new LlmError(`${this.name} request failed`, this.name, false);
+      }
       // Time to first byte: how long the gateway/provider took to answer at all. A
       // request that never answers leaves this (and `bodyMs`) unset, with the whole
       // wait in the attempt's `durationMs` — which is how "no answer" is told apart
@@ -247,8 +290,37 @@ export abstract class GatewayRoutedAdapter implements LlmProvider {
         throw this.fromStatus(res.status, res.statusText, res.headers);
       }
       const bodyStartedAt = Date.now();
-      const payload = (await res.json()) as unknown;
-      const parsed = this.parseResponse(payload);
+      let payload: unknown;
+      try {
+        payload = (await res.json()) as unknown;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          throw this.abortFailure(abortedByCaller, external);
+        }
+        throw new LlmError(
+          `${this.name} returned an unreadable response`,
+          this.name,
+          false,
+          res.status,
+        );
+      }
+      let parsed: LlmResponse;
+      try {
+        parsed = this.parseResponse(payload);
+      } catch (err) {
+        // A malformed envelope is a content failure, not a network fault: never
+        // let a TypeError from parsing fall into a retryable network branch.
+        if (err instanceof LlmError) throw err;
+        logger.error(`${this.name} response failed validation`, {
+          errorType: err instanceof Error ? err.name : "Unknown",
+        });
+        throw new LlmError(
+          `${this.name} returned an invalid response`,
+          this.name,
+          false,
+          res.status,
+        );
+      }
       record.bodyMs = Date.now() - bodyStartedAt;
       if (parsed.text.trim().length === 0) {
         /*
@@ -263,24 +335,6 @@ export abstract class GatewayRoutedAdapter implements LlmProvider {
         });
       }
       return parsed;
-    } catch (err) {
-      if (err instanceof LlmError) throw err;
-      if (err instanceof DOMException && err.name === "AbortError") {
-        if (abortedByCaller) {
-          throw new LlmError(`${this.name} request aborted by caller`, this.name, false);
-        }
-        throw new LlmError(`${this.name} request timed out`, this.name, true);
-      }
-      if (err instanceof TypeError) {
-        throw new LlmError(`${this.name} network error`, this.name, true);
-      }
-      // Log the type only; the untrusted message is redacted before it could be
-      // recorded, because an error body may echo a credential.
-      logger.error(`${this.name} request failed`, {
-        errorType: err instanceof Error ? err.name : "Unknown",
-        detail: redactSensitiveText(err instanceof Error ? err.message : String(err)),
-      });
-      throw new LlmError(`${this.name} request failed`, this.name, false);
     } finally {
       clearTimeout(timer);
       detachForward?.();

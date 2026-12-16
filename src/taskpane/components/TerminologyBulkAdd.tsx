@@ -27,6 +27,7 @@ import React from "react";
 import { Button, Textarea, makeStyles, tokens } from "@fluentui/react-components";
 
 import { buildBulkRules, planBulkTerms, type BulkTermOutcome } from "../terminologyRows";
+import { useShellAnnouncementOnChange } from "../shell/announcementContext";
 import { parseTerminology, TERMINOLOGY_NOUNS } from "../settings/terminologyText";
 import type { TerminologyRule } from "../../core/domain/StyleProfile";
 import { DisclosurePanel } from "./common";
@@ -102,6 +103,18 @@ export default function TerminologyBulkAdd({
   const parse = parseTerminology(pasted);
   const plan = React.useMemo(() => planBulkTerms(parse.values, existing), [parse.values, existing]);
   const canApply = plan.added.length > 0;
+  const summaryText =
+    parse.error !== null
+      ? parse.error
+      : pasted.trim().length === 0
+        ? "Paste some lines to see what they would add."
+        : summary(plan.added.length, plan.skipped);
+  /*
+   * The count changes as the user types, so it is announced politely through
+   * the pane's one shell live region (ADR-0062) rather than from a second local
+   * region. The debounce in the controller prevents a per-keystroke burst.
+   */
+  useShellAnnouncementOnChange(summaryText);
 
   function apply(): void {
     if (!canApply) return;
@@ -128,17 +141,8 @@ export default function TerminologyBulkAdd({
         <p className="tf-sub" id={`${id}-hint`}>
           {`One "${TERMINOLOGY_NOUNS.left}: ${TERMINOLOGY_NOUNS.right}" per line; colon terms need a row.`}
         </p>
-        {/*
-         * `role="status"` rather than a plain paragraph: this sentence changes
-         * as the user types, and a screen-reader user needs to hear that without
-         * having to go looking for it. Polite so it never interrupts.
-         */}
-        <p className="tf-sub" id={`${id}-summary`} role="status">
-          {parse.error !== null
-            ? parse.error
-            : pasted.trim().length === 0
-              ? "Paste some lines to see what they would add."
-              : summary(plan.added.length, plan.skipped)}
+        <p className="tf-sub" id={`${id}-summary`}>
+          {summaryText}
         </p>
         {plan.skipped.length > 0 && (
           <ul className={styles.skipped} aria-label="Lines that would be skipped">

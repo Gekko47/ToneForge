@@ -13,8 +13,8 @@ const prod = {
   devtool: "source-map",
   performance: {
     hints: "warning",
-    maxAssetSize: 700 * 1024,
-    maxEntrypointSize: 800 * 1024,
+    maxAssetSize: 720 * 1024,
+    maxEntrypointSize: 720 * 1024,
   },
   output: {
     path: path.resolve(__dirname, "dist"),

@@ -4,25 +4,17 @@ import { PageContainer } from "./PageContainer";
 export interface AppShellProps {
   /** The application header: brand, navigation, and the active profile indicator. */
   header: React.ReactNode;
-  /**
-   * The pane's single live region text.
-   *
-   * Omitted where the page has nothing to announce, so no empty live region is
-   * rendered. When present it is the *only* `role="status"` in the pane: every
-   * visible message elsewhere is plain text, because two live regions updating
-   * in one tick is how a screen reader reads a scan result and an apply refusal
-   * in the wrong order (ADR-0062).
-   */
-  announcement?: string | undefined;
   children: React.ReactNode;
 }
 
 /**
  * The one shell every page renders inside (spec §2, §5.3).
  *
- * It owns the single `<main>` landmark, the header slot, the full-bleed page
- * body, and the pane's only live region, so no page repeats the wrapper or adds
- * a second `role="status"` beside it. A page renders its content as `children`.
+ * It owns the single `<main>` landmark, the header slot, and the full-bleed page
+ * body. The pane's persistent live region lives above the shells in
+ * `AnnouncementProvider`, so navigation and shell switches never drop it and a
+ * page cannot accidentally become the only owner of it. A page renders its
+ * content as `children`.
  *
  * The header is rendered inside the [`PageContainer`](./PageContainer.tsx:32)
  * (a flex-column `<div>`) so the PageContainer's `gap` separates it from the
@@ -36,16 +28,11 @@ export interface AppShellProps {
  * functions collapse into one. The gate for this phase is the navigation and
  * the labels, both of which this shell serves.
  */
-export function AppShell({ header, announcement, children }: AppShellProps): React.ReactNode {
+export function AppShell({ header, children }: AppShellProps): React.ReactNode {
   return (
     <main className="tf-app-main" tabIndex={0}>
       <PageContainer>
         {header}
-        {announcement !== undefined && (
-          <p className="sr-only" role="status" aria-live="polite">
-            {announcement}
-          </p>
-        )}
         {children}
       </PageContainer>
     </main>

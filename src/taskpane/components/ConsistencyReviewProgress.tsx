@@ -14,6 +14,7 @@
 import React from "react";
 import { Button } from "@fluentui/react-components";
 import type { ConsistencyProgress } from "../../analysis/consistency";
+import { useOptionalShellAnnouncement } from "../shell/announcementContext";
 
 export interface ConsistencyReviewProgressProps {
   progress: ConsistencyProgress;
@@ -27,12 +28,15 @@ export default function ConsistencyReviewProgress({
   cancelled = false,
 }: ConsistencyReviewProgressProps): React.ReactNode {
   const percent = Math.round(progress.fraction * 100);
+  const announcement = useOptionalShellAnnouncement();
+  const message = `${progress.message} (${percent}%)`;
+  React.useEffect(() => {
+    announcement?.announce(message);
+  }, [announcement, message]);
   return (
     <section aria-label="Consistency review progress" aria-busy="true">
       <h2>Checking the document for consistency</h2>
-      <p role="status" aria-live="polite">
-        {progress.message} ({percent}%)
-      </p>
+      <p>{message}</p>
       <progress value={progress.fraction} max={1}>
         {percent}%
       </progress>

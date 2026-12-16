@@ -12,6 +12,7 @@
  */
 
 import { GatewayRoutedAdapter, type GatewayAdapterOptions } from "./gatewayAdapter";
+import { AnthropicResponseSchema, invalidProviderResponse } from "./providerResponses";
 import type { LlmRequest, LlmResponse } from "./LlmProvider";
 import {
   ProviderConnectionSchema,
@@ -41,14 +42,12 @@ export class AnthropicAdapter extends GatewayRoutedAdapter {
   }
 
   protected parseResponse(payload: unknown): LlmResponse {
-    const json = payload as {
-      content?: Array<{ type?: string; text?: string }>;
-      model?: string;
-      usage?: { input_tokens?: number; output_tokens?: number };
-    };
+    const parsed = AnthropicResponseSchema.safeParse(payload);
+    if (!parsed.success) throw invalidProviderResponse(this.name);
+    const json = parsed.data;
     // The response is a content-block array; concatenate the text blocks.
-    const text = (json.content ?? [])
-      .filter((block) => block.type === "text" || typeof block.text === "string")
+    const text = json.content
+      .filter((block) => block.type === "text" || block.text !== undefined)
       .map((block) => block.text ?? "")
       .join("");
 

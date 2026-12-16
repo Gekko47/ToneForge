@@ -1,12 +1,11 @@
 import React from "react";
-import { env } from "../../core/config/env";
 import type { PersistedState } from "../../core/state/persistence";
 import type { LlmRole, LlmRoleBinding } from "../../core/domain/LlmRole";
 import type { ProviderConnection } from "../../core/domain/ProviderConnection";
 import { logger } from "../../shared/utils/logger";
 import { removeRoleBinding, setReuseGeneral, setRoleBinding } from "../settings/llmRoles";
 import { buildRoleConnectionViews, ROLE_LABELS } from "../settings/llmSettingsModel";
-import { connectionForRole } from "../settings/providerComposition";
+import { connectionForRole, effectiveGatewayOrigin } from "../settings/providerComposition";
 import { createProviderGatewayClient, SessionTokenStore } from "../../ai/gateway";
 import { RoleConnectionCard } from "./RoleConnectionCard";
 import { RedactionSettingsSection } from "./RedactionSettingsSection";
@@ -30,7 +29,7 @@ export function LlmConnectionSettings({
 }: LlmConnectionSettingsProps): React.ReactNode {
   const views = buildRoleConnectionViews(state);
   const generalBindingExists = state.llmRoleBindings?.general !== undefined;
-  const gatewayOrigin = env.LLM_BROKER_URL ?? "";
+  const gatewayOrigin = effectiveGatewayOrigin(state.settings);
   const { confirm, dialog } = useConfirmDialog();
 
   function updateBindings(
@@ -166,6 +165,7 @@ export function LlmConnectionSettings({
           role={view.role}
           binding={view.binding}
           connection={view.connection}
+          configured={view.configured}
           generalBindingExists={generalBindingExists}
           gatewayOrigin={gatewayOrigin}
           onModelChange={(model) => handleModelChange(view.role, model)}

@@ -1,5 +1,8 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { parseFrontmatter } from "../../../scripts/validate-skills.mjs";
+import { parseFrontmatter, validateSkills } from "../../../scripts/validate-skills.mjs";
 
 /**
  * The frontmatter parser is hand-rolled, so its failure mode is silent: a value
@@ -77,5 +80,114 @@ describe("parseFrontmatter", () => {
       "FAIL: test/SKILL.md: missing YAML frontmatter (--- name/description ---)",
     );
     error.mockRestore();
+  });
+});
+
+function validSkillContent(name: string): string {
+  return `---\nname: ${name}\ndescription: A valid skill. Use when testing skill validation.\n---\n\n# ${name}\n\n## When to use\n\n${"Follow these instructions carefully. ".repeat(12)}\n\n## Referenced resources\n\nNone.\n`;
+}
+
+function writeSkill(root: string, name: string, content: string = validSkillContent(name)): void {
+  mkdirSync(join(root, name), { recursive: true });
+  writeFileSync(join(root, name, "SKILL.md"), content, "utf8");
+}
+
+function writeRule(root: string, name: string, content: string): void {
+  mkdirSync(root, { recursive: true });
+  writeFileSync(join(root, name), content, "utf8");
+}
+
+function withTempDir(run: (directory: string) => void): void {
+  const directory = mkdtempSync(join(tmpdir(), "toneforge-skills-"));
+  try {
+    run(directory);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+function validationFixture(directory: string) {
+  const clineSkills = join(directory, ".cline", "skills");
+  const rooSkills = join(directory, ".roo", "skills");
+  const clineRules = join(directory, ".cline", "rules");
+  const rooRules = join(directory, ".roo", "rules");
+  writeSkill(clineSkills, "ponytail");
+  writeSkill(rooSkills, "ponytail");
+  writeRule(clineRules, "rule.md", "Rule content.\n");
+  writeRule(rooRules, "rule.md", "Rule content.\n");
+  return {
+    skillRoots: [
+      { label: ".cline/skills", dir: clineSkills, expected: ["ponytail"] },
+      { label: ".roo/skills", dir: rooSkills, expected: ["ponytail"] },
+    ],
+    ruleRoots: [
+      { label: ".cline/rules", dir: clineRules },
+      { label: ".roo/rules", dir: rooRules },
+    ],
+    repositoryRoot: directory,
+  };
+}
+
+describe("validateSkills", () => {
+  it("fails when the two skill roots have different content", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    try {
+      withTempDir((directory) => {
+        const fixture = validationFixture(directory);
+        writeSkill(
+          join(directory, ".roo", "skills"),
+          "ponytail",
+          `${validSkillContent("ponytail")}\nExtra line.\n`,
+        );
+        const failures = validateSkills(fixture);
+        expect(failures).toBeGreaterThan(0);
+        expect(error.mock.calls.flat().join(" ")).toContain("SKILL.md content differs: ponytail");
+      });
+    } finally {
+      error.mockRestore();
+      log.mockRestore();
+    }
+  });
+
+  it("fails when a rule root is missing", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    try {
+      withTempDir((directory) => {
+        const fixture = validationFixture(directory);
+        const failures = validateSkills({
+          ...fixture,
+          ruleRoots: [
+            fixture.ruleRoots[0]!,
+            { label: ".roo/rules", dir: join(directory, "missing-rules") },
+          ],
+        });
+        expect(failures).toBeGreaterThan(0);
+        expect(error.mock.calls.flat().join(" ")).toContain("rules directory missing: .roo/rules/");
+      });
+    } finally {
+      error.mockRestore();
+      log.mockRestore();
+    }
+  });
+
+  it("fails when a rule root contains an empty rule file", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    try {
+      withTempDir((directory) => {
+        const fixture = validationFixture(directory);
+        writeRule(join(directory, ".roo", "rules"), "empty.md", "   \n");
+        const failures = validateSkills(fixture);
+        expect(failures).toBeGreaterThan(0);
+        expect(error.mock.calls.flat().join(" ")).toContain(
+          "empty rule files under .roo/rules/: empty.md",
+        );
+      });
+    } finally {
+      error.mockRestore();
+      log.mockRestore();
+    }
   });
 });

@@ -114,27 +114,6 @@ export function saveReviewDecision(decision: ReviewDecision): void {
   saveState(state);
 }
 
-/**
- * Withdraw a decision, so the occurrence can be reviewed again.
- *
- * This is what the "Undo decision" control calls, and it is also what expiry
- * calls: an occurrence that no longer exists in the current document has not
- * been decided, and the honest state for it is undecided.
- */
-export function clearReviewDecision(identity: string): void {
-  const state = loadState();
-  const current = state.deterministicReviewSession;
-  if (!current) return;
-  const retained = current.decisions.filter((item) => item.identity !== identity);
-  if (retained.length === current.decisions.length) return;
-  state.deterministicReviewSession = DeterministicReviewSessionSchema.parse({
-    ...current,
-    decisions: retained,
-    updatedAt: new Date().toISOString(),
-  });
-  saveState(state);
-}
-
 /** Discard the whole session. Used when the document is closed or the profile is removed. */
 export function clearReviewSession(): void {
   const state = loadState();

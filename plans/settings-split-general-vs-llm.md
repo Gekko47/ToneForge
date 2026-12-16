@@ -245,7 +245,7 @@ Update:
   `destination: "llm-settings"`.
 - [`checks.test.ts`](../tests/unit/taskpane/troubleshooting/checks.test.ts:190)
   — the four remedy labels.
-- [`findingsAndPending.test.tsx`](../tests/unit/taskpane/components/findingsAndPending.test.tsx:219)
+- `findingsAndPending.test.tsx`
   — only if the button label is changed in 5.4.
 
 Add:

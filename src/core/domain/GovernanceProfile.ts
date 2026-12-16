@@ -1,6 +1,6 @@
 /**
  * GovernanceProfile — policy envelope wrapping StyleProfile plus
- * rule sets, terminology, scope, protection, editorial, and provenance.
+ * rule sets, scope, protection, editorial, and provenance.
  *
  * Boundary rule: core/domain must not import from `word`, `ai`, or `ui`.
  */
@@ -449,12 +449,25 @@ export const GovernanceRuleSchema = z.object({
   remediation: z.string().trim().default(""),
 });
 
+/**
+ * Whether a rule source binds to a concrete finding category.
+ *
+ * Coarse sources (`typography`, `formatting`, `semantic`, `protection`) bind to
+ * their family's dotted categories as well as the exact category, because the
+ * planner passes concrete categories such as `typography.emDash`. A dotted
+ * source (`language.terminology.preferred`) binds only to that exact category.
+ */
+export function sourceMatchesCategory(source: string, category: string): boolean {
+  if (source === category) return true;
+  return !source.includes(".") && category.startsWith(`${source}.`);
+}
+
 /** Find the rule governing a finding category, or null when none does. */
 export function ruleForSource(
   rules: readonly GovernanceRule[],
-  source: string,
+  category: string,
 ): GovernanceRule | null {
-  return rules.find((rule) => rule.source === source) ?? null;
+  return rules.find((rule) => sourceMatchesCategory(rule.source, category)) ?? null;
 }
 
 /**
@@ -483,7 +496,7 @@ export type GovernanceRule = z.infer<typeof GovernanceRuleSchema>;
 
 export const GovernanceProfileSchema = z.object({
   id: z.string().uuid(),
-  version: z.number().int().nonnegative().default(1),
+  version: z.number().int().positive().default(1),
   style: StyleProfileSchema,
   rules: z.array(GovernanceRuleSchema).default([]),
   /*
@@ -519,7 +532,6 @@ export function createGovernanceProfile(
     version: 1,
     style,
     rules: [],
-    terminology: {},
     scope: {},
     protection: {},
     editorial: {},

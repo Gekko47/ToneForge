@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createEmptyProfile } from "../../../../src/core/domain/index";
 import { createRecord, newProfileId, updateDraft } from "../../../../src/core/domain/ProfileRecord";
 import {
+  CURRENT_STATE_VERSION,
   createProfileRecord,
   loadProfileRecord,
   loadState,
@@ -137,5 +138,61 @@ describe("persistence", () => {
     const created = createProfileRecord("Learned", NOW, createEmptyProfile("Learned", 1));
     expect(loadProfileRecord(created.id)?.name).toBe("Learned");
     expect(loadProfileRecord("00000000-0000-4000-8000-000000000000")).toBeNull();
+  });
+
+  it("round-trips decisionFallbackPolicy through localStorage", () => {
+    const state = loadState();
+    saveState({
+      ...state,
+      settings: { ...state.settings, decisionFallbackPolicy: "general_model" },
+    });
+
+    const reloaded = loadState();
+    expect(reloaded.settings.decisionFallbackPolicy).toBe("general_model");
+  });
+
+  it("falls back to unresolved for an invalid stored decisionFallbackPolicy", () => {
+    window.localStorage.setItem(
+      "ToneForge.State.v15",
+      JSON.stringify({
+        version: CURRENT_STATE_VERSION,
+        profileRecords: {},
+        settings: { decisionFallbackPolicy: "not-a-policy" },
+      }),
+    );
+
+    expect(loadState().settings.decisionFallbackPolicy).toBe("unresolved");
+  });
+
+  it("does not throw on a corrupt V1 semantic block around a valid profile", () => {
+    const valid = record("Untouched");
+    const corrupt = record("Corrupt semantic");
+    saveProfileRecord(valid);
+    saveProfileRecord(corrupt);
+
+    const key = "ToneForge.State.v15";
+    const raw = JSON.parse(window.localStorage.getItem(key) ?? "{}") as {
+      profileRecords: Record<string, { draft: { semantic: unknown } }>;
+    };
+    const corruptRecord = raw.profileRecords[corrupt.id];
+    if (!corruptRecord) throw new Error("expected the saved record");
+    corruptRecord.draft.semantic = { tone: "formal", formality: "not-a-number" };
+    window.localStorage.setItem(key, JSON.stringify(raw));
+
+    const loaded = loadState();
+    expect(loaded.profileRecords[valid.id]?.draft?.name).toBe("Untouched");
+    expect(loaded.profileRecords[corrupt.id]?.draft?.semantic.formality.score).toBe(50);
+  });
+
+  it("defaults an omitted state version to the current version on save", () => {
+    const state = loadState();
+    const { version: _version, ...withoutVersion } = state;
+    saveState(withoutVersion as unknown as Parameters<typeof saveState>[0]);
+
+    const raw = JSON.parse(window.localStorage.getItem("ToneForge.State.v15") ?? "{}") as {
+      version?: number;
+    };
+    expect(raw.version).toBe(CURRENT_STATE_VERSION);
+    expect(CURRENT_STATE_VERSION).toBe(15);
   });
 });

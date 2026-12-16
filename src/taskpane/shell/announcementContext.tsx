@@ -1,0 +1,79 @@
+import React from "react";
+import { useAnnouncement, type AnnouncementController } from "../settings/useAnnouncement";
+
+const ShellAnnouncementContext = React.createContext<AnnouncementController | null>(null);
+
+/**
+ * Provides the pane's one announcement controller above both shells.
+ *
+ * Living at the router rather than inside each AppShell means navigating between
+ * routes, or switching between the no-profile and profiled shells, does not
+ * replace the live region with a fresh empty one.
+ */
+export function AnnouncementProvider({ children }: { children: React.ReactNode }): React.ReactNode {
+  const controller = useAnnouncement();
+  return (
+    <ShellAnnouncementContext.Provider value={controller}>
+      {/*
+        The one polite live region for the whole pane. It lives above the shell
+        conditional so switching between the no-profile and profiled shells does
+        not unmount the region and replace it with an empty one (ADR-0062).
+      */}
+      <p className="sr-only" role="status" aria-live="polite" data-shell-announcement="true">
+        {controller.message ?? ""}
+      </p>
+      {children}
+    </ShellAnnouncementContext.Provider>
+  );
+}
+
+export function useShellAnnouncement(): AnnouncementController {
+  const controller = React.useContext(ShellAnnouncementContext);
+  if (controller === null) {
+    throw new Error("useShellAnnouncement must be used inside AnnouncementProvider");
+  }
+  return controller;
+}
+
+export function useOptionalShellAnnouncement(): AnnouncementController | null {
+  return React.useContext(ShellAnnouncementContext);
+}
+
+/**
+ * Announce a message whenever it changes, through the shell's one live region.
+ *
+ * The initial value is skipped: it is already visible text rather than an event
+ * that just happened. Outside a provider (standalone component renders) there is
+ * no pane region to speak from, so this is a no-op.
+ *
+ * The cleanup cancels only a pending announcement owned by this hook. It runs on
+ * each message change (so a transition to `null`, such as an assertive error
+ * replacing polite copy, cannot let the earlier polite sentence arrive late) and
+ * on unmount. It leaves the settled message and other surfaces' pending
+ * announcements alone.
+ */
+export function useShellAnnouncementOnChange(message: string | null): void {
+  const controller = useOptionalShellAnnouncement();
+  const previous = React.useRef<string | null>(message);
+  const owner = React.useRef<object>({});
+  React.useEffect(() => {
+    if (message !== previous.current) {
+      previous.current = message;
+      if (message !== null) controller?.announce(message, owner.current);
+    }
+    return () => {
+      controller?.cancelPending(owner.current);
+    };
+  }, [message, controller]);
+}
+
+/** Announce a route change once, without speaking the initial page title. */
+export function useRouteStatusAnnouncement(routeLabel: string): void {
+  const { announce } = useShellAnnouncement();
+  const previous = React.useRef(routeLabel);
+  React.useEffect(() => {
+    if (previous.current === routeLabel) return;
+    previous.current = routeLabel;
+    announce(routeLabel);
+  }, [routeLabel, announce]);
+}

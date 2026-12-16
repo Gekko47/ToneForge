@@ -21,6 +21,9 @@ export function retrieveC9(ctx: RetrievalContext): CheckRetrieval {
   let ordinal = 0;
 
   ctx.indices.sections.sections.forEach((section) => {
+    // Opening text before the first heading has no heading; a section
+    // subject requires a non-empty heading, so it is not a C9 subject.
+    if (section.trim().length === 0) return;
     const claimIds = ctx.indices.sections.claimsFor(section);
     const { kept, skipped } = capSubjectClaims(claimIds, ctx.maxPerSubject);
     blockOverflowSkipped += skipped;

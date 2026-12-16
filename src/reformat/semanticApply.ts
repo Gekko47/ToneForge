@@ -290,7 +290,9 @@ async function resolveTarget(
       start: anchor.startOffset,
       end: anchor.endOffset,
       unit: "character",
-      ...(nodeId === undefined ? {} : { target: { kind: "paragraph" as const, index: 0, nodeId } }),
+      // Selection anchors carry raw host range offsets. Mark them so the
+      // adapter does not translate them a second time as accept-all offsets.
+      coordinateSpace: "raw",
     },
   };
 }

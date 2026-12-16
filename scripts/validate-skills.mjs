@@ -54,6 +54,11 @@ const SKILL_ROOTS = [
   },
 ];
 
+const RULE_ROOTS = [
+  { label: ".cline/rules", dir: join(root, ".cline", "rules") },
+  { label: ".roo/rules", dir: join(root, ".roo", "rules") },
+];
+
 const NAME_RE = /^[a-z0-9-]+$/;
 let failures = 0;
 
@@ -137,11 +142,16 @@ function extractRefs(markdown) {
   return [...refs];
 }
 
-function main() {
+export function validateSkills({
+  skillRoots = SKILL_ROOTS,
+  ruleRoots = RULE_ROOTS,
+  repositoryRoot = root,
+} = {}) {
+  failures = 0;
   const MISSING_DIRS = new Set();
   const skillsByRoot = new Map();
 
-  for (const { label: rootLabel, dir: skillsDir, expected } of SKILL_ROOTS) {
+  for (const { label: rootLabel, dir: skillsDir, expected } of skillRoots) {
     if (!existsSync(skillsDir)) {
       fail(`skills directory missing: ${rootLabel}/`);
       MISSING_DIRS.add(rootLabel);
@@ -244,7 +254,7 @@ function main() {
       for (const ref of refs) {
         const abs = resolve(contentDirectory, ref);
         if (existsSync(abs)) continue;
-        const repositoryRelative = resolve(root, ref);
+        const repositoryRelative = resolve(repositoryRoot, ref);
         if (existsSync(repositoryRelative)) continue;
         fail(`${label}: referenced path missing: ${ref}`);
       }
@@ -260,7 +270,7 @@ function main() {
    * differ.
    */
   if (MISSING_DIRS.size === 0) {
-    const [first, second] = SKILL_ROOTS;
+    const [first, second] = skillRoots;
     const firstDirs = new Set(skillsByRoot.get(first.label) ?? []);
     const secondDirs = new Set(skillsByRoot.get(second.label) ?? []);
     const onlyInFirst = [...firstDirs].filter((name) => !secondDirs.has(name));
@@ -273,23 +283,56 @@ function main() {
       fail(
         `${first.label} is missing skills present in ${second.label}: ${onlyInSecond.join(", ")}`,
       );
-    if (onlyInFirst.length === 0 && onlyInSecond.length === 0)
+    if (onlyInFirst.length === 0 && onlyInSecond.length === 0) {
       pass(`${first.label} and ${second.label} hold the same skill set`);
+      const differing = [...firstDirs].filter((name) => {
+        const firstPath = join(first.dir, name, "SKILL.md");
+        const secondPath = join(second.dir, name, "SKILL.md");
+        if (!existsSync(firstPath) || !existsSync(secondPath)) return true;
+        return readFileSync(firstPath, "utf8") !== readFileSync(secondPath, "utf8");
+      });
+      if (differing.length > 0) {
+        fail(
+          `${first.label} and ${second.label} SKILL.md content differs: ${differing.join(", ")}`,
+        );
+      } else {
+        pass(`${first.label} and ${second.label} SKILL.md content matches`);
+      }
+    }
+  }
+
+  for (const { label, dir } of ruleRoots) {
+    if (!existsSync(dir) || !statSync(dir).isDirectory()) {
+      fail(`rules directory missing: ${label}/`);
+      continue;
+    }
+    const rules = readdirSync(dir).filter((name) => name.toLowerCase().endsWith(".md"));
+    if (rules.length === 0) {
+      fail(`no rule files found under ${label}/`);
+      continue;
+    }
+    const empty = rules.filter((name) => readFileSync(join(dir, name), "utf8").trim().length === 0);
+    if (empty.length > 0) {
+      fail(`empty rule files under ${label}/: ${empty.join(", ")}`);
+    } else {
+      pass(`${label}: ${rules.length} non-empty rule file(s)`);
+    }
   }
 
   if (failures > 0) {
     console.error(`\n${failures} skill validation failure(s).`);
-    process.exit(1);
+    return failures;
   }
   const validated =
-    MISSING_DIRS.size === 0 ? SKILL_ROOTS.length : SKILL_ROOTS.length - MISSING_DIRS.size;
+    MISSING_DIRS.size === 0 ? skillRoots.length : skillRoots.length - MISSING_DIRS.size;
   console.log(
     `\nAll skill checks passed — ${validated} skill root(s) validated: skills are discoverable (SKILL.md + frontmatter) and references resolve.`,
   );
+  return 0;
 }
 
-// Guarded so the parser can be imported by tests without running the whole
+// Guarded so the validator can be imported by tests without running the whole
 // validation, matching check-release-package.mjs and verify-bundle-secrets.mjs.
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main();
+  if (validateSkills() > 0) process.exit(1);
 }

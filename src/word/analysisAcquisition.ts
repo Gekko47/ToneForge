@@ -19,9 +19,10 @@ import {
   buildParagraphNodeId,
 } from "../core/domain/DocumentSnapshot";
 import type { StyleProfile } from "../core/domain/StyleProfile";
-import { hashText } from "../shared/utils/text";
+import { alignRawToReviewed, hashText } from "../shared/utils/text";
 import { describeError, logger } from "../shared/utils/logger";
 import { runInWord } from "../shared/office/officeHelpers";
+import { isProtectedNode, paragraphProtectionReason } from "../rules/protection";
 import { hashDocument, readBodyTextViews } from "./documentReader";
 import { normalizeAlignment } from "./formattingReader";
 import {
@@ -238,12 +239,31 @@ export const LOADABLE_PARAGRAPH_PROPERTIES = [
   "spaceBefore",
   // Spec §6's `ParagraphStandard`. These three are what a paragraph standard
   // can be compared against beyond style name and font, so without them a body
-  // or heading standard could only ever check the narrowest thing it read.
+  // or heading standard could only ever check the narrowest subset it read.
   "leftIndent",
   "rightIndent",
   "firstLineIndent",
   "font",
 ] as const;
+
+/**
+ * Explicit child paths for `Word.Font`.
+ *
+ * Loading bare `font` returns the child object proxy but does not populate its
+ * members; reading `font.name` on a real host then throws `PropertyNotLoaded`.
+ * Requesting the child names makes each value available, and `acquireScope`
+ * materialises the values into a plain DTO inside the transaction.
+ */
+const FONT_PROPERTY_PATHS = [
+  "font/name",
+  "font/size",
+  "font/color",
+  "font/bold",
+  "font/italic",
+  "font/underline",
+] as const;
+
+const STYLE_LOAD_PROPERTIES = ["name", "nameLocal", ...FONT_PROPERTY_PATHS] as const;
 
 /** One property name a `Word.Paragraph` can serve. */
 export type ParagraphProperty = (typeof LOADABLE_PARAGRAPH_PROPERTIES)[number];
@@ -478,47 +498,70 @@ export function planAcquisitionLoads(
    * against an empty section list and report the scope as served.
    */
   STRUCTURAL_SCOPES.forEach((entry) => {
+    /*
+     * Policy first, literally as in the degraded branch: a scope the author
+     * switched off is `notAttempted` even when the host also lacks the
+     * capability, because the remedy is the setting, not a different Word.
+     */
+    const policyWanted = entry.policyFlag === undefined || wanted(entry.policyFlag);
+    const sectionsWanted = entry.requiresSections !== true || wanted("includeSections");
+    if (!policyWanted || !sectionsWanted) {
+      // Not attempted by choice, so recorded apart from a host limitation:
+      // `coverage.ts` gives these two different remedies.
+      notAttempted.push(entry.token);
+      return;
+    }
     const capabilityPresent =
       capabilities[entry.capability] === true &&
       (!entry.requiresSections || capabilities.supportsSections === true);
-    if (capabilityPresent) {
-      if (entry.policyFlag !== undefined && !wanted(entry.policyFlag)) {
-        // Not attempted by choice, so recorded apart from a host limitation:
-        // `coverage.ts` gives these two different remedies.
-        notAttempted.push(entry.token);
-        return;
-      }
-      /*
-       * A host that *can* read sections, under a policy that switched them off,
-       * is not a host limitation either — the scope went unattempted because
-       * this plan did not ask for the collection it depends on. Recording it as
-       * served would report a scope as examined that nothing read.
-       */
-      if (entry.requiresSections === true && !structural.sectionCollection) {
-        notAttempted.push(entry.token);
-        return;
-      }
-      structural[entry.plan] = true;
+    if (!capabilityPresent) {
+      structuralSkipped.push(entry.token);
       return;
     }
-    structuralSkipped.push(entry.token);
+    /*
+     * A host that *can* read sections, under a policy that switched them off,
+     * is not a host limitation either — the scope went unattempted because
+     * this plan did not ask for the collection it depends on. Recording it as
+     * served would report a scope as examined that nothing read.
+     */
+    if (entry.requiresSections === true && !structural.sectionCollection) {
+      notAttempted.push(entry.token);
+      return;
+    }
+    structural[entry.plan] = true;
   });
 
   if (degraded) {
+    /*
+     * Policy-excluded scopes stay out of `skipped` here too. The degraded
+     * retry asked for nothing, but the two reasons still have different
+     * remedies: a scope the author switched off is not a host limitation, so
+     * it belongs in `notAttempted` with the never-acquired scopes. Only scopes
+     * the policy wanted (and the failed rich request therefore prevented) are
+     * reported as skipped/unsupported.
+     */
+    const degradedNotAttempted: string[] = [...NEVER_ACQUIRED_SCOPES];
+    const degradedSkipped: string[] = [
+      "styles",
+      ...CAPABILITY_PROPERTY_GROUPS.flatMap((group) => [...group.properties]),
+    ];
+    STRUCTURAL_SCOPES.forEach((entry) => {
+      const policyWanted = entry.policyFlag === undefined || wanted(entry.policyFlag);
+      const sectionsWanted = entry.requiresSections !== true || wanted("includeSections");
+      if (!policyWanted || !sectionsWanted) {
+        degradedNotAttempted.push(entry.token);
+        return;
+      }
+      degradedSkipped.push(entry.token);
+    });
     return {
       styleCollection: false,
       tableCollection: false,
       sectionCollection: false,
       headerFooterCollection: false,
       paragraphProperties: BASE_PARAGRAPH_PROPERTIES,
-      skipped: [
-        "styles",
-        ...CAPABILITY_PROPERTY_GROUPS.flatMap((group) => [...group.properties]),
-        ...STRUCTURAL_SCOPES.map((entry) => entry.token),
-      ],
-      // A degraded retry reads nothing at all, so every structural scope went
-      // unattempted for the same reason: the request failed, not the policy.
-      notAttempted: [...NEVER_ACQUIRED_SCOPES],
+      skipped: degradedSkipped,
+      notAttempted: degradedNotAttempted,
     };
   }
 
@@ -710,13 +753,13 @@ async function acquireScope(
     const sectionItems = Array.isArray(sections?.items) ? (sections.items as Office.Section[]) : [];
     let syncCount = 1;
 
-    const bulkProperties = plan.paragraphProperties.filter(
-      (property) => !PER_PARAGRAPH_PROPERTIES.includes(property),
-    );
+    const bulkProperties = plan.paragraphProperties
+      .filter((property) => !PER_PARAGRAPH_PROPERTIES.includes(property))
+      .flatMap((property) => (property === "font" ? [...FONT_PROPERTY_PATHS] : [property]));
     paragraphItems.forEach((paragraph) => {
       paragraph.load?.(bulkProperties);
     });
-    styleItems.forEach((style) => style.load?.(["name", "nameLocal", "font"]));
+    styleItems.forEach((style) => style.load?.([...STYLE_LOAD_PROPERTIES]));
     tableItems.forEach((table) => table.load?.([...LOADABLE_TABLE_PROPERTIES]));
     // Only the 1.1 members. `pageSetup` is deliberately absent from this list;
     // see `acquirePageSetup` for why it costs a transaction of its own.
@@ -858,13 +901,118 @@ async function acquireScope(
         }))
       : null;
 
+    /*
+     * Materialise plain DTOs inside the transaction. Office proxies hold their
+     * request context and refuse child reads once the transaction ends or when
+     * the child path was never loaded; the nested `font/*` values are therefore
+     * copied here, while the loaded scalar properties keep their planned read
+     * guards.
+     */
+    const optional = <T>(property: ParagraphProperty, read: () => T): T | undefined => {
+      if (!plan.paragraphProperties.includes(property)) return undefined;
+      try {
+        const value = read();
+        return value === undefined ? undefined : value;
+      } catch {
+        return undefined;
+      }
+    };
+    const materialiseFont = (
+      font: FontView | undefined,
+      readKey: (key: keyof FontView) => unknown,
+    ): FontView | undefined => {
+      if (font === undefined || font === null) return undefined;
+      const out: FontView = {};
+      let any = false;
+      (["name", "size", "color", "bold", "italic", "underline"] as const).forEach((key) => {
+        try {
+          const value = readKey(key);
+          if (value !== undefined) {
+            (out as Record<string, unknown>)[key] = value;
+            any = true;
+          }
+        } catch {
+          // One unread child costs that child, not the scan.
+        }
+      });
+      return any ? out : undefined;
+    };
+    const materialisedParagraphs: ParagraphView[] = paragraphItems.map((paragraph) => {
+      const out: ParagraphView = {};
+      const text = optional("text", () => paragraph.text);
+      if (text !== undefined) out.text = text;
+      const uniqueLocalId = optional("uniqueLocalId", () => paragraph.uniqueLocalId);
+      if (uniqueLocalId !== undefined) out.uniqueLocalId = uniqueLocalId;
+      const style = optional("style", () => paragraph.style);
+      if (style !== undefined) out.style = style;
+      const styleBuiltIn = optional("styleBuiltIn", () => paragraph.styleBuiltIn);
+      if (styleBuiltIn !== undefined) out.styleBuiltIn = styleBuiltIn;
+      const isListItem = optional("isListItem", () => paragraph.isListItem);
+      if (isListItem !== undefined) out.isListItem = isListItem;
+      if (isListItem === true) {
+        const level = optional("listItem", () => paragraph.listItem?.level);
+        if (typeof level === "number") out.listItem = { level };
+      }
+      const alignment = optional("alignment", () => paragraph.alignment);
+      if (alignment !== undefined) out.alignment = alignment;
+      const lineSpacing = optional("lineSpacing", () => paragraph.lineSpacing);
+      if (lineSpacing !== undefined) out.lineSpacing = lineSpacing;
+      const spaceAfter = optional("spaceAfter", () => paragraph.spaceAfter);
+      if (spaceAfter !== undefined) out.spaceAfter = spaceAfter;
+      const spaceBefore = optional("spaceBefore", () => paragraph.spaceBefore);
+      if (spaceBefore !== undefined) out.spaceBefore = spaceBefore;
+      const leftIndent = optional("leftIndent", () => paragraph.leftIndent);
+      if (leftIndent !== undefined) out.leftIndent = leftIndent;
+      const rightIndent = optional("rightIndent", () => paragraph.rightIndent);
+      if (rightIndent !== undefined) out.rightIndent = rightIndent;
+      const firstLineIndent = optional("firstLineIndent", () => paragraph.firstLineIndent);
+      if (firstLineIndent !== undefined) out.firstLineIndent = firstLineIndent;
+      if (plan.paragraphProperties.includes("font")) {
+        try {
+          const liveFont = paragraph.font;
+          const font = materialiseFont(
+            liveFont,
+            (key) => (liveFont as unknown as Record<string, unknown>)[key],
+          );
+          if (font !== undefined) out.font = font;
+        } catch {
+          // A host that will not serve the font family reads as not read.
+        }
+      }
+      return out;
+    });
+    const materialisedStyles: StyleView[] = styleItems.map((style) => {
+      const out: StyleView = {};
+      try {
+        if (typeof style.name === "string") out.name = style.name;
+      } catch {
+        // Not read.
+      }
+      try {
+        if (typeof style.nameLocal === "string") out.nameLocal = style.nameLocal;
+      } catch {
+        // Not read.
+      }
+      try {
+        const liveFont = style.font;
+        const font = materialiseFont(
+          liveFont,
+          (key) => (liveFont as unknown as Record<string, unknown>)[key],
+        );
+        if (font !== undefined) out.font = font;
+      } catch {
+        // Not read.
+      }
+      return out;
+    });
+
     return {
       context,
       fullText,
       rawText,
       analysisText,
-      paragraphItems,
-      styleItems,
+      paragraphItems: materialisedParagraphs,
+      styleItems: materialisedStyles,
       syncCount,
       paragraphOffsets,
       tableItems: plan.tableCollection
@@ -1067,20 +1215,21 @@ export async function acquireAnalysisContext(
   const snapshot = buildSnapshot(acquired, maxChars, plan);
   const formatting = buildFormatting(acquired, maxChars, plan);
   const governedNodes = snapshot.nodes.map((node) => {
+    // Read-only host ranges (tables, sections, headers/footers) stay examined;
+    // only policy protection removes a node from governance.
+    if (!node.editable) return node;
+    if (!isProtectedNode(node, [], policy)) return node;
     const reason = node.protectionReason;
-    const protectedByPolicy =
-      (reason === "quote" || reason === "quoted-text") && policy.protection.protectQuotedText;
-    const captionProtected = reason === "caption" && policy.protection.protectCaptions;
-    const commentProtected = reason === "comment" && policy.protection.protectComments;
-    const lockedProtected = policy.protection.userLockedRanges.includes(node.nodeId);
-    if (!protectedByPolicy && !captionProtected && !commentProtected && !lockedProtected)
-      return node;
     return {
       ...node,
       editable: false,
       includedInGovernance: false,
       includedInAIReview: false,
-      protectionReason: reason ?? (lockedProtected ? "user-locked" : "governance-protected"),
+      protectionReason:
+        reason ??
+        (policy.protection.userLockedRanges.includes(node.nodeId)
+          ? "user-locked"
+          : "governance-protected"),
     };
   });
   const acquisition: AcquisitionDiagnostics = {
@@ -1157,8 +1306,8 @@ function buildSnapshot(
       includedInAIReview: true,
     },
   ];
-  let offset = 0;
-  let bodyCursor = 0;
+  let analysisCursor = 0;
+  let rawCursor = 0;
   acquired.paragraphItems.forEach((paragraph, index) => {
     const text = typeof paragraph.text === "string" ? paragraph.text : "";
     const styleName = plannedStyleName(paragraph, plan);
@@ -1171,32 +1320,43 @@ function buildSnapshot(
       text,
     });
     const sourcePath = `body/paragraph/${index}`;
-    const isQuoted = /"(?:[^"\\]|\\.)*"/.test(text);
-    const isCaption = /^(?:caption|figure|table)\b/i.test(styleName);
+    const protectionReason = paragraphProtectionReason({ text, styleName });
     /*
-     * Offsets come from the Word range API (`Paragraph.getRange("Whole")`), which
-     * serves them in the raw body text — the same coordinate space
-     * `Range.set`/`Range.select` count. The `indexOf` fallback is kept only for
-     * hosts that do not serve range offsets.
+     * Two coordinate spaces, kept explicit.
      *
-     * `Range.set`/`Range.select` count every character Word holds, including text a
-     * tracked revision has marked for deletion, while `getReviewedText("Current")`
-     * omits it. Locating against the accept-all view therefore made every finding
-     * after a tracked deletion land too early in the raw view — the navigation,
-     * precondition and mutation passes inherited the same wrong offset. See ADR-0144.
+     * Word range APIs (`Paragraph.getRange("Whole")`, `Range.set`) count the
+     * raw body text, which still includes text a tracked revision marked for
+     * deletion. Detection and every finding/change/protection comparison use
+     * the accept-all view (`getReviewedText("Current")`), which omits it.
+     * Comparing a finding range in one space against a node range in the other
+     * let a protected span drift out of overlap after a tracked deletion.
+     *
+     * `sourceRange.startOffset`/`endOffset` are therefore analysis-view offsets,
+     * and `rawStartOffset`/`rawEndOffset` carry the raw positions for APIs that
+     * still need them (ADR-0144).
      */
     const offsets = paragraphOffsetAt(acquired, index);
-    const rangeStart = offsets?.start;
-    const rangeEnd = offsets?.end;
-    let startOffset: number;
-    if (rangeStart !== undefined) {
-      startOffset = rangeStart;
-    } else {
-      const locatedStart = acquired.rawText.indexOf(text, bodyCursor);
-      startOffset = locatedStart >= 0 ? locatedStart : offset;
+    let rawStart = offsets?.start;
+    let rawEnd = offsets?.end;
+    if (rawStart === undefined) {
+      const locatedRaw = acquired.rawText.indexOf(text, rawCursor);
+      rawStart = locatedRaw >= 0 ? locatedRaw : rawCursor;
     }
-    const endOffset = rangeEnd ?? startOffset + text.length;
-    bodyCursor = endOffset;
+    if (rawEnd === undefined) rawEnd = rawStart + text.length;
+    rawCursor = rawEnd;
+    const mappedStart = alignRawToReviewed(acquired.fullText, acquired.rawText, rawStart);
+    const mappedEnd = alignRawToReviewed(acquired.fullText, acquired.rawText, rawEnd);
+    let startOffset: number;
+    let endOffset: number;
+    if (mappedStart >= 0 && mappedEnd >= mappedStart) {
+      startOffset = Math.min(mappedStart, acquired.fullText.length);
+      endOffset = Math.min(mappedEnd, acquired.fullText.length);
+    } else {
+      const locatedStart = acquired.fullText.indexOf(text, analysisCursor);
+      startOffset = locatedStart >= 0 ? locatedStart : analysisCursor;
+      endOffset = Math.min(startOffset + text.length, acquired.fullText.length);
+    }
+    analysisCursor = Math.max(analysisCursor, endOffset);
     nodes.push({
       nodeId,
       type: heading ? "heading" : isListItem === true ? "listItem" : "paragraph",
@@ -1207,14 +1367,18 @@ function buildSnapshot(
         paragraphIndex: index,
         startOffset,
         endOffset,
+        rawStartOffset: rawStart,
+        rawEndOffset: rawEnd,
         structuralPath: sourcePath,
       },
-      editable: !isQuoted && !isCaption,
-      includedInGovernance: !isQuoted && !isCaption,
-      includedInAIReview: !isQuoted && !isCaption,
-      ...(isQuoted || isCaption ? { protectionReason: isQuoted ? "quoted-text" : "caption" } : {}),
+      // Protection is applied from the policy in `acquireAnalysisContext`, after
+      // this snapshot is built. Hard-coding `editable: false` here prevented a
+      // policy that turns quoted-text or caption protection off from loosening it.
+      editable: true,
+      includedInGovernance: true,
+      includedInAIReview: true,
+      ...(protectionReason === undefined ? {} : { protectionReason }),
     });
-    offset = endOffset;
   });
   /*
    * One node per structural object the scan read.
@@ -1642,9 +1806,10 @@ function deriveAcquisitionProvenance(
  * unconditionally is the same defect as the `listItem.level` read — the proxy
  * throws `PropertyNotLoaded` rather than answering `undefined`.
  *
- * "Normal" is the honest answer when the style was not loaded: it is the style
- * Word applies by default, and reporting it as a name ToneForge actually read
- * would be a claim the plan cannot support.
+ * An unread style is an empty string, not `"Normal"`. Claiming `Normal` when
+ * the host does not serve style names produced false body/list-style and
+ * list-level findings; the analyzer treats an empty name as "not read" and
+ * gates style-derived claims on `supportsStyles`.
  */
 function plannedStyleName(paragraph: ParagraphView, plan: AcquisitionLoadPlan): string {
   const style = readPlanned(plan, "style", () => paragraph.style);
@@ -1657,7 +1822,7 @@ function plannedStyleName(paragraph: ParagraphView, plan: AcquisitionLoadPlan): 
   ) {
     return (style as { name: string }).name.trim();
   }
-  return "Normal";
+  return "";
 }
 
 /**

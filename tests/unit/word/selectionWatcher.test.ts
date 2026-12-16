@@ -24,8 +24,45 @@ import {
 import { logger } from "../../../src/shared/utils/logger";
 
 interface FakeContext {
-  addHandlerAsync?: (eventType: string, callback: () => void) => Promise<unknown>;
-  removeHandlerAsync?: (eventType: string, options?: { id?: string }) => Promise<unknown>;
+  addHandlerAsync?: (
+    eventType: string,
+    callback: () => void,
+    result?: (asyncResult: { status: number }) => void,
+  ) => void | Promise<unknown>;
+  removeHandlerAsync?: (
+    eventType: string,
+    options?: { id?: string; handler?: unknown },
+    result?: (asyncResult: { status: number }) => void,
+  ) => void | Promise<unknown>;
+}
+
+const SUCCEEDED = { status: 0 };
+const FAILED = { status: 1 };
+
+/** A callback-style add that reports success, matching the real API. */
+function succeedsOnAdd(): ReturnType<typeof vi.fn> {
+  return vi.fn(
+    (
+      _eventType: string,
+      _callback: () => void,
+      result?: (asyncResult: { status: number }) => void,
+    ) => {
+      result?.(SUCCEEDED);
+    },
+  );
+}
+
+/** A callback-style remove that reports success, matching the real API. */
+function succeedsOnRemove(): ReturnType<typeof vi.fn> {
+  return vi.fn(
+    (
+      _eventType: string,
+      _options?: { id?: string; handler?: unknown },
+      result?: (asyncResult: { status: number }) => void,
+    ) => {
+      result?.(SUCCEEDED);
+    },
+  );
 }
 
 /**
@@ -39,8 +76,8 @@ interface FakeContext {
  */
 function installOffice(context: FakeContext | null): FakeContext {
   const installed = context ?? {
-    addHandlerAsync: vi.fn(async () => ({ value: { id: "reg-1" } })),
-    removeHandlerAsync: vi.fn(async () => undefined),
+    addHandlerAsync: succeedsOnAdd(),
+    removeHandlerAsync: succeedsOnRemove(),
   };
   /*
    * The handlers live on `Office.context.document`, which is where Office
@@ -177,24 +214,46 @@ describe("the document-selection watcher", () => {
 
     await stopWatchingDocumentSelection();
 
-    expect(context.removeHandlerAsync).toHaveBeenCalledWith("documentSelectionChanged", {
-      handler: expect.any(Function),
-    });
+    expect(context.removeHandlerAsync).toHaveBeenCalledWith(
+      "documentSelectionChanged",
+      { handler: expect.any(Function) },
+      expect.any(Function),
+    );
     expect(isWatchingDocumentSelection()).toBe(false);
   });
 
   it("still unsubscribes by handler when the host handed back no registration", async () => {
     const context = installOffice({
-      addHandlerAsync: vi.fn(async () => undefined),
-      removeHandlerAsync: vi.fn(async () => undefined),
+      addHandlerAsync: succeedsOnAdd(),
+      removeHandlerAsync: succeedsOnRemove(),
     });
     await watchDocumentSelection(() => undefined, { debounceMs: 10 });
 
     await stopWatchingDocumentSelection();
 
-    expect(context.removeHandlerAsync).toHaveBeenCalledWith("documentSelectionChanged", {
-      handler: expect.any(Function),
+    expect(context.removeHandlerAsync).toHaveBeenCalledWith(
+      "documentSelectionChanged",
+      { handler: expect.any(Function) },
+      expect.any(Function),
+    );
+  });
+
+  it("declines when the host refuses the subscription in the async callback", async () => {
+    installOffice({
+      addHandlerAsync: vi.fn(
+        (
+          _eventType: string,
+          _callback: () => void,
+          result?: (asyncResult: { status: number }) => void,
+        ) => {
+          result?.(FAILED);
+        },
+      ),
+      removeHandlerAsync: succeedsOnRemove(),
     });
+
+    await expect(watchDocumentSelection(() => undefined)).resolves.toBe(false);
+    expect(isWatchingDocumentSelection()).toBe(false);
   });
 
   it("drops a debounce still in flight, because the page it called is gone", async () => {
@@ -210,14 +269,43 @@ describe("the document-selection watcher", () => {
   });
 
   it("does not reject when the host refuses the unsubscribe", async () => {
+    const warn = vi.spyOn(logger, "warn");
     installOffice({
-      addHandlerAsync: vi.fn(async () => ({ value: { id: "reg-1" } })),
-      removeHandlerAsync: vi.fn(async () => Promise.reject(new Error("already gone"))),
+      addHandlerAsync: succeedsOnAdd(),
+      removeHandlerAsync: vi.fn(() => Promise.reject(new Error("already gone"))),
     });
     await watchDocumentSelection(() => undefined, { debounceMs: 10 });
 
     await expect(stopWatchingDocumentSelection()).resolves.toBeUndefined();
     expect(isWatchingDocumentSelection()).toBe(false);
+    expect(warn).toHaveBeenCalledWith(
+      "Word refused to remove the document-selection subscription",
+      expect.objectContaining({ refusalCategory: "selection_event_unsubscribe_failed" }),
+    );
+  });
+
+  it("reports an async callback unsubscribe refusal without rejecting", async () => {
+    const warn = vi.spyOn(logger, "warn");
+    installOffice({
+      addHandlerAsync: succeedsOnAdd(),
+      removeHandlerAsync: vi.fn(
+        (
+          _eventType: string,
+          _options?: { id?: string; handler?: unknown },
+          result?: (asyncResult: { status: number }) => void,
+        ) => {
+          result?.(FAILED);
+        },
+      ),
+    });
+    await watchDocumentSelection(() => undefined, { debounceMs: 10 });
+
+    await expect(stopWatchingDocumentSelection()).resolves.toBeUndefined();
+    expect(isWatchingDocumentSelection()).toBe(false);
+    expect(warn).toHaveBeenCalledWith(
+      "Word refused to remove the document-selection subscription",
+      expect.objectContaining({ refusalCategory: "selection_event_unsubscribe_failed" }),
+    );
   });
 
   it("says so when a host can subscribe but cannot unsubscribe", async () => {
@@ -228,7 +316,7 @@ describe("the document-selection watcher", () => {
      * prevent.
      */
     const context = installOffice({
-      addHandlerAsync: vi.fn(async () => ({ value: { id: "reg-1" } })),
+      addHandlerAsync: succeedsOnAdd(),
     });
     await watchDocumentSelection(() => undefined, { debounceMs: 10 });
 

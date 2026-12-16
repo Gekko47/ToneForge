@@ -20,6 +20,12 @@ export interface RetryOptions {
   maxDelayMs: number;
   isRetryable: (err: unknown) => boolean;
   /**
+   * Caller cancellation. Checked before every attempt and during the backoff
+   * wait, so a cancelled request stops promptly instead of sleeping through the
+   * delay and retrying an already-aborted call.
+   */
+  signal?: AbortSignal;
+  /**
    * The source of the jitter fraction, injected so a test can make the delay
    * deterministic. Defaults to `Math.random`.
    */
@@ -45,7 +51,40 @@ export interface RetryOptions {
   now?: () => number;
 }
 
+/** Validate retry settings at the programmatic boundary. */
+export function assertRetryOptions(opts: { maxRetries: number; timeoutMs?: number }): void {
+  if (!Number.isInteger(opts.maxRetries) || opts.maxRetries < 0) {
+    throw new RangeError("maxRetries must be a non-negative integer");
+  }
+  if (opts.timeoutMs !== undefined && (!Number.isFinite(opts.timeoutMs) || opts.timeoutMs <= 0)) {
+    throw new RangeError("timeoutMs must be a positive finite number");
+  }
+}
+
+function abortError(): DOMException {
+  return new DOMException("The operation was aborted.", "AbortError");
+}
+
+function waitForDelay(delayMs: number, signal: AbortSignal | undefined): Promise<void> {
+  if (signal === undefined) {
+    return new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+  if (signal.aborted) return Promise.reject(abortError());
+  return new Promise((resolve, reject) => {
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      reject(abortError());
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, delayMs);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 export async function withRetry<T>(fn: () => Promise<T>, opts: RetryOptions): Promise<T> {
+  assertRetryOptions(opts);
   const random = opts.random ?? Math.random;
   const now = opts.now ?? (() => Date.now());
   let lastError: unknown;
@@ -54,6 +93,7 @@ export async function withRetry<T>(fn: () => Promise<T>, opts: RetryOptions): Pr
   let waitMs = 0;
   const attempts = Array.from({ length: opts.maxRetries + 1 }, (_, i) => i);
   for (const attempt of attempts) {
+    if (opts.signal?.aborted) throw abortError();
     const startedAt = now();
     try {
       const value = await fn();
@@ -83,7 +123,7 @@ export async function withRetry<T>(fn: () => Promise<T>, opts: RetryOptions): Pr
           : Math.min(Math.max(0, requested), opts.maxDelayMs);
       opts.onAttempt?.({ index: attempt, durationMs, waitMs, outcome: "error" });
       waitMs = delay;
-      await new Promise((r) => setTimeout(r, delay));
+      await waitForDelay(delay, opts.signal);
     }
   }
   throw lastError;

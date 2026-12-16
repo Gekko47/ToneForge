@@ -20,8 +20,17 @@ export function redactSensitiveText(text: string): string {
 }
 
 const SENSITIVE_FIELD = /key|token|secret|password|auth|credential|cookie|header/i;
+/**
+ * Keys whose string values may contain document or prompt content.
+ *
+ * Fail-closed by design: a content-bearing key added later should be redacted
+ * even if its name was not anticipated. The allowlist for diagnostic failure
+ * fields below is checked first, so `errorName`/`errorCode`/`errorMessage` stay
+ * visible while an arbitrary `answer`, `selection`, `paragraph`, or `excerpt`
+ * is redacted.
+ */
 const PROMPT_OR_TEXT_FIELD =
-  /prompt|instruction|document|content|text|message|evidence|actual|expected|error|reason/i;
+  /prompt|instruction|document|content|text|message|evidence|actual|expected|error|reason|answer|response|reply|completion|selection|selected|body|paragraph|original|proposed|sample|excerpt|quote|quotation|snippet|notes?|draft|output|input/i;
 
 /**
  * Diagnostic fields that carry a failure reason rather than document content.

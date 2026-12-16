@@ -42,6 +42,12 @@ describe("classifyProviderFailure", () => {
     );
   });
 
+  it("reads an invalid response with a 2xx status as a response parse failure", () => {
+    expect(classifyProviderFailure(providerError(200, false), false)).toBe(
+      "E_RESPONSE_SCHEMA_INVALID",
+    );
+  });
+
   it("reads a failure with no status as never having reached a provider", () => {
     // A timeout or a network fault: no status, worth retrying.
     expect(classifyProviderFailure(providerError(undefined, true), false)).toBe(

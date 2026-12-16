@@ -265,10 +265,10 @@ export function detailFor(category: string): string {
   if (declared?.categories?.[category] !== undefined) {
     return declared.categories[category];
   }
-  for (const label of Object.values(FINDING_LABELS)) {
-    const detail = label.categories?.[category];
-    if (detail !== undefined) return detail;
-  }
+  const detail = Object.values(FINDING_LABELS)
+    .map((label) => label.categories?.[category])
+    .find((value) => value !== undefined);
+  if (detail !== undefined) return detail;
   const leaf = category.split(".").pop() ?? category;
   return humanise(leaf);
 }

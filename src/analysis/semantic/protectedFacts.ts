@@ -274,6 +274,21 @@ function extractDates(text: string, claims: Claim[]): ProtectedFact[] {
     },
     claims,
   );
+  const monthFirst = claimFacts(
+    "date",
+    text,
+    /\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4}\b/gi,
+    (match) => {
+      const parsed = /^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})$/.exec(match[0]);
+      if (parsed === null) return null;
+      const month = MONTH_NUMBER.get(String(parsed[1]).toLowerCase());
+      const day = Number(parsed[2]);
+      const year = Number(parsed[3]);
+      if (month === undefined || !Number.isFinite(day) || !Number.isFinite(year)) return null;
+      return { value: `${year}-${pad(month)}-${pad(day)}`, certain: true };
+    },
+    claims,
+  );
   const iso = claimFacts(
     "date",
     text,
@@ -285,7 +300,7 @@ function extractDates(text: string, claims: Claim[]): ProtectedFact[] {
     },
     claims,
   );
-  return [...named, ...iso].sort((left, right) => left.start - right.start);
+  return [...named, ...monthFirst, ...iso].sort((left, right) => left.start - right.start);
 }
 
 function extractDurations(text: string, claims: Claim[]): ProtectedFact[] {
@@ -294,8 +309,9 @@ function extractDurations(text: string, claims: Claim[]): ProtectedFact[] {
     text,
     // The unit is captured, not merely matched: `normaliseQuantity` keys on it, so
     // without the group `3 days` and `3 weeks` would share one identity and a
-    // model that changed the unit would pass the duration check.
-    new RegExp(`\\b(\\d+(?:\\.\\d+)?)\\s*(${UNIT_PATTERN})`, "gi"),
+    // model that changed the unit would pass the duration check. A hyphen between
+    // number and unit is presentation, so `42-day` and `42 days` share an identity.
+    new RegExp(`\\b(\\d+(?:\\.\\d+)?)\\s*[-–]?\\s*(${UNIT_PATTERN})`, "gi"),
     (match) => ({
       value: normaliseQuantity(match[1] ?? "", match[2] ?? ""),
       certain: true,
@@ -523,6 +539,15 @@ export function extractProtectedFacts(text: string): ProtectedFact[] {
   return facts.sort((left, right) => left.start - right.start);
 }
 
+const CASE_INSENSITIVE_NAME_KINDS: ReadonlySet<ProtectedFactKind> = new Set([
+  "partyName",
+  "suspectedEntity",
+]);
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 /**
  * Protected tokens from `text` that also appear in `facts`.
  *
@@ -531,10 +556,30 @@ export function extractProtectedFacts(text: string): ProtectedFact[] {
  * may still write "the delay at Ardmore Construction Group" into a profile
  * description, and the only reliable way to notice is to compare against what
  * was sent.
+ *
+ * Party and suspected-entity identities are also matched case-insensitively,
+ * because the extractor requires capitalisation and a lowercase mention is still
+ * the same document fact. The returned surface and offsets come from the matched
+ * free text, so a refusal quotes where the leak actually is.
  */
 export function findFactsPresentIn(text: string, facts: readonly ProtectedFact[]): ProtectedFact[] {
   const present = new Map(extractProtectedFacts(text).map((fact) => [fact.value, fact]));
-  return facts
-    .filter((fact) => present.has(fact.value))
-    .map((fact) => present.get(fact.value) as ProtectedFact);
+  return facts.flatMap((fact) => {
+    const exact = present.get(fact.value);
+    if (exact !== undefined) return [exact];
+    if (!CASE_INSENSITIVE_NAME_KINDS.has(fact.kind)) return [];
+    const identity = fact.value.slice(fact.value.indexOf(":") + 1).trim();
+    if (identity.length === 0) return [];
+    const pattern = identity.split(/\s+/).map(escapeRegExp).join("\\s+");
+    const match = new RegExp(`\\b${pattern}\\b`, "i").exec(text);
+    if (match === null) return [];
+    return [
+      {
+        ...fact,
+        surface: match[0],
+        start: match.index,
+        end: match.index + match[0].length,
+      },
+    ];
+  });
 }

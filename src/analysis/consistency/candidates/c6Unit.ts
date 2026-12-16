@@ -8,8 +8,10 @@
  * assert values in compatible but different
  * units. The units are converted to the
  * dimension's base unit before comparison —
- * the subject carries the base unit, so "two
- * weeks" and "14 days" meet as one measure.
+ * a quantum subject carries the base unit, and
+ * the retrieval reason codes record it for
+ * every subject kind, so "two weeks" and
+ * "14 days" meet as one measure.
  *
  * A unit the engine cannot convert is never
  * guessed at: two unknown units are compatible
@@ -64,14 +66,16 @@ export function retrieveC6(ctx: RetrievalContext): CheckRetrieval {
     const { kept, skipped } = capSubjectClaims(claimIds, ctx.maxPerSubject);
     blockOverflowSkipped += skipped;
     ordinal += 1;
+    const candidateSubject: DecisionSubject =
+      subject.kind === "quantum" ? { ...subject, unit: base } : subject;
     candidates.push(
       makeCandidate(
         "C6",
         ordinal,
-        subject,
+        candidateSubject,
         kept,
         {
-          reasonCodes: [...reasonCodes, "convert-units"],
+          reasonCodes: [...reasonCodes, "convert-units", `base-unit:${base}`],
           sharedEntityIds: kept
             .map((id) => ctx.indices.claims.byId(id))
             .filter((c) => c !== null)

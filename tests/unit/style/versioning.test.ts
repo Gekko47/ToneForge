@@ -56,9 +56,37 @@ describe("diffProfiles", () => {
     const fields = diff.changes.map((c) => c.field);
     expect(fields).toContain("Banned terms");
     expect(fields).toContain("Preferred terminology");
+    expect(fields.filter((field) => field === "Preferred terminology")).toHaveLength(1);
+    expect(fields).not.toContain("Language");
     const banned = diff.changes.find((c) => c.field === "Banned terms");
     expect(banned?.from).toBe("None");
     expect(banned?.to).toBe("utilize");
+  });
+
+  it.each([
+    ["Em dash", { emDash: "hyphen" }],
+    ["En dash spacing", { enDashSpacing: "tight" }],
+    ["Double quotes", { doubleQuotes: "straight" }],
+    ["Single quotes", { singleQuotes: "straight" }],
+    ["Apostrophes", { apostrophes: "straight" }],
+    ["Decimal separator", { decimalSeparator: "comma" }],
+    ["Thousands separator", { thousandsSeparator: "comma" }],
+    ["Ellipsis", { ellipsis: "three-dots" }],
+    ["Normalise whitespace", { normaliseWhitespace: false }],
+    ["Flag tabs", { flagTabs: false }],
+    ["Non-breaking space", { nonBreakingSpace: "preserve" }],
+    ["Slash spacing", { slashSpacing: "spaced" }],
+    ["Space before parenthesis", { spaceBeforeParenthesis: true }],
+    ["Space after hyphen", { spaceAfterHyphen: true }],
+  ] as const)("reports a change to %s with a nonzero count", (label, overrides) => {
+    const from = createEmptyProfile("Saved profile");
+    const to = StyleProfileSchema.parse({
+      ...from,
+      typography: { ...from.typography, ...overrides },
+    });
+    const diff = diffProfiles(from, to);
+    expect(diff.changedCount).toBeGreaterThan(0);
+    expect(diff.changes.map((change) => change.field)).toContain(label);
   });
 
   it("reports a change to the retained spelling-variant metadata", () => {

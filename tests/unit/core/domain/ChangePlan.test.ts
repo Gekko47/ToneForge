@@ -100,6 +100,21 @@ describe("ChangePlanSchema", () => {
     });
     expect(result.success).toBe(true);
   });
+
+  it("requires a positive governance policy revision when one is supplied", () => {
+    const base = {
+      id: "123e4567-e89b-12d3-a456-426614174000",
+      docHash: "abc123",
+      baseDocId: "doc-1",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      changes: [validChange],
+      conflicts: [],
+    };
+    expect(ChangePlanSchema.safeParse({ ...base, governancePolicyRevision: 1 }).success).toBe(true);
+    expect(ChangePlanSchema.safeParse({ ...base, governancePolicyRevision: 0 }).success).toBe(
+      false,
+    );
+  });
 });
 
 describe("createChangePlan", () => {

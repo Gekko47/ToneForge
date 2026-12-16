@@ -155,6 +155,48 @@ describe("taskpane navigation instructions", () => {
     }
   });
 
+  it("delivers one instruction once when storage and the live channel both carry it", async () => {
+    const seen: unknown[] = [];
+    const unsubscribe = subscribeToTaskpaneTarget((navigation) => seen.push(navigation));
+    const otherDocument = new BroadcastChannel("ToneForge.TaskpaneNavigation.live");
+    try {
+      setTaskpaneTarget("review", "scan");
+      const stored = window.localStorage.getItem(TASKPANE_NAVIGATION_KEY);
+      expect(stored).not.toBeNull();
+      otherDocument.postMessage(JSON.parse(stored ?? "{}"));
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: TASKPANE_NAVIGATION_KEY, newValue: stored }),
+      );
+
+      await vi.waitFor(() => expect(seen).toEqual([{ target: "review", action: "scan" }]));
+      // Give the other route time to arrive as well; it must be suppressed.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(seen).toEqual([{ target: "review", action: "scan" }]);
+      expect(window.localStorage.getItem(TASKPANE_NAVIGATION_KEY)).toBeNull();
+      expect(consumeTaskpaneTarget()).toBeNull();
+    } finally {
+      otherDocument.close();
+      unsubscribe();
+    }
+  });
+
+  it("clears the stored instruction when only the live channel delivers", async () => {
+    const seen: unknown[] = [];
+    const unsubscribe = subscribeToTaskpaneTarget((navigation) => seen.push(navigation));
+    const otherDocument = new BroadcastChannel("ToneForge.TaskpaneNavigation.live");
+    try {
+      setTaskpaneTarget("debugging");
+      const stored = window.localStorage.getItem(TASKPANE_NAVIGATION_KEY);
+      otherDocument.postMessage(JSON.parse(stored ?? "{}"));
+      await vi.waitFor(() => expect(seen).toEqual([{ target: "debugging" }]));
+      expect(window.localStorage.getItem(TASKPANE_NAVIGATION_KEY)).toBeNull();
+      expect(consumeTaskpaneTarget()).toBeNull();
+    } finally {
+      otherDocument.close();
+      unsubscribe();
+    }
+  });
+
   it("ignores a storage event for an unrelated key", () => {
     const seen: unknown[] = [];
     const unsubscribe = subscribeToTaskpaneTarget((navigation) => seen.push(navigation));
@@ -181,5 +223,262 @@ describe("taskpane navigation instructions", () => {
     setTaskpaneTarget("semantic-review", "read-selection");
     expect(consumeTaskpaneTarget()).not.toBeNull();
     expect(consumeTaskpaneTarget()).toBeNull();
+  });
+
+  it("reports failure when storage returns a stale read-back value", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const postMessage = vi
+      .spyOn(BroadcastChannel.prototype, "postMessage")
+      .mockImplementation(() => {
+        throw new Error("no live channel");
+      });
+    const getItem = vi
+      .spyOn(Storage.prototype, "getItem")
+      .mockImplementation((key) =>
+        key === TASKPANE_NAVIGATION_KEY ? JSON.stringify({ target: "profile" }) : null,
+      );
+    try {
+      expect(setTaskpaneTarget("findings")).toBe(false);
+    } finally {
+      getItem.mockRestore();
+      postMessage.mockRestore();
+      warn.mockRestore();
+    }
+  });
+
+  it("returns false when the storage read-back throws", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const postMessage = vi
+      .spyOn(BroadcastChannel.prototype, "postMessage")
+      .mockImplementation(() => {
+        throw new Error("no live channel");
+      });
+    const getItem = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("storage blocked");
+    });
+    try {
+      expect(setTaskpaneTarget("findings")).toBe(false);
+    } finally {
+      getItem.mockRestore();
+      postMessage.mockRestore();
+      warn.mockRestore();
+    }
+  });
+
+  it("does not throw when consuming throws on storage access", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    setTaskpaneTarget("profile");
+    const getItem = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("storage blocked");
+    });
+    try {
+      expect(consumeTaskpaneTarget()).toEqual({ target: "profile" });
+      expect(consumeTaskpaneTarget()).toBeNull();
+    } finally {
+      getItem.mockRestore();
+      warn.mockRestore();
+    }
+  });
+
+  it("keeps a valid stored instruction when clearing it throws after the read", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    window.localStorage.setItem(TASKPANE_NAVIGATION_KEY, JSON.stringify({ target: "findings" }));
+    const removeItem = vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+      throw new Error("clear blocked");
+    });
+    try {
+      expect(consumeTaskpaneTarget()).toEqual({ target: "findings" });
+    } finally {
+      removeItem.mockRestore();
+      warn.mockRestore();
+    }
+  });
+
+  it("delivers a storage event to every subscriber, not only the first", () => {
+    const first: unknown[] = [];
+    const second: unknown[] = [];
+    const unsubscribeFirst = subscribeToTaskpaneTarget((navigation) => first.push(navigation));
+    const unsubscribeSecond = subscribeToTaskpaneTarget((navigation) => second.push(navigation));
+    try {
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: TASKPANE_NAVIGATION_KEY,
+          newValue: JSON.stringify({ target: "findings", id: "shared-delivery" }),
+        }),
+      );
+      expect(first).toEqual([{ target: "findings" }]);
+      expect(second).toEqual([{ target: "findings" }]);
+    } finally {
+      unsubscribeFirst();
+      unsubscribeSecond();
+    }
+  });
+
+  it("delivers repeated id-less legacy instructions of the same shape", () => {
+    const seen: unknown[] = [];
+    const unsubscribe = subscribeToTaskpaneTarget((navigation) => seen.push(navigation));
+    try {
+      const payload = JSON.stringify({ target: "findings" });
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: TASKPANE_NAVIGATION_KEY, newValue: payload }),
+      );
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: TASKPANE_NAVIGATION_KEY, newValue: payload }),
+      );
+      expect(seen).toEqual([{ target: "findings" }, { target: "findings" }]);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it("delivers two interleaved instructions once when storage arrives before the channel", async () => {
+    const seen: unknown[] = [];
+    const unsubscribe = subscribeToTaskpaneTarget((navigation) => seen.push(navigation));
+    const otherDocument = new BroadcastChannel("ToneForge.TaskpaneNavigation.live");
+    try {
+      setTaskpaneTarget("review", "scan");
+      const first = JSON.parse(window.localStorage.getItem(TASKPANE_NAVIGATION_KEY) ?? "{}");
+      setTaskpaneTarget("findings");
+      const second = JSON.parse(window.localStorage.getItem(TASKPANE_NAVIGATION_KEY) ?? "{}");
+
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: TASKPANE_NAVIGATION_KEY,
+          newValue: JSON.stringify(first),
+        }),
+      );
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: TASKPANE_NAVIGATION_KEY,
+          newValue: JSON.stringify(second),
+        }),
+      );
+      otherDocument.postMessage(first);
+      otherDocument.postMessage(second);
+
+      const expected = [{ target: "review", action: "scan" }, { target: "findings" }];
+      await vi.waitFor(() => expect(seen).toEqual(expected));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(seen).toEqual(expected);
+    } finally {
+      otherDocument.close();
+      unsubscribe();
+    }
+  });
+
+  it("delivers two interleaved instructions once when the channel arrives before storage", async () => {
+    const seen: unknown[] = [];
+    const unsubscribe = subscribeToTaskpaneTarget((navigation) => seen.push(navigation));
+    const otherDocument = new BroadcastChannel("ToneForge.TaskpaneNavigation.live");
+    try {
+      setTaskpaneTarget("review", "scan");
+      const first = JSON.parse(window.localStorage.getItem(TASKPANE_NAVIGATION_KEY) ?? "{}");
+      setTaskpaneTarget("findings");
+      const second = JSON.parse(window.localStorage.getItem(TASKPANE_NAVIGATION_KEY) ?? "{}");
+
+      otherDocument.postMessage(first);
+      otherDocument.postMessage(second);
+      const expected = [{ target: "review", action: "scan" }, { target: "findings" }];
+      await vi.waitFor(() => expect(seen).toEqual(expected));
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: TASKPANE_NAVIGATION_KEY,
+          newValue: JSON.stringify(first),
+        }),
+      );
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: TASKPANE_NAVIGATION_KEY,
+          newValue: JSON.stringify(second),
+        }),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(seen).toEqual(expected);
+    } finally {
+      otherDocument.close();
+      unsubscribe();
+    }
+  });
+
+  it("delivers both instructions when a channel message arrives before a newer stored copy", async () => {
+    const seen: unknown[] = [];
+    const unsubscribe = subscribeToTaskpaneTarget((navigation) => seen.push(navigation));
+    const otherDocument = new BroadcastChannel("ToneForge.TaskpaneNavigation.live");
+    try {
+      setTaskpaneTarget("review", "scan");
+      const first = JSON.parse(window.localStorage.getItem(TASKPANE_NAVIGATION_KEY) ?? "{}");
+      setTaskpaneTarget("findings");
+      const second = JSON.parse(window.localStorage.getItem(TASKPANE_NAVIGATION_KEY) ?? "{}");
+
+      otherDocument.postMessage(first);
+      const expected = [{ target: "review", action: "scan" }, { target: "findings" }];
+      await vi.waitFor(() => expect(seen).toEqual(expected));
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: TASKPANE_NAVIGATION_KEY,
+          newValue: JSON.stringify(second),
+        }),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(seen).toEqual(expected);
+    } finally {
+      otherDocument.close();
+      unsubscribe();
+    }
+  });
+
+  it("delivers both instructions when a storage event arrives before a newer stored copy", async () => {
+    const seen: unknown[] = [];
+    const unsubscribe = subscribeToTaskpaneTarget((navigation) => seen.push(navigation));
+    const otherDocument = new BroadcastChannel("ToneForge.TaskpaneNavigation.live");
+    try {
+      setTaskpaneTarget("review", "scan");
+      const first = JSON.parse(window.localStorage.getItem(TASKPANE_NAVIGATION_KEY) ?? "{}");
+      setTaskpaneTarget("findings");
+      const second = JSON.parse(window.localStorage.getItem(TASKPANE_NAVIGATION_KEY) ?? "{}");
+
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: TASKPANE_NAVIGATION_KEY,
+          newValue: JSON.stringify(first),
+        }),
+      );
+      const expected = [{ target: "review", action: "scan" }, { target: "findings" }];
+      await vi.waitFor(() => expect(seen).toEqual(expected));
+      otherDocument.postMessage(first);
+      otherDocument.postMessage(second);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(seen).toEqual(expected);
+    } finally {
+      otherDocument.close();
+      unsubscribe();
+    }
+  });
+
+  it("does not suppress an id-less instruction after an id'd one of the same shape", async () => {
+    const seen: unknown[] = [];
+    const unsubscribe = subscribeToTaskpaneTarget((navigation) => seen.push(navigation));
+    const otherDocument = new BroadcastChannel("ToneForge.TaskpaneNavigation.live");
+    try {
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: TASKPANE_NAVIGATION_KEY,
+          newValue: JSON.stringify({ target: "findings" }),
+        }),
+      );
+      otherDocument.postMessage({ target: "findings", id: "id-after-legacy" });
+      otherDocument.postMessage({ target: "findings" });
+
+      await vi.waitFor(() =>
+        expect(seen).toEqual([
+          { target: "findings" },
+          { target: "findings" },
+          { target: "findings" },
+        ]),
+      );
+    } finally {
+      otherDocument.close();
+      unsubscribe();
+    }
   });
 });

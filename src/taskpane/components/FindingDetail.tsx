@@ -39,7 +39,7 @@ import { Button, makeStyles, tokens } from "@fluentui/react-components";
 import type { Finding } from "../../core/domain/Finding";
 import { goToFinding } from "../findingNavigation";
 import { describeFindingLocation } from "../findingLocation";
-import { approvalControls } from "../approvalControls";
+import { unapprovableReason } from "../approvalControls";
 import { describeCategory } from "../findingsByType";
 import EvidenceSplit from "./EvidenceSplit";
 import { DisclosurePanel } from "./common";
@@ -83,31 +83,9 @@ export interface FindingDetailProps {
    * caller knows this; the finding does not carry it, so it is passed in.
    */
   locationNote?: string | undefined;
-  onReview?: ((finding: Finding) => void) | undefined;
   onIgnore?: ((findingId: string) => void) | undefined;
-  /**
-   * Approve: include this exact correction in the reviewed plan (spec §15).
-   *
-   * Named separately from `onSkip` because they are different decisions about
-   * different things. Approve is consent to write; Skip is a decision to leave
-   * this occurrence out of *this* review while it stays visible in the list. One
-   * button doing both is what §15 replaces.
-   */
+  /** Skip this occurrence for the current review while it stays visible. */
   onSkip?: ((finding: Finding) => void) | undefined;
-  /** Undo decision: withdraw whatever was decided, so it can be decided again. */
-  onUndo?: ((finding: Finding) => void) | undefined;
-  /** True once the finding has been through the review gate. */
-  reviewed?: boolean;
-  /** True once the finding has been skipped, which is a different decision. */
-  skipped?: boolean;
-  /**
-   * Why Approve cannot lead anywhere, or `null`.
-   *
-   * Supplied by the caller from `unapprovableReason`, so a finding the planner
-   * cannot correct still offers Skip — declining is always available — while
-   * Approve is absent rather than present and inert (UX-1).
-   */
-  approveRefusal?: string | null;
 }
 
 function DetailRegion({ children }: { children: React.ReactNode }): React.ReactNode {
@@ -124,25 +102,13 @@ export default function FindingDetail({
   variant,
   evidence,
   locationNote,
-  onReview,
   onIgnore,
   onSkip,
-  onUndo,
-  reviewed = false,
-  skipped = false,
-  approveRefusal = null,
 }: FindingDetailProps): React.ReactNode {
   const [navigationState, setNavigationState] = useState<
     { status: "idle" } | { status: "working" } | { status: "message"; message: string }
   >({ status: "idle" });
-  // Each card owns its status element; a shared id would collapse every card's
-  // message onto the first rendered status node for assistive technology.
   const navigationStatusId = `finding-navigation-status-${finding.id}`;
-  // Per-card, for the same reason as the navigation status: the same sentence
-  // is rendered by every decided card, and a shared id is resolved by assistive
-  // technology to the first one in the document rather than to the button that
-  // names it.
-  const ignoreBlockedId = `finding-ignore-blocked-${finding.id}`;
   const sourceLabel =
     finding.source === "deterministic"
       ? "Deterministic"
@@ -154,42 +120,15 @@ export default function FindingDetail({
   const riskLabel = finding.risk
     ? finding.risk.charAt(0).toUpperCase() + finding.risk.slice(1)
     : "None";
-  /*
-   * "Reviewed" comes from the gate's own record, not from `finding.status`.
-   *
-   * The status field is written by the observer, which knows nothing about what
-   * the user reviewed, so reading it here made the label depend on a value the
-   * pane had to patch back in after every scan.
-   */
-  const controls = approvalControls({
-    decision: reviewed ? "approved" : skipped ? "skipped" : null,
-    approveRefusal,
-  });
-  /*
-   * The decision, in words.
-   *
-   * The old single "Reviewed" label covered every state a finding could be in —
-   * queued, declined, or unapprovable — so it told the user none of them. Spec
-   * §15 wants the decision named, and this is the sentence on the card.
-   */
-  const statusLabel =
-    controls.kind === "approved"
-      ? "Approved"
-      : controls.kind === "skipped"
-        ? "Skipped"
-        : finding.status.charAt(0).toUpperCase() + finding.status.slice(1);
-
+  const statusLabel = finding.status.charAt(0).toUpperCase() + finding.status.slice(1);
   /*
    * UX-1: this finding is real, and the user has to fix it themselves.
-   *
    * `correctionAvailable: false` means the engine found a genuine deviation and
-   * declines to write to it. Approve used to render here — disabled — which left
-   * the reader unable to distinguish "ToneForge will fix this" from "you must fix
-   * this yourself", because both cards had the same action row. Approve is now
-   * omitted entirely and the reason is stated in words, while Go to text stays:
-   * navigation is exactly what a manual correction needs.
+   * declines to write to it, so the reason is stated in words while Go to text
+   * stays: navigation is exactly what a manual correction needs.
    */
-  const manualCorrection = controls.kind === "undecided" && controls.approveReason !== null;
+  const manualReason = unapprovableReason(finding);
+  const manualCorrection = manualReason !== null;
 
   async function handleGoToText(): Promise<void> {
     setNavigationState({ status: "working" });
@@ -321,7 +260,7 @@ export default function FindingDetail({
 
       {manualCorrection && (
         <p className="tf-finding-manual">
-          <strong>Manual correction required.</strong> {controls.approveReason}
+          <strong>Manual correction required.</strong> {manualReason}
         </p>
       )}
 
@@ -333,59 +272,10 @@ export default function FindingDetail({
         >
           {navigationState.status === "working" ? "Going to text…" : "Go to text"}
         </Button>
-        {/*
-          Approve, Skip and Undo decision (spec §15).
-
-          Approve is omitted entirely for a finding the planner cannot correct,
-          rather than offered and disabled: a greyed-out Approve next to a live
-          Skip told the reader the card was actionable. Skip stays available
-          there, because declining something is always a real decision. Undo
-          replaces both once either has been made, which is the only way back
-          once a decision is recorded.
-        */}
-        {onReview && controls.kind === "undecided" && !manualCorrection && (
-          <Button onClick={() => onReview(finding)}>Approve</Button>
-        )}
-        {onSkip && controls.kind !== "approved" && (
-          <Button onClick={() => onSkip(finding)}>Skip</Button>
-        )}
-        {onUndo && controls.kind !== "undecided" && (
-          <Button onClick={() => onUndo(finding)}>Undo decision</Button>
-        )}
-        {onIgnore && (
-          <Button
-            onClick={() => onIgnore(finding.id)}
-            /*
-             * Disabled once decided, and it has to be: approving admits a change
-             * to Apply and ignoring withdraws the finding, so a button offering
-             * both is a finding that is simultaneously queued and set aside. The
-             * store refuses the ignore as well, so this is not only a UI
-             * courtesy — a caller that bypassed it would corrupt the two.
-             *
-             * The description id carries the finding's own id. A shared one was
-             * rendered by every decided card in the list, so `aria-describedby`
-             * resolved to whichever appeared first in the document — one card's
-             * explanation attached to all the others.
-             */
-            disabled={controls.kind !== "undecided"}
-            aria-describedby={controls.kind === "undecided" ? undefined : ignoreBlockedId}
-          >
-            Ignore
-          </Button>
-        )}
-        {controls.kind !== "undecided" && onIgnore ? (
-          <span id={ignoreBlockedId} className="sr-only">
-            This finding has already been decided. Undo the decision first if you would rather set
-            it aside.
-          </span>
-        ) : null}
+        {onSkip && <Button onClick={() => onSkip(finding)}>Skip</Button>}
+        {onIgnore && <Button onClick={() => onIgnore(finding.id)}>Ignore</Button>}
       </nav>
-      <p
-        id={navigationStatusId}
-        className="tf-sub"
-        role={navigationState.status === "message" ? "status" : undefined}
-        aria-live="polite"
-      >
+      <p id={navigationStatusId} className="tf-sub">
         {navigationState.status === "message" ? navigationState.message : ""}
       </p>
     </div>

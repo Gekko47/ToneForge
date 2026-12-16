@@ -20,19 +20,30 @@ import {
   AssertionStrengthSchema,
   ClaimClassSchema,
   ClaimModalitySchema,
+  ClaimScopeKindSchema,
   ClaimScopeSchema,
   ClaimValueSchema,
   CausationContextSchema,
   ContractualBasisSchema,
+  DateValueSchema,
   DelayContextSchema,
   PartyRefSchema,
+  ProgrammeContextSchema,
+  ProgrammeTypeSchema,
   QualifierSchema,
+  QuantumBasisSchema,
   QuantumContextSchema,
   ResponsibilityContextSchema,
   ScenarioContextSchema,
+  ScenarioTypeSchema,
   TemporalContextSchema,
 } from "../contracts";
 import type { ExtractionBatch } from "./batch";
+
+/** The declared field names of one Zod object schema, in schema order. */
+function fieldNames(schema: { readonly shape: Record<string, unknown> }): string {
+  return Object.keys(schema.shape).join(", ");
+}
 
 export interface ExtractionPromptOptions {
   includeRawText: boolean;
@@ -72,6 +83,7 @@ export const RawExtractedClaimSchema = z.object({
   workItemIds: z.array(z.string().trim()).optional(),
   eventIds: z.array(z.string().trim()).optional(),
   programmeIds: z.array(z.string().trim()).optional(),
+  programme: ProgrammeContextSchema.optional(),
   documentRefIds: z.array(z.string().trim()).optional(),
   temporal: TemporalContextSchema.optional(),
   values: z.array(ClaimValueSchema).optional(),
@@ -131,7 +143,7 @@ export function buildExtractionPrompt(
   batch: ExtractionBatch,
   opts: ExtractionPromptOptions = { includeRawText: false },
 ): string {
-  if (!opts.includeRawText) {
+  if (opts.includeRawText !== true) {
     throw new Error(
       "buildExtractionPrompt requires includeRawText: true — raw document text must not leave the add-in without explicit user opt-in",
     );
@@ -139,6 +151,8 @@ export function buildExtractionPrompt(
   const hierarchy = batch.paragraphs
     .map((paragraph) => `[${paragraph.paragraphId}] ${paragraph.text}`)
     .join("\n");
+  const partyFields = fieldNames(PartyRefSchema);
+  const dateFields = fieldNames(DateValueSchema);
   return [
     "You are extracting structured claims from one section of a construction expert report.",
     "",
@@ -152,12 +166,26 @@ export function buildExtractionPrompt(
     "claim objects. Each claim object may have only these keys:",
     `- claimClass (required): one of ${ClaimClassSchema.options.join(", ")}`,
     "- predicate (required): the claim as one atomic proposition, a string",
-    "- speaker (required): { id, name, role? } — the party the text names as the source",
-    "- attributedTo (optional): { id, name, role? } — the party the claim is about, when different from the speaker",
+    `- speaker (required): { ${partyFields} } — the party the text names as the source`,
+    `- attributedTo (optional): { ${partyFields} } — the party the claim is about, when different from the speaker`,
     `- adoptionStatus (optional): one of ${AdoptionStatusSchema.options.join(", ")} — omit when undetermined`,
     '- polarity (required): "positive" or "negative"',
     "- subjectIds, objectIds, workItemIds, eventIds, programmeIds, documentRefIds (optional): arrays of strings — omit when there are none",
-    "- temporal, values, scope, delay, quantum, causation, responsibility, contractualBasis, modality, qualifiers, assertionStrength, scenario (optional): the structured facets — omit when the text does not settle them",
+    "- programme (optional): { type, identifier?, title?, revision?, statusDate?, dataDate?, source? } — the programme the claim is measured against; type is one of " +
+      ProgrammeTypeSchema.options.join(", ") +
+      `; each date is { ${dateFields} }`,
+    `- temporal (optional): { ${fieldNames(TemporalContextSchema)} } — each date is { ${dateFields} }`,
+    `- values (optional): an array of { ${fieldNames(ClaimValueSchema)} }`,
+    `- scope (optional): { kind, description? } — kind is one of ${ClaimScopeKindSchema.options.join(", ")}`,
+    `- delay (optional): { ${fieldNames(DelayContextSchema)} }; analysisWindow is { start?, end? } with dates { ${dateFields} }`,
+    `- quantum (optional): { ${fieldNames(QuantumContextSchema)} }; basis is one of ${QuantumBasisSchema.options.join(", ")}; baseDate is { ${dateFields} }; valuationPeriod is { start?, end? } with dates { ${dateFields} }`,
+    `- causation (optional): { ${fieldNames(CausationContextSchema)} }`,
+    `- responsibility (optional): { ${fieldNames(ResponsibilityContextSchema)} }; party is { ${partyFields} }`,
+    `- contractualBasis (optional): an array of { ${fieldNames(ContractualBasisSchema)} }`,
+    `- modality (optional): one of ${ClaimModalitySchema.options.join(", ")}`,
+    "- qualifiers (optional): an array of { text, kind? }",
+    `- assertionStrength (optional): one of ${AssertionStrengthSchema.options.join(", ")}`,
+    `- scenario (optional): { type, description?, owner? }; type is one of ${ScenarioTypeSchema.options.join(", ")}; owner is { ${partyFields} }`,
     "- evidence (required): { paragraphId, exactText } — the paragraph the claim comes from and the exact quoted text",
     "",
     "Do not invent ids, offsets, or hashes: ToneForge assigns them after validation.",

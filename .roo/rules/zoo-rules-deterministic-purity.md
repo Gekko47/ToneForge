@@ -21,8 +21,10 @@ no LLM calls, no UI imports. This is the "deterministic first" rule from
 ### 1. Deterministic modules import only `core/domain` and `shared/utils`
 
 Per `docs/architecture.md`, deterministic engines (`rules`, `formatting`,
-`style/metrics`) may import from `core/domain` and `shared/utils` only. They must
-**not** import from `ai`, `Office`, or `ui`.
+`style` except for the narrow ADR-0158 semantic-profiler exception) may import
+from `core/domain` and `shared/utils` only. They must **not** import from `ai`,
+`word`, `analysis`, `reformat`, `changes`, `shared/office`, or `ui`, and `Office`
+is a restricted global in their ESLint scopes.
 
 - `src/shared/utils/text.ts` is the canonical home for pure text helpers. If a
   helper is pure and has no Office/LLM dependency, put it there — do not
@@ -41,16 +43,18 @@ any `src/ai/` module. Semantic analysis lives in `src/analysis/`.
 - If you are tempted to call an LLM inside a rule, stop. The rule is not
   deterministic — move the logic to the semantic engine.
 
-### 3. The one sanctioned exception
+### 3. The sanctioned non-deterministic set
 
-`src/analysis/consistency/` is the **single** exception to deterministic-first
-(ADR-0052). It may import `ai/providers`; nothing outside it may import into it,
-and `word`, `taskpane`, `commands`, `reformat`, and `changes` are all forbidden.
-It is never reached from the typing path, and its output is an ordinary
-`Finding` via `bridge.ts`.
+The sanctioned set is `src/analysis/consistency/` **and**
+`src/analysis/semantic/` (ADR-0096, which amends ADR-0052). Both may import
+`ai/providers`, and each has its own ESLint scope forbidding `word`, `taskpane`,
+`commands`, `reformat`, `changes`, `shared/office`, and the `Office` global.
+Neither is reached from the typing path: consistency output is an ordinary
+`Finding` via `bridge.ts`, and semantic review runs only on an explicitly
+selected passage and returns a review value rather than a `ChangePlan`.
 
-ADR-0052 is an exception, **not** a precedent. A second non-deterministic engine
-is a change to ADR-0052 and must be recorded as one.
+ADR-0096 is an exception, **not** a precedent. A third non-deterministic engine
+is a change to ADR-0096 and must be recorded as one.
 
 ### 4. Test deterministic engines directly
 
@@ -69,7 +73,7 @@ without Office mocks; `vitest.config.ts` coverage thresholds.
 
 - `docs/architecture.md` — module boundaries
 - `ROADMAP.md` — "Deterministic first" rule
-- `docs/decision-log.md` — ADR-0006, ADR-0052
+- `docs/decision-log.md` — ADR-0006, ADR-0052, ADR-0096, ADR-0158
 - `src/shared/utils/text.ts` — canonical pure text helpers
-- `eslint.config.mjs` — `no-restricted-imports` scopes
+- `eslint.config.mjs` — `no-restricted-imports` and `no-restricted-globals` scopes
 - `.cline/skills/toneforge-architecture/SKILL.md` — the Cline equivalent of this rule

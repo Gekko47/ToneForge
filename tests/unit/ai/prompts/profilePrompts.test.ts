@@ -6,6 +6,14 @@ describe("buildProfilePromptV2", () => {
     expect(() => buildProfilePromptV2("some text")).toThrow(/includeRawText/);
   });
 
+  it("throws for truthy non-boolean includeRawText values", () => {
+    ["yes", 1, {}].forEach((value) => {
+      expect(() =>
+        buildProfilePromptV2("some text", [], { includeRawText: value as unknown as boolean }),
+      ).toThrow(/includeRawText/);
+    });
+  });
+
   it("includes the sample when includeRawText is true", () => {
     const prompt = buildProfilePromptV2("hello world", [], { includeRawText: true });
     expect(prompt).toContain("hello world");

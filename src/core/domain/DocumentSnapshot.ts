@@ -12,8 +12,17 @@ import { hashText } from "../../shared/utils/text";
 export const SourceRangeSchema = z.object({
   nodeId: z.string(),
   paragraphIndex: z.number().int().nonnegative().optional(),
+  /**
+   * Offsets in the accept-all analysis view (`getReviewedText("Current")`),
+   * the same coordinate space as finding and change character ranges. The raw
+   * offsets below exist only for Word range APIs that still count tracked
+   * deletions; keeping them separate stops the two spaces being compared.
+   */
   startOffset: z.number().int().nonnegative().optional(),
   endOffset: z.number().int().nonnegative().optional(),
+  /** Offsets in the raw view (`body.text`), for `Range.set`/`Range.select`. */
+  rawStartOffset: z.number().int().nonnegative().optional(),
+  rawEndOffset: z.number().int().nonnegative().optional(),
   structuralPath: z.string().optional(),
 });
 
@@ -96,6 +105,8 @@ export const CoverageReportSchema = z.object({
   /** Human-readable acquisition diagnostics; never includes raw document text. */
   acquisition: z
     .object({
+      /** The acquisition run the diagnostics belong to, when recorded. */
+      runId: z.string().trim().min(1).optional(),
       acquisitionReadCount: z.number().int().nonnegative(),
       syncCount: z.number().int().nonnegative(),
       analyzedCharacterCount: z.number().int().nonnegative(),
@@ -129,7 +140,12 @@ export const CoverageReportSchema = z.object({
   plannedChangeCount: z.number().int().nonnegative().default(0),
   appliedChangeCount: z.number().int().nonnegative().default(0),
   changedNodeIds: z.array(z.string()).default([]),
-  complete: z.boolean().default(true),
+  /**
+   * Whether the report covers the whole acquired document. Fail-closed: a
+   * report that omits the flag is not treated as complete, because a missing
+   * claim of coverage is not a claim of coverage.
+   */
+  complete: z.boolean().default(false),
   /**
    * Everything acquired was excluded from governance by policy.
    *
@@ -155,6 +171,10 @@ export const DocumentSnapshotSchema = z.object({
   capturedAt: z.string().datetime(),
   /** Complete body text loaded by the host; never bounded by the analysis limit. */
   fullText: z.string().optional(),
+  /** Raw `body.text` view, which may still contain tracked deletions. */
+  rawText: z.string().optional(),
+  /** Whether the host served the accept-all `getReviewedText` view. */
+  reviewed: z.boolean().optional(),
   /** Explicit analysis window over `fullText`. */
   analysisText: z.string().optional(),
   analysisStart: z.number().int().nonnegative().optional(),

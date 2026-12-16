@@ -16,6 +16,9 @@ import {
   buildClaimPairDiff,
   compareDatesByRole,
   compareValues,
+  isForecastVsActual,
+  programmeBasesDiffer,
+  programmeContextKey,
   type ClaimPairDiff,
 } from "./claimPairDiff";
 import { attributionKey, contentWords, isExclusiveStatePair } from "../checks/primitives";
@@ -91,6 +94,10 @@ export interface DeterministicResolution {
   readonly state: "consistent" | "conflict" | "unresolved" | "not_comparable";
   /** Reason codes for the classification. */
   readonly reasonCodes: readonly string[];
+  /** How many claim pairs were compared for this candidate. */
+  readonly comparisonCount?: number;
+  /** The pair whose comparison drove this resolution. */
+  readonly pairClaimIds?: readonly [string, string];
 }
 
 /**
@@ -127,9 +134,8 @@ export function resolveCandidate(
     };
   }
 
-  // Build the diff between the first two claims (the primary pair).
-  // Additional claims are compared pairwise in the engine's comparison loop.
-  const [first, second] = resolved;
+  const first = resolved[0];
+  const second = resolved[1];
   if (first === undefined || second === undefined) {
     return {
       candidateId: candidate.id,
@@ -141,19 +147,71 @@ export function resolveCandidate(
       reasonCodes: ["insufficient-claims"],
     };
   }
-  const diff = buildClaimPairDiff(first.claim, second.claim);
 
-  // Answer every provable E-question.
-  const answers: EAnswer[] = [];
-  const unresolved: EUnresolved[] = [];
-  answerEQuestions(resolved, candidate.checkId, answers, unresolved);
+  // Compare every pair of claims in the candidate; a multi-claim candidate is
+  // contradicting if any of its pairs is. The most severe pair drives the
+  // resolution and carries its own diff/answers for the decision model.
+  const pairs: { left: NormalisedClaim; right: NormalisedClaim }[] = [];
+  resolved.forEach((left, leftIndex) => {
+    resolved.slice(leftIndex + 1).forEach((right) => {
+      pairs.push({ left, right });
+    });
+  });
 
-  // Run the comparability gates.
-  const gateResult = runComparabilityGates(resolved, candidate.checkId, diff);
-  if (gateResult !== null) {
+  const severity: Record<DeterministicResolution["state"], number> = {
+    not_comparable: 1,
+    consistent: 2,
+    unresolved: 3,
+    conflict: 4,
+  };
+  const best = pairs.reduce<{
+    result: DeterministicResolution;
+    leftId: string;
+    rightId: string;
+  } | null>((current, { left, right }) => {
+    const pair = resolveClaimPair(candidate.id, candidate.checkId, left, right);
+    if (current === null || severity[pair.state] > severity[current.result.state]) {
+      return { result: pair, leftId: left.claim.id, rightId: right.claim.id };
+    }
+    return current;
+  }, null);
+
+  if (best === null) {
     return {
       candidateId: candidate.id,
       checkId: candidate.checkId,
+      diff: null,
+      answers: [],
+      unresolved: [],
+      state: "not_comparable",
+      reasonCodes: ["insufficient-claims"],
+    };
+  }
+  return {
+    ...best.result,
+    pairClaimIds: [best.leftId, best.rightId],
+    comparisonCount: pairs.length,
+  };
+}
+
+/** Resolve one claim pair: diff, E-answers, gates, classification. */
+function resolveClaimPair(
+  candidateId: string,
+  checkId: ConsistencyCheckId,
+  left: NormalisedClaim,
+  right: NormalisedClaim,
+): DeterministicResolution {
+  const diff = buildClaimPairDiff(left.claim, right.claim, left.values, right.values);
+
+  const answers: EAnswer[] = [];
+  const unresolved: EUnresolved[] = [];
+  answerEQuestions([left, right], checkId, answers, unresolved);
+
+  const gateResult = runComparabilityGates([left, right], checkId, diff);
+  if (gateResult !== null) {
+    return {
+      candidateId,
+      checkId,
       diff,
       answers,
       unresolved,
@@ -162,8 +220,7 @@ export function resolveCandidate(
     };
   }
 
-  // Classify from the answers.
-  return classify(candidate.id, candidate.checkId, diff, answers, unresolved);
+  return classify(candidateId, checkId, diff, answers, unresolved);
 }
 
 /**
@@ -403,11 +460,23 @@ function answerEQuestions(
     });
   }
 
-  // E-PROGRAMME-BASIS-SAME: programme IDs
+  // E-PROGRAMME-BASIS-SAME: programme IDs and programme context
   const sharedProgrammes = left.claim.programmeIds.filter((id) =>
     right.claim.programmeIds.includes(id),
   );
-  if (sharedProgrammes.length > 0) {
+  const leftProgrammeContext = programmeContextKey(left.claim.programme);
+  const rightProgrammeContext = programmeContextKey(right.claim.programme);
+  if (
+    leftProgrammeContext !== null &&
+    rightProgrammeContext !== null &&
+    leftProgrammeContext !== rightProgrammeContext
+  ) {
+    answers.push({
+      question: "E-PROGRAMME-BASIS-SAME",
+      holds: false,
+      reason: `programme contexts differ: ${leftProgrammeContext} vs ${rightProgrammeContext}`,
+    });
+  } else if (sharedProgrammes.length > 0) {
     answers.push({
       question: "E-PROGRAMME-BASIS-SAME",
       holds: true,
@@ -419,10 +488,20 @@ function answerEQuestions(
       holds: false,
       reason: "disjoint programme IDs",
     });
+  } else if (
+    leftProgrammeContext !== null &&
+    rightProgrammeContext !== null &&
+    leftProgrammeContext === rightProgrammeContext
+  ) {
+    answers.push({
+      question: "E-PROGRAMME-BASIS-SAME",
+      holds: true,
+      reason: `same programme context: ${leftProgrammeContext}`,
+    });
   } else {
     unresolved.push({
       question: "E-PROGRAMME-BASIS-SAME",
-      reason: "one or both claims lack programme IDs",
+      reason: "one or both claims lack programme IDs or context",
     });
   }
 
@@ -546,16 +625,18 @@ function answerEQuestions(
     });
   }
 
-  // E-DEFINITION-INCOMPATIBLE: C5 only, semantic
-  if (checkId === "C5") {
+  const relevantQuestions = new Set(evaluationProfile(checkId).relevantEQuestions);
+
+  // E-DEFINITION-INCOMPATIBLE: semantic; unresolved for every profile listing it
+  if (relevantQuestions.has("E-DEFINITION-INCOMPATIBLE")) {
     unresolved.push({
       question: "E-DEFINITION-INCOMPATIBLE",
       reason: "definition compatibility requires semantic judgement",
     });
   }
 
-  // E-REFERENCE-SUPPORTS-CLAIM: C8 only, semantic
-  if (checkId === "C8") {
+  // E-REFERENCE-SUPPORTS-CLAIM: semantic; unresolved when the profile lists it
+  if (relevantQuestions.has("E-REFERENCE-SUPPORTS-CLAIM")) {
     unresolved.push({
       question: "E-REFERENCE-SUPPORTS-CLAIM",
       reason: "reference support requires semantic judgement",
@@ -573,8 +654,8 @@ function answerEQuestions(
     });
   }
 
-  // E-SECTION-FULFILS-PROMISE: C9 only, semantic
-  if (checkId === "C9") {
+  // E-SECTION-FULFILS-PROMISE: semantic; unresolved when the profile lists it
+  if (relevantQuestions.has("E-SECTION-FULFILS-PROMISE")) {
     unresolved.push({
       question: "E-SECTION-FULFILS-PROMISE",
       reason: "section fulfilment requires semantic judgement",
@@ -598,7 +679,9 @@ function answerEQuestions(
       (a.question === "E-VALUE-INCOMPATIBLE" && a.holds) ||
       (a.question === "E-STATUS-MUTUALLY-EXCLUSIVE" && a.holds) ||
       (a.question === "E-DEFINITION-INCOMPATIBLE" && a.holds) ||
-      (a.question === "E-CRITICALITY-INCOMPATIBLE" && a.holds),
+      (a.question === "E-CRITICALITY-INCOMPATIBLE" && a.holds) ||
+      (checkId === "C3" && a.question === "E-TEMPORAL-COMPARABLE" && !a.holds) ||
+      (checkId === "C10" && a.question === "E-SCOPE-EXCEPTION" && a.holds),
   );
   answers.push({
     question: "E-SUBSTANTIVE-CONFLICT",
@@ -864,10 +947,7 @@ export function runComparabilityGates(
 
   // Gate: different programme basis → not comparable
   if (gates.has("different-programme-basis")) {
-    const leftProgrammes = new Set(left.claim.programmeIds);
-    const rightProgrammes = new Set(right.claim.programmeIds);
-    const sharedProgrammes = [...leftProgrammes].filter((id) => rightProgrammes.has(id));
-    if (leftProgrammes.size > 0 && rightProgrammes.size > 0 && sharedProgrammes.length === 0) {
+    if (programmeBasesDiffer(left.claim, right.claim)) {
       return {
         state: "not_comparable",
         reasonCodes: ["different-programme-basis"],
@@ -877,14 +957,7 @@ export function runComparabilityGates(
 
   // Gate: forecast vs actual → not comparable
   if (gates.has("forecast-vs-actual")) {
-    const leftForecast = left.dates.find((d) => d.role === "forecastDate");
-    const rightData = right.dates.find((d) => d.role === "dataDate");
-    const rightForecast = right.dates.find((d) => d.role === "forecastDate");
-    const leftData = left.dates.find((d) => d.role === "dataDate");
-    if (
-      (leftForecast !== undefined && rightData !== undefined) ||
-      (rightForecast !== undefined && leftData !== undefined)
-    ) {
+    if (isForecastVsActual(left, right)) {
       return {
         state: "not_comparable",
         reasonCodes: ["forecast-vs-actual"],
@@ -931,9 +1004,14 @@ export function runComparabilityGates(
   }
 
   // Gate: unresolved source evidence → not comparable
-  // (claims with no evidence anchors at all)
+  // Aligned with the populated primary anchor: a proven `evidence` anchor
+  // satisfies source evidence even when no secondary evidenceBasis cites exist.
   if (gates.has("unresolved-source-evidence")) {
-    if (left.claim.evidenceBasis.length === 0 && right.claim.evidenceBasis.length === 0) {
+    const leftHasEvidence =
+      left.claim.evidence !== undefined || left.claim.evidenceBasis.length > 0;
+    const rightHasEvidence =
+      right.claim.evidence !== undefined || right.claim.evidenceBasis.length > 0;
+    if (!leftHasEvidence && !rightHasEvidence) {
       return {
         state: "not_comparable",
         reasonCodes: ["unresolved-source-evidence"],
@@ -981,7 +1059,10 @@ function classify(
   const relevantUnresolved = unresolved.filter((u) => relevant.has(u.question));
 
   const substantiveConflict = answers.find(
-    (a) => a.question === "E-SUBSTANTIVE-CONFLICT" && a.holds,
+    (a) =>
+      (a.question === "E-SUBSTANTIVE-CONFLICT" && a.holds) ||
+      (checkId === "C3" && a.question === "E-TEMPORAL-COMPARABLE" && !a.holds) ||
+      (checkId === "C10" && a.question === "E-SCOPE-EXCEPTION" && a.holds),
   );
   if (substantiveConflict !== undefined) {
     return {

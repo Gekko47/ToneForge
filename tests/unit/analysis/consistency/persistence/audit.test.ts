@@ -8,7 +8,10 @@ import {
   evidenceStillValid,
   isExpired,
 } from "../../../../../src/analysis/consistency/persistence/audit";
-import type { ConsistencyReport } from "../../../../../src/analysis/consistency/contracts";
+import {
+  CONSISTENCY_STORE_VERSION,
+  type ConsistencyReport,
+} from "../../../../../src/analysis/consistency/contracts";
 
 function report(overrides: Partial<ConsistencyReport> = {}): ConsistencyReport {
   return {
@@ -41,7 +44,7 @@ function report(overrides: Partial<ConsistencyReport> = {}): ConsistencyReport {
   };
 }
 
-function provenanceInput(overrides: Record<string, string> = {}) {
+function provenanceInput(overrides: Record<string, unknown> = {}) {
   return {
     documentFingerprint: "fp-abc",
     claimGraphSchemaVersion: "1.0",
@@ -51,6 +54,7 @@ function provenanceInput(overrides: Record<string, string> = {}) {
     decisionModel: "gpt-4",
     questionSetVersion: "1.0",
     confidenceProfileVersion: "1.0",
+    allowUnredacted: false,
     createdAt: "2026-10-06T00:00:00.000Z",
     ...overrides,
   };
@@ -88,13 +92,19 @@ describe("audit", () => {
       expect(provenance.generalModel).toBe("gpt-4");
       expect(provenance.decisionProvider).toBe("system_one");
       expect(provenance.questionSetVersion).toBe("1.0");
+      expect(provenance.allowUnredacted).toBe(false);
+    });
+
+    it("records the per-run redaction opt-out", () => {
+      const provenance = buildProvenance(provenanceInput({ allowUnredacted: true }));
+      expect(provenance.allowUnredacted).toBe(true);
     });
   });
 
   describe("buildAuditRecord", () => {
     it("sets the store version and revision from the report", () => {
       const record = buildAuditRecord(report(), buildProvenance(provenanceInput()), ["hash-1"]);
-      expect(record.version).toBe(1);
+      expect(record.version).toBe(CONSISTENCY_STORE_VERSION);
       expect(record.revision).toBe("r1");
       expect(record.evidenceHashes).toEqual(["hash-1"]);
     });

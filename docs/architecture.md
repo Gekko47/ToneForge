@@ -81,20 +81,22 @@ plan even if a caller asked it to.
 
 ## Module boundaries
 
-| Module                                 | Allowed imports                                                                         | Forbidden imports                                               |
-| -------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `core/domain`                          | `zod`, `shared/utils`                                                                   | `word`, `ai`, UI, `Office`                                      |
-| `rules`, `formatting`, `style/metrics` | `core/domain`, `shared/utils`                                                           | `ai`, `Office`, UI                                              |
-| `analysis`                             | `core/domain`, `rules`, `formatting`, `ai/providers`, `shared/utils`                    | UI, `word/revisionAdapter`                                      |
-| `analysis/consistency`                 | `core/domain`, `ai/providers`, `shared/utils`                                           | `word`, `taskpane`, `commands`, `reformat`, `changes`, `Office` |
-| `analysis/semantic`                    | `core/domain`, `ai/providers`, `shared/utils`                                           | `word`, `taskpane`, `commands`, `reformat`, `changes`, `Office` |
-| `changes`                              | `core/domain`, `shared/utils`                                                           | analysis, rules, formatting, style, ai, word, UI, `Office`      |
-| `reformat`                             | core, analysis, changes, formatting DTOs, word boundary, AI providers, shared utilities | taskpane, commands, direct `Office.run`                         |
-| `word`                                 | shared Office helpers, core domain, and permitted deterministic readers                 | AI, UI                                                          |
-| `ai/gateway`                           | `core/config`, `core/domain`, `shared/utils`, `ai/providers/retry`                      | Word, UI, `Office`                                              |
-| `ai/providers`                         | core config, shared utilities, `ai/gateway` (types only)                                | Word, UI                                                        |
-| `taskpane/troubleshooting`             | `core/domain` (types only)                                                              | Store reads, `word`, `ai`, UI, React                            |
-| `taskpane` / `commands`                | core, shared, approved service boundaries                                               | direct `word/revisionAdapter` imports and direct mutation       |
+| Module                                          | Allowed imports                                                                                                      | Forbidden imports                                                                                                                                                                                                                                                                                     |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core/domain`                                   | `zod`, `shared/utils`                                                                                                | `word`, `ai`, analysis, reformat, changes, style, rules, formatting, `shared/office`, `core/state`, UI, `Office`                                                                                                                                                                                      |
+| `rules`, `formatting`                           | `core/domain`, `shared/utils`                                                                                        | `ai`, `word`, analysis, reformat, changes, style, rules/formatting (each other), `shared/office`, `core/state`, UI, `Office`                                                                                                                                                                          |
+| `style` (deterministic)                         | `core/domain`, `shared/utils`                                                                                        | `ai`, `word`, analysis, reformat, changes, rules, formatting, `shared/office`, `core/state`, UI, `Office`                                                                                                                                                                                             |
+| `style/profiler`, `style/learnStyle` (ADR-0158) | `core/domain`, `shared/utils`, `ai/prompts`, `ai/providers`, `analysis/semantic` (profiler only)                     | `word`, `taskpane`, `commands`, `reformat`, `changes`, `shared/office`, rules, formatting, `core/state`, `ai/gateway`, the analysis barrel and non-semantic engines (profiler), all analysis (learnStyle), `Office`                                                                                   |
+| `analysis`                                      | `core/domain`, `rules`, `formatting`, `ai/providers`, `shared/utils`, local `analysis/` subpaths                     | `taskpane`, `commands`, `core/state`, `word/revisionAdapter`, `word/index`, bare `word`/`word/`, `Office`                                                                                                                                                                                             |
+| `analysis/coverage`, `analysis/deterministic`   | `core/domain`, `shared/utils` (deterministic also rules/formatting)                                                  | `ai`, `word`, `taskpane`, `commands`, `reformat`, `changes`, `shared/office`, `core/state`, `Office`                                                                                                                                                                                                  |
+| `analysis/consistency`                          | `core/domain`, `ai/providers`, `shared/utils`, local `analysis/consistency/` subpaths                                | `word`, `taskpane`, `commands`, `reformat`, `changes`, rules, `analysis/semantic`, `analysis/deterministic`, `shared/office`, `core/state`, the analysis barrel/directory (including relative `..`/`../index`), `Office`                                                                              |
+| `analysis/semantic`                             | `core/domain`, `ai/providers`, `shared/utils`, local `analysis/semantic/` subpaths                                   | `word`, `taskpane`, `commands`, `reformat`, `changes`, rules, `analysis/consistency`, `analysis/deterministic`, `shared/office`, `core/state`, the analysis barrel/directory (including relative `..`/`../index`), `Office`                                                                           |
+| `changes`                                       | `core/domain`, `shared/utils`                                                                                        | analysis, rules, formatting, style, ai, word, reformat, `shared/office`, `core/state`, UI, `Office`                                                                                                                                                                                                   |
+| `reformat`                                      | core, analysis, changes, formatting DTOs, word boundary, AI providers, shared utilities                              | `taskpane`, `commands`, `Office` global / direct `Office.run`                                                                                                                                                                                                                                         |
+| `word`                                          | shared Office helpers, core domain, and permitted deterministic readers                                              | `ai`, `taskpane`, `commands`, `analysis/consistency`, `analysis/semantic`                                                                                                                                                                                                                             |
+| `ai/gateway`, `ai/providers`                    | gateway: `core/config`, `core/domain`, `shared/utils`, retry; providers: core config, shared utils, gateway types    | `word`, `taskpane`, `commands`, analysis, reformat, changes, rules, formatting, style, `shared/office`, `core/state`, `Office`                                                                                                                                                                        |
+| `taskpane/troubleshooting`                      | `core/domain` types and pure shared constants                                                                        | store reads, `word`, `ai`, analysis, reformat, changes, rules, formatting, style, `core/state`, `core/config`, `shared/office`, `commands`, taskpane siblings (`components`, `pages`, `shell`, `state`, `semantic`, `settings`, `copy`, `theme`, `workflow`, root helpers), React/Fluent UI, `Office` |
+| `taskpane`, `commands`                          | core, shared, approved service boundaries, analysis engine public APIs (`analysis/consistency`, `analysis/semantic`) | direct `word/revisionAdapter` imports (including `word/index` and bare `word`/`word/`) and direct mutation                                                                                                                                                                                            |
 
 ### Troubleshooting registry boundary
 
@@ -185,15 +187,18 @@ produced it.
 
 ### Consistency engine boundary (Phase 5)
 
-`analysis/consistency` is the **single sanctioned exception** to
-deterministic-first (ADR-0052). Three boundaries keep that exception from
-becoming a precedent:
+`analysis/consistency` is one of the two sanctioned non-deterministic engines
+(ADR-0096 amends ADR-0052 to include `analysis/semantic` as well). Three
+boundaries keep that exception from becoming a precedent:
 
 1. **It is never reached from the typing path.** No module in `word/`, no
-   observer, no incremental scan may import it. `eslint.config.mjs` forbids
-   `word`, `taskpane`, `commands`, `reformat`, and `changes` from importing
-   _into_ the engine, and the engine itself imports only `core/domain`,
-   `ai/providers`, and `shared/utils`.
+   observer, and no incremental scan may import it: the `word/` ESLint scope
+   forbids reaching `analysis/consistency` or `analysis/semantic`. The engine's
+   own scope restricts it from importing `word`, `taskpane`, `commands`,
+   `reformat`, `changes`, `rules`, `shared/office`, and `core/state`, so it
+   imports only `core/domain`, `ai/providers`, `shared/utils`, and its own
+   subpaths. The task pane may import the engine's public API
+   (`ConsistencyReview.tsx`); that is a consumer, not a typing-path caller.
 2. **`ai/providers` is allowed, deliberately and narrowly.** The engine is the
    one place that may ask a model to judge something. The eslint scope says so
    in a comment rather than leaving the exception implicit, because an
@@ -241,9 +246,12 @@ built in seven phases (R1–R7):
    nodes, formatting provenance, capability data, and explicit unsupported scope.
    `word/documentReader` remains the compatibility text/structured reader.
 5. `analysis/analysisContext` carries the immutable acquisition DTOs;
-   `analysis/consistencyChecker` composes deterministic findings, formatting
-   findings, optional semantic deviations, and coverage from that context.
-6. `analysis/unifiedFindings` merges findings deterministically.
+   `analysis/deterministic/deterministicReviewEngine` composes deterministic
+   rules, formatting findings, and coverage from that context, while
+   `analysis/consistency/` is the separate opt-in cross-report engine.
+6. `analysis/deterministic/deterministicReviewEngine` invokes
+   `analysis/unifiedFindings` to merge deterministic and formatting findings
+   deterministically.
 7. `changes/planner` produces validated `ChangePlan` objects; it never reads Word
    or mutates the document.
 8. `reformat/orchestrator` composes snapshot, analysis, planning, preview, and
@@ -263,21 +271,25 @@ built in seven phases (R1–R7):
     reviewed plan through `applyReviewedPlan`, re-checks freshness, and reports
     mutation/verification outcomes separately.
 13. Apply is operation-specific: text, style, paragraph, character, character-reset,
-    and list-level mutations each require their verified Word capability. Non-text
-    plans are verified from a fresh formatting snapshot rather than inferred from
-    adapter success.
+    and list-level mutations each require their verified Word capability. Each
+    text change is confirmed against a fresh post-apply text readback and each
+    formatting change against a fresh formatting snapshot rather than inferred
+    from adapter success. A change type with no readback rule is reported
+    unverified, not assumed verified.
 
 ## Phase 0 implementation and approved evolution
 
 The Phase 0 implementation keeps the current service boundaries while making
-workflow state and evidence truthful. The Dashboard has a first-run profile
-setup state; the observer retains findings from a conservative full rescan;
-coverage reports unexpected processing gaps separately from declared unsupported
-or protected scope; Finding cards expose Review rather than a mutation action;
-and Pending Changes owns the single plan-level Apply and Reject workflow.
-Technical acquisition diagnostics remain in Troubleshooting. The production
-`ReformatPanel` is preview-only, and the exact `ChangePlan` is passed to
-`applyReviewedPlan()` only after user review and all existing safety checks.
+workflow state and evidence truthful. First run reaches the Home command centre
+with profile guidance; the observer retains findings from a conservative full
+rescan; coverage reports unexpected processing gaps separately from declared
+unsupported or protected scope; Deterministic Review opens findings in the
+review overlay and routes Accept, Accept all, Skip, and Ignore outcomes through
+the pane's single shell live region (ADR-0062); and `applyReviewedPlan()` owns
+the single reviewed-plan apply path for changes previewed from the document.
+Technical acquisition diagnostics remain in Troubleshooting. `ReformatPanel` is
+not a rendered surface; the exact `ChangePlan` stays in the router and is passed
+to `applyReviewedPlan()` only after user review and all existing safety checks.
 Ignored findings use a versioned content fingerprint that excludes generated
 UUIDs, and optional broker settings are omitted when cleared.
 
@@ -363,21 +375,21 @@ The adapter retains the Stage 01 mutation gate and reverse-offset application.
 Every strict Apply calls `prepareTrackedEditing()` first: when enabled, it runs a
 fresh non-destructive host probe, maps every planned change to its required Word
 capability, and arms the adapter only when the complete plan is supported. The
-Troubleshooting-only **Enable tracked editing** control persists an operator
-preference; disabling it immediately disarms mutation while leaving preview and
-review available. The orchestrator still performs live re-hash, conflict and
-protection refusal, managed Track Changes, and post-apply readback. It refuses a
-plan when managed tracking cannot be established. The UI presents the exact
-previewed plan in Pending Changes and never bypasses these gates. Deprecated smoke
+**Tracked editing** control in General Settings persists an operator preference;
+disabling it immediately disarms mutation while leaving preview and review
+available. The orchestrator still performs live re-hash, conflict and protection
+refusal, managed Track Changes, and post-apply readback. It refuses a plan when
+managed tracking cannot be established. The UI presents findings and the review
+overlay in Deterministic Review and never bypasses these gates. Deprecated smoke
 helpers are not rendered in the production taskpane.
 
 ## Technology stack
 
 - TypeScript 5.6 strict mode with `exactOptionalPropertyTypes` and
   `noUncheckedIndexedAccess`.
-- React 18 and Fluent UI v8.
+- React 19 and Fluent UI v9 (ADR-0130, ADR-0142).
 - Webpack 5 with content-hashed production bundles, a separate runtime chunk,
-  vendor/common splitting, and explicit 600 KiB JavaScript asset/initial-page
+  vendor/common splitting, and explicit 720 KiB JavaScript asset/initial-page
   budgets.
 - Zod runtime contracts and Vitest/jsdom tests.
 - ESLint, Prettier, Husky, lint-staged, and commitlint.

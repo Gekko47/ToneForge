@@ -4,7 +4,30 @@ import {
   buildExtractionPrompt,
   ExtractionResponseSchema,
 } from "../../../../../src/analysis/consistency/extraction/prompt";
-import type { ConsistencyDocument } from "../../../../../src/analysis/consistency/contracts";
+import {
+  AdoptionStatusSchema,
+  AssertionStrengthSchema,
+  CausationContextSchema,
+  ClaimClassSchema,
+  ClaimModalitySchema,
+  ClaimScopeKindSchema,
+  ClaimScopeSchema,
+  ClaimValueSchema,
+  ContractualBasisSchema,
+  DateValueSchema,
+  DelayContextSchema,
+  PartyRefSchema,
+  ProgrammeContextSchema,
+  ProgrammeTypeSchema,
+  QualifierSchema,
+  QuantumBasisSchema,
+  QuantumContextSchema,
+  ResponsibilityContextSchema,
+  ScenarioContextSchema,
+  ScenarioTypeSchema,
+  TemporalContextSchema,
+  type ConsistencyDocument,
+} from "../../../../../src/analysis/consistency/contracts";
 
 /**
  * R2 prompt tests: the prompt is gated on the raw-text
@@ -30,6 +53,9 @@ function firstBatch() {
 describe("the extraction prompt", () => {
   it("refuses to build without the raw-text opt-in", () => {
     expect(() => buildExtractionPrompt(firstBatch())).toThrow(/includeRawText: true/);
+    expect(() =>
+      buildExtractionPrompt(firstBatch(), { includeRawText: "yes" as unknown as boolean }),
+    ).toThrow(/includeRawText: true/);
   });
 
   it("encodes the ten prompt rules", () => {
@@ -63,6 +89,49 @@ describe("the extraction prompt", () => {
     expect(prompt).toContain("FACT_ASSERTION");
     expect(prompt).toContain("REFERENCE");
     expect(prompt).toContain("reported_party_position");
+  });
+
+  it("declares every nested facet key and enum vocabulary required by the response schema", () => {
+    const prompt = buildExtractionPrompt(firstBatch(), {
+      includeRawText: true,
+    });
+    const enumSchemas = [
+      ClaimClassSchema,
+      AdoptionStatusSchema,
+      ScenarioTypeSchema,
+      ProgrammeTypeSchema,
+      QuantumBasisSchema,
+      ClaimScopeKindSchema,
+      ClaimModalitySchema,
+      AssertionStrengthSchema,
+    ];
+    enumSchemas.forEach((schema) => {
+      schema.options.forEach((value) => expect(prompt).toContain(value));
+    });
+    const objectSchemas = [
+      PartyRefSchema,
+      DateValueSchema,
+      TemporalContextSchema,
+      ClaimValueSchema,
+      ClaimScopeSchema,
+      DelayContextSchema,
+      QuantumContextSchema,
+      CausationContextSchema,
+      ResponsibilityContextSchema,
+      ContractualBasisSchema,
+      QualifierSchema,
+      ScenarioContextSchema,
+      ProgrammeContextSchema,
+    ];
+    objectSchemas.forEach((schema) => {
+      Object.keys(schema.shape).forEach((field) => expect(prompt).toContain(field));
+    });
+    const dateFields = Object.keys(DateValueSchema.shape).join(", ");
+    expect(prompt).toContain("polarity");
+    expect(prompt).toContain("analysisWindow");
+    expect(prompt).toContain("start?, end?");
+    expect(prompt).toContain(`baseDate is { ${dateFields} }`);
+    expect(prompt).toContain(`valuationPeriod is { start?, end? } with dates { ${dateFields} }`);
   });
 
   it("tells the model that ToneForge assigns ids, offsets, and hashes", () => {
@@ -181,6 +250,12 @@ describe("the extraction response schema", () => {
           adoptionStatus: "reported_party_position",
           polarity: "negative",
           subjectIds: ["subject-1"],
+          programme: {
+            type: "accepted_baseline",
+            identifier: "P-001",
+            revision: "Rev C",
+            dataDate: { raw: "1 April 2026", coarse: false },
+          },
           temporal: {
             eventDate: { raw: "1 April 2026", iso: "2026-04-01" },
           },
@@ -204,5 +279,7 @@ describe("the extraction response schema", () => {
     });
     expect(parsed.claims[0]?.delay?.durationDays).toBe(42);
     expect(parsed.claims[0]?.quantum?.basis).toBe("nominal");
+    expect(parsed.claims[0]?.programme?.type).toBe("accepted_baseline");
+    expect(parsed.claims[0]?.programme?.revision).toBe("Rev C");
   });
 });

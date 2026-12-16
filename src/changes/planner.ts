@@ -27,6 +27,7 @@ import type { GovernanceRule } from "../core/domain/GovernanceProfile";
 import { approvalPolicyForFinding, ruleForFinding } from "./approvalPolicy";
 import { planDeterministicChange } from "./deterministicChanges";
 import { detectConflicts } from "./conflictDetector";
+import { validateChangePreconditions } from "./preconditions";
 import { markStale } from "./staleGuard";
 
 export interface PlanOptions {
@@ -194,14 +195,38 @@ function semanticChanges(finding: Finding): Change[] {
 }
 
 function changesForFinding(finding: Finding): Change[] {
+  // Ignored/deferred decisions and engine-declared non-actionable findings must
+  // not become changes on any path, including the semantic one. The deterministic
+  // planner keeps its own guard, but this covers every finding kind centrally.
+  if (finding.actionable === false) return [];
+  if (finding.status === "ignored" || finding.status === "deferred") return [];
   if (finding.kind === "semantic") return semanticChanges(finding);
   return planDeterministicChange(finding);
 }
 
+function isValidChangeRange(change: Change): boolean {
+  const { start, end } = change.range;
+  return Number.isInteger(start) && Number.isInteger(end) && start >= 0 && end >= 0 && start <= end;
+}
+
 export function planChanges(options: PlanOptions): ChangePlan {
-  const findings = options.findings.flatMap((raw) => {
+  if (
+    (options.governanceRules?.length ?? 0) > 0 &&
+    options.governancePolicyRevision === undefined
+  ) {
+    throw new Error("governancePolicyRevision is required when governance rules are supplied");
+  }
+  const findings = options.findings.map((raw, index) => {
     const result = FindingSchema.safeParse(raw);
-    return result.success ? [result.data] : [];
+    if (!result.success) {
+      // Fail closed: dropping an invalid finding silently could hide a
+      // malformed engine result and leave an explainable plan missing an entry.
+      const issues = result.error.issues
+        .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)
+        .join("; ");
+      throw new Error(`Invalid finding at index ${index}: ${issues}`);
+    }
+    return result.data;
   });
   const changes = findings.flatMap((finding) => {
     const rule = ruleForFinding(finding, options.governanceRules);
@@ -222,11 +247,15 @@ export function planChanges(options: PlanOptions): ChangePlan {
     documentId: options.documentId ?? options.baseDocId,
     contentHash: options.docHash,
     validation: {
-      protectionChecked: true,
-      identityChecked: true,
-      rangeChecked: true,
-      preconditionsChecked: true,
-      approvalsChecked: true,
+      // Protection and node identity require the live document, which the pure
+      // planner does not have; the revision adapter performs both before applying.
+      protectionChecked: false,
+      identityChecked: false,
+      rangeChecked: changes.every(isValidChangeRange),
+      preconditionsChecked: validateChangePreconditions(changes).length === 0,
+      approvalsChecked: changes.every(
+        (change) => change.approvalRequired !== undefined && change.approvalState !== undefined,
+      ),
     },
     ...(options.documentVersion === undefined ? {} : { documentVersion: options.documentVersion }),
     ...(options.structuralHash === undefined ? {} : { structuralHash: options.structuralHash }),

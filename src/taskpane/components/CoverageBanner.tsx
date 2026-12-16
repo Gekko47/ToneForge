@@ -15,7 +15,7 @@
  * partial scan then read as a clean document — the false-compliance claim the
  * whole coverage model exists to prevent.
  *
- * Collapsible, like Findings and Pending changes, because the verdict is
+ * Collapsible, like Findings and the detail disclosures, because the verdict is
  * reference information most of the time and the reasoning is what makes a page
  * unreadable. The verdict itself stays in the collapsed header, so collapsing
  * hides the reasoning and never the conclusion.
@@ -106,6 +106,25 @@ function listScopes(scopes: readonly ScopeKind[]): string {
   return scopes.map(scopeLabel).join(", ");
 }
 
+function blockerSummary(blockers: readonly CoverageBlocker[]): string {
+  const distinctScopes = new Set(blockers.map((blocker) => blocker.scope)).size;
+  const truncated = blockers.some((blocker) => blocker.cause === "truncatedAnalysisWindow");
+  if (truncated && blockers.length === 1) {
+    return "The analysis window is shorter than the complete document, so Accept is unavailable.";
+  }
+  if (truncated) {
+    return distinctScopes === 1
+      ? "The analysis window is shorter than the complete document and another cause blocks the same scope, so Accept is unavailable."
+      : "The analysis window is shorter than the complete document and other required scopes were not checked, so Accept is unavailable.";
+  }
+  if (distinctScopes === 1) {
+    return blockers.length > 1
+      ? "One required scope was not checked for more than one reason, so Accept is unavailable."
+      : "One required scope was not checked, so Accept is unavailable.";
+  }
+  return `${distinctScopes} required scopes were not checked, so Accept is unavailable.`;
+}
+
 /** What a blocker is asking for, in the reader's terms. */
 function blockerLine(blocker: CoverageBlocker): string {
   return blocker.reason;
@@ -175,11 +194,7 @@ export default function CoverageBanner({
           */}
           {blockers.length > 0 && (
             <>
-              <p className="tf-coverage-blocked" role="status">
-                {blockers.length === 1
-                  ? "One required scope was not checked, so Apply is unavailable."
-                  : `${blockers.length} required scopes were not checked, so Apply is unavailable.`}
-              </p>
+              <p className="tf-coverage-blocked">{blockerSummary(blockers)}</p>
               <ul className="tf-coverage-reasons">
                 {blockers.map((blocker) => (
                   <li key={`${blocker.scope}-${blocker.cause}`} className="tf-coverage-reason">

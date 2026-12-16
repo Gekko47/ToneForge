@@ -6,11 +6,11 @@ export { ConsistencyCheckIdSchema, type ConsistencyCheckId } from "./checkIds";
 /**
  * The ten check identities, with their deterministic-first flags.
  *
- * `deterministicFirst` is the D9 realignment made explicit: a check that can
- * decide its own candidates does so, and only the residue it cannot settle
- * reaches the model. C1 (terminology drift) is deterministic-first; C8 and C9
- * (reference and section checks) are semantic because they reason about what a
- * reference points at, not about a value.
+ * `deterministicFirst` is the D9 realignment made explicit and follows
+ * `plans/indexed-consistency-authoritative-plan.md` §3: C1, C2, C3, C6 and C9
+ * are deterministic-first; C4, C5, C7, C8 and C10 are decision-led after their
+ * deterministic blocking. Only the residue a check cannot settle reaches the
+ * model.
  */
 export interface ConsistencyCheckDescriptor {
   readonly id: ConsistencyCheckId;
@@ -54,7 +54,7 @@ export const CONSISTENCY_CHECKS: readonly ConsistencyCheckDescriptor[] = Object.
     title: "Definitional conflict",
     question: "Is a defined term used against its definition?",
     severity: "warning",
-    deterministicFirst: true,
+    deterministicFirst: false,
   },
   {
     id: "C6",
@@ -68,7 +68,7 @@ export const CONSISTENCY_CHECKS: readonly ConsistencyCheckDescriptor[] = Object.
     title: "Status contradiction",
     question: "Is one thing stated in two exclusive states?",
     severity: "error",
-    deterministicFirst: true,
+    deterministicFirst: false,
   },
   {
     id: "C8",
@@ -82,7 +82,7 @@ export const CONSISTENCY_CHECKS: readonly ConsistencyCheckDescriptor[] = Object.
     title: "Section promise mismatch",
     question: "Does a section fail to deliver what its heading promises?",
     severity: "info",
-    deterministicFirst: false,
+    deterministicFirst: true,
   },
   {
     id: "C10",
@@ -145,7 +145,8 @@ export function parseConsistencyReviewRequest(raw: unknown): ConsistencyReviewRe
     throw new Error(CONSISTENCY_CONSENT_ERROR);
   }
   const parsed = ConsistencyReviewRequestSchema.parse(raw);
-  const checks = parsed.checks.length === 0 ? [...CONSISTENCY_CHECK_IDS] : parsed.checks;
+  const requested = parsed.checks.length === 0 ? [...CONSISTENCY_CHECK_IDS] : parsed.checks;
+  const checks = [...new Set(requested)];
   for (const id of checks) {
     consistencyCheck(id);
   }

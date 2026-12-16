@@ -29,7 +29,6 @@ function change(findingId: string, type: Change["type"] = "replaceText"): Change
 // refuses the export.
 const completeCoverage = buildCoverage({
   nodes: [sampleNode("body", "one"), sampleNode("paragraph", "one")],
-  text: "one",
 });
 
 function planFor(finding: Finding): ReturnType<typeof createTestPlan> {

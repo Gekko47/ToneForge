@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { createEmptyProfile } from "../../../../src/core/domain/StyleProfile";
+import { createGovernanceProfile } from "../../../../src/core/domain/GovernanceProfile";
 import { migrate, CURRENT_STATE_VERSION } from "../../../../src/core/state/migration";
 
 describe("migration", () => {
@@ -189,5 +190,64 @@ describe("migration", () => {
     };
     const result = migrate(v7);
     expect(result.profileRecords[profile.id]?.nextRevision).toBe(2);
+  });
+
+  it.each([0, 1, 2, 3, 4, 5, 6])(
+    "legacy v%s output contains every current top-level state field",
+    (version) => {
+      const result = migrate({ version, profiles: [], activeProfileId: null, settings: {} });
+      expect(Object.keys(result).sort()).toEqual(Object.keys(migrate(null)).sort());
+      expect(result.llmRoleBindings).toEqual({});
+    },
+  );
+
+  it("preserves a valid decisionFallbackPolicy and defaults invalid or absent values", () => {
+    expect(
+      migrate({
+        version: CURRENT_STATE_VERSION,
+        profileRecords: {},
+        settings: { decisionFallbackPolicy: "general_model" },
+      }).settings.decisionFallbackPolicy,
+    ).toBe("general_model");
+    expect(
+      migrate({
+        version: CURRENT_STATE_VERSION,
+        profileRecords: {},
+        settings: { decisionFallbackPolicy: "bogus" },
+      }).settings.decisionFallbackPolicy,
+    ).toBe("unresolved");
+    expect(
+      migrate({ version: CURRENT_STATE_VERSION, profileRecords: {}, settings: {} }).settings
+        .decisionFallbackPolicy,
+    ).toBe("unresolved");
+  });
+
+  it("drops a governance profile whose map key does not match its id and its active id", () => {
+    const profile = createEmptyProfile("Governance");
+    const governance = createGovernanceProfile(profile);
+    const otherKey = "00000000-0000-4000-8000-000000000001";
+    const result = migrate({
+      version: CURRENT_STATE_VERSION,
+      profileRecords: {},
+      governanceProfiles: { [otherKey]: governance },
+      activeGovernanceProfileId: otherKey,
+      settings: {},
+    });
+    expect(result.governanceProfiles[otherKey]).toBeUndefined();
+    expect(result.activeGovernanceProfileId).toBeNull();
+  });
+
+  it("clears an active governance id that has no surviving profile", () => {
+    const profile = createEmptyProfile("Governance");
+    const governance = createGovernanceProfile(profile);
+    const result = migrate({
+      version: CURRENT_STATE_VERSION,
+      profileRecords: {},
+      governanceProfiles: { [governance.id]: governance },
+      activeGovernanceProfileId: "11111111-1111-4111-8111-111111111111",
+      settings: {},
+    });
+    expect(result.governanceProfiles[governance.id]).toBeDefined();
+    expect(result.activeGovernanceProfileId).toBeNull();
   });
 });

@@ -6,11 +6,10 @@
  * React layer renders their results; it never decides readiness itself.
  *
  * The rule this module exists to enforce: **a disabled Apply must always carry
- * the reason it is disabled.** `PendingChanges` already renders that reason
- * through `aria-describedby`; what was missing was a component that computed
- * the reason from the same facts `applyReviewedPlan` checks at run time. Two
- * places computing readiness from different inputs is how an enabled button ends
- * up refusing on click.
+ * the reason it is disabled.** The review surface renders that reason through
+ * `aria-describedby`; this module computes it from the same facts
+ * `applyReviewedPlan` checks at run time. Two places computing readiness from
+ * different inputs is how an enabled button ends up refusing on click.
  */
 
 import type { WordCapabilities } from "../../word/capabilityProbe";

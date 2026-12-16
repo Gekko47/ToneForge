@@ -2,7 +2,23 @@ import { describe, expect, it, vi } from "vitest";
 import { acquireAnalysisContext } from "../../../src/word/analysisAcquisition";
 import { buildCoverage } from "../../../src/analysis/coverage";
 import { createEmptyProfile } from "../../../src/core/domain/StyleProfile";
+import {
+  createGovernanceProfile,
+  GovernanceProfileSchema,
+  type GovernanceProfile,
+} from "../../../src/core/domain/GovernanceProfile";
 import type { AnalysisCapabilities } from "../../../src/analysis/analysisContext";
+
+function policyWith(
+  overrides: Partial<GovernanceProfile["protection"]>,
+  profile = createEmptyProfile("Test"),
+): GovernanceProfile {
+  const base = createGovernanceProfile(profile);
+  return GovernanceProfileSchema.parse({
+    ...base,
+    protection: { ...base.protection, ...overrides },
+  });
+}
 
 const CAPABILITIES: AnalysisCapabilities = {
   supportsInsertText: true,
@@ -116,6 +132,61 @@ describe("analysis context acquisition", () => {
     expect(body.load).toHaveBeenCalledTimes(1);
     expect(wordRun).toHaveBeenCalledTimes(1);
   });
+
+  it("follows the policy for quoted text instead of hard-coding immutability", async () => {
+    officeFor('He said "hello"', 1);
+    const profile = createEmptyProfile("Test");
+    const protectedContext = await acquireAnalysisContext({
+      profile,
+      capabilities: CAPABILITIES,
+      policy: policyWith({ protectQuotedText: true }, profile),
+    });
+    const allowedContext = await acquireAnalysisContext({
+      profile,
+      capabilities: CAPABILITIES,
+      policy: policyWith({ protectQuotedText: false }, profile),
+    });
+    const paragraph = (context: typeof protectedContext) =>
+      context.nodes.find((node) => node.type === "paragraph");
+
+    expect(paragraph(protectedContext)).toMatchObject({
+      editable: false,
+      includedInGovernance: false,
+      protectionReason: "quoted-text",
+    });
+    expect(paragraph(allowedContext)).toMatchObject({
+      editable: true,
+      includedInGovernance: true,
+    });
+  });
+
+  it("follows the policy for captions while keeping read-only host ranges protected", async () => {
+    const { paragraphs } = officeFor("Figure 1", 1);
+    Object.assign(paragraphs[0] ?? {}, { style: "Caption" });
+    const profile = createEmptyProfile("Test");
+    const protectedContext = await acquireAnalysisContext({
+      profile,
+      capabilities: CAPABILITIES,
+      policy: policyWith({ protectCaptions: true }, profile),
+    });
+    const allowedContext = await acquireAnalysisContext({
+      profile,
+      capabilities: CAPABILITIES,
+      policy: policyWith({ protectCaptions: false }, profile),
+    });
+    const paragraph = (context: typeof protectedContext) =>
+      context.nodes.find((node) => node.type === "paragraph");
+
+    expect(paragraph(protectedContext)).toMatchObject({
+      editable: false,
+      includedInGovernance: false,
+      protectionReason: "caption",
+    });
+    expect(paragraph(allowedContext)).toMatchObject({
+      editable: true,
+      includedInGovernance: true,
+    });
+  });
 });
 
 describe("authoritative coverage accounting", () => {
@@ -145,12 +216,19 @@ describe("authoritative coverage accounting", () => {
     ];
     const coverage = buildCoverage({
       nodes,
-      text: "Hello",
       acquisition: {
-        structuralCoverage: "partial",
-        unsupported: ["tables"],
+        runId: "analysis-context-test",
+        acquisitionReadCount: 1,
+        syncCount: 1,
         analyzedCharacterCount: 5,
         completeDocumentCharacterCount: 5,
+        fullBodyReadCount: 1,
+        paragraphCollectionRead: true,
+        structuralCoverage: "partial",
+        unsupported: ["tables"],
+        notAttempted: [],
+        incremental: false,
+        incrementalReason: "none",
       },
       plannedChangeCount: 1,
       appliedChangeCount: 0,

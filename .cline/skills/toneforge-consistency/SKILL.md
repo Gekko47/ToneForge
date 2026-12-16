@@ -6,10 +6,12 @@ description: Work with ToneForge's cross-report consistency engine (C1-C10). Use
 # Consistency Review Engine
 
 The cross-report engine in
-[`src/analysis/consistency/`](../../../src/analysis/consistency/) is the **single
-sanctioned exception** to ToneForge's deterministic-first rule (ADR-0052). Read
-this skill before changing anything in it, because the boundaries below are what
-keep one exception from becoming a precedent.
+[`src/analysis/consistency/`](../../../src/analysis/consistency/) is one of the
+two sanctioned non-deterministic engines (ADR-0052, amended by ADR-0096 to
+include `analysis/semantic/`). Read this skill before changing anything in it,
+because the boundaries below are what keep an exception from becoming a
+precedent. The style profiler and learn-style path carry a separate, narrower
+exception under ADR-0158.
 
 ## When to use
 
@@ -37,23 +39,27 @@ user chose to review, never continuously.
 ## The three boundaries
 
 1. **It is never reached from the typing path.** No module in `word/`, no
-   observer, and no incremental scan may import it. ESLint forbids `word`,
-   `taskpane`, `commands`, `reformat`, and `changes` from importing into the
-   engine, and the engine imports only `core/domain`, `ai/providers`, and
+   observer, and no incremental scan may import it. ESLint forbids the engine
+   from reaching `word`, `taskpane`, `commands`, `reformat`, `changes`,
+   `shared/office`, and `core/state`, and forbids `word/` from importing the
+   engine. The engine may import only `core/domain`, `ai/providers`, and
    `shared/utils`.
-2. **`ai/providers` is allowed deliberately and narrowly.** This is the one place
-   that may ask a model to judge something. The eslint scope carries a comment
-   saying so, because an undocumented exception is indistinguishable from a
-   mistake.
+2. **`ai/providers` is allowed deliberately and narrowly.** This engine and
+   `analysis/semantic/` are the sanctioned non-deterministic pair (ADR-0096);
+   within consistency, `ai/providers` is the provider boundary it may use. The
+   eslint scope carries a comment saying so, because an undocumented exception
+   is indistinguishable from a mistake.
 3. **Its output is an ordinary `Finding`.**
    [`bridge.ts`](../../../src/analysis/consistency/bridge.ts) is the only crossing
    point. `consistency` was added to `FindingKind`, so a consistency finding is
    planned, gated, and applied through exactly the same path as every other
    finding. It has no privileged route to the document.
 
-ADR-0052 is an exception, **not** a precedent. No other non-deterministic engine
-is authorized by it. A proposal for a second one is a proposal to rewrite
-ADR-0052, and should be recorded as such.
+ADR-0052 is an exception, **not** a precedent. ADR-0096 later named
+`analysis/semantic/` as the other member of the sanctioned pair, and ADR-0158
+authorizes only the narrow style-profiler/learn-style exception. A proposal for
+another non-deterministic engine is an ADR amendment, not an addition to a
+list.
 
 ## The pipeline
 
@@ -94,10 +100,19 @@ Be honest about these limits; they are recorded in
   capped run reports partial coverage rather than silently truncating. Partial
   coverage is not full coverage, and a clean partial result is not a clean
   document.
-- **A finding can propose rewriting prose.** Below 0.7 confidence it is marked
-  `actionable: false` and produces no change. Above it, the plan still passes
-  through the ordinary review and apply gates. The confidence scale itself is
-  unvalidated — no model has judged real candidate pairs yet.
+- **Findings are advisory only.** The engine never names a faulty side or
+  suggests replacement text, so the bridge marks every consistency finding
+  `actionable: false` with an advisory reason and the planner produces no
+  change. Confidence above a threshold is presentation metadata, not permission
+  to rewrite prose. The confidence scale itself is unvalidated — no model has
+  judged real candidate pairs yet.
+- **Redaction is all-or-nothing.** No class-level redaction of names, amounts,
+  dates, or quotes is implemented for extraction; a run sends nothing unless
+  the user opts out of redaction for that run, in which case exact statement
+  text is sent.
+- **No production session store is wired.** The encrypted store and TTL wipe
+  classes exist but no page supplies a store, and no wrapped-key/device-key
+  lifecycle is implemented.
 
 ## Changes here
 
@@ -120,7 +135,7 @@ Be honest about these limits; they are recorded in
 ## Referenced resources
 
 - [`src/analysis/consistency/`](../../../src/analysis/consistency/README.md) — the engine
-- [`docs/decision-log.md`](../../../docs/decision-log.md) — ADR-0052, and the
-  record of the five real defects its tests found
+- [`docs/decision-log.md`](../../../docs/decision-log.md) — ADR-0052, ADR-0096,
+  ADR-0158, and the record of the five real defects its tests found
 - [`docs/architecture.md`](../../../docs/architecture.md) — the engine boundary
 - [`docs/project-state.md`](../../../docs/project-state.md) — what it does not close

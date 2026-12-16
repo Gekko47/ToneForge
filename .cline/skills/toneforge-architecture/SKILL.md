@@ -7,7 +7,8 @@ description: Keep ToneForge's module boundaries and deterministic-first rule int
 
 ToneForge is deterministic-first: code decides what can be measured, and a model
 is consulted only where interpretation is genuinely required. This skill covers
-where code is allowed to reach, and which exception exists.
+where code is allowed to reach, and which exceptions exist and why each is
+narrow.
 
 ## When to use
 
@@ -53,23 +54,25 @@ Trigger phrases: "where should this live", "import boundary", "deterministic",
 The authoritative table is in
 [`docs/architecture.md`](../../../docs/architecture.md). The shape of it:
 
-| Module                                 | May import                                                                    | Must never import                                               |
-| -------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `core/domain`                          | `zod`, `shared/utils`                                                         | `word`, `ai`, UI, `Office`                                      |
-| `rules`, `formatting`, `style/metrics` | `core/domain`, `shared/utils`                                                 | `ai`, `Office`, UI                                              |
-| `analysis`                             | `core/domain`, `rules`, `formatting`, `ai/providers`, `shared/utils`          | UI, `word/revisionAdapter`                                      |
-| `analysis/consistency`                 | `core/domain`, `ai/providers`, `shared/utils`                                 | `word`, `taskpane`, `commands`, `reformat`, `changes`, `Office` |
-| `analysis/semantic`                    | `core/domain`, `ai/providers`, `shared/utils`                                 | `word`, `taskpane`, `commands`, `reformat`, `changes`, `Office` |
-| `changes`                              | `core/domain`, `shared/utils`                                                 | analysis, rules, formatting, style, ai, word, UI, `Office`      |
-| `reformat`                             | core, analysis, changes, formatting DTOs, word boundary, AI providers, shared | taskpane, commands, direct `Office.run`                         |
-| `word`                                 | shared Office helpers, `core/domain`, permitted readers                       | AI, UI                                                          |
-| `ai/gateway`                           | `core/config`, `core/domain`, `shared/utils`, retry                           | Word, UI, `Office`                                              |
-| `ai/providers`                         | core config, shared utils, `ai/gateway` (types only)                          | Word, UI                                                        |
-| `taskpane/troubleshooting`             | `core/domain` (types only)                                                    | store reads, `word`, `ai`, React, UI                            |
-| `taskpane`, `commands`                 | core, shared, approved service boundaries                                     | direct `word/revisionAdapter` import, direct mutation           |
+| Module                                          | May import                                                                                                           | Must never import                                                                                                                                                                                                                                                                                     |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core/domain`                                   | `zod`, `shared/utils`                                                                                                | `word`, `ai`, analysis, reformat, changes, style, rules, formatting, `shared/office`, `core/state`, UI, `Office`                                                                                                                                                                                      |
+| `rules`, `formatting`                           | `core/domain`, `shared/utils`                                                                                        | `ai`, `word`, analysis, reformat, changes, style, rules/formatting (each other), `shared/office`, `core/state`, UI, `Office`                                                                                                                                                                          |
+| `style` (deterministic)                         | `core/domain`, `shared/utils`                                                                                        | `ai`, `word`, analysis, reformat, changes, rules, formatting, `shared/office`, `core/state`, UI, `Office`                                                                                                                                                                                             |
+| `style/profiler`, `style/learnStyle` (ADR-0158) | `core/domain`, `shared/utils`, `ai/prompts`, `ai/providers`, `analysis/semantic` (profiler only)                     | `word`, `taskpane`, `commands`, `reformat`, `changes`, `shared/office`, rules, formatting, `core/state`, `ai/gateway`, the analysis barrel and non-semantic engines (profiler), all analysis (learnStyle), `Office`                                                                                   |
+| `analysis`                                      | `core/domain`, `rules`, `formatting`, `ai/providers`, `shared/utils`, local `analysis/` subpaths                     | `taskpane`, `commands`, `core/state`, `word/revisionAdapter`, `word/index`, bare `word`/`word/`, `Office`                                                                                                                                                                                             |
+| `analysis/coverage`, `analysis/deterministic`   | `core/domain`, `shared/utils` (deterministic also rules/formatting)                                                  | `ai`, `word`, `taskpane`, `commands`, `reformat`, `changes`, `shared/office`, `core/state`, `Office`                                                                                                                                                                                                  |
+| `analysis/consistency`                          | `core/domain`, `ai/providers`, `shared/utils`, local `analysis/consistency/` subpaths                                | `word`, `taskpane`, `commands`, `reformat`, `changes`, rules, `analysis/semantic`, `analysis/deterministic`, `shared/office`, `core/state`, the analysis barrel/directory (including relative `..`/`../index`), `Office`                                                                              |
+| `analysis/semantic`                             | `core/domain`, `ai/providers`, `shared/utils`, local `analysis/semantic/` subpaths                                   | `word`, `taskpane`, `commands`, `reformat`, `changes`, rules, `analysis/consistency`, `analysis/deterministic`, `shared/office`, `core/state`, the analysis barrel/directory (including relative `..`/`../index`), `Office`                                                                           |
+| `changes`                                       | `core/domain`, `shared/utils`                                                                                        | analysis, rules, formatting, style, ai, word, reformat, `shared/office`, `core/state`, UI, `Office`                                                                                                                                                                                                   |
+| `reformat`                                      | core, analysis, changes, formatting DTOs, word boundary, AI providers, shared                                        | `taskpane`, `commands`, `Office` global / direct `Office.run`                                                                                                                                                                                                                                         |
+| `word`                                          | shared Office helpers, `core/domain`, permitted readers                                                              | `ai`, `taskpane`, `commands`, `analysis/consistency`, `analysis/semantic`                                                                                                                                                                                                                             |
+| `ai/gateway`, `ai/providers`                    | gateway: `core/config`, `core/domain`, `shared/utils`, retry; providers: core config, shared utils, gateway types    | `word`, `taskpane`, `commands`, analysis, reformat, changes, rules, formatting, style, `shared/office`, `core/state`, `Office`                                                                                                                                                                        |
+| `taskpane/troubleshooting`                      | `core/domain` (types only), pure shared constants                                                                    | store reads, `word`, `ai`, analysis, reformat, changes, rules, formatting, style, `core/state`, `core/config`, `shared/office`, `commands`, taskpane siblings (`components`, `pages`, `shell`, `state`, `semantic`, `settings`, `copy`, `theme`, `workflow`, root helpers), React/Fluent UI, `Office` |
+| `taskpane`, `commands`                          | core, shared, approved service boundaries, analysis engine public APIs (`analysis/consistency`, `analysis/semantic`) | direct `word/revisionAdapter` import (including `word/index`, bare `word`/`word/`) and direct mutation                                                                                                                                                                                                |
 
-These are enforced by `no-restricted-imports` scopes in
-[`eslint.config.mjs`](../../../eslint.config.mjs), not merely documented. If a
+These are enforced by `no-restricted-imports` and `no-restricted-globals` scopes
+in [`eslint.config.mjs`](../../../eslint.config.mjs), not merely documented. If a
 new module needs a scope, add the scope and the architecture table row together.
 
 `analysis/semantic` is the AI review path, not a deterministic engine. It may
@@ -82,9 +85,12 @@ crossing.
 
 ### 1. Deterministic modules stay pure
 
-`src/rules/`, `src/formatting/`, and `src/style/` import only `core/domain` and
-`shared/utils`. No Office, no LLM, no UI.
+`src/rules/`, `src/formatting/`, and the deterministic `src/style/` files import
+only `core/domain` and `shared/utils`. No Office, no LLM, no UI.
 
+- The only exception is the narrow semantic profiler/learn-style pair in
+  ADR-0158, described below. No other style file may import `ai/` or
+  `analysis/`.
 - Put pure helpers in [`src/shared/utils/text.ts`](../../../src/shared/utils/text.ts)
   rather than duplicating them inside a rule.
 - If a deterministic function needs document data, pass the DTO in as a
@@ -94,25 +100,35 @@ crossing.
 A purity test needs no Office mock. If a "pure" test needs the Office mock, the
 function is not pure.
 
-### 2. The consistency engine is the one exception, and it is narrow
+### 2. The sanctioned non-deterministic set is narrow (ADR-0096, ADR-0158)
 
-[`src/analysis/consistency/`](../../../src/analysis/consistency/README.md) is the
-single sanctioned exception to deterministic-first (ADR-0052). Three boundaries
-keep it from becoming a precedent:
+[`src/analysis/consistency/`](../../../src/analysis/consistency/README.md) and
+[`src/analysis/semantic/`](../../../src/analysis/semantic/) are the sanctioned
+non-deterministic engines (ADR-0052, amended by ADR-0096). Three boundaries keep
+them from becoming a precedent:
 
-1. It is never reached from the typing path. No module in `word/`, no observer,
-   and no incremental scan may import it. ESLint forbids `word`, `taskpane`,
-   `commands`, `reformat`, and `changes` from importing into it.
+1. They are never reached from the typing path. No module in `word/`, no
+   observer, and no incremental scan may import either engine: the `word/`
+   ESLint scope restricts `analysis/consistency` and `analysis/semantic`. Each
+   engine's own scope stops it reaching `word`, `taskpane`, `commands`,
+   `reformat`, `changes`, `rules`, `shared/office`, or `core/state`, and blocks
+   the analysis barrel/directory escape. The task pane may import their public
+   APIs (`ConsistencyReview.tsx`, `SemanticReview.tsx`).
 2. `ai/providers` is allowed there deliberately and narrowly, and the eslint
-   scope says so in a comment. An undocumented exception is indistinguishable
+   scopes say so in comments. An undocumented exception is indistinguishable
    from a mistake.
-3. Its output is an ordinary `Finding`. `bridge.ts` is the only crossing point.
-   `consistency` was added to `FindingKind`, so a consistency finding is planned,
-   gated, and applied through exactly the same path as every other finding. It
-   gains no privileged route to the document.
+3. The consistency engine's output is an ordinary `Finding`; `bridge.ts` is the
+   only crossing point, so it is planned, gated, and applied like every other
+   finding. The semantic engine returns a review value and never a `ChangePlan`;
+   [`semanticApply.ts`](../../../src/reformat/semanticApply.ts:1) owns the
+   crossing when a revision is approved.
 
-ADR-0052 is recorded as an exception, not a precedent. No other non-deterministic
-engine is authorized by it.
+ADR-0096 defines the sanctioned shape as `consistency/` plus `semantic/`, not an
+open list. `src/style/profiler.ts` and `src/style/learnStyle.ts` have their own
+narrow exception under ADR-0158 for semantic style learning only; they may reach
+`ai/prompts`, `ai/providers`, and (profiler only) `analysis/semantic`, and
+nothing else. Any further non-deterministic engine is an amendment to those
+ADRs, recorded as an ADR, not an addition to a list.
 
 ### 3. Troubleshooting diagnostics are pure
 
@@ -156,5 +172,6 @@ adds a credential-shaped field there, the architecture is wrong, not the test.
 
 - [`docs/architecture.md`](../../../docs/architecture.md) — authoritative boundary table
 - [`eslint.config.mjs`](../../../eslint.config.mjs) — enforced scopes
-- [`docs/decision-log.md`](../../../docs/decision-log.md) — ADR-0031, ADR-0052
+- [`docs/decision-log.md`](../../../docs/decision-log.md) — ADR-0031, ADR-0052,
+  ADR-0096, ADR-0158
 - [`ROADMAP.md`](../../../ROADMAP.md) — canonical rules and status

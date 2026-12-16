@@ -13,6 +13,7 @@
  */
 
 import { GatewayRoutedAdapter, type GatewayAdapterOptions } from "./gatewayAdapter";
+import { ChatCompletionsResponseSchema, invalidProviderResponse } from "./providerResponses";
 import type { LlmRequest, LlmResponse } from "./LlmProvider";
 import {
   ProviderConnectionSchema,
@@ -42,18 +43,16 @@ export class OpenRouterAdapter extends GatewayRoutedAdapter {
   }
 
   protected parseResponse(payload: unknown): LlmResponse {
-    const json = payload as {
-      choices?: Array<{ message?: { content?: string } }>;
-      model?: string;
-      usage?: { prompt_tokens?: number; completion_tokens?: number };
-    };
+    const parsed = ChatCompletionsResponseSchema.safeParse(payload);
+    if (!parsed.success) throw invalidProviderResponse(this.name);
+    const json = parsed.data;
     const usage: LlmResponse["usage"] = {};
     if (json.usage?.prompt_tokens !== undefined) usage.inputTokens = json.usage.prompt_tokens;
     if (json.usage?.completion_tokens !== undefined) {
       usage.outputTokens = json.usage.completion_tokens;
     }
     return {
-      text: json.choices?.[0]?.message?.content ?? "",
+      text: json.choices[0]?.message.content ?? "",
       model: json.model ?? this.connection.selectedModel ?? "unknown",
       usage,
     };

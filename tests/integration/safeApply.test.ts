@@ -50,6 +50,22 @@ describe("safe application validation", () => {
     );
   });
 
+  it("rejects deleteRange when its span contains a preserved date, URL or acronym", () => {
+    const planned = change({
+      type: "deleteRange",
+      payload: {},
+      approvalState: "approved",
+      precondition: {
+        kind: "text",
+        expectedText: "Visit https://example.com on 2026-09-24 for NASA.",
+      },
+    });
+    const plan = createChangePlan("hash", "doc", [planned], [], { schemaVersion: 2 });
+    const problems = validatePlanBeforeApply(plan);
+    expect(problems).toContainEqual(expect.stringContaining("preserved content"));
+    expect(problems).toContainEqual(expect.stringContaining("2026-09-24"));
+  });
+
   it("reads the node precondition's expected text too, so a paragraph write cannot slip past", () => {
     const planned = change({
       approvalState: "approved",

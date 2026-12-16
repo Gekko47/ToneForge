@@ -3,15 +3,18 @@ import { z } from "zod";
 /**
  * The store interface (D2).
  *
- * One encrypted per-document store, mandatory. The logical tables are object
- * stores; field encryption is WebCrypto AES-GCM with a per-document data key
- * wrapped by the device key. No SQL.js, no bespoke `crypto.ts` beyond the
- * WebCrypto wrapper. TTL wipe removes a document's store when it expires, and
- * stale evidence invalidates the exceptions built on it.
+ * One encrypted per-document store: a single object store keyed by document
+ * revision, holding ciphertext only. The logical tables live inside the
+ * encrypted audit record rather than as separate object stores. Field
+ * encryption is WebCrypto AES-GCM with an ephemeral session-only data key held
+ * in memory — no wrapped-key or device-key persistence is implemented. No
+ * SQL.js, no bespoke `crypto.ts` beyond the WebCrypto wrapper. TTL wipe removes
+ * a document's store when it expires, and stale evidence invalidates the
+ * exceptions built on it.
  */
 
-/** Schema version of the persisted store. Bumped on every shape change. */
-export const CONSISTENCY_STORE_VERSION = 1;
+/** Schema version of the persisted store and audit record. Bumped on every shape change. */
+export const CONSISTENCY_STORE_VERSION = 2;
 
 /** What the store holds for one document revision. */
 export const ConsistencyStoreRecordSchema = z.object({

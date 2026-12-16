@@ -7,7 +7,8 @@
  * fact.
  */
 
-import type { ExpertReportClaim, ClaimValue, DateValue } from "../contracts";
+import type { ExpertReportClaim, ClaimValue, DateValue, ProgrammeContext } from "../contracts";
+import type { NormalisedClaim } from "../normalisation";
 import { attributionKey, compareDates } from "../checks/primitives";
 import { compatibleUnits, toBaseUnit } from "../normalisation";
 
@@ -48,6 +49,8 @@ export interface ClaimPairDiff {
 export function buildClaimPairDiff(
   left: ExpertReportClaim,
   right: ExpertReportClaim,
+  leftNormalisedValues?: readonly ClaimValue[],
+  rightNormalisedValues?: readonly ClaimValue[],
 ): ClaimPairDiff {
   const matches: ClaimFieldMatch[] = [];
   const differences: ClaimFieldDifference[] = [];
@@ -101,6 +104,26 @@ export function buildClaimPairDiff(
     unknowns.push({ field: "programme", reason: "one or both claims lack programme IDs" });
   }
 
+  // Programme context (type, identifier, revision, data date)
+  const leftProgrammeContext = programmeContextKey(left.programme);
+  const rightProgrammeContext = programmeContextKey(right.programme);
+  if (leftProgrammeContext !== null && rightProgrammeContext !== null) {
+    if (leftProgrammeContext === rightProgrammeContext) {
+      matches.push({ field: "programmeContext", value: leftProgrammeContext });
+    } else {
+      differences.push({
+        field: "programmeContext",
+        left: leftProgrammeContext,
+        right: rightProgrammeContext,
+      });
+    }
+  } else if (leftProgrammeContext !== null || rightProgrammeContext !== null) {
+    unknowns.push({
+      field: "programmeContext",
+      reason: "one claim lacks programme context",
+    });
+  }
+
   // Scenario
   const leftScenario = left.scenario?.type ?? "unknown";
   const rightScenario = right.scenario?.type ?? "unknown";
@@ -127,37 +150,72 @@ export function buildClaimPairDiff(
     unknowns.push({ field: "period", reason: "one or both claims lack period dates" });
   }
 
-  // Unit (from values)
-  const leftUnits = new Set(left.values.map((v) => v.unit ?? "").filter((u) => u.length > 0));
-  const rightUnits = new Set(right.values.map((v) => v.unit ?? "").filter((u) => u.length > 0));
-  const sharedUnits = [...leftUnits].filter((u) => rightUnits.has(u));
-  if (sharedUnits.length > 0) {
-    matches.push({ field: "unit", value: sharedUnits.join(", ") });
-  } else if (leftUnits.size > 0 && rightUnits.size > 0) {
-    differences.push({
-      field: "unit",
-      left: [...leftUnits].join(", "),
-      right: [...rightUnits].join(", "),
-    });
+  const leftSourceValues = leftNormalisedValues ?? left.values;
+  const rightSourceValues = rightNormalisedValues ?? right.values;
+
+  // Unit (from values; converted units are compatible, not a difference)
+  const leftUnits = new Set(leftSourceValues.map((v) => v.unit ?? "").filter((u) => u.length > 0));
+  const rightUnits = new Set(
+    rightSourceValues.map((v) => v.unit ?? "").filter((u) => u.length > 0),
+  );
+  if (leftUnits.size > 0 && rightUnits.size > 0) {
+    const allCompatible =
+      [...leftUnits].every((lu) => [...rightUnits].some((ru) => compatibleUnits(lu, ru))) &&
+      [...rightUnits].every((ru) => [...leftUnits].some((lu) => compatibleUnits(lu, ru)));
+    if (allCompatible) {
+      matches.push({
+        field: "unit",
+        value: [...new Set([...leftUnits, ...rightUnits])].join(", "),
+      });
+    } else {
+      differences.push({
+        field: "unit",
+        left: [...leftUnits].join(", "),
+        right: [...rightUnits].join(", "),
+      });
+    }
   } else {
     unknowns.push({ field: "unit", reason: "one or both claims lack units" });
   }
 
-  // Value (normalised numeric comparison)
-  const leftValues = left.values.filter(
-    (v): v is typeof v & { normalized: number } => v.normalized !== undefined,
+  // Value (normalised numeric comparison across every comparable pair)
+  const leftValues = leftSourceValues.filter(
+    (v): v is ClaimValue & { normalized: number } => v.normalized !== undefined,
   );
-  const rightValues = right.values.filter(
-    (v): v is typeof v & { normalized: number } => v.normalized !== undefined,
+  const rightValues = rightSourceValues.filter(
+    (v): v is ClaimValue & { normalized: number } => v.normalized !== undefined,
   );
   if (leftValues.length > 0 && rightValues.length > 0) {
-    // Compare first normalised value from each (C2 retrieves by metric, so one metric per candidate)
-    const lv = leftValues[0]!.normalized;
-    const rv = rightValues[0]!.normalized;
-    if (lv === rv) {
-      matches.push({ field: "value", value: String(lv) });
+    const comparisons: {
+      left: ClaimValue;
+      right: ClaimValue;
+      result: "same" | "differs";
+    }[] = [];
+    leftValues.forEach((lv) => {
+      rightValues.forEach((rv) => {
+        const result = compareValues(lv, rv);
+        if (result === "same" || result === "differs") {
+          comparisons.push({ left: lv, right: rv, result });
+        }
+      });
+    });
+    const differing = comparisons.find((entry) => entry.result === "differs");
+    if (differing !== undefined) {
+      differences.push({
+        field: "value",
+        left: String(differing.left.normalized),
+        right: String(differing.right.normalized),
+      });
+    } else if (comparisons.length > 0) {
+      matches.push({
+        field: "value",
+        value: String(comparisons[0]!.left.normalized),
+      });
     } else {
-      differences.push({ field: "value", left: String(lv), right: String(rv) });
+      unknowns.push({
+        field: "value",
+        reason: "no comparable normalised values (units or currencies incompatible)",
+      });
     }
   } else {
     unknowns.push({ field: "value", reason: "one or both claims lack normalised values" });
@@ -234,6 +292,58 @@ export function buildClaimPairDiff(
   return { matches, differences, unknowns };
 }
 
+/** Build a programme-context key, or null when the claim carries none. */
+export function programmeContextKey(programme: ProgrammeContext | undefined): string | null {
+  if (programme === undefined) return null;
+  const statusDate = programme.statusDate?.iso ?? programme.statusDate?.raw ?? "";
+  const dataDate = programme.dataDate?.iso ?? programme.dataDate?.raw ?? "";
+  return [
+    programme.type,
+    programme.identifier ?? "",
+    programme.revision ?? "",
+    statusDate,
+    dataDate,
+  ].join("|");
+}
+
+/** Whether two claims' programme bases differ by id or programme context. */
+export function programmeBasesDiffer(left: ExpertReportClaim, right: ExpertReportClaim): boolean {
+  const leftContext = programmeContextKey(left.programme);
+  const rightContext = programmeContextKey(right.programme);
+  if (leftContext !== null && rightContext !== null && leftContext !== rightContext) {
+    return true;
+  }
+  const leftIds = new Set(left.programmeIds);
+  const rightIds = new Set(right.programmeIds);
+  if (leftIds.size === 0 || rightIds.size === 0) return false;
+  return ![...leftIds].some((id) => rightIds.has(id));
+}
+
+/**
+ * Whether the pair is a forecast-versus-actual comparison.
+ *
+ * Role presence alone is not proof: a claim may legitimately carry both its
+ * data date and a forecast date. An explicit forecast modality distinguishes
+ * the pair, and cross-role date presence only distinguishes when neither side
+ * carries both roles.
+ */
+export function isForecastVsActual(left: NormalisedClaim, right: NormalisedClaim): boolean {
+  const leftForecastClaim =
+    left.claim.modality === "forecast" || left.claim.claimClass === "FORECAST";
+  const rightForecastClaim =
+    right.claim.modality === "forecast" || right.claim.claimClass === "FORECAST";
+  if (leftForecastClaim !== rightForecastClaim) return true;
+
+  const leftHasForecast = left.claim.temporal.forecastDate !== undefined;
+  const leftHasData = left.claim.temporal.dataDate !== undefined;
+  const rightHasForecast = right.claim.temporal.forecastDate !== undefined;
+  const rightHasData = right.claim.temporal.dataDate !== undefined;
+  if ((leftHasForecast && leftHasData) || (rightHasForecast && rightHasData)) {
+    return false;
+  }
+  return (leftHasForecast && rightHasData) || (rightHasForecast && leftHasData);
+}
+
 /** Build a period key from temporal context, or null if missing. */
 function periodKey(temporal: ExpertReportClaim["temporal"]): string | null {
   const start = temporal.periodStart?.iso ?? temporal.periodStart?.raw;
@@ -257,13 +367,21 @@ export function compareValues(
   }
   const leftCurrency = left.currency ?? "";
   const rightCurrency = right.currency ?? "";
-  if (leftCurrency !== "" && rightCurrency !== "" && leftCurrency !== rightCurrency) {
+  // Currency presence must match before comparing: a currency-bearing value and
+  // a currencyless one are not equivalent, even when their units are identical.
+  if (leftCurrency !== rightCurrency) {
     return "incomparable";
   }
   const leftUnit = left.unit ?? "";
   const rightUnit = right.unit ?? "";
   if (!compatibleUnits(leftUnit, rightUnit)) {
     return "incomparable";
+  }
+  // Identical units (including both unitless, currency-only, percentages,
+  // counts, or the same unknown unit) compare magnitudes directly. Only a
+  // convertible unit pair needs base-unit conversion.
+  if (leftUnit.toLowerCase() === rightUnit.toLowerCase()) {
+    return left.normalized === right.normalized ? "same" : "differs";
   }
   const leftBase = toBaseUnit(left.normalized, leftUnit);
   const rightBase = toBaseUnit(right.normalized, rightUnit);

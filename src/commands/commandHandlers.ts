@@ -73,10 +73,6 @@ export async function openGovernancePolicy(): Promise<void> {
   await routeToTaskpane("governance-policy");
 }
 
-export async function openPendingChanges(): Promise<void> {
-  await routeToTaskpane("pending-changes");
-}
-
 /**
  * Open the governance page and actually scan.
  *
@@ -149,10 +145,6 @@ export async function ToneForgeProfile(): Promise<void> {
 
 export async function ToneForgeGovernancePolicy(): Promise<void> {
   await openGovernancePolicy();
-}
-
-export async function ToneForgePendingChanges(): Promise<void> {
-  await openPendingChanges();
 }
 
 export async function ToneForgeTroubleshooting(): Promise<void> {

@@ -5,6 +5,7 @@
  */
 
 import { runInWord } from "../shared/office/officeHelpers";
+import { describeError, logger } from "../shared/utils/logger";
 import { hashDocument, readBodyTextIn } from "./documentReader";
 import { buildParagraphNodeId } from "../core/domain/DocumentSnapshot";
 import type {
@@ -81,20 +82,63 @@ export async function getFormattingSnapshot(
           "lineSpacing",
           "spaceAfter",
           "spaceBefore",
-          "font",
+          "font/name",
+          "font/size",
+          "font/color",
+          "font/bold",
+          "font/italic",
+          "font/underline",
         ]);
       });
-      styleItems.forEach((style) => style.load?.(["name", "nameLocal", "font"]));
+      styleItems.forEach((style) =>
+        style.load?.([
+          "name",
+          "nameLocal",
+          "font/name",
+          "font/size",
+          "font/color",
+          "font/bold",
+          "font/italic",
+          "font/underline",
+        ]),
+      );
       await context.sync();
 
+      /*
+       * `listItem` throws `ItemNotFound` on a non-list paragraph, so it cannot
+       * ride in the bulk request. Load it only for the paragraphs the host just
+       * reported as list items, in one guarded second sync.
+       */
+      let listItemLoaded = false;
+      const listItemParagraphs = items.filter(
+        (paragraph) => paragraph.isListItem === true && typeof paragraph.load === "function",
+      );
+      if (listItemParagraphs.length > 0) {
+        try {
+          listItemParagraphs.forEach((paragraph) => paragraph.load?.(["listItem"]));
+          await context.sync();
+          listItemLoaded = true;
+        } catch {
+          // A refused list-level sync costs the level, not the formatting read.
+        }
+      }
+
       const styleByName = new Map(
-        styleItems.map((style) => [style.nameLocal ?? style.name ?? "", style]),
+        styleItems.flatMap((style) => {
+          const name = style.nameLocal ?? style.name;
+          return name === undefined || name.length === 0 ? [] : [[name, style] as const];
+        }),
       );
       const paragraphsDto: FormattingParagraph[] = items.map((paragraph, index) => {
         const styleName = paragraphStyleName(paragraph);
         const styleFormatting = styleByName.get(styleName)?.font ?? {};
         const paragraphUnsupported = new Set<string>();
-        const listLevel = readListLevel(paragraph, paragraphUnsupported, unsupported);
+        const listLevel = readListLevel(
+          paragraph,
+          listItemLoaded,
+          paragraphUnsupported,
+          unsupported,
+        );
         const provenance = deriveProvenance(paragraph, styleFormatting);
         const nodeId = buildParagraphNodeId({
           ...(paragraph.uniqueLocalId ? { uniqueLocalId: paragraph.uniqueLocalId } : {}),
@@ -171,7 +215,8 @@ export async function getFormattingSnapshot(
         },
       };
     });
-  } catch {
+  } catch (error: unknown) {
+    logger.warn("Formatting snapshot could not be read", describeError(error));
     const capturedAt = new Date().toISOString();
     return {
       id: "unavailable",
@@ -203,16 +248,28 @@ function paragraphStyleName(paragraph: ParagraphView): string {
   ) {
     return paragraph.style.name.trim();
   }
-  return "Normal";
+  return "";
 }
 
 function readListLevel(
   paragraph: ParagraphView,
+  listItemLoaded: boolean,
   paragraphUnsupported: Set<string>,
   unsupported: Set<string>,
 ): number | null {
   if (paragraph.isListItem === false) return null;
-  const level = paragraph.listItem?.level;
+  if (paragraph.isListItem !== true) return null;
+  if (!listItemLoaded) {
+    paragraphUnsupported.add("listLevel");
+    unsupported.add("listLevel");
+    return null;
+  }
+  let level: unknown;
+  try {
+    level = paragraph.listItem?.level;
+  } catch {
+    level = undefined;
+  }
   if (typeof level === "number" && Number.isInteger(level) && level >= 0 && level <= 8) {
     return level;
   }

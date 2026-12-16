@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   buildProductionManifest,
+  buildProductionXml,
   findDevelopmentArtifacts,
   validateProductionOrigin,
 } from "./production-manifest.mjs";
@@ -106,35 +107,7 @@ function validateHtmlBundles(staging, page) {
  */
 function expectedXml(sourceXml, sourceManifest, productionOrigin) {
   if (!productionOrigin) return sourceXml;
-  const source = sourceManifest.validDomains?.[0];
-  if (typeof source !== "string" || source.length === 0) {
-    throw new Error("Development manifest has no validDomains[0] to substitute.");
-  }
-  const expected = sourceXml.split(source).join(new URL(productionOrigin.trim()).origin);
-  // The substitution is textual, so the result is only trustworthy once it has
-  // been checked. A development value the source string did not match — a second
-  // loopback host, a plaintext-HTTP origin — would otherwise be blessed as
-  // "expected" here and shipped, and nothing downstream re-reads the XML.
-  const remaining = findXmlDevelopmentArtifacts(expected);
-  if (remaining.length > 0) {
-    const detail = remaining.map((item) => item.reason).join(", ");
-    throw new Error(`Expected manifest.xml contains development values: ${detail}`);
-  }
-  return expected;
-}
-
-/**
- * Development-shaped values still present in a rewritten `manifest.xml`.
- *
- * XML namespace declarations are `http://` by specification and are not origins,
- * so they are removed before the scan. A blanket plaintext-HTTP check would
- * reject every well-formed manifest, including the one production build.
- */
-function findXmlDevelopmentArtifacts(xml) {
-  const scannable = xml.replace(/\sxmlns(:[\w.-]+)?="[^"]*"/g, "");
-  const found = findDevelopmentArtifacts(scannable);
-  if (!/http:\/\//i.test(scannable)) return found;
-  return [{ path: "manifest.xml", value: "http://…", reason: "plaintext HTTP origin" }, ...found];
+  return buildProductionXml(sourceXml, sourceManifest, productionOrigin);
 }
 
 /**
@@ -179,7 +152,7 @@ export function checkProductionManifest(manifest, productionOrigin) {
   return { productionOrigin, developmentArtifacts: [] };
 }
 
-export function checkReleasePackage(staging = resolve(root, "build/release")) {
+export function checkReleasePackage(staging = resolve(root, "build/release"), options = {}) {
   if (!existsSync(staging)) {
     throw new Error("build/release is missing; run npm run release:package first");
   }
@@ -193,19 +166,33 @@ export function checkReleasePackage(staging = resolve(root, "build/release")) {
   // a deployment origin is configured the staged manifest is compared against
   // the manifest derived from that origin rather than the source file: raw
   // source equality would reject exactly the package that is allowed to ship.
-  const productionOrigin = process.env.TONEFORGE_PRODUCTION_ORIGIN;
-  const expectedManifest = productionOrigin
-    ? buildProductionManifest(sourceManifest, productionOrigin)
+  const releaseMode = options.releaseMode ?? process.argv.includes("--release");
+  const productionOrigin = options.productionOrigin ?? process.env.TONEFORGE_PRODUCTION_ORIGIN;
+  if (releaseMode && (!productionOrigin || productionOrigin.trim().length === 0)) {
+    throw new Error(
+      "Production origin is required for release package check (TONEFORGE_PRODUCTION_ORIGIN).",
+    );
+  }
+  const normalizedOrigin = productionOrigin?.trim();
+  const expectedManifest = normalizedOrigin
+    ? buildProductionManifest(sourceManifest, normalizedOrigin)
     : sourceManifest;
   if (JSON.stringify(stagedManifest) !== JSON.stringify(expectedManifest)) {
     throw new Error(
-      productionOrigin
+      normalizedOrigin
         ? "Staged manifest.json differs from the expected production manifest"
         : "Staged manifest.json differs from source manifest.json",
     );
   }
-  if (productionOrigin) {
-    checkProductionManifest(stagedManifest, productionOrigin);
+  if (normalizedOrigin) {
+    checkProductionManifest(stagedManifest, normalizedOrigin);
+  }
+  if (releaseMode) {
+    const artifacts = findDevelopmentArtifacts(stagedManifest);
+    if (artifacts.length > 0) {
+      const detail = artifacts.map((item) => `${item.path} (${item.reason})`).join(", ");
+      throw new Error(`Release package manifest contains development values: ${detail}`);
+    }
   }
   const pages = validateManifestReferences(staging, stagedManifest);
   validateXml(
@@ -213,7 +200,7 @@ export function checkReleasePackage(staging = resolve(root, "build/release")) {
     expectedXml(
       readFileSync(resolve(root, "manifest.xml"), "utf8"),
       sourceManifest,
-      productionOrigin,
+      normalizedOrigin,
     ),
     pages,
   );

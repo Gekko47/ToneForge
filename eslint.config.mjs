@@ -2,7 +2,234 @@ import tseslint from "@typescript-eslint/eslint-plugin";
 import tseslintParser from "@typescript-eslint/parser";
 import prettierConfig from "eslint-config-prettier";
 
-export default [
+/** Bare directory and subpath forms of each restricted layer. */
+const forbiddenDirectories = (...directories) =>
+  directories.flatMap((directory) => [`**/${directory}`, `**/${directory}/*`]);
+
+/**
+ * Rejects non-canonical module specifiers in boundary-restricted scopes:
+ * backslash separators, empty or leading/trailing slash segments, and any
+ * dot segment beyond a canonical leading relative prefix (`./`, `../`,
+ * `../../`). ESLint matches `no-restricted-imports` patterns against the
+ * literal specifier, so a non-canonical path such as
+ * `../word/./revisionAdapter`, `../word//revisionAdapter`, or
+ * `../analysis/semantic/..` can resolve to a restricted module while bypassing
+ * every pattern. Rejecting non-canonical spellings
+ * outright keeps the boundary independent of how a bundler normalizes paths.
+ */
+function nonCanonicalSpecifierReason(specifier) {
+  if (specifier.length === 0) return "empty specifiers are not canonical";
+  if (specifier.includes("\\")) return "backslash separators are not canonical";
+  if (specifier.startsWith("/")) return "a leading slash is not canonical";
+  if (specifier.includes("//")) return "empty path segments are not canonical";
+  if (specifier.endsWith("/")) return "a trailing slash is not canonical";
+  if (/[?#]/.test(specifier)) return "query or hash suffixes are not canonical";
+
+  // `@/` is the tsconfig alias for `src/`; validate the path after the alias.
+  const isAlias = specifier.startsWith("@/");
+  const path = isAlias ? specifier.slice(2) : specifier;
+  const segments = path.split("/");
+  if (isAlias && (segments[0] === "." || segments[0] === "..")) {
+    return `a dot segment "${segments[0]}" immediately after "@/" is not canonical`;
+  }
+  let index = 0;
+  if (segments[0] === ".") {
+    index = 1;
+  } else {
+    while (segments[index] === "..") index += 1;
+  }
+  if (index === segments.length) {
+    return "a path made only of dot segments is not canonical";
+  }
+  for (const segment of segments.slice(index)) {
+    if (segment === "." || segment === "..") {
+      return `dot segment "${segment}" after the leading relative prefix is not canonical`;
+    }
+  }
+  return null;
+}
+
+/**
+ * Minimal glob matcher for the boundary `group` patterns in this config.
+ * `no-restricted-imports` already evaluates those globs for static imports,
+ * but it does not inspect `import()`, so the canonical rule needs the same
+ * patterns for static dynamic imports. Only `*`, `**`, and `?` are used.
+ */
+function globToRegExp(glob) {
+  let source = "^";
+  for (let index = 0; index < glob.length; index += 1) {
+    const character = glob[index];
+    if (character === "*") {
+      if (glob[index + 1] === "*") {
+        index += 1;
+        if (glob[index + 1] === "/") {
+          index += 1;
+          source += "(?:.*/)?";
+        } else {
+          source += ".*";
+        }
+      } else {
+        source += "[^/]*";
+      }
+    } else if (character === "?") {
+      source += "[^/]";
+    } else {
+      source += character.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+    }
+  }
+  return new RegExp(`${source}$`);
+}
+
+const canonicalImportSpecifierRule = {
+  meta: {
+    type: "problem",
+    docs: {
+      description: "Reject non-canonical, non-static, or boundary-bypassing import specifiers",
+    },
+    schema: [
+      {
+        type: "object",
+        properties: {
+          message: { type: "string" },
+          patterns: { type: "array" },
+        },
+        additionalProperties: false,
+      },
+    ],
+    messages: {
+      nonCanonical: 'Non-canonical import specifier "{{specifier}}" ({{reason}}). {{scopeMessage}}',
+      requireNotAllowed:
+        "CommonJS require()/module.require() is not allowed in boundary-restricted scopes; use a static ES import so module boundaries can be enforced. {{scopeMessage}}",
+      dynamicImportNotStatic:
+        "Dynamic import() must use a static string literal in boundary-restricted scopes so module boundaries can be enforced. {{scopeMessage}}",
+      restrictedImport: 'Restricted import "{{specifier}}". {{message}}',
+    },
+  },
+  create(context) {
+    const scopeMessage =
+      context.options[0]?.message ??
+      "Non-canonical import specifiers are not allowed in boundary-restricted scopes (architecture.md).";
+    const restrictedPatterns = (context.options[0]?.patterns ?? []).map((pattern) => {
+      if (typeof pattern.regex === "string") {
+        const regex = new RegExp(pattern.regex);
+        return { matches: (specifier) => regex.test(specifier), message: pattern.message };
+      }
+      const globs = (pattern.group ?? []).map(globToRegExp);
+      return {
+        matches: (specifier) => globs.some((glob) => glob.test(specifier)),
+        message: pattern.message,
+      };
+    });
+    const staticSpecifier = (source) => {
+      if (!source) return null;
+      if (source.type === "Literal" && typeof source.value === "string") {
+        return source.value;
+      }
+      if (
+        source.type === "TemplateLiteral" &&
+        source.expressions.length === 0 &&
+        source.quasis.length === 1
+      ) {
+        const quasi = source.quasis[0];
+        return quasi ? (quasi.value.cooked ?? quasi.value.raw) : null;
+      }
+      return null;
+    };
+    const reportNonCanonical = (node, specifier) => {
+      const reason = nonCanonicalSpecifierReason(specifier);
+      if (!reason) return false;
+      context.report({
+        node,
+        messageId: "nonCanonical",
+        data: { specifier, reason, scopeMessage },
+      });
+      return true;
+    };
+    const reportRestricted = (node, specifier) => {
+      for (const pattern of restrictedPatterns) {
+        if (pattern.matches(specifier)) {
+          context.report({
+            node,
+            messageId: "restrictedImport",
+            data: { specifier, message: pattern.message ?? scopeMessage },
+          });
+          return;
+        }
+      }
+    };
+    const checkStaticSource = (node, source) => {
+      const specifier = staticSpecifier(source);
+      if (specifier === null) return;
+      reportNonCanonical(source ?? node, specifier);
+    };
+    const isRequireCallee = (callee) => {
+      if (callee.type === "Identifier" && callee.name === "require") return true;
+      if (callee.type !== "MemberExpression") return false;
+      if (callee.object.type !== "Identifier" || callee.object.name !== "module") return false;
+      if (callee.computed) {
+        // Static templates such as module[`require`](...) are the same callee as
+        // module["require"](...) and must not bypass the ban. Deliberately
+        // syntactic: aliasing (`const m = module`) or computed concatenation
+        // (`module["re" + "quire"]`) is outside this check's ceiling.
+        return staticSpecifier(callee.property) === "require";
+      }
+      return callee.property.type === "Identifier" && callee.property.name === "require";
+    };
+    return {
+      ImportDeclaration(node) {
+        checkStaticSource(node, node.source);
+      },
+      ExportNamedDeclaration(node) {
+        checkStaticSource(node, node.source);
+      },
+      ExportAllDeclaration(node) {
+        checkStaticSource(node, node.source);
+      },
+      TSImportEqualsDeclaration(node) {
+        if (node.moduleReference.type === "TSExternalModuleReference") {
+          checkStaticSource(node, node.moduleReference.expression);
+        }
+      },
+      ImportExpression(node) {
+        const specifier = staticSpecifier(node.source);
+        if (specifier === null) {
+          context.report({
+            node,
+            messageId: "dynamicImportNotStatic",
+            data: { scopeMessage },
+          });
+          return;
+        }
+        if (reportNonCanonical(node.source ?? node, specifier)) return;
+        reportRestricted(node, specifier);
+      },
+      CallExpression(node) {
+        if (isRequireCallee(node.callee)) {
+          context.report({
+            node,
+            messageId: "requireNotAllowed",
+            data: { scopeMessage },
+          });
+        }
+      },
+    };
+  },
+};
+
+/** Deterministic modules are Office-free as well as free of hosted UI globals. */
+const deterministicGlobals = [
+  "error",
+  {
+    name: "Office",
+    message:
+      "Deterministic modules must not use Office.js; pass DTOs as parameters (architecture.md).",
+  },
+  { name: "confirm", message: "Use the shared ConfirmDialog (ADR-0133)." },
+  { name: "alert", message: "Use the shared useToaster (ADR-0133)." },
+  { name: "prompt", message: "Use a Fluent field, not a native prompt (ADR-0133)." },
+];
+
+const config = [
   prettierConfig,
   {
     files: ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "tests/**/*.tsx"],
@@ -39,6 +266,11 @@ export default [
     },
     plugins: {
       "@typescript-eslint": tseslint,
+      toneforge: {
+        rules: {
+          "canonical-import-specifier": canonicalImportSpecifierRule,
+        },
+      },
     },
     rules: {
       "@typescript-eslint/no-explicit-any": "error",
@@ -97,6 +329,10 @@ export default [
       "no-restricted-syntax": [
         "error",
         {
+          selector: "ForStatement",
+          message: "Use array methods or forEach instead of for loops",
+        },
+        {
           selector: "Literal[value=/^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/]",
           message:
             "Use a theme token such as var(--tf-border) instead of a colour literal; tokens are defined in src/taskpane/taskpane.css and flip with the theme.",
@@ -151,24 +387,35 @@ export default [
               // import such as "../../word" resolves through the directory's
               // index.ts to the same module, and a subpath-only glob would not
               // match it — so a scope listing only subpaths has a hole in it
-              // exactly where a boundary is easiest to cross. (Written as line
-              // comments: a block comment here would terminate on the glob text.)
-              group: [
-                "**/word",
-                "**/word/*",
-                "**/ai",
-                "**/ai/*",
-                "**/taskpane",
-                "**/taskpane/*",
-                "**/commands",
-                "**/commands/*",
-              ],
+              // exactly where a boundary is easiest to cross.
+              group: forbiddenDirectories(
+                "word",
+                "ai",
+                "taskpane",
+                "commands",
+                "analysis",
+                "reformat",
+                "changes",
+                "style",
+                "rules",
+                "formatting",
+                "shared/office",
+                "core/state",
+              ),
               message:
                 "core/domain must stay Office-free: allowed imports are zod and shared/utils only (architecture.md).",
             },
           ],
         },
       ],
+      "toneforge/canonical-import-specifier": [
+        "error",
+        {
+          message:
+            "core/domain must stay Office-free: allowed imports are zod and shared/utils only (architecture.md).",
+        },
+      ],
+      "no-restricted-globals": deterministicGlobals,
     },
   },
   {
@@ -180,7 +427,7 @@ export default [
         {
           patterns: [
             {
-              group: ["**/ai/*", "**/taskpane/*"],
+              group: forbiddenDirectories("ai", "taskpane", "commands"),
               message: "word/ must not depend on ai or ui (architecture.md).",
             },
             {
@@ -195,7 +442,18 @@ export default [
               message:
                 "word/ and the observer must not call the consistency engine: it runs on a whole-document snapshot the user chose to review, never on an incremental or typing path (ADR-0052).",
             },
+            {
+              group: ["**/analysis/semantic", "**/analysis/semantic/*"],
+              message:
+                "word/ must not call the semantic review engine; it runs only on an explicitly selected passage (ADR-0096).",
+            },
           ],
+        },
+      ],
+      "toneforge/canonical-import-specifier": [
+        "error",
+        {
+          message: "word/ must not depend on ai or ui (architecture.md).",
         },
       ],
     },
@@ -210,22 +468,33 @@ export default [
         {
           patterns: [
             {
-              group: [
-                "**/ai",
-                "**/ai/*",
-                "**/word",
-                "**/word/*",
-                "**/taskpane",
-                "**/taskpane/*",
-                "**/commands",
-                "**/commands/*",
-              ],
+              group: forbiddenDirectories(
+                "ai",
+                "word",
+                "taskpane",
+                "commands",
+                "analysis",
+                "reformat",
+                "changes",
+                "style",
+                "formatting",
+                "shared/office",
+                "core/state",
+              ),
               message:
                 "rules/ must stay deterministic: allowed imports are core/domain and shared/utils only (architecture.md).",
             },
           ],
         },
       ],
+      "toneforge/canonical-import-specifier": [
+        "error",
+        {
+          message:
+            "rules/ must stay deterministic: allowed imports are core/domain and shared/utils only (architecture.md).",
+        },
+      ],
+      "no-restricted-globals": deterministicGlobals,
     },
   },
   {
@@ -239,28 +508,172 @@ export default [
         {
           patterns: [
             {
-              group: [
-                "**/ai",
-                "**/ai/*",
-                "**/word",
-                "**/word/*",
-                "**/taskpane",
-                "**/taskpane/*",
-                "**/commands",
-                "**/commands/*",
-              ],
+              group: forbiddenDirectories(
+                "ai",
+                "word",
+                "taskpane",
+                "commands",
+                "analysis",
+                "reformat",
+                "changes",
+                "style",
+                "rules",
+                "shared/office",
+                "core/state",
+              ),
               message:
                 "formatting/ must stay deterministic: allowed imports are core/domain and shared/utils only (architecture.md).",
             },
           ],
         },
       ],
+      "toneforge/canonical-import-specifier": [
+        "error",
+        {
+          message:
+            "formatting/ must stay deterministic: allowed imports are core/domain and shared/utils only (architecture.md).",
+        },
+      ],
+      "no-restricted-globals": deterministicGlobals,
+    },
+  },
+  {
+    // Enforces docs/architecture.md: style/ is deterministic except for the
+    // narrow semantic profiler exception recorded in ADR-0158. The base scope
+    // allows only core/domain and shared/utils; the exception blocks below sit
+    // after it so they win for the two semantic files only.
+    files: ["src/style/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: forbiddenDirectories(
+                "ai",
+                "word",
+                "taskpane",
+                "commands",
+                "analysis",
+                "reformat",
+                "changes",
+                "rules",
+                "formatting",
+                "shared/office",
+                "core/state",
+              ),
+              message:
+                "style/ must stay deterministic: allowed imports are core/domain and shared/utils only; the semantic profiler is the narrow ADR-0158 exception (architecture.md).",
+            },
+          ],
+        },
+      ],
+      "toneforge/canonical-import-specifier": [
+        "error",
+        {
+          message:
+            "style/ must stay deterministic: allowed imports are core/domain and shared/utils only; the semantic profiler is the narrow ADR-0158 exception (architecture.md).",
+        },
+      ],
+      "no-restricted-globals": deterministicGlobals,
+    },
+  },
+  {
+    // ADR-0158: the semantic style profiler and the learn-style entry point
+    // legitimately call the model, but they still cannot reach Word, the UI,
+    // the orchestrator, the planner, or the Office runtime.
+    files: ["src/style/profiler.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                ...forbiddenDirectories(
+                  "word",
+                  "taskpane",
+                  "commands",
+                  "reformat",
+                  "changes",
+                  "shared/office",
+                  "rules",
+                  "formatting",
+                  "core/state",
+                  "ai/gateway",
+                ),
+                ...forbiddenDirectories("analysis/consistency", "analysis/deterministic"),
+                "**/analysis/analysisContext",
+                "**/analysis/coverage",
+                "**/analysis/incrementalCoordinator",
+                "**/analysis/unifiedFindings",
+              ],
+              message:
+                "the semantic profiler may reach ai/prompts, ai/providers, and analysis/semantic only; it must not reach Word, UI, the orchestrator, the planner, or other analysis engines (ADR-0158).",
+            },
+            {
+              // `../analysis`, `../analysis/`, and `../analysis/index` all
+              // resolve to the analysis barrel, which re-exports non-semantic
+              // engines. Subpaths such as
+              // `../analysis/semantic/semanticStyleExtraction` stay allowed.
+              regex: "(?:^|/)analysis(?:/index)?/?$",
+              message:
+                "the semantic profiler may reach ai/prompts, ai/providers, and analysis/semantic only; it must not reach Word, UI, the orchestrator, the planner, or other analysis engines (ADR-0158).",
+            },
+          ],
+        },
+      ],
+      "toneforge/canonical-import-specifier": [
+        "error",
+        {
+          message:
+            "the semantic profiler may reach ai/prompts, ai/providers, and analysis/semantic only; it must not reach Word, UI, the orchestrator, the planner, or other analysis engines (ADR-0158).",
+        },
+      ],
+      "no-restricted-globals": deterministicGlobals,
+    },
+  },
+  {
+    files: ["src/style/learnStyle.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: forbiddenDirectories(
+                "word",
+                "taskpane",
+                "commands",
+                "analysis",
+                "reformat",
+                "changes",
+                "shared/office",
+                "rules",
+                "formatting",
+                "core/state",
+                "ai/gateway",
+              ),
+              message:
+                "learnStyle may import the AI provider types and its own profiler only; it must not reach Word, UI, the orchestrator, the planner, or analysis (ADR-0158).",
+            },
+          ],
+        },
+      ],
+      "toneforge/canonical-import-specifier": [
+        "error",
+        {
+          message:
+            "learnStyle may import the AI provider types and its own profiler only; it must not reach Word, UI, the orchestrator, the planner, or analysis (ADR-0158).",
+        },
+      ],
+      "no-restricted-globals": deterministicGlobals,
     },
   },
   {
     // Enforces docs/architecture.md: analysis/ may import core/domain, rules,
-    // formatting, ai/providers, and shared/utils — never ui or
-    // word/revisionAdapter (see ADR-0006 and ADR-0013).
+    // formatting, ai/providers, and shared/utils — never ui, the Office runtime,
+    // or word/revisionAdapter (see ADR-0006 and ADR-0013).
     files: ["src/analysis/**/*.ts"],
     rules: {
       "no-restricted-imports": [
@@ -268,12 +681,31 @@ export default [
         {
           patterns: [
             {
-              group: ["**/taskpane/*", "**/commands/*", "**/word/revisionAdapter*"],
+              group: [
+                ...forbiddenDirectories("taskpane", "commands", "core/state"),
+                "**/word/revisionAdapter*",
+                "**/word/index",
+              ],
+              message: "analysis/ must not import ui or word/revisionAdapter (architecture.md).",
+            },
+            {
+              // A bare directory import (`../word`) resolves through `word/index`
+              // and must be restricted too. A glob `**/word` also matches every
+              // allowed `word/` reader subpath, so match only the bare directory,
+              // with or without a trailing slash.
+              regex: "(?:^|/)word/?$",
               message: "analysis/ must not import ui or word/revisionAdapter (architecture.md).",
             },
           ],
         },
       ],
+      "toneforge/canonical-import-specifier": [
+        "error",
+        {
+          message: "analysis/ must not import ui or word/revisionAdapter (architecture.md).",
+        },
+      ],
+      "no-restricted-globals": deterministicGlobals,
     },
   },
   {
@@ -289,13 +721,87 @@ export default [
         {
           patterns: [
             {
-              group: ["**/word/*", "**/ai/*", "**/taskpane/*", "**/commands/*"],
+              group: forbiddenDirectories(
+                "word",
+                "ai",
+                "taskpane",
+                "commands",
+                "reformat",
+                "changes",
+                "rules",
+                "formatting",
+                "shared/office",
+                "core/state",
+              ),
               message:
                 "coverage must stay pure: allowed imports are core/domain and shared/utils only.",
+            },
+            {
+              group: forbiddenDirectories("consistency", "semantic"),
+              message:
+                "coverage must stay pure and must not reach a sibling analysis engine; allowed imports are core/domain and shared/utils only.",
+            },
+            {
+              regex: "^\\.\\.(?:/\\.\\.)*(?:/index)?/?$",
+              message:
+                "coverage must stay pure and must not reach the analysis barrel through a relative directory.",
+            },
+            {
+              regex: "^\\.(?:/index)?/?$",
+              message: "coverage must stay pure and must not reach the analysis barrel directory.",
+            },
+            {
+              regex: "(?:^|/)analysis(?:/index)?/?$",
+              message:
+                "coverage must stay pure and must not reach the analysis barrel or directory.",
             },
           ],
         },
       ],
+      "toneforge/canonical-import-specifier": [
+        "error",
+        {
+          message:
+            "coverage must stay pure: allowed imports are core/domain and shared/utils only.",
+        },
+      ],
+      "no-restricted-globals": deterministicGlobals,
+    },
+  },
+  {
+    // The incremental coordinator is a pure helper on the typing-adjacent path:
+    // it must not reach the consistency or semantic engines (ADR-0063).
+    files: ["src/analysis/incrementalCoordinator.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: forbiddenDirectories("consistency", "semantic"),
+              message:
+                "incremental coordinator must not reach the consistency or semantic analysis engine (ADR-0063).",
+            },
+            {
+              regex: "^\\.\\.(?:/\\.\\.)*(?:/index)?/?$",
+              message:
+                "incremental coordinator must not reach the analysis barrel through a relative directory.",
+            },
+            {
+              regex: "(?:^|/)analysis(?:/index)?/?$",
+              message: "incremental coordinator must not reach the analysis barrel or directory.",
+            },
+          ],
+        },
+      ],
+      "toneforge/canonical-import-specifier": [
+        "error",
+        {
+          message:
+            "incremental coordinator must not reach the consistency or semantic analysis engine (ADR-0063).",
+        },
+      ],
+      "no-restricted-globals": deterministicGlobals,
     },
   },
   {
@@ -319,14 +825,16 @@ export default [
               // resolves through its index and would otherwise pass straight
               // through this restriction.
               group: [
-                "**/ai",
-                "**/ai/*",
-                "**/word",
-                "**/word/*",
-                "**/taskpane",
-                "**/taskpane/*",
-                "**/commands",
-                "**/commands/*",
+                ...forbiddenDirectories(
+                  "ai",
+                  "word",
+                  "taskpane",
+                  "commands",
+                  "reformat",
+                  "changes",
+                  "shared/office",
+                  "core/state",
+                ),
                 /*
                  * The orchestrator and the planner, for the same reason the
                  * consistency scope lists them (ADR-0052). A rule that could
@@ -337,17 +845,41 @@ export default [
                  * AnalysisContext and nothing else; these two are how that claim
                  * would stop being true without any local change looking wrong.
                  */
-                "**/reformat",
-                "**/reformat/*",
-                "**/changes",
-                "**/changes/*",
               ],
               message:
                 "analysis/deterministic/ must stay deterministic: no provider, no Word, no UI, no orchestrator, no planner. It consumes an AnalysisContext and emits findings (architecture.md, ADR-0052).",
             },
+            {
+              group: forbiddenDirectories("consistency", "semantic"),
+              message:
+                "analysis/deterministic/ must stay deterministic and must not reach a sibling analysis engine; it consumes an AnalysisContext and emits findings (architecture.md, ADR-0052).",
+            },
+            {
+              regex: "^\\.\\.(?:/\\.\\.)*(?:/index)?/?$",
+              message:
+                "analysis/deterministic/ must stay deterministic and must not reach the analysis barrel through a relative directory.",
+            },
+            {
+              regex: "^\\.(?:/index)?/?$",
+              message:
+                "analysis/deterministic/ must stay deterministic and must not reach the analysis barrel directory.",
+            },
+            {
+              regex: "(?:^|/)analysis(?:/index)?/?$",
+              message:
+                "analysis/deterministic/ must stay deterministic and must not reach the analysis barrel or directory.",
+            },
           ],
         },
       ],
+      "toneforge/canonical-import-specifier": [
+        "error",
+        {
+          message:
+            "analysis/deterministic/ must stay deterministic: no provider, no Word, no UI, no orchestrator, no planner. It consumes an AnalysisContext and emits findings (architecture.md, ADR-0052).",
+        },
+      ],
+      "no-restricted-globals": deterministicGlobals,
     },
   },
   {
@@ -374,24 +906,102 @@ export default [
               // matches `../../word/revisionAdapter` but not the directory import
               // `../../word`, which resolves to the same module through its index
               // and would otherwise pass straight through this restriction.
-              group: [
-                "**/word",
-                "**/word/*",
-                "**/taskpane",
-                "**/taskpane/*",
-                "**/commands",
-                "**/commands/*",
-                "**/reformat",
-                "**/reformat/*",
-                "**/changes",
-                "**/changes/*",
-              ],
+              group: forbiddenDirectories(
+                "word",
+                "taskpane",
+                "commands",
+                "reformat",
+                "changes",
+                "shared/office",
+                "core/state",
+                "rules",
+              ),
               message:
                 "analysis/consistency/ must not reach Word, the task pane, commands, the orchestrator, or the planner. It consumes a text snapshot and emits findings (ADR-0052).",
+            },
+            {
+              group: forbiddenDirectories("semantic", "deterministic"),
+              message:
+                "analysis/consistency/ must not reach a sibling analysis engine; it may import only its own subpaths and the sanctioned shared layers (architecture.md).",
+            },
+            {
+              // Bare parent-directory and relative index imports resolve through
+              // `src/analysis/index.ts`, which would escape this scope's
+              // restrictions. Subpath imports such as `../contracts/report`
+              // stay allowed.
+              regex: "^\\.\\.(?:/\\.\\.)*(?:/index)?/?$",
+              message:
+                "analysis/consistency/ must not reach the analysis barrel through a relative directory; use a subpath inside the engine (ADR-0052).",
+            },
+            {
+              regex: "(?:^|/)analysis(?:/index)?/?$",
+              message:
+                "analysis/consistency/ must not reach the analysis barrel or directory; use a subpath inside the engine (ADR-0052).",
             },
           ],
         },
       ],
+      "toneforge/canonical-import-specifier": [
+        "error",
+        {
+          message:
+            "analysis/consistency/ must not reach Word, the task pane, commands, the orchestrator, or the planner. It consumes a text snapshot and emits findings (ADR-0052).",
+        },
+      ],
+      "no-restricted-globals": deterministicGlobals,
+    },
+  },
+  {
+    // The semantic review engine is the second member of the sanctioned
+    // non-deterministic set (ADR-0096). It may reach ai/providers, but it may
+    // not reach Word, UI, the orchestrator, or the planner: it runs on a
+    // supplied passage and returns a value, never a ChangePlan.
+    files: ["src/analysis/semantic/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: forbiddenDirectories(
+                "word",
+                "taskpane",
+                "commands",
+                "reformat",
+                "changes",
+                "shared/office",
+                "core/state",
+                "rules",
+              ),
+              message:
+                "analysis/semantic/ must not reach Word, the task pane, commands, the orchestrator, or the planner. It runs on a supplied passage and emits review results (ADR-0096).",
+            },
+            {
+              group: forbiddenDirectories("consistency", "deterministic"),
+              message:
+                "analysis/semantic/ must not reach a sibling analysis engine; it may import only its own subpaths and the sanctioned shared layers (architecture.md).",
+            },
+            {
+              regex: "^\\.\\.(?:/\\.\\.)*(?:/index)?/?$",
+              message:
+                "analysis/semantic/ must not reach the analysis barrel through a relative directory; use a subpath inside the engine (ADR-0096).",
+            },
+            {
+              regex: "(?:^|/)analysis(?:/index)?/?$",
+              message:
+                "analysis/semantic/ must not reach the analysis barrel or directory; use a subpath inside the engine (ADR-0096).",
+            },
+          ],
+        },
+      ],
+      "toneforge/canonical-import-specifier": [
+        "error",
+        {
+          message:
+            "analysis/semantic/ must not reach Word, the task pane, commands, the orchestrator, or the planner. It runs on a supplied passage and emits review results (ADR-0096).",
+        },
+      ],
+      "no-restricted-globals": deterministicGlobals,
     },
   },
   {
@@ -424,23 +1034,47 @@ export default [
               // reason the consistency block gives: a directory import resolves
               // through its index and would pass straight through.
               group: [
-                "**/ai",
-                "**/ai/*",
-                "**/word",
-                "**/word/*",
-                "**/taskpane",
-                "**/taskpane/*",
-                "**/commands",
-                "**/commands/*",
-                "**/reformat",
-                "**/reformat/*",
+                ...forbiddenDirectories(
+                  "ai",
+                  "word",
+                  "taskpane",
+                  "commands",
+                  "reformat",
+                  "changes",
+                  "rules",
+                  "shared/office",
+                  "core/state",
+                  "consistency",
+                  "deterministic",
+                ),
               ],
+              message:
+                "the preservation validator must stay local and offline: it may import only its own modules and shared/utils. It runs before any provider is consulted, and it must keep working when none is configured.",
+            },
+            {
+              // The preservation scope is declared after the semantic scope, so
+              // it must repeat the relative-barrel guards the semantic scope
+              // carries; otherwise this block would silently drop them.
+              regex: "^\\.\\.(?:/\\.\\.)*(?:/index)?/?$",
+              message:
+                "the preservation validator must stay local and offline: it may import only its own modules and shared/utils. It runs before any provider is consulted, and it must keep working when none is configured.",
+            },
+            {
+              regex: "(?:^|/)analysis(?:/index)?/?$",
               message:
                 "the preservation validator must stay local and offline: it may import only its own modules and shared/utils. It runs before any provider is consulted, and it must keep working when none is configured.",
             },
           ],
         },
       ],
+      "toneforge/canonical-import-specifier": [
+        "error",
+        {
+          message:
+            "the preservation validator must stay local and offline: it may import only its own modules and shared/utils. It runs before any provider is consulted, and it must keep working when none is configured.",
+        },
+      ],
+      "no-restricted-globals": deterministicGlobals,
     },
   },
   {
@@ -453,30 +1087,33 @@ export default [
         {
           patterns: [
             {
-              group: [
-                "**/analysis",
-                "**/analysis/*",
-                "**/rules",
-                "**/rules/*",
-                "**/formatting",
-                "**/formatting/*",
-                "**/style",
-                "**/style/*",
-                "**/ai",
-                "**/ai/*",
-                "**/word",
-                "**/word/*",
-                "**/taskpane",
-                "**/taskpane/*",
-                "**/commands",
-                "**/commands/*",
-              ],
+              group: forbiddenDirectories(
+                "analysis",
+                "rules",
+                "formatting",
+                "style",
+                "ai",
+                "word",
+                "taskpane",
+                "commands",
+                "reformat",
+                "shared/office",
+                "core/state",
+              ),
               message:
                 "changes/ must stay pure: allowed imports are core/domain and shared/utils only (architecture.md).",
             },
           ],
         },
       ],
+      "toneforge/canonical-import-specifier": [
+        "error",
+        {
+          message:
+            "changes/ must stay pure: allowed imports are core/domain and shared/utils only (architecture.md).",
+        },
+      ],
+      "no-restricted-globals": deterministicGlobals,
     },
   },
   {
@@ -491,13 +1128,21 @@ export default [
         {
           patterns: [
             {
-              group: ["**/taskpane/*", "**/commands/*"],
+              group: forbiddenDirectories("taskpane", "commands"),
               message:
                 "reformat/ must not import ui or commands; mutations go through word/revisionAdapter (architecture.md).",
             },
           ],
         },
       ],
+      "toneforge/canonical-import-specifier": [
+        "error",
+        {
+          message:
+            "reformat/ must not import ui or commands; mutations go through word/revisionAdapter (architecture.md).",
+        },
+      ],
+      "no-restricted-globals": deterministicGlobals,
     },
   },
   {
@@ -509,17 +1154,38 @@ export default [
         {
           patterns: [
             {
-              group: ["**/word/*", "**/taskpane/*"],
+              group: forbiddenDirectories(
+                "word",
+                "taskpane",
+                "commands",
+                "analysis",
+                "reformat",
+                "changes",
+                "rules",
+                "formatting",
+                "style",
+                "shared/office",
+                "core/state",
+              ),
               message: "ai/ must not depend on word or ui (architecture.md).",
             },
           ],
         },
       ],
+      "toneforge/canonical-import-specifier": [
+        "error",
+        {
+          message: "ai/ must not depend on word or ui (architecture.md).",
+        },
+      ],
+      "no-restricted-globals": deterministicGlobals,
     },
   },
   {
     // Enforces docs/architecture.md: ui/* must not import revisionAdapter
-    // directly — all mutations go through the orchestrator.
+    // directly — all mutations go through the orchestrator. The barrel and
+    // directory forms are blocked as well so an index re-export cannot be used
+    // to sidestep the file-level restriction.
     files: ["src/taskpane/**/*.{ts,tsx}", "src/commands/**/*.ts"],
     rules: {
       "no-restricted-imports": [
@@ -527,13 +1193,147 @@ export default [
         {
           patterns: [
             {
-              group: ["**/word/revisionAdapter*"],
+              group: ["**/word/revisionAdapter*", "**/word/index"],
+              message:
+                "ui/* must not import revisionAdapter directly; mutations go through the orchestrator (architecture.md).",
+            },
+            {
+              // A glob `**/word` also matches allowed `word/` reader subpaths,
+              // so the bare directory import is matched by regex instead, with
+              // or without a trailing slash.
+              regex: "(?:^|/)word/?$",
               message:
                 "ui/* must not import revisionAdapter directly; mutations go through the orchestrator (architecture.md).",
             },
           ],
         },
       ],
+      "toneforge/canonical-import-specifier": [
+        "error",
+        {
+          message:
+            "ui/* imports must use canonical, static specifiers so module boundaries can be enforced (architecture.md).",
+        },
+      ],
+    },
+  },
+  {
+    // taskpane/troubleshooting is pure diagnostics: state in, notes out. It
+    // may use core/domain types and pure shared constants, but it must not
+    // reach the store, Word, AI, analysis, UI, React, or a sibling taskpane
+    // module. Declared after the UI block so the narrower scope wins.
+    files: ["src/taskpane/troubleshooting/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                ...forbiddenDirectories(
+                  "word",
+                  "ai",
+                  "analysis",
+                  "reformat",
+                  "changes",
+                  "rules",
+                  "formatting",
+                  "style",
+                  "core/state",
+                  "core/config",
+                  "shared/office",
+                  "commands",
+                  "taskpane",
+                ),
+                "../App",
+                "../bootstrap",
+                "../index",
+                "../usePageNavigation",
+                "../components",
+                "../components/*",
+                "../copy",
+                "../copy/*",
+                "../pages",
+                "../pages/*",
+                "../semantic",
+                "../semantic/*",
+                "../settings",
+                "../settings/*",
+                "../shell",
+                "../shell/*",
+                "../state",
+                "../state/*",
+                "../theme",
+                "../theme/*",
+                "../workflow",
+                "../workflow/*",
+                "../routes",
+                "../activeGovernance",
+                "../approvalControls",
+                "../autoPreview",
+                "../batchApproval",
+                "../coverageVerdict",
+                "../findingFingerprint",
+                "../findingGroups",
+                "../findingLabels",
+                "../findingLocation",
+                "../findingNavigation",
+                "../findingsByType",
+                "../findingsSummary",
+                "../isIgnoredFinding",
+                "../occurrenceIdentity",
+                "../officeInit",
+                "../pendingChangeCards",
+                "../reviewGate",
+                "../setupStatus",
+                "../terminologyRows",
+                "react",
+                "react-dom",
+                "react/*",
+                "@fluentui/*",
+              ],
+              message:
+                "taskpane/troubleshooting must stay pure: allowed imports are core/domain types and pure shared constants (architecture.md).",
+            },
+          ],
+        },
+      ],
+      "toneforge/canonical-import-specifier": [
+        "error",
+        {
+          message:
+            "taskpane/troubleshooting must stay pure: allowed imports are core/domain types and pure shared constants (architecture.md).",
+        },
+      ],
+      "no-restricted-globals": deterministicGlobals,
     },
   },
 ];
+
+/**
+ * `no-restricted-imports` inspects static declarations, exports, and
+ * `import x = require(...)`, but it does not inspect `import()`. The canonical
+ * rule also enforces dynamic-import restrictions, so copy each scope's pattern
+ * list into it from the same block. Later scopes override earlier flat-config
+ * rules, and this transform preserves that ordering.
+ */
+function withBoundaryPatterns(entries) {
+  return entries.map((entry) => {
+    const restricted = entry.rules?.["no-restricted-imports"];
+    const canonical = entry.rules?.["toneforge/canonical-import-specifier"];
+    if (!Array.isArray(restricted) || !Array.isArray(canonical)) return entry;
+    const patterns = restricted[1]?.patterns ?? [];
+    return {
+      ...entry,
+      rules: {
+        ...entry.rules,
+        "toneforge/canonical-import-specifier": [
+          canonical[0],
+          { ...(canonical[1] ?? {}), patterns },
+        ],
+      },
+    };
+  });
+}
+
+export default withBoundaryPatterns(config);

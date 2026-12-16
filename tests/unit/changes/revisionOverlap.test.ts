@@ -181,4 +181,28 @@ describe("assessRevisionOverlap", () => {
 
     expect(result.kind).toBe("own");
   });
+
+  it.each(["paragraph", "section"] as const)(
+    "returns unknown for an unconverted %s-unit range",
+    (unit) => {
+      const result = assessRevisionOverlap(
+        change({
+          range: {
+            start: 0,
+            end: 1,
+            unit,
+            ...(unit === "paragraph"
+              ? { target: { kind: "paragraph" as const, index: 0, nodeId: "p1" } }
+              : { target: { kind: "section" as const, index: 0 } }),
+          },
+        }),
+        [FOREIGN_REVISION],
+      );
+
+      expect(result).toMatchObject({
+        kind: "unknown",
+        reason: expect.stringContaining("character offsets"),
+      });
+    },
+  );
 });

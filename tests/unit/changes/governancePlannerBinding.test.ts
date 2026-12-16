@@ -58,7 +58,7 @@ function plan(f: Finding, rules?: GovernanceRule[]) {
     findings: [f],
     docHash: "hash-1",
     baseDocId: "doc-1",
-    ...(rules === undefined ? {} : { governanceRules: rules }),
+    ...(rules === undefined ? {} : { governanceRules: rules, governancePolicyRevision: 1 }),
   });
 }
 
@@ -114,5 +114,30 @@ describe("governance rules in the planner", () => {
 
   it("leaves the rationale untouched when no rule governs the change", () => {
     expect(plan(finding()).changes[0]?.rationale).not.toContain("policy:");
+  });
+
+  it("binds a coarse source to a concrete family category", () => {
+    const typographyFinding = finding({
+      category: "typography.emDash",
+      message: "Use em dash (—) instead of double hyphen (--)",
+      evidence: "--",
+      actual: "--",
+      expected: "—",
+    });
+    const change = plan(typographyFinding, [
+      rule({ source: "typography", scope: "typography", severity: "mandatory", autoFix: true }),
+    ]).changes[0];
+    expect(change?.approvalRequired).toBe(true);
+  });
+
+  it("refuses governance rules that carry no policy revision", () => {
+    expect(() =>
+      planChanges({
+        findings: [finding()],
+        docHash: "hash-1",
+        baseDocId: "doc-1",
+        governanceRules: [rule()],
+      }),
+    ).toThrow(/governancePolicyRevision/);
   });
 });

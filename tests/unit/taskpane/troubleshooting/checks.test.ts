@@ -15,8 +15,7 @@ function healthy(overrides: Partial<TroubleshootingInput> = {}): Troubleshooting
     semanticProfileActive: true,
     providerConfigured: true,
     rawTextConsent: true,
-    plannedCount: 0,
-    reviewedCount: 0,
+    acceptBlocker: null,
     // A selection in hand, a complete run with a model behind it, and a host
     // with the context-menu API and ranged replacement. `null` where a value is
     // marked below would mean "not established", which is its own case and is
@@ -83,33 +82,17 @@ describe("the troubleshooting registry", () => {
     ]);
   });
 
-  it("explains an Apply that is unavailable because nothing has been reviewed", () => {
-    /*
-     * Apply writes only reviewed findings, so a plan full of unreviewed
-     * changes is a refusal the user cannot reason about from the button
-     * alone — the button just looks broken.
-     */
-    const notes = diagnoseSituation(healthy({ plannedCount: 3, reviewedCount: 0 }));
-    expect(notes[0]?.id).toBe("nothing-reviewed");
-    // The count is read from the state, never hard-coded in the prose.
-    expect(notes[0]?.cause).toContain("3 changes are waiting");
+  it("explains an unavailable Accept through the current review gate reason", () => {
+    const blocker = "Coverage is incomplete. Re-scan the document before applying changes.";
+    const notes = diagnoseSituation(healthy({ acceptBlocker: blocker }));
+    expect(notes[0]?.id).toBe("accept-blocked");
+    expect(notes[0]?.cause).toBe(blocker);
+    expect(notes[0]?.remedyTarget.label).toBe("Deterministic Review → Findings → Accept");
   });
 
-  it("does not report the review blocker once something has been reviewed", () => {
-    const notes = diagnoseSituation(healthy({ plannedCount: 3, reviewedCount: 1 }));
-    expect(notes.map((note) => note.id)).not.toContain("nothing-reviewed");
-  });
-
-  it("gives the singular form for one waiting change", () => {
-    // Grammatically nicer, but the real reason is that a shared string would
-    // say "1 changes" and read as machine output.
-    const notes = diagnoseSituation(healthy({ plannedCount: 1, reviewedCount: 0 }));
-    expect(notes[0]?.cause).toContain("One change is waiting");
-  });
-
-  it("does not report the review blocker when there is nothing planned", () => {
-    const notes = diagnoseSituation(healthy({ plannedCount: 0, reviewedCount: 0 }));
-    expect(notes.map((note) => note.id)).not.toContain("nothing-reviewed");
+  it("does not report the Accept blocker when the gate allows Accept", () => {
+    const notes = diagnoseSituation(healthy());
+    expect(notes.map((note) => note.id)).not.toContain("accept-blocked");
   });
 
   it("reports a missing semantic profile, which also greys out the ribbon button", () => {
@@ -163,8 +146,7 @@ describe("the troubleshooting registry", () => {
         semanticProfileActive: false,
         providerConfigured: false,
         rawTextConsent: false,
-        plannedCount: 2,
-        reviewedCount: 0,
+        acceptBlocker: "Coverage is incomplete. Re-scan the document before applying changes.",
         coverage: { complete: false } as never,
         semanticSelectionCaptured: false,
         semanticSelectionChars: 41_000,
@@ -189,14 +171,14 @@ describe("the troubleshooting registry", () => {
     expect(notes.map((note) => note.remedyTarget.label)).toEqual([
       "General Settings → Scanning → Scan automatically as the document changes",
       "General Settings → Tracked editing → Allow ToneForge to apply tracked changes",
-      "Deterministic Review → Findings → Approve on each finding you want applied",
+      "Deterministic Review → Findings → Accept",
       "Semantic Style → Semantic profiles → Create empty profile",
-      "LLM Settings → LLM connections → Connect a provider",
+      "LLM Settings → General LLM → Connect OpenRouter",
       "Troubleshooting → Analysis coverage diagnostics",
       "Semantic Review → Use current selection",
       "Semantic Review → Use current selection, then narrow the selection in Word",
       "Semantic Review → Regenerate review",
-      "LLM Settings → LLM connections → Connect a provider",
+      "LLM Settings → General LLM → Connect OpenRouter",
       "Add-ins ribbon → Deterministic Review group",
       "Semantic Review → Use current selection, then select the whole paragraph in Word",
     ]);
@@ -327,9 +309,7 @@ describe("the troubleshooting registry", () => {
     );
     // Selected by id: a missing provider is its own note and is reported first.
     const noModelNote = noModel.find((note) => note.id === "consistency-review-partial");
-    expect(noModelNote?.remedyTarget.label).toBe(
-      "LLM Settings → LLM connections → Connect a provider",
-    );
+    expect(noModelNote?.remedyTarget.label).toBe("LLM Settings → General LLM → Connect OpenRouter");
 
     const bounded = diagnoseSituation(
       healthy({
@@ -401,7 +381,7 @@ describe("the troubleshooting registry", () => {
     const note = notes.find((n) => n.id === "decision-role-unbound");
     expect(note).toBeDefined();
     expect(note?.remedyTarget.label).toBe(
-      "LLM Settings → LLM connections → Consistency decision LLM → Connect a provider",
+      "LLM Settings → Consistency decision LLM → Connect OpenRouter",
     );
     // The deterministic results are complete; the note must not imply otherwise.
     expect(note?.cause).toMatch(/deterministic results are complete/i);
@@ -485,9 +465,7 @@ describe("the troubleshooting registry", () => {
     );
     const note = notes.find((n) => n.id === "decision-parse-failed");
     expect(note).toBeDefined();
-    expect(note?.remedyTarget.label).toBe(
-      "LLM Settings → LLM connections → Consistency decision LLM → Model",
-    );
+    expect(note?.remedyTarget.label).toBe("LLM Settings → Consistency decision LLM → Model");
     expect(note?.cause).toMatch(/not valid JSON/i);
   });
 
@@ -532,7 +510,7 @@ describe("the troubleshooting registry", () => {
     expect(troubleshootingCheckIds()).toEqual([
       "auto-scan-off",
       "tracked-editing-off",
-      "nothing-reviewed",
+      "accept-blocked",
       "no-semantic-profile",
       "no-provider",
       "no-raw-text-consent",
@@ -571,8 +549,7 @@ describe("the troubleshooting registry", () => {
       healthy({
         autoScan: false,
         trackedEditing: false,
-        plannedCount: 2,
-        reviewedCount: 0,
+        acceptBlocker: "Coverage is incomplete. Re-scan the document before applying changes.",
         coverage: { complete: false } as never,
         semanticSelectionCaptured: false,
         semanticSelectionChars: 41_000,
@@ -670,8 +647,7 @@ describe("the troubleshooting registry", () => {
         trackedEditing: false,
         semanticProfileActive: false,
         providerConfigured: false,
-        plannedCount: 2,
-        reviewedCount: 0,
+        acceptBlocker: "Coverage is incomplete. Re-scan the document before applying changes.",
       }),
     );
     expect(new Set(notes.map((note) => note.id)).size).toBe(notes.length);

@@ -141,3 +141,38 @@ describe("matchesChangePrecondition, for a paragraph-unit write", () => {
     });
   });
 });
+
+describe("matchesChangePrecondition, for a formatting precondition", () => {
+  const formatted = change({
+    type: "setParagraphFormat",
+    range: { start: 0, end: 5, unit: "character" },
+    payload: { alignment: "center" },
+    precondition: { kind: "formatting", expected: { alignment: "center", bold: true } },
+  });
+
+  it("matches when the live formatting state matches every expected field", () => {
+    expect(
+      matchesChangePrecondition(formatted, {
+        formatting: { alignment: "center", bold: true, italic: false },
+      }).matches,
+    ).toBe(true);
+  });
+
+  it("does not match when a live formatting field differs", () => {
+    expect(
+      matchesChangePrecondition(formatted, {
+        formatting: { alignment: "left", bold: true },
+      }),
+    ).toMatchObject({
+      matches: false,
+      reason: expect.stringContaining("formatting changed: alignment"),
+    });
+  });
+
+  it("fails closed when the host served no formatting state", () => {
+    expect(matchesChangePrecondition(formatted, {})).toMatchObject({
+      matches: false,
+      reason: "formatting state unavailable",
+    });
+  });
+});

@@ -220,13 +220,10 @@ describe("one task pane for the whole add-in", () => {
     if (extension === undefined) return;
 
     // ADR-0134: pane-only commands are executeFunction in JSON (so they have a
-    // runtime action) but ShowTaskpane in XML (the fallback manifest navigates
-    // directly). They are deliberately absent from the XML FunctionName list.
-    const paneOnlyCommands = new Set([
-      "ToneForgeGovernancePolicy",
-      "ToneForgePendingChanges",
-      "ToneForgeTroubleshooting",
-    ]);
+    // runtime action) and have no XML control in the fallback manifest; they
+    // are reached from inside the pane. They are deliberately absent from the
+    // XML FunctionName list.
+    const paneOnlyCommands = new Set(["ToneForgeGovernancePolicy", "ToneForgeTroubleshooting"]);
 
     const jsonExecuteFunctions = extension.runtimes
       .flatMap((runtime) => runtime.actions)

@@ -255,6 +255,39 @@ export function reviewedToRawOffset(
 }
 
 /**
+ * Map a raw-view offset back into the accept-all view.
+ *
+ * The inverse of [`alignReviewedToRaw`]: an accept-all view is the raw view
+ * with tracked-deletion runs removed, so raw characters that do not match the
+ * next reviewed character are skipped. Returns -1 when the offset is outside
+ * the raw text, and 0 when the reviewed view is empty.
+ *
+ * Node source ranges are compared against analysis text and finding offsets,
+ * both of which live in the accept-all view. Word range APIs keep counting the
+ * raw view, so callers that need raw coordinates carry them separately and
+ * translate at the boundary rather than mixing the two spaces.
+ */
+export function alignRawToReviewed(
+  reviewedText: string,
+  rawText: string,
+  rawOffset: number,
+): number {
+  if (rawOffset < 0) return -1;
+  if (rawOffset > rawText.length) return -1;
+  if (reviewedText.length === 0) return 0;
+  // Code-unit walk, not code points: offsets are UTF-16 indices into the string.
+  let reviewedAt = 0;
+  let rawAt = 0;
+  while (rawAt < rawOffset) {
+    if (reviewedAt < reviewedText.length && rawText[rawAt] === reviewedText[reviewedAt]) {
+      reviewedAt += 1;
+    }
+    rawAt += 1;
+  }
+  return reviewedAt;
+}
+
+/**
  * Align the accept-all view against the raw view and map an offset across.
  *
  * Detection reads `getReviewedText("Current")`, which omits text a tracked
@@ -284,36 +317,35 @@ export function alignReviewedToRaw(
   reviewedOffset: number,
 ): number {
   if (reviewedOffset < 0) return -1;
-  const reviewedChars = [...reviewedText];
-  const rawChars = [...rawText];
-  if (reviewedOffset > reviewedChars.length) return -1;
-  if (reviewedChars.length === 0) return 0;
+  if (reviewedOffset > reviewedText.length) return -1;
+  if (reviewedText.length === 0) return 0;
+  // Code-unit walk, not code points: offsets are UTF-16 indices into the string.
   let reviewedAt = 0;
   let rawAt = 0;
   /*
-   * Walk the reviewed characters that come BEFORE the offset, matching each
-   * to its raw counterpart and skipping the extra raw characters (the
-   * tracked deletions the accept-all view omits). The offset is a position
-   * between characters: it sits just past the last matched reviewed
-   * character, so if there is a next reviewed character the raw position
-   * advances to it; otherwise the offset is at the end of the reviewed text
-   * and the raw position is the current raw cursor.
+   * Walk the reviewed code units that come BEFORE the offset, matching each
+   * to its raw counterpart and skipping the extra raw code units (the tracked
+   * deletions the accept-all view omits). The offset is a position between
+   * code units: it sits just past the last matched reviewed code unit, so if
+   * there is a next reviewed code unit the raw position advances to it;
+   * otherwise the offset is at the end of the reviewed text and the raw
+   * position is the current raw cursor.
    */
   while (reviewedAt < reviewedOffset) {
-    const next = reviewedChars[reviewedAt];
-    while (rawAt < rawChars.length && rawChars[rawAt] !== next) {
+    const next = reviewedText[reviewedAt];
+    while (rawAt < rawText.length && rawText[rawAt] !== next) {
       rawAt += 1;
     }
-    if (rawAt >= rawChars.length) return -1;
+    if (rawAt >= rawText.length) return -1;
     reviewedAt += 1;
     rawAt += 1;
   }
-  if (reviewedOffset < reviewedChars.length) {
-    const next = reviewedChars[reviewedOffset];
-    while (rawAt < rawChars.length && rawChars[rawAt] !== next) {
+  if (reviewedOffset < reviewedText.length) {
+    const next = reviewedText[reviewedOffset];
+    while (rawAt < rawText.length && rawText[rawAt] !== next) {
       rawAt += 1;
     }
-    if (rawAt >= rawChars.length) return -1;
+    if (rawAt >= rawText.length) return -1;
   }
   return rawAt;
 }

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ConsistencyReviewPreflight from "../../../../src/taskpane/components/ConsistencyReviewPreflight";
 import ConsistencyReviewProgress from "../../../../src/taskpane/components/ConsistencyReviewProgress";
 import ConsistencyReviewResults from "../../../../src/taskpane/components/ConsistencyReviewResults";
+import { AnnouncementProvider } from "../../../../src/taskpane/shell/announcementContext";
 import { CONSISTENCY_DEFAULT_MAX_PER_SUBJECT } from "../../../../src/analysis/consistency";
 import type { ConsistencyReport } from "../../../../src/analysis/consistency";
 
@@ -94,7 +95,7 @@ describe("the consistency preflight", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("names the provider the document will be sent to", () => {
+  it("says nothing is sent by default even when a provider is configured", () => {
     render(
       <ConsistencyReviewPreflight
         approximateWords={400}
@@ -105,7 +106,26 @@ describe("the consistency preflight", () => {
         onCancel={() => undefined}
       />,
     );
-    expect(screen.getByText(/openrouter/)).toBeTruthy();
+    const scope = screen.getByText(/Scope: whole document/).textContent ?? "";
+    expect(scope).toMatch(/nothing is sent to openrouter unless you allow unredacted evidence/i);
+    expect(scope).not.toMatch(/exact statement text will be sent/);
+  });
+
+  it("names the provider and exact text only when unredacted evidence is opted in", () => {
+    render(
+      <ConsistencyReviewPreflight
+        approximateWords={400}
+        statementCount={40}
+        maxPerSubject={CONSISTENCY_DEFAULT_MAX_PER_SUBJECT}
+        providerName="openrouter"
+        allowUnredacted
+        onStart={() => undefined}
+        onCancel={() => undefined}
+      />,
+    );
+    const scope = screen.getByText(/Scope: whole document/).textContent ?? "";
+    expect(scope).toMatch(/exact statement text will be sent to openrouter/i);
+    expect(scope).toMatch(/never limited to a selection/i);
   });
 
   it("says the review changes nothing in the document", () => {
@@ -124,14 +144,27 @@ describe("the consistency preflight", () => {
 });
 
 describe("consistency progress", () => {
-  it("shows the current phase as a live status", () => {
+  it("shows the current phase and announces it through the shell region", async () => {
     render(
-      <ConsistencyReviewProgress
-        progress={{ phase: "adjudicating", fraction: 0.7, message: "Reviewing candidate 3 of 9…" }}
-        onCancel={() => undefined}
-      />,
+      <AnnouncementProvider>
+        <ConsistencyReviewProgress
+          progress={{
+            phase: "adjudicating",
+            fraction: 0.7,
+            message: "Reviewing candidate 3 of 9…",
+          }}
+          onCancel={() => undefined}
+        />
+      </AnnouncementProvider>,
     );
-    expect(screen.getByRole("status").textContent).toMatch(/candidate 3 of 9/);
+    expect(screen.getByText(/candidate 3 of 9/)).toBeInTheDocument();
+    await waitFor(
+      () =>
+        expect(document.querySelector('[data-shell-announcement="true"]')).toHaveTextContent(
+          /candidate 3 of 9/,
+        ),
+      { timeout: 3000 },
+    );
   });
 
   it("marks a cancelled run as partial rather than finished", () => {
@@ -295,10 +328,10 @@ describe("consistency results", () => {
       />,
     );
 
-    // Coverage and the count. The navigation status element is always rendered
-    // but is only a live region once it holds a message, so a fresh report adds
-    // no new ones.
-    expect(screen.getAllByRole("status").length).toBeLessThanOrEqual(2);
+    // Coverage, count, position, and finding status are ordinary text; the
+    // pane's one polite region belongs to the shell provider (ADR-0062).
+    expect(screen.queryAllByRole("status")).toHaveLength(0);
+    expect(document.querySelector('[aria-live="polite"]')).toBeNull();
   });
 
   it("collapses repeats of one disagreement and says how many were folded in", () => {
@@ -456,6 +489,39 @@ describe("consistency results", () => {
    * and is false of an indexed one. All 900 are examined now, so the honest
    * statement is about the comparisons the per-subject cap skipped.
    */
+  it("does not blame the per-subject cap for an incomplete run caused by another limit", () => {
+    render(
+      <ConsistencyReviewResults
+        report={report({
+          coverage: {
+            complete: false,
+            statementsConsidered: 120,
+            statementsTotal: 120,
+            comparisonsMade: 80,
+            blockOverflowSkipped: 0,
+            adjudicationsUsed: 0,
+            adjudicationsAvailable: 60,
+            perCheck: {},
+            limitations: ["The decision model response could not be parsed as JSON."],
+            modelAdjudicated: 0,
+            quarantinedClaims: 0,
+            deterministicResolved: 0,
+            decisionAdjudicated: 0,
+            unresolved: 4,
+            gated: 0,
+            reviewBandSuppressed: 0,
+            budgetExceeded: 3,
+            decisionParseFailed: true,
+          },
+        })}
+        onDismiss={() => undefined}
+      />,
+    );
+    const summary = screen.getByText(/not a complete review/i);
+    expect(summary.textContent).not.toMatch(/per-subject cap/);
+    expect(summary.textContent).toMatch(/decision model response could not be parsed/i);
+  });
+
   it("says a capped partial run is not a complete review", () => {
     render(
       <ConsistencyReviewResults
@@ -567,7 +633,7 @@ describe("consistency results", () => {
     expect(screen.getByText(/Summary/)).toBeTruthy();
   });
 
-  it("labels a low-confidence issue as advisory", () => {
+  it("labels every consistency issue as advisory, high confidence included", () => {
     render(
       <ConsistencyReviewResults
         report={report({
@@ -578,8 +644,8 @@ describe("consistency results", () => {
               title: "Entity attribute conflict",
               detail: "These two sections may disagree.",
               severity: "warning",
-              confidence: 0.4,
-              actionable: false,
+              confidence: 0.95,
+              actionable: true,
               nodeIds: ["s0", "s1"],
               evidence: { left: "A", right: "B", sectionLeft: "", sectionRight: "" },
             },
@@ -589,6 +655,7 @@ describe("consistency results", () => {
       />,
     );
     expect(screen.getByText(/advisory only/i)).toBeTruthy();
+    expect(screen.queryByText(/treated as a real contradiction/i)).toBeNull();
   });
 
   it("offers no hand-off into the findings list at all", () => {
@@ -701,18 +768,33 @@ describe("stepping through the consistency results", () => {
   it("reports only the last destination of a burst", async () => {
     /*
      * The S8 contract for this surface: three clicks are one gesture, so the
-     * live region says where the user landed, not where they passed through.
+     * shell announcement says where the user landed, not where they passed
+     * through. The visible position stays ordinary text.
      */
     const user = userEvent.setup();
-    renderResults(["one", "two", "three", "four"]);
+    render(
+      <AnnouncementProvider>
+        <ConsistencyReviewResults
+          report={report({ issues: ["one", "two", "three", "four"].map(conflict) })}
+          onDismiss={() => undefined}
+        />
+      </AnnouncementProvider>,
+    );
     const next = screen.getByRole("button", { name: /next contradiction/i });
     await user.click(next);
     await user.click(next);
     await user.click(next);
 
-    const region = screen.getByText(/^Contradiction \d of 4$/);
-    expect(region).toHaveAttribute("aria-live", "polite");
-    expect(region).toHaveTextContent("Contradiction 4 of 4");
+    const position = screen.getByText(/^Contradiction \d of 4$/);
+    expect(position).not.toHaveAttribute("aria-live");
+    expect(position).toHaveTextContent("Contradiction 4 of 4");
+    await waitFor(
+      () =>
+        expect(document.querySelector('[data-shell-announcement="true"]')).toHaveTextContent(
+          "Contradiction 4 of 4",
+        ),
+      { timeout: 3000 },
+    );
   });
 
   it("names the position in each control, not only in the status beside them", () => {

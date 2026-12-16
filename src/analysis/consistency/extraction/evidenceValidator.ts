@@ -137,15 +137,21 @@ export function validateEvidence(input: EvidenceValidationInput): EvidenceValida
 /**
  * Why an anchor is unresolved, or null when it holds.
  *
- * Four checks, in order: the offsets must bound a range, the
- * range must lie inside the document, the text at the range must
- * be the cited text, and the cited text must hash to the cited
- * hash. Each failure names itself so a quarantine is diagnosable
- * from the record alone.
+ * Checks, in order: the offsets must bound a non-empty range, the
+ * cited text must be non-empty, the range must lie inside the
+ * document, the text at the range must be the cited text, and the
+ * cited text must hash to the cited hash. Each failure names itself
+ * so a quarantine is diagnosable from the record alone.
  */
 function describeAnchorFailure(text: string, anchor: EvidenceAnchor): string | null {
   if (anchor.startOffset > anchor.endOffset) {
     return "startOffset exceeds endOffset";
+  }
+  if (anchor.startOffset === anchor.endOffset) {
+    return "startOffset must be less than endOffset";
+  }
+  if (anchor.exactText.length === 0 || anchor.exactText.trim().length === 0) {
+    return "exactText must not be empty";
   }
   if (anchor.endOffset > text.length) {
     return "endOffset is beyond the document text";

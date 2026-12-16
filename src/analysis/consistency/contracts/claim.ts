@@ -395,6 +395,7 @@ export const ExpertReportClaimSchema = z.object({
   workItemIds: z.array(z.string().trim()).default([]),
   eventIds: z.array(z.string().trim()).default([]),
   programmeIds: z.array(z.string().trim()).default([]),
+  programme: ProgrammeContextSchema.optional(),
   documentRefIds: z.array(z.string().trim()).default([]),
   temporal: TemporalContextSchema.default({}),
   values: z.array(ClaimValueSchema).default([]),

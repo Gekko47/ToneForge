@@ -105,7 +105,6 @@ describe("AiReviewSection", () => {
       preflight: {
         wordCount: 900,
         statementCount: 12,
-        storageNote: "Temporary on this device · 7 days",
         allowUnredacted: false,
       },
     });

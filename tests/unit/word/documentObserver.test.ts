@@ -481,4 +481,97 @@ describe("documentObserver", () => {
     const second = onStatus.mock.calls.at(-1)?.[0];
     expect(second.documentVersion).not.toBe(first.documentVersion);
   });
+
+  it("coalesces a burst of selection events into one content hash read", async () => {
+    let selectionCallback: (() => void) | undefined;
+    let bodyText = "hello world";
+    let bodyLoads = 0;
+    const addHandlerAsync = vi.fn((_eventType: string, callback: () => void) => {
+      selectionCallback = callback;
+      return Promise.resolve({ value: { id: "handler-1" } });
+    });
+    const body = {
+      get text() {
+        return bodyText;
+      },
+      load: vi.fn(() => {
+        bodyLoads += 1;
+      }),
+      paragraphs: { load: vi.fn(), items: [] },
+      getRange: vi.fn(() => ({
+        text: "",
+        insertText: vi.fn(),
+        insertBreak: vi.fn(),
+        insertParagraph: vi.fn(() => ({ format: {}, load: vi.fn() })),
+        paragraphs: { load: vi.fn(), items: [] },
+        font: { name: "", size: 0, color: "", load: vi.fn() },
+        load: vi.fn(),
+      })),
+    };
+    (globalThis as { Office?: unknown }).Office = {
+      context: {
+        document: {
+          addHandlerAsync,
+          removeHandlerAsync: vi.fn(() => Promise.resolve()),
+        },
+      },
+      run: <T>(func: (context: unknown) => Promise<T>): Promise<T> =>
+        func({
+          document: {
+            id: "doc-1",
+            body,
+            selection: {
+              text: "",
+              insertText: vi.fn(),
+              insertBreak: vi.fn(),
+              insertParagraph: vi.fn(() => ({ format: {}, load: vi.fn() })),
+              paragraphs: { load: vi.fn(), items: [] },
+              font: { name: "", size: 0, color: "", load: vi.fn() },
+              load: vi.fn(),
+            },
+            getSelection: vi.fn(() => ({
+              text: "",
+              insertText: vi.fn(),
+              insertBreak: vi.fn(),
+              insertParagraph: vi.fn(() => ({ format: {}, load: vi.fn() })),
+              paragraphs: { load: vi.fn(), items: [] },
+              font: { name: "", size: 0, color: "", load: vi.fn() },
+              load: vi.fn(),
+            })),
+            styles: { name: "", load: vi.fn(), items: [] },
+          },
+          host: { name: "Word", version: "16.0" },
+          sync: vi.fn(async () => undefined),
+        }),
+      roamingSettings: {
+        get: vi.fn(),
+        set: vi.fn(),
+        saveAsync: vi.fn((cb?: (result: unknown) => void) => cb?.(undefined)),
+      },
+      InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
+      BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
+      InsertLocation: { Before: 0, After: 1, Start: 2, End: 3 },
+    };
+
+    const onStatus = vi.fn();
+    const observer = createDocumentObserver({ debounceMs: 50, onStatus, profile: makeProfile() });
+    observer.startObserver();
+    await vi.runAllTimersAsync();
+    onStatus.mockClear();
+    bodyLoads = 0;
+
+    bodyText = "hello world changed";
+    selectionCallback?.();
+    selectionCallback?.();
+    selectionCallback?.();
+    selectionCallback?.();
+
+    // Nothing is read before the content-check debounce elapses.
+    expect(bodyLoads).toBe(0);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(bodyLoads).toBe(1);
+
+    await vi.runAllTimersAsync();
+    expect(onStatus).toHaveBeenCalled();
+  });
 });

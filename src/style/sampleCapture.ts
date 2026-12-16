@@ -10,12 +10,19 @@
  * `Office` — it only consumes DTOs.
  */
 
-import type { DocumentSnapshot } from "../word/documentReader";
 import { splitParagraphs, splitSentences, countWords, hashText } from "../shared/utils/text";
 import {
   SEMANTIC_SAMPLE_SOURCES,
   type SemanticSampleSource,
 } from "../core/domain/SemanticReviewSession";
+
+/** The minimal snapshot shape a sample needs; a Word DTO is structurally assignable. */
+export interface SampleSnapshotInput {
+  id: string;
+  text: string;
+  analysisText?: string;
+  capturedAt?: string;
+}
 
 export interface SampleCaptureOptions {
   /** Prefer the user's selection when non-empty; fall back to the snapshot. */
@@ -84,7 +91,7 @@ export interface CapturedSample {
  */
 export function captureSample(
   selection: string,
-  snapshot: DocumentSnapshot,
+  snapshot: SampleSnapshotInput,
   opts: SampleCaptureOptions = {},
 ): CapturedSample {
   const preferSelection = opts.preferSelection ?? true;
@@ -104,7 +111,7 @@ export function captureSample(
     sampleHash: hashText(text),
     source: opts.source ?? (useSelection ? "word_selection" : "word_document"),
     documentId: snapshot.id,
-    capturedAt: snapshot.capturedAt,
+    ...(snapshot.capturedAt === undefined ? {} : { capturedAt: snapshot.capturedAt }),
   };
 }
 

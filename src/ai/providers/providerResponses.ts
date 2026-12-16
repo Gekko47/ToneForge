@@ -1,0 +1,65 @@
+/**
+ * Zod schemas for provider response envelopes.
+ *
+ * The gateway transports a provider payload to the browser; that payload is
+ * untrusted input at this boundary, so it is parsed rather than cast. A
+ * malformed envelope is a non-retryable invalid-response failure, not a network
+ * fault.
+ */
+
+import { z } from "zod";
+import { LlmError } from "./LlmProvider";
+
+/** OpenAI-compatible chat-completions envelope (OpenAI and OpenRouter). */
+export const ChatCompletionsResponseSchema = z.object({
+  choices: z.array(
+    z.object({
+      message: z.object({
+        content: z.string(),
+      }),
+    }),
+  ),
+  model: z.string().optional(),
+  usage: z
+    .object({
+      prompt_tokens: z.number().int().nonnegative().optional(),
+      completion_tokens: z.number().int().nonnegative().optional(),
+    })
+    .optional(),
+});
+
+/** Anthropic Messages envelope with a content-block array. */
+const AnthropicContentBlockSchema = z
+  .object({
+    type: z.string().min(1),
+    text: z.string().optional(),
+  })
+  .superRefine((block, ctx) => {
+    if (block.type === "text" && block.text === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "A text content block requires text",
+      });
+    }
+  });
+
+export const AnthropicResponseSchema = z.object({
+  content: z.array(AnthropicContentBlockSchema),
+  model: z.string().optional(),
+  usage: z
+    .object({
+      input_tokens: z.number().int().nonnegative().optional(),
+      output_tokens: z.number().int().nonnegative().optional(),
+    })
+    .optional(),
+});
+
+/**
+ * A malformed provider envelope after a successful HTTP answer.
+ *
+ * Status 200 records that the transport succeeded and the content did not, and
+ * `retryable: false` keeps the adapter from repeating the same bad request.
+ */
+export function invalidProviderResponse(provider: string): LlmError {
+  return new LlmError(`${provider} returned an invalid response`, provider, false, 200);
+}

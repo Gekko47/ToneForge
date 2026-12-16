@@ -85,6 +85,14 @@ export function assessRevisionOverlap(
   change: Change,
   revisions: readonly TrackedRevision[],
 ): RevisionOverlap {
+  const unit = change.range.unit;
+  if (unit !== undefined && unit !== "character") {
+    return {
+      kind: "unknown",
+      reason:
+        "Revision overlap assessment requires character offsets; resolve the paragraph or section range first",
+    };
+  }
   const changeStart = change.range.start;
   const changeEnd = change.range.end;
   const changeId = targetIdentity(change);

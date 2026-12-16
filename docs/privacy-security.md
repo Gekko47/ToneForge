@@ -14,8 +14,10 @@ security posture and known limitations.
 - **Development gateway**: the local Webpack HTTPS server exposes
   `/__toneforge/gateway/v1/*` routes only during `npm run dev`. The Node
   process reads `.env`; the browser bundle receives no key or full environment
-  object. The gateway requires a loopback same-origin request or a session
-  nonce, accepts only `application/json`, validates the bounded chat-completion
+  object. The gateway requires a same-origin loopback request (Host and Origin
+  matching, including port and the HTTPS scheme) or a session nonce; an Origin-less loopback GET is
+  the same-origin simple-GET case, while any different loopback origin needs the
+  nonce. It accepts only `application/json`, validates the bounded chat-completion
   schema, and does not log prompts, document text, request/response bodies, or
   authorization headers. The development gateway holds a deployment-managed
   credential in memory; no user API key is required.
@@ -73,6 +75,10 @@ security posture and known limitations.
 - The production build emits content-hashed bundles through
   [`webpack.prod.js`](../webpack.prod.js). Development and production sentinel
   builds scan every generated artifact and fail on secret-shaped values.
+- `npm run secrets:scan` scans committed source/config extensions only. The
+  gitignored local `.env` and runtime `*.log` files are deliberately out of
+  scope so a developer's real local configuration or logs never fail the scan
+  and are never committed.
 
 ## Safety boundaries
 
@@ -99,12 +105,13 @@ document to be compared against itself.
 **One consent governs the one feature that needs it.** Per ADR-0055 the task pane
 now presents a single AI Review, the cross-report consistency check, so
 `consistencyReviewConsent` is the only consent it depends on. `spotReviewConsent` and
-`fullDocumentReviewConsent` no longer have a Settings toggle: their entry points are
-retired, so nothing in the shipped pane can read them. Both fields are **kept** in the
-state schema, the defaults, and the migrations, so existing state loads unchanged and
-no state version bump is required. Their removal from the UI relaxes nothing — a
-consent that no control can read cannot be granted by it, and the flags remain
-`false` by default for any consumer that is reintroduced.
+`fullDocumentReviewConsent` no longer have a Settings toggle, and their entry points
+are retired, so nothing in the shipped pane can read them. Both retired keys are
+**dropped on read**: they are absent from `StateSchema`, the defaults, and the
+migrations, and `normalizeSettings` rebuilds settings from an explicit allowlist.
+Existing state still loads unchanged — an unknown stored settings key is ignored,
+not rejected — and no state version bump is required. Their removal from the UI
+relaxes nothing: a consent that no control can read cannot be granted by it.
 
 **Diagnostics are no longer fully redacted, and this is deliberate.** `errorName`,
 `errorCode`, and `errorMessage` are exempt from the content-redaction rule so a Word
@@ -114,7 +121,8 @@ redaction and are capped at 200 characters, so a message that embeds a paragraph
 truncated rather than logged. Every other key — including the bare `error` key, and
 every document, prompt, evidence, and text field — is unchanged. See ADR-0056.
 
-**What leaves the add-in.** The whole document's text, and nothing else. Not the
+**What leaves the add-in.** When a consistency review runs, the whole document's
+text (only after the per-run unredacted opt-out), and nothing else. Not the
 profile, not the governance policy, not the model catalog, not a credential. The
 engine reuses the already-configured provider and model and has no provider
 picker of its own.
@@ -128,11 +136,17 @@ and the engine logs only a check id and an error name on failure.
 the typing path, the document observer, or any incremental scan. The entry point
 is a button, and the preflight is shown before anything is sent.
 
-**Cost proportionality.** Pairwise comparison is quadratic, so a run is bounded
-at 400 statements and the bound is reported as a limitation. Without a configured
-provider the engine still runs every deterministic comparison, reports the
-candidates it could not adjudicate, and sets `usedModel: false` — it does not
-silently substitute a stub that would let a report read as model-reviewed.
+**Cost proportionality and what runs.** Retrieval is indexed, not windowed: a
+subject contributes at most 400 claims by default (a request may set up to
+2000); the rest are counted as `blockOverflowSkipped` and the run reports partial
+coverage. No class-level redaction of names, amounts, dates, or quotes is
+implemented for consistency extraction. Without a configured provider, or
+without the per-run unredacted opt-out, extraction does not run, nothing is sent,
+the report carries the blocker, and `usedModel: false` — the engine does not
+claim comparisons ran on text it never extracted. No review session is persisted
+in production: the encrypted store and TTL wipe classes exist in the repository
+but are not wired into the page, and no wrapped-key or device-key lifecycle is
+implemented.
 
 ## What Semantic Review sends, and what it keeps
 

@@ -10,9 +10,9 @@
  * - Every issue shows both statements it compared, side by side. A user cannot
  *   judge a cross-report claim without seeing what was actually compared, and the
  *   model supplied the verdict, not the user.
- * - Confidence is shown as a number. Below the actionable threshold the finding
- *   is labelled advisory, because a non-deterministic engine that rewrites prose
- *   without saying so is worse than one that asks.
+ * - Confidence is shown as a number. Consistency findings are advisory-only: the
+ *   engine never names a faulty side or proposes replacement text, so every issue
+ *   is labelled advisory and never changes the document.
  * - `usedModel: false` is stated, not hidden. That run had no model judgement in
  *   it and the user is entitled to know.
  * - Repeats are collapsed, and the count of what was collapsed is stated. The
@@ -33,8 +33,8 @@
 
 import React from "react";
 import { Button, makeStyles, tokens } from "@fluentui/react-components";
+import { useOptionalShellAnnouncement } from "../shell/announcementContext";
 import {
-  CONSISTENCY_ACTIONABLE_CONFIDENCE,
   collapsedCount,
   groupConsistencyIssues,
   toFinding,
@@ -174,11 +174,7 @@ function ConflictCard({
           `Confidence: ${Math.round(
             Math.max(...group.issues.map((issue) => issue.confidence)) * 100,
           )}%`,
-          group.issues.some((issue) => issue.actionable)
-            ? "Treated as a real contradiction."
-            : `Below ${Math.round(
-                CONSISTENCY_ACTIONABLE_CONFIDENCE * 100,
-              )}% — advisory only; this will not change anything on its own.`,
+          "Advisory only: consistency findings are shown for review and never change the document.",
         ].join(" · ")}
       />
       {/*
@@ -193,6 +189,18 @@ function ConflictCard({
   );
 }
 
+function partialCoverageSummary(coverage: ConsistencyReport["coverage"]): string {
+  const examined = `Partial review: all ${coverage.statementsConsidered} statements were examined`;
+  if (coverage.blockOverflowSkipped > 0) {
+    return `${examined}; ${coverage.blockOverflowSkipped} comparison(s) skipped by per-subject cap, so not a complete review.`;
+  }
+  const limitation = coverage.limitations.find((entry) => entry.trim().length > 0);
+  if (limitation !== undefined) {
+    return `${examined}; ${limitation} Not a complete review.`;
+  }
+  return `${examined}; not every comparison was made, so not a complete review.`;
+}
+
 export default function ConsistencyReviewResults({
   report,
   onDismiss,
@@ -200,6 +208,7 @@ export default function ConsistencyReviewResults({
   const { coverage, issues } = report;
   const groups = groupConsistencyIssues(issues);
   const collapsed = collapsedCount(groups);
+  const announcement = useOptionalShellAnnouncement();
 
   /*
    * Stepping, and one announcement for it.
@@ -244,6 +253,7 @@ export default function ConsistencyReviewResults({
     setPosition(next);
     setScrollRequests((count) => count + 1);
     setAnnounced({ at: requests.current, index: next });
+    announcement?.announce(`Contradiction ${next + 1} of ${groups.length}`);
   }
 
   return (
@@ -252,13 +262,14 @@ export default function ConsistencyReviewResults({
 
       {/* Coverage first, and always. */}
       <div aria-label="Consistency review coverage">
-        <p role="status">
+        <p>
           {coverage.complete
             ? `Reviewed the whole document: ${coverage.statementsConsidered} statements, ${coverage.comparisonsMade} comparisons.`
-            : // Every statement is indexed; the bound is the work per subject.
-              // Saying "X of Y statements" here would claim a truncation that is
-              // no longer true, and it would hide the much narrower real limit.
-              `Partial review: all ${coverage.statementsConsidered} statements were examined; ${coverage.blockOverflowSkipped} comparison(s) skipped by per-subject cap, so not a complete review.`}
+            : // Every statement is indexed. The incomplete reason is only named
+              // as the per-subject cap when that cap actually skipped a pair;
+              // parse, budget, quarantine, and unresolved limits have their own
+              // engine-provided sentences or fall back to neutral partial copy.
+              partialCoverageSummary(coverage)}
         </p>
         <p className="tf-sub">
           {report.usedModel
@@ -283,7 +294,7 @@ export default function ConsistencyReviewResults({
         </DisclosurePanel>
       </div>
 
-      <p role="status">
+      <p>
         {groups.length === 1
           ? "1 possible contradiction"
           : `${groups.length} possible contradictions`}{" "}
@@ -335,7 +346,7 @@ export default function ConsistencyReviewResults({
             counter reaches the DOM, which is what collapses three announcements
             into one.
           */}
-          <span className="tf-sub" aria-live="polite">
+          <span className="tf-sub">
             {`Contradiction ${(announced?.index ?? position) + 1} of ${groups.length}`}
           </span>
         </nav>

@@ -482,4 +482,103 @@ describe("dDerivation", () => {
       expect(codes).toContain("units-incompatible");
     });
   });
+
+  describe("unresolved facets and decisive contradictions", () => {
+    it("returns D-AMBIGUOUS for undefined facets on every profile", () => {
+      const checks = ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10"];
+      checks.forEach((checkId) => {
+        const outcome = deriveDOutcome(checkId, { sameSubject: true });
+        expect(outcome).toBe("D-AMBIGUOUS");
+      });
+    });
+
+    it("returns D-AMBIGUOUS when required questions remain unresolved or refused", () => {
+      const fullVector: EvaluationVector = {
+        sameSubject: true,
+        samePeriod: true,
+        sameScenario: true,
+        sameBasis: true,
+        sameAttribution: true,
+        sameScope: true,
+        valuesAgree: true,
+        unitsCompatible: true,
+        qualifiersCompatible: true,
+      };
+      expect(
+        deriveDOutcome(
+          "C2",
+          fullVector,
+          [],
+          [],
+          [{ question: "E-VALUE-INCOMPATIBLE", reason: "refused" }],
+        ),
+      ).toBe("D-AMBIGUOUS");
+      expect(
+        deriveDOutcome(
+          "C1",
+          fullVector,
+          [],
+          [],
+          [{ question: "E-DEFINITION-INCOMPATIBLE", reason: "refused" }],
+        ),
+      ).toBe("D-AMBIGUOUS");
+    });
+
+    it("maps decisive contradiction answers for C3, C8, C9, and C10 to D-CONFLICT", () => {
+      const fullVector: EvaluationVector = {
+        sameSubject: true,
+        samePeriod: true,
+        sameScenario: true,
+        sameBasis: true,
+        sameAttribution: true,
+        sameScope: true,
+        valuesAgree: true,
+        unitsCompatible: true,
+        qualifiersCompatible: true,
+      };
+      expect(
+        deriveDOutcome(
+          "C3",
+          { ...fullVector, samePeriod: false },
+          [],
+          [{ question: "E-TEMPORAL-COMPARABLE", holds: false, reason: "dates conflict" }],
+        ),
+      ).toBe("D-CONFLICT");
+      expect(
+        deriveDOutcome(
+          "C8",
+          fullVector,
+          [{ question: "E-REFERENCE-SUPPORTS-CLAIM", holds: true, reason: "contradicts" }],
+          [],
+        ),
+      ).toBe("D-CONFLICT");
+      expect(
+        deriveDOutcome(
+          "C9",
+          fullVector,
+          [{ question: "E-SECTION-FULFILS-PROMISE", holds: true, reason: "contradicts" }],
+          [],
+        ),
+      ).toBe("D-CONFLICT");
+      expect(
+        deriveDOutcome(
+          "C10",
+          fullVector,
+          [{ question: "E-SCOPE-EXCEPTION", holds: true, reason: "universal vs exception" }],
+          [],
+        ),
+      ).toBe("D-CONFLICT");
+    });
+
+    it("carries programme-basis facets into the evaluation vector", () => {
+      const vector = buildEvaluationVector(
+        [
+          { question: "E-ENTITY-SAME", holds: true, reason: "same entity" },
+          { question: "E-PROGRAMME-BASIS-SAME", holds: false, reason: "different programme" },
+        ],
+        [],
+      );
+      expect(vector.sameProgrammeBasis).toBe(false);
+    });
+  });
 });

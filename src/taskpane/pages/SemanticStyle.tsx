@@ -31,6 +31,7 @@ import { createEmptyProfile, type StyleProfile } from "../../core/domain/StylePr
 import type { SemanticStyleProfile } from "../../core/domain/SemanticStyleProfile";
 import type { SemanticGateInput } from "../semantic/gates";
 import { deriveSemanticAnnouncement } from "../state/semanticAnnouncement";
+import { useShellAnnouncementOnChange } from "../shell/announcementContext";
 import { syncSemanticRibbon } from "../../commands/ribbonState";
 
 /**
@@ -83,10 +84,9 @@ export default function SemanticStyle({
   const [learning, setLearning] = React.useState(false);
   // diagnosticsOpen state removed — the "Sample diagnostics" section was removed (R12).
   /*
-   * The record section's own sentence, routed here rather than into a second
-   * live region. `ProfileRecordSection` renders one of its own on the Profile
-   * page, where nothing else speaks; here this page already has a region, and
-   * ADR-0062's rule is one per pane.
+   * The record section's own sentence, folded in here so it shares the page's
+   * one derived announcement. The record section never renders its own region:
+   * announcements route through the pane's shell live region (ADR-0062).
    */
   const [recordAnnouncement, setRecordAnnouncement] = React.useState<string | null>(null);
   /**
@@ -361,12 +361,33 @@ export default function SemanticStyle({
     error: learnError,
     selection: null,
   });
+  /*
+   * Polite outcome sentences route through the pane's one shell live region
+   * (ADR-0062). An assertive error is announced by its own visible
+   * `role="alert"` paragraph instead, exactly once, and is not also sent
+   * through the polite controller.
+   */
+  useShellAnnouncementOnChange(announcement?.assertive ? null : (announcement?.text ?? null));
 
   const isActive = record !== null && activeId === record.id;
 
   return (
     <div data-page="semantic-style">
       <Breadcrumb parent={parentRoute("semantic-style")} onBack={onBack} />
+
+      {/*
+        The outcome stays visible text; polite updates are spoken through the
+        shell's live region (ADR-0062), and an assertive error carries
+        `role="alert"` here because it interrupts rather than reports status.
+      */}
+      {announcement !== null && (
+        <p
+          className={announcement.assertive ? "tf-error" : "tf-sub"}
+          role={announcement.assertive ? "alert" : undefined}
+        >
+          {announcement.text}
+        </p>
+      )}
 
       {/*
         The same four stages the Deterministic Style page shows, from the same
@@ -398,18 +419,6 @@ export default function SemanticStyle({
             onImport={importIdentified}
           />
         )}
-
-        {/*
-        This page's one live region, for the learning outcomes. The review page has
-        its own; ADR-0062's rule is one region per page, not one per pane, because
-        these are different destinations and only one is ever on screen.
-      */}
-        <p
-          role={announcement?.assertive === true ? "alert" : "status"}
-          className={announcement?.assertive === true ? "tf-error" : "tf-sub"}
-        >
-          {announcement?.text ?? ""}
-        </p>
 
         {/*
         Above everything that depends on a profile existing, because it is also how

@@ -5,7 +5,14 @@
  */
 
 import { runInWord } from "../shared/office/officeHelpers";
-import { splitParagraphs, splitSentences, countWords, hashText } from "../shared/utils/text";
+import {
+  alignRawToReviewed,
+  splitParagraphs,
+  splitSentences,
+  countWords,
+  hashText,
+} from "../shared/utils/text";
+import { paragraphProtectionReason } from "../rules/protection";
 import {
   DocumentSnapshotSchema,
   type DocumentSnapshot as DocumentSnapshotSchemaType,
@@ -20,6 +27,10 @@ export interface DocumentSnapshot {
   /** Compatibility alias for the explicit analysis text. */
   text: string;
   fullText?: string;
+  /** Raw `body.text` view, which may still contain tracked deletions. */
+  rawText?: string;
+  /** Whether the host served the accept-all `getReviewedText` view. */
+  reviewed?: boolean;
   analysisText?: string;
   analysisStart?: number;
   analysisEnd?: number;
@@ -166,20 +177,20 @@ export async function readBodyTextViews(context: Office.Context): Promise<BodyTe
    * sync again before reading it. Without the second sync, reading `.value`
    * throws `ValueNotLoaded` on a real host.
    */
-  const reviewedRange = body.getReviewedText("Current") as {
-    value?: string;
-    load?: (prop: string) => unknown;
-  };
-  reviewedRange.load?.("value");
   try {
+    const reviewedRange = body.getReviewedText("Current") as {
+      value?: string;
+      load?: (prop: string) => unknown;
+    };
+    reviewedRange.load?.("value");
     await context.sync();
+    // An empty reviewed text is a legitimate result, not a failure: the accept-all
+    // view of a body whose every paragraph is a pending deletion is empty.
+    return { fullText: reviewedRange.value ?? "", rawText, reviewed: true };
   } catch {
-    // The reviewed-range sync can fail on a real host; fall back to raw text.
+    // The reviewed-range call, load, or sync can fail on a real host; fall back to raw text.
     return { fullText: rawText, rawText, reviewed: false };
   }
-  // An empty reviewed text is a legitimate result, not a failure: the accept-all
-  // view of a body whose every paragraph is a pending deletion is empty.
-  return { fullText: reviewedRange.value ?? "", rawText, reviewed: true };
 }
 
 export async function readBodyTextIn(context: Office.Context): Promise<string> {
@@ -200,9 +211,12 @@ export async function readReviewedText(): Promise<ReviewedText> {
 export async function getDocumentSnapshot(opts: ChunkOptions = {}): Promise<DocumentSnapshot> {
   const maxChars = opts.maxChars ?? 500_000;
   return runInWord(async (context) => {
-    // The accept-all view, so a correction ToneForge already applied is not
-    // re-reported on the next scan (see `readReviewedText`).
-    const fullText = await readBodyTextIn(context);
+    // Both views: the accept-all view for detection/readback and the raw view for
+    // callers that must read range offsets while tracked deletions are present.
+    const views = await readBodyTextViews(context);
+    const fullText = views.fullText;
+    const rawText = views.rawText;
+    const reviewed = views.reviewed;
     const analysisText = fullText.slice(0, maxChars);
     const analysisStart = 0;
     const analysisEnd = analysisText.length;
@@ -221,6 +235,8 @@ export async function getDocumentSnapshot(opts: ChunkOptions = {}): Promise<Docu
       id: docId,
       text: analysisText,
       fullText,
+      rawText,
+      reviewed,
       analysisText,
       analysisStart,
       analysisEnd,
@@ -348,7 +364,7 @@ export async function getStructuredSnapshot(
      * against the raw view, which is what `Range.set`/`Range.select` count.
      * See ADR-0144.
      */
-    const { fullText, rawText } = await readBodyTextViews(context);
+    const { fullText, rawText, reviewed } = await readBodyTextViews(context);
     paragraphs?.load("items");
     await context.sync();
 
@@ -414,38 +430,49 @@ export async function getStructuredSnapshot(
     }
 
     const fromCollection = items.length > 0;
-    let paragraphOffset = 0;
+    let analysisCursor = 0;
+    let rawCursor = 0;
     const nodes: DocumentNode[] = items.map((paragraph, index) => {
       const node = buildParagraphNode(paragraph, index, fromCollection);
       const text = node.text ?? "";
       /*
-       * Offsets come from the Word range API (`Paragraph.getRange("Whole")`), which
-       * serves them in the raw body text — the same coordinate space
-       * `Range.set`/`Range.select` count. The `indexOf` fallback is kept only for
-       * hosts that do not serve range offsets.
-       *
-       * The range API counts every character Word holds, including text a tracked
-       * revision has marked for deletion. See ADR-0144.
+       * Two coordinate spaces, kept explicit. `sourceRange.startOffset`/
+       * `endOffset` are accept-all analysis offsets so they compare directly
+       * with finding/change ranges; `rawStartOffset`/`rawEndOffset` carry the
+       * raw body positions Word range APIs count, including tracked deletions.
+       * See ADR-0144.
        */
-      const rangeStart = paragraph.startOffset;
-      const rangeEnd = paragraph.endOffset;
-      let resolvedStart: number;
-      if (rangeStart !== undefined) {
-        resolvedStart = rangeStart;
-      } else {
-        const startOffset = rawText.indexOf(text, paragraphOffset);
-        resolvedStart = startOffset >= 0 ? startOffset : paragraphOffset;
+      let rawStart = paragraph.startOffset;
+      let rawEnd = paragraph.endOffset;
+      if (rawStart === undefined) {
+        const startOffset = rawText.indexOf(text, rawCursor);
+        rawStart = startOffset >= 0 ? startOffset : rawCursor;
       }
-      const endOffset = rangeEnd ?? resolvedStart + text.length;
-      paragraphOffset = endOffset;
+      if (rawEnd === undefined) rawEnd = rawStart + text.length;
+      rawCursor = rawEnd;
+      const mappedStart = alignRawToReviewed(fullText, rawText, rawStart);
+      const mappedEnd = alignRawToReviewed(fullText, rawText, rawEnd);
+      let startOffset: number;
+      let endOffset: number;
+      if (mappedStart >= 0 && mappedEnd >= mappedStart) {
+        startOffset = Math.min(mappedStart, fullText.length);
+        endOffset = Math.min(mappedEnd, fullText.length);
+      } else {
+        const locatedStart = fullText.indexOf(text, analysisCursor);
+        startOffset = locatedStart >= 0 ? locatedStart : analysisCursor;
+        endOffset = Math.min(startOffset + text.length, fullText.length);
+      }
+      analysisCursor = Math.max(analysisCursor, endOffset);
       return {
         ...node,
         sourceRange: {
           nodeId: node.nodeId,
           paragraphIndex: index,
           structuralPath: node.sourcePath,
-          startOffset: resolvedStart,
+          startOffset,
           endOffset,
+          rawStartOffset: rawStart,
+          rawEndOffset: rawEnd,
         },
       };
     });
@@ -473,6 +500,8 @@ export async function getStructuredSnapshot(
       structuralHash,
       capturedAt,
       fullText,
+      rawText,
+      reviewed,
       analysisText,
       analysisStart: 0,
       analysisEnd: analysisText.length,
@@ -491,16 +520,26 @@ export async function getStructuredSnapshot(
 
 function buildParagraphNode(paragraph: WordParagraphView, index: number, fromCollection: boolean) {
   const text = typeof paragraph.text === "string" ? paragraph.text : "";
+  /*
+   * An unread style is an empty string, not `"Normal"`. Fabricating the default
+   * style presented "not read" as a real value and fed the protection check a
+   * style name the host never served (matching acquisition's plannedStyleName).
+   */
+  const rawStyle = paragraph.style;
   const styleName =
-    typeof paragraph.style === "string"
-      ? paragraph.style
-      : typeof paragraph.style?.name === "string"
-        ? paragraph.style.name
-        : "Normal";
+    typeof rawStyle === "string" && rawStyle.trim().length > 0
+      ? rawStyle.trim()
+      : rawStyle !== undefined &&
+          typeof rawStyle !== "string" &&
+          typeof rawStyle.name === "string" &&
+          rawStyle.name.trim().length > 0
+        ? rawStyle.name.trim()
+        : "";
   const headingMatch = /^(?:Heading\s*([1-9])|Heading([1-9]))$/i.exec(
     paragraph.styleBuiltIn ?? styleName,
   );
   const nodeType = headingMatch ? "heading" : paragraph.isListItem ? "listItem" : "paragraph";
+  const protectionReason = paragraphProtectionReason({ text, styleName });
   const sourcePath = `body/paragraph/${index}`;
   const nodeId = buildParagraphNodeId({
     ...(paragraph.uniqueLocalId ? { uniqueLocalId: paragraph.uniqueLocalId } : {}),
@@ -520,6 +559,7 @@ function buildParagraphNode(paragraph: WordParagraphView, index: number, fromCol
     editable: true,
     includedInGovernance: true,
     includedInAIReview: true,
+    ...(protectionReason === undefined ? {} : { protectionReason }),
     ...(fromCollection ? {} : {}),
   });
 }

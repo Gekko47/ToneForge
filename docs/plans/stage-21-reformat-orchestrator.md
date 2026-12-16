@@ -60,7 +60,7 @@
 
 ### 2.6 Dependencies
 
-- Upstream: [documentReader.ts](src/word/documentReader.ts) → consistencyChecker.ts → [planner.ts](src/changes/planner.ts) → [revisionAdapter.ts](src/word/revisionAdapter.ts).
+- Upstream: [documentReader.ts](src/word/documentReader.ts) → [deterministicReviewEngine.ts](src/analysis/deterministic/deterministicReviewEngine.ts) → [planner.ts](src/changes/planner.ts) → [revisionAdapter.ts](src/word/revisionAdapter.ts).
 - Downstream: Stage 22 [staleGuard.ts](src/changes/staleGuard.ts) will harden re-hash before apply; orchestrator must expose `docHash` and `stale` without preempting Stage 22 UI confirmation.
 - Boundary: `src/reformat` may import `core/domain`, `analysis`, `changes`, `word/documentReader`, `word/formattingReader`, `word/revisionAdapter`, `ai/providers`, `shared/utils`; must never import `taskpane` or `commands`; `taskpane` must never import `revisionAdapter` directly.
 

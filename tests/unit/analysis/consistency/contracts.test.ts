@@ -19,6 +19,7 @@ import {
   DecisionQuestionSchema,
   DecisionSubjectSchema,
   EvaluationVectorSchema,
+  EvidenceAnchorSchema,
   EvidenceRegistrySchema,
   ExpertReportClaimSchema,
   consistencyCheck,
@@ -30,11 +31,25 @@ import {
  * consent gate fails closed.
  */
 describe("consistency contracts", () => {
-  it("exposes ten checks with deterministic-first flags", () => {
+  it("exposes ten checks with deterministic-first flags matching the authoritative plan", () => {
     expect(CONSISTENCY_CHECK_IDS).toHaveLength(10);
     expect(CONSISTENCY_CHECKS.map((check) => check.id)).toEqual(CONSISTENCY_CHECK_IDS);
-    const c1 = consistencyCheck("C1");
-    expect(c1.deterministicFirst).toBe(true);
+    const expected: Record<string, boolean> = {
+      C1: true,
+      C2: true,
+      C3: true,
+      C4: false,
+      C5: false,
+      C6: true,
+      C7: false,
+      C8: false,
+      C9: true,
+      C10: false,
+    };
+    CONSISTENCY_CHECKS.forEach((check) => {
+      expect(check.deterministicFirst).toBe(expected[check.id]);
+    });
+    expect(consistencyCheck("C1").deterministicFirst).toBe(true);
     expect(() => consistencyCheck("C99")).toThrow();
     expect(ConsistencyCheckIdSchema.parse("C10")).toBe("C10");
     expect(() => ConsistencyCheckIdSchema.parse("C99")).toThrow();
@@ -71,6 +86,15 @@ describe("consistency contracts", () => {
     expect(request.maxAdjudications).toBe(CONSISTENCY_DEFAULT_MAX_ADJUDICATIONS);
     expect(request.allowUnredacted).toBe(false);
     expect(ConsistencyReviewRequestSchema.parse(request)).toEqual(request);
+  });
+
+  it("deduplicates requested check ids in stable order", () => {
+    const request = parseConsistencyReviewRequest({
+      consistencyConsent: true,
+      document: { revision: "r1", text: "Hello.", sections: [] },
+      checks: ["C2", "C1", "C2", "C1"],
+    });
+    expect(request.checks).toEqual(["C2", "C1"]);
   });
 
   it("rejects an unknown check id", () => {
@@ -146,6 +170,12 @@ describe("consistency contracts", () => {
       speaker: { id: "p1", name: "Contractor" },
       polarity: "positive",
       delay: { durationText: "six weeks", durationDays: 42 },
+      programme: {
+        type: "accepted_baseline",
+        identifier: "P-001",
+        revision: "Rev C",
+        dataDate: { raw: "1 April 2026", coarse: false },
+      },
       scenario: { type: "primary" },
       evidence: {
         documentId: "doc-1",
@@ -164,9 +194,25 @@ describe("consistency contracts", () => {
     });
     expect(claim.claimClass).toBe("FACT_ASSERTION");
     expect(claim.delay?.durationDays).toBe(42);
+    expect(claim.programme?.type).toBe("accepted_baseline");
+    expect(claim.programme?.identifier).toBe("P-001");
     expect(claim.adoptionStatus).toBe("unknown");
     expect(claim.scenario?.type).toBe("primary");
     expect(() => ExpertReportClaimSchema.parse({ ...claim, claimClass: "NOPE" })).toThrow();
+  });
+
+  it("rejects zero-length and empty evidence anchors", () => {
+    const base = {
+      documentId: "doc-1",
+      paragraphId: "p-1",
+      startOffset: 0,
+      endOffset: 1,
+      exactText: "x",
+      evidenceHash: "hash",
+    };
+    expect(() => EvidenceAnchorSchema.parse({ ...base, exactText: "" })).toThrow();
+    expect(() => EvidenceAnchorSchema.parse({ ...base, startOffset: 1, endOffset: 1 })).toThrow();
+    expect(() => EvidenceAnchorSchema.parse({ ...base, startOffset: 2, endOffset: 1 })).toThrow();
   });
 
   it("parses the evidence registry with quarantine", () => {

@@ -29,6 +29,35 @@ describe("withRetry", () => {
     expect(fn).toHaveBeenCalledTimes(1);
   });
 
+  it("rejects a negative retry count instead of running an empty loop", async () => {
+    const fn = vi.fn().mockResolvedValue("ok");
+    await expect(
+      withRetry(fn, { maxRetries: -1, baseDelayMs: 10, maxDelayMs: 100, isRetryable: () => true }),
+    ).rejects.toThrow(RangeError);
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  it("stops promptly when the caller aborts during the backoff wait", async () => {
+    vi.useFakeTimers();
+    const controller = new AbortController();
+    const fn = vi.fn().mockRejectedValue(new Error("transient"));
+    const done = settled(
+      withRetry(fn, {
+        maxRetries: 2,
+        baseDelayMs: 1000,
+        maxDelayMs: 1000,
+        isRetryable: () => true,
+        random: () => 1,
+        signal: controller.signal,
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fn).toHaveBeenCalledTimes(1);
+    controller.abort();
+    await expect(done).resolves.toMatchObject({ name: "AbortError" });
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
   it("does not retry a failure the predicate refuses", async () => {
     const fn = vi.fn().mockRejectedValue(new Error("fatal"));
     await expect(

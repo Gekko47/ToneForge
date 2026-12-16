@@ -1,5 +1,11 @@
 # Stage 20 — Consistency checker
 
+> **Historical record — superseded.** `src/analysis/consistencyChecker.ts` and
+> its `checkConsistency` barrel/test surface were deleted. Current owners are
+> `src/analysis/deterministic/deterministicReviewEngine.ts` (deterministic
+> review), `src/analysis/unifiedFindings.ts` (merge), and
+> `src/analysis/consistency/` (the consistency engine, ADR-0096).
+
 **Gate**: Yes
 
 ## Objective
@@ -8,9 +14,9 @@ Add the hybrid consistency checker.
 
 ## Scope
 
-- `src/analysis/consistencyChecker.ts` — `checkConsistency(options)` orchestrates deterministic typography + house-style engines, the formatting analyzer, and the semantic deviation engine, merges outputs via `unifyFindings`, and returns a findings-only `ConsistencyReport` with summary counts by severity and kind plus `profileId` and `docHash`. No `ChangePlan` generation — the Stage 21 orchestrator composes this output with the Stage 17 planner.
-- `src/analysis/index.ts` — barrel re-exports `checkConsistency`, `CheckConsistencyOptions`, `ConsistencyReport`, `ConsistencySummary`, `ConsistencyReportSchema`, `ConsistencySummarySchema`.
-- Tests under `tests/unit/analysis/consistencyChecker.test.ts` (10 tests) reusing `MockAdapter` only.
+- **Historical, deleted:** `src/analysis/consistencyChecker.ts` — `checkConsistency(options)` orchestrated deterministic typography + house-style engines, the formatting analyzer, and the semantic deviation engine, merged outputs via `unifyFindings`, and returned a findings-only `ConsistencyReport` with summary counts by severity and kind plus `profileId` and `docHash`. No `ChangePlan` generation — the Stage 21 orchestrator composes this output with the Stage 17 planner.
+- **Historical, removed:** `src/analysis/index.ts` — barrel re-exported `checkConsistency`, `CheckConsistencyOptions`, `ConsistencyReport`, `ConsistencySummary`, `ConsistencyReportSchema`, `ConsistencySummarySchema`.
+- **Historical, deleted:** tests under `tests/unit/analysis/consistencyChecker.test.ts` (10 tests) reusing `MockAdapter` only.
 
 ## Verification
 

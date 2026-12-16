@@ -32,7 +32,7 @@ import SettingsSectionCard from "./SettingsSectionCard";
  */
 export const AUTO_SCAN_OFF_NOTE =
   "ToneForge will stop scanning as you type. Re-scan now on Deterministic Review still works; " +
-  "existing findings and pending changes stay.";
+  "existing findings stay.";
 
 export default function ScanningSettingsSection(): React.ReactNode {
   const [committed, setCommitted] = React.useState(() => loadState().settings.autoScan);

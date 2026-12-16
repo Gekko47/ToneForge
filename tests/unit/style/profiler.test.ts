@@ -73,8 +73,6 @@ describe("buildStyleProfile on the V2 prompt", () => {
       name: "test",
       complete: respond,
       profile: respond,
-      deviations: respond,
-      rewrite: respond,
       review: respond,
     };
   }

@@ -1,0 +1,177 @@
+/**
+ * Coordinate-space consistency for analysis acquisition.
+ *
+ * Detection reads the accept-all view (`getReviewedText("Current")`), which
+ * omits tracked deletions. Word range APIs (`Paragraph.getRange("Whole")`,
+ * `Range.set`) count the raw body text, which keeps them. Node source ranges
+ * must stay in the analysis view so protected-span and apply-time overlap
+ * checks compare like with like; raw offsets travel alongside only for the
+ * Word APIs that need them.
+ */
+
+import { describe, expect, it, vi } from "vitest";
+import { v4 as uuidv4 } from "uuid";
+import {
+  __resetPageSetupRefusal,
+  __resetRefusedCapabilities,
+  acquireAnalysisContext,
+} from "../../../src/word/analysisAcquisition";
+import { getStructuredSnapshot } from "../../../src/word/documentReader";
+import { validatePlanBeforeApply } from "../../../src/word/revisionAdapter";
+import { runDeterministicReview } from "../../../src/analysis/deterministic/deterministicReviewEngine";
+import type { AnalysisCapabilities } from "../../../src/analysis/analysisContext";
+import { ChangeSchema } from "../../../src/core/domain/Change";
+import { REVIEW_PROFILE } from "../../fixtures/deterministicReview";
+import { createTestPlan } from "../../fixtures/changePlans";
+
+const OFF_CAPABILITIES: AnalysisCapabilities = {
+  supportsInsertText: false,
+  supportsReplaceText: false,
+  supportsInsertParagraph: false,
+  supportsInsertBreak: false,
+  supportsStyles: false,
+  supportsParagraphFormat: false,
+  supportsCharacterFormat: false,
+  supportsResetCharacterFormatting: false,
+  supportsListLevel: false,
+  supportsRevisions: false,
+  supportsSelection: false,
+  supportsRangedReplacement: false,
+  supportsParagraphResolution: false,
+  supportsHighlight: false,
+  supportsContextMenuApi: false,
+  supportsTables: false,
+  supportsHeadersFooters: false,
+  supportsSections: false,
+  hostName: "Word",
+  hostVersion: "16",
+};
+
+const DELETED_PREFIX = "DELETED ";
+const REVIEWED = 'He said "leave it alone" -- late.';
+const RAW = `${DELETED_PREFIX}${REVIEWED}`;
+
+function installTrackedDeletionHost(): void {
+  const paragraph = {
+    text: REVIEWED,
+    uniqueLocalId: "p-1",
+    load: vi.fn(),
+    getRange: vi.fn(() => ({
+      load: vi.fn(),
+      start: DELETED_PREFIX.length,
+      end: RAW.length,
+    })),
+  };
+  const body = {
+    get text() {
+      return RAW;
+    },
+    load: vi.fn(),
+    paragraphs: { load: vi.fn(), items: [paragraph] },
+    getReviewedText: vi.fn(() => ({
+      value: REVIEWED,
+      load: vi.fn(),
+    })),
+  };
+  const context = {
+    document: {
+      id: "doc-1",
+      body,
+      paragraphs: body.paragraphs,
+    },
+    requirements: { isSetSupported: () => true },
+    sync: vi.fn(async () => undefined),
+  };
+  (globalThis as { Office?: unknown }).Office = {
+    run: <T>(func: (context: unknown) => Promise<T>): Promise<T> => func(context),
+    roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
+    InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
+  };
+}
+
+describe("analysis acquisition coordinate spaces", () => {
+  it("stores analysis-view node ranges and raw offsets alongside", async () => {
+    __resetRefusedCapabilities();
+    __resetPageSetupRefusal();
+    installTrackedDeletionHost();
+
+    const context = await acquireAnalysisContext({
+      profile: REVIEW_PROFILE,
+      capabilities: OFF_CAPABILITIES,
+    });
+    const paragraphNode = context.snapshot.nodes.find((node) => node.type === "paragraph");
+
+    expect(paragraphNode?.sourceRange).toMatchObject({
+      startOffset: 0,
+      endOffset: REVIEWED.length,
+      rawStartOffset: DELETED_PREFIX.length,
+      rawEndOffset: RAW.length,
+    });
+  });
+
+  it("suppresses deterministic findings in a protected paragraph after a tracked deletion", async () => {
+    __resetRefusedCapabilities();
+    __resetPageSetupRefusal();
+    installTrackedDeletionHost();
+
+    const context = await acquireAnalysisContext({
+      profile: REVIEW_PROFILE,
+      capabilities: OFF_CAPABILITIES,
+    });
+    const paragraphNode = context.snapshot.nodes.find((node) => node.type === "paragraph");
+    expect(paragraphNode?.protectionReason).toBe("quoted-text");
+    expect(paragraphNode?.includedInGovernance).toBe(false);
+
+    const report = await runDeterministicReview({ context });
+
+    // Both would be reported in an unprotected paragraph: the straight double
+    // quotes and the double hyphen standing in for an em dash.
+    expect(report.findings.some((finding) => finding.category === "typography.doubleQuotes")).toBe(
+      false,
+    );
+    expect(report.findings.some((finding) => finding.category === "typography.emDash")).toBe(false);
+  });
+
+  it("refuses a change whose analysis-view range overlaps the protected paragraph", async () => {
+    __resetRefusedCapabilities();
+    __resetPageSetupRefusal();
+    installTrackedDeletionHost();
+
+    const context = await acquireAnalysisContext({
+      profile: REVIEW_PROFILE,
+      capabilities: OFF_CAPABILITIES,
+    });
+    const change = ChangeSchema.parse({
+      id: uuidv4(),
+      type: "replaceText",
+      range: { start: 0, end: 2, unit: "character" },
+      payload: { text: "He" },
+      rationale: "test coordinate overlap",
+      reversible: true,
+      source: "deterministic",
+      risk: "none",
+      approvalRequired: false,
+      approvalState: "notRequired",
+      dependsOn: [],
+    });
+    const plan = createTestPlan("hash1", "doc-1", [change], REVIEWED);
+
+    const problems = validatePlanBeforeApply(plan, false, context.snapshot.nodes);
+
+    expect(problems.some((problem) => problem.includes("targets protected range"))).toBe(true);
+  });
+
+  it("keeps the structured reader's snapshot coherent with raw range offsets", async () => {
+    installTrackedDeletionHost();
+
+    const snapshot = await getStructuredSnapshot();
+    const paragraphNode = snapshot.nodes.find((node) => node.type === "paragraph");
+
+    expect(paragraphNode?.sourceRange).toMatchObject({
+      startOffset: 0,
+      endOffset: REVIEWED.length,
+      rawStartOffset: DELETED_PREFIX.length,
+      rawEndOffset: RAW.length,
+    });
+  });
+});

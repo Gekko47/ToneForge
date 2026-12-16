@@ -34,6 +34,7 @@ import DeterministicStyleSections from "./DeterministicStyleSections";
 import { DisclosurePanel, StickyActionBar, useConfirmDialog } from "./common";
 import type { WordCapabilities } from "../../word/capabilityProbe";
 import { SECTION_COPY } from "../copy/sectionCopy";
+import { useShellAnnouncementOnChange } from "../shell/announcementContext";
 
 const useEditorNoteStyles = makeStyles({
   root: {
@@ -299,6 +300,8 @@ export default function ProfileEditor({
    * is the last persisted snapshot and only moves on save, reset or select.
    */
   const derivedDirty = !sameEditableSnapshot(draftProfile, savedProfile ?? draftBaseProfile);
+  const savedMessage = savedAt !== null && error === null ? "Profile saved." : null;
+  useShellAnnouncementOnChange(savedMessage);
 
   async function confirmDiscardChanges(): Promise<boolean> {
     if (!derivedDirty) return true;
@@ -513,16 +516,17 @@ export default function ProfileEditor({
 
   function renderMessageBar(): React.ReactNode {
     if (error) {
+      // Assertive: a refused save needs immediate attention.
       return (
         <MessageBar intent="error" role="alert">
           <span data-testid="profile-editor-error">{error}</span>
         </MessageBar>
       );
     }
-    if (savedAt) {
+    if (savedMessage !== null) {
       return (
-        <MessageBar intent="success" role="status" aria-live="polite">
-          <span data-testid="profile-editor-success">Profile saved.</span>
+        <MessageBar intent="success">
+          <span data-testid="profile-editor-success">{savedMessage}</span>
         </MessageBar>
       );
     }

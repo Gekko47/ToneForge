@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { PersistedState } from "../../core/state/index";
+import { isAllowedGatewayOrigin } from "../../shared/utils/gatewayOrigin";
 
 /**
  * Pure settings contracts for the split Settings sections.
@@ -144,11 +145,19 @@ export function isLlmDraftDirty(draft: LlmSettingsDraft, baseline: LlmSettingsDr
  * Unlike the broker URL, this one is a public remote endpoint, so the rule is
  * HTTPS-only rather than loopback-only. Credentials, fragments, and query
  * strings are still refused: a key pasted into a URL would otherwise end up in
- * the request line, in proxy logs, and in browser history.
+ * the request line, in proxy logs, and in browser history. Raw `?`/`#` markers
+ * are rejected before parsing, because a bare trailing `?` or `#` leaves
+ * `url.search`/`url.hash` empty yet is not a form the broker accepts.
  */
 export function validateOpenRouterBaseUrl(value: string): string | null {
   const trimmed = value.trim();
   if (trimmed.length === 0) return "OpenRouter base URL is required.";
+  if (/[\\\u0000-\u001f\u007f]/.test(trimmed)) {
+    return "OpenRouter base URL is not a valid URL.";
+  }
+  if (/[?#]/.test(trimmed)) {
+    return "OpenRouter base URL must not contain credentials, a query, or a fragment.";
+  }
   let url: URL;
   try {
     url = new URL(trimmed);
@@ -227,8 +236,8 @@ export function isSelectableModel(
 
 /**
  * The broker base URL is a local development endpoint. It must be an HTTP(S)
- * loopback URL with no embedded credentials and no fragment, so a production
- * URL or a credential-bearing URL can never be persisted by accident.
+ * loopback URL with no embedded credentials, query string, or fragment, so a
+ * production URL or a credential-bearing URL can never be persisted by accident.
  */
 export function validateBrokerBaseUrl(value: string): string | null {
   const trimmed = value.trim();
@@ -239,14 +248,9 @@ export function validateBrokerBaseUrl(value: string): string | null {
   } catch {
     return "Broker base URL is not a valid URL.";
   }
-  const loopback =
-    url.hostname === "localhost" ||
-    url.hostname === "127.0.0.1" ||
-    url.hostname === "[::1]" ||
-    url.hostname === "::1";
   const schemeOk = url.protocol === "http:" || url.protocol === "https:";
-  if (!loopback || !schemeOk || url.username !== "" || url.password !== "" || url.hash !== "") {
-    return "Broker base URL must be an HTTP(S) loopback URL without credentials or a fragment.";
+  if (!schemeOk || !isAllowedGatewayOrigin(trimmed)) {
+    return "Broker base URL must be an HTTP(S) loopback URL without credentials, a query, or a fragment.";
   }
   return null;
 }

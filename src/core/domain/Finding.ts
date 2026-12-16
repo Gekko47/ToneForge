@@ -205,7 +205,7 @@ export const DeterministicFindingMetadataSchema = z.object({
 });
 export type DeterministicFindingMetadata = z.infer<typeof DeterministicFindingMetadataSchema>;
 
-export const FindingSchema = z.object({
+export const FindingBaseSchema = z.object({
   id: z.string().uuid(),
   kind: FindingKindSchema,
   category: z.string().trim().min(1),
@@ -213,10 +213,12 @@ export const FindingSchema = z.object({
   /**
    * What the finding is about, structurally.
    *
-   * Optional because most findings are about text and `range` already says so.
-   * Required on the structural ones — a table, header, footer, section or list
-   * finding — because `range` counts in a unit that does not say which thing of
-   * that kind, and `Go to item` has to be able to resolve it.
+   * Optional because plain text findings are described by `range` alone.
+   * Required on structural table, header, footer, and section findings, where
+   * `range` counts in a unit that does not say which thing of that kind, and
+   * `Go to item` has to be able to resolve it. A list is addressed through its
+   * carrying paragraph, so list findings carry a paragraph target and paragraph
+   * range, or a list target with a paragraph range.
    */
   target: FindingTargetSchema.optional(),
   message: z.string().trim().min(1),
@@ -246,7 +248,46 @@ export const FindingSchema = z.object({
   deterministic: DeterministicFindingMetadataSchema.optional(),
 });
 
-export type Finding = z.infer<typeof FindingSchema>;
+export type Finding = z.infer<typeof FindingBaseSchema>;
+
+/** Structural target validation shared by base and narrowed finding schemas. */
+export function refineFindingTarget(finding: Finding, ctx: z.RefinementCtx): void {
+  const structuralUnits = ["table", "header", "footer", "section"] as const;
+  const requiredKind = structuralUnits.find((unit) => unit === finding.range.unit);
+  const target = finding.target;
+
+  if (requiredKind !== undefined) {
+    if (target === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `A ${requiredKind} finding requires a matching ${requiredKind} target`,
+        path: ["target"],
+      });
+      return;
+    }
+    if (target.kind !== requiredKind) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `A ${requiredKind} finding cannot carry a ${target.kind} target`,
+        path: ["target", "kind"],
+      });
+      return;
+    }
+  }
+
+  if (target === undefined) return;
+  const expectedUnit =
+    target.kind === "text" ? "character" : target.kind === "list" ? "paragraph" : target.kind;
+  if (finding.range.unit !== expectedUnit) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: `A ${target.kind} target requires a ${expectedUnit} range, got ${finding.range.unit}`,
+      path: ["target", "kind"],
+    });
+  }
+}
+
+export const FindingSchema = FindingBaseSchema.superRefine(refineFindingTarget);
 
 /**
  * A finding the user chose to ignore, stored by fingerprint.

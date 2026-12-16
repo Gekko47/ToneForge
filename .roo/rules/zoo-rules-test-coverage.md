@@ -45,7 +45,8 @@ src/ai/providers/registry.ts → tests/unit/ai/providers/registry.test.ts
   `restoreMocks: true` — re-establish `vi.fn()` behavior per test.
 
 **Evidence:** `tests/setup.ts`; `toneforge-testing` skill "Mocking Office" and
-"Deterministic vs. semantic"; `vitest.config.ts` lines 24-26.
+"Deterministic vs. semantic"; `vitest.config.ts` test options (`mockReset`,
+`clearMocks`, `restoreMocks`).
 
 ### 3. Meet coverage thresholds
 

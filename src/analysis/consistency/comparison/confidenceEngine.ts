@@ -29,7 +29,7 @@ import { evaluationProfile } from "./evaluationProfiles";
  */
 export function computeConfidence(
   checkId: string,
-  _vector: EvaluationVector,
+  vector: EvaluationVector,
   modelAnswers: readonly {
     question: string;
     holds: boolean;
@@ -86,16 +86,34 @@ export function computeConfidence(
   // - Model calibration uncertainty widens the interval
   // - Low model confidence widens the interval
 
-  const deterministicRatio = deterministicAnswers.length / Math.max(1, totalFacets);
-  const modelRatio = modelAnswers.length / Math.max(1, totalFacets);
-  const unresolvedRatio = unresolvedFacets / Math.max(1, totalFacets);
+  const deterministicRatio = relevantDeterministic.length / Math.max(1, totalFacets);
+  const modelRatio = relevantModel.length / Math.max(1, totalFacets);
+  const answerUnresolvedRatio = unresolvedFacets / Math.max(1, totalFacets);
+
+  // E-vector dispersion: undefined facets widen the interval even when answer
+  // counts alone look complete.
+  const vectorFacets = [
+    vector.sameSubject,
+    vector.samePeriod,
+    vector.sameScenario,
+    vector.sameBasis,
+    vector.sameProgrammeBasis,
+    vector.sameAttribution,
+    vector.sameScope,
+    vector.valuesAgree,
+    vector.unitsCompatible,
+    vector.qualifiersCompatible,
+  ];
+  const vectorUnresolvedRatio =
+    vectorFacets.filter((facet) => facet === undefined).length / vectorFacets.length;
+  const unresolvedRatio = Math.max(answerUnresolvedRatio, vectorUnresolvedRatio);
 
   // Base interval width from unresolved facets
   const baseWidth = 0.3 * unresolvedRatio;
 
   // Model calibration uncertainty
   const avgModelConfidence =
-    modelAnswers.length > 0 ? modelConfidenceSum / modelAnswers.length : 0.5;
+    relevantModel.length > 0 ? modelConfidenceSum / relevantModel.length : 0.5;
   const calibrationWidth = 0.2 * (1 - avgModelConfidence) * modelRatio;
 
   // Deterministic certainty narrows

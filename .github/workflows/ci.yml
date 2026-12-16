@@ -35,11 +35,11 @@ jobs:
 
       - name: Reject tracked generated artifacts
         run: |
-          if git diff --quiet -- dist coverage build; then
+          if test -z "$(git ls-files -- dist build coverage)"; then
             echo "Generated outputs are not tracked."
           else
-            echo "Generated outputs changed in the working tree." >&2
-            git diff -- dist coverage build
+            echo "Generated outputs are tracked:" >&2
+            git ls-files -- dist build coverage >&2
             exit 1
           fi
 

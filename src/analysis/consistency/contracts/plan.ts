@@ -70,6 +70,26 @@ export const DecisionQuestionSchema = z.discriminatedUnion("kind", [
 
 export type DecisionQuestion = z.infer<typeof DecisionQuestionSchema>;
 
+const ProjectedDateSchema = z.object({
+  iso: z.string(),
+  raw: z.string(),
+  coarse: z.boolean(),
+  year: z.number().int().optional(),
+  month: z.number().int().optional(),
+  day: z.number().int().optional(),
+});
+
+const ProjectedDateRangeSchema = z.object({
+  start: ProjectedDateSchema.optional(),
+  end: ProjectedDateSchema.optional(),
+});
+
+const ProjectedPartySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  role: z.string().optional(),
+});
+
 /** Projected state for one claim in a DecisionPlan. */
 export const ProjectedClaimStateSchema = z.object({
   claimId: z.string().trim().min(1),
@@ -77,25 +97,120 @@ export const ProjectedClaimStateSchema = z.object({
   subjectIds: z.array(z.string()),
   eventIds: z.array(z.string()),
   programmeIds: z.array(z.string()),
+  objectIds: z.array(z.string()).default([]),
+  workItemIds: z.array(z.string()).default([]),
+  documentRefIds: z.array(z.string()).default([]),
+  programme: z
+    .object({
+      type: z.string(),
+      identifier: z.string().optional(),
+      title: z.string().optional(),
+      revision: z.string().optional(),
+      statusDate: ProjectedDateSchema.optional(),
+      dataDate: ProjectedDateSchema.optional(),
+      source: z.string().optional(),
+    })
+    .optional(),
   values: z.array(
     z.object({
       raw: z.string(),
       normalized: z.number().optional(),
       unit: z.string().optional(),
+      currency: z.string().optional(),
     }),
   ),
   dates: z.array(
     z.object({
       role: z.string(),
-      date: z.object({ iso: z.string(), raw: z.string(), coarse: z.boolean() }),
+      date: ProjectedDateSchema,
     }),
   ),
-  scope: z.object({ kind: z.string() }),
-  scenario: z.object({ type: z.string() }).optional(),
+  scope: z.object({ kind: z.string(), description: z.string().optional() }),
+  scenario: z
+    .object({
+      type: z.string(),
+      description: z.string().optional(),
+      owner: ProjectedPartySchema.optional(),
+    })
+    .optional(),
   attribution: z.string().optional(),
   qualifiers: z.array(z.string()),
-  evidence: z.object({ exactText: z.string(), paragraphId: z.string() }).optional(),
+  contractualBasis: z
+    .array(
+      z.object({
+        reference: z.string(),
+        clause: z.string().optional(),
+        text: z.string().optional(),
+      }),
+    )
+    .default([]),
+  evidence: z
+    .object({
+      exactText: z.string(),
+      paragraphId: z.string(),
+      sectionId: z.string().optional(),
+      sectionPath: z.array(z.string()).default([]),
+    })
+    .optional(),
   evidenceBasis: z.array(z.object({ anchorId: z.string(), role: z.string() })),
+  delay: z
+    .object({
+      criticality: z.string().optional(),
+      excusability: z.string().optional(),
+      compensability: z.string().optional(),
+      concurrency: z.string().optional(),
+      prolongation: z.string().optional(),
+      disruption: z.string().optional(),
+      durationText: z.string().optional(),
+      durationDays: z.number().optional(),
+      durationBasis: z.string().optional(),
+      analysisMethod: z.string().optional(),
+      criticalPath: z.string().optional(),
+      affectedActivities: z.array(z.string()).optional(),
+      cause: z.string().optional(),
+      effect: z.string().optional(),
+      programmeBasis: z.string().optional(),
+      analysisWindow: ProjectedDateRangeSchema.optional(),
+      floatDays: z.number().optional(),
+      completionImpact: z.string().optional(),
+    })
+    .optional(),
+  quantum: z
+    .object({
+      headType: z.string().optional(),
+      costType: z.string().optional(),
+      amount: z.number().optional(),
+      currency: z.string().optional(),
+      baseDate: ProjectedDateSchema.optional(),
+      basis: z.string().optional(),
+      escalation: z.string().optional(),
+      valuationPeriod: ProjectedDateRangeSchema.optional(),
+      quantity: z.number().optional(),
+      unit: z.string().optional(),
+      rate: z.number().optional(),
+      valuationMethod: z.string().optional(),
+      gross: z.number().optional(),
+      net: z.number().optional(),
+      tax: z.number().optional(),
+      overhead: z.number().optional(),
+      profit: z.number().optional(),
+      calculationSources: z.array(z.string()).optional(),
+    })
+    .optional(),
+  causation: z
+    .object({
+      assertedCause: z.string().optional(),
+      assertedEffect: z.string().optional(),
+      basis: z.string().optional(),
+    })
+    .optional(),
+  responsibility: z
+    .object({
+      party: ProjectedPartySchema.optional(),
+      allocation: z.string().optional(),
+      basis: z.string().optional(),
+    })
+    .optional(),
 });
 
 export type ProjectedClaimState = z.infer<typeof ProjectedClaimStateSchema>;
@@ -107,9 +222,9 @@ export const ProjectedCandidateStateSchema = z.object({
   left: ProjectedClaimStateSchema,
   right: ProjectedClaimStateSchema,
   diff: z.object({
-    matches: z.array(z.unknown()),
-    differences: z.array(z.unknown()),
-    unknowns: z.array(z.unknown()),
+    matches: z.array(z.object({ field: z.string(), value: z.string() })),
+    differences: z.array(z.object({ field: z.string(), left: z.string(), right: z.string() })),
+    unknowns: z.array(z.object({ field: z.string(), reason: z.string() })),
   }),
   deterministicAnswers: z.array(
     z.object({ question: z.string(), holds: z.boolean(), reason: z.string() }),

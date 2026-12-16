@@ -25,7 +25,9 @@
  */
 
 import type { PersistedState } from "../core/state/persistence";
+import { selectActiveProfile } from "../core/state/profileSelectors";
 import { isGeneralRoleConfigured } from "./settings/providerComposition";
+import { REMEDY_PATH } from "../shared/utils/controlLabels";
 
 /** One thing the user can set up, and what its absence costs. */
 export interface SetupItem {
@@ -81,8 +83,8 @@ export interface SetupStatus {
  * is configured.
  */
 export function setupStatus(state: PersistedState, providerUsable: boolean): SetupStatus {
-  const deterministicReady = state.activeProfileId !== null;
-  const semanticReady = state.activeSemanticProfileId !== null;
+  const deterministicReady = selectActiveProfile(state) !== null;
+  const semanticReady = selectActiveProfile(state, "semantic") !== null;
 
   const items: SetupItem[] = [
     {
@@ -115,7 +117,7 @@ export function setupStatus(state: PersistedState, providerUsable: boolean): Set
         ? null
         : "The consistency check and semantic review are unavailable until a provider is connected.",
       destination: "llm-settings",
-      control: "LLM Settings → LLM connections → Connect a provider",
+      control: REMEDY_PATH.generalProvider,
     },
   ];
 

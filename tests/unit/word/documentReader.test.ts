@@ -402,4 +402,49 @@ describe("readReviewedText", () => {
     const result = await readReviewedText();
     expect(result).toEqual({ text: "literal", reviewed: false });
   });
+
+  it("reports reviewed: false when getReviewedText throws", async () => {
+    setOffice({
+      run: async (func: (context: unknown) => Promise<unknown>) =>
+        func({
+          document: {
+            body: {
+              text: "literal",
+              load: vi.fn(),
+              getReviewedText: vi.fn(() => {
+                throw new Error("host rejected reviewed read");
+              }),
+            },
+          },
+          sync: vi.fn(),
+        }),
+    });
+
+    const result = await readReviewedText();
+    expect(result).toEqual({ text: "literal", reviewed: false });
+  });
+
+  it("reports reviewed: false when the reviewed range load throws", async () => {
+    setOffice({
+      run: async (func: (context: unknown) => Promise<unknown>) =>
+        func({
+          document: {
+            body: {
+              text: "literal",
+              load: vi.fn(),
+              getReviewedText: vi.fn(() => ({
+                value: "accepted",
+                load: vi.fn(() => {
+                  throw new Error("ValueNotLoaded");
+                }),
+              })),
+            },
+          },
+          sync: vi.fn(),
+        }),
+    });
+
+    const result = await readReviewedText();
+    expect(result).toEqual({ text: "literal", reviewed: false });
+  });
 });

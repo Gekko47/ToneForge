@@ -104,7 +104,7 @@ reachable only through `prepareTrackedEditing`. ADR-0058 recorded.
 
 **Goal.** Make Apply fail-closed in the UI rather than at click time.
 
-**Current defect.** [`PendingChanges.tsx:16`](../src/taskpane/components/PendingChanges.tsx)
+**Current defect.** `PendingChanges.tsx:16`
 declares `applyDisabledReason`, and lines 58-65 already gate `canApply` and wire
 `aria-describedby` on it. [`Dashboard.tsx:619-629`](../src/taskpane/shell/PaneRouter.tsx)
 never passes it. A user on a host without revision support sees an enabled
@@ -257,8 +257,8 @@ a bug to fix here.
 
 **Goal.** Two controls produce no visible or durable effect today.
 
-**Defect A — navigation.** [`FindingsToolbar.tsx:33`](../src/taskpane/components/FindingsToolbar.tsx)
-dispatches `plan/selectFinding`; [`FindingsList.tsx:16`](../src/taskpane/components/FindingsList.tsx)
+**Defect A — navigation.** `FindingsToolbar.tsx:33`
+dispatches `plan/selectFinding`; `FindingsList.tsx:16`
 never receives `selectedFindingIndex`. The toolbar announces "Finding 4 of 12"
 and nothing is highlighted, scrolled to, or announced as selected.
 
@@ -620,8 +620,8 @@ explains why in one sentence.
 to collapse bursts of status updates into one announcement after a quiet period.
 It is not used. Meanwhile
 `GovernanceDashboard.tsx:71`,
-[`PendingChanges.tsx:112`](../src/taskpane/components/PendingChanges.tsx),
-[`FindingCard.tsx:112`](../src/taskpane/components/FindingCard.tsx),
+`PendingChanges.tsx:112`,
+`FindingCard.tsx:112`,
 [`ProfileRecordSection.tsx:215`](../src/taskpane/components/ProfileRecordSection.tsx),
 and the Dashboard's apply message all declare their own live regions.
 
@@ -924,7 +924,7 @@ planned, or the toggle is gone and the docs say so.
 Five components inline Fluent hex values and therefore ignore the dark theme
 defined in [`taskpane.css:24`](../src/taskpane/taskpane.css):
 
-- [`PendingChanges.tsx:101`](../src/taskpane/components/PendingChanges.tsx) —
+- `PendingChanges.tsx:101` —
   `#a4262c`, `#ccc`, `#eee`
 - [`StaleBanner.tsx:28`](../src/taskpane/components/StaleBanner.tsx) — `#c00`,
   `#fff5f5`
@@ -953,7 +953,7 @@ Findings, and place Pending Changes directly under its trigger.
 
 No `<caption>`, no `scope` on `<th>`, and no horizontal scroll container for a
 five-column table in a pane that can be 320px wide
-([`PendingChanges.tsx:129`](../src/taskpane/components/PendingChanges.tsx)).
+(`PendingChanges.tsx:129`).
 Add all three; move the inline styles to the stylesheet.
 
 **Acceptance.** The table is navigable by screen reader and usable at the

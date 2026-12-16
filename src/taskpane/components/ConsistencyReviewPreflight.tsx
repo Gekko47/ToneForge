@@ -5,7 +5,8 @@
  * sent anything. It states, in the user's terms, the four things that are
  * otherwise easy to be surprised by:
  *
- * - the whole document is sent, not a selection;
+ * - the whole document is in scope, and exact statement text is sent to the
+ *   provider only when the user allows unredacted evidence for this run;
  * - a language model judges part of the answer and can be wrong;
  * - the comparison is bounded, so a very long document is not exhaustively
  *   compared — the report states how many pairs were skipped;
@@ -33,14 +34,10 @@ export interface ConsistencyReviewPreflightProps {
   maxPerSubject: number;
   providerName: string;
   /**
-   * The storage line, in the user's terms (original §32). Measured by
-   * `buildPreflight`, not guessed here.
-   */
-  storageNote?: string | undefined;
-  /**
-   * The per-run redaction opt-out (D13). Default off, so the run redacts unless
-   * the user turns it on here. The redaction list below is derived from this
-   * value, so the disclosure and the run can never disagree about what is sent.
+   * The per-run redaction opt-out (D13). Default off, so the run sends nothing
+   * unless the user turns it on here. The redaction list below is derived from
+   * this value, so the disclosure and the run can never disagree about what is
+   * sent.
    */
   allowUnredacted?: boolean | undefined;
   onAllowUnredactedChange?: ((value: boolean) => void) | undefined;
@@ -54,7 +51,6 @@ export default function ConsistencyReviewPreflight({
   statementCount,
   maxPerSubject,
   providerName,
-  storageNote,
   allowUnredacted = false,
   onAllowUnredactedChange,
   onStart,
@@ -66,8 +62,10 @@ export default function ConsistencyReviewPreflight({
     <section aria-label="Consistency review preflight">
       <h2>Consistency review — please confirm</h2>
       <p>
-        Scope: whole document, about {approximateWords} words; sent to {providerName}, never limited
-        to a selection.
+        Scope: whole document, about {approximateWords} words;{" "}
+        {allowUnredacted
+          ? `exact statement text will be sent to ${providerName}, never limited to a selection.`
+          : `nothing is sent to ${providerName} unless you allow unredacted evidence for this run.`}
       </p>
       <p>
         A model judges comparisons the direct check cannot settle; answers may be wrong, so results
@@ -94,7 +92,6 @@ export default function ConsistencyReviewPreflight({
           label={`Allow unredacted evidence for this run — exact statement text will be sent to ${providerName}.`}
         />
       ) : null}
-      {storageNote !== undefined ? <p className="tf-sub">Storage: {storageNote}</p> : null}
       <p>Nothing in your document is changed by this review.</p>
       <div className="tf-inline-row">
         <Button appearance="primary" onClick={onStart} disabled={disabled}>

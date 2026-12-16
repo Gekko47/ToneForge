@@ -45,9 +45,9 @@ import { type EditorialOverrideField } from "./GovernanceProfile";
 /**
  * The immutable policy consumed by analysis and planning.
  *
- * StyleProfile owns learned/evidence-backed characteristics. GovernanceProfile
- * owns normative scope, protection, terminology, editorial, and rule policy.
- * Consumers receive this resolved contract rather than interpreting the two
+ * StyleProfile owns learned/evidence-backed characteristics and house wording.
+ * GovernanceProfile owns normative scope, protection, editorial, and rule
+ * policy. Consumers receive this resolved contract rather than interpreting the two
  * records independently.
  */
 export const ResolvedPolicySchema = z.object({
@@ -74,10 +74,10 @@ export const ResolvedPolicySchema = z.object({
   rules: z.array(GovernanceRuleSchema),
   provenance: z.object({
     profileId: z.string().uuid(),
-    profileRevision: z.number().int().nonnegative(),
+    profileRevision: z.number().int().positive(),
     profileUpdatedAt: z.string().datetime(),
     governanceId: z.string().uuid(),
-    governanceVersion: z.number().int().nonnegative(),
+    governanceVersion: z.number().int().positive(),
     governanceCreatedAt: z.string().datetime(),
   }),
 });
@@ -272,10 +272,9 @@ export function resolveResolvedPolicy(
      * profile (governance governs protection and editability; the profile owns
      * wording), so the profile's own sections are now the whole answer.
      *
-     * The resolvers are kept rather than inlined because each still does something:
-     * `resolveHouseStyle` parses, which is what applies the schema defaults, and
-     * `resolveLanguage` will gain the same treatment when the migrated terminology
-     * rules are wired.
+     * The resolvers are kept rather than inlined because each parses its section,
+     * which is what applies the schema defaults; neither reads a governance
+     * terminology block because governance no longer has one.
      */
     houseStyle,
     language: foldLegacyTitleCase(resolveLanguage(profile.language), houseStyle),

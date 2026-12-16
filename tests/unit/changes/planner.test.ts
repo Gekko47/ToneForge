@@ -92,6 +92,69 @@ describe("planChanges", () => {
     expect(plan.id).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
     );
+    expect(plan.validation).toMatchObject({
+      protectionChecked: false,
+      identityChecked: false,
+    });
+  });
+
+  it("reports only the validation checks the planner actually ran", () => {
+    const plan = planFor([
+      finding({
+        category: "typography.whitespace",
+        start: 0,
+        end: 2,
+        message: "Use a single space instead of multiple consecutive spaces",
+      }),
+    ]);
+
+    expect(plan.validation).toEqual({
+      protectionChecked: false,
+      identityChecked: false,
+      rangeChecked: true,
+      preconditionsChecked: true,
+      approvalsChecked: true,
+    });
+  });
+
+  it("marks preconditions unchecked when a planned change fails the pure precondition rule", () => {
+    const plan = planFor([
+      finding({
+        category: "semantic.rewrite",
+        start: 0,
+        end: 1,
+        unit: "paragraph",
+        kind: "semantic",
+        message: "Replace “old” with “new”",
+        evidence: "old",
+        expected: "new",
+      }),
+    ]);
+
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.validation?.preconditionsChecked).toBe(false);
+  });
+
+  it("plans no change for ignored, deferred, or non-actionable semantic findings", () => {
+    const base = finding({
+      category: "semantic.rewrite",
+      start: 5,
+      end: 9,
+      kind: "semantic",
+      message: "Replace “old” with “new”",
+      evidence: "old",
+      expected: "new",
+    });
+    const overrides: Partial<Finding>[] = [
+      { status: "ignored" },
+      { status: "deferred" },
+      { actionable: false },
+    ];
+    overrides.forEach((override) => {
+      const plan = planFor([FindingSchema.parse({ ...base, ...override })]);
+      expect(plan.changes).toEqual([]);
+      expect(plan.findings).toHaveLength(1);
+    });
   });
 
   it.each([
@@ -475,17 +538,12 @@ describe("planChanges", () => {
     expect(replacement.findings).toHaveLength(1);
   });
 
-  it("silently skips invalid and inverted findings", () => {
+  it("fails closed on invalid and inverted findings", () => {
     const invalidId = { ...finding({ category: "unknown", start: 0, end: 1 }), id: "bad" };
     const inverted = finding({ category: "unknown", start: 5, end: 2 });
-    const plan = planFor([
-      invalidId as unknown as Finding,
-      inverted as unknown as Finding,
-      finding({ category: "unknown", start: 0, end: 1, message: "kept" }),
-    ]);
 
-    expect(plan.changes).toEqual([]);
-    expect(plan.findings).toEqual([expect.objectContaining({ message: "kept" })]);
+    expect(() => planFor([invalidId as unknown as Finding])).toThrow(/Invalid finding at index 0/);
+    expect(() => planFor([inverted as unknown as Finding])).toThrow(/Invalid finding at index 0/);
     expect(FindingSchema.safeParse(inverted).success).toBe(false);
   });
 

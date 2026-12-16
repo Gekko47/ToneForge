@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { expectNoHome, findHome } from "../../../helpers/homePage";
 // A type-only namespace import, not an inline `import()` annotation: the lint
 // rule forbids the latter, and the type is erased at build time so the hoisted
@@ -41,8 +41,46 @@ vi.mock("../../../../src/taskpane/pages/DeterministicStyle", () => ({
   },
 }));
 
+const COMPLETED_REPORT = {
+  revision: "r1",
+  issues: [],
+  usedModel: false,
+  coverage: {
+    complete: true,
+    limitations: [],
+    unresolved: 0,
+    decisionParseFailed: false,
+  },
+  startedAt: "2026-10-09T10:00:00.000Z",
+  finishedAt: "2026-10-09T10:01:00.000Z",
+};
+
+vi.mock("../../../../src/taskpane/pages/ConsistencyReview", () => ({
+  default: function NoProfileConsistency({
+    result,
+    onResult,
+  }: {
+    result: { revision: string } | null;
+    onResult: (report: typeof COMPLETED_REPORT | null) => void;
+  }): React.ReactNode {
+    return (
+      <div data-page="consistency">
+        <button type="button" onClick={() => onResult(COMPLETED_REPORT)}>
+          Complete consistency
+        </button>
+        <p>{result === null ? "No report" : `Report ${result.revision}`}</p>
+      </div>
+    );
+  },
+}));
+
 import PaneRouter from "../../../../src/taskpane/shell/PaneRouter";
 import { TASKPANE_DESTINATIONS } from "../../../../src/taskpane/routes";
+import {
+  consumeTaskpaneTarget,
+  setTaskpaneTarget,
+  type TaskpaneTarget,
+} from "../../../../src/shared/office/taskpaneNavigation";
 
 /**
  * How long to wait for a lazily imported page.
@@ -72,6 +110,11 @@ const SUITE_TIMEOUT = 15000;
 describe(
   "Dashboard first-run state",
   () => {
+    beforeEach(() => {
+      window.localStorage.clear();
+      consumeTaskpaneTarget();
+    });
+
     it("renders the Home command centre instead of locking the pane", async () => {
       render(<PaneRouter />);
 
@@ -300,6 +343,102 @@ describe(
         screen.getByText(/Scanning this document and applying corrections are unavailable/),
       ).toBeInTheDocument();
       expect(screen.queryByText(/Deterministic Review is ready/)).not.toBeInTheDocument();
+    });
+
+    it.each([
+      { target: "review" as TaskpaneTarget, heading: "Deterministic Review" },
+      { target: "findings" as TaskpaneTarget, heading: "Deterministic Review" },
+      { target: "semantic-review" as TaskpaneTarget, heading: "Semantic Review" },
+      { target: "debugging" as TaskpaneTarget, heading: "Troubleshooting" },
+    ])("honours a $target arrival instruction with no profile", async ({ target, heading }) => {
+      setTaskpaneTarget(target);
+      render(<PaneRouter />);
+
+      expect(await screen.findByRole("heading", { name: heading }, LAZY_PAGE)).toBeInTheDocument();
+      expect(consumeTaskpaneTarget()).toBeNull();
+    });
+
+    it("drops a consumed arrival instruction so it cannot replay after a remount", async () => {
+      setTaskpaneTarget("debugging");
+      const first = render(<PaneRouter />);
+      expect(
+        await screen.findByRole("heading", { name: "Troubleshooting" }, LAZY_PAGE),
+      ).toBeInTheDocument();
+      first.unmount();
+
+      render(<PaneRouter />);
+      await findHome();
+    });
+
+    it("delivers an instruction that arrives while the no-profile pane is open", async () => {
+      render(<PaneRouter />);
+      await findHome();
+
+      setTaskpaneTarget("debugging");
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: "ToneForge.TaskpaneNavigation", newValue: "{}" }),
+      );
+
+      expect(
+        await screen.findByRole("heading", { name: "Troubleshooting" }, LAZY_PAGE),
+      ).toBeInTheDocument();
+    });
+
+    it("retains and displays a consistency report in the no-profile shell", async () => {
+      render(<PaneRouter />);
+      await findHome();
+
+      await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+      await userEvent.click(screen.getByRole("button", { name: "Consistency Review" }));
+      expect(await screen.findByText("No report", {}, LAZY_PAGE)).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "Complete consistency" }));
+      expect(screen.getByText("Report r1")).toBeInTheDocument();
+      // The no-profile header reflects the completed report, matching the
+      // profiled shell, instead of hardcoding "Not run yet".
+      expect(screen.getByText("Last run")).toBeInTheDocument();
+      expect(screen.getByText("Complete")).toBeInTheDocument();
+      expect(screen.queryByText("Not run yet")).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+      await userEvent.click(screen.getByRole("button", { name: "Troubleshooting" }));
+      expect(
+        await screen.findByText(/consistency review carried a limit/i, {}, LAZY_PAGE),
+      ).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+      await userEvent.click(screen.getByRole("button", { name: "Home" }));
+      await findHome();
+      // Home reads the retained report too, not a hardcoded "Not checked".
+      expect(screen.getByText(/No presented inconsistencies/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Run consistency check" })).toBeNull();
+
+      await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+      await userEvent.click(screen.getByRole("button", { name: "Consistency Review" }));
+
+      expect(await screen.findByText("Report r1", {}, LAZY_PAGE)).toBeInTheDocument();
+    });
+
+    it("keeps a persistent shell live region and announces no-profile route changes", async () => {
+      render(<PaneRouter />);
+      await findHome();
+
+      const region = document.querySelector('[data-shell-announcement="true"]');
+      expect(region).not.toBeNull();
+      expect(region).toHaveAttribute("role", "status");
+      expect(region).toHaveAttribute("aria-live", "polite");
+
+      await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+      await userEvent.click(screen.getByRole("button", { name: "Troubleshooting" }));
+      await screen.findByRole("heading", { name: "Troubleshooting" }, LAZY_PAGE);
+
+      await waitFor(
+        () =>
+          expect(document.querySelector('[data-shell-announcement="true"]')).toHaveTextContent(
+            "Troubleshooting",
+          ),
+        { timeout: 3000 },
+      );
     });
   },
   SUITE_TIMEOUT,

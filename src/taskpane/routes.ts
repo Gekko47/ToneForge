@@ -16,7 +16,7 @@ import type { ToneForgeIconName } from "./theme/icons";
 export type TaskPaneDestination =
   /** The landing page: the command centre. Reachable with no profile at all. */
   | "landing"
-  /** Deterministic Review: findings, coverage, and pending changes. */
+  /** Deterministic Review: findings, coverage, and review evidence. */
   | "review"
   | "consistency"
   | "profile"

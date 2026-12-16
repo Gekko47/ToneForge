@@ -565,8 +565,9 @@ describe("readSelectionScope", () => {
     });
 
     it("always requests offsets regardless of the capability check", async () => {
-      // The code now always loads all three properties, bypassing the
-      // capability check which was unreliable on some hosts.
+      // Unconditional-offset strategy: all three properties load in one call;
+      // the requirement-set check was unreliable on some hosts and is not used
+      // to decide the request.
       installHost({ withoutRangeOffsets: true });
 
       await readSelectionScope();

@@ -21,12 +21,16 @@ import {
   setReuseGeneral,
   setRoleBinding,
 } from "../../../../src/taskpane/settings/llmRoles";
+import { env } from "../../../../src/core/config/env";
 import {
+  connectionFromSettings,
   createRegistryForRole,
   decisionProviderFromState,
   generalProviderFromState,
+  generalRegistryFromState,
   isDecisionRoleConfigured,
   isGeneralRoleConfigured,
+  isRemoteProviderConfigured,
 } from "../../../../src/taskpane/settings/providerComposition";
 
 // ---------------------------------------------------------------------------
@@ -469,6 +473,98 @@ describe("two-registry integration", () => {
     });
     const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
     expect(isGeneralRoleConfigured(state)).toBe(true);
+  });
+
+  it.each([
+    ["disconnected", { status: "disconnected" }],
+    ["revoked", { status: "revoked" }],
+    [
+      "policy-rejected",
+      { baseOrigin: { origin: "https://evil.example", classification: "policyRejected" } },
+    ],
+  ])("isGeneralRoleConfigured is false for a %s bound connection", (_label, overrides) => {
+    const conns = {
+      "conn-openai": connection("conn-openai", "openai", overrides),
+    };
+    const bindings = LlmRoleBindingsSchema.parse({
+      general: {
+        role: "general",
+        provider: "openai",
+        connectionId: "conn-openai",
+      },
+    });
+    const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
+    expect(isGeneralRoleConfigured(state)).toBe(false);
+  });
+
+  it("falls back to mock for a legacy general connection that is not connected", () => {
+    const conns = {
+      "local:openrouter:https://localhost:3000": connection(
+        "local:openrouter:https://localhost:3000",
+        "openrouter",
+        { status: "disconnected" },
+      ),
+    };
+    const state = makeState({
+      settings: {
+        ...makeState().settings,
+        llmProvider: "openrouter",
+      },
+      providerConnections: conns,
+    });
+    const registry = generalRegistryFromState(state);
+    expect(registry.activeName).toBe("mock");
+    expect(isGeneralRoleConfigured(state)).toBe(false);
+    expect(isRemoteProviderConfigured(state.settings, conns)).toBe(false);
+  });
+
+  it("rejects a non-connected stored connection in connectionFromSettings", () => {
+    const conns = {
+      "local:openrouter:https://localhost:3000": connection(
+        "local:openrouter:https://localhost:3000",
+        "openrouter",
+        { status: "revoked" },
+      ),
+    };
+    expect(connectionFromSettings(makeState().settings, conns)).toBeUndefined();
+  });
+
+  it("reports readiness false when no gateway origin is configured", () => {
+    const original = env.LLM_BROKER_URL;
+    env.LLM_BROKER_URL = undefined;
+    try {
+      const conns = {
+        "conn-openai": connection("conn-openai", "openai"),
+      };
+      const bindings = LlmRoleBindingsSchema.parse({
+        general: {
+          role: "general",
+          provider: "openai",
+          connectionId: "conn-openai",
+        },
+      });
+      const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
+      expect(isGeneralRoleConfigured(state)).toBe(false);
+      expect(generalRegistryFromState(state).activeName).toBe("mock");
+    } finally {
+      env.LLM_BROKER_URL = original;
+    }
+  });
+
+  it("rejects an invalid persisted base URL instead of advertising a remote provider", () => {
+    const original = env.LLM_BROKER_URL;
+    env.LLM_BROKER_URL = undefined;
+    try {
+      const settings = {
+        ...makeState().settings,
+        llmProvider: "openrouter" as const,
+        openAiBaseUrl: "/\\evil.example",
+      };
+      expect(connectionFromSettings(settings, {})).toBeUndefined();
+      expect(isRemoteProviderConfigured(settings, {})).toBe(false);
+    } finally {
+      env.LLM_BROKER_URL = original;
+    }
   });
 
   it("isDecisionRoleConfigured returns true when decision is bound and connected", () => {

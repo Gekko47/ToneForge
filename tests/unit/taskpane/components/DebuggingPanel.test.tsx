@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import DebuggingPanel from "../../../../src/taskpane/components/DebuggingPanel";
+import { AnnouncementProvider } from "../../../../src/taskpane/shell/announcementContext";
 
 /*
  * The diagnostics themselves moved to `troubleshooting/checks.ts` and are
@@ -75,30 +76,35 @@ describe("DebuggingPanel", () => {
     expect(screen.getByText(/Allow ToneForge to apply tracked changes/i)).toBeInTheDocument();
   });
 
-  it("reports an Apply blocked by an unreviewed plan, which the button alone cannot explain", () => {
-    // Apply writes only reviewed findings. With a plan full of unreviewed
-    // changes the button is disabled and the reason lives nowhere near it.
-    render(<DebuggingPanel onBack={vi.fn()} plannedCount={4} reviewedCount={0} />);
+  it("reports an Accept blocked by the review gate", () => {
+    render(
+      <DebuggingPanel
+        onBack={vi.fn()}
+        acceptBlocker="Coverage is incomplete. Re-scan the document before applying changes."
+      />,
+    );
 
-    expect(screen.getByText(/apply is unavailable/i)).toBeInTheDocument();
-    expect(screen.getByText(/4 changes are waiting/i)).toBeInTheDocument();
+    expect(screen.getByText(/Accept is unavailable/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Coverage is incomplete\. Re-scan the document before applying changes\./),
+    ).toBeInTheDocument();
   });
 
-  it("does not report the review blocker when something has been reviewed", () => {
-    render(<DebuggingPanel onBack={vi.fn()} plannedCount={4} reviewedCount={2} />);
-    expect(screen.queryByText(/apply is unavailable/i)).not.toBeInTheDocument();
+  it("does not report the Accept blocker when the gate allows Accept", () => {
+    render(<DebuggingPanel onBack={vi.fn()} acceptBlocker={null} />);
+    expect(screen.queryByText(/Accept is unavailable/i)).not.toBeInTheDocument();
   });
 
-  it("keeps one live region even after both probes have run", async () => {
+  it("routes announcements through one shell region even after both probes have run", async () => {
     // Probing and then diagnosing leaves both output blocks on screen. Two
     // polite regions reading in DOM order rather than run order is the defect
     // ADR-0062 fixed on the Dashboard, recurring on a second surface.
-    //
-    // Both actions are actually run: the extra region this guards against only
-    // appears once the second output is on screen, so counting on an untouched
-    // panel proved nothing.
     mocks.prepareReformatHost.mockResolvedValue({ supportsRevisions: true });
-    const { container } = render(<DebuggingPanel onBack={vi.fn()} />);
+    const { container } = render(
+      <AnnouncementProvider>
+        <DebuggingPanel onBack={vi.fn()} />
+      </AnnouncementProvider>,
+    );
 
     await userEvent.click(screen.getByRole("button", { name: /probe word capabilities/i }));
     await waitFor(() =>
@@ -110,24 +116,31 @@ describe("DebuggingPanel", () => {
     expect(container.querySelectorAll('[aria-live="polite"], [role="status"]')).toHaveLength(1);
   });
 
-  it("copies the diagnostics and confirms through the one live region", async () => {
-    // The confirmation reuses the panel's single live region rather than a
-    // toaster: the Fluent Toaster renders its own `aria-live` region, and a
-    // second one on this page is the defect the guard above exists to catch.
+  it("copies the diagnostics and confirms through the shell region", async () => {
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
       value: { writeText },
     });
     mocks.prepareReformatHost.mockResolvedValue({ supportsRevisions: true });
-    const { container } = render(<DebuggingPanel onBack={vi.fn()} />);
+    const { container } = render(
+      <AnnouncementProvider>
+        <DebuggingPanel onBack={vi.fn()} />
+      </AnnouncementProvider>,
+    );
 
     await userEvent.click(screen.getByRole("button", { name: /probe word capabilities/i }));
     await waitFor(() => expect(container.querySelectorAll("pre")).toHaveLength(1));
 
     await userEvent.click(screen.getByRole("button", { name: /copy diagnostics/i }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
-    expect(screen.getByRole("status")).toHaveTextContent(/diagnostics copied to the clipboard/i);
+    await waitFor(
+      () =>
+        expect(document.querySelector('[data-shell-announcement="true"]')).toHaveTextContent(
+          /diagnostics copied to the clipboard/i,
+        ),
+      { timeout: 3000 },
+    );
     expect(container.querySelectorAll('[aria-live="polite"], [role="status"]')).toHaveLength(1);
   });
 
@@ -138,14 +151,22 @@ describe("DebuggingPanel", () => {
      * The region then reported an action the user had just superseded.
      */
     mocks.prepareReformatHost.mockResolvedValue({ supportsRevisions: true });
-    render(<DebuggingPanel onBack={vi.fn()} />);
-    const status = screen.getByRole("status");
+    render(
+      <AnnouncementProvider>
+        <DebuggingPanel onBack={vi.fn()} />
+      </AnnouncementProvider>,
+    );
+    const status = document.querySelector('[data-shell-announcement="true"]');
 
     await userEvent.click(screen.getByRole("button", { name: /probe word capabilities/i }));
-    await waitFor(() => expect(status).toHaveTextContent(/capability probe finished/i));
+    await waitFor(() => expect(status).toHaveTextContent(/capability probe finished/i), {
+      timeout: 3000,
+    });
 
     await userEvent.click(screen.getByRole("button", { name: /diagnose office runtime/i }));
-    await waitFor(() => expect(status).toHaveTextContent(/office runtime diagnosis finished/i));
+    await waitFor(() => expect(status).toHaveTextContent(/office runtime diagnosis finished/i), {
+      timeout: 3000,
+    });
   });
 
   it("reports a withdrawn raw-text consent while the provider and profile are ready", () => {

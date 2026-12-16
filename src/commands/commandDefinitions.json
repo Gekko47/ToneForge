@@ -41,15 +41,6 @@
     "paneOnly": true
   },
   {
-    "id": "ToneForgePendingChanges",
-    "label": "Pending Changes",
-    "jsonAction": "executeFunction",
-    "xmlAction": "ExecuteFunction",
-    "navigationTarget": "pending-changes",
-    "xmlNavigationTarget": "default",
-    "paneOnly": true
-  },
-  {
     "id": "ToneForgeTroubleshooting",
     "label": "Troubleshooting",
     "jsonAction": "executeFunction",

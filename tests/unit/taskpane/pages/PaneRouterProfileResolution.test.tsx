@@ -6,6 +6,11 @@ import { createRecord } from "../../../../src/core/domain/ProfileRecord";
 import { sampleFinding } from "../../../fixtures/sampleDocs";
 import { findHome } from "../../../helpers/homePage";
 import { TASKPANE_DESTINATIONS } from "../../../../src/taskpane/routes";
+import {
+  consumeTaskpaneTarget,
+  setTaskpaneTarget,
+  TASKPANE_NAVIGATION_KEY,
+} from "../../../../src/shared/office/taskpaneNavigation";
 
 const mocks = vi.hoisted(() => ({
   loadState: vi.fn(),
@@ -66,8 +71,6 @@ vi.mock("../../../../src/core/state/persistence", () => ({
   saveState: vi.fn(),
   ignoreFinding: vi.fn(),
   restoreFinding: vi.fn(),
-  saveReviewedFinding: vi.fn(),
-  pruneStaleReviews: vi.fn(),
   subscribeToState: () => () => undefined,
 }));
 
@@ -160,6 +163,7 @@ describe("Dashboard profile resolution", () => {
     // test would otherwise be seen by the next test's first render.
     __resetPersistedStore();
     window.localStorage.clear();
+    consumeTaskpaneTarget();
     // A reload would silently satisfy the old behaviour, so make it observable.
     Object.defineProperty(window, "location", {
       configurable: true,
@@ -194,6 +198,34 @@ describe("Dashboard profile resolution", () => {
     expect(mocks.reload).not.toHaveBeenCalled();
     // Office-dependent wiring is established by the dashboard, not by a reload.
     expect(mocks.createDocumentObserver).toHaveBeenCalled();
+  });
+
+  it("does not replay a consumed arrival instruction when switching to the profiled shell", async () => {
+    mocks.loadState.mockReturnValue(emptyState());
+    setTaskpaneTarget("debugging");
+    render(<PaneRouter />);
+
+    expect(
+      await screen.findByRole("heading", { name: "Troubleshooting" }, LAZY_PAGE),
+    ).toBeInTheDocument();
+    const regionBefore = document.querySelector('[data-shell-announcement="true"]');
+    expect(regionBefore).not.toBeNull();
+
+    const profile = StyleProfileSchema.parse(createEmptyProfile("Transition profile"));
+    const record = createRecord(profile.id, profile.name, profile.createdAt, profile);
+    mocks.loadState.mockReturnValue({
+      ...emptyState(),
+      profileRecords: { [record.id]: record },
+      activeProfileId: record.id,
+    });
+    act(() => storeHarness.notify());
+
+    await findHome();
+    expect(screen.queryByRole("heading", { name: "Troubleshooting" })).not.toBeInTheDocument();
+    expect(window.localStorage.getItem(TASKPANE_NAVIGATION_KEY)).toBeNull();
+    const regions = document.querySelectorAll('[data-shell-announcement="true"]');
+    expect(regions).toHaveLength(1);
+    expect(regions[0]).toBe(regionBefore);
   });
 
   it("returns to Home when leaving the editor without a profile", async () => {
@@ -301,8 +333,8 @@ describe("Dashboard profile resolution", () => {
         ).toBe(true),
       { timeout: 3000 },
     );
-    expect(
-      screen.getAllByRole("status").filter((node) => node.getAttribute("aria-live") === "polite"),
-    ).toHaveLength(1);
+    const politeRegions = document.querySelectorAll('[aria-live="polite"], [role="status"]');
+    expect(politeRegions).toHaveLength(1);
+    expect(politeRegions[0]).toHaveAttribute("data-shell-announcement", "true");
   });
 });

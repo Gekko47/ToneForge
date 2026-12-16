@@ -128,6 +128,31 @@ describe("AnthropicAdapter", () => {
     expect(error).toBeInstanceOf(LlmError);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["null", null],
+    ["scalar", "nope"],
+    ["missing content", {}],
+    ["wrong content type", { content: "nope" }],
+    ["text block without text", { content: [{ type: "text" }] }],
+    ["wrong text type", { content: [{ type: "text", text: 42 }] }],
+    ["invalid usage", { content: [], usage: { input_tokens: -1 } }],
+  ])("rejects a malformed response envelope (%s) without retrying", async (_label, payload) => {
+    const fetchImpl = mockFetch(() => jsonResponse(payload));
+    const instance = new AnthropicAdapter({
+      gatewayBaseUrl: GATEWAY,
+      connection: connection("anthropic"),
+      fetchImpl,
+      maxRetries: 2,
+    });
+    const error = (await instance
+      .complete({ prompt: "hi" })
+      .catch((err: unknown) => err)) as LlmError;
+    expect(error).toBeInstanceOf(LlmError);
+    expect(error.retryable).toBe(false);
+    expect(error.status).toBe(200);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("createAnthropicConnection", () => {
@@ -248,6 +273,23 @@ describe("OpenRouterAdapter", () => {
     expect(typeof response.attemptTimings?.[0]?.headersMs).toBe("number");
     expect(typeof response.attemptTimings?.[0]?.bodyMs).toBe("number");
     expect(response.attemptTimings?.[0]?.status).toBe(200);
+  });
+
+  it("rejects a malformed response envelope without retrying", async () => {
+    const fetchImpl = mockFetch(() => jsonResponse({}));
+    const instance = new OpenRouterAdapter({
+      gatewayBaseUrl: GATEWAY,
+      connection: connection("openrouter"),
+      fetchImpl,
+      maxRetries: 2,
+    });
+    const error = (await instance
+      .complete({ prompt: "hi" })
+      .catch((err: unknown) => err)) as LlmError;
+    expect(error).toBeInstanceOf(LlmError);
+    expect(error.retryable).toBe(false);
+    expect(error.status).toBe(200);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
   it("allows a user-approved self-hosted base URL", async () => {

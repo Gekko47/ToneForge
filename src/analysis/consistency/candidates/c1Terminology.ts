@@ -28,13 +28,14 @@ export function retrieveC1(ctx: RetrievalContext): CheckRetrieval {
     subject: DecisionSubject,
     claimIds: readonly string[],
     reasonCodes: readonly string[],
+    hasMultipleLabels: boolean,
   ): void => {
     if (claimIds.length < 2) return;
     const predicates = claimIds.map(
       (id) => ctx.indices.claims.byId(id)?.claim.predicate.text ?? "",
     );
     const first = predicates[0] ?? "";
-    if (predicates.every((text) => text === first)) return;
+    if (!hasMultipleLabels && predicates.every((text) => text === first)) return;
     const { kept, skipped } = capSubjectClaims(claimIds, ctx.maxPerSubject);
     blockOverflowSkipped += skipped;
     ordinal += 1;
@@ -72,13 +73,17 @@ export function retrieveC1(ctx: RetrievalContext): CheckRetrieval {
       subject,
       ctx.indices.entities.claimsFor(entityId),
       labels.length > 1 ? ["shared-entity", "multiple-labels"] : ["shared-entity"],
+      labels.length > 1,
     );
   });
 
   ctx.indices.events.eventIds.forEach((eventId) => {
-    retrieve({ kind: "event", description: eventId }, ctx.indices.events.claimsFor(eventId), [
-      "shared-event",
-    ]);
+    retrieve(
+      { kind: "event", description: eventId },
+      ctx.indices.events.claimsFor(eventId),
+      ["shared-event"],
+      false,
+    );
   });
 
   return { candidates, blockOverflowSkipped };

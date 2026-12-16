@@ -8,17 +8,13 @@
  * the wiring can be verified.
  *
  * Gated on `DEBUG_CONSISTENCY` env var — off by default, no overhead
- * in production. Log entries are structured JSON via the shared logger
- * with redaction applied automatically.
+ * in production. Log entries are structured JSON via the shared logger's
+ * debug channel, which is independent of TELEMETRY_DISABLED and applies
+ * the same redaction to message and context.
  */
 
 import { logger } from "../../shared/utils/logger";
 
-const DEBUG_ENABLED =
-  typeof process !== "undefined" &&
-  (process.env?.DEBUG_CONSISTENCY === "1" || process.env?.DEBUG_CONSISTENCY === "true");
-
 export function consistencyDebugLog(event: string, context: Record<string, unknown>): void {
-  if (!DEBUG_ENABLED) return;
-  logger.info(`[consistency:${event}]`, context);
+  logger.debug(`[consistency:${event}]`, context);
 }

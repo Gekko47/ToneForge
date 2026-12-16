@@ -108,6 +108,16 @@ describe("CoverageReportSchema", () => {
     expect(report.counts).toHaveLength(1);
     expect(report.complete).toBe(true);
   });
+
+  it("treats an omitted complete flag as incomplete", () => {
+    const report = CoverageReportSchema.parse({
+      runId: uuidv4(),
+      counts: [],
+      processedCharacterCount: 0,
+      revisedCharacterCount: 0,
+    });
+    expect(report.complete).toBe(false);
+  });
 });
 
 describe("buildNodeId", () => {
@@ -203,5 +213,38 @@ describe("DocumentSnapshotSchema", () => {
       },
     });
     expect(snapshot.coverage).toBeDefined();
+  });
+
+  function snapshotWith(extra: Record<string, unknown>) {
+    const nodes = [
+      DocumentNodeSchema.parse({ nodeId: uuidv4(), type: "body", sourcePath: "body" }),
+    ];
+    return DocumentSnapshotSchema.parse({
+      documentId: "doc-123",
+      versionToken: "v1",
+      contentHash: hashText("raw body"),
+      structuralHash: computeStructuralHash(nodes),
+      capturedAt: "2026-01-01T00:00:00.000Z",
+      nodes,
+      ...extra,
+    });
+  }
+
+  it("round-trips rawText and reviewed: true", () => {
+    const snapshot = snapshotWith({ rawText: "raw body", reviewed: true });
+    expect(snapshot.rawText).toBe("raw body");
+    expect(snapshot.reviewed).toBe(true);
+  });
+
+  it("round-trips rawText and reviewed: false", () => {
+    const snapshot = snapshotWith({ rawText: "raw body", reviewed: false });
+    expect(snapshot.rawText).toBe("raw body");
+    expect(snapshot.reviewed).toBe(false);
+  });
+
+  it("leaves rawText and reviewed undefined when omitted", () => {
+    const snapshot = snapshotWith({});
+    expect(snapshot.rawText).toBeUndefined();
+    expect(snapshot.reviewed).toBeUndefined();
   });
 });

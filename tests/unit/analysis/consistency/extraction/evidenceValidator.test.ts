@@ -145,13 +145,14 @@ describe("the evidence validator", () => {
 
   it("quarantines a claim whose startOffset exceeds its endOffset", () => {
     const anchor = anchorFor("a six-week delay");
-    const corrupt = claim({
+    const corrupt = {
+      ...claim(),
       evidence: {
         ...anchor,
         startOffset: anchor.endOffset + 1,
         endOffset: anchor.endOffset,
       },
-    });
+    };
     const result = validateEvidence({
       documentId: FIXTURE_DOCUMENT_ID,
       text: FIXTURE_TEXT,
@@ -159,6 +160,42 @@ describe("the evidence validator", () => {
     });
     expect(result.claims).toHaveLength(0);
     expect(result.registry.quarantined[0]?.reason).toMatch(/startOffset exceeds/);
+  });
+
+  it("quarantines a claim whose evidence span has zero length", () => {
+    const anchor = anchorFor("a six-week delay");
+    const corrupt = {
+      ...claim(),
+      evidence: {
+        ...anchor,
+        startOffset: anchor.startOffset,
+        endOffset: anchor.startOffset,
+      },
+    };
+    const result = validateEvidence({
+      documentId: FIXTURE_DOCUMENT_ID,
+      text: FIXTURE_TEXT,
+      claims: [corrupt],
+    });
+    expect(result.claims).toHaveLength(0);
+    expect(result.registry.quarantined[0]?.reason).toMatch(
+      /startOffset must be less than endOffset/,
+    );
+  });
+
+  it("quarantines a claim whose evidence text is empty", () => {
+    const anchor = anchorFor("a six-week delay");
+    const corrupt = {
+      ...claim(),
+      evidence: { ...anchor, exactText: "", evidenceHash: hashText("") },
+    };
+    const result = validateEvidence({
+      documentId: FIXTURE_DOCUMENT_ID,
+      text: FIXTURE_TEXT,
+      claims: [corrupt],
+    });
+    expect(result.claims).toHaveLength(0);
+    expect(result.registry.quarantined[0]?.reason).toMatch(/exactText must not be empty/);
   });
 
   it("counts the quarantine, so a refused claim is never silent", () => {

@@ -11,7 +11,6 @@ export {
   type LiveSelection,
 } from "./documentReader";
 export { getFormattingSnapshot, type FormattingReadOptions } from "./formattingReader";
-export { applyChangePlan, validatePlanBeforeApply, type RevisionResult } from "./revisionAdapter";
 export {
   DocumentSnapshotSchema,
   type DocumentSnapshot as DocumentSnapshotSchemaType,

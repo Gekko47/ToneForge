@@ -13,11 +13,13 @@
  * recoverable only through a fresh authorization request, and a fresh request
  * must never reuse a prior `state` or PKCE verifier.
  *
- * Boundary rule: this module imports only `zod`. It is Office-free,
- * AI-free, and UI-free (see docs/architecture.md and ADR-0049).
+ * Boundary rule: this module imports only `zod` and its sibling `LlmRole`
+ * helper. It is Office-free, AI-free, and UI-free (see docs/architecture.md
+ * and ADR-0049).
  */
 
 import { z } from "zod";
+import { isPlainStringSchema, schemaCouldHoldSecret } from "./LlmRole";
 
 /**
  * Supported provider identifiers.
@@ -149,6 +151,58 @@ export const ProviderConnectionSchema = z.object({
   allowCustomModel: z.boolean().default(false),
 });
 export type ProviderConnection = z.infer<typeof ProviderConnectionSchema>;
+
+/**
+ * String fields on a provider connection that are identifiers or timestamps and
+ * cannot hold a credential. Any other string leaf fails the reflection guard.
+ */
+const KNOWN_SAFE_STRING_FIELDS = new Set([
+  "connectionId",
+  "accountLabel",
+  "selectedModel",
+  "failureReason",
+  "lastVerifiedAt",
+  "baseOrigin.origin",
+]);
+
+function findSecretCapableFields(schema: z.ZodTypeAny, path: string, found: string[]): void {
+  let current = schema;
+  while (
+    current instanceof z.ZodOptional ||
+    current instanceof z.ZodDefault ||
+    current instanceof z.ZodNullable
+  ) {
+    current = (current._def as { innerType: z.ZodTypeAny }).innerType;
+  }
+  if (current instanceof z.ZodObject) {
+    for (const [key, child] of Object.entries(current.shape as Record<string, z.ZodTypeAny>)) {
+      const childPath = path.length > 0 ? `${path}.${key}` : key;
+      if (KNOWN_SAFE_STRING_FIELDS.has(childPath) && isPlainStringSchema(child)) continue;
+      findSecretCapableFields(child, childPath, found);
+    }
+    return;
+  }
+  if (current instanceof z.ZodArray) {
+    findSecretCapableFields((current._def as { type: z.ZodTypeAny }).type, `${path}[]`, found);
+    return;
+  }
+  if (schemaCouldHoldSecret(current)) found.push(path);
+}
+
+/**
+ * Reflection guard: a provider connection has no field capable of holding a
+ * credential. Unlike a name-based check, this walks every leaf, so an innocuous
+ * new string field fails rather than silently becoming a secret store.
+ */
+export function assertProviderConnectionIsSecretFree(
+  schema: z.ZodTypeAny = ProviderConnectionSchema,
+): void {
+  const found: string[] = [];
+  findSecretCapableFields(schema, "", found);
+  if (found.length > 0) {
+    throw new Error(`ProviderConnection field(s) could hold a secret: ${found.join(", ")}`);
+  }
+}
 
 /** A single normalized model offered by a provider connection. */
 export const ModelDescriptorSchema = z.object({

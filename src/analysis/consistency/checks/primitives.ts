@@ -114,12 +114,17 @@ export function valueKey(value: string): string {
 // Number, date, and unit extraction
 // ---------------------------------------------------------------------------
 
-/** Multipliers keyed by the word or symbol that introduces them. */
+/**
+ * Multipliers keyed by the word or symbol that introduces them.
+ *
+ * A bare lowercase `m` is deliberately not a multiplier: in construction
+ * quantities it is the metre unit, so reading `20 m` as twenty million would
+ * corrupt every length quantity. Million is written out.
+ */
 export const UNIT_MULTIPLIERS: Readonly<Record<string, number>> = Object.freeze({
   k: 1_000,
   thousand: 1_000,
   thousands: 1_000,
-  m: 1_000_000,
   million: 1_000_000,
   millions: 1_000_000,
   b: 1_000_000_000,
@@ -369,12 +374,12 @@ export function isNumericWord(word: string): boolean {
  * would inherit the drift.
  */
 export function attributionKey(claim: {
-  readonly speaker: { readonly name: string };
-  readonly attributedTo?: { readonly name: string } | undefined;
+  readonly speaker: { readonly id?: string; readonly name: string };
+  readonly attributedTo?: { readonly id?: string; readonly name: string } | undefined;
 }): string {
-  const parts = [claim.speaker.name];
+  const parts = [claim.speaker.id ?? claim.speaker.name];
   if (claim.attributedTo !== undefined) {
-    parts.push(`attributedTo:${claim.attributedTo.name}`);
+    parts.push(`attributedTo:${claim.attributedTo.id ?? claim.attributedTo.name}`);
   }
   return parts.join(" | ");
 }

@@ -50,9 +50,15 @@ describe("extractProtectedFacts", () => {
   it("normalises a date to an ordered triple, not a string", () => {
     const [named] = values("on 30 June 2025", "date");
     expect(named).toBe("date:2025-06-30");
-    // Same date, two notations. A string comparison would call this a change.
+    // Same date, different notations. A string comparison would call this a change.
     expect(values("on 2025-06-30", "date")).toEqual([named]);
+    expect(values("on June 30, 2025", "date")).toEqual([named]);
     expect(values("on 18 July 2025", "date")).not.toEqual([named]);
+  });
+
+  it("claims a month-first date before the quantity extractor can see its parts", () => {
+    expect(kinds("on June 30, 2025")).toEqual(["date"]);
+    expect(values("on June 30, 2025", "date")).toEqual(["date:2025-06-30"]);
   });
 
   it("claims a date before the quantity extractor can see its parts", () => {
@@ -69,6 +75,12 @@ describe("extractProtectedFacts", () => {
     expect(values("4.2%", "percentage")).toEqual(["percentage:4.2%"]);
     expect(kinds("the activity finished 42 days late")).toContain("duration");
     expect(values("42 days", "duration")).toEqual(values("42 day", "duration"));
+  });
+
+  it("treats a hyphenated duration as the same duration identity", () => {
+    expect(kinds("a 42-day slip")).toEqual(["duration"]);
+    expect(values("42-day", "duration")).toEqual(values("42 days", "duration"));
+    expect(values("42-day", "duration")).not.toEqual(values("42-week", "duration"));
   });
 
   it("separates an activity reference from an event reference", () => {
@@ -186,5 +198,11 @@ describe("findFactsPresentIn", () => {
     const [leaked] = findFactsPresentIn(copy, donor);
     expect(leaked?.surface).toBe("Halvorsen Quay");
     expect(copy.slice(leaked?.start, leaked?.end)).toBe("Halvorsen Quay");
+  });
+
+  it("finds a party name written lowercase or possessively in free text", () => {
+    const [leaked] = findFactsPresentIn("the approach of ardmore construction group's team", facts);
+    expect(leaked?.kind).toBe("partyName");
+    expect(leaked?.surface).toBe("ardmore construction group");
   });
 });

@@ -30,6 +30,14 @@ export declare function sentinelEnv(baseEnv?: NodeJS.ProcessEnv): NodeJS.Process
 
 export declare function findSentinels(text: string): string[];
 
+export interface SentinelDirectoryScan {
+  /** Environment variable names whose sentinel value appears in an emitted file. */
+  leaks: string[];
+  files: string[];
+}
+
+export declare function scanDirectoryForSentinels(directory?: string): SentinelDirectoryScan;
+
 /**
  * The structural shape `runSentinelBuild` needs from `spawnSync`.
  *
@@ -52,5 +60,10 @@ export type SpawnLike = (
 
 export declare function runSentinelBuild(
   build: SentinelBuild,
-  overrides?: { envImpl?: SpawnLike; scan?: SpawnLike },
+  overrides?: {
+    envImpl?: SpawnLike;
+    scan?: SpawnLike;
+    distDir?: string;
+    scanDirectory?: (directory?: string) => SentinelDirectoryScan;
+  },
 ): SentinelBuildResult;

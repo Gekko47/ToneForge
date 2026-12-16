@@ -1,12 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import {
+  findSentinels,
+  runSentinelBuild,
+  scanDirectoryForSentinels,
+  SENTINEL_VARIABLES,
+} from "../../../scripts/verify-bundle-secrets.mjs";
 
 const artifactCheck = readFileSync(
   resolve(process.cwd(), "scripts/check-build-artifacts.mjs"),
   "utf8",
 );
 const secretCheck = readFileSync(resolve(process.cwd(), "scripts/check-secrets.mjs"), "utf8");
+
+function withTempDist(contents: string, run: (directory: string) => void): void {
+  const directory = mkdtempSync(join(tmpdir(), "toneforge-sentinel-"));
+  try {
+    writeFileSync(join(directory, "bundle.js"), contents, "utf8");
+    run(directory);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
 
 describe("generated-artifact sentinel scanning", () => {
   it("uses a sentinel value that both artifact scanners actually detect", () => {
@@ -30,5 +47,50 @@ describe("generated-artifact sentinel scanning", () => {
     );
     expect(buildCheck).toContain('["TONE", "FORGE", "SENTINEL"]');
     expect(buildCheck).toContain("check-secrets.mjs");
+  });
+
+  it.each(SENTINEL_VARIABLES)(
+    "detects the $name sentinel through the real directory scan",
+    (variable) => {
+      withTempDist(`const leaked = "${variable.value}";`, (directory) => {
+        const scanned = scanDirectoryForSentinels(directory);
+        expect(scanned.files).toHaveLength(1);
+        expect(findSentinels(variable.value)).toEqual([variable.name]);
+        expect(scanned.leaks).toContain(variable.name);
+      });
+    },
+  );
+
+  it.each(SENTINEL_VARIABLES)(
+    "fails a sentinel build that emits the $name sentinel",
+    (variable) => {
+      withTempDist(`const leaked = "${variable.value}";`, (directory) => {
+        const result = runSentinelBuild(
+          { name: "production", config: "webpack.prod.js", mode: "production" },
+          {
+            envImpl: () => ({ status: 0, stdout: "" }),
+            scan: () => ({ status: 0, stdout: "" }),
+            distDir: directory,
+          },
+        );
+        expect(result.built).toBe(true);
+        expect(result.leaks).toContain(variable.name);
+      });
+    },
+  );
+
+  it("passes when no sentinel reached the emitted files", () => {
+    withTempDist("const safe = true;", (directory) => {
+      const result = runSentinelBuild(
+        { name: "production", config: "webpack.prod.js", mode: "production" },
+        {
+          envImpl: () => ({ status: 0, stdout: "" }),
+          scan: () => ({ status: 0, stdout: "" }),
+          distDir: directory,
+        },
+      );
+      expect(result.built).toBe(true);
+      expect(result.leaks).toEqual([]);
+    });
   });
 });

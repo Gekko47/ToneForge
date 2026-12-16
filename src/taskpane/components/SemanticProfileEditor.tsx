@@ -39,6 +39,7 @@ import {
   tokens,
 } from "@fluentui/react-components";
 import {
+  formalityLabel,
   SemanticStyleProfileSchema,
   type SemanticStyleProfile,
 } from "../../core/domain/SemanticStyleProfile";
@@ -398,6 +399,7 @@ export default function SemanticProfileEditor({
   function edit(mutate: (draft: SemanticStyleProfile) => void): void {
     const draft = structuredClone(semantic);
     mutate(draft);
+    draft.formality.label = formalityLabel(draft.formality.score);
     const parsed = SemanticStyleProfileSchema.safeParse(draft);
     if (!parsed.success) {
       setError("These values are not a valid semantic style profile, so nothing was saved.");

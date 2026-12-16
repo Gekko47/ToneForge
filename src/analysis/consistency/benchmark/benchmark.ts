@@ -183,7 +183,17 @@ export const CANDIDATE_MODELS: readonly ConsistencyDecisionProvider[] = [
     COST,
   ),
   candidate("over-eager", () => ({ holds: true, confidence: 0.9 }), COST),
-  candidate("under-eager", () => ({ holds: false, confidence: 0.9 }), COST),
+  candidate(
+    "under-eager",
+    (_fixtureId, question) => ({
+      // E-TEMPORAL-COMPARABLE is negated: false means the dates conflict, so
+      // the non-conflict answer is true. Every other question's conflict
+      // answer is true, so false misses it.
+      holds: question === "E-TEMPORAL-COMPARABLE",
+      confidence: 0.9,
+    }),
+    COST,
+  ),
   candidate(
     "definition-blind",
     (fixtureId, question) => ({
@@ -434,6 +444,14 @@ export function renderBenchmarkReport(result: BenchmarkResult): string {
   lines.push("- **A real model is not yet scored.** Wiring a live provider into the harness");
   lines.push("  is the open calibration gate recorded in `docs/project-state.md`. Until then,");
   lines.push("  no release claim rests on these numbers.");
+  lines.push("- **Context quality is not measured.** The harness scores per-check precision and");
+  lines.push("  recall, D-accuracy, E-calibration, stability, latency, and tokens; it has no");
+  lines.push("  context-quality metric, and the synthetic candidates ignore expanded context.");
+  lines.push("  This is an open R7 gap, not a passing result.");
+  lines.push("- **Corpus coverage has known gaps.** The fixtures cover C1–C10 with");
+  lines.push("  terminology/definitions, numeric/period, temporal, entity-attribute, unit and");
+  lines.push("  measurement-basis, status/update, reference, section-promise, and scope cases.");
+  lines.push("  They do not yet include attribution, delay, or quantum fixtures.");
   lines.push("- **The report is byte-for-byte asserted** by `report.test.ts`, so a change to");
   lines.push("  the corpus or the scoring must be reflected here in the same commit.");
   lines.push("");

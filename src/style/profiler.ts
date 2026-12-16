@@ -87,17 +87,12 @@ export async function buildStyleProfile(
   }
 
   /*
-   * Two shapes meet here, and which one depends on which prompt was sent.
-   *
-   * V2 answers are validated against the strict extraction schema: every group
-   * required, no defaults, and a factual-leakage check against the sample that was
-   * sent. A refusal is thrown as `StyleExtractionError` so the pane can show what
-   * went wrong rather than a generic provider failure.
-   *
-   * V1 answers are mapped by `migrateSemanticStyleFromV1` — deliberately the same
-   * function the v14 state migration uses, so a profile learned from the old
-   * prompt and one migrated from a v13 store reach V2 by identical rules. Two
-   * implementations of "what did V1 mean" would be two answers, and they drift.
+   * `buildStyleProfile` sends the V2 prompt and accepts only a strict V2 answer:
+   * every group required, no defaults, and a factual-leakage check against the
+   * sample that was sent. A refusal — including a V1-shaped answer that fails the
+   * strict extraction schema — is thrown as `StyleExtractionError` so the pane can
+   * show what went wrong rather than a generic provider failure. There is no V1
+   * fallback; a V1 answer is rejected rather than silently migrated.
    */
   const semantic = (() => {
     const outcome = parseSemanticStyleExtraction(parsed, sample.text);

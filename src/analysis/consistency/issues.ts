@@ -36,6 +36,8 @@ export interface IssueInput {
   readonly candidate: ConsistencyCandidate;
   readonly checkId: ConsistencyCheckId;
   readonly claims: readonly NormalisedClaim[];
+  /** The resolved driving pair, overriding candidate claim order when present. */
+  readonly pairClaimIds?: readonly [string, string];
   readonly dOutcome: DOutcome;
   readonly confidence: ConfidenceProfile;
   readonly deterministicAnswers: readonly IssueAnswer[];
@@ -118,13 +120,14 @@ function verdictOf(dOutcome: DOutcome): ConsistencyVerdict {
   return "unclear";
 }
 
-/** The two claims a candidate compared, in document order. */
+/** The two claims a candidate compared, in the resolved pair's order. */
 function pairOf(
   candidate: ConsistencyCandidate,
   claims: readonly NormalisedClaim[],
+  pairClaimIds?: readonly [string, string],
 ): [NormalisedClaim, NormalisedClaim] | null {
   const byId = new Map(claims.map((claim) => [claim.claim.id, claim]));
-  const ordered = candidate.claimIds
+  const ordered = (pairClaimIds ?? candidate.claimIds)
     .map((id) => byId.get(id))
     .filter((claim): claim is NormalisedClaim => claim !== undefined);
   const left = ordered[0];
@@ -158,7 +161,7 @@ function explain(input: IssueInput): string {
  * worse than dropping it.
  */
 export function buildIssue(input: IssueInput): ConsistencyIssue | null {
-  const pair = pairOf(input.candidate, input.claims);
+  const pair = pairOf(input.candidate, input.claims, input.pairClaimIds);
   if (pair === null) return null;
   const [left, right] = pair;
   const descriptor = consistencyCheck(input.checkId);

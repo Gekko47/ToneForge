@@ -10,11 +10,12 @@ const ALLOWED: SemanticGate = { allowed: true, blocker: null, remedy: null };
 function renderScope(
   reviewGate: SemanticGate,
   readGate: SemanticGate = ALLOWED,
+  tracking = false,
 ): ReturnType<typeof renderWithFluent> {
   return renderWithFluent(
     <SemanticReviewScope
       scope={null}
-      tracking={false}
+      tracking={tracking}
       emptyReason={null}
       unavailableReason={null}
       reviewing={false}
@@ -46,5 +47,29 @@ describe("SemanticReviewScope", () => {
     const describedBy = review.getAttribute("aria-describedby");
     expect(describedBy).not.toBeNull();
     expect(document.getElementById(describedBy ?? "")).toBe(blocker);
+  });
+
+  it("states tracking only when the subscription actually succeeded", () => {
+    const { rerender } = renderScope(ALLOWED, ALLOWED, false);
+    expect(screen.getByTestId("tf-semantic-tracking")).toHaveTextContent(
+      /does not report cursor movement/i,
+    );
+
+    rerender(
+      <SemanticReviewScope
+        scope={null}
+        tracking
+        emptyReason={null}
+        unavailableReason={null}
+        reviewing={false}
+        reviewGate={ALLOWED}
+        readGate={ALLOWED}
+        onReadSelection={vi.fn()}
+        onReview={vi.fn()}
+        onOpenSettings={vi.fn()}
+        onOpenSemanticStyle={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId("tf-semantic-tracking")).toHaveTextContent(/follows the cursor/i);
   });
 });

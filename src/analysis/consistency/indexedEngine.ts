@@ -102,6 +102,12 @@ export interface ConsistencyRunOptions {
   /** The decision role's model, for provenance. Falls back to the request model. */
   decisionModel?: string;
   signal?: AbortSignal;
+  /**
+   * Supersession guard. When supplied, the run stops when this returns false,
+   * so a newer run in the same surface cannot be overwritten by an older one
+   * that finishes later.
+   */
+  isCurrent?: () => boolean;
   onProgress?: (progress: {
     phase:
       | "segmenting"
@@ -133,6 +139,9 @@ function assertNotCancelled(options: ConsistencyRunOptions): void {
 
 async function assertCurrent(options: ConsistencyRunOptions, revision: string): Promise<void> {
   assertNotCancelled(options);
+  if (options.isCurrent !== undefined && !options.isCurrent()) {
+    throw new ConsistencyRunCancelled("stale", "A newer consistency run replaced this one.");
+  }
   if (options.currentRevision === undefined) return;
   const current = await options.currentRevision();
   if (current !== revision) {
@@ -140,32 +149,60 @@ async function assertCurrent(options: ConsistencyRunOptions, revision: string): 
   }
 }
 
-/**
- * Split text into statements for the preflight count.
- *
- * Deliberately the same coarse sentence split the old engine used: the
- * preflight counts what the run will segment, and a smarter splitter here
- * than in the run would count a different document than the one reviewed.
- */
-export function previewStatements(text: string): string[] {
-  return text
-    .split(/(?<=[.!?])\s+/)
-    .map((sentence) => sentence.trim())
-    .filter((sentence) => sentence.length > 0);
+/** A Markdown heading marker, the same convention extraction batching reads. */
+const HEADING_PATTERN = /^(#{1,6})\s+(.+?)\s*$/;
+
+function splitStatementsWithSections(text: string): { text: string; section: string }[] {
+  const result: { text: string; section: string }[] = [];
+  let section = "";
+  let buffer: string[] = [];
+  const flush = (): void => {
+    const joined = buffer.join("\n");
+    buffer = [];
+    joined
+      .split(/(?<=[.!?])\s+/)
+      .map((sentence) => sentence.trim())
+      .filter((sentence) => sentence.length > 0)
+      .forEach((sentence) => result.push({ text: sentence, section }));
+  };
+  text.split(/\r?\n/).forEach((line) => {
+    const heading = HEADING_PATTERN.exec(line);
+    if (heading !== null) {
+      flush();
+      section = heading[2] ?? "";
+      return;
+    }
+    buffer.push(line);
+  });
+  flush();
+  return result;
 }
 
 /**
- * Segment the document into statements with stable ids.
+ * Split text into statements for the preflight count.
  *
- * Ids are `s-<index>`: stable within a session, assigned after segmentation,
- * and the only statement-level identity the engine produces.
+ * Deliberately the same coarse sentence split the run uses, and the same
+ * Markdown-heading section attribution: the preflight counts what the run will
+ * segment, and a different splitter here would count a different document than
+ * the one reviewed.
  */
-export function segmentDocument(text: string, sections: readonly string[]): ConsistencyStatement[] {
-  const sentences = previewStatements(text);
-  return sentences.map((sentence, index) => ({
+export function previewStatements(text: string): string[] {
+  return splitStatementsWithSections(text).map((entry) => entry.text);
+}
+
+/**
+ * Segment the document into statements with stable ids and section identity.
+ *
+ * Section identity comes from the Markdown heading markers carried into the
+ * text (see `ConsistencyDocument`), not from a guessed style name. Ids are
+ * `s-<index>`: stable within a session, assigned after segmentation, and the
+ * only statement-level identity the engine produces.
+ */
+export function segmentDocument(text: string): ConsistencyStatement[] {
+  return splitStatementsWithSections(text).map((entry, index) => ({
     id: `s-${index}`,
-    text: sentence,
-    section: sections[0] ?? "",
+    text: entry.text,
+    section: entry.section,
     index,
   }));
 }
@@ -211,18 +248,46 @@ function coverage(
     decisionParseFailed: false,
   },
 ): ConsistencyCoverage {
+  const limitations = [...blockers];
+  if (quarantinedClaims > 0) {
+    limitations.push(
+      `${quarantinedClaims} claim(s) were quarantined because their evidence could not be validated and were not compared.`,
+    );
+  }
+  if (retrieval.blockOverflowSkipped > 0) {
+    limitations.push(
+      `${retrieval.blockOverflowSkipped} comparison(s) were skipped by the per-subject cap.`,
+    );
+  }
+  if (work.budgetExceeded > 0) {
+    limitations.push(
+      `${work.budgetExceeded} comparison(s) exceeded the adjudication budget and remained unresolved.`,
+    );
+  }
+  const unresolvedResidue = Math.max(0, work.unresolved - work.budgetExceeded);
+  if (unresolvedResidue > 0) {
+    limitations.push(
+      `${unresolvedResidue} comparison(s) remained unresolved without a usable decision answer.`,
+    );
+  }
+  if (work.decisionParseFailed) {
+    limitations.push(
+      "The decision model response could not be parsed as JSON; unanswered comparisons remained unresolved.",
+    );
+  }
   return ConsistencyCoverageSchema.parse({
     // `complete` is a discovery claim (ADR-0066): true only when nothing was
     // skipped and nothing was left unreviewed. Informational summaries are
     // notes, not limitations, so they must not force `complete` false — only a
-    // genuine blocker, unresolved work, a hit budget, a skipped comparison, or
-    // a quarantined claim does.
+    // genuine blocker, unresolved work, a hit budget, a skipped comparison, a
+    // quarantined claim, or a decision parse failure does.
     complete:
       blockers.length === 0 &&
       work.unresolved === 0 &&
       work.budgetExceeded === 0 &&
       retrieval.blockOverflowSkipped === 0 &&
-      quarantinedClaims === 0,
+      quarantinedClaims === 0 &&
+      !work.decisionParseFailed,
     statementsConsidered: statementsTotal,
     statementsTotal,
     comparisonsMade: retrieval.comparisonsMade,
@@ -230,7 +295,7 @@ function coverage(
     adjudicationsUsed: work.adjudicationsUsed,
     adjudicationsAvailable: maxAdjudications,
     perCheck: { ...retrieval.perCheck },
-    limitations: [...blockers],
+    limitations,
     modelAdjudicated: work.modelAdjudicated,
     quarantinedClaims,
     deterministicResolved: work.deterministicResolved,
@@ -241,6 +306,26 @@ function coverage(
     budgetExceeded: work.budgetExceeded,
     decisionParseFailed: work.decisionParseFailed,
   });
+}
+
+/**
+ * Map a post-model gate override to its D-outcome.
+ *
+ * A gate rejection's override is the proven state, not an ambiguity.
+ */
+export function outcomeForGateOverride(
+  overrideState: "consistent" | "conflict" | "not_comparable" | null,
+): DOutcome {
+  switch (overrideState) {
+    case "conflict":
+      return "D-CONFLICT";
+    case "consistent":
+      return "D-CONSISTENT";
+    case "not_comparable":
+      return "D-NOT-COMPARABLE";
+    default:
+      return "D-AMBIGUOUS";
+  }
 }
 
 /**
@@ -292,7 +377,7 @@ export async function runConsistencyReview(
   const startedAt = now();
   assertNotCancelled(options);
 
-  const statements = segmentDocument(request.document.text, request.document.sections);
+  const statements = segmentDocument(request.document.text);
   options.onProgress?.({ phase: "segmenting", fraction: 0.2, message: "Reading the document…" });
   await assertCurrent(options, request.document.revision);
 
@@ -337,7 +422,7 @@ export async function runConsistencyReview(
     );
   } else if (!request.allowUnredacted) {
     blockers.push(
-      "Extraction was skipped: the run did not opt out of redaction, so document text was not sent to the provider and nothing was compared.",
+      "Extraction was skipped: no class-level redaction is implemented, so document text was not sent unless you opt out of redaction for this run; nothing was compared.",
     );
   } else {
     options.onProgress?.({
@@ -447,15 +532,15 @@ export async function runConsistencyReview(
     // never reaches the model; a candidate the resolver settles is counted as
     // deterministic work; only the resolver's unresolved residue is queued for
     // the decision model.
-    let consistentCount = 0;
-    let conflictCount = 0;
-    let notComparableCount = 0;
     let unresolvedCount = 0;
+    let comparisonsMade = 0;
     const pendingModel: DeterministicResolution[] = [];
 
     resolutions.forEach((resolution, i) => {
       const candidate = retrieved.candidates[i]!;
-      const claimsForCandidate = candidate.claimIds
+      comparisonsMade += resolution.comparisonCount ?? 1;
+      const drivingClaimIds = resolution.pairClaimIds ?? candidate.claimIds;
+      const claimsForCandidate = drivingClaimIds
         .map((id) => claimsById.get(id))
         .filter((nc) => nc !== undefined);
       const gateResult = runPreModelGates(
@@ -465,8 +550,6 @@ export async function runConsistencyReview(
       );
       if (!gateResult.proceedToModel) {
         work.gated++;
-        if (gateResult.state === "consistent") consistentCount++;
-        else if (gateResult.state === "not_comparable") notComparableCount++;
         return;
       }
       if (resolution.state === "unresolved") {
@@ -475,7 +558,6 @@ export async function runConsistencyReview(
       }
       work.deterministicResolved++;
       if (resolution.state === "conflict") {
-        conflictCount++;
         // A proven conflict is a D-CONFLICT: the resolver proved the values
         // disagree, so no model call is needed to name the outcome.
         const deterministicAnswers = resolution.answers.map((a) => ({
@@ -497,6 +579,9 @@ export async function runConsistencyReview(
             candidate,
             checkId: resolution.checkId,
             claims: normalised,
+            ...(resolution.pairClaimIds === undefined
+              ? {}
+              : { pairClaimIds: resolution.pairClaimIds }),
             dOutcome,
             confidence,
             deterministicAnswers,
@@ -508,15 +593,10 @@ export async function runConsistencyReview(
         } else if (meetsReviewThreshold(confidence)) {
           work.reviewBandSuppressed++;
         }
-      } else if (resolution.state === "consistent") {
-        consistentCount++;
-      } else {
-        notComparableCount++;
       }
     });
 
-    retrieval.comparisonsMade =
-      consistentCount + conflictCount + notComparableCount + pendingModel.length;
+    retrieval.comparisonsMade = comparisonsMade;
 
     // R5: DecisionPlan compilation and decision adjudication
     if (pendingModel.length > 0 && decisionProvider !== undefined) {
@@ -549,7 +629,9 @@ export async function runConsistencyReview(
         work.adjudicationsUsed = plan.questions.length;
         let evaluation: ConsistencyDecisionEvaluation | null = null;
         try {
-          evaluation = await systemOne.evaluate(plan, options.signal);
+          evaluation = await systemOne.evaluate(plan, options.signal, {
+            includeRawText: plan.allowUnredacted === true,
+          });
         } catch {
           consistencyDebugLog("decision-error", {
             decisionProvider: decisionProvider.name,
@@ -594,13 +676,15 @@ export async function runConsistencyReview(
                 : [{ type: kind, candidateId: question.subjectId, parameters }];
             }),
           );
-          if (requests.length > 0) {
+          const cappedRequests = requests.slice(0, plan.budget.maxExpansions);
+          if (cappedRequests.length > 0) {
             const expanded = expandContext(
-              requests,
+              cappedRequests,
               indices,
               normalised,
               retrieved.candidates,
               request.document.text,
+              plan.budget.maxExpansions,
             );
             rerunPlan = {
               ...plan,
@@ -612,7 +696,9 @@ export async function runConsistencyReview(
               })),
             };
             try {
-              const rerun = await systemOne.evaluate(rerunPlan, options.signal);
+              const rerun = await systemOne.evaluate(rerunPlan, options.signal, {
+                includeRawText: rerunPlan.allowUnredacted === true,
+              });
               const merged = new Map(evaluation.answers.map((a) => [a.question, a]));
               rerun.answers.forEach((answer) => merged.set(answer.question, answer));
               evaluation = { ...evaluation, answers: [...merged.values()] };
@@ -658,7 +744,8 @@ export async function runConsistencyReview(
           const candidate = candidateById.get(resolution.candidateId);
           if (candidate === undefined) continue;
 
-          const claimsForCandidate = candidate.claimIds
+          const drivingClaimIds = resolution.pairClaimIds ?? candidate.claimIds;
+          const claimsForCandidate = drivingClaimIds
             .map((id) => claimsById.get(id))
             .filter((nc) => nc !== undefined);
           if (claimsForCandidate.length < 2) {
@@ -674,9 +761,6 @@ export async function runConsistencyReview(
             continue;
           }
 
-          work.decisionAdjudicated++;
-          work.modelAdjudicated++;
-
           // Find model answers for this candidate
           const candidateQuestions = plan.questions.filter(
             (q) => q.subjectId === resolution.candidateId,
@@ -686,10 +770,12 @@ export async function runConsistencyReview(
           // wrong answer when a candidate's questions are not at the start of
           // the plan.
           const answersByQuestionId = new Map(evaluation.answers.map((a) => [a.question, a]));
+          const isUsableAnswer = (answer: (typeof evaluation.answers)[number] | undefined) =>
+            answer !== undefined && answer.answer !== "unclear" && answer.confidence > 0;
           const modelAnswers = candidateQuestions
             .map((q) => {
               const answer = answersByQuestionId.get(q.id);
-              if (answer?.answer === "unclear") return null;
+              if (!isUsableAnswer(answer)) return null;
               // Strip the candidate prefix to get the E-question name for derivation lookups.
               const eQuestion = q.id.slice(resolution.candidateId.length + 1);
               return {
@@ -704,6 +790,19 @@ export async function runConsistencyReview(
               };
             })
             .filter((a): a is NonNullable<typeof a> => a !== null);
+          // Count the candidate as adjudicated only when at least one usable
+          // model answer exists. An all-unclear response is unresolved work,
+          // not model adjudication.
+          if (modelAnswers.length > 0) {
+            work.decisionAdjudicated++;
+            work.modelAdjudicated++;
+          }
+          const unresolvedQuestions = candidateQuestions
+            .filter((q) => !isUsableAnswer(answersByQuestionId.get(q.id)))
+            .map((q) => ({
+              question: q.id.slice(resolution.candidateId.length + 1),
+              reason: "no usable model answer",
+            }));
 
           const deterministicAnswers = resolution.answers.map((a) => ({
             question: a.question,
@@ -727,10 +826,12 @@ export async function runConsistencyReview(
           let dOutcome: DOutcome;
 
           if (!postGateResult.accept) {
-            // Post-model gate rejected the model's answers
+            // Post-model gate rejected the model's answers. The override state
+            // is the proven result, so the D-outcome follows it rather than
+            // being hardcoded to D-AMBIGUOUS.
             finalState = postGateResult.overrideState ?? "unresolved";
             reasonCodes = [...postGateResult.reasonCodes];
-            dOutcome = "D-AMBIGUOUS"; // Gate rejection means we can't determine
+            dOutcome = outcomeForGateOverride(postGateResult.overrideState);
           } else {
             // Derive D-outcome
             dOutcome = deriveDOutcome(
@@ -738,12 +839,24 @@ export async function runConsistencyReview(
               vector,
               modelAnswers,
               deterministicAnswers,
+              unresolvedQuestions,
             );
             reasonCodes = getDerivationReasonCodes(resolution.checkId, vector, dOutcome);
             finalState = stateForDOutcome(dOutcome);
           }
 
-          // Compute confidence
+          // Count unresolved outcomes; the rest are not surfaced as blockers.
+          if (finalState === "unresolved") {
+            unresolvedCount++;
+            continue;
+          }
+
+          // Only a contradiction becomes an issue. Consistent, not-comparable,
+          // and D-DIFFERENT-* outcomes are legitimate results, not findings.
+          if (dOutcome !== "D-CONFLICT") continue;
+
+          // Compute confidence for a contradiction, then apply the same
+          // presentation and review bands as the deterministic branch.
           const confidence = computeConfidence(
             resolution.checkId,
             vector,
@@ -751,22 +864,14 @@ export async function runConsistencyReview(
             deterministicAnswers,
             dOutcome,
           );
-
-          // Count outcomes
-          if (finalState === "consistent") consistentCount++;
-          else if (finalState === "conflict") conflictCount++;
-          else if (finalState === "not_comparable") notComparableCount++;
-          else unresolvedCount++;
-
-          if (finalState === "unresolved") continue;
-
-          // Only above-presentation candidates become issues; the review band
-          // (at or above review, below presentation) is retained as advisory.
           if (meetsPresentationThreshold(confidence)) {
             const issue = buildIssue({
               candidate,
               checkId: resolution.checkId,
               claims: normalised,
+              ...(resolution.pairClaimIds === undefined
+                ? {}
+                : { pairClaimIds: resolution.pairClaimIds }),
               dOutcome,
               confidence,
               deterministicAnswers,
@@ -820,6 +925,10 @@ export async function runConsistencyReview(
     finishedAt: now(),
   });
 
+  // Refuse to return or persist a report superseded by a newer run or a moved
+  // document.
+  await assertCurrent(options, request.document.revision);
+
   // R7: persist the audit record when a store is supplied. The record is what
   // makes a run reproducible — provenance, coverage, issues, and the evidence
   // hashes an exception rests on. No credential is ever part of it.
@@ -842,6 +951,7 @@ export async function runConsistencyReview(
         decisionProvider === undefined ? "none" : (options.decisionModel ?? request.model),
       questionSetVersion: "1.0",
       confidenceProfileVersion: "1.0",
+      allowUnredacted: request.allowUnredacted,
       createdAt: startedAt,
     });
     const record = buildAuditRecord(report, provenance, [...evidenceHashes]);

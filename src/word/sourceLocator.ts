@@ -151,14 +151,47 @@ export async function navigateToFinding(options: NavigateOptions): Promise<Navig
       const deletedRanges = await readDeletedRanges(context);
       let rawStart = alignReviewedToRaw(views.fullText, views.rawText, start);
       if (rawStart === -1) {
-        rawStart = reviewedToRawOffset(start, deletedRanges);
+        if (deletedRanges.length > 0) {
+          rawStart = reviewedToRawOffset(start, deletedRanges);
+        } else {
+          return {
+            navigated: false,
+            method: "unsupported" as const,
+            message: `Finding ${finding.id} cannot be aligned with the current document text.`,
+          };
+        }
       }
-      const located =
-        expected.length === 0
-          ? rawStart
-          : locateInRawView(views.rawText, expected, rawStart, deletedRanges);
-      const targetStart = located === -1 ? rawStart : located;
-      const targetEnd = located === -1 ? rawStart + expected.length : located + expected.length;
+      if (rawStart > views.rawText.length) {
+        return {
+          navigated: false,
+          method: "unsupported" as const,
+          message: `Finding ${finding.id} is outside the current document text.`,
+        };
+      }
+      let targetStart: number;
+      let targetEnd: number;
+      if (expected.length === 0) {
+        targetStart = rawStart;
+        targetEnd = rawStart;
+      } else {
+        const located = locateInRawView(views.rawText, expected, rawStart, deletedRanges);
+        if (located === -1) {
+          return {
+            navigated: false,
+            method: "unsupported" as const,
+            message: `Finding ${finding.id} no longer matches the current document text.`,
+          };
+        }
+        if (views.rawText.slice(located, located + expected.length) !== expected) {
+          return {
+            navigated: false,
+            method: "unsupported" as const,
+            message: `Finding ${finding.id} does not match the current document text at that position.`,
+          };
+        }
+        targetStart = located;
+        targetEnd = located + expected.length;
+      }
 
       /*
        * The finding's offsets are end-exclusive; `Range.set` wants the inclusive
@@ -220,6 +253,7 @@ async function readDeletedRanges(
       load?: (propertyNames: string | string[]) => unknown;
       items?: Array<{
         type?: string;
+        load?: (propertyNames: string | string[]) => unknown;
         getRange?: () => { start?: number; end?: number; load?: (p: string | string[]) => unknown };
       }>;
     };
@@ -231,19 +265,44 @@ async function readDeletedRanges(
     collection.load("items");
     await context.sync();
     const items = Array.isArray(collection.items) ? collection.items : [];
-    const ranges: Array<{ start: number; end: number }> = [];
+    /*
+     * Load `type` on each revision and `start`/`end` on each revision range in
+     * one batch, then sync before reading either. Reading a proxy property
+     * before its sync throws `PropertyNotLoaded` on a real host.
+     */
+    const pending: Array<{
+      item: { type?: string };
+      range: { start?: number; end?: number } | null;
+    }> = [];
     items.forEach((item) => {
-      if (item?.type !== "Deleted" || typeof item.getRange !== "function") return;
+      if (!item) return;
       try {
-        const range = item.getRange();
+        item.load?.("type");
+        const range = typeof item.getRange === "function" ? item.getRange() : null;
         range?.load?.(["start", "end"]);
-        ranges.push({ start: range?.start ?? -1, end: range?.end ?? -1 });
+        pending.push({ item, range });
       } catch {
-        // One unreadable range costs that revision's offsets, not the read.
+        // One unreadable revision costs that revision's offsets, not the read.
       }
     });
-    await context.sync();
-    return ranges.filter((range) => range.start >= 0 && range.end >= range.start);
+    if (pending.length > 0) await context.sync();
+    const ranges: Array<{ start: number; end: number }> = [];
+    pending.forEach(({ item, range }) => {
+      try {
+        if (item.type !== "Deleted" || range === null) return;
+        if (
+          typeof range.start === "number" &&
+          typeof range.end === "number" &&
+          range.start >= 0 &&
+          range.end >= range.start
+        ) {
+          ranges.push({ start: range.start, end: range.end });
+        }
+      } catch {
+        // One unreadable revision costs that revision's offsets, not the read.
+      }
+    });
+    return ranges;
   } catch {
     // A host that refuses the read yields no ranges; relocation still works.
     return [];
@@ -307,11 +366,21 @@ async function resolveStructuralRange(
       if (target !== undefined && (target.kind === "header" || target.kind === "footer")) {
         sectionIndex = target.sectionIndex;
       }
+      const structuralPath =
+        target !== undefined && "structuralPath" in target ? target.structuralPath : undefined;
+      const slotMatch =
+        /^body\/section\/\d+\/(?:header|footer)\/(Primary|FirstPage|EvenPages)$/.exec(
+          structuralPath ?? "",
+        );
+      if (slotMatch?.[1] === undefined) {
+        // The slot is part of the target path; without it the primary slot is a
+        // guess that could navigate a FirstPage or EvenPages finding wrong.
+        return null;
+      }
       const section = await sectionAt(sectionIndex);
       if (section === undefined) return null;
-      // The slot type (Primary/FirstPage/EvenPages) is not carried on the finding;
-      // the primary slot is the one a header/footer finding is about in practice.
-      const slot = unit === "header" ? section.getHeader("Primary") : section.getFooter("Primary");
+      const slotType = slotMatch[1] as Office.HeaderFooterType;
+      const slot = unit === "header" ? section.getHeader(slotType) : section.getFooter(slotType);
       if (!slot || typeof slot.getRange !== "function") return null;
       return slot.getRange("Whole");
     }

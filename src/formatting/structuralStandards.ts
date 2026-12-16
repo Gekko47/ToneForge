@@ -103,7 +103,7 @@ export const STRUCTURAL_STANDARD_LABELS: Readonly<
   lists: {
     label: "List level",
     reason:
-      "this Word version does not serve a list item's level, so a level set here is stored but never compared. The list style is still compared.",
+      "this Word version does not serve a list item's level, so a level set here is stored but never compared. The list style is compared only where the host serves style names.",
   },
   tables: {
     label: "Tables",

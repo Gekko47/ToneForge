@@ -132,12 +132,30 @@ const diffFields: readonly { label: string; path: readonly string[] }[] = [
   { label: "Decimal separator", path: ["typography", "decimalSeparator"] },
   { label: "Thousands separator", path: ["typography", "thousandsSeparator"] },
   { label: "Ellipsis", path: ["typography", "ellipsis"] },
+  { label: "Normalise whitespace", path: ["typography", "normaliseWhitespace"] },
+  { label: "Flag tabs", path: ["typography", "flagTabs"] },
+  { label: "Non-breaking space", path: ["typography", "nonBreakingSpace"] },
+  { label: "Slash spacing", path: ["typography", "slashSpacing"] },
+  { label: "Space before parenthesis", path: ["typography", "spaceBeforeParenthesis"] },
+  { label: "Space after hyphen", path: ["typography", "spaceAfterHyphen"] },
   // ND-13: the flat `houseStyle.preferredTerminology` / `houseStyle.bannedTerms`
   // diff entries are gone with the fields. Wording is diffed through the
-  // `language` section's own entries below, so a terminology edit still appears
-  // in the changelog.
+  // `language` section's own field entries below, so a terminology edit appears
+  // once rather than twice.
   { label: "Preferred terminology", path: ["language", "terminology"] },
+  { label: "Legacy preferred terminology", path: ["language", "legacyPreferredTerminology"] },
   { label: "Banned terms", path: ["language", "bannedTerms"] },
+  { label: "Required terms", path: ["language", "requiredTerms"] },
+  { label: "Capitalisation", path: ["language", "capitalisation"] },
+  { label: "Abbreviations", path: ["language", "abbreviations"] },
+  { label: "Numbers", path: ["language", "numbers"] },
+  { label: "Dates", path: ["language", "dates"] },
+  { label: "Currency", path: ["language", "currency"] },
+  { label: "Units", path: ["language", "units"] },
+  { label: "Time", path: ["language", "time"] },
+  { label: "List consistency", path: ["language", "lists"] },
+  { label: "Delimiter pairing", path: ["language", "delimiterPairing"] },
+  { label: "Locale", path: ["language", "locale"] },
   /*
    * `houseStyle.capitalization.sentenceCase` was removed here in ADR-0125, and it
    * was the more important of the two changes. A label list is not a declaration:
@@ -162,16 +180,12 @@ const diffFields: readonly { label: string; path: readonly string[] }[] = [
    */
   { label: "Spelling variant", path: ["houseStyle", "spellingVariant"] },
   /*
-   * The three sections spec section 6 adds, diffed as whole sections rather
-   * than field by field.
-   *
-   * Whole sections deliberately. These are large nested records whose leaves
-   * are mostly lists, and a per-leaf diff of a terminology list would emit one
-   * line per term — a changelog nobody reads. A reviewer asking "did the house
-   * style change" wants one line per section, and the value formatter already
-   * summarises a list as its length with its distinct values.
+   * Formatting and structure are diffed as whole sections. Their nested
+   * records have no individual diff entries, so one line per section is the
+   * contract. `language` is deliberately not listed as a whole section: its
+   * fields are diffed individually above, and a whole-section entry alongside
+   * them would report a terminology edit twice.
    */
-  { label: "Language conventions", path: ["language"] },
   { label: "Document formatting", path: ["formatting"] },
   { label: "Document structure", path: ["structure"] },
 ];

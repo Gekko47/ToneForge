@@ -3,8 +3,8 @@
  *
  * These are presentation contracts, so they are asserted on what is rendered.
  * The one thing they deliberately do *not* do is restate the review gate: a
- * correctable finding still goes through `reviewFinding` unchanged, and ND-11
- * recorded that path as already verified.
+ * correctable finding's Accept decision is resolved by the overlay through
+ * `reviewGate` and recorded by the deterministic review session.
  */
 
 import { describe, expect, it, vi } from "vitest";
@@ -32,9 +32,7 @@ function finding(overrides: Partial<Finding> = {}): Finding {
 }
 
 const actions = () => ({
-  onReview: vi.fn(),
   onSkip: vi.fn(),
-  onUndo: vi.fn(),
   onIgnore: vi.fn(),
 });
 
@@ -130,28 +128,22 @@ describe("the consistency variant", () => {
 
 describe("a finding ToneForge will not correct (UX-1)", () => {
   const manual = (): { reason: string; container: HTMLElement } => {
-    const approveRefusal = "a heading level is part of the document outline, not a paragraph style";
+    const reason = "a heading level is part of the document outline, not a paragraph style";
     const { container } = render(
       <FindingDetail
         finding={finding({
           deterministic: {
             profilePath: "structure.headingHierarchy",
             correctionAvailable: false,
-            correctionReason: approveRefusal,
+            correctionReason: reason,
           },
         })}
         variant="deterministic"
-        approveRefusal={approveRefusal}
         {...actions()}
       />,
     );
-    return { reason: approveRefusal, container };
+    return { reason, container };
   };
-
-  it("omits Approve rather than offering one that cannot be pressed", () => {
-    manual();
-    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
-  });
 
   it("keeps Go to text, which is what a manual correction needs", () => {
     manual();
@@ -172,12 +164,14 @@ describe("a finding ToneForge will not correct (UX-1)", () => {
 });
 
 describe("a finding ToneForge can correct", () => {
-  it("still offers Approve, and says nothing about manual correction", () => {
+  it("offers only Go to text, Skip, and Ignore, with no manual warning", () => {
     const { container } = render(
       <FindingDetail finding={finding()} variant="deterministic" {...actions()} />,
     );
 
-    expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Undo decision" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Skip" })).toBeEnabled();
     expect(container.querySelector(".tf-finding-manual")).toBeNull();
   });
 });

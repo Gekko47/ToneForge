@@ -185,4 +185,165 @@ describe("navigateToFinding", () => {
     expect(rangeMock.set).not.toHaveBeenCalled();
     expect(paragraphRange.select).toHaveBeenCalled();
   });
+
+  it("refuses rather than guessing when the expected text is not in the raw view", async () => {
+    const office = (globalThis as unknown as { Office: { run: ReturnType<typeof vi.fn> } }).Office;
+    office.run.mockImplementation(async (func: (context: unknown) => Promise<unknown>) =>
+      func({
+        document: {
+          body: {
+            text: "The slow brown fox",
+            load: vi.fn(),
+            getRange: vi.fn(() => rangeMock),
+            getReviewedText: vi.fn(() => ({
+              value: "The quick brown fox",
+              load: vi.fn(),
+            })),
+            getTrackedChanges: vi.fn(() => ({ load: vi.fn(), items: [] })),
+          },
+        },
+        sync: vi.fn(async () => undefined),
+      }),
+    );
+
+    const result = await navigateToFinding({
+      finding: makeFinding({ range: { start: 4, end: 9, unit: "character" } }),
+    });
+
+    expect(result).toMatchObject({ navigated: false, method: "unsupported" });
+    expect(result.message).toMatch(/align|match/i);
+    expect(rangeMock.set).not.toHaveBeenCalled();
+    expect(rangeMock.select).not.toHaveBeenCalled();
+  });
+
+  it("skips a tracked deleted occurrence of repeated text and verifies the raw slice", async () => {
+    const rawText = 'He said "live" "live".';
+    const reviewedText = 'He said "live".';
+    const deletedStart = 8;
+    const deletedEnd = 15;
+    let typeLoaded = false;
+    let rangeLoaded = false;
+    const deletedRange = {
+      get start() {
+        if (!rangeLoaded) throw new Error("start not loaded");
+        return deletedStart;
+      },
+      get end() {
+        if (!rangeLoaded) throw new Error("end not loaded");
+        return deletedEnd;
+      },
+      load: vi.fn((properties: string | string[]) => {
+        const names = Array.isArray(properties) ? properties : [properties];
+        if (names.includes("start") && names.includes("end")) rangeLoaded = true;
+      }),
+    };
+    const deletedItem = {
+      load: vi.fn((properties: string | string[]) => {
+        const names = Array.isArray(properties) ? properties : [properties];
+        if (names.includes("type")) typeLoaded = true;
+      }),
+      get type() {
+        if (!typeLoaded) throw new Error("type not loaded");
+        return "Deleted";
+      },
+      getRange: () => deletedRange,
+    };
+    const office = (globalThis as unknown as { Office: { run: ReturnType<typeof vi.fn> } }).Office;
+    office.run.mockImplementation(async (func: (context: unknown) => Promise<unknown>) =>
+      func({
+        document: {
+          body: {
+            text: rawText,
+            load: vi.fn(),
+            getRange: vi.fn(() => rangeMock),
+            getReviewedText: vi.fn(() => ({ value: reviewedText, load: vi.fn() })),
+            getTrackedChanges: vi.fn(() => ({ load: vi.fn(), items: [deletedItem] })),
+          },
+        },
+        sync: vi.fn(async () => undefined),
+      }),
+    );
+
+    const result = await navigateToFinding({
+      finding: makeFinding({ range: { start: 8, end: 14, unit: "character" } }),
+    });
+
+    expect(result).toMatchObject({ navigated: true, method: "offsets" });
+    expect(deletedItem.load).toHaveBeenCalledWith("type");
+    expect(deletedRange.load).toHaveBeenCalledWith(["start", "end"]);
+    // The deleted occurrence is skipped; the live occurrence starts at 15.
+    expect(rangeMock.set).toHaveBeenCalledWith({ start: 15, end: 20 });
+  });
+
+  it.each([
+    ["Primary", "header"],
+    ["FirstPage", "header"],
+    ["EvenPages", "header"],
+    ["Primary", "footer"],
+    ["FirstPage", "footer"],
+    ["EvenPages", "footer"],
+  ] as const)("navigates a %s %s finding to its own slot", async (slot, kind) => {
+    const slotRange = { select: vi.fn(), highlight: vi.fn() };
+    const getHeader = vi.fn(() => ({ getRange: () => slotRange }));
+    const getFooter = vi.fn(() => ({ getRange: () => slotRange }));
+    const office = (globalThis as unknown as { Office: { run: ReturnType<typeof vi.fn> } }).Office;
+    office.run.mockImplementation(async (func: (context: unknown) => Promise<unknown>) =>
+      func({
+        document: {
+          body: { text: "", load: vi.fn() },
+          sections: {
+            load: vi.fn(),
+            items: [{ getHeader, getFooter }],
+          },
+        },
+        sync: vi.fn(async () => undefined),
+      }),
+    );
+
+    const result = await navigateToFinding({
+      finding: makeFinding({
+        range: { start: 0, end: 1, unit: kind },
+        target: {
+          kind,
+          sectionIndex: 0,
+          index: 0,
+          structuralPath: `body/section/0/${kind}/${slot}`,
+        },
+      }),
+    });
+
+    expect(result).toMatchObject({ navigated: true, method: "nodeId" });
+    const resolver = kind === "header" ? getHeader : getFooter;
+    expect(resolver).toHaveBeenCalledWith(slot);
+    expect(slotRange.select).toHaveBeenCalled();
+  });
+
+  it("refuses a header/footer finding whose slot cannot be determined", async () => {
+    const slotRange = { select: vi.fn(), highlight: vi.fn() };
+    const getHeader = vi.fn(() => ({ getRange: () => slotRange }));
+    const office = (globalThis as unknown as { Office: { run: ReturnType<typeof vi.fn> } }).Office;
+    office.run.mockImplementation(async (func: (context: unknown) => Promise<unknown>) =>
+      func({
+        document: {
+          body: { text: "", load: vi.fn() },
+          sections: {
+            load: vi.fn(),
+            items: [{ getHeader, getFooter: vi.fn() }],
+          },
+        },
+        sync: vi.fn(async () => undefined),
+      }),
+    );
+
+    const result = await navigateToFinding({
+      finding: makeFinding({
+        range: { start: 0, end: 1, unit: "header" },
+        target: { kind: "header", sectionIndex: 0, index: 0 },
+      }),
+    });
+
+    expect(result).toMatchObject({ navigated: false, method: "unsupported" });
+    expect(getHeader).not.toHaveBeenCalled();
+    expect(slotRange.select).not.toHaveBeenCalled();
+  });
 });

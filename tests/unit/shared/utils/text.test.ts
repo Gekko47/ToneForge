@@ -11,6 +11,7 @@ import {
   monthNumber,
   locateInRawView,
   reviewedToRawOffset,
+  alignRawToReviewed,
   alignReviewedToRaw,
 } from "../../../../src/shared/utils/index";
 
@@ -166,6 +167,28 @@ describe("reviewedToRawOffset", () => {
   });
 });
 
+describe("alignRawToReviewed", () => {
+  it("maps a raw offset past a deleted run back into the reviewed view", () => {
+    // Raw "abXXcd" with [2, 4) deleted: reviewed offset 4 ('c' end) is raw 4.
+    expect(alignRawToReviewed("abcd", "abXXcd", 4)).toBe(2);
+  });
+
+  it("walks UTF-16 code units so an astral character does not drift the offset", () => {
+    // "😀ab" is 4 UTF-16 units: raw offset 2 is the start of "a" (reviewed 0),
+    // and the raw end offset 4 is the reviewed end 2.
+    expect(alignRawToReviewed("ab", "😀ab", 2)).toBe(0);
+    expect(alignRawToReviewed("ab", "😀ab", 4)).toBe(2);
+  });
+
+  it("returns -1 when the raw offset is past the raw text", () => {
+    expect(alignRawToReviewed("abc", "abc", 4)).toBe(-1);
+  });
+
+  it("returns 0 for an empty reviewed text", () => {
+    expect(alignRawToReviewed("", "anything", 0)).toBe(0);
+  });
+});
+
 describe("alignReviewedToRaw", () => {
   it("is the identity when the views are identical", () => {
     expect(alignReviewedToRaw("hello world", "hello world", 6)).toBe(6);
@@ -233,5 +256,12 @@ describe("alignReviewedToRaw", () => {
     const rawOffset = alignReviewedToRaw(reviewed, raw, reviewedOffset);
     expect(rawOffset).toBe(11);
     expect(locateInRawView(raw, '"', rawOffset, [])).toBe(11);
+  });
+
+  it("walks UTF-16 code units so an astral character does not drift the offset", () => {
+    // Raw "😀ab" is 4 UTF-16 units; the reviewed end offset 2 is raw 4, not 3.
+    expect(alignReviewedToRaw("ab", "😀ab", 2)).toBe(4);
+    // Shared astral prefix: reviewed UTF-16 offset 3 ('b') is raw offset 3.
+    expect(alignReviewedToRaw("😀ab", "😀ab", 3)).toBe(3);
   });
 });

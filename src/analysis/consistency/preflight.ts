@@ -6,13 +6,14 @@
  * `previewStatements` is the same splitter the engine segments with, so the
  * preflight counts the document that will be reviewed, not a different one.
  *
- * The redaction list is explicit. When the run has not opted out of redaction,
- * the list names what is withheld; when it has, the list says so plainly. A
- * user cannot consent to sending text they were not told would be sent.
+ * The redaction list is explicit and truthful about the current engine: there
+ * is no class-level redaction of the document text. Without the per-run
+ * unredacted opt-out, extraction does not run and nothing is sent to the
+ * provider. With it, exact statement text is sent and the list says so plainly.
+ * A user cannot consent to sending text they were not told would be sent.
  */
 
 import { previewStatements } from "./indexedEngine";
-import { CONSISTENCY_STORE_TTL_DAYS } from "./persistence/audit";
 
 export interface ConsistencyPreflight {
   /** Words the extraction pass will process. */
@@ -27,8 +28,6 @@ export interface ConsistencyPreflight {
   readonly allowUnredacted: boolean;
   /** What is withheld from the provider, or a statement that nothing is. */
   readonly redactionList: readonly string[];
-  /** The storage line, in the user's terms. */
-  readonly storageNote: string;
 }
 
 export interface PreflightInput {
@@ -38,35 +37,29 @@ export interface PreflightInput {
   readonly allowUnredacted: boolean;
 }
 
-/** The fields redaction strips before text leaves the add-in. */
-const REDACTED_FIELDS = [
-  "Party names and other named entities",
-  "Monetary amounts and quantities",
-  "Dates and periods",
-  "Quoted source text",
-] as const;
-
 /**
  * What is withheld for a given opt-out state.
  *
  * The single source of truth for the redaction list, shared by `buildPreflight`
  * and the preflight UI's per-run toggle so the two can never disagree about
  * what a run will send. With the opt-out, nothing is withheld and the list says
- * so; without it, the list names the fields that are stripped.
+ * so. Without it, the engine has no class-level redaction: it withholds the
+ * whole document by not running extraction at all.
  */
 export function redactionListFor(allowUnredacted: boolean): readonly string[] {
   return allowUnredacted
     ? ["Nothing is withheld: this run sends exact statement text to the provider."]
-    : REDACTED_FIELDS;
+    : [
+        "All document text: no class-level redaction is implemented, so extraction does not run and nothing is sent unless you opt out of redaction for this run.",
+      ];
 }
 
 /**
  * Measure the document and describe what the run will do.
  *
- * The redaction list is the honest one: with the opt-out, nothing is withheld
- * and the list says so; without it, the list names the fields that are
- * stripped. Either way the user is told which of the two runs they are
- * starting.
+ * The engine does not persist a review session in production, so there is no
+ * storage note to show. Claiming a temporary encrypted store or a TTL here
+ * would describe wiring that does not exist.
  */
 export function buildPreflight(input: PreflightInput): ConsistencyPreflight {
   const approximateWords = input.text.split(/\s+/).filter((word) => word.length > 0).length;
@@ -77,6 +70,5 @@ export function buildPreflight(input: PreflightInput): ConsistencyPreflight {
     maxAdjudications: input.maxAdjudications,
     allowUnredacted: input.allowUnredacted,
     redactionList: redactionListFor(input.allowUnredacted),
-    storageNote: `Temporary on this device · ${CONSISTENCY_STORE_TTL_DAYS} days`,
   };
 }

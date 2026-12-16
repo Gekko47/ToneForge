@@ -76,6 +76,33 @@ describe("validatePreservation — the hard tier", () => {
     expect(report.pass).toBe(true);
   });
 
+  it("accepts month-first and day-first notation for the same date in both directions", () => {
+    const dayToMonthFirst = validatePreservation("on 30 June 2025", "on June 30, 2025");
+    const monthToDayFirst = validatePreservation("on June 30, 2025", "on 30 June 2025");
+
+    expect(dayToMonthFirst.pass).toBe(true);
+    expect(dayToMonthFirst.warnings).toEqual([]);
+    expect(monthToDayFirst.pass).toBe(true);
+    expect(monthToDayFirst.warnings).toEqual([]);
+  });
+
+  it("accepts hyphenated and spaced forms of the same duration", () => {
+    const report = validatePreservation("a 42-day slip", "a 42 day slip");
+    expect(report.pass).toBe(true);
+    expect(report.warnings).toEqual([]);
+  });
+
+  it("refuses a hyphenated duration change or unit change as a hard difference", () => {
+    const changed = validatePreservation("a 42-day slip", "a 24-day slip");
+    expect(changed.pass).toBe(false);
+    expect(changed.changed[0]?.tier).toBe("hard");
+    expect(changed.changed[0]?.kind).toBe("duration");
+
+    const unitChanged = validatePreservation("a 42-day slip", "a 42-week slip");
+    expect(unitChanged.pass).toBe(false);
+    expect(unitChanged.changed[0]?.tier).toBe("hard");
+  });
+
   it("reports exactly one difference for a paragraph that contains one", () => {
     const report = validatePreservation(BASE, BASE.replace("42 days", "24 days"));
     expect(report.warnings.filter((warning) => warning.tier === "hard")).toHaveLength(1);

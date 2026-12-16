@@ -273,7 +273,7 @@ export default function DeterministicReview({
           onRescan={onRescanCoverage}
         />
         {uncheckedScopes.length > 0 && (
-          <p className="tf-coverage-blocked" role="status">
+          <p className="tf-coverage-blocked">
             Not checked: {uncheckedScopes.join(", ")}. Apply stays unavailable until read or made
             optional.
           </p>

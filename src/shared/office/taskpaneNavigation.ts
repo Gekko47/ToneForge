@@ -37,7 +37,18 @@ const TASKPANE_CHANNEL = "ToneForge.TaskpaneNavigation.live";
  * "the pane and the commands loaded different copies" is exactly the class of
  * defect this repository keeps meeting.
  */
-let pendingNavigation: TaskpaneNavigation | null = null;
+interface StoredNavigation extends TaskpaneNavigation {
+  /** Delivery identity, so storage and the live channel cannot dispatch one instruction twice. */
+  id?: string;
+}
+
+let pendingNavigation: StoredNavigation | null = null;
+let navigationSequence = 0;
+
+function nextNavigationId(): string {
+  navigationSequence += 1;
+  return `${Date.now().toString(36)}-${navigationSequence}-${Math.random().toString(36).slice(2)}`;
+}
 
 /**
  * The live channel, opened once per document and shared by every caller.
@@ -80,7 +91,6 @@ export type TaskpaneTarget =
   | "ai-review"
   | "profile"
   | "governance-policy"
-  | "pending-changes"
   /**
    * Semantic Review — the page that reviews a selection against a style.
    *
@@ -120,7 +130,6 @@ const TARGETS: readonly TaskpaneTarget[] = [
   "ai-review",
   "profile",
   "governance-policy",
-  "pending-changes",
   "semantic-review",
 ];
 
@@ -150,7 +159,11 @@ function getStorage(): Storage | null {
  * caller is told and does not open one.
  */
 export function setTaskpaneTarget(target: TaskpaneTarget, action?: TaskpaneAction): boolean {
-  const payload: TaskpaneNavigation = action === undefined ? { target } : { target, action };
+  const payload: StoredNavigation = {
+    target,
+    ...(action === undefined ? {} : { action }),
+    id: nextNavigationId(),
+  };
 
   /*
    * Three routes, in the order they should be trusted, and any one of them
@@ -211,13 +224,14 @@ export function setTaskpaneTarget(target: TaskpaneTarget, action?: TaskpaneActio
  * test asserting only that the call did not throw would pass on exactly that
  * host. The value is read back and compared.
  */
-function writeToStorage(payload: TaskpaneNavigation): boolean {
+function writeToStorage(payload: StoredNavigation): boolean {
   const storage = getStorage();
   if (!storage) return false;
 
+  const serialized = JSON.stringify(payload);
   let stored: string | null = null;
   try {
-    storage.setItem(TASKPANE_NAVIGATION_KEY, JSON.stringify(payload));
+    storage.setItem(TASKPANE_NAVIGATION_KEY, serialized);
     stored = storage.getItem(TASKPANE_NAVIGATION_KEY);
   } catch (error) {
     logger.warn("Could not store the task-pane instruction", {
@@ -228,15 +242,19 @@ function writeToStorage(payload: TaskpaneNavigation): boolean {
     return false;
   }
 
-  if (stored === null) {
+  if (stored !== serialized) {
     logger.warn("This host did not store the task-pane instruction", {
-      refusalCategory: "taskpane_navigation_storage_blocked",
+      refusalCategory:
+        stored === null
+          ? "taskpane_navigation_storage_blocked"
+          : "taskpane_navigation_storage_mismatch",
       verificationResult: "refused",
       target: payload.target,
       action: payload.action ?? null,
     });
+    return false;
   }
-  return stored !== null;
+  return true;
 }
 
 /**
@@ -246,6 +264,12 @@ function writeToStorage(payload: TaskpaneNavigation): boolean {
  * re-open a page, or re-run a scan, the next time the pane happened to mount.
  */
 export function consumeTaskpaneTarget(): TaskpaneNavigation | null {
+  const instruction = consumeInstruction();
+  return instruction === null ? null : toPublicNavigation(instruction);
+}
+
+/** Consume the instruction on every route, keeping its delivery id for dedupe. */
+function consumeInstruction(): StoredNavigation | null {
   /*
    * **Every** route is cleared on every consume, not only the one that answered.
    *
@@ -261,14 +285,60 @@ export function consumeTaskpaneTarget(): TaskpaneNavigation | null {
    * blocked host never really accepted.
    */
   const storage = getStorage();
-  const raw = storage?.getItem(TASKPANE_NAVIGATION_KEY) ?? null;
-  storage?.removeItem(TASKPANE_NAVIGATION_KEY);
+  let raw: string | null = null;
+  if (storage) {
+    /*
+     * Read and clear are separate failures. A clear that throws after a valid
+     * read must not discard the instruction just read; keep it and log the
+     * clear failure, so the host's storage problem is reported without turning
+     * a delivered command into a no-op.
+     */
+    try {
+      raw = storage.getItem(TASKPANE_NAVIGATION_KEY);
+    } catch (error) {
+      logger.warn("Could not read the task-pane instruction from storage", {
+        refusalCategory: "taskpane_navigation_storage_unavailable",
+        verificationResult: "refused",
+        error: describeError(error),
+      });
+    }
+    try {
+      storage.removeItem(TASKPANE_NAVIGATION_KEY);
+    } catch (error) {
+      logger.warn("Could not clear the task-pane instruction from storage", {
+        refusalCategory: "taskpane_navigation_storage_unavailable",
+        verificationResult: "refused",
+        error: describeError(error),
+      });
+    }
+  }
 
   const held = pendingNavigation;
   pendingNavigation = null;
 
-  return held ?? parseNavigation(raw);
+  if (held !== null) return held;
+  const parsed = parseNavigation(raw);
+  return parsed;
 }
+
+/**
+ * The window inside which two routes carrying one id-less legacy instruction
+ * are treated as the same delivery. The publisher attaches an id now, so this
+ * only protects against a duplicate from a pre-object message or string value.
+ */
+const LEGACY_SHAPE_DEDUPE_WINDOW_MS = 100;
+
+/**
+ * How many delivered instruction ids one subscriber remembers so a replay from
+ * the other delivery route is suppressed.
+ *
+ * ponytail: insertion-ordered set pruned at 256 entries. That covers every
+ * realistic burst and paired delivery; if an id could be replayed after 256
+ * newer instructions, upgrade to a Map keyed by id with a time window instead.
+ */
+const DELIVERED_ID_LIMIT = 256;
+
+type DeliverySource = "channel" | "storage";
 
 /**
  * Deliver a command issued while the pane is already open.
@@ -287,10 +357,70 @@ export function consumeTaskpaneTarget(): TaskpaneNavigation | null {
 export function subscribeToTaskpaneTarget(
   listener: (navigation: TaskpaneNavigation) => void,
 ): () => void {
+  let lastDeliveredShape: { shape: string; source: DeliverySource; at: number } | null = null;
+  const deliveredIds = new Set<string>();
+  const markDelivered = (id: string): boolean => {
+    if (deliveredIds.has(id)) return false;
+    deliveredIds.add(id);
+    if (deliveredIds.size > DELIVERED_ID_LIMIT) {
+      const oldest = deliveredIds.values().next().value;
+      if (oldest !== undefined) deliveredIds.delete(oldest);
+    }
+    return true;
+  };
+
+  /*
+   * One delivery owner for both routes, per subscriber. The publisher writes
+   * storage AND posts to the live channel, so a pane that receives both would
+   * dispatch the same instruction twice. The instruction id is the identity; a
+   * bounded set of recent ids means interleaved deliveries of two instructions
+   * cannot replay the older one after the newer one was delivered.
+   */
+  const deliver = (instruction: StoredNavigation | null, source: DeliverySource): void => {
+    if (instruction === null) return;
+    if (instruction.id !== undefined && instruction.id !== null) {
+      if (!markDelivered(instruction.id)) return;
+      // An id'd delivery is a distinct instruction; do not let the legacy
+      // paired-window state suppress a later id-less instruction of the same shape.
+      lastDeliveredShape = null;
+      listener(toPublicNavigation(instruction));
+      return;
+    }
+    const now = Date.now();
+    const shape = navigationShape(instruction);
+    /*
+     * A legacy instruction has no id, so the only duplicate we can recognise is
+     * the *other* route carrying the same instruction inside the paired delivery
+     * window. Two separate commands on one route are not a pair and both deliver.
+     */
+    if (
+      lastDeliveredShape !== null &&
+      lastDeliveredShape.shape === shape &&
+      lastDeliveredShape.source !== source &&
+      now - lastDeliveredShape.at < LEGACY_SHAPE_DEDUPE_WINDOW_MS
+    ) {
+      return;
+    }
+    lastDeliveredShape = { shape, source, at: now };
+    listener(toPublicNavigation(instruction));
+  };
+
   const onStorage = (event: StorageEvent): void => {
     if (event.key !== null && event.key !== TASKPANE_NAVIGATION_KEY) return;
-    const request = consumeTaskpaneTarget();
-    if (request !== null) listener(request);
+    /*
+     * Each subscriber reads the event payload itself. Consuming storage once
+     * before dispatching left every subscriber but the first with nothing when
+     * no live channel was available.
+     *
+     * The event payload and the consumed copy can be different instructions
+     * when writes interleave; deliver both rather than dropping the newer copy.
+     */
+    const fromEvent = parseNavigation(event.newValue);
+    const consumed = consumeInstruction();
+    deliver(fromEvent, "storage");
+    if (consumed !== null && (fromEvent === null || !sameInstruction(fromEvent, consumed))) {
+      deliver(consumed, "storage");
+    }
   };
   window.addEventListener("storage", onStorage);
 
@@ -305,8 +435,18 @@ export function subscribeToTaskpaneTarget(
    */
   const channel = getLiveChannel();
   const onMessage = (event: MessageEvent<unknown>): void => {
-    const request = parseNavigationMessage(event.data);
-    if (request !== null) listener(request);
+    const message = parseNavigationMessage(event.data);
+    if (message === null) return;
+    /*
+     * Deliver the channel message itself, then any distinct stored copy that
+     * was consumed. Delivering only the consumed copy dropped the channel
+     * instruction when a newer write had already replaced storage.
+     */
+    const stored = consumeInstruction();
+    deliver(message, "channel");
+    if (stored !== null && !sameInstruction(message, stored)) {
+      deliver(stored, "channel");
+    }
   };
   channel?.addEventListener("message", onMessage);
 
@@ -316,6 +456,23 @@ export function subscribeToTaskpaneTarget(
   };
 }
 
+function navigationShape(navigation: TaskpaneNavigation): string {
+  return `${navigation.target}:${navigation.action ?? ""}`;
+}
+
+/** Whether two routes carry the same logical instruction. */
+function sameInstruction(left: StoredNavigation, right: StoredNavigation): boolean {
+  if (left.id !== undefined && right.id !== undefined) return left.id === right.id;
+  if (left.id !== undefined || right.id !== undefined) return false;
+  return navigationShape(left) === navigationShape(right);
+}
+
+function toPublicNavigation(navigation: StoredNavigation): TaskpaneNavigation {
+  return navigation.action === undefined
+    ? { target: navigation.target }
+    : { target: navigation.target, action: navigation.action };
+}
+
 /**
  * Read one message off the live channel, validated rather than trusted.
  *
@@ -323,14 +480,19 @@ export function subscribeToTaskpaneTarget(
  * message came from and not about whether it is one of ours, and a listener that
  * casts whatever arrived would let a foreign value reach the navigation mapping.
  * It goes through the same `isTarget`/`isAction` guards as a stored instruction.
+ * A legacy message without an id is accepted; the publisher always includes one.
  */
-function parseNavigationMessage(data: unknown): TaskpaneNavigation | null {
+function parseNavigationMessage(data: unknown): StoredNavigation | null {
   if (typeof data !== "object" || data === null) return null;
-  const record = data as { target?: unknown; action?: unknown };
+  const record = data as { target?: unknown; action?: unknown; id?: unknown };
   if (!isTarget(record.target)) return null;
-  return isAction(record.action)
-    ? { target: record.target, action: record.action }
-    : { target: record.target };
+  const id = typeof record.id === "string" && record.id.length > 0 ? record.id : undefined;
+  return {
+    ...(isAction(record.action)
+      ? { target: record.target, action: record.action }
+      : { target: record.target }),
+    ...(id === undefined ? {} : { id }),
+  };
 }
 
 function isTarget(value: unknown): value is TaskpaneTarget {
@@ -347,17 +509,21 @@ function isAction(value: unknown): value is TaskpaneAction {
  * The value is read back and cleared before it is understood, so a malformed or
  * foreign value is simply dropped rather than blocking the next navigation.
  */
-function parseNavigation(raw: string | null): TaskpaneNavigation | null {
+function parseNavigation(raw: string | null): StoredNavigation | null {
   if (raw === null) return null;
   if (isTarget(raw)) return { target: raw };
   try {
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null) return null;
-    const record = parsed as { target?: unknown; action?: unknown };
+    const record = parsed as { target?: unknown; action?: unknown; id?: unknown };
     if (!isTarget(record.target)) return null;
-    return isAction(record.action)
-      ? { target: record.target, action: record.action }
-      : { target: record.target };
+    const id = typeof record.id === "string" && record.id.length > 0 ? record.id : undefined;
+    return {
+      ...(isAction(record.action)
+        ? { target: record.target, action: record.action }
+        : { target: record.target }),
+      ...(id === undefined ? {} : { id }),
+    };
   } catch {
     return null;
   }

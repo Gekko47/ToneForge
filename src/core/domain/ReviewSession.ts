@@ -37,8 +37,8 @@ export const ReviewSessionIdentitySchema = z.object({
   contentHash: z.string().trim().min(1),
   structuralHash: z.string().trim().min(1),
   profileId: z.string().uuid(),
-  profileRevision: z.number().int().nonnegative(),
-  governancePolicyRevision: z.number().int().nonnegative(),
+  profileRevision: z.number().int().positive(),
+  governancePolicyRevision: z.number().int().positive(),
   coverageFingerprint: z.string().trim().min(1),
 });
 export type ReviewSessionIdentity = z.infer<typeof ReviewSessionIdentitySchema>;

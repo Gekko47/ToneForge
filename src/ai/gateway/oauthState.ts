@@ -1,5 +1,11 @@
 /**
- * OAuth client state machine (Phase 4).
+ * OAuth client state machine (Phase 4) — pure validation scaffolding retained
+ * for a future Phase 6 connection surface.
+ *
+ * Nothing in `src/` currently calls this module and it is not re-exported from
+ * the gateway barrel; there is no deployment flag wired to it yet (ADR-0060).
+ * It stays as reviewed, unit-tested pure validation logic for the OAuth
+ * exchange Phase 6 will add.
  *
  * The add-in never runs the authorization-code exchange itself. The production
  * gateway owns the client secret, the token exchange, encryption at rest, and

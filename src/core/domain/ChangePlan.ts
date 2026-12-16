@@ -31,7 +31,7 @@ export const ChangePlanSchema = z
     /** Version 1 accepts legacy changes; version 2 requires preconditions and approval checks. */
     schemaVersion: z.union([z.literal(1), z.literal(2)]).optional(),
     /** Governance policy revision captured when the plan was created. */
-    governancePolicyRevision: z.number().int().nonnegative().optional(),
+    governancePolicyRevision: z.number().int().positive().optional(),
     id: z.string().uuid(),
     docHash: z.string().trim().min(1),
     baseDocId: z.string().trim().min(1),

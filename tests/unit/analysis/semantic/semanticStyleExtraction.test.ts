@@ -243,6 +243,27 @@ describe("parseSemanticStyleExtraction", () => {
     expect(outcome.refusal.tokens).toContain("Ardmore Construction Group");
   });
 
+  it("refuses a lowercase or possessive party name paraphrased in a description", () => {
+    const leaked = extraction({
+      tone: {
+        primary: "analytical",
+        secondary: ["restrained"],
+        description: "the approach of ardmore construction group's reporting",
+      },
+    });
+    const outcome = parseSemanticStyleExtraction(
+      leaked,
+      "The Contractor (Ardmore Construction Group) notified the Employer on 30 June 2025.",
+    );
+    expect(outcome.ok).toBe(false);
+    if (outcome.ok) return;
+    expect(outcome.refusal.reason).toBe("factualLeakage");
+    if (outcome.refusal.reason !== "factualLeakage") return;
+    expect(outcome.refusal.tokens.map((token) => token.toLowerCase())).toContain(
+      "ardmore construction group",
+    );
+  });
+
   it("refuses a description that quotes a figure from the sample", () => {
     const leaked = extraction({
       register: { primary: "expert", description: "the figure used was £1,240,000" },

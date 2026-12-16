@@ -28,7 +28,11 @@ import {
   type SemanticReviewOutcome,
   type SemanticSampleEvidence,
 } from "../domain/SemanticReviewSession";
-import { LlmRoleBindingsSchema, createEmptyRoleBindings } from "../domain/LlmRole";
+import {
+  DecisionFallbackPolicySchema,
+  LlmRoleBindingsSchema,
+  createEmptyRoleBindings,
+} from "../domain/LlmRole";
 import { type PersistedState } from "./persistence";
 
 export const CURRENT_STATE_VERSION = 15;
@@ -53,7 +57,6 @@ function seedGovernanceProfile(style: StyleProfile): GovernanceProfile {
     version: 1,
     style,
     rules: [],
-    terminology: {},
     scope: {},
     protection: {},
     editorial: {},
@@ -418,9 +421,10 @@ function normalizeLegacyOrigin(value: string): string | null {
  * Keep only well-formed connection records, keyed by their own `connectionId`.
  *
  * v14 and earlier keyed by provider id; v15 keys by connection id so two
- * connections to the same provider can coexist. A record whose key does not
- * match its own `connectionId` is dropped: a mis-keyed record would let the
- * registry construct an adapter for a connection the user did not configure.
+ * connections to the same provider can coexist. The input key is ignored and
+ * the record's own `connectionId` is canonical, so a v14 provider-keyed map is
+ * re-keyed mechanically; two entries claiming the same connectionId collapse to
+ * the last valid one.
  */
 function normalizeProviderConnections(raw: unknown): PersistedState["providerConnections"] {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
@@ -493,7 +497,10 @@ function readCurrentState(obj: Record<string, unknown>): PersistedState {
     semanticReviewOutcomes: normalizeSemanticReviewOutcomes(obj.semanticReviewOutcomes),
     governanceProfiles: normalizeGovernanceProfiles(obj.governanceProfiles),
     governanceHistory: normalizeGovernanceHistory(obj.governanceHistory, obj.governanceProfiles),
-    activeGovernanceProfileId: normalizeActiveGovernanceProfileId(obj.activeGovernanceProfileId),
+    activeGovernanceProfileId: normalizeActiveGovernanceProfileId(
+      obj.activeGovernanceProfileId,
+      normalizeGovernanceProfiles(obj.governanceProfiles),
+    ),
     settings: normalizeSettings(obj.settings),
     providerConnections: normalizeProviderConnections(obj.providerConnections),
     llmRoleBindings: normalizeRoleBindings(
@@ -509,6 +516,10 @@ function readLegacyState(obj: Record<string, unknown>): PersistedState {
   const governanceProfiles = seedMissingGovernance(
     normalizeGovernanceProfiles(obj.governanceProfiles),
     records,
+  );
+  const storedGovernanceId = normalizeActiveGovernanceProfileId(
+    obj.activeGovernanceProfileId,
+    governanceProfiles,
   );
   return {
     version: CURRENT_STATE_VERSION,
@@ -526,11 +537,16 @@ function readLegacyState(obj: Record<string, unknown>): PersistedState {
     // Pre-v3 state had no governance id, so the active style profile is the
     // only governance policy that can have been in force.
     activeGovernanceProfileId:
-      normalizeActiveGovernanceProfileId(obj.activeGovernanceProfileId) ?? activeProfileId,
+      storedGovernanceId ??
+      (activeProfileId !== null &&
+      Object.prototype.hasOwnProperty.call(governanceProfiles, activeProfileId)
+        ? activeProfileId
+        : null),
     settings: normalizeSettings(obj.settings),
     // Pre-v8 state predates provider connections entirely, so there is nothing
     // to derive; the settings themselves still migrate through normalizeSettings.
     providerConnections: {},
+    llmRoleBindings: createEmptyRoleBindings(),
   };
 }
 
@@ -712,7 +728,9 @@ function normalizeGovernanceHistory(
   for (const [id, snapshots] of Object.entries(raw as Record<string, unknown>)) {
     if (!z.string().uuid().safeParse(id).success || !Array.isArray(snapshots)) continue;
     const valid = snapshots
-      .map((snapshot) => GovernanceProfileSchema.safeParse(snapshot))
+      .map((snapshot) =>
+        GovernanceProfileSchema.safeParse(normalizeStoredGovernanceVersion(snapshot)),
+      )
       .filter(
         (entry): entry is { success: true; data: GovernanceProfile } =>
           entry.success && entry.data.id === id,
@@ -831,23 +849,42 @@ function normalizeSemanticReviewOutcomes(raw: unknown): SemanticReviewOutcome[] 
   return collapsed.sort((a, b) => a.at.localeCompare(b.at));
 }
 
+/**
+ * A governance profile stored before versions had to be positive could carry
+ * version 0. The revision schemas require positive integers, so a loaded v0
+ * policy would parse in the store and then fail when a review-session identity
+ * cited its version. Normalize the stored value to 1 before parsing.
+ */
+function normalizeStoredGovernanceVersion(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const record = value as Record<string, unknown>;
+  if (typeof record.version === "number" && record.version < 1) {
+    return { ...record, version: 1 };
+  }
+  return value;
+}
+
 function normalizeGovernanceProfiles(raw: unknown): Record<string, GovernanceProfile> {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return DEFAULT_GOVERNANCE_PROFILES;
   }
   const result: Record<string, GovernanceProfile> = {};
   for (const [id, profile] of Object.entries(raw as Record<string, unknown>)) {
-    const parsed = GovernanceProfileSchema.safeParse(profile);
-    if (parsed.success) {
+    if (!z.string().uuid().safeParse(id).success) continue;
+    const parsed = GovernanceProfileSchema.safeParse(normalizeStoredGovernanceVersion(profile));
+    if (parsed.success && parsed.data.id === id) {
       result[id] = parsed.data;
     }
   }
   return result;
 }
 
-function normalizeActiveGovernanceProfileId(raw: unknown): string | null {
+function normalizeActiveGovernanceProfileId(
+  raw: unknown,
+  profiles: Record<string, GovernanceProfile>,
+): string | null {
   if (typeof raw !== "string") return null;
-  return raw;
+  return Object.prototype.hasOwnProperty.call(profiles, raw) ? raw : null;
 }
 
 function normalizeProfiles(raw: unknown): StyleProfile[] {
@@ -890,9 +927,13 @@ function normalizeSettings(raw: unknown): PersistedState["settings"] {
   const parsed = z.record(z.string(), z.unknown()).safeParse(raw);
   if (!parsed.success) return { ...DEFAULT_SETTINGS };
   const stored = parsed.data;
+  const fallbackPolicy = DecisionFallbackPolicySchema.safeParse(stored.decisionFallbackPolicy);
   const settings: PersistedState["settings"] = {
     ...DEFAULT_SETTINGS,
     openAiCredentialMode: "broker",
+    decisionFallbackPolicy: fallbackPolicy.success
+      ? fallbackPolicy.data
+      : DEFAULT_SETTINGS.decisionFallbackPolicy,
     // An unrecognised provider must fail closed to the offline stub rather
     // than be described as though it were a usable remote one.
     llmProvider: isProviderId(stored.llmProvider)

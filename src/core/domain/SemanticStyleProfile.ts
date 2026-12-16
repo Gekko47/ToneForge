@@ -22,8 +22,9 @@
  *    answer** — a sparse response would parse here into a fully default-filled
  *    profile and the user would be shown "tone: neutral, register: professional"
  *    as though it had been learned. Model output is validated against
- *    `SemanticStyleExtractionSchema` (P2), which has no defaults, and is then
- *    transformed into this shape.
+ *    `SemanticStyleExtractionSchema` (P2), whose groups are required and whose
+ *    omitted leaves are filled from persisted defaults only after the group is
+ *    answered, and is then transformed into this shape.
  *
  * 3. **The free-text fields are the leak surface.** `description` and `notes`
  *    exist because some nuance will not fit an enum, and they are exactly where
@@ -50,8 +51,8 @@ export const SEMANTIC_STYLE_SCHEMA_VERSION = 2;
  * uninitialised-binding hazard `profileSelectors.ts` documents for the CommonJS
  * interop the build uses. The direction is `StyleProfile` → `SemanticStyleProfile`
  * and nothing back; `StyleProfile` re-exports this schema for the migration's
- * convenience, so callers still have one import site to change when V1 is
- * retired in state v15.
+ * convenience. V1 blocks are still present in older stores and are mapped on
+ * read, including on state v15, so this schema remains part of the read path.
  */
 export const LegacySemanticProfileV1Schema = z.object({
   tone: z.string().trim().min(1).default("neutral"),
@@ -127,9 +128,10 @@ export type FormalityProfile = z.infer<typeof FormalityProfileSchema>;
 /**
  * Derive a human-readable label from a formality score.
  *
- * The label is computed, not stored, so it cannot disagree with the score.
- * A free-text label was a leak surface (R1) and a partial duplicate of the
- * score (D4); deriving it eliminates both.
+ * The label is computed, not authored: the editor normalises it from the score
+ * on every edit and the read-only view derives it on display, so a stored label
+ * cannot disagree with the score. A free-text label was a leak surface (R1) and
+ * a partial duplicate of the score (D4); deriving it eliminates both.
  */
 export function formalityLabel(score: number): string {
   if (score <= 25) return "informal";
@@ -333,8 +335,8 @@ export type LexicalSemanticProfile = z.infer<typeof LexicalSemanticProfileSchema
  * The v14 migration writes here anything it cannot map, so a profile the user
  * learned is never silently degraded into a default one. The engine never reads
  * this object; it exists so the editor can say what the profile used to say, and
- * so `recallRevisionAsDraft` has something to restore. Removed in state v15 with
- * an ADR.
+ * so `recallRevisionAsDraft` has something to restore. Retained after v15 so a
+ * migrated profile's history is not silently erased.
  */
 export const LegacySemanticV1Schema = z.object({
   /** No V2 home: a readability measure, not a style trait. */
@@ -518,10 +520,10 @@ function isLegacySemanticStyleBlock(value: unknown): boolean {
  * behaving correctly and hiding the loss).
  *
  * Putting it here means one implementation, on every read path — migration,
- * persistence, governance snapshots, the revision trail — and one place to delete
- * in state v15. The cost is that the domain schema is no longer a pure
- * description of V2; that is stated rather than hidden, and the pure-V2 schema
- * stays exported for callers that genuinely have V2 in hand.
+ * persistence, governance snapshots, the revision trail — including state v15.
+ * The cost is that the domain schema is no longer a pure description of V2; that
+ * is stated rather than hidden, and the pure-V2 schema stays exported for
+ * callers that genuinely have V2 in hand.
  */
 export const StoredSemanticStyleSchema = z.preprocess(
   (value) => (isLegacySemanticStyleBlock(value) ? migrateSemanticStyleFromV1(value) : value),
@@ -548,7 +550,8 @@ export type StoredSemanticStyle = z.output<typeof StoredSemanticStyleSchema>;
  */
 export function migrateSemanticStyleFromV1(input: unknown): SemanticStyleProfile {
   const raw = (typeof input === "object" && input !== null ? input : {}) as Record<string, unknown>;
-  const v1 = LegacySemanticProfileV1Schema.parse(raw);
+  const legacy = LegacySemanticProfileV1Schema.safeParse(raw);
+  const v1 = legacy.success ? legacy.data : LegacySemanticProfileV1Schema.parse({});
 
   /*
    * A V1 free string becomes a V2 `description` only when the block actually
@@ -573,7 +576,7 @@ export function migrateSemanticStyleFromV1(input: unknown): SemanticStyleProfile
           ? ("plain" as const)
           : ("professional" as const);
 
-  return SemanticStyleProfileSchema.parse({
+  const candidate = SemanticStyleProfileSchema.safeParse({
     tone: { primary: "neutral", secondary: [], description: described("tone") },
     voice: {
       person: "impersonal",
@@ -597,7 +600,10 @@ export function migrateSemanticStyleFromV1(input: unknown): SemanticStyleProfile
           ? ("forensic" as const)
           : ("direct-analytical" as const),
     lexicalPreferences: {
-      toneAvoid: v1.avoidWords,
+      toneAvoid: v1.avoidWords
+        .map((word) => word.trim())
+        .filter((word) => word.length > 0)
+        .slice(0, 100),
       prefersNeutralVerbs: true,
       evaluativeLanguage: "restrained",
     },
@@ -610,6 +616,7 @@ export function migrateSemanticStyleFromV1(input: unknown): SemanticStyleProfile
       rhetoricalStyle: described("rhetoricalStyle"),
     },
   });
+  return candidate.success ? candidate.data : SemanticStyleProfileSchema.parse({});
 }
 
 /**

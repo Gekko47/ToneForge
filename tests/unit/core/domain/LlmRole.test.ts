@@ -10,6 +10,7 @@ import {
   assertRoleSchemasAreSecretFree,
   createEmptyRoleBindings,
   isBindingUsable,
+  isPlainStringSchema,
   schemaCouldHoldSecret,
 } from "../../../../src/core/domain/LlmRole";
 
@@ -198,6 +199,22 @@ describe("assertRoleSchemasAreSecretFree", () => {
     // Any OTHER string field would fail the reflection test.
     expect(() => assertRoleSchemasAreSecretFree()).not.toThrow();
   });
+
+  it("refuses a new binding field that could hold a secret", () => {
+    const extended = LlmRoleBindingSchema.extend({ secret: z.unknown() });
+    expect(() => assertRoleSchemasAreSecretFree({ binding: extended })).toThrow(/secret/);
+  });
+
+  it("refuses a new top-level bindings field that could hold a secret", () => {
+    const extended = LlmRoleBindingsSchema.extend({ apiKey: z.string() });
+    expect(() => assertRoleSchemasAreSecretFree({ bindings: extended })).toThrow(/apiKey/);
+  });
+
+  it("refuses a fallback policy that is no longer a secret-free enum", () => {
+    expect(() => assertRoleSchemasAreSecretFree({ fallbackPolicy: z.string() })).toThrow(
+      /DecisionFallbackPolicySchema/,
+    );
+  });
 });
 
 describe("schemaCouldHoldSecret", () => {
@@ -214,9 +231,49 @@ describe("schemaCouldHoldSecret", () => {
     expect(schemaCouldHoldSecret(z.string().optional().nullable())).toBe(true);
   });
 
+  it("unwraps effects, readonly, catch, brand, and lazy wrappers", () => {
+    expect(schemaCouldHoldSecret(z.string().refine(() => true))).toBe(true);
+    expect(schemaCouldHoldSecret(z.string().transform((value) => value))).toBe(true);
+    expect(schemaCouldHoldSecret(z.string().readonly())).toBe(true);
+    expect(schemaCouldHoldSecret(z.string().catch(""))).toBe(true);
+    expect(schemaCouldHoldSecret(z.string().brand<"Token">())).toBe(true);
+    expect(schemaCouldHoldSecret(z.lazy(() => z.string()))).toBe(true);
+  });
+
+  it("recurses into records and union options", () => {
+    expect(schemaCouldHoldSecret(z.record(z.string(), z.string()))).toBe(true);
+    expect(schemaCouldHoldSecret(z.union([z.number(), z.string()]))).toBe(true);
+    expect(
+      schemaCouldHoldSecret(
+        z.discriminatedUnion("kind", [z.object({ kind: z.literal("a"), token: z.string() })]),
+      ),
+    ).toBe(true);
+    expect(schemaCouldHoldSecret(z.record(z.string(), z.number()))).toBe(false);
+  });
+
   it("does not flag a non-string schema", () => {
     expect(schemaCouldHoldSecret(z.boolean())).toBe(false);
     expect(schemaCouldHoldSecret(z.enum(["a", "b"]))).toBe(false);
     expect(schemaCouldHoldSecret(z.boolean().optional())).toBe(false);
+  });
+
+  it("fails closed for any, unknown, and composite schemas that can carry a string", () => {
+    expect(schemaCouldHoldSecret(z.any())).toBe(true);
+    expect(schemaCouldHoldSecret(z.unknown())).toBe(true);
+    expect(
+      schemaCouldHoldSecret(z.intersection(z.object({}), z.object({ token: z.string() }))),
+    ).toBe(true);
+    expect(schemaCouldHoldSecret(z.tuple([z.string(), z.number()]))).toBe(true);
+    expect(schemaCouldHoldSecret(z.map(z.string(), z.string()))).toBe(true);
+    expect(schemaCouldHoldSecret(z.set(z.string()))).toBe(true);
+    expect(schemaCouldHoldSecret(z.string().pipe(z.string()))).toBe(true);
+  });
+});
+
+describe("isPlainStringSchema", () => {
+  it("accepts only a plain string behind optional/default/nullable wrappers", () => {
+    expect(isPlainStringSchema(z.string().trim().min(1).optional())).toBe(true);
+    expect(isPlainStringSchema(z.string().refine(() => true))).toBe(false);
+    expect(isPlainStringSchema(z.record(z.string(), z.string()))).toBe(false);
   });
 });

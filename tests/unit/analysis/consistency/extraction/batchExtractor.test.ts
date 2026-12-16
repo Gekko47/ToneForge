@@ -119,6 +119,31 @@ describe("Pass A local extraction", () => {
     });
   });
 
+  it("carries the programme context into the extracted claim", async () => {
+    const provider = new MockAdapter({
+      responses: {
+        "six-week": response([
+          rawClaim({
+            programme: {
+              type: "accepted_baseline",
+              identifier: "P-001",
+              revision: "Rev C",
+              dataDate: { raw: "1 April 2026", coarse: false },
+            },
+          }),
+        ]),
+      },
+    });
+    const result = await extract(provider);
+    expect(result.quarantined).toEqual([]);
+    expect(result.claims[0]?.programme).toEqual({
+      type: "accepted_baseline",
+      identifier: "P-001",
+      revision: "Rev C",
+      dataDate: { raw: "1 April 2026", coarse: false },
+    });
+  });
+
   it("sends one prompt per batch, keyed by the batch's own text", async () => {
     const twoSectionDocument: ConsistencyDocument = {
       revision: "doc-extract",

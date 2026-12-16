@@ -26,7 +26,7 @@ lists what I think the plan is still missing entirely.
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | "Ten selections in 200 ms produce one host call."                    | [`createNavigationGuard`](../src/word/navigationGuard.ts:16) documents and implements a different contract: at most one jump in flight plus one replaceable queued request, so a burst of ten produces **two** host calls. My wording was copied from the original plan, which specified a contract the implementation deliberately does not honour. The revision's replacement — assert bounded, non-overlapping calls and latest-queued settlement — is the right test. |
 | "Give the body node its acquired text so the in-scope check passes." | Wrong. [`buildCoverage`](../src/analysis/coverage.ts:117) accepts any included node with non-empty text; headings and list items already satisfy it. Adding body text to satisfy a coverage predicate is fixing the wrong end.                                                                                                                                                                                                                                            |
-| "Collapse the two Apply gates into one."                             | Under-specified and slightly dangerous. The layered checks in [`PendingChanges`](../src/taskpane/components/PendingChanges.tsx:76), the Dashboard callback, and [`applyReviewedPlan`](../src/reformat/orchestrator.ts:543) are defence in depth. The correct change is one shared _user-facing readiness explanation_, with the fail-closed checks left in place. The revision says exactly that.                                                                         |
+| "Collapse the two Apply gates into one."                             | Under-specified and slightly dangerous. The layered checks in `PendingChanges`, the Dashboard callback, and [`applyReviewedPlan`](../src/reformat/orchestrator.ts:543) are defence in depth. The correct change is one shared _user-facing readiness explanation_, with the fail-closed checks left in place. The revision says exactly that.                                                                                                                             |
 
 Two further revisions are genuine improvements I had not considered:
 
@@ -140,7 +140,7 @@ second, which is a two-line provable chain and matches the screenshot exactly:
    `unprocessed`.
 3. [`coverage.ts:176`](../src/analysis/coverage.ts:176) derives `complete` from
    `unprocessed.length === 0`, so `complete` is `false`.
-4. [`PendingChanges.tsx:76`](../src/taskpane/components/PendingChanges.tsx:76) and
+4. `PendingChanges.tsx:76` and
    [`orchestrator.ts:543`](../src/reformat/orchestrator.ts:543) both refuse Apply.
 
 The screenshot's `unprocessed` line is that exact string, and the screenshot

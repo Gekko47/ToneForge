@@ -9,6 +9,7 @@ import {
   decisionProviderFromState,
   generalModelFromState,
   generalProviderFromState,
+  generalProviderNameFromState,
   isGeneralRoleConfigured,
 } from "../settings/providerComposition";
 import {
@@ -81,6 +82,19 @@ export default function ConsistencyReview({
    */
   const [allowUnredacted, setAllowUnredacted] = React.useState(false);
   const abortRef = React.useRef<AbortController | null>(null);
+  /*
+   * Monotonic run identity. A run that finishes after a newer run started is
+   * superseded: its report must not overwrite the newer result, and its
+   * progress or error must not alter the page either.
+   */
+  const runIdRef = React.useRef(0);
+
+  React.useEffect(
+    () => () => {
+      abortRef.current?.abort();
+    },
+    [],
+  );
 
   const state = loadState();
   const settings = state.settings;
@@ -162,6 +176,9 @@ export default function ConsistencyReview({
    */
   async function start(): Promise<void> {
     if (preflight === null) return;
+    const runId = runIdRef.current + 1;
+    runIdRef.current = runId;
+    abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
     setCancelled(false);
@@ -202,22 +219,31 @@ export default function ConsistencyReview({
           ...(generalModel === undefined ? {} : { generalModel }),
           ...(decisionModel === undefined ? {} : { decisionModel }),
           signal: controller.signal,
-          onProgress: setProgress,
+          onProgress: (next) => {
+            if (runIdRef.current === runId) setProgress(next);
+          },
           // The engine discards its own report if the document moved underneath
           // it; this re-reads the live document's identity to tell it the
           // document moved. Returning the value captured at the start would make
           // the guard answer "unchanged" to every edit, including a same-length
           // one, which is the edit it exists to catch.
           currentRevision: async () => (await getStructuredSnapshot()).contentHash,
+          // A newer run in this page supersedes this one even when the document
+          // itself did not change.
+          isCurrent: () => runIdRef.current === runId,
         },
       );
+      if (runIdRef.current !== runId) return;
       onResult(report);
       setPreflight(null);
     } catch (error: unknown) {
+      if (runIdRef.current !== runId) return;
       setMessage(error instanceof Error ? error.message : String(error));
     } finally {
-      setProgress(null);
-      abortRef.current = null;
+      if (runIdRef.current === runId) {
+        setProgress(null);
+        abortRef.current = null;
+      }
     }
   }
 
@@ -232,14 +258,13 @@ export default function ConsistencyReview({
         // the section refused a run the rest of the product considers possible.
         providerConfigured={isGeneralRoleConfigured(state)}
         hasConsent={settings.consistencyReviewConsent}
-        providerName={settings.llmProvider}
+        providerName={generalProviderNameFromState(state)}
         preflight={
           preflight === null
             ? null
             : {
                 wordCount: preflight.disclosure.approximateWords,
                 statementCount: preflight.disclosure.statementCount,
-                storageNote: preflight.disclosure.storageNote,
                 // Live state, so the checkbox reflects the user's current choice
                 // rather than the value captured when the preflight opened.
                 allowUnredacted,

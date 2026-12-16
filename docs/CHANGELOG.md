@@ -192,11 +192,11 @@
   encrypted `ConsistencyStore`, coverage V3, results UI, and decision-model
   benchmark (R7). The engine remains the single sanctioned exception to
   deterministic-first (ADR-0052); the boundary rules are unchanged.
-- **The store is encrypted and time-limited.** `persistence/` adds a
+- **The store classes are encrypted, but not wired.** `persistence/` adds a
   `ConsistencyStore` interface with an `IndexedDbStore` and a `MemoryStore`,
-  WebCrypto AES-GCM field encryption (a per-document data key wrapped by a
-  PBKDF2 device key), and a 7-day TTL wipe. The store is **not yet wired into
-  the production run path**; the device-key strategy is an open decision.
+  WebCrypto AES-GCM field encryption with an ephemeral session-only data key,
+  and 7-day TTL wipe helpers. The store is **not yet wired into the production
+  run path**; no wrapped-key/device-key persistence is implemented.
 - **Coverage V3 separates what the engine did from what it could not.** A run
   now reports deterministic, decision, unresolved, gated, review-band, and
   budget-exceeded work separately, so a clean partial result is not read as a
@@ -704,7 +704,7 @@ and live accessibility evidence. Neither is claimed as verified.
   their documented command identities, labels, and destinations rather than
   claiming equivalent action mechanisms.
 - Hardened production bundling with a separate runtime chunk, vendor/common
-  splitting, dependency cleanup, and a 600 KiB asset/initial-page budget enforced
+  splitting, dependency cleanup, and a 720 KiB asset/initial-page budget enforced
   by `npm run build:check` without suppressing Webpack diagnostics.
 - Release acceptance remains blocked by the external Word host matrix and
   live performance/accessibility/security/provider/production-custody evidence; see

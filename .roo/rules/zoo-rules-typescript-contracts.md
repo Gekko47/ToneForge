@@ -58,7 +58,8 @@ defined with Zod schemas. Never validate with ad-hoc `typeof` checks.
 - If a third-party value truly has no shape, type it as `unknown` and parse
   with a Zod schema before use.
 
-**Evidence:** `eslint.config.mjs` line 40.
+**Evidence:** `eslint.config.mjs` base `rules` block
+(`@typescript-eslint/no-explicit-any`).
 
 ### 4. Consistent type-only imports
 
@@ -66,7 +67,8 @@ defined with Zod schemas. Never validate with ad-hoc `typeof` checks.
 for type-only imports. Use `import { type Foo }` inline or `import type { Foo }`
 at the top of the file.
 
-**Evidence:** `eslint.config.mjs` line 45.
+**Evidence:** `eslint.config.mjs` base `rules` block
+(`@typescript-eslint/consistent-type-imports`).
 
 ## Referenced resources
 

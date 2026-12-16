@@ -58,10 +58,12 @@ import { REPAIR_INSTRUCTION, buildSemanticReviewPrompt } from "./reviewPrompt";
 import { SemanticReviewResponseSchema } from "./reviewSchema";
 import {
   MeaningPreservationAssessmentSchema,
+  SemanticReviewRequestSchema,
   unpreservedFlags,
   type MeaningPreservationAssessment,
   type ProviderMetadata,
   type SemanticAssessment,
+  type SemanticObservation,
   type SemanticReviewRequest,
   type SemanticReviewResult,
   type StageTimings,
@@ -135,6 +137,45 @@ export interface SemanticReviewEngineOptions {
 }
 
 /**
+ * Validate the caller's request before any provider use.
+ *
+ * The request is a trust boundary as much as the model response is: a caller can
+ * pass an unconsented, empty, over-cap, or malformed request at runtime even
+ * when the type says otherwise. The existing input failure codes let the page
+ * explain which precondition failed without leaking the request's content.
+ */
+function parseReviewRequest(raw: unknown): SemanticReviewRequest {
+  const parsed = SemanticReviewRequestSchema.safeParse(raw);
+  if (parsed.success) return parsed.data;
+
+  const issues = parsed.error.issues;
+  const issueSummary = issues.map((issue) => ({
+    path: issue.path.join(".") || "(root)",
+    code: issue.code,
+  }));
+  const hasIssue = (predicate: (issue: (typeof issues)[number]) => boolean): boolean =>
+    issues.some(predicate);
+
+  const code: SemanticFailureCode = hasIssue((issue) => issue.path[0] === "includeRawText")
+    ? "E_INPUT_NO_CONSENT"
+    : hasIssue((issue) => issue.path[0] === "selectedText" && issue.code === "too_big")
+      ? "E_INPUT_SELECTION_TOO_LONG"
+      : hasIssue((issue) => issue.path[0] === "selectedText" || issue.path[0] === "selectionAnchor")
+        ? "E_INPUT_NO_SELECTION"
+        : "E_INPUT_NO_PROFILE";
+
+  throw new SemanticReviewError(
+    "The semantic review request was invalid, so nothing was sent.",
+    code,
+    {
+      stage: "input_validation",
+      issues: issueSummary.length,
+      issueSummary,
+    },
+  );
+}
+
+/**
  * Review `request.selectedText` against the profile in `request.semantic`.
  *
  * Throws on a transport or validation failure — there is no review in that case,
@@ -143,9 +184,10 @@ export interface SemanticReviewEngineOptions {
  * and the user is told that rather than shown an empty card.
  */
 export async function reviewSemanticSelection(
-  request: SemanticReviewRequest,
+  rawRequest: SemanticReviewRequest,
   opts: SemanticReviewEngineOptions,
 ): Promise<SemanticReviewResult> {
+  const request = parseReviewRequest(rawRequest);
   const runId = opts.runId ?? uuidv4();
 
   /*
@@ -453,7 +495,7 @@ export async function reviewSemanticSelection(
    * prompt that quietly stopped asking for them stays visible.
    */
   begin("preservation_check");
-  const assessment = withDefaultObservation(reported);
+  const assessment = withDefaultObservation(verifyEvidenceQuotes(reported, request.selectedText));
   const meaningPreservation = parsed.data.meaningPreservation ?? DEFAULT_MEANING_PRESERVATION;
   if (parsed.data.meaningPreservation === undefined) {
     logger.warn("Semantic review omitted its meaning-preservation flags; assuming preserved");
@@ -556,6 +598,41 @@ function sameSpan(original: string, selected: string): boolean {
     stripParagraphMark(normalizeLineEndings(original)) ===
     stripParagraphMark(normalizeLineEndings(selected))
   );
+}
+
+/**
+ * Keep an evidence quote only when it is actually copied from the selection.
+ *
+ * A model can invent a plausible quotation, and rendering it inside `<q>` makes
+ * it look like verified document text. Line endings and Word's trailing
+ * paragraph mark are normalised the same way as the span check; anything else
+ * must match the selected text exactly or the quote is dropped.
+ */
+function verifyEvidenceQuotes(
+  assessment: SemanticAssessment,
+  selectedText: string,
+): SemanticAssessment {
+  const normalisedSelection = stripParagraphMark(normalizeLineEndings(selectedText));
+  let rejected = 0;
+  const observations = assessment.observations.map((observation): SemanticObservation => {
+    const quote = observation.evidenceQuote;
+    if (quote == null) {
+      const { evidenceQuote: _absent, ...withoutQuote } = observation;
+      return withoutQuote;
+    }
+    if (normalisedSelection.includes(stripParagraphMark(normalizeLineEndings(quote)))) {
+      return { ...observation, evidenceQuote: quote };
+    }
+    rejected += 1;
+    const { evidenceQuote: _rejected, ...withoutQuote } = observation;
+    return withoutQuote;
+  });
+  if (rejected > 0) {
+    logger.warn("Semantic review discarded evidence quotes not present in the selection", {
+      rejected,
+    });
+  }
+  return { ...assessment, observations };
 }
 
 /**

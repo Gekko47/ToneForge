@@ -21,6 +21,8 @@ import { resolveResolvedPolicy } from "../../core/domain/ResolvedPolicy";
 import type { ResolvedPolicy } from "../../core/domain/ResolvedPolicy";
 import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
 import type { Finding } from "../../core/domain/Finding";
+import type { AnalysisContext } from "../analysisContext";
+import { unifyFindings } from "../unifiedFindings";
 import {
   asDeterministicFinding,
   DeterministicReviewReportSchema,
@@ -163,11 +165,10 @@ export function groupFindings(
       /*
        * A reason, not just a verdict.
        *
-       * Spec §15's rule is that a control the user cannot press must say why,
-       * and `batchApprovalLabel` reads this field to say it. Disabling without
-       * one produces a disabled "Approve all" whose reason is `undefined` — the
-       * control gives the reader nothing to act on. An earlier refusal above is
-       * more specific and is kept.
+       * Spec §15's rule is that a control the user cannot press must say why.
+       * Disabling without a reason produces a disabled batch action whose
+       * explanation is `undefined` — the control gives the reader nothing to
+       * act on. An earlier refusal above is more specific and is kept.
        */
       batchRefusalReason ??=
         "these occurrences do not all declare the same safe correction to apply as a batch";
@@ -219,6 +220,7 @@ export async function runDeterministicReview(
   }
 
   if (context.text.trim().length === 0) {
+    const examinedNodeIds = resolveExaminedNodeIds(context.nodes, options.examinedNodeIds);
     return buildReport({
       profile: policy.profile,
       policy,
@@ -235,6 +237,7 @@ export async function runDeterministicReview(
        */
       coverage: buildDeterministicCoverage({
         context,
+        examinedNodeIds,
         ...(options.incremental === undefined ? {} : { incremental: options.incremental }),
         ...(options.incrementalReason === undefined
           ? {}
@@ -266,9 +269,17 @@ export async function runDeterministicReview(
       : { incrementalReason: options.incrementalReason }),
   });
   const profile = deterministicProfileOf(policy.profile);
-  const examinedNodes = context.nodes.filter((node) => examinedNodeIds.includes(node.nodeId));
+  const examinedNodeIdSet = new Set(examinedNodeIds);
+  const examinedNodes = context.nodes.filter((node) => examinedNodeIdSet.has(node.nodeId));
+  const allNodesExamined =
+    examinedNodeIds.length >= new Set(context.nodes.map((node) => node.nodeId)).size;
   const ruleContext: DeterministicRuleContext = {
-    context,
+    /*
+     * Rules see only what this run examined. A narrowed review that still handed
+     * them the full document text and every acquired node would produce findings
+     * outside the examined scope while reporting that scope as partial.
+     */
+    context: allNodesExamined ? context : restrictedRuleContext(context, examinedNodes),
     profile,
     policy,
     examinedNodes,
@@ -288,12 +299,16 @@ export async function runDeterministicReview(
    * served no text produces no text findings rather than findings against text
    * nobody read.
    */
-  const findings = narrowAll(
+  const protectedNodes = context.nodes.filter((node) => !node.includedInGovernance);
+  const scopedFindings = narrowAll(
     allRules().flatMap((rule) => {
-      if (!ruleRuns(rule, coverage.examinedScopes)) return [];
+      if (!ruleRuns(rule, coverage, context.text)) return [];
       return rule.analyze === undefined ? [] : rule.analyze(ruleContext);
     }),
-  );
+  )
+    .filter((finding) => findingWithinExaminedScope(finding, examinedNodes, allNodesExamined))
+    .filter((finding) => !findingTouchesProtectedSpan(finding, protectedNodes));
+  const findings = narrowAll(unifyFindings({ deterministic: scopedFindings, formatting: [] }));
 
   return buildReport({
     profile: policy.profile,
@@ -307,13 +322,136 @@ export async function runDeterministicReview(
 }
 
 /**
+ * A context whose text and nodes are limited to the examined span.
+ *
+ * When the examined nodes carry document offsets, unexamined characters are
+ * replaced with spaces so offsets stay document-absolute and no rule can match
+ * text outside the run's scope.
+ */
+function restrictedRuleContext(
+  context: AnalysisContext,
+  examinedNodes: readonly DocumentNode[],
+): AnalysisContext {
+  const ranges = examinedNodes.flatMap((node) => {
+    const source = node.sourceRange;
+    if (
+      source?.startOffset === undefined ||
+      source.endOffset === undefined ||
+      source.endOffset <= source.startOffset
+    ) {
+      return [];
+    }
+    return [
+      {
+        start: Math.max(0, Math.min(context.text.length, source.startOffset)),
+        end: Math.max(0, Math.min(context.text.length, source.endOffset)),
+      },
+    ];
+  });
+  const restrictedText =
+    ranges.length > 0
+      ? context.text
+          .split("")
+          .map((character, index) =>
+            ranges.some((range) => index >= range.start && index < range.end) ? character : " ",
+          )
+          .join("")
+      : examinedNodes
+          .map((node) => node.text ?? "")
+          .filter((text) => text.length > 0)
+          .join("\n");
+  const examinedIds = new Set(examinedNodes.map((node) => node.nodeId));
+  const examinedSourcePaths = new Set(examinedNodes.map((node) => node.sourcePath));
+  const inScope = (item: {
+    nodeId?: string | undefined;
+    sourcePath?: string | undefined;
+  }): boolean =>
+    (item.nodeId !== undefined && examinedIds.has(item.nodeId)) ||
+    (item.sourcePath !== undefined && examinedSourcePaths.has(item.sourcePath));
+  const restrictedFormatting = {
+    ...context.formatting,
+    text: restrictedText,
+    fullText: restrictedText,
+    paragraphs: context.formatting.paragraphs.filter((paragraph) => inScope(paragraph)),
+    tables: (context.formatting.tables ?? []).filter((table) => inScope(table)),
+    sections: (context.formatting.sections ?? []).filter((section) => inScope(section)),
+    headersFooters: (context.formatting.headersFooters ?? []).filter((item) => inScope(item)),
+  };
+  return {
+    ...context,
+    text: restrictedText,
+    nodes: examinedNodes,
+    formatting: restrictedFormatting,
+  };
+}
+
+/** Whether a finding lands inside the nodes or source ranges this run examined. */
+function findingWithinExaminedScope(
+  finding: DeterministicFinding,
+  examinedNodes: readonly DocumentNode[],
+  allNodesExamined: boolean,
+): boolean {
+  if (allNodesExamined) return true;
+  const examinedIds = new Set(examinedNodes.map((node) => node.nodeId));
+  if (finding.nodeIds.length > 0) {
+    return finding.nodeIds.some((nodeId) => examinedIds.has(nodeId));
+  }
+  const target = finding.target;
+  if (target !== undefined && "nodeId" in target && target.nodeId !== undefined) {
+    return examinedIds.has(target.nodeId);
+  }
+  if (finding.range.unit === "paragraph") {
+    const hasParagraphMapping = examinedNodes.some(
+      (node) => node.sourceRange?.paragraphIndex !== undefined,
+    );
+    if (!hasParagraphMapping) return true;
+    const end = Math.max(finding.range.end, finding.range.start + 1);
+    return examinedNodes.some((node) => {
+      const index = node.sourceRange?.paragraphIndex;
+      return index !== undefined && index >= finding.range.start && index < end;
+    });
+  }
+  if (finding.range.unit === "character") {
+    const ranges = examinedNodes.flatMap((node) => {
+      const source = node.sourceRange;
+      if (source?.startOffset === undefined || source.endOffset === undefined) return [];
+      return [{ start: source.startOffset, end: source.endOffset }];
+    });
+    if (ranges.length === 0) return examinedNodes.length > 0;
+    if (finding.range.start === finding.range.end) {
+      return ranges.some(
+        (range) => finding.range.start >= range.start && finding.range.start < range.end,
+      );
+    }
+    return ranges.some(
+      (range) => finding.range.start < range.end && finding.range.end > range.start,
+    );
+  }
+  return true;
+}
+
+/**
  * Whether the run examined anything this rule's group applies to.
  *
  * Without the gate, a text rule would run over a document whose text
  * acquisition failed and report findings against text it could not read.
+ * Degraded acquisition can still read the body text when the paragraph
+ * collection is unavailable; text rules keep reporting on that text while
+ * coverage stays incomplete and blocks apply.
  */
-function ruleRuns(rule: DeterministicRule, examinedScopes: readonly ScopeKind[]): boolean {
-  return GROUP_SCOPES[rule.group].some((scope) => examinedScopes.includes(scope));
+function ruleRuns(
+  rule: DeterministicRule,
+  coverage: DeterministicReviewReport["coverage"],
+  text: string,
+): boolean {
+  if (GROUP_SCOPES[rule.group].some((scope) => coverage.examinedScopes.includes(scope))) {
+    return true;
+  }
+  return (
+    text.trim().length > 0 &&
+    coverage.requestedScopes.includes("body") &&
+    (rule.group === "language" || rule.group === "typography")
+  );
 }
 
 /**
@@ -322,13 +460,71 @@ function ruleRuns(rule: DeterministicRule, examinedScopes: readonly ScopeKind[])
  * The narrowing is a parse, not a cast: `asDeterministicFinding` re-validates
  * each finding, so a rule that somehow produced a semantic or consistency
  * finding has it dropped instead of typed into a report that says it cannot
- * carry one. Spec §27's second gate is enforced by the boundary, not by a
- * comment.
+ * carry one. A category no registered rule owns is dropped too, so the report
+ * never carries a finding the registry audit cannot account for.
  */
 function narrowAll(findings: readonly Finding[]): DeterministicFinding[] {
   return findings
     .map((finding) => asDeterministicFinding(finding))
-    .filter((finding): finding is DeterministicFinding => finding !== null);
+    .filter(
+      (finding): finding is DeterministicFinding =>
+        finding !== null && ruleByCategory(finding.category) !== undefined,
+    );
+}
+
+/**
+ * Whether a finding lands in a node the governance policy excluded.
+ *
+ * Rules scan the document text and formatting snapshot without knowing which
+ * paragraphs the policy protected, so this is the one place findings in a
+ * quoted or captioned paragraph are suppressed. Matching by node id covers
+ * structural and formatting findings; matching the source range covers text
+ * findings, which carry character offsets rather than a node id.
+ */
+function findingTouchesProtectedSpan(
+  finding: DeterministicFinding,
+  protectedNodes: readonly DocumentNode[],
+): boolean {
+  if (protectedNodes.length === 0) return false;
+  const protectedIds = new Set(protectedNodes.map((node) => node.nodeId));
+  if (finding.nodeIds.some((nodeId) => protectedIds.has(nodeId))) return true;
+
+  const target = finding.target;
+  if (target !== undefined) {
+    if ("nodeId" in target && target.nodeId !== undefined && protectedIds.has(target.nodeId)) {
+      return true;
+    }
+    if (target.kind === "paragraph" || target.kind === "list") {
+      const paragraphIndex = target.kind === "paragraph" ? target.index : target.paragraphIndex;
+      if (protectedNodes.some((node) => node.sourceRange?.paragraphIndex === paragraphIndex)) {
+        return true;
+      }
+    }
+  }
+
+  if (finding.range.unit === "paragraph") {
+    return protectedNodes.some((node) => {
+      const index = node.sourceRange?.paragraphIndex;
+      if (index === undefined) return false;
+      const end = Math.max(finding.range.end, finding.range.start + 1);
+      return index >= finding.range.start && index < end;
+    });
+  }
+
+  if (finding.range.unit === "character") {
+    return protectedNodes.some((node) => {
+      const range = node.sourceRange;
+      if (range === undefined) return false;
+      const { startOffset, endOffset } = range;
+      if (startOffset === undefined || endOffset === undefined) return false;
+      if (finding.range.start === finding.range.end) {
+        return finding.range.start >= startOffset && finding.range.start < endOffset;
+      }
+      return finding.range.start < endOffset && finding.range.end > startOffset;
+    });
+  }
+
+  return false;
 }
 
 function resolveExaminedNodeIds(
@@ -336,12 +532,12 @@ function resolveExaminedNodeIds(
   supplied: readonly string[] | undefined,
 ): string[] {
   if (supplied === undefined) {
-    return nodes.map((node) => node.nodeId);
+    return [...new Set(nodes.map((node) => node.nodeId))];
   }
-  // Ids the host no longer has are dropped rather than trusted. Carrying one
-  // forward would make `examinedScopes` claim a node this run never looked at.
+  // Ids the host no longer has are dropped rather than trusted, and duplicates
+  // collapse so one node cannot count twice toward shortfall completeness.
   const present = new Set(nodes.map((node) => node.nodeId));
-  return supplied.filter((nodeId) => present.has(nodeId));
+  return [...new Set(supplied.filter((nodeId) => present.has(nodeId)))];
 }
 
 function assertDeterministicProfile(profile: StyleProfile): void {

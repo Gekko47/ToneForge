@@ -88,6 +88,8 @@ function paragraphNode(): DocumentNode {
       structuralPath: "body/paragraph/0",
       startOffset: 0,
       endOffset: ORIGINAL.length,
+      rawStartOffset: 0,
+      rawEndOffset: ORIGINAL.length,
     },
     editable: true,
     includedInGovernance: true,
@@ -265,7 +267,42 @@ describe("applyApprovedSemanticRevision", () => {
     });
 
     expect(mocks.supportsRangedReplacement).toHaveBeenCalledTimes(1);
-    expect(submittedPlan().changes[0]?.range).toEqual({ start: 12, end: 40, unit: "character" });
+    expect(submittedPlan().changes[0]?.range).toEqual({
+      start: 12,
+      end: 40,
+      unit: "character",
+      coordinateSpace: "raw",
+    });
+  });
+
+  it("omits a bogus index-0 target for a partial selection in a non-zero paragraph", async () => {
+    const { applyApprovedSemanticRevision } = await import("../../../src/reformat/semanticApply");
+    const node = paragraphNode();
+    node.sourcePath = "body/paragraph/2";
+    node.sourceRange = {
+      ...node.sourceRange!,
+      paragraphIndex: 2,
+      structuralPath: "body/paragraph/2",
+      startOffset: ORIGINAL.length + 5,
+      endOffset: ORIGINAL.length * 2 + 5,
+    };
+    mocks.getStructuredSnapshot.mockResolvedValue({ ...snapshot(), nodes: [node] });
+
+    await applyApprovedSemanticRevision({
+      revision: revision({
+        coversWholeParagraph: false,
+        anchor: anchor({ nodeIds: ["p-3"], startOffset: 12, endOffset: 40 }),
+      }),
+    });
+
+    const range = submittedPlan().changes[0]?.range as Record<string, unknown>;
+    expect(range).toEqual({
+      start: 12,
+      end: 40,
+      unit: "character",
+      coordinateSpace: "raw",
+    });
+    expect(range.target).toBeUndefined();
   });
 
   it("refuses a partial selection on a host without Range.set, and names the remedy", async () => {
@@ -291,7 +328,15 @@ describe("applyApprovedSemanticRevision", () => {
     mocks.getStructuredSnapshot.mockResolvedValue({
       ...snapshot(),
       nodes: [
-        { ...paragraphNode(), sourceRange: { ...paragraphNode().sourceRange!, startOffset: 5 } },
+        {
+          ...paragraphNode(),
+          sourceRange: {
+            ...paragraphNode().sourceRange!,
+            startOffset: 5,
+            rawStartOffset: 5,
+            rawEndOffset: ORIGINAL.length + 5,
+          },
+        },
       ],
     });
 

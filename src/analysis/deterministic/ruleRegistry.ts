@@ -994,6 +994,29 @@ export function allRules(): readonly DeterministicRule[] {
   return DETERMINISTIC_RULES;
 }
 
+/**
+ * The single category-to-owner lookup over every category each rule can emit.
+ *
+ * Building it once from `emits ?? [category]` means a secondary category
+ * resolves to its owning rule, and a contested category fails at module load
+ * rather than silently picking whichever rule appears first.
+ */
+const CATEGORY_OWNERS: ReadonlyMap<string, DeterministicRule> = (() => {
+  const owners = new Map<string, DeterministicRule>();
+  DETERMINISTIC_RULES.forEach((rule) => {
+    (rule.emits ?? [rule.category]).forEach((category) => {
+      const existing = owners.get(category);
+      if (existing !== undefined) {
+        throw new Error(
+          `Category "${category}" is emitted by both "${existing.id}" and "${rule.id}"`,
+        );
+      }
+      owners.set(category, rule);
+    });
+  });
+  return owners;
+})();
+
 /** Rules in one group, which is how the Review UI partitions its cards. */
 export function rulesInGroup(group: RuleGroup): readonly DeterministicRule[] {
   return DETERMINISTIC_RULES.filter((rule) => rule.group === group);
@@ -1004,9 +1027,9 @@ export function ruleById(id: string): DeterministicRule | undefined {
   return DETERMINISTIC_RULES.find((rule) => rule.id === id);
 }
 
-/** Look a rule up by the category its findings carry. */
+/** Look a rule up by any category its findings can carry. */
 export function ruleByCategory(category: string): DeterministicRule | undefined {
-  return DETERMINISTIC_RULES.find((rule) => rule.category === category);
+  return CATEGORY_OWNERS.get(category);
 }
 
 /**

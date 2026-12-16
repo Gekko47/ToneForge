@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useShellAnnouncementOnChange } from "../shell/announcementContext";
 import { Button, Combobox, Field, Input, MessageBar, Option } from "@fluentui/react-components";
 import { createProviderGatewayClient, GatewayError, SessionTokenStore } from "../../ai/gateway";
 import { resolveCatalogStatus } from "../../ai/gateway/modelCatalog";
@@ -154,6 +155,9 @@ export default function ModelPicker({
     catalog,
     now: new Date(),
   });
+  useShellAnnouncementOnChange(
+    status === "stale" ? "The model list is out of date. Refresh it before choosing." : null,
+  );
   const options = catalog === null ? [] : buildModelOptions(catalog.models);
   const showList = catalog !== null && options.length > 0;
 
@@ -255,7 +259,7 @@ export default function ModelPicker({
         </Button>
       </div>
       {status === "stale" ? (
-        <MessageBar intent="warning" role="status">
+        <MessageBar intent="warning">
           The model list is out of date. Refresh it before choosing.
         </MessageBar>
       ) : null}

@@ -13,8 +13,9 @@ preserved for traceability. The key current decisions are:
 
 - Use the unified JSON manifest v1.30 and keep `manifest.xml` as a validated
   fallback.
-- Use TypeScript strict contracts, Zod boundary validation, React 18, Fluent UI
-  v8, Webpack 5, Vitest, and local Office state persistence.
+- Use TypeScript strict contracts, Zod boundary validation, React 19, Fluent UI
+  v9, Webpack 5, Vitest, and local Office state persistence (ADR-0130,
+  ADR-0142).
 - Keep deterministic engines free of Office, LLM, and UI imports.
 - Keep `runInWord()` as the Word access boundary and the revision adapter as the
   sole mutation path.
@@ -58,8 +59,10 @@ preserved for traceability. The key current decisions are:
   out-of-context output fails closed; preview/apply uses the existing safety
   path. Full-document review is bounded and coverage-gated, but live host and
   token/freshness evidence remains open.
-- **Evidence**: `src/core/domain/ReviewRequest.ts`, `src/ai/review/*`,
-  `src/ai/prompts/spotPrompts.ts`, and the Phase D/E component tests.
+- **Evidence**: `src/core/domain/ReviewRequest.ts`, `src/ai/review/*`, and the
+  Phase D/E component tests. The retired spot prompt file was deleted; current
+  gated builders live in `src/ai/prompts/profilePrompts.ts` and
+  `src/analysis/semantic/reviewPrompt.ts`.
 
 ## ADR-0033 — Release remains blocked on host evidence
 
@@ -137,10 +140,15 @@ preserved for traceability. The key current decisions are:
   probe, expose no user-facing safety switches, refuse unresolved conflicts, and
   refuse every plan when managed Track Changes cannot be established. The single
   reviewed-plan path reports per-change application and verification separately.
-  Text plans use fresh text-hash readback. Style, character, character-reset,
-  paragraph, and list-level plans use a fresh formatting snapshot and verify the
-  expected state operation by operation. Every operation is guarded by its own
-  verified Word capability.
+  Text plans use fresh per-change, location-bound readback: reviewed-character
+  changes are checked against the exact expected post-state (or a bounded
+  neighbourhood), raw changes against the raw coordinate space, and paragraph
+  changes by resolving the target paragraph identity; a change whose post-state
+  cannot be proven, an unmodeled text-altering change, a duplicate identifier, or
+  a host without the accept-all `getReviewedText` view is reported unverified.
+  Style, character, character-reset, paragraph, and list-level plans use a fresh
+  formatting snapshot and verify the expected state operation by operation.
+  Every operation is guarded by its own verified Word capability.
 - **Consequences**: Safe reformat is fail-closed and no longer depends on the
   Troubleshooting page. Unsupported hosts do not receive partial edits. Track
   Changes remains the required protection mechanism, and the UI keeps the exact
@@ -345,7 +353,9 @@ preserved for traceability. The key current decisions are:
   A later lifecycle contract can add explicit draft/published editorial overrides
   without changing the current resolution rule.
 - **Evidence**: `src/core/domain/ResolvedPolicy.ts`,
-  `src/analysis/consistencyChecker.ts`, `src/reformat/orchestrator.ts`, and
+  `src/analysis/analysisContext.ts`,
+  `src/analysis/deterministic/deterministicReviewEngine.ts`,
+  `src/reformat/orchestrator.ts`, and
   `tests/unit/core/domain/ResolvedPolicy.test.ts`.
 
 ## ADR-0046 — Separate editable drafts from immutable published profile versions
@@ -596,8 +606,9 @@ to.
 ### Decision
 
 The key is held in **component state only**, submitted **once** to the local
-gateway over the existing loopback same-origin and nonce-protected channel, and
-dropped the moment that request settles — success or failure. Only the opaque
+gateway over the existing loopback same-origin (or session-nonce) channel, and
+dropped the moment that request settles — success or failure. The submission is
+non-retrying so the key is not resent after a transient failure. Only the opaque
 connection reference comes back, and only that is persisted.
 
 [`OpenRouterConnectionSettings.tsx`](../src/taskpane/components/OpenRouterConnectionSettings.tsx)
@@ -742,30 +753,34 @@ engine, run only on explicit user opt-in.**
 - Within the engine, each check compares **deterministically first** and escalates
   a candidate to model adjudication only when the structured comparison is
   genuinely ambiguous. Most candidates never reach the model.
-- Output flows through the **existing** `ChangePlan` and the **sole** mutation
-  path. Consistency findings carry a distinct `kind: "consistency"`, so a user can
-  tell at a glance which findings came from a non-deterministic engine.
+- Output is an ordinary `Finding` with a distinct `kind: "consistency"`, so a
+  user can tell at a glance which findings came from a non-deterministic engine.
+  Consistency findings are advisory-only: the engine never names a faulty side or
+  proposes replacement text, and the bridge marks every finding
+  `actionable: false`, so none produces a change.
 
 ### Consequences
 
 Positive: the deterministic engine's guarantees are intact and its tests stay
 pure. The user sees, before anything is sent, exactly what this feature does and
-that it is separate from the others. Because the output is a normal `ChangePlan`,
-the protection, stale, conflict, approval, coverage, and capability gates all apply
-unchanged — a consistency finding cannot bypass one of them.
+that it is separate from the others. The output is an ordinary `Finding`, so any
+planned correction would pass the protection, stale, conflict, approval, coverage,
+and capability gates unchanged — and the current advisory-only bridge never
+creates one, so a consistency finding cannot bypass any of them.
 
 Negative: this is the one part of ToneForge that cannot be fully verified by unit
 test. "These two sentences contradict" has real false positives and real false
 negatives, and no test can enumerate them. So the engine reports its own coverage
 honestly, every finding carries the pair of statements that produced it, and
-adjudication records a confidence. A low-confidence finding is surfaced as
-advisory rather than actionable, because a non-deterministic engine that silently
-rewrites prose is a worse outcome than one that asks.
+adjudication records a confidence. Every finding is surfaced as advisory, because
+the engine never names a faulty side or proposes replacement text, and a
+non-deterministic engine that silently rewrites prose is a worse outcome than one
+that asks.
 
-The engine is also slower than the typing path: cross-report comparison is
-quadratic in the number of statements. That is a reason to keep it opt-in and off
-the incremental path, not a reason to bound it silently — the bound is stated in
-the coverage report.
+The engine is also slower than the typing path and keeps retrieval capped per
+subject (default 400 claims, request maximum 2000). That is a reason to keep it
+opt-in and off the incremental path, not a reason to bound it silently — skipped
+comparisons are counted and stated in the coverage report.
 
 ### Evidence
 
@@ -788,8 +803,8 @@ resolution (R2), normalisation, nine blocking indices, and C1–C10 retrieval (R
 the claim-pair diff, deterministic E-resolver, and pre-model gates (R4), the
 `DecisionPlan` compiler, decision adapter, and bounded expansion (R5), 16-outcome
 D-derivation, post-model gates, and confidence with intervals (R6), and the
-encrypted `ConsistencyStore`, coverage V3, results UI, and decision-model
-benchmark (R7). The boundary rules in this ADR — never reached from the typing
+encrypted `ConsistencyStore` classes (not yet wired into production), coverage V3,
+results UI, and decision-model benchmark (R7). The boundary rules in this ADR — never reached from the typing
 path, `ai/providers` allowed and nothing else, output is an ordinary `Finding` —
 still hold and are still enforced by `eslint.config.mjs`.
 
@@ -1290,7 +1305,7 @@ production caller for `setStage01Passed`, which is now a single obvious call sit
 
 - Evidence: [`applyReadiness.ts`](../src/taskpane/settings/applyReadiness.ts),
   [`trackedEditing.ts`](../src/reformat/trackedEditing.ts),
-  [`PendingChanges.tsx`](../src/taskpane/components/PendingChanges.tsx),
+  `PendingChanges.tsx`,
   `tests/unit/taskpane/settings/applyReadiness.test.ts`.
 
 ## ADR-0059 — The retired review surfaces are removed, and the batcher is salvaged
@@ -1358,9 +1373,11 @@ the dropdown renders every provider in that set with its reason. A provider that
 is not reachable is shown disabled with a sentence explaining why, rather than
 offered and failing at request time.
 
-The OAuth state machine stays, but ships behind an explicit deployment flag
-rather than sitting next to a UI that contradicts it. Whether Anthropic OAuth can
-be turned on is a credential-custody decision, not a UI decision.
+The OAuth state machine stays as pure, unit-tested validation scaffolding for a
+future Phase 6 connection surface, but no runtime deployment flag is wired to it
+and no UI consumes it. The misleading `ANTHROPIC_OAUTH_ENABLED` env field is
+removed until a real connect surface exists. Whether Anthropic OAuth can be
+turned on is a credential-custody decision, not a UI decision.
 
 ### Consequences
 
@@ -1543,6 +1560,18 @@ of "y"`. The prose parser remains for unanchored findings.
   stays advisory, which is the correct answer rather than a crash.
 - The prompt states the quoting rule explicitly, including that a deviation the
   model cannot quote is one it should not report.
+
+**Amendment (2026-12-15) — current target mechanism.** ADR-0097 now governs the
+live semantic path: the target is the locally captured selection anchor
+(`src/word/selectionScope.ts`, `SemanticSelectionAnchor` in
+`src/core/domain/SemanticReviewSession.ts`), re-checked against the live
+document by the apply preconditions. The model-returned quote resolved by
+`resolveAnchor` described above had no production caller after the deviation
+and rewrite engines were retired, and the module was deleted in the S08 review
+follow-up. The three refusal principles still hold — an absent or mismatched
+target, an ambiguous target, and a node with no document offset are refused
+rather than guessed — now enforced on the selection anchor and its exact-text
+preconditions.
 
 ## ADR-0065: Apply writes only the findings the user has reviewed
 
@@ -2553,9 +2582,10 @@ validate` green throughout. The procedure was correct and had been run. This
      returns one `ChangeVerification` per change, in plan order. The counts are
      derived from those entries rather than counted separately, so "3 of 4"
      cannot disagree with the list beside it.
-  2. A change type the readback has no rule for is reported **verified**. The
-     alternative — unverified — would report "unverified" on every change type
-     this pass has not been taught to check, which is a report nobody can act on.
+  2. A change type the readback has no rule for is reported **unverified** with
+     the reason. The adapter having accepted a write is not evidence that the
+     document now holds it; reporting it verified would turn an unimplemented
+     readback rule into a false success claim.
   3. `remainingFindings` is a **fresh review** of the document, not a subtraction
      from the list that was acted on. A correction can produce a finding the
      original did not have: applying a style to a paragraph can leave it out of
@@ -4303,10 +4333,14 @@ not.
    target and falling back to the range only for a text finding. `FindingDetail`
    uses it. This is the user-visible half of items 16 and 17; the wider card
    redesign is Phase 5 UX-3 and is not attempted here.
-6. **`markDirtyNodes` treats any non-character range as a whole-document
-   change.** The original three-branch form fell through silently for the three
-   new units, which would have meant a structural edit marking nothing dirty and
-   leaving stale findings on screen as if the document were clean.
+6. **`markDirtyNodes` (since deleted) treated any non-character range as a
+   whole-document change.** The original three-branch form fell through silently
+   for the three new units, which would have meant a structural edit marking
+   nothing dirty and leaving stale findings on screen as if the document were
+   clean. The helper and its callers were removed in the S08 review follow-up;
+   the current incremental run identity is `createRunId` in
+   `src/analysis/incrementalCoordinator.ts`, and `src/word/documentObserver.ts`
+   replaces findings per accepted scan and discards superseded runs.
 
 ### Consequences
 
@@ -4318,7 +4352,9 @@ not.
 - **`Range` is wider, so every consumer of `range.unit` had to be considered.**
   `toChangeRange` treats an unrecognised unit as characters, which is the safe
   fallback for a `Change` (no structural change is ever planned from these
-  findings). `markDirtyNodes` now over-marks rather than under-marks.
+  findings). `markDirtyNodes` (since deleted; see decision item 6) over-marked
+  rather than under-marked; the current path keeps run identity with
+  `createRunId` and re-scans through `documentObserver`.
   `pendingChangeCards.describeRange` reads `ChangeRange`, whose own unit enum is
   unchanged, so a change can never carry a structural unit.
 - **The location string is 1-based.** A reader counts tables from one; "Table 0"
@@ -4334,7 +4370,8 @@ not.
 `src/core/domain/Finding.ts` (`RangeSchema`, `FindingTargetSchema`,
 `FindingSchema.target`); `src/formatting/analyzer.ts` (`tableRange`,
 `headerFooterRange`, `sectionTarget`, `paragraphTarget`, `makeFinding`);
-`src/analysis/incrementalCoordinator.ts` (`markDirtyNodes`);
+`src/analysis/incrementalCoordinator.ts` (`createRunId`; `markDirtyNodes`
+deleted); `src/word/documentObserver.ts` (current scan/replacement path);
 `src/taskpane/findingLocation.ts` (new); `src/taskpane/components/FindingDetail.tsx`;
 `tests/unit/taskpane/findingLocation.test.ts` (new);
 `tests/unit/formatting/analyzer.test.ts`;
@@ -6635,3 +6672,37 @@ so it survives a repair that throws.
   [`src/taskpane/App.tsx`](../src/taskpane/App.tsx);
   [`tests/unit/architecture/moduleBoundaries.test.ts`](../tests/unit/architecture/moduleBoundaries.test.ts);
   ADR-0130, ADR-0131.
+
+## ADR-0158 — The semantic style profiler is a narrow exception inside `style/`
+
+- **Status**: Accepted (2026-12-14)
+- **Context**: `docs/architecture.md` describes `style/` as deterministic and
+  allows only `core/domain` and `shared/utils`, but `style/profiler.ts` builds a
+  semantic style profile through `ai/prompts` and `ai/providers` and
+  `style/learnStyle.ts` accepts the provider type for the learned draft. The
+  directory had no ESLint scope at all, so the documented boundary was both
+  inaccurate and unenforced. The larger semantic review engine is sanctioned by
+  ADR-0096; the style-profiler call is a distinct, narrower path.
+- **Decision**: Add a base `src/style/**/*.ts` scope allowing only
+  `core/domain` and `shared/utils` (plus the `Office` global restriction), then
+  two narrow exception scopes after it for `style/profiler.ts` and
+  `style/learnStyle.ts`. The profiler may import `ai/prompts`, `ai/providers`,
+  and `analysis/semantic`; `learnStyle` may import the AI provider types and its
+  own profiler. Both remain forbidden from `word`, `taskpane`, `commands`,
+  `reformat`, `changes`, `shared/office`, and other deterministic layers.
+  `style/sampleCapture.ts` drops its Word type-only import for a local structural
+  DTO input instead.
+- **Consequences**:
+  - Positive: every style file is guarded, the semantic profiler exception is
+    named and narrow rather than an unguarded directory, and `Office` is banned
+    in style code.
+  - Positive: `sampleCapture` now matches its own comment and the architecture
+    table by not importing `word/`.
+  - Cost: two extra flat-config blocks must stay ahead of any future style
+    scope, and a new AI-touching style file needs an explicit ADR amendment.
+- **Evidence**: [`eslint.config.mjs`](../eslint.config.mjs);
+  [`src/style/profiler.ts`](../src/style/profiler.ts);
+  [`src/style/learnStyle.ts`](../src/style/learnStyle.ts);
+  [`src/style/sampleCapture.ts`](../src/style/sampleCapture.ts);
+  [`tests/unit/architecture/moduleBoundaries.test.ts`](../tests/unit/architecture/moduleBoundaries.test.ts);
+  ADR-0096.

@@ -1,10 +1,10 @@
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   associateCommandActions,
   COMMAND_REGISTRY,
   duplicateNavigationTargets,
   openFindings,
-  openPendingChanges,
   openProfile,
   openSemanticReview,
   openTroubleshooting,
@@ -100,13 +100,6 @@ describe("command entry points", () => {
         navigationTarget: "governance-policy",
       },
       {
-        id: "ToneForgePendingChanges",
-        label: "Pending Changes",
-        jsonAction: "executeFunction",
-        xmlAction: "ExecuteFunction",
-        navigationTarget: "pending-changes",
-      },
-      {
         id: "ToneForgeTroubleshooting",
         label: "Troubleshooting",
         jsonAction: "executeFunction",
@@ -145,8 +138,6 @@ describe("command entry points", () => {
     expect(consumeTaskpaneTarget()).toEqual({ target: "ai-review" });
     await openProfile();
     expect(consumeTaskpaneTarget()).toEqual({ target: "profile" });
-    await openPendingChanges();
-    expect(consumeTaskpaneTarget()).toEqual({ target: "pending-changes" });
     await openTroubleshooting();
     expect(consumeTaskpaneTarget()).toEqual({ target: "debugging" });
   });
@@ -172,7 +163,6 @@ describe("command entry points", () => {
     await openFindings();
     await reviewForConsistency();
     await openProfile();
-    await openPendingChanges();
     await openTroubleshooting();
     await openSemanticReview();
     await scanNow();
@@ -236,6 +226,23 @@ describe("command entry points", () => {
    * available, and the fallback is logged rather than silent. A blank window is
    * now a host limitation with a named cause, not the default behaviour.
    */
+  it("exposes every XML ExecuteFunction name on the global commands entry point", () => {
+    const xml = readFileSync("manifest.xml", "utf8").replace(/<!--[\s\S]*?-->/g, "");
+    const names = [
+      ...new Set(
+        [...xml.matchAll(/<FunctionName>([^<]+)<\/FunctionName>/g)].map((match) =>
+          (match[1] ?? "").trim(),
+        ),
+      ),
+    ];
+    expect(names.length).toBeGreaterThan(0);
+    names.forEach((name) => {
+      expect(typeof (globalThis as Record<string, unknown>)[name], `${name} must be global`).toBe(
+        "function",
+      );
+    });
+  });
+
   it("still directs the command when this host blocks storage", async () => {
     const showAsTaskpane = vi.fn().mockResolvedValue(undefined);
     setOffice({ addin: { showAsTaskpane } });

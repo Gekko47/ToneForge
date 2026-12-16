@@ -81,10 +81,13 @@ export function retrieveCandidates(ctx: RetrievalContext): {
   let blockOverflowSkipped = 0;
   // An empty or absent selection means all ten, so a caller that does not
   // select still runs the full set rather than silently running nothing.
-  const selected =
+  // Duplicate ids are collapsed in stable order so a repeated check cannot
+  // run twice and produce duplicate candidate ids and fingerprints.
+  const requested =
     ctx.checks === undefined || ctx.checks.length === 0
       ? (Object.keys(RETRIEVERS) as ConsistencyCheckId[])
       : ctx.checks;
+  const selected = [...new Set(requested)];
   selected.forEach((checkId) => {
     const retriever = RETRIEVERS[checkId];
     const retrieval =

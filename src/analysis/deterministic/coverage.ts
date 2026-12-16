@@ -2,21 +2,18 @@
  * Deterministic coverage.
  *
  * Spec §9 and §20. Scope means `requested ∩ host-supported`, and the report
- * states which of those held. This is a *projection* of the shared
- * `CoverageReport` rather than a second source of truth: the shared report
- * already records what acquisition read and what it skipped, and duplicating
- * those fields here is how the two copies drift — the failure the shared
- * report's own `coverage` field documents when it replaced a hand-maintained
- * duplicate.
+ * states which of those held. This is the review projection derived from the
+ * acquired `AnalysisContext` and its acquisition diagnostics; the shared
+ * `CoverageReport` carries acquisition accounting and this carries the
+ * requested-versus-examined truth a compliance claim depends on.
  *
- * The one thing this adds is the distinction spec §9 asks for between a scope
- * the *policy* excluded and one the *host* could not serve. Those have
- * different remedies, and collapsing them into one "not checked" line sends the
- * reader to a setting that will not help.
+ * The distinction spec §9 asks for between a scope the *policy* excluded and one
+ * the *host* could not serve lives here. Those have different remedies, and
+ * collapsing them into one "not checked" line sends the reader to a setting
+ * that will not help.
  */
 
 import type { AnalysisContext } from "../analysisContext";
-import type { CoverageReport } from "../../core/domain/DocumentSnapshot";
 import {
   CoverageBlockerSchema,
   DeterministicCoverageSchema,
@@ -39,45 +36,56 @@ const SCOPE_FROM_POLICY: Readonly<Record<string, ScopeKind>> = {
 };
 
 /**
- * The acquisition diagnostic tokens this module recognises as scope names.
+ * The scopes each acquisition token names, keyed lowercase.
  *
- * Acquisition reports what it could not read as free strings (`tables`,
- * `headers`, `sections`, …). Matching on that vocabulary is the coupling
- * between the two modules, and it is deliberate: a token acquisition stops
- * emitting must be added here, or the scope will report as complete while the
- * host was in fact unable to serve it — the exact false-compliance claim spec
- * §9 exists to prevent. A token that appears here and is not in `SCOPE_KINDS`
- * is ignored rather than guessed at.
+ * One token can name more than one scope: a failed paragraph collection removes
+ * the body, headings, and list scopes together. A token that appears here and
+ * is not in `SCOPE_KINDS` is ignored rather than guessed at.
  */
-/** The scope names, keyed by the lowercased acquisition token that names them. */
-const ACQUISITION_TOKEN_TO_SCOPE: Readonly<Record<string, ScopeKind>> = Object.fromEntries(
-  Object.entries({
-    tables: "tables",
-    headers: "headersFooters",
-    footers: "headersFooters",
-    headersFooters: "headersFooters",
-    sections: "sections",
-    textBoxes: "textBoxes",
-    fields: "fields",
-    contentControls: "contentControls",
-    controls: "contentControls",
-    shapes: "shapes",
-    images: "shapes",
-    smartArt: "shapes",
-  } satisfies Record<string, ScopeKind>).map(([token, scope]) => [token.toLowerCase(), scope]),
-);
+const ACQUISITION_TOKEN_TO_SCOPES: Readonly<Record<string, readonly ScopeKind[]>> =
+  Object.fromEntries(
+    Object.entries({
+      tables: ["tables"],
+      headers: ["headersFooters"],
+      footers: ["headersFooters"],
+      headersFooters: ["headersFooters"],
+      sections: ["sections"],
+      pageSetup: ["sections"],
+      textBoxes: ["textBoxes"],
+      fields: ["fields"],
+      contentControls: ["contentControls"],
+      controls: ["contentControls"],
+      shapes: ["shapes"],
+      images: ["shapes"],
+      smartArt: ["shapes"],
+      wordParagraphCollection: ["body", "headings", "lists"],
+      paragraphCollection: ["body", "headings", "lists"],
+    } satisfies Record<string, readonly ScopeKind[]>).map(([token, scopes]) => [
+      token.toLowerCase(),
+      scopes,
+    ]),
+  );
+
+/** The node types that belong to each coverage scope. */
+const SCOPE_NODE_TYPES: Readonly<Record<ScopeKind, readonly string[]>> = {
+  body: ["paragraph", "caption"],
+  headings: ["heading"],
+  lists: ["listItem"],
+  tables: ["table", "tableCell"],
+  sections: ["section"],
+  headersFooters: ["header", "footer"],
+  textBoxes: ["textBox"],
+  fields: ["field"],
+  contentControls: ["contentControl"],
+  shapes: ["shape", "image", "smartArt"],
+};
 
 /**
  * Capability names whose absence means a scope cannot be examined.
  *
- * Typed against `string` rather than `keyof AnalysisCapabilities` because the
- * three flags a scope needs (`supportsTables`, `supportsHeadersFooters`,
- * `supportsSections`) are added in T11, with this module. Indexing into the
- * capability object by a plain string keeps the lookup honest in the meantime:
- * a flag that does not exist yet reads as `undefined`, which is not `false`, so
- * the scope is not marked unsupported on the strength of a field that has not
- * been added. Acquisition's own `unsupported` list is what marks them until
- * then.
+ * Indexed through a plain string map so the lookup is data-driven; every flag
+ * named here is declared on `AnalysisCapabilities`, and an absent flag reads as
+ * `undefined` rather than `false`.
  */
 const SCOPE_CAPABILITY: Readonly<Partial<Record<ScopeKind, string>>> = {
   tables: "supportsTables",
@@ -87,8 +95,6 @@ const SCOPE_CAPABILITY: Readonly<Partial<Record<ScopeKind, string>>> = {
 
 export interface DeterministicCoverageInput {
   context: AnalysisContext;
-  /** The shared coverage report, when the caller built one. */
-  coverage?: CoverageReport | null;
   /** The nodes this run examined. Defaults to every acquired node. */
   examinedNodeIds?: readonly string[];
   /**
@@ -132,14 +138,48 @@ export function requestedScopes(context: AnalysisContext): ScopeKind[] {
   return requested;
 }
 
+/** The scopes acquisition tokens map onto, lowercased. */
+function scopesForTokens(tokens: ReadonlySet<string>): Set<ScopeKind> {
+  const scopes = new Set<ScopeKind>();
+  tokens.forEach((token) => {
+    ACQUISITION_TOKEN_TO_SCOPES[token]?.forEach((scope) => scopes.add(scope));
+  });
+  return scopes;
+}
+
+/** Whether acquisition could not read the paragraph collection. */
+function hasDegradedParagraphAcquisition(context: AnalysisContext): boolean {
+  return (
+    context.acquisition.structuralCoverage === "unsupported" ||
+    context.acquisition.paragraphCollectionRead === false
+  );
+}
+
+/** Whether the analysis window covers only part of the complete document. */
+function hasTruncatedAnalysisWindow(context: AnalysisContext): boolean {
+  return (
+    context.identity.analysisTruncated ||
+    context.acquisition.analyzedCharacterCount < context.acquisition.completeDocumentCharacterCount
+  );
+}
+
 /** The scopes the host could actually serve, from capabilities and diagnostics. */
 export function hostSupportedScopes(context: AnalysisContext): {
   supported: ScopeKind[];
   unsupported: ScopeKind[];
 } {
-  const unsupportedTokens = new Set(
-    context.acquisition.unsupported.map((token) => token.toLowerCase()),
-  );
+  const acquisitionUnsupported = [
+    ...context.acquisition.unsupported,
+    /*
+     * `structuralCoverage: "unsupported"` or a missing paragraph collection is
+     * acquisition's explicit statement that it could not expose a supported
+     * structural scope. Treat it as a missing paragraph collection even if a
+     * caller omitted the token, so a degraded body-only read can never report
+     * structural scopes as examined.
+     */
+    ...(hasDegradedParagraphAcquisition(context) ? ["wordParagraphCollection"] : []),
+  ].map((token) => token.toLowerCase());
+  const unsupportedTokens = new Set(acquisitionUnsupported);
   /*
    * Scopes acquisition declined to attempt, kept out of the host verdict.
    *
@@ -153,20 +193,15 @@ export function hostSupportedScopes(context: AnalysisContext): {
   );
   const supported: ScopeKind[] = [];
   const unsupported: ScopeKind[] = [];
+  const notAttemptedScopes = scopesForTokens(notAttemptedTokens);
+  const acquisitionMissingScopes = scopesForTokens(unsupportedTokens);
 
   const capabilities = context.capabilities as unknown as Record<string, boolean | undefined>;
   SCOPE_KINDS.forEach((kind) => {
-    if (
-      unique([...notAttemptedTokens]).some((token) => ACQUISITION_TOKEN_TO_SCOPE[token] === kind)
-    ) {
-      return;
-    }
+    if (notAttemptedScopes.has(kind)) return;
     const capability = SCOPE_CAPABILITY[kind];
     const capabilityMissing = capability !== undefined && capabilities[capability] === false;
-    const acquisitionMissing = unique([...unsupportedTokens]).some(
-      (token) => ACQUISITION_TOKEN_TO_SCOPE[token] === kind,
-    );
-    if (capabilityMissing || acquisitionMissing) unsupported.push(kind);
+    if (capabilityMissing || acquisitionMissingScopes.has(kind)) unsupported.push(kind);
     else supported.push(kind);
   });
 
@@ -183,14 +218,20 @@ export function hostSupportedScopes(context: AnalysisContext): {
  */
 export function coverageFingerprint(input: {
   examinedScopes: readonly ScopeKind[];
+  textCharactersExamined: number;
   paragraphsExamined: number;
+  headingsExamined: number;
+  listsExamined: number;
   tablesExamined: number;
   sectionsExamined: number;
   headersFootersExamined: number;
 }): string {
   return [
     [...input.examinedScopes].sort().join(","),
+    `c${input.textCharactersExamined}`,
     `p${input.paragraphsExamined}`,
+    `hd${input.headingsExamined}`,
+    `l${input.listsExamined}`,
     `t${input.tablesExamined}`,
     `s${input.sectionsExamined}`,
     `h${input.headersFootersExamined}`,
@@ -212,14 +253,34 @@ export function buildDeterministicCoverage(
   const { context } = input;
   const requested = requestedScopes(context);
   const host = hostSupportedScopes(context);
-  const examinedNodeIds =
+  const acquiredNodeIds = unique(context.nodes.map((node) => node.nodeId));
+  const acquiredNodeIdSet = new Set(acquiredNodeIds);
+  const examinedNodeIds = unique(
     input.examinedNodeIds === undefined
       ? context.nodes.filter((node) => node.includedInGovernance).map((node) => node.nodeId)
-      : [...input.examinedNodeIds];
+      : input.examinedNodeIds.filter((nodeId) => acquiredNodeIdSet.has(nodeId)),
+  );
+  const examinedNodeIdSet = new Set(examinedNodeIds);
+  const nodeById = new Map(context.nodes.map((node) => [node.nodeId, node]));
+
+  /*
+   * A scope is examined when at least one acquired node belonging to it was
+   * examined. A scope with no acquired nodes is vacuously examined; on a
+   * narrowed scan a table or section that was never examined keeps its scope
+   * out of `examinedScopes`. Completeness still refuses the narrowed run via
+   * the shortfall blocker below.
+   */
+  const scopeExamined = (scope: ScopeKind): boolean => {
+    const nodesInScope = context.nodes.filter((node) =>
+      SCOPE_NODE_TYPES[scope].includes(node.type),
+    );
+    if (nodesInScope.length === 0) return true;
+    return nodesInScope.some((node) => examinedNodeIdSet.has(node.nodeId));
+  };
 
   // A scope the host cannot serve is never examined, whatever the policy says.
   const examinable = intersect(requested, host.supported);
-  const examinedScopes = intersect(examinable, requested);
+  const examinedScopes = examinable.filter(scopeExamined);
   /*
    * Asked for, servable, and not examined — nothing else.
    *
@@ -237,7 +298,7 @@ export function buildDeterministicCoverage(
 
   const nodesByType = (...types: readonly string[]): number =>
     examinedNodeIds.filter((nodeId) => {
-      const type = context.nodes.find((node) => node.nodeId === nodeId)?.type;
+      const type = nodeById.get(nodeId)?.type;
       return type !== undefined && types.includes(type);
     }).length;
 
@@ -258,11 +319,15 @@ export function buildDeterministicCoverage(
    * acquisition emitted two.
    */
   const headersFootersExamined = nodesByType("header", "footer");
-  const protectedScopes = context.nodes.some(
-    (node) => !node.includedInGovernance && node.protectionReason !== undefined,
-  )
-    ? requested.filter((scope) => scope === "body" || scope === "headings")
-    : [];
+  const protectedScopes = requested.filter((scope) =>
+    context.nodes.some(
+      (node) =>
+        !node.includedInGovernance &&
+        node.protectionReason !== undefined &&
+        SCOPE_NODE_TYPES[scope].includes(node.type),
+    ),
+  );
+  const textCharactersExamined = examinedTextCharacters(context, examinedNodeIds, acquiredNodeIds);
 
   /*
    * The scopes the author will not accept a partial answer for.
@@ -298,12 +363,52 @@ export function buildDeterministicCoverage(
         }),
       );
     });
+  /*
+   * Degraded acquisition is an unconditional body blocker.
+   *
+   * The requested-scope loop above cannot catch a policy that sets
+   * `includeBody: false`: it is not requested, so it is never examined or
+   * blocked, and a degraded host could then report `complete`. The body is
+   * mandatory regardless of policy, so the missing paragraph collection is
+   * recorded here even when the policy excluded the body.
+   */
+  if (
+    hasDegradedParagraphAcquisition(context) &&
+    !blockers.some((blocker) => blocker.scope === "body")
+  ) {
+    blockers.push(
+      CoverageBlockerSchema.parse({
+        scope: "body",
+        reason: "body is required but the paragraph collection could not be read in this Word host",
+        cause: "unsupportedByHost",
+      }),
+    );
+  }
+  /*
+   * A truncated analysis window is a body blocker even when every acquired node
+   * was examined. The shared coverage report already states this as
+   * `unprocessed`; the deterministic projection must carry it too because the
+   * banner verdict and Accept gate read this projection's `complete`, not the
+   * shared report's.
+   */
+  if (
+    hasTruncatedAnalysisWindow(context) &&
+    !blockers.some((blocker) => blocker.cause === "truncatedAnalysisWindow")
+  ) {
+    blockers.push(
+      CoverageBlockerSchema.parse({
+        scope: "body",
+        reason: "Analysis window is shorter than the complete document",
+        cause: "truncatedAnalysisWindow",
+      }),
+    );
+  }
 
   // A narrowed run cannot speak for the document. This is the check that stops
   // an incremental scan reporting whole-document compliance, and it is separate
   // from the scope comparison because a narrowed run can have every scope
   // "examined" and still have looked at a fraction of the nodes.
-  const shortfall = Math.max(0, context.nodes.length - examinedNodeIds.length);
+  const shortfall = Math.max(0, acquiredNodeIds.length - examinedNodeIds.length);
   if (input.incremental === true || shortfall > 0) {
     /*
      * Two routes to the same blocker, and both are needed.
@@ -348,7 +453,7 @@ export function buildDeterministicCoverage(
    */
   const complete =
     input.incremental !== true &&
-    examinedNodeIds.length >= context.nodes.length &&
+    examinedNodeIds.length >= acquiredNodeIds.length &&
     blockers.length === 0;
 
   return DeterministicCoverageSchema.parse({
@@ -357,7 +462,7 @@ export function buildDeterministicCoverage(
     unsupportedScopes: host.unsupported,
     excludedScopes,
     protectedScopes,
-    textCharactersExamined: context.text.length,
+    textCharactersExamined,
     paragraphsExamined,
     headingsExamined,
     listsExamined,
@@ -368,10 +473,62 @@ export function buildDeterministicCoverage(
     blockers,
     coverageFingerprint: coverageFingerprint({
       examinedScopes,
+      textCharactersExamined,
       paragraphsExamined,
+      headingsExamined,
+      listsExamined,
       tablesExamined,
       sectionsExamined,
       headersFootersExamined,
     }),
   });
+}
+
+/**
+ * Characters inside the examined nodes, not the whole analysis window.
+ *
+ * A node with document offsets contributes its ranges (unioned so overlapping
+ * ranges are not counted twice); a node without them contributes its text
+ * length. A full scan keeps the analysis window length because that is the
+ * text the rules actually read.
+ */
+function examinedTextCharacters(
+  context: AnalysisContext,
+  examinedNodeIds: readonly string[],
+  acquiredNodeIds: readonly string[],
+): number {
+  if (examinedNodeIds.length >= acquiredNodeIds.length) return context.text.length;
+  const examined = new Set(examinedNodeIds);
+  const nodes = context.nodes.filter((node) => examined.has(node.nodeId));
+  const ranges: Array<{ start: number; end: number }> = [];
+  let textOnlyCharacters = 0;
+  nodes.forEach((node) => {
+    const source = node.sourceRange;
+    if (
+      source?.startOffset !== undefined &&
+      source.endOffset !== undefined &&
+      source.endOffset > source.startOffset
+    ) {
+      const start = Math.max(0, Math.min(context.text.length, source.startOffset));
+      const end = Math.max(0, Math.min(context.text.length, source.endOffset));
+      if (end > start) ranges.push({ start, end });
+      return;
+    }
+    textOnlyCharacters += node.text?.length ?? 0;
+  });
+  const sorted = [...ranges].sort((left, right) => left.start - right.start);
+  let covered = 0;
+  let currentStart = -1;
+  let currentEnd = -1;
+  sorted.forEach((range) => {
+    if (range.start > currentEnd) {
+      if (currentEnd > currentStart) covered += currentEnd - currentStart;
+      currentStart = range.start;
+      currentEnd = range.end;
+      return;
+    }
+    currentEnd = Math.max(currentEnd, range.end);
+  });
+  if (currentEnd > currentStart) covered += currentEnd - currentStart;
+  return Math.min(context.text.length, covered + textOnlyCharacters);
 }

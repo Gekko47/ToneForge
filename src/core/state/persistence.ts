@@ -45,7 +45,7 @@ import {
 import { CURRENT_STATE_VERSION, migrate } from "./migration";
 
 const StateSchema = z.object({
-  version: z.number().int().nonnegative().default(14),
+  version: z.number().int().nonnegative().default(CURRENT_STATE_VERSION),
   profileRecords: z.record(z.string().uuid(), ProfileRecordSchema).default({}),
   activeProfileId: z.string().uuid().nullable().default(null),
   governanceProfiles: z.record(z.string().uuid(), GovernanceProfileSchema).default({}),
@@ -78,33 +78,26 @@ const StateSchema = z.object({
    */
   ignoredFindings: z.array(IgnoredFindingSchema).default([]),
   /**
-   * Findings the user has reviewed, as decisions rather than as status labels.
+   * Legacy reviewed-finding decisions, retained for round-trip compatibility.
    *
-   * v12. This was previously a bare `Set` of review keys held in
-   * `localStorage["ToneForge.ReviewedFindingFingerprints.v1"]` and mirrored into
-   * component state. Two things were wrong with that: the write never went
-   * through the store's change notification, so the pane re-rendered only by
-   * accident, and the set had no room to record *what* was decided — so a
-   * finding reviewed when no plan existed was indistinguishable from one never
-   * reviewed, and Pending Changes could not tell a review that admitted a change
-   * from one that did not.
-   *
-   * Keyed by occurrence identity, which both runs derive identically. See
-   * `ReviewedFinding` and `occurrenceIdentity` for why that identity is exact.
+   * The deterministic review session now owns review decisions, and no helper
+   * writes new entries here. `ignoreFinding` still filters matching entries out
+   * of this legacy array so a finding cannot be both set aside and recorded as
+   * reviewed. Do not add new writers here without a state-version decision.
    */
   reviewedFindings: z.array(ReviewedFindingSchema).default([]),
   /**
    * v13. The review session: the identity this run's approvals are bound to,
    * and the approvals themselves.
    *
-   * Separate from `reviewedFindings` because the two answer different
-   * questions and expire differently. `reviewedFindings` records "the user has
-   * seen this occurrence" as a durable fact about their work, pruned when the
-   * occurrence leaves the document. A session decision is a consent to a
-   * specific correction, and it is only consent while the document, the
-   * profile, the governance policy and the examined scope are all exactly what
-   * they were — so it carries its own identity and is discarded wholesale when
-   * any of it moves. See `src/core/domain/ReviewSession.ts`.
+   * Separate from the legacy `reviewedFindings` field because the two answer
+   * different questions and expire differently. The legacy field recorded "the
+   * user has seen this occurrence" as a durable fact about their work; no new
+   * decisions are written to it. A session decision is a consent to a specific
+   * correction, and it is only consent while the document, the profile, the
+   * governance policy and the examined scope are all exactly what they were —
+   * so it carries its own identity and is discarded wholesale when any of it
+   * moves. See `src/core/domain/ReviewSession.ts`.
    *
    * Nullable rather than defaulted: `null` means no review has been started, and
    * an empty session would be indistinguishable from one whose every approval
@@ -421,10 +414,11 @@ export function loadState(): PersistedState {
       settings: {},
     };
 
-  // Migrate before parsing so versioned state upgrades are applied.
-  const migrated = migrate(raw);
-
   try {
+    // Migrate before parsing so versioned state upgrades are applied. A corrupt
+    // legacy block can throw from a schema preprocessor, so the migration is
+    // inside the same guard as the parse.
+    const migrated = migrate(raw);
     const parsed = StateSchema.parse(migrated);
     if (
       rawContainsLegacyCredential(raw) ||
@@ -584,8 +578,8 @@ export function saveProfileRecord(record: ProfileRecord): void {
  *
  * `saveProfileRecord` is the only other writer of governance data and it
  * refreshes only the wrapped style, so before this the normative half of the
- * contract — rules, terminology, scope, protection, editorial — was written by
- * nobody and was permanently the schema defaults.
+ * contract — rules, scope, protection, editorial — was written by nobody and
+ * was permanently the schema defaults.
  *
  * Every save bumps `version` and appends to `governanceHistory`, so the audit
  * trail is not optional: a policy the author cannot see the history of is a
@@ -842,60 +836,11 @@ export function restoreFinding(occurrence: string): void {
   saveState(state);
 }
 
-// ---------------------------------------------------------------------------
-// Review decisions
-// ---------------------------------------------------------------------------
-
-/** Every review the user has made, newest last. */
-export function loadReviewedFindings(): ReviewedFinding[] {
-  return loadState().reviewedFindings;
-}
-
-/**
- * Record that the user reviewed a finding.
- *
- * Replaces any prior decision for the same occurrence so that re-reviewing after
- * a preview lands does not leave two rows, and so the stored decision always
- * describes the latest thing the user actually did.
+/*
+ * The legacy `reviewedFindings` persistence schema and its migration stay in
+ * place for round-trip compatibility. No helper writes new review decisions to
+ * it: the deterministic review session owns decisions. `ignoreFinding` only
+ * prunes matching legacy entries so a finding cannot be both set aside and
+ * recorded as reviewed. Do not add new writers here without a state-version
+ * decision.
  */
-export function saveReviewedFinding(entry: ReviewedFinding): void {
-  const parsed = ReviewedFindingSchema.parse(entry);
-  const state = loadState();
-  const retained = state.reviewedFindings.filter((item) => item.identity !== parsed.identity);
-  state.reviewedFindings = [...retained, parsed];
-  saveState(state);
-}
-
-/**
- * Withdraw a review, so the finding can be reviewed again.
- *
- * Also used when a review expires: the occurrence it described no longer exists
- * in the document, so the decision is removed and the user is asked afresh rather
- * than having a stale approval quietly apply to whatever moved into its place.
- */
-export function clearReviewedFinding(identity: string): void {
-  const state = loadState();
-  const retained = state.reviewedFindings.filter((item) => item.identity !== identity);
-  if (retained.length === state.reviewedFindings.length) return;
-  state.reviewedFindings = retained;
-  saveState(state);
-}
-
-/**
- * Discard reviews that no longer describe a finding in the current run.
- *
- * Returns the identities that were dropped so the pane can say how many expired
- * rather than letting the list quietly shrink — a review disappearing with no
- * message reads as the tool losing the user's work.
- */
-export function pruneStaleReviews(liveIdentities: ReadonlySet<string>): string[] {
-  const state = loadState();
-  const retained = state.reviewedFindings.filter((item) => liveIdentities.has(item.identity));
-  if (retained.length === state.reviewedFindings.length) return [];
-  const dropped = state.reviewedFindings
-    .filter((item) => !liveIdentities.has(item.identity))
-    .map((item) => item.identity);
-  state.reviewedFindings = retained;
-  saveState(state);
-  return dropped;
-}

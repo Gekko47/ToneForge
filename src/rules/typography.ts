@@ -461,8 +461,14 @@ function checkDecimalSeparator(text: string, rules: TypographyRules): Finding[] 
 
 function checkThousandsSeparator(text: string, rules: TypographyRules): Finding[] {
   const findings: Finding[] = [];
+  // The configured decimal separator is never a wrong thousands separator.
+  // Without this, `1.234` under dot decimals was rewritten to `1,234`, and
+  // `1,234` under comma decimals was rewritten or stripped.
+  const decimalChar = rules.decimalSeparator === "dot" ? "." : ",";
+  const isDecimal = (m: { start: number }): boolean => text[m.start] === decimalChar;
   if (rules.thousandsSeparator === "none") {
     findMatches(text, /(?<=\d)[,.\u00a0\u202f](?=\d{3}(?!\d))/g).forEach((m) => {
+      if (isDecimal(m)) return;
       findings.push(
         makeFinding({
           category: "typography.thousandsSeparator",
@@ -479,6 +485,7 @@ function checkThousandsSeparator(text: string, rules: TypographyRules): Finding[
 
   const wrongPattern = rules.thousandsSeparator === "comma" ? /[.\u00a0\u202f ]/g : /,/g;
   findMatches(text, wrongPattern).forEach((m) => {
+    if (isDecimal(m)) return;
     const before = m.start > 0 ? text[m.start - 1] : "";
     const after = text.slice(m.end, m.end + 3);
     if (before === undefined || !/\d/.test(before) || !/^\d{3}(?!\d)/.test(after)) return;
@@ -562,7 +569,9 @@ function checkWhitespace(text: string, rules: TypographyRules): Finding[] {
   const findings: Finding[] = [];
 
   if (rules.normaliseWhitespace) {
-    findMatches(text, / {2,}/g).forEach((m) => {
+    // Internal runs only: a run at end-of-line belongs to the trailing-space
+    // matcher below, so one span never carries two findings.
+    findMatches(text, / {2,}(?=[^ \r\n])/g).forEach((m) => {
       findings.push(
         makeFinding({
           category: "typography.whitespace",
@@ -700,7 +709,9 @@ function checkSlashSpacing(text: string, rules: TypographyRules): Finding[] {
   });
   return spacingFindings({
     text,
-    matches: gaps,
+    // A multi-space run belongs to whitespace normalization when it is active;
+    // the punctuation rule yields so one span never carries two findings.
+    matches: gaps.filter((gap) => !(rules.normaliseWhitespace && gap.end - gap.start > 1)),
     wantsSpace: rules.slashSpacing === "spaced",
     category: "typography.punctuation",
     profilePath: "typography.slashSpacing",

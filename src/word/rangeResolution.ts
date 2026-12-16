@@ -97,7 +97,18 @@ export function resolveWholeParagraphIndex(
     if (!offsetsServed) return namedById(node);
     const range = node.sourceRange;
     if (range === undefined) return false;
-    if (range.startOffset !== anchor.startOffset || range.endOffset !== anchor.endOffset) {
+    /*
+     * Selection anchors carry host `Range.start`/`Range.end`, which are raw
+     * body offsets. Node `sourceRange.startOffset`/`endOffset` are analysis-view
+     * offsets and must never be compared against them; the raw pair is carried
+     * separately, and a node without it is unresolvable by offsets.
+     */
+    const start = range.rawStartOffset;
+    const end = range.rawEndOffset;
+    if (start === undefined || end === undefined) {
+      return false;
+    }
+    if (start !== anchor.startOffset || end !== anchor.endOffset) {
       return false;
     }
     // Ids are corroboration, never a substitute, when the offsets are present: a

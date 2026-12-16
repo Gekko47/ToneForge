@@ -42,6 +42,8 @@ export const ConsistencySessionProvenanceSchema = z.object({
   decisionModel: z.string(),
   questionSetVersion: z.string(),
   confidenceProfileVersion: z.string(),
+  /** Whether this run opted out of redaction and sent exact statement text. */
+  allowUnredacted: z.boolean(),
   createdAt: z.string(),
   expiresAt: z.string(),
 });
@@ -76,6 +78,7 @@ export interface ProvenanceInput {
   decisionModel: string;
   questionSetVersion: string;
   confidenceProfileVersion: string;
+  allowUnredacted: boolean;
   createdAt: string;
 }
 

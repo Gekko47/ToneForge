@@ -1,6 +1,11 @@
 import React from "react";
 import { Button, Card, Field, Input, MessageBar } from "@fluentui/react-components";
-import { createProviderGatewayClient, GatewayError, SessionTokenStore } from "../../ai/gateway";
+import {
+  createProviderGatewayClient,
+  describeGatewayError,
+  GatewayError,
+  SessionTokenStore,
+} from "../../ai/gateway";
 import { isCatalogForConnection } from "../../ai/gateway/modelCatalog";
 import type { ProviderConnection } from "../../core/domain/index";
 import { loadState, saveState, type PersistedState } from "../../core/state/index";
@@ -10,6 +15,7 @@ import {
   validateApiKeyInput,
   validateOpenRouterBaseUrl,
 } from "../settings/settingsModel";
+import { CONTROL_LABEL } from "../../shared/utils/controlLabels";
 import ModelPicker from "./ModelPicker";
 import { useConfirmDialog } from "./common/ConfirmDialog";
 
@@ -179,14 +185,13 @@ export default function OpenRouterConnectionSettings({
   /**
    * Turn a failed connect into something the user can act on.
    *
-   * A gateway refusal carries its own explanation ("rejected the session",
-   * "forbidden") and showing it verbatim saves the user guessing. Anything else
-   * is a transport failure, which almost always means the local broker is not
-   * running, so that is what the message says. Raw transport error text is not
-   * echoed, because it can name an internal address the user cannot act on.
+   * The gateway error kind maps to a stable, code-owned sentence (ADR-0147).
+   * The error's own message is a diagnostic string and can embed raw transport
+   * text, so it is never echoed. Anything that is not a `GatewayError` falls
+   * back to the local-broker sentence, which is the common transport failure.
    */
   function describeConnectFailure(caught: unknown): string {
-    if (caught instanceof GatewayError) return caught.message;
+    if (caught instanceof GatewayError) return describeGatewayError(caught.kind);
     return "Could not reach the provider gateway. Check that the local broker is running.";
   }
 
@@ -247,7 +252,7 @@ export default function OpenRouterConnectionSettings({
               disabled={phase === "connecting" || phase === "loadingModels"}
               aria-describedby={error ? errorId : undefined}
             >
-              Connect OpenRouter
+              {CONTROL_LABEL.connectOpenRouter}
             </Button>
           </>
         )}

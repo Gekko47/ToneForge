@@ -16,6 +16,7 @@ import { Button, Input, Textarea, makeStyles, tokens } from "@fluentui/react-com
 import { SECTION_COPY } from "../../copy/sectionCopy";
 import { DisclosurePanel } from "../common";
 import {
+  formalityLabel,
   isDefaultSemanticStyle,
   type SemanticStyleProfile,
 } from "../../../core/domain/SemanticStyleProfile";
@@ -160,7 +161,7 @@ export default function SelectedTextStyle({
       <Section
         title="Voice and tone"
         summary={`${label(semantic.tone.primary)} tone, ${label(semantic.voice.person)} voice, ${label(
-          semantic.formality.label === "" ? semantic.register.primary : semantic.formality.label,
+          semantic.register.primary,
         )} register`}
       >
         <TextField
@@ -204,7 +205,7 @@ export default function SelectedTextStyle({
         <TextField
           id="sts-formality-label"
           label="Formality label"
-          value={semantic.formality.label}
+          value={formalityLabel(semantic.formality.score)}
         />
       </Section>
 

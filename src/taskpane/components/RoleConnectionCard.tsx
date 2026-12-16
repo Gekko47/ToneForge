@@ -6,11 +6,14 @@ import { ConnectionTestButton } from "./ConnectionTestButton";
 import ModelPicker from "./ModelPicker";
 import OpenRouterConnectionSettings from "./OpenRouterConnectionSettings";
 import { ROLE_LABELS } from "../settings/llmSettingsModel";
+import { CONTROL_LABEL } from "../../shared/utils/controlLabels";
 
 export interface RoleConnectionCardProps {
   role: LlmRole;
   binding: LlmRoleBinding | undefined;
   connection: ProviderConnection | undefined;
+  /** Effective runtime usability, including refusal and gateway-origin checks. */
+  configured: boolean;
   generalBindingExists: boolean;
   gatewayOrigin: string;
   onModelChange: (model: string) => void;
@@ -30,6 +33,7 @@ export function RoleConnectionCard({
   role,
   binding,
   connection,
+  configured,
   generalBindingExists,
   gatewayOrigin,
   onModelChange,
@@ -38,11 +42,10 @@ export function RoleConnectionCard({
   onDisconnect,
 }: RoleConnectionCardProps): React.ReactNode {
   const label = ROLE_LABELS[role];
-  const configured = connection !== undefined && connection.status === "connected";
   const missingConnectionMessage =
     role === "general"
-      ? "Connect a provider to enable Semantic Review and consistency extraction."
-      : "Connect a provider to enable consistency adjudication.";
+      ? `${CONTROL_LABEL.connectOpenRouter} to enable Semantic Review and consistency extraction.`
+      : `${CONTROL_LABEL.connectOpenRouter} to enable consistency adjudication.`;
   const canReuseGeneral = role === "consistency_decision" && generalBindingExists;
   // The toggle is shown whenever the decision role has a binding to hold the
   // flag, even if its connection is missing or disconnected — otherwise a stale
@@ -54,7 +57,7 @@ export function RoleConnectionCard({
     <section className="tf-role-connection-card" aria-label={label.title}>
       <h3 className="tf-role-title">{label.title}</h3>
       <p className="tf-sub">{label.description}</p>
-      {configured ? (
+      {configured && connection !== undefined ? (
         <>
           <MessageBar intent="success">
             Connected — {connection.provider} ·{" "}

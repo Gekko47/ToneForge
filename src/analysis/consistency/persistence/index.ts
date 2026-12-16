@@ -6,8 +6,10 @@
  * ciphertext wraps. The store contract itself lives in `contracts/store.ts`.
  *
  * The store never sees plaintext: `ConsistencySessionStore` encrypts the audit
- * record with a per-document data key before it reaches the store, and decrypts
- * it on load. No credential is ever part of the record.
+ * record with an ephemeral, session-only data key held in memory before it
+ * reaches the store, and decrypts it on load. No wrapped-key or device-key
+ * persistence is implemented; losing the session key is the safe wipe. No
+ * credential is ever part of the record.
  */
 
 import {
@@ -34,23 +36,15 @@ export {
   type ConsistencySessionProvenance,
   type ProvenanceInput,
 } from "./audit";
-export {
-  decryptString,
-  deriveDeviceKey,
-  encryptString,
-  generateDataKey,
-  unwrapDataKey,
-  wrapDataKey,
-  type EncryptedPayload,
-} from "./encryption";
+export { decryptString, encryptString, generateDataKey, type EncryptedPayload } from "./encryption";
 
 /**
- * A store bound to one document's data key.
+ * A session-only store bound to one ephemeral data key.
  *
- * The data key is ephemeral: it is generated per review session and never
- * persisted, so losing it equals a wipe, which is the safe failure (original
- * §30). The wrapped key is stored alongside the ciphertext so a session that
- * still holds the device key can reopen its own record.
+ * The data key is generated per review session, held in memory only, and never
+ * persisted or wrapped, so losing it equals a wipe, which is the safe failure.
+ * The underlying store holds ciphertext only; there is no device-key lifecycle
+ * and no wrapped-key record.
  */
 export class ConsistencySessionStore {
   constructor(
@@ -75,10 +69,10 @@ export class ConsistencySessionStore {
     );
   }
 
-  /** Load and decrypt the audit record for a revision, or null when absent. */
+  /** Load and decrypt the audit record for a revision, or null when absent/incompatible. */
   async load(revision: string): Promise<ConsistencyAuditRecord | null> {
     const stored: ConsistencyStoreRecord | null = await this.store.load(revision);
-    if (stored === null) return null;
+    if (stored === null || stored.version !== CONSISTENCY_STORE_VERSION) return null;
     // Pass the revision as AAD to match the encryption in save(). A mismatch
     // would fail decryption, which is the correct behaviour for a replayed
     // ciphertext.

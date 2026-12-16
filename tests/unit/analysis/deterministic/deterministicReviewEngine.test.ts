@@ -22,7 +22,10 @@ import {
   REVIEW_PROFILE,
 } from "../../../fixtures/deterministicReview";
 import { createAnalysisContext } from "../../../../src/analysis/analysisContext";
-import { DocumentNodeSchema } from "../../../../src/core/domain/DocumentSnapshot";
+import {
+  DocumentNodeSchema,
+  type DocumentNode,
+} from "../../../../src/core/domain/DocumentSnapshot";
 import type { AnalysisCapabilities } from "../../../../src/analysis/analysisContext";
 import type { FormattingSnapshot } from "../../../../src/formatting/formattingSnapshot";
 
@@ -62,26 +65,34 @@ function emptyFormatting(text: string): FormattingSnapshot {
   };
 }
 
-function contextFor(text: string, profile = PROFILE, formatting = emptyFormatting(text)) {
-  const nodes = [
-    DocumentNodeSchema.parse({
-      nodeId: "body",
-      type: "body",
-      sourcePath: "body",
-      editable: true,
-      includedInGovernance: true,
-      includedInAIReview: true,
-    }),
-    DocumentNodeSchema.parse({
-      nodeId: "p-1",
-      type: "paragraph",
-      text,
-      sourcePath: "body/paragraph/0",
-      editable: true,
-      includedInGovernance: true,
-      includedInAIReview: true,
-    }),
-  ];
+function contextFor(
+  text: string,
+  profile = PROFILE,
+  formatting = emptyFormatting(text),
+  nodesOverride?: readonly DocumentNode[],
+) {
+  const nodes =
+    nodesOverride === undefined
+      ? [
+          DocumentNodeSchema.parse({
+            nodeId: "body",
+            type: "body",
+            sourcePath: "body",
+            editable: true,
+            includedInGovernance: true,
+            includedInAIReview: true,
+          }),
+          DocumentNodeSchema.parse({
+            nodeId: "p-1",
+            type: "paragraph",
+            text,
+            sourcePath: "body/paragraph/0",
+            editable: true,
+            includedInGovernance: true,
+            includedInAIReview: true,
+          }),
+        ]
+      : [...nodesOverride];
   const policy = createGovernanceProfile(profile);
   return createAnalysisContext({
     snapshot: {
@@ -250,6 +261,73 @@ describe("runDeterministicReview", () => {
 
     expect(report.coverage.complete).toBe(false);
     expect(report.coverage.blockers.length).toBeGreaterThan(0);
+  });
+
+  it("restricts narrowed findings to the examined nodes", async () => {
+    const first = "First -- bad.";
+    const second = "Second -- bad.";
+    const text = `${first}\n\n${second}`;
+    const secondStart = text.indexOf(second);
+    const nodes = [
+      DocumentNodeSchema.parse({
+        nodeId: "body",
+        type: "body",
+        sourcePath: "body",
+        editable: true,
+        includedInGovernance: true,
+        includedInAIReview: true,
+      }),
+      DocumentNodeSchema.parse({
+        nodeId: "p-1",
+        type: "paragraph",
+        text: first,
+        sourcePath: "body/paragraph/0",
+        sourceRange: { nodeId: "p-1", paragraphIndex: 0, startOffset: 0, endOffset: first.length },
+        editable: true,
+        includedInGovernance: true,
+        includedInAIReview: true,
+      }),
+      DocumentNodeSchema.parse({
+        nodeId: "p-2",
+        type: "paragraph",
+        text: second,
+        sourcePath: "body/paragraph/1",
+        sourceRange: {
+          nodeId: "p-2",
+          paragraphIndex: 1,
+          startOffset: secondStart,
+          endOffset: text.length,
+        },
+        editable: true,
+        includedInGovernance: true,
+        includedInAIReview: true,
+      }),
+    ];
+    const report = await runDeterministicReview({
+      context: contextFor(text, REVIEW_PROFILE, emptyFormatting(text), nodes),
+      examinedNodeIds: ["p-1"],
+      incremental: true,
+      incrementalReason: "Word reported 1 changed paragraph.",
+    });
+
+    const emDashes = report.findings.filter((finding) => finding.category === "typography.emDash");
+    expect(emDashes.length).toBeGreaterThan(0);
+    expect(emDashes.every((finding) => finding.range.end <= first.length)).toBe(true);
+    expect(report.findings.some((finding) => finding.range.start >= secondStart)).toBe(false);
+  });
+
+  it("carries examined node ids and duplicates into the empty-text coverage path", async () => {
+    const report = await runDeterministicReview({
+      context: contextFor("   "),
+      examinedNodeIds: ["p-1", "p-1", "unknown"],
+    });
+
+    expect(report.coverage.complete).toBe(false);
+    expect(report.coverage.paragraphsExamined).toBe(1);
+    expect(report.coverage.headingsExamined).toBe(0);
+    expect(report.coverage.blockers).toHaveLength(1);
+    expect(report.coverage.blockers[0]?.scope).toBe("body");
+    expect(report.coverage.blockers[0]?.reason).toMatch(/1 of 2 acquired nodes/);
   });
 
   it("reports table and section metadata deviations for T19/T20", async () => {
@@ -473,6 +551,110 @@ describe("runDeterministicReview", () => {
       expect(report.findings.some((finding) => finding.category === "formatting.tableStyle")).toBe(
         false,
       );
+    });
+  });
+
+  describe("protected spans", () => {
+    it("suppresses findings that land inside a protected paragraph", async () => {
+      const text = 'He said "the recovery program -- late" and left.';
+      const protectedNode = DocumentNodeSchema.parse({
+        nodeId: "p-protected",
+        type: "paragraph",
+        text,
+        sourcePath: "body/paragraph/0",
+        sourceRange: {
+          nodeId: "p-protected",
+          paragraphIndex: 0,
+          structuralPath: "body/paragraph/0",
+          startOffset: 0,
+          endOffset: text.length,
+        },
+        editable: false,
+        includedInGovernance: false,
+        includedInAIReview: false,
+        protectionReason: "quoted-text",
+      });
+      const context = contextFor(text, REVIEW_PROFILE, emptyFormatting(text), [
+        DocumentNodeSchema.parse({
+          nodeId: "body",
+          type: "body",
+          sourcePath: "body",
+          editable: true,
+          includedInGovernance: true,
+          includedInAIReview: true,
+        }),
+        protectedNode,
+      ]);
+      const report = await runDeterministicReview({ context });
+
+      expect(report.findings.some((finding) => finding.category === "typography.emDash")).toBe(
+        false,
+      );
+      expect(
+        report.findings.some((finding) => finding.category === "language.terminology.preferred"),
+      ).toBe(false);
+    });
+
+    it("keeps findings in protected spans out while reporting unprotected paragraphs", async () => {
+      const first = "The recovery program -- late.";
+      const protectedParagraph = 'He said "leave it".';
+      const text = `${first}\n\n${protectedParagraph}`;
+      const protectedStart = first.length + 2;
+      const context = contextFor(text, REVIEW_PROFILE, emptyFormatting(text), [
+        DocumentNodeSchema.parse({
+          nodeId: "body",
+          type: "body",
+          sourcePath: "body",
+          editable: true,
+          includedInGovernance: true,
+          includedInAIReview: true,
+        }),
+        DocumentNodeSchema.parse({
+          nodeId: "p-0",
+          type: "paragraph",
+          text: first,
+          sourcePath: "body/paragraph/0",
+          sourceRange: {
+            nodeId: "p-0",
+            paragraphIndex: 0,
+            structuralPath: "body/paragraph/0",
+            startOffset: 0,
+            endOffset: first.length,
+          },
+          editable: true,
+          includedInGovernance: true,
+          includedInAIReview: true,
+        }),
+        DocumentNodeSchema.parse({
+          nodeId: "p-1",
+          type: "paragraph",
+          text: protectedParagraph,
+          sourcePath: "body/paragraph/1",
+          sourceRange: {
+            nodeId: "p-1",
+            paragraphIndex: 1,
+            structuralPath: "body/paragraph/1",
+            startOffset: protectedStart,
+            endOffset: text.length,
+          },
+          editable: false,
+          includedInGovernance: false,
+          includedInAIReview: false,
+          protectionReason: "quoted-text",
+        }),
+      ]);
+      const report = await runDeterministicReview({ context });
+
+      const terminology = report.findings.filter(
+        (finding) => finding.category === "language.terminology.preferred",
+      );
+      expect(terminology.some((finding) => finding.range.start < first.length)).toBe(true);
+      expect(
+        report.findings.some(
+          (finding) =>
+            finding.category === "typography.doubleQuotes" && finding.range.start >= protectedStart,
+        ),
+      ).toBe(false);
     });
   });
 });

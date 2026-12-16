@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      TONEFORGE_PRODUCTION_ORIGIN: ${{ vars.TONEFORGE_PRODUCTION_ORIGIN || secrets.TONEFORGE_PRODUCTION_ORIGIN }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -32,8 +34,11 @@ jobs:
       - name: Release check (human host evidence gate)
         run: npm run release:check
 
+      - name: Stage production release package
+        run: npm run release:package -- --release
+
       - name: Release package check
-        run: npm run release:package:check
+        run: npm run release:package:check -- --release
 
       - name: Create release zip
         run: |

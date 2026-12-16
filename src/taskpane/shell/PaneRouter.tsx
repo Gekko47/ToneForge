@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { toAnalysisCapabilities, type WordCapabilities } from "../../word/capabilityProbe";
+import { subscribeToHostMoves } from "../../word/selectionWatcher";
 import type { AnalysisCapabilities } from "../../analysis/analysisContext";
 import {
   createGovernanceProfile,
@@ -37,19 +38,12 @@ import ReviewWithoutProfile from "../pages/ReviewWithoutProfile";
 import DeterministicReview from "../pages/DeterministicReview";
 import { projectFindingsByType, type FindingTypeGroup } from "../findingsByType";
 import type { ConsistencyReport } from "../../analysis/consistency";
-import type { buildCoverage } from "../../analysis/coverage";
 import { findingFingerprint } from "../findingFingerprint";
 import { isAnyIgnored, withoutIgnored } from "../isIgnoredFinding";
-import { goToFinding } from "../findingNavigation";
+import { goToFinding, reportHostMoved, resetFindingNavigation } from "../findingNavigation";
 import { decidePreview, isFullScan } from "../autoPreview";
 import { reformatDocument } from "../../reformat";
-import {
-  acceptBlockerReason,
-  changeForFinding,
-  narrowPlanToChanges,
-  reviewedPlan,
-} from "../reviewGate";
-import { approvedIdentities } from "../approvalControls";
+import { acceptBlockerReason, changeForFinding, narrowPlanToChanges } from "../reviewGate";
 import {
   ensureReviewSession,
   loadReviewSession,
@@ -65,10 +59,14 @@ import {
 } from "../../core/state/persistence";
 import { selectActiveProfile } from "../../core/state/profileSelectors";
 import { usePersistedState } from "../state/usePersistedState";
-import { useAnnouncement } from "../settings/useAnnouncement";
 import { usePageNavigation } from "../usePageNavigation";
 import { routeLabel, type TaskPaneDestination } from "../routes";
 import { deriveAnnouncement } from "../state/announcement";
+import {
+  AnnouncementProvider,
+  useRouteStatusAnnouncement,
+  useShellAnnouncement,
+} from "./announcementContext";
 import { hostReadinessMessage } from "../settings/applyReadiness";
 import type { StyleProfile, StyleProfileSchema } from "../../core/domain/StyleProfile";
 import type { Finding } from "../../core/domain/Finding";
@@ -154,73 +152,6 @@ export function resolveGovernanceProfile(
   );
 }
 
-type PendingPlan = {
-  plan: ChangePlan;
-  /**
-   * The shared coverage report, for the readiness banner.
-   *
-   * Read from `sharedCoverage` rather than the deterministic report's own
-   * `coverage`: this banner is about whether the *plan* can be applied, and the
-   * plan gate reads the shared report's `complete` — "no unexpected processing
-   * gap" — not the deterministic projection's "every requested scope was
-   * examined". Two different questions, and a banner that quoted the wrong one
-   * would disagree with the button it explains.
-   */
-  coverage: ReturnType<typeof buildCoverage> | null;
-};
-
-/**
- * The single plan Pending Changes may offer.
- *
- * Safe reformat is the only review the pane runs, so this takes exactly one
- * result. It previously accepted a full-document result and a spot result that
- * no caller ever passed â€” both were always `null` at the call site, so two of
- * its three branches were unreachable while still reading as live capability
- * (ADR-0059).
- */
-export function resolvePendingPlan(reformatResult: ReformatResult | null): PendingPlan | null {
-  if (!reformatResult?.plan) return null;
-  return {
-    plan: reformatResult.plan,
-    coverage: reformatResult.sharedCoverage,
-  };
-}
-
-/**
- * The review identities the user has made, read from the store.
- *
- * **Not component state.** Reviews used to be a `Set` in `useState` mirrored into
- * `localStorage` by an effect. The write bypassed `saveState`, so it never
- * notified the store's subscribers, and the pane re-rendered only when something
- * *else* happened to change. That is why a reviewed finding reached Pending
- * Changes only sometimes, and why pressing Re-scan was the reliable way to make
- * it appear: the rescan changed other state, which is what re-rendered the list.
- *
- * Reading from the store makes the write and the render the same event.
- */
-function reviewedIdentities(state: PersistedState): ReadonlySet<string> {
-  return new Set(
-    (state.deterministicReviewSession?.decisions ?? [])
-      .filter((entry) => entry.decision === "approved")
-      .map((entry) => entry.identity),
-  );
-}
-
-/**
- * The occurrences the user skipped, read from the review session.
- *
- * A skip is a decision about *this* review, not a permanent set-aside, so it
- * lives in the session (spec §16) and expires with it. Ignore remains the
- * permanent one and keeps its own store.
- */
-function skippedIdentities(state: PersistedState): ReadonlySet<string> {
-  return new Set(
-    (state.deterministicReviewSession?.decisions ?? [])
-      .filter((entry) => entry.decision === "skipped")
-      .map((entry) => entry.identity),
-  );
-}
-
 /**
  * The app shell, which renders with or without a profile.
  *
@@ -238,6 +169,18 @@ function skippedIdentities(state: PersistedState): ReadonlySet<string> {
  * deterministic profile â€” but it is now stated on the Home page as a warning
  * with a link, rather than enforced by making half the app unreachable.
  */
+/** The consistency projection Troubleshooting reads, shared by both shells. */
+function consistencyPanelSummary(result: ConsistencyReport | null) {
+  if (result === null) return null;
+  return {
+    usedModel: result.usedModel,
+    complete: result.coverage.complete,
+    limitations: result.coverage.limitations,
+    unresolved: result.coverage.unresolved,
+    decisionParseFailed: result.coverage.decisionParseFailed,
+  };
+}
+
 /** The governance markers for the active stored policy, or the house default. */
 function governanceMarkersFromState(state: PersistedState): PaneMarker[] {
   const id = state.activeGovernanceProfileId;
@@ -475,22 +418,134 @@ export interface PaneRouterProps {
   initialPage?: PaneInitialPage;
 }
 
+interface TaskpaneArrivalCallbacks {
+  onFindings?: () => void;
+  onScan?: () => void;
+}
+
+/**
+ * Consume and subscribe to command arrival instructions, once per pane shell.
+ *
+ * Both profile states share this hook so an instruction is consumed exactly
+ * once and cannot stay in storage to replay when a profile is created. The
+ * mapping is intentionally in one place: a second copy is how the old
+ * `governance` target became unhandled.
+ */
+function useTaskpaneArrival(
+  navigate: (destination: PanePage) => void,
+  callbacks: TaskpaneArrivalCallbacks = {},
+): TaskpaneNavigation | null {
+  const [arrival, setArrival] = useState<TaskpaneNavigation | null>(null);
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+  const callbacksRef = useRef(callbacks);
+  callbacksRef.current = callbacks;
+
+  useEffect(() => {
+    function applyArrival(request: TaskpaneNavigation): void {
+      setArrival(request);
+      switch (request.target) {
+        case "debugging":
+          navigateRef.current("troubleshooting");
+          return;
+        /*
+         * One command, and it opens Review — not Style.
+         *
+         * The command reads the selection on arrival, and a selection has no
+         * meaning on the style page: the whole reason to arrive from the context
+         * menu is to review *this text*, so opening the editor that learns a
+         * voice would throw away the gesture that brought the user here.
+         */
+        case "semantic-review":
+          navigateRef.current("semantic-review");
+          return;
+        case "profile":
+          navigateRef.current("profile");
+          return;
+        case "governance-policy":
+          navigateRef.current("governance-policy");
+          return;
+        case "ai-review":
+          navigateRef.current("consistency");
+          return;
+        case "findings":
+          navigateRef.current("review");
+          callbacksRef.current.onFindings?.();
+          break;
+        case "review":
+          navigateRef.current("review");
+          break;
+      }
+      /*
+       * "Scan Now" carries its action with it. Opening the review page and
+       * stopping there meant a user who pressed a button labelled "Scan Now" got
+       * a page and had to press Scan a second time.
+       */
+      if (request.action === "scan") {
+        callbacksRef.current.onScan?.();
+      }
+    }
+
+    /*
+     * Whatever opened the pane, acted on now.
+     *
+     * A command that was pressed before the pane loaded left its instruction in
+     * storage, and this is the only thing that ever read it.
+     */
+    const pending = consumeTaskpaneTarget();
+    if (pending !== null) applyArrival(pending);
+
+    /*
+     * And a command pressed while the pane is already open.
+     *
+     * Consumed only on mount before, so a ribbon or context-menu command used
+     * after the pane had loaded wrote its instruction and nothing read it — the
+     * button did nothing, silently, and the next mount picked up a stale
+     * instruction from whenever the user happened to reopen the pane. The
+     * commands run in a different document, which is the case `storage` events
+     * exist for.
+     */
+    return subscribeToTaskpaneTarget(applyArrival);
+  }, []);
+
+  return arrival;
+}
+
 export default function PaneRouter({ initialPage = "landing" }: PaneRouterProps): React.ReactNode {
   // Derived from the store, not snapshotted once at mount: a publish/activate
   // must swap the review to the new revision without a task-pane reload.
   const persisted = usePersistedState();
   const activeProfile = selectActiveProfile(persisted);
 
-  if (!activeProfile) {
-    return <PaneShellWithoutProfile activeProfile={activeProfile} initialPage={initialPage} />;
-  }
+  // The host can move the selection at any moment. Keeping this subscription at
+  // the router level keeps the navigation guard truthful across both shells and
+  // lets a pane teardown abandon any in-flight jump.
+  useEffect(() => {
+    let active = true;
+    let dispose: (() => Promise<void>) | null = null;
+    void subscribeToHostMoves(reportHostMoved).then((unsubscribe) => {
+      if (active) dispose = unsubscribe;
+      else void unsubscribe();
+    });
+    return () => {
+      active = false;
+      void dispose?.();
+      resetFindingNavigation();
+    };
+  }, []);
 
   return (
-    <PaneShellWithProfile
-      key={activeProfile.id}
-      activeProfile={activeProfile}
-      initialPage={initialPage}
-    />
+    <AnnouncementProvider>
+      {!activeProfile ? (
+        <PaneShellWithoutProfile activeProfile={activeProfile} initialPage={initialPage} />
+      ) : (
+        <PaneShellWithProfile
+          key={activeProfile.id}
+          activeProfile={activeProfile}
+          initialPage={initialPage}
+        />
+      )}
+    </AnnouncementProvider>
   );
 }
 
@@ -513,7 +568,11 @@ function PaneShellWithoutProfile({
   initialPage: PaneInitialPage;
 }): React.ReactNode {
   const { page, navigate, parent, goToParent } = usePageNavigation(initialPage);
+  const arrival = useTaskpaneArrival(navigate);
   const persisted = usePersistedState();
+  const [consistencyResult, setConsistencyResult] = useState<ConsistencyReport | null>(null);
+  useRouteStatusAnnouncement(routeLabel(page));
+  useEffect(() => () => resetFindingNavigation(), [page]);
   const status = setupStatusFromState(persisted);
   const semanticProfileRecord = selectActiveProfile(persisted, "semantic");
   const semanticProfileSummary =
@@ -538,8 +597,8 @@ function PaneShellWithoutProfile({
         governanceMarkers: governanceMarkersFromState(persisted),
         trackedEditingEnabled: isTrackedEditingEnabled(),
         selectionChars: null,
-        consistencyRan: false,
-        consistencyComplete: false,
+        consistencyRan: consistencyResult !== null,
+        consistencyComplete: consistencyResult?.coverage.complete ?? false,
       })}
     />
   );
@@ -586,7 +645,11 @@ function PaneShellWithoutProfile({
     return (
       <AppShell header={header}>
         <Suspense fallback={<LoadingState label="Loading…" />}>
-          <DebuggingPanel onBack={goToParent} coverage={null} />
+          <DebuggingPanel
+            onBack={goToParent}
+            coverage={null}
+            consistency={consistencyPanelSummary(consistencyResult)}
+          />
         </Suspense>
       </AppShell>
     );
@@ -634,6 +697,7 @@ function PaneShellWithoutProfile({
             onOpenSemanticStyle={() => navigate("semantic-style")}
             session={null}
             onSession={() => undefined}
+            navigation={arrival}
           />
         </Suspense>
       </AppShell>
@@ -669,8 +733,8 @@ function PaneShellWithoutProfile({
           <ConsistencyReview
             onBack={goToParent}
             onOpenSettings={() => navigate("llm-settings")}
-            result={null}
-            onResult={() => undefined}
+            result={consistencyResult}
+            onResult={setConsistencyResult}
           />
         </Suspense>
       </AppShell>
@@ -695,7 +759,7 @@ function PaneShellWithoutProfile({
             setup: status,
             deterministic: null,
             semantic: null,
-            consistency: null,
+            consistency: consistencyResult,
             activeDeterministicProfile: null,
             activeSemanticProfile: selectActiveProfile(persisted, "semantic")
               ? {
@@ -740,6 +804,8 @@ function PaneShellWithProfile({
       ? null
       : { name: activeSemanticProfileRecord.name, revision: activeSemanticProfileRecord.revision };
   const { page, navigate, parent, goToParent } = usePageNavigation(initialPage);
+  useRouteStatusAnnouncement(routeLabel(page));
+  useEffect(() => () => resetFindingNavigation(), [page]);
   /*
    * Open by default, and opened *for* the user when findings arrive.
    *
@@ -768,27 +834,6 @@ function PaneShellWithProfile({
    * an ignored rule. The persisted entries carry the range and are the only
    * source of truth, which is also why the pane needs no effect to mirror them.
    */
-  /**
-   * Review identities, derived from the store on every render.
-   *
-   * Not component state, and that is the fix. Reviews were a `Set` in
-   * `useState` written straight to `localStorage` by an effect, which meant the
-   * write never notified the store's subscribers â€” the pane re-rendered only
-   * when something else happened to change. A reviewed finding therefore reached
-   * Pending Changes only sometimes, and the reliable way to make it appear was
-   * to press Re-scan, which changed other state. Deriving from `persisted`
-   * makes the write and the re-render the same event.
-   */
-  const reviewedKeys = reviewedIdentities(persisted);
-  /*
-   * Skipped occurrences, kept apart from the approved set.
-   *
-   * Spec §15: Approve means "include this correction in the reviewed plan" and
-   * Skip means "exclude this occurrence from the current review". They are
-   * different decisions, so they cannot share one set — a skip recorded in the
-   * approved set would put a change the user declined into the document.
-   */
-  const skippedKeys = skippedIdentities(persisted);
   const observerRef = useRef<ReturnType<typeof createDocumentObserver> | null>(null);
   /**
    * The document the held preview was built from.
@@ -800,28 +845,7 @@ function PaneShellWithProfile({
    */
   const previewedDocHashRef = useRef<string | null>(null);
   const [previewNote, setPreviewNote] = useState<string | null>(null);
-  /**
-   * The plan the review gate reads, held in a ref.
-   *
-   * `pendingPlan` is derived during render, below the early return for the
-   * settings and profile pages, so a handler declared above it cannot close over
-   * it. A ref is read at click time rather than render time, which is what the
-   * gate needs: it must judge against the plan the user is looking at now, not
-   * the one present when the handler was created.
-   */
-  const pendingPlanRef = useRef<PendingPlan | null>(null);
-  /**
-   * The *unfiltered* preview plan, for the review gate to judge a finding
-   * against.
-   *
-   * Separate from `pendingPlanRef` because the two answer different questions.
-   * `pendingPlan` is what the user has already agreed to and is all Apply may
-   * write; this is everything the preview proposed. A finding under review is,
-   * by definition, not in the first one â€” resolving it against the narrowed
-   * plan meant the gate answered "the planner proposes no correction" for a
-   * finding that had one, and reviewing the first finding could never add
-   * anything.
-   */
+  /** The unfiltered preview plan, for the review gate to judge a finding against. */
   const previewPlanRef = useRef<ChangePlan | null>(null);
   /** The preview run's own findings, matched to a reviewed finding by key. */
   const previewFindingsRef = useRef<readonly Finding[]>([]);
@@ -833,7 +857,7 @@ function PaneShellWithProfile({
    * the user should see next.
    */
   const resumeOverlayAfterRefreshRef = useRef(false);
-  /** Why a reviewed finding did not become a pending change, if it did not. */
+  /** Why the last review action did not apply a change, if it did not. */
   const [reviewNote, setReviewNote] = useState<string | null>(null);
   const [expiredDecisionCount, setExpiredDecisionCount] = useState(0);
   /*
@@ -985,7 +1009,7 @@ function PaneShellWithProfile({
    * decides which sentence wins lives in `deriveAnnouncement` where it is
    * testable on its own.
    */
-  const announcement = useAnnouncement();
+  const announcement = useShellAnnouncement();
   const activeProfileKey = `${activeProfile.id}:${activeProfile.revision}`;
   /**
    * One host verdict, computed once and read by the banner, the announcement,
@@ -1020,8 +1044,8 @@ function PaneShellWithProfile({
    * Deliberately NOT gated on `settings.autoScan`. That preference governs
    * *when the pane scans*; this governs what the pane does with a scan that
    * already happened. Gating it would mean a user who turned auto-scan off and
-   * pressed "Re-scan now" got a findings list with no Pending Changes and an
-   * Apply button that could never enable â€” a dead end caused by the setting,
+   * pressed "Re-scan now" got a findings list with no previewed change and an
+   * Accept action that could never work â€” a dead end caused by the setting,
    * not by anything about their document.
    */
   const previewingRef = useRef(false);
@@ -1222,95 +1246,17 @@ function PaneShellWithProfile({
    * page that re-read storage would fire again every time the user navigated
    * back to it.
    */
-  const [arrival, setArrival] = useState<TaskpaneNavigation | null>(null);
-
-  useEffect(() => {
-    /**
-     * Act on one command.
-     *
-     * Shared by mount-time consumption and the live subscription, so a command
-     * that arrives after the pane is open behaves exactly like one that opened
-     * it. Two copies of this mapping is how the `governance` target came to be
-     * unhandled: the rename changed the destination, this table kept the old
-     * name, and "Scan Now" ran its scan and opened nothing.
-     */
-    function applyArrival(request: TaskpaneNavigation): void {
-      setArrival(request);
-      switch (request.target) {
-        case "debugging":
-          navigate("troubleshooting");
-          return;
-        /*
-         * One command, and it opens Review — not Style.
-         *
-         * The command reads the selection on arrival, and a selection has no
-         * meaning on the style page: the whole reason to arrive from the context
-         * menu is to review *this text*, so opening the editor that learns a
-         * voice would throw away the gesture that brought the user here.
-         */
-        case "semantic-review":
-          navigate("semantic-review");
-          return;
-        case "profile":
-          navigate("profile");
-          return;
-        case "governance-policy":
-          navigate("governance-policy");
-          return;
-        case "ai-review":
-          navigate("consistency");
-          return;
-        case "findings":
-          navigate("review");
-          setFindingsOpen(true);
-          break;
-        case "review":
-          navigate("review");
-          break;
-      }
-      /*
-       * "Scan Now" carries its action with it. Opening the review page and
-       * stopping there meant a user who pressed a button labelled "Scan Now" got
-       * a page and had to press Scan a second time.
-       */
-      if (request.action === "scan") {
-        observerRef.current?.onDocumentChanged();
-      }
-    }
-
-    /*
-     * Whatever opened the pane, acted on now.
-     *
-     * A command that was pressed before the pane loaded left its instruction in
-     * storage, and this is the only thing that ever read it.
-     */
-    const pending = consumeTaskpaneTarget();
-    if (pending !== null) applyArrival(pending);
-
-    /*
-     * And a command pressed while the pane is already open.
-     *
-     * Consumed only on mount before, so a ribbon or context-menu command used
-     * after the pane had loaded wrote its instruction and nothing read it — the
-     * button did nothing, silently, and the next mount picked up a stale
-     * instruction from whenever the user happened to reopen the pane. The
-     * commands run in a different document, which is the case `storage` events
-     * exist for.
-     */
-    return subscribeToTaskpaneTarget(applyArrival);
-  }, []);
+  const arrival = useTaskpaneArrival(navigate, {
+    onFindings: () => setFindingsOpen(true),
+    onScan: () => observerRef.current?.onDocumentChanged(),
+  });
 
   /*
-   * The reviewed set is no longer written back onto `status`.
-   *
-   * This effect existed because FindingCard read the label from `finding.status`,
-   * which the observer rewrites on every scan â€” so the pane had to patch the
-   * observer's data back afterwards. FindingCard now takes the reviewed state as
-   * a prop, so the two owners no longer have to be reconciled: the observer
-   * owns `status`, and the gate owns what the user reviewed.
-   *
-   * It also matched on the fingerprint, which is the identity of a rule, so
-   * reviewing one em dash marked every em dash in the document reviewed.
+   * The observer owns `finding.status`; the pane no longer writes reviewed
+   * state back onto it. Applying a finding goes through the review gate, so
+   * the two owners do not have to be reconciled. Earlier revisions matched on
+   * the fingerprint, which is the identity of a rule, and reviewed every
+   * occurrence of that rule at once.
    */
 
   /**
@@ -1331,9 +1277,9 @@ function PaneShellWithProfile({
       applyMessage,
       // A blocked host is announced through the same region. It is a state, not
       // a burst, so it is only spoken when it actually changes. The consistency
-      // review's own message belongs to the Consistency Review page, which has
-      // its own status region; reading it here would announce it from a tab the
-      // user is not on.
+      // review's progress and results announce from its own page through the
+      // same shell controller; reading them here would speak from a tab the user
+      // is not on.
       reviewMessage: hostBlocker,
       hostUnavailable: status?.hostUnavailable ?? false,
     });
@@ -1342,6 +1288,15 @@ function PaneShellWithProfile({
     if (sentence === null) announcement.clear();
     else announcement.announce(sentence);
   }, [status, applyMessage, hostBlocker, announcement]);
+
+  /**
+   * Put an outcome in the overlay's visible note and speak the same sentence
+   * through the pane's one shell live region (ADR-0062).
+   */
+  function announceReviewNote(message: string): void {
+    setReviewNote(message);
+    announcement.announce(message);
+  }
 
   function ignoreFinding(finding: Finding): void {
     /*
@@ -1391,7 +1346,7 @@ function PaneShellWithProfile({
    * correction to decline — so it works before a preview exists, which is
    * exactly the case where a user who does not want one change queued needs it.
    */
-  function skipOne(finding: Finding): void {
+  function skipOne(finding: Finding): boolean {
     const identity = reviewIdentity(finding);
     try {
       saveReviewDecision({
@@ -1403,12 +1358,13 @@ function PaneShellWithProfile({
         decidedAt: new Date().toISOString(),
       });
       setExpiredDecisionCount(0);
-      setReviewNote("Skipped. This occurrence stays in the document unchanged.");
-      announcement.announce("Occurrence skipped.");
+      announceReviewNote("Skipped. This occurrence stays in the document unchanged.");
+      return true;
     } catch (error: unknown) {
-      setReviewNote(
+      announceReviewNote(
         `That decision could not be recorded: ${error instanceof Error ? error.message : String(error)}`,
       );
+      return false;
     }
   }
 
@@ -1469,7 +1425,7 @@ function PaneShellWithProfile({
    * copy under Accept.
    */
   function overlaySkip(finding: Finding): void {
-    skipOne(finding);
+    if (!skipOne(finding)) return;
     const nextPosition = overlayPosition + 1;
     if (overlayGroup && nextPosition < overlayGroup.findings.length) {
       const nextFinding = overlayGroup.findings[nextPosition];
@@ -1521,20 +1477,20 @@ function PaneShellWithProfile({
     }
     const plan = previewPlanRef.current;
     if (!plan) {
-      setReviewNote(
+      announceReviewNote(
         "No change has been previewed for this document yet. Scan, or press Re-scan now.",
       );
       return;
     }
     const match = changeForFinding(finding, plan, previewFindingsRef.current);
     if (match === null) {
-      setReviewNote(
+      announceReviewNote(
         "The preview proposes no correction for this finding, so there is nothing to apply.",
       );
       return;
     }
     if (match.refusal !== null) {
-      setReviewNote(`Cannot apply: ${match.refusal}.`);
+      announceReviewNote(`Cannot apply: ${match.refusal}.`);
       return;
     }
     try {
@@ -1551,8 +1507,7 @@ function PaneShellWithProfile({
         skipRemainingFindingsRefresh: true,
       });
       if (result.applied && result.verified) {
-        setReviewNote("Change applied.");
-        announcement.announce("Change applied.");
+        announceReviewNote("Change applied.");
         /*
          * Re-scan after the apply. The write went through the Word API, which
          * moves no selection, so Word fires no documentSelectionChanged and the
@@ -1585,14 +1540,14 @@ function PaneShellWithProfile({
          * pane previously discarded both, so a refused apply read as "Apply
          * failed" with nothing in the console and nothing to act on (ADR-0069).
          */
-        setReviewNote(
+        announceReviewNote(
           result.verificationError ??
             result.results.find((item) => item.error !== undefined)?.error ??
             "Apply failed. Try again or skip this finding.",
         );
       }
     } catch (error: unknown) {
-      setReviewNote(error instanceof Error ? error.message : String(error));
+      announceReviewNote(error instanceof Error ? error.message : String(error));
     }
   }
 
@@ -1609,7 +1564,7 @@ function PaneShellWithProfile({
   async function overlayAcceptAll(group: FindingTypeGroup): Promise<void> {
     const plan = previewPlanRef.current;
     if (!plan) {
-      setReviewNote(
+      announceReviewNote(
         "No change has been previewed for this document yet. Scan, or press Re-scan now.",
       );
       return;
@@ -1636,11 +1591,11 @@ function PaneShellWithProfile({
           : refused.length > 0
             ? `Cannot apply: ${[...new Set(refused)].join("; ")}.`
             : "The preview proposes no correction for these findings.";
-      setReviewNote(detail);
+      announceReviewNote(detail);
       return;
     }
     if (withoutCorrection.length > 0 || refused.length > 0) {
-      setReviewNote(
+      announceReviewNote(
         `Applying ${changes.length} of ${group.findings.length}. ` +
           `${withoutCorrection.length} had no correction; ${refused.length} refused.`,
       );
@@ -1659,21 +1614,20 @@ function PaneShellWithProfile({
         skipRemainingFindingsRefresh: true,
       });
       if (result.applied && result.verified) {
-        setReviewNote(`Applied ${changes.length} change(s) of this type.`);
-        announcement.announce(`Applied ${changes.length} change(s) of this type.`);
+        announceReviewNote(`Applied ${changes.length} change(s) of this type.`);
         previewedDocHashRef.current = null;
         setRefreshingAfterApply(true);
         observerRef.current?.onDocumentChanged(true);
         closeOverlay();
       } else {
-        setReviewNote(
+        announceReviewNote(
           result.verificationError ??
             result.results.find((item) => item.error !== undefined)?.error ??
             "Apply failed. Try accepting individually.",
         );
       }
     } catch (error: unknown) {
-      setReviewNote(error instanceof Error ? error.message : String(error));
+      announceReviewNote(error instanceof Error ? error.message : String(error));
     }
   }
 
@@ -1776,34 +1730,20 @@ function PaneShellWithProfile({
             />
           ) : (
             /*
-             * The plan and review counts go in so the registry can report an
-             * Apply blocked by an unreviewed plan. That refusal is invisible from
-             * the button itself: it is simply disabled, and nothing near it says
-             * why. `reformatResult` and `reviewedKeys` are the state this page
-             * already holds, read here rather than re-derived, so the panel
-             * cannot disagree with the review list above it.
+             * The current Accept blocker is passed through so Troubleshooting
+             * reports the same refusal the review page shows, rather than a
+             * second, stale account of it.
              */
             <DebuggingPanel
               onBack={goToParent}
               coverage={status?.coverage ?? null}
-              plannedCount={reformatResult?.plan.changes.length ?? 0}
-              reviewedCount={reviewedKeys.size}
+              acceptBlocker={acceptBlocker}
               // The report's own account of what it compared, passed through
               // rather than recomputed. The engine distinguishes "no model was
               // consulted" from "some pairs were skipped" and the remedy
               // differs between them, so collapsing both to "did not run" would
               // send the user to the wrong setting half the time.
-              consistency={
-                consistencyResult === null
-                  ? null
-                  : {
-                      usedModel: consistencyResult.usedModel,
-                      complete: consistencyResult.coverage.complete,
-                      limitations: consistencyResult.coverage.limitations,
-                      unresolved: consistencyResult.coverage.unresolved,
-                      decisionParseFailed: consistencyResult.coverage.decisionParseFailed,
-                    }
-              }
+              consistency={consistencyPanelSummary(consistencyResult)}
               // `null` for "not established" and `false` for "read and found
               // nothing" are the same answer here only because both mean no
               // selection is held. The panel's third state is the page having
@@ -1916,52 +1856,13 @@ function PaneShellWithProfile({
    * because nothing observable is derived from it in this pass.
    */
   /*
-   * The plan Pending Changes shows and Apply writes, narrowed to the reviewed
-   * findings â€” and only that.
-   *
-   * Both the table and `applyPendingPlan` read this same value, so there is no
-   * path by which the pane displays one set of changes and writes another. It
-   * is also the plan the review gate judges against, for the same reason: a
-   * verdict of "added to Pending changes" has to describe what Apply will do.
-   *
    * The findings passed are the *preview run's own*. A change's `findingId`
    * names a finding from the run that planned it, so pairing the plan with the
-   * observer's list would match nothing and leave Apply permanently empty â€”
-   * safe, but indistinguishable from a broken button.
+   * observer's list would match nothing. The overlay's Accept resolves a change
+   * through `changeForFinding`, using these same preview findings.
    */
   const previewFindings = reformatResult?.report.findings ?? [];
-  const reviewedOnly = resolvePendingPlan(reformatResult);
-  /*
-   * A discriminated result, so "no plan yet", "nothing reviewed", and "a
-   * reviewed subset" are three answers rather than two.
-   *
-   * The previous shape returned `ChangePlan | null` and the caller resolved the
-   * ambiguity with `reviewedPlan(...) ?? fullPlan` â€” so a user who had reviewed
-   * nothing was handed the entire plan as "pending". Apply's own gate would
-   * refuse it, but the table listed every change and the count claimed they were
-   * all the user's to apply, which is the exact thing the reviewed-only list
-   * exists to prevent. `reviewedPlan` now refuses to be resolved that way.
-   */
-  /*
-   * The approved set, with skips removed.
-   *
-   * `reviewedPlan` narrows the plan to these identities, so a skipped occurrence
-   * must not be in the set it is given. Filtering here rather than inside
-   * `reviewedPlan` keeps the projection honest about what it was asked for, and
-   * `approvedIdentities` is the one place the two sets are reconciled.
-   */
-  const approvedKeys = approvedIdentities(reviewedKeys, skippedKeys);
-  const projection =
-    reviewedOnly === null
-      ? ({
-          kind: "no-plan",
-          plan: null,
-          reason: "No preview has been built for this document yet.",
-        } as const)
-      : reviewedPlan(reviewedOnly.plan, approvedKeys, previewFindings);
-  pendingPlanRef.current =
-    projection.kind === "reviewed" ? { ...reviewedOnly!, plan: projection.plan } : null;
-  previewPlanRef.current = reviewedOnly?.plan ?? null;
+  previewPlanRef.current = reformatResult?.plan ?? null;
   previewFindingsRef.current = previewFindings;
   return (
     <AppShell
@@ -1984,7 +1885,6 @@ function PaneShellWithProfile({
           })}
         />
       }
-      announcement={announcement.message ?? undefined}
     >
       {/*
         The review page, given its state rather than written here. It used to be

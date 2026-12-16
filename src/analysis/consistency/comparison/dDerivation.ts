@@ -27,6 +27,7 @@
 import type { DOutcome, EvaluationVector, ConsistencyCheckId } from "../contracts";
 export type { DOutcome, EvaluationVector } from "../contracts";
 import { evaluationProfile } from "./evaluationProfiles";
+import type { EQuestion } from "./deterministicEvaluationResolver";
 
 /**
  * Derive the D-outcome from a completed E-vector.
@@ -40,14 +41,35 @@ export function deriveDOutcome(
   vector: EvaluationVector,
   modelAnswers: readonly { question: string; holds: boolean; reason: string }[] = [],
   deterministicAnswers: readonly { question: string; holds: boolean; reason: string }[] = [],
+  unresolvedQuestions: readonly { question: string; reason?: string }[] = [],
 ): DOutcome {
   const profile = evaluationProfile(checkId as ConsistencyCheckId);
 
-  // First, check model answers for substantive conflicts and specific outcomes
-  // that the profile's vector-based derivation cannot detect
-  const modelOutcome = deriveFromModelAnswers(modelAnswers);
+  // A proven check-specific contradiction is decisive before any ambiguity.
+  const decisiveConflict = deriveDecisiveConflict(checkId, modelAnswers, deterministicAnswers);
+  if (decisiveConflict !== null) {
+    return decisiveConflict;
+  }
+
+  // Then, check model answers for specific non-conflict outcomes that the
+  // profile's vector-based derivation cannot detect.
+  const modelOutcome = deriveFromModelAnswers(checkId, modelAnswers);
   if (modelOutcome !== null) {
     return modelOutcome;
+  }
+
+  // Required questions still unanswered after the model are ambiguity, not
+  // agreement: absence of an answer must never derive D-CONSISTENT.
+  const relevant = new Set(profile.relevantEQuestions);
+  const answered = new Set([
+    ...deterministicAnswers.map((a) => a.question),
+    ...modelAnswers.map((a) => a.question),
+  ]);
+  const stillUnresolved = unresolvedQuestions.filter(
+    (u) => relevant.has(u.question as EQuestion) && !answered.has(u.question),
+  );
+  if (stillUnresolved.length > 0) {
+    return "D-AMBIGUOUS";
   }
 
   // Then, try the profile's derivation function
@@ -60,6 +82,39 @@ export function deriveDOutcome(
   return genericDeriveDOutcome(checkId, vector, modelAnswers, deterministicAnswers);
 }
 
+type AnswerLike = { question: string; holds: boolean; reason: string };
+
+/** Check-specific decisive contradiction mapping (C3/C8/C9/C10 included). */
+function deriveDecisiveConflict(
+  checkId: string,
+  modelAnswers: readonly AnswerLike[],
+  deterministicAnswers: readonly AnswerLike[],
+): DOutcome | null {
+  const allAnswers = [...deterministicAnswers, ...modelAnswers];
+  const conflictQuestions = [
+    "E-VALUE-INCOMPATIBLE",
+    "E-STATUS-MUTUALLY-EXCLUSIVE",
+    "E-DEFINITION-INCOMPATIBLE",
+    "E-CRITICALITY-INCOMPATIBLE",
+    "E-SUBSTANTIVE-CONFLICT",
+    "E-REFERENCE-SUPPORTS-CLAIM",
+    "E-SECTION-FULFILS-PROMISE",
+  ];
+  if (allAnswers.some((a) => a.holds && conflictQuestions.includes(a.question))) {
+    return "D-CONFLICT";
+  }
+  if (
+    checkId === "C3" &&
+    allAnswers.some((a) => a.question === "E-TEMPORAL-COMPARABLE" && !a.holds)
+  ) {
+    return "D-CONFLICT";
+  }
+  if (checkId === "C10" && allAnswers.some((a) => a.question === "E-SCOPE-EXCEPTION" && a.holds)) {
+    return "D-CONFLICT";
+  }
+  return null;
+}
+
 /**
  * Derive a D-outcome from model answers.
  *
@@ -69,26 +124,11 @@ export function deriveDOutcome(
  * differences, insufficient evidence, and updated positions.
  */
 function deriveFromModelAnswers(
+  _checkId: string,
   modelAnswers: readonly { question: string; holds: boolean; reason: string }[],
 ): DOutcome | null {
-  // Check for substantive conflict from model answers
-  const hasSubstantiveConflict = modelAnswers.some(
-    (a) =>
-      a.holds &&
-      [
-        "E-VALUE-INCOMPATIBLE",
-        "E-STATUS-MUTUALLY-EXCLUSIVE",
-        "E-DEFINITION-INCOMPATIBLE",
-        "E-CRITICALITY-INCOMPATIBLE",
-        "E-SUBSTANTIVE-CONFLICT",
-      ].includes(a.question),
-  );
-
-  if (hasSubstantiveConflict) {
-    return "D-CONFLICT";
-  }
-
-  // Check for specific D-outcomes based on model answers
+  // Check for specific D-outcomes based on model answers. Conflicts were
+  // handled by deriveDecisiveConflict before this runs.
   const programmeBasisAnswer = modelAnswers.find((a) => a.question === "E-PROGRAMME-BASIS-SAME");
   if (programmeBasisAnswer !== undefined && !programmeBasisAnswer.holds) {
     return "D-DIFFERENT-PROGRAMME-BASIS";
@@ -137,7 +177,7 @@ function genericDeriveDOutcome(
   // Combine all answers
   const allAnswers = [...deterministicAnswers, ...modelAnswers];
 
-  // Check for substantive conflict from model answers
+  // Check for substantive conflict from answers
   const hasSubstantiveConflict = allAnswers.some(
     (a) =>
       a.holds &&
@@ -147,6 +187,8 @@ function genericDeriveDOutcome(
         "E-DEFINITION-INCOMPATIBLE",
         "E-CRITICALITY-INCOMPATIBLE",
         "E-SUBSTANTIVE-CONFLICT",
+        "E-REFERENCE-SUPPORTS-CLAIM",
+        "E-SECTION-FULFILS-PROMISE",
       ].includes(a.question),
   );
 
@@ -202,13 +244,9 @@ function genericDeriveDOutcome(
     return "D-UPDATED-POSITION";
   }
 
-  // If we have model answers but no clear outcome, it's ambiguous
-  if (modelAnswers.length > 0) {
-    return "D-AMBIGUOUS";
-  }
-
-  // Default to consistent if all checks pass
-  return "D-CONSISTENT";
+  // No profile could establish agreement from the resolved facets: absence of
+  // a decisive facet is ambiguous, not consistent.
+  return "D-AMBIGUOUS";
 }
 
 /**
@@ -233,6 +271,7 @@ export function buildEvaluationVector(
       answerMap.get("E-VALUATION-PERIOD-SAME"),
     sameScenario: answerMap.get("E-SCENARIO-SAME"),
     sameBasis: answerMap.get("E-BASIS-SAME") ?? answerMap.get("E-PROGRAMME-BASIS-SAME"),
+    sameProgrammeBasis: answerMap.get("E-PROGRAMME-BASIS-SAME"),
     sameAttribution: answerMap.get("E-ATTRIBUTION-COMPATIBLE"),
     sameScope: answerMap.get("E-SCOPE-SAME") ?? answerMap.get("E-SCOPE-EXCEPTION"),
     // Tri-state: absent means the facet was never resolved, which is not the

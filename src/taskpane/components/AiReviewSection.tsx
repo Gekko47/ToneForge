@@ -36,15 +36,14 @@ export type AiReviewStage = "idle" | "preflight" | "running" | "results";
 /**
  * What the preflight is opened with, measured by `buildPreflight` on the page.
  *
- * `storageNote` and `allowUnredacted` are carried here rather than recomputed in
- * the component so the disclosure and the run cannot disagree: the page holds
- * the one `allowUnredacted` value it will send, and the preflight renders the
- * redaction list from that same value.
+ * `allowUnredacted` is carried here rather than recomputed in the component so
+ * the disclosure and the run cannot disagree: the page holds the one
+ * `allowUnredacted` value it will send, and the preflight renders the redaction
+ * list from that same value.
  */
 export interface AiReviewPreflight {
   wordCount: number;
   statementCount: number;
-  storageNote: string;
   allowUnredacted: boolean;
 }
 
@@ -131,7 +130,7 @@ export default function AiReviewSection({
         visible on screen but absent from the control's accessible description.
       */}
       {blocker !== null ? (
-        <div role="status" id="ai-review-blocker" data-testid="ai-review-blocker">
+        <div id="ai-review-blocker" data-testid="ai-review-blocker">
           <p className="tf-debug-warning">{blocker.message}</p>
           <Button onClick={onOpenSettings}>{blocker.action}</Button>
         </div>
@@ -160,7 +159,6 @@ export default function AiReviewSection({
           statementCount={preflight.statementCount}
           maxPerSubject={CONSISTENCY_DEFAULT_MAX_PER_SUBJECT}
           providerName={providerName}
-          storageNote={preflight.storageNote}
           allowUnredacted={preflight.allowUnredacted}
           onAllowUnredactedChange={onAllowUnredactedChange}
           onStart={onConfirm}

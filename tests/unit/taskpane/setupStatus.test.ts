@@ -44,6 +44,8 @@ function binding(connectionId: string, overrides: Record<string, unknown> = {}) 
  */
 function connectedState(): PersistedState {
   return {
+    profileRecords: {},
+    semanticProfileRecords: {},
     activeProfileId: "profile-1",
     activeSemanticProfileId: "semantic-1",
     settings: {
@@ -100,11 +102,30 @@ describe("setupStatusFromState", () => {
     expect(provider?.ready).toBe(false);
   });
 
+  it("does not report a profile ready when the active id has no effective record", () => {
+    const state = connectedState();
+    const status = setupStatusFromState({
+      ...state,
+      activeProfileId: "11111111-1111-4111-8111-111111111111",
+      activeSemanticProfileId: "22222222-2222-4222-8222-222222222222",
+      profileRecords: {},
+      semanticProfileRecords: {},
+    } as unknown as PersistedState);
+    const deterministic = status.items.find((item) => item.id === "deterministicProfile");
+    const semantic = status.items.find((item) => item.id === "semanticProfile");
+
+    expect(deterministic?.ready).toBe(false);
+    expect(semantic?.ready).toBe(false);
+    expect(status.blocksScanning).toBe(true);
+  });
+
   it("keeps a pre-v15 store working through the legacy provider field", () => {
     // No general binding exists, so the role-aware check falls back to the
     // legacy single-connection path rather than reporting a configured store
     // as missing.
     const status = setupStatusFromState({
+      profileRecords: {},
+      semanticProfileRecords: {},
       activeProfileId: "profile-1",
       activeSemanticProfileId: "semantic-1",
       settings: {

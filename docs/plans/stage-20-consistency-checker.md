@@ -6,8 +6,8 @@
 ## 1. Authoritative alignment
 
 - [`ROADMAP.md`](../../ROADMAP.md) is the authoritative current status and sequencing source.
-- The original Stage 20 implementation remains in `src/analysis/consistencyChecker.ts` and its tests; its current status is recorded in the Stage 20 row of [`ROADMAP.md`](../../ROADMAP.md).
-- [`docs/architecture.md`](../architecture.md) defines the current analysis boundary. The checker performs no mutation.
+- The original Stage 20 implementation (`src/analysis/consistencyChecker.ts`) and its tests were later deleted; current owners are [`src/analysis/deterministic/deterministicReviewEngine.ts`](../../src/analysis/deterministic/deterministicReviewEngine.ts) and [`src/analysis/unifiedFindings.ts`](../../src/analysis/unifiedFindings.ts) for deterministic review/merge, and `src/analysis/consistency/` for the consistency engine (ADR-0096). The Stage 20 row of [`ROADMAP.md`](../../ROADMAP.md) records current status.
+- [`docs/architecture.md`](../architecture.md) defines the current analysis boundary. The historical checker performed no mutation.
 - [`docs/decision-log.md`](docs/decision-log.md:157) ADRs ADR-0019 through ADR-0024 plus ADR-0006 deterministic-first, ADR-0011 retry/abort, ADR-0013 boundaries govern this stage.
 
 ## 2. Locked contract — findings-only

@@ -12,8 +12,12 @@ import { describe, expect, it, vi } from "vitest";
 import { reviewSemanticSelection } from "../../../../src/analysis/semantic/semanticReviewEngine";
 import {
   PROMPT_VERSION,
+  REPAIR_INSTRUCTION,
   buildSemanticReviewPrompt,
 } from "../../../../src/analysis/semantic/reviewPrompt";
+import { createLlmRegistry } from "../../../../src/ai/providers/registry";
+import { logger } from "../../../../src/shared/utils/logger";
+import { MAX_REVIEW_SELECTION_CHARS } from "../../../../src/shared/semanticReview";
 import {
   advanceSession,
   checkSessionFreshness,
@@ -72,16 +76,16 @@ function request(overrides: Partial<SemanticReviewRequest> = {}): SemanticReview
   };
 }
 
+/** Ordinary paths run through the repo's MockAdapter via createLlmRegistry. */
+function mockRegistryText(
+  defaultResponse: string,
+  responses: Record<string, string> = {},
+): LlmSemanticProvider {
+  return createLlmRegistry({ provider: "mock", mock: { defaultResponse, responses } });
+}
+
 function registryReturning(payload: unknown): LlmSemanticProvider {
-  const respond = async () => ({ text: JSON.stringify(payload), model: "test" });
-  return {
-    name: "test",
-    complete: respond,
-    profile: respond,
-    deviations: respond,
-    rewrite: respond,
-    review: respond,
-  };
+  return mockRegistryText(JSON.stringify(payload));
 }
 
 function reviewBody(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -118,6 +122,9 @@ function attempt(durationMs: number, outcome: "ok" | "error"): LlmAttemptTiming 
 describe("buildSemanticReviewPrompt", () => {
   it("refuses to build without explicit raw-text consent", () => {
     expect(() => buildSemanticReviewPrompt(request())).toThrow(/includeRawText: true/);
+    expect(() =>
+      buildSemanticReviewPrompt(request(), { includeRawText: "yes" as unknown as boolean }),
+    ).toThrow(/includeRawText: true/);
   });
 
   it("carries the selection and the profile into the prompt", () => {
@@ -142,8 +149,8 @@ describe("buildSemanticReviewPrompt", () => {
   });
 
   it("names every dimension, so the model picks one rather than inventing one", () => {
-    // The schema rejects an unknown dimension outright, so a prompt that names
-    // only the keys produces a refusal instead of a review.
+    // The schema rejects an unknown dimension outright, so the prompt must list
+    // every valid name for the model to choose from.
     const prompt = buildSemanticReviewPrompt(request(), { includeRawText: true });
     SEMANTIC_DIMENSIONS.forEach((dimension) => {
       expect(prompt).toContain(dimension);
@@ -206,7 +213,7 @@ describe("reviewSemanticSelection", () => {
     expect(result.assessment.overallAlignment).toBe("moderate");
     expect(result.proposedRevision).toBe(CLEAN_REVISION);
     expect(result.reviewSessionId).toBe(SESSION_ID);
-    expect(result.providerMetadata).toMatchObject({ provider: "test", model: "test", attempt: 1 });
+    expect(result.providerMetadata).toMatchObject({ provider: "mock", model: "mock", attempt: 1 });
   });
 
   it("carries the model's own rationale, so the change cites what it said it did", async () => {
@@ -461,15 +468,10 @@ describe("reviewSemanticSelection", () => {
   });
 
   it("accepts a fenced JSON response, which models emit despite instructions", async () => {
-    const fenced = { ...registryReturning(reviewBody()) };
-    const respond = async () => ({
-      text: "```json\n" + JSON.stringify(reviewBody()) + "\n```",
-      model: "test",
-    });
-    const registry = { ...fenced, complete: respond, review: respond };
+    const registry = mockRegistryText("```json\n" + JSON.stringify(reviewBody()) + "\n```");
     const result = await reviewSemanticSelection(request(), {
       includeRawText: true,
-      registry: registry as LlmSemanticProvider,
+      registry,
     });
     expect(result.actionable).toBe(true);
   });
@@ -478,13 +480,13 @@ describe("reviewSemanticSelection", () => {
     // Two retry layers multiplied: three engine attempts across three adapter
     // attempts is nine requests for one user action, and the outer layer only
     // delayed the failure the user was already waiting for.
+    // Narrow retry-shape double: MockAdapter's failOn throws a non-retryable
+    // error and cannot express a retryable 429 LlmError.
     const review = vi.fn().mockRejectedValue(new LlmError("rate limited", "test", true));
     const registry = {
       name: "test",
       complete: review,
       profile: review,
-      deviations: review,
-      rewrite: review,
       review,
     } as LlmSemanticProvider;
 
@@ -498,13 +500,13 @@ describe("reviewSemanticSelection", () => {
     // A diagnostic report is built from this detail, and the two fields a support
     // reader needs — which provider, and how far the run got before it died — are
     // exactly the ones a failure would otherwise discard.
+    // Narrow retry-shape double: MockAdapter cannot express a retryable failure
+    // with a custom provider name.
     const review = vi.fn().mockRejectedValue(new LlmError("provider exploded", "test", true));
     const registry = {
       name: "test",
       complete: review,
       profile: review,
-      deviations: review,
-      rewrite: review,
       review,
     } as LlmSemanticProvider;
 
@@ -541,6 +543,8 @@ describe("reviewSemanticSelection", () => {
     // The stage aborts its own signal at its deadline. The adapter reads that abort
     // as a caller cancellation — non-retryable, with no status — which the classifier
     // would otherwise call a configuration fault. It is a timeout, and says so.
+    // Narrow timing double: MockAdapter resolves immediately and cannot stay
+    // pending until the stage deadline aborts it.
     const review = vi.fn().mockImplementation(
       (req: { signal?: AbortSignal }) =>
         new Promise<never>((_resolve, reject) => {
@@ -553,8 +557,6 @@ describe("reviewSemanticSelection", () => {
       name: "test",
       complete: review,
       profile: review,
-      deviations: review,
-      rewrite: review,
       review,
     } as LlmSemanticProvider;
 
@@ -564,13 +566,12 @@ describe("reviewSemanticSelection", () => {
   });
 
   it("reports the attempt count the adapter made", async () => {
+    // Narrow metadata double: MockAdapter does not report a multi-attempt count.
     const respond = async () => ({ text: JSON.stringify(reviewBody()), model: "test", attempt: 3 });
     const registry = {
       name: "test",
       complete: respond,
       profile: respond,
-      deviations: respond,
-      rewrite: respond,
       review: respond,
     } as LlmSemanticProvider;
 
@@ -585,15 +586,11 @@ describe("reviewSemanticSelection", () => {
     // A live run wrote about 9.5k tokens for an 882-character selection and took
     // 83-96 seconds to do it. The ceiling is forwarded rather than applied in the
     // adapter, because only the caller knows how much a review actually needs.
-    const review = vi.fn().mockResolvedValue({ text: JSON.stringify(reviewBody()), model: "test" });
-    const registry = {
-      name: "test",
-      complete: review,
-      profile: review,
-      deviations: review,
-      rewrite: review,
-      review,
-    } as LlmSemanticProvider;
+    const registry = createLlmRegistry({
+      provider: "mock",
+      mock: { defaultResponse: JSON.stringify(reviewBody()) },
+    });
+    const review = vi.spyOn(registry, "review");
 
     await reviewSemanticSelection(request(), { includeRawText: true, registry, maxTokens: 1234 });
     expect(review).toHaveBeenCalledWith(expect.objectContaining({ maxTokens: 1234 }));
@@ -605,18 +602,9 @@ describe("reviewSemanticSelection", () => {
   });
 
   it("reads a JSON object the model wrapped in prose", async () => {
-    const respond = async () => ({
-      text: `Here is the review:\n${JSON.stringify(reviewBody())}\nI hope that helps.`,
-      model: "test",
-    });
-    const registry = {
-      name: "test",
-      complete: respond,
-      profile: respond,
-      deviations: respond,
-      rewrite: respond,
-      review: respond,
-    } as LlmSemanticProvider;
+    const registry = mockRegistryText(
+      `Here is the review:\n${JSON.stringify(reviewBody())}\nI hope that helps.`,
+    );
 
     const result = await reviewSemanticSelection(request(), {
       includeRawText: true,
@@ -626,18 +614,14 @@ describe("reviewSemanticSelection", () => {
   });
 
   it("asks once more when the answer cannot be read, and uses the repair", async () => {
-    const review = vi
-      .fn()
-      .mockResolvedValueOnce({ text: "I am unable to comply.", model: "test" })
-      .mockResolvedValue({ text: JSON.stringify(reviewBody()), model: "test" });
-    const registry = {
-      name: "test",
-      complete: review,
-      profile: review,
-      deviations: review,
-      rewrite: review,
-      review,
-    } as LlmSemanticProvider;
+    const registry = createLlmRegistry({
+      provider: "mock",
+      mock: {
+        defaultResponse: "I am unable to comply.",
+        responses: { [REPAIR_INSTRUCTION]: JSON.stringify(reviewBody()) },
+      },
+    });
+    const review = vi.spyOn(registry, "review");
 
     const result = await reviewSemanticSelection(request(), { includeRawText: true, registry });
 
@@ -653,6 +637,7 @@ describe("reviewSemanticSelection", () => {
      * only the repair's attempts — a count of `attempt: 3` with nothing behind two
      * of its entries.
      */
+    // Narrow timing double: MockAdapter does not attach per-attempt timings.
     const review = vi
       .fn()
       .mockResolvedValueOnce({
@@ -671,8 +656,6 @@ describe("reviewSemanticSelection", () => {
       name: "test",
       complete: review,
       profile: review,
-      deviations: review,
-      rewrite: review,
       review,
     } as LlmSemanticProvider;
 
@@ -692,6 +675,7 @@ describe("reviewSemanticSelection", () => {
      * carrier of the first call's cost is the error. This is the live shape: a 200
      * whose body could not be read, then a repair that timed out.
      */
+    // Narrow timing double: MockAdapter does not attach per-attempt timings.
     const review = vi
       .fn()
       .mockResolvedValueOnce({
@@ -707,8 +691,6 @@ describe("reviewSemanticSelection", () => {
       name: "test",
       complete: review,
       profile: review,
-      deviations: review,
-      rewrite: review,
       review,
     } as LlmSemanticProvider;
 
@@ -724,15 +706,11 @@ describe("reviewSemanticSelection", () => {
   });
 
   it("gives up after one repair rather than asking again and again", async () => {
-    const review = vi.fn().mockResolvedValue({ text: "still not JSON", model: "test" });
-    const registry = {
-      name: "test",
-      complete: review,
-      profile: review,
-      deviations: review,
-      rewrite: review,
-      review,
-    } as LlmSemanticProvider;
+    const registry = createLlmRegistry({
+      provider: "mock",
+      mock: { defaultResponse: "still not JSON" },
+    });
+    const review = vi.spyOn(registry, "review");
 
     await expect(
       reviewSemanticSelection(request(), { includeRawText: true, registry }),
@@ -743,15 +721,11 @@ describe("reviewSemanticSelection", () => {
   it("treats a caller abort as non-retryable", async () => {
     const controller = new AbortController();
     controller.abort();
-    const review = vi.fn().mockRejectedValue(new LlmError("cancelled", "test", true));
-    const registry = {
-      name: "test",
-      complete: review,
-      profile: review,
-      deviations: review,
-      rewrite: review,
-      review,
-    } as LlmSemanticProvider;
+    const registry = createLlmRegistry({
+      provider: "mock",
+      mock: { defaultResponse: JSON.stringify(reviewBody()) },
+    });
+    const review = vi.spyOn(registry, "review");
 
     await expect(
       reviewSemanticSelection(request(), {
@@ -778,6 +752,270 @@ describe("reviewSemanticSelection", () => {
     expect(result.preservation.pass).toBe(true);
     expect(result.preservation.requiresAcknowledgement).toBe(true);
     expect(result.refusalReason).toMatch(/Review carefully/i);
+  });
+
+  it("rejects an invented dimension instead of coercing it to tone", async () => {
+    const invented = "inventedDimensionValue";
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    try {
+      await expect(
+        reviewSemanticSelection(request(), {
+          includeRawText: true,
+          registry: registryReturning(
+            reviewBody({
+              assessment: {
+                overallAlignment: "moderate",
+                summary: "Reads oddly.",
+                observations: [
+                  { dimension: invented, alignment: "aligned", explanation: "Invented." },
+                ],
+              },
+            }),
+          ),
+        }),
+      ).rejects.toMatchObject({ code: "E_RESPONSE_SCHEMA_INVALID" });
+
+      const logged = warn.mock.calls
+        .map(([message, context]) => `${message} ${JSON.stringify(context ?? {})}`)
+        .join("\n");
+      expect(logged).not.toContain(invented);
+      expect(logged).toContain("dimension");
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("rejects an invented alignment instead of coercing it to aligned", async () => {
+    await expect(
+      reviewSemanticSelection(request(), {
+        includeRawText: true,
+        registry: registryReturning(
+          reviewBody({
+            assessment: {
+              overallAlignment: "moderate",
+              summary: "Reads oddly.",
+              observations: [
+                { dimension: "tone", alignment: "inventedAlignment", explanation: "Invented." },
+              ],
+            },
+          }),
+        ),
+      }),
+    ).rejects.toMatchObject({ code: "E_RESPONSE_SCHEMA_INVALID" });
+  });
+
+  it("rejects an invented overall alignment instead of coercing it to moderate", async () => {
+    await expect(
+      reviewSemanticSelection(request(), {
+        includeRawText: true,
+        registry: registryReturning(
+          reviewBody({
+            assessment: {
+              overallAlignment: "excellent",
+              summary: "Reads oddly.",
+              observations: [{ dimension: "tone", alignment: "aligned", explanation: "Aligned." }],
+            },
+          }),
+        ),
+      }),
+    ).rejects.toMatchObject({ code: "E_RESPONSE_SCHEMA_INVALID" });
+  });
+
+  it("rejects a misspelled proposedRevision through the repair path", async () => {
+    const body = reviewBody();
+    delete body.proposedRevision;
+    body.proposedRevisions = { original: SELECTION, revised: CLEAN_REVISION };
+    const registry = createLlmRegistry({
+      provider: "mock",
+      mock: { defaultResponse: JSON.stringify(body) },
+    });
+    const review = vi.spyOn(registry, "review");
+
+    const error: unknown = await reviewSemanticSelection(request(), {
+      includeRawText: true,
+      registry,
+    }).catch((thrown: unknown) => thrown);
+
+    if (!isSemanticReviewError(error)) throw error;
+    expect(error.code).toBe("E_RESPONSE_SCHEMA_INVALID");
+    expect(
+      (error.detail.issueSummary as Array<{ code: string }>).some(
+        (issue) => issue.code === "unrecognized_keys",
+      ),
+    ).toBe(true);
+    expect(review).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects unknown keys inside a nested observation", async () => {
+    await expect(
+      reviewSemanticSelection(request(), {
+        includeRawText: true,
+        registry: registryReturning(
+          reviewBody({
+            assessment: {
+              overallAlignment: "moderate",
+              summary: "Reads close enough.",
+              observations: [
+                {
+                  dimension: "tone",
+                  alignment: "aligned",
+                  explanation: "Aligned.",
+                  confidence: 0.91,
+                },
+              ],
+            },
+          }),
+        ),
+      }),
+    ).rejects.toMatchObject({
+      code: "E_RESPONSE_SCHEMA_INVALID",
+      detail: {
+        issueSummary: expect.arrayContaining([
+          expect.objectContaining({
+            path: "assessment.observations.0",
+            code: "unrecognized_keys",
+          }),
+        ]),
+      },
+    });
+  });
+
+  it("drops an evidence quote that is not copied from the selection", async () => {
+    const result = await reviewSemanticSelection(request(), {
+      includeRawText: true,
+      registry: registryReturning(
+        reviewBody({
+          assessment: {
+            overallAlignment: "moderate",
+            summary: "Reads close enough.",
+            observations: [
+              {
+                dimension: "tone",
+                alignment: "aligned",
+                explanation: "Aligned.",
+                evidenceQuote: "words the selection never contained",
+              },
+            ],
+          },
+        }),
+      ),
+    });
+
+    expect(result.assessment.observations[0]?.explanation).toBe("Aligned.");
+    expect(result.assessment.observations[0]?.evidenceQuote).toBeUndefined();
+  });
+
+  it("keeps an evidence quote that is copied from the selection", async () => {
+    const quote = "Activity ACT-0142 was programmed";
+    const result = await reviewSemanticSelection(request(), {
+      includeRawText: true,
+      registry: registryReturning(
+        reviewBody({
+          assessment: {
+            overallAlignment: "moderate",
+            summary: "Reads close enough.",
+            observations: [
+              {
+                dimension: "tone",
+                alignment: "aligned",
+                explanation: "Aligned.",
+                evidenceQuote: quote,
+              },
+            ],
+          },
+        }),
+      ),
+    });
+
+    expect(result.assessment.observations[0]?.evidenceQuote).toBe(quote);
+  });
+
+  it("accepts explicit nulls for optional response fields and normalises them", async () => {
+    const result = await reviewSemanticSelection(request(), {
+      includeRawText: true,
+      registry: registryReturning(
+        reviewBody({
+          rationale: null,
+          assessment: {
+            overallAlignment: "moderate",
+            summary: "The paragraph is more categorical than the profile.",
+            observations: [
+              {
+                dimension: "assertionStyle",
+                alignment: "minor_deviation",
+                explanation: "The conclusion is stated before the record that supports it.",
+                evidenceQuote: null,
+              },
+            ],
+          },
+        }),
+      ),
+    });
+
+    expect(result.rationale).toBe("The paragraph is more categorical than the profile.");
+    expect(result.assessment.observations[0]?.evidenceQuote).toBeUndefined();
+  });
+});
+
+describe("review request validation", () => {
+  function providerSpy() {
+    const registry = createLlmRegistry({
+      provider: "mock",
+      mock: { defaultResponse: JSON.stringify(reviewBody()) },
+    });
+    return { registry, review: vi.spyOn(registry, "review") };
+  }
+
+  it("rejects an invalid request shape before building a prompt or calling the provider", async () => {
+    const { registry, review } = providerSpy();
+    await expect(
+      reviewSemanticSelection(
+        { ...request(), selectedText: 42 } as unknown as SemanticReviewRequest,
+        { includeRawText: true, registry },
+      ),
+    ).rejects.toMatchObject({ code: "E_INPUT_NO_SELECTION", stage: "input_validation" });
+    expect(review).not.toHaveBeenCalled();
+  });
+
+  it("rejects a request without explicit raw-text consent", async () => {
+    const { registry, review } = providerSpy();
+    await expect(
+      reviewSemanticSelection(
+        { ...request(), includeRawText: false } as unknown as SemanticReviewRequest,
+        { includeRawText: true, registry },
+      ),
+    ).rejects.toMatchObject({ code: "E_INPUT_NO_CONSENT", stage: "input_validation" });
+    expect(review).not.toHaveBeenCalled();
+  });
+
+  it("rejects a selection over the review cap at the engine boundary", async () => {
+    const tooLong = "a".repeat(MAX_REVIEW_SELECTION_CHARS + 1);
+    const { registry, review } = providerSpy();
+    await expect(
+      reviewSemanticSelection(
+        request({
+          selectedText: tooLong,
+          selectionAnchor: {
+            ...request().selectionAnchor,
+            selectedText: tooLong,
+            endOffset: tooLong.length,
+          },
+        }),
+        { includeRawText: true, registry },
+      ),
+    ).rejects.toMatchObject({ code: "E_INPUT_SELECTION_TOO_LONG", stage: "input_validation" });
+    expect(review).not.toHaveBeenCalled();
+  });
+
+  it("rejects a malformed semantic profile rather than passing z.custom", async () => {
+    const { registry, review } = providerSpy();
+    await expect(
+      reviewSemanticSelection(
+        { ...request(), semantic: "not a profile" } as unknown as SemanticReviewRequest,
+        { includeRawText: true, registry },
+      ),
+    ).rejects.toMatchObject({ code: "E_INPUT_NO_PROFILE", stage: "input_validation" });
+    expect(review).not.toHaveBeenCalled();
   });
 });
 

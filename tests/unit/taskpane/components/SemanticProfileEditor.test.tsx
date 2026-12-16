@@ -192,6 +192,23 @@ describe("SemanticProfileEditor", () => {
     );
   });
 
+  it("keeps the formality label consistent with the edited score", async () => {
+    const onSave = vi.fn();
+    render(<SemanticProfileEditor semantic={SEMANTIC} onSave={onSave} />);
+    openAllSections();
+
+    const field = screen.getByLabelText(/^Formality \(/);
+    await userEvent.clear(field);
+    await userEvent.type(field, "80");
+    await userEvent.tab();
+
+    await waitFor(() =>
+      expect(onSave.mock.calls.at(-1)?.[0]).toMatchObject({
+        formality: { score: 80, label: "highly formal" },
+      }),
+    );
+  });
+
   it("states a migrated profile's unmappable values instead of hiding them", () => {
     /*
      * V2 has no home for a V1 reading-grade target or vocabulary register, so the

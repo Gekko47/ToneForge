@@ -213,3 +213,43 @@ export function buildProductionManifest(sourceManifest, productionOrigin) {
   }
   return result;
 }
+
+/**
+ * Development-shaped values still present in a rewritten `manifest.xml`.
+ *
+ * XML namespace declarations are `http://` by specification and are not origins,
+ * so they are removed before the scan. A blanket plaintext-HTTP check would
+ * reject every well-formed manifest, including the one production build.
+ */
+export function findXmlDevelopmentArtifacts(xml) {
+  const scannable = xml.replace(/\sxmlns(:[\w.-]+)?="[^"]*"/g, "");
+  const found = findDevelopmentArtifacts(scannable);
+  if (!/http:\/\//i.test(scannable)) return found;
+  return [{ path: "manifest.xml", value: "http://…", reason: "plaintext HTTP origin" }, ...found];
+}
+
+/**
+ * Derive the XML fallback manifest for a production origin.
+ *
+ * The substitution is textual, so the result is only trustworthy once it has
+ * been checked. A development value the source string did not match — a second
+ * loopback host, a plaintext-HTTP origin — would otherwise be blessed as
+ * "expected" here and shipped, and nothing downstream re-reads the XML.
+ */
+export function buildProductionXml(sourceXml, sourceManifest, productionOrigin) {
+  const problems = validateProductionOrigin(productionOrigin);
+  if (problems.length > 0) {
+    throw new Error(`Refusing to build a production manifest: ${problems.join(" ")}`);
+  }
+  const source = sourceManifest.validDomains?.[0];
+  if (typeof source !== "string" || source.length === 0) {
+    throw new Error("Development manifest has no validDomains[0] to substitute.");
+  }
+  const expected = sourceXml.split(source).join(new URL(productionOrigin.trim()).origin);
+  const remaining = findXmlDevelopmentArtifacts(expected);
+  if (remaining.length > 0) {
+    const detail = remaining.map((item) => item.reason).join(", ");
+    throw new Error(`Production manifest.xml still contains development values: ${detail}`);
+  }
+  return expected;
+}

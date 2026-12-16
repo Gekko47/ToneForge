@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import { MessageBar, Switch } from "@fluentui/react-components";
 import { Button } from "@fluentui/react-components";
+import { useShellAnnouncementOnChange } from "../shell/announcementContext";
 import {
   isTrackedEditingEnabled,
   prepareReformatHost,
-  prepareTrackedEditing,
   setTrackedEditingEnabled,
 } from "../../reformat";
 import type { WordCapabilities } from "../../word/capabilityProbe";
@@ -18,17 +18,18 @@ import { SECTION_COPY } from "../copy/sectionCopy";
  * and re-checks every operation in the plan, so this toggle is the user's
  * standing intent, never a substitute for that gate.
  *
- * The enable path persists `true` **before** calling `prepareTrackedEditing()`.
- * That ordering is the whole fix: the preparation function re-reads the
- * persisted flag and refuses when it is `false`, so enabling without persisting
- * first made the toggle snap straight back to off and left the user with no way
- * to arm tracked editing at all.
+ * The enable path persists `true` **before** calling the non-destructive
+ * `prepareReformatHost()` probe, so the stored preference is already on when
+ * the probe runs and the toggle does not snap back off. This component never
+ * arms the mutation adapter: `prepareTrackedEditing()` remains the only arming
+ * path, called immediately before Apply.
  */
 export default function TrackedEditingSettingsSection(): React.ReactNode {
   const [enabled, setEnabled] = useState(isTrackedEditingEnabled);
   const [capabilities, setCapabilities] = useState<WordCapabilities | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useShellAnnouncementOnChange(message);
 
   async function change(_event: unknown, checked: boolean): Promise<void> {
     setMessage(null);
@@ -43,16 +44,20 @@ export default function TrackedEditingSettingsSection(): React.ReactNode {
     }
 
     setBusy(true);
-    // Persist first. The preparation reads this value back, so writing it after
-    // the call would ask the gate a question it already knows the answer to.
+    // Persist the intent first so the toggle reflects the user's choice while
+    // the non-destructive host probe runs. The probe does not read this flag; if
+    // it refuses the host capability, the refusal path below reverts the
+    // preference and explains why.
     setTrackedEditingEnabled(true);
     try {
-      const preparation = await prepareTrackedEditing([]);
-      setCapabilities(preparation.capabilities);
-      if (preparation.error !== null) {
+      const capabilities = await prepareReformatHost();
+      setCapabilities(capabilities);
+      if (!capabilities.supportsRevisions) {
         setTrackedEditingEnabled(false);
         setEnabled(false);
-        setMessage(preparation.error);
+        setMessage(
+          "This Word host does not expose the revision capability required for tracked editing.",
+        );
         return;
       }
       setEnabled(true);
@@ -94,11 +99,11 @@ export default function TrackedEditingSettingsSection(): React.ReactNode {
           disabled={busy}
           onChange={(event, data) => void change(event, data.checked)}
         />
-        {message && (
-          <MessageBar intent={enabled ? "info" : "warning"} role="status" aria-live="polite">
-            {message}
-          </MessageBar>
-        )}
+        {message && <MessageBar intent={enabled ? "info" : "warning"}>{message}</MessageBar>}
+        {/*
+          Assertive inline error, kept as `role="alert"` deliberately: the host
+          capability refusal blocks the control the user just tried to turn on.
+        */}
         {capabilities !== null && capabilities.supportsRevisions === false && (
           <MessageBar intent="error" role="alert">
             This host lacks revision support, so tracked editing cannot arm; preview and review

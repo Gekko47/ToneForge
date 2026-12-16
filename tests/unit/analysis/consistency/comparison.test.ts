@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MockAdapter } from "../../../../src/ai/providers/mockAdapter";
 import {
   buildClaimPairDiff,
   compareValues,
@@ -10,12 +11,32 @@ import {
   runComparabilityGates,
 } from "../../../../src/analysis/consistency/comparison/deterministicEvaluationResolver";
 import {
+  buildEvaluationVector,
+  deriveDOutcome,
+} from "../../../../src/analysis/consistency/comparison/dDerivation";
+import {
   runPreModelGates,
   runPostModelGates,
 } from "../../../../src/analysis/consistency/comparison/hardGates";
-import { evaluationProfile } from "../../../../src/analysis/consistency/comparison/evaluationProfiles";
+import {
+  EVALUATION_PROFILES,
+  evaluationProfile,
+} from "../../../../src/analysis/consistency/comparison/evaluationProfiles";
+import { ContextRequestSchema } from "../../../../src/analysis/consistency/contracts/plan";
 import type { ExpertReportClaim } from "../../../../src/analysis/consistency/contracts";
-import type { NormalisedClaim } from "../../../../src/analysis/consistency/normalisation";
+import {
+  buildExtractionBatches,
+  extractClaims,
+  resolveCanonicalClaims,
+} from "../../../../src/analysis/consistency/extraction";
+import {
+  buildAliasIndex,
+  collectAliasEntries,
+  normaliseClaims,
+  type NormalisedClaim,
+} from "../../../../src/analysis/consistency/normalisation";
+import { buildIndices } from "../../../../src/analysis/consistency/indices";
+import { retrieveCandidates } from "../../../../src/analysis/consistency/candidates";
 import { claim } from "../../../../tests/fixtures/consistencyClaims";
 
 function normalisedClaim(
@@ -86,6 +107,23 @@ describe("R4 comparison: ClaimPairDiff", () => {
     const diff = buildClaimPairDiff(left.claim, right.claim);
     const entityDiff = diff.differences.find((d) => d.field === "entity");
     expect(entityDiff).toBeDefined();
+  });
+
+  it("compares programme context type and identifier", () => {
+    const left = normalisedClaim({
+      id: "c-1",
+      programme: { type: "accepted_baseline", identifier: "P-001", revision: "Rev C" },
+    });
+    const right = normalisedClaim({
+      id: "c-2",
+      programme: { type: "recovery", identifier: "P-001", revision: "Rev C" },
+    });
+
+    const diff = buildClaimPairDiff(left.claim, right.claim);
+    const programmeDiff = diff.differences.find((d) => d.field === "programmeContext");
+    expect(programmeDiff).toBeDefined();
+    expect(programmeDiff?.left).toContain("accepted_baseline");
+    expect(programmeDiff?.right).toContain("recovery");
   });
 
   it("compareValues handles unit conversion", () => {
@@ -739,5 +777,279 @@ describe("R4 comparison: evaluationProfiles", () => {
       qualifiersCompatible: true,
     };
     expect(profile.deriveDOutcome(vector)).toBe("D-DIFFERENT-SCOPE");
+  });
+
+  it("every profile's allowedContextRequests uses the plan vocabulary", () => {
+    Object.values(EVALUATION_PROFILES).forEach((profile) => {
+      profile.allowedContextRequests.forEach((kind) => {
+        expect(ContextRequestSchema.options).toContain(kind);
+      });
+    });
+  });
+});
+
+function candidateFor(
+  checkId: "C1" | "C2" | "C3" | "C6" | "C8" | "C9" | "C10",
+  claimIds: readonly string[],
+) {
+  return {
+    id: `${checkId}-0001`,
+    checkId,
+    subject: { kind: "entity" as const, name: "entity-works", aliases: [] },
+    fingerprint: "test",
+    claimIds: [...claimIds],
+    retrieval: {
+      reasonCodes: [],
+      sharedEntityIds: [],
+      sharedEventIds: [],
+      sharedProgrammeIds: [],
+      sharedMetricIds: [],
+    },
+    evidenceIds: [],
+    state: "pending" as const,
+  };
+}
+
+describe("S11b comparison fixes", () => {
+  it("compares currency-only and unitless values directly", () => {
+    expect(
+      compareValues(
+        { raw: "1,250,000 USD", normalized: 1250000, currency: "USD" },
+        { raw: "1250000 USD", normalized: 1250000, currency: "USD" },
+      ),
+    ).toBe("same");
+    expect(
+      compareValues(
+        { raw: "1,250,000 USD", normalized: 1250000, currency: "USD" },
+        { raw: "1,250,000 EUR", normalized: 1250000, currency: "EUR" },
+      ),
+    ).toBe("incomparable");
+    expect(
+      compareValues(
+        { raw: "12%", normalized: 12, unit: "%" },
+        { raw: "12%", normalized: 12, unit: "%" },
+      ),
+    ).toBe("same");
+    expect(
+      compareValues(
+        { raw: "3", normalized: 3, unit: "count" },
+        { raw: "4", normalized: 4, unit: "count" },
+      ),
+    ).toBe("differs");
+    expect(compareValues({ raw: "5", normalized: 5 }, { raw: "5", normalized: 5 })).toBe("same");
+  });
+
+  it("treats one-sided currency as incomparable for identical units", () => {
+    expect(
+      compareValues(
+        { raw: "1,250,000 USD", normalized: 1250000, currency: "USD" },
+        { raw: "1,250,000", normalized: 1250000 },
+      ),
+    ).toBe("incomparable");
+    expect(
+      compareValues(
+        { raw: "1,250,000 USD", normalized: 1250000, currency: "USD", unit: "days" },
+        { raw: "1,250,000", normalized: 1250000, unit: "days" },
+      ),
+    ).toBe("incomparable");
+  });
+
+  it("builds the diff and E-answer from normalised values, not raw claims", () => {
+    const rawLeft = claim({
+      id: "c-1",
+      subjectIds: ["entity-works"],
+      predicate: { text: "distance" },
+      values: [{ raw: "1 km" }],
+    });
+    const rawRight = claim({
+      id: "c-2",
+      subjectIds: ["entity-works"],
+      predicate: { text: "distance" },
+      values: [{ raw: "1000 m" }],
+    });
+    const [left, right] = normaliseClaims([rawLeft, rawRight]);
+
+    const diff = buildClaimPairDiff(left!.claim, right!.claim, left!.values, right!.values);
+    expect(diff.differences.find((d) => d.field === "unit")).toBeUndefined();
+    expect(diff.differences.find((d) => d.field === "value")).toBeUndefined();
+
+    const resolution = resolveCandidate(candidateFor("C6", ["c-1", "c-2"]), [left!, right!]);
+    const valueAnswer = resolution.answers.find((a) => a.question === "E-VALUE-INCOMPATIBLE");
+    expect(valueAnswer?.holds).toBe(false);
+  });
+
+  it("compares every claim pair in a multi-claim candidate", () => {
+    const claims = [
+      normalisedClaim({
+        id: "c-1",
+        subjectIds: ["entity-works"],
+        values: [{ raw: "10", normalized: 10, unit: "days" }],
+      }),
+      normalisedClaim({
+        id: "c-2",
+        subjectIds: ["entity-works"],
+        values: [{ raw: "10", normalized: 10, unit: "days" }],
+      }),
+      normalisedClaim({
+        id: "c-3",
+        subjectIds: ["entity-works"],
+        values: [{ raw: "20", normalized: 20, unit: "days" }],
+      }),
+    ];
+    const resolution = resolveCandidate(candidateFor("C2", ["c-1", "c-2", "c-3"]), claims);
+    expect(resolution.state).toBe("conflict");
+    expect(resolution.comparisonCount).toBe(3);
+    expect(resolution.pairClaimIds).toEqual(["c-1", "c-3"]);
+    expect(resolution.diff?.differences.some((d) => d.field === "value")).toBe(true);
+  });
+
+  it("routes C1 definition incompatibility to the model", () => {
+    const left = normalisedClaim({
+      id: "c-1",
+      subjectIds: ["entity-works"],
+      predicate: { text: "handover means completion" },
+    });
+    const right = normalisedClaim({
+      id: "c-2",
+      subjectIds: ["entity-works"],
+      predicate: { text: "handover means completion" },
+    });
+    const resolution = resolveCandidate(candidateFor("C1", ["c-1", "c-2"]), [left, right]);
+    expect(resolution.state).toBe("unresolved");
+    expect(resolution.unresolved.map((u) => u.question)).toContain("E-DEFINITION-INCOMPATIBLE");
+  });
+
+  it("aligns the unresolved-source-evidence gate with the primary evidence anchor end-to-end", async () => {
+    const document = {
+      revision: "doc-r2",
+      text: "## Quantum\n\nThe delay is 10 days.\n\nThe delay is 15 days.",
+      sections: ["Quantum"],
+    };
+    const rawClaims = [
+      {
+        claimClass: "FACT_ASSERTION",
+        predicate: "the delay duration",
+        speaker: { id: "party-contractor", name: "The Contractor" },
+        adoptionStatus: "author_opinion",
+        polarity: "positive",
+        subjectIds: ["entity-works"],
+        scope: { kind: "universal" },
+        values: [{ raw: "10 days" }],
+        evidence: { paragraphId: "p-1-0", exactText: "10 days" },
+      },
+      {
+        claimClass: "FACT_ASSERTION",
+        predicate: "the delay duration",
+        speaker: { id: "party-contractor", name: "The Contractor" },
+        adoptionStatus: "author_opinion",
+        polarity: "positive",
+        subjectIds: ["entity-works"],
+        scope: { kind: "universal" },
+        values: [{ raw: "15 days" }],
+        evidence: { paragraphId: "p-1-1", exactText: "15 days" },
+      },
+    ];
+    const provider = new MockAdapter({
+      responses: { Quantum: JSON.stringify({ claims: rawClaims }) },
+    });
+    const extracted = await extractClaims(
+      provider,
+      buildExtractionBatches(document),
+      { documentId: document.revision, text: document.text, reviewSessionId: document.revision },
+      { baseDelayMs: 0, maxDelayMs: 0 },
+    );
+    expect(extracted.claims).toHaveLength(2);
+    const resolved = resolveCanonicalClaims({
+      documentId: document.revision,
+      text: document.text,
+      claims: extracted.claims,
+    });
+    const normalised = normaliseClaims(resolved.claims);
+    const aliases = buildAliasIndex(collectAliasEntries(resolved.claims));
+    const retrieved = retrieveCandidates({
+      indices: buildIndices(normalised),
+      aliases,
+      maxPerSubject: 400,
+    });
+    const c2 = retrieved.candidates.find((candidate) => candidate.checkId === "C2");
+    expect(c2).toBeDefined();
+    const resolution = resolveCandidate(c2!, normalised);
+    expect(resolution.reasonCodes).not.toContain("unresolved-source-evidence");
+    const gate = runPreModelGates(
+      normalised,
+      "C2",
+      resolution.diff ?? { matches: [], differences: [], unknowns: [] },
+    );
+    expect(gate.reasonCodes).not.toContain("unresolved-source-evidence");
+  });
+
+  it("includes programme context in the programme-basis E-answer and gate", () => {
+    const left = normalisedClaim({
+      id: "c-1",
+      subjectIds: ["entity-works"],
+      programmeIds: ["prog-1"],
+      programme: { type: "accepted_baseline", identifier: "P-001", revision: "Rev C" },
+      values: [{ raw: "10", normalized: 10, unit: "days" }],
+    });
+    const right = normalisedClaim({
+      id: "c-2",
+      subjectIds: ["entity-works"],
+      programmeIds: ["prog-1"],
+      programme: { type: "recovery", identifier: "P-001", revision: "Rev C" },
+      values: [{ raw: "10", normalized: 10, unit: "days" }],
+    });
+    const resolution = resolveCandidate(candidateFor("C2", ["c-1", "c-2"]), [left, right]);
+    const programmeAnswer = resolution.answers.find((a) => a.question === "E-PROGRAMME-BASIS-SAME");
+    expect(programmeAnswer?.holds).toBe(false);
+    expect(programmeAnswer?.reason).toContain("programme contexts differ");
+    expect(resolution.state).toBe("not_comparable");
+    expect(resolution.reasonCodes).toContain("different-programme-basis");
+
+    const vector = buildEvaluationVector(resolution.answers, []);
+    expect(vector.sameProgrammeBasis).toBe(false);
+    expect(deriveDOutcome("C2", vector)).toBe("D-DIFFERENT-PROGRAMME-BASIS");
+  });
+
+  it("does not treat both-role date presence as forecast-vs-actual", () => {
+    const date = (raw: string, iso: string) => ({
+      raw,
+      iso,
+      year: 2026,
+      month: 3,
+      day: 1,
+      coarse: false,
+    });
+    const bothDates = {
+      forecastDate: date("2026-03-01", "2026-03-01"),
+      dataDate: date("2026-03-01", "2026-03-01"),
+    };
+    const left = normalisedClaim({
+      id: "c-1",
+      subjectIds: ["entity-works"],
+      temporal: bothDates,
+      modality: "assertion",
+      evidenceBasis: [{ anchorId: "anchor-1", role: "primary" }],
+    });
+    const right = normalisedClaim({
+      id: "c-2",
+      subjectIds: ["entity-works"],
+      temporal: bothDates,
+      modality: "assertion",
+      evidenceBasis: [{ anchorId: "anchor-2", role: "primary" }],
+    });
+    const diff: ClaimPairDiff = { matches: [], differences: [], unknowns: [] };
+    const gate = runPreModelGates([left, right], "C2", diff);
+    expect(gate.proceedToModel).toBe(true);
+
+    const forecastLeft = normalisedClaim({
+      id: "c-1",
+      subjectIds: ["entity-works"],
+      temporal: bothDates,
+      modality: "forecast",
+      evidenceBasis: [{ anchorId: "anchor-1", role: "primary" }],
+    });
+    const blocked = runPreModelGates([forecastLeft, right], "C2", diff);
+    expect(blocked.proceedToModel).toBe(false);
+    expect(blocked.reasonCodes).toContain("forecast-vs-actual");
   });
 });

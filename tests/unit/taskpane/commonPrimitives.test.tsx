@@ -117,11 +117,12 @@ describe("common primitives", () => {
     resetGriffelStyles();
   });
 
-  it("announces a LoadingState as a busy status", () => {
+  it("renders a LoadingState as visible busy text without a second live region", () => {
     renderWithFluent(<LoadingState label="Scanning the document…" />);
-    const status = screen.getByRole("status");
-    expect(status).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByText("Scanning the document…")).toBeInTheDocument();
+    const label = screen.getByText("Scanning the document…");
+    expect(label.closest('[aria-busy="true"]')).not.toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(document.querySelector("[aria-live]")).toBeNull();
     resetGriffelStyles();
   });
 

@@ -7,7 +7,7 @@ import {
   collectAliasEntries,
   normaliseClaims,
 } from "../../../../src/analysis/consistency/normalisation";
-import { claim } from "../../../fixtures/consistencyClaims";
+import { anchorFor, claim } from "../../../fixtures/consistencyClaims";
 
 /**
  * R3 validation (plan §11): retrieval recall on the claim
@@ -76,6 +76,31 @@ describe("C1 terminology retrieval", () => {
       }),
     ]);
     expect(result.perCheck.C1).toBe(0);
+  });
+
+  it("retrieves an entity with multiple labels even when the predicates agree", () => {
+    const result = retrieve([
+      claim({
+        id: "c-1",
+        subjectIds: ["entity-works"],
+        speaker: { id: "entity-works", name: "The Contractor" },
+        predicate: { text: "the works were delayed" },
+      }),
+      claim({
+        id: "c-2",
+        subjectIds: ["entity-works"],
+        speaker: { id: "entity-works", name: "ABC Ltd" },
+        predicate: { text: "the works were delayed" },
+      }),
+    ]);
+    expect(result.perCheck.C1).toBe(1);
+    const candidate = only(result, "C1");
+    expect(candidate?.subject).toEqual({
+      kind: "entity",
+      name: "The Contractor",
+      aliases: ["ABC Ltd"],
+    });
+    expect(candidate?.retrieval.reasonCodes).toContain("multiple-labels");
   });
 
   it("retrieves an event two claims assert about", () => {
@@ -190,6 +215,27 @@ describe("C3 temporal retrieval", () => {
     expect(result.perCheck.C3).toBe(1);
   });
 
+  it("retrieves one event with two different dates in the same role", () => {
+    const result = retrieve([
+      claim({
+        id: "t-1",
+        eventIds: ["event-handover"],
+        temporal: { eventDate: { raw: "1 April 2026", coarse: false } },
+        predicate: { text: "handover was delayed" },
+      }),
+      claim({
+        id: "t-2",
+        eventIds: ["event-handover"],
+        temporal: { eventDate: { raw: "30 June 2026", coarse: false } },
+        predicate: { text: "handover slipped" },
+      }),
+    ]);
+    expect(result.perCheck.C3).toBe(1);
+    const candidate = only(result, "C3");
+    expect(candidate?.claimIds).toEqual(["t-1", "t-2"]);
+    expect(candidate?.retrieval.reasonCodes).toContain("different-dates");
+  });
+
   it("keeps date roles apart: an event date is not a reporting date", () => {
     const result = retrieve([
       claim({
@@ -276,8 +322,13 @@ describe("C6 unit retrieval", () => {
     ]);
     expect(result.perCheck.C6).toBe(1);
     const candidate = only(result, "C6");
-    expect(candidate?.subject.kind).toBe("quantum");
+    expect(candidate?.subject).toEqual({
+      kind: "quantum",
+      measure: "the delay was measured",
+      unit: "day",
+    });
     expect(candidate?.retrieval.reasonCodes).toContain("convert-units");
+    expect(candidate?.retrieval.reasonCodes).toContain("base-unit:day");
   });
 
   it("does not retrieve values in units that do not convert", () => {
@@ -409,6 +460,22 @@ describe("C9 section promise retrieval", () => {
       heading: "Programme > Delay",
     });
   });
+
+  it("does not emit a section candidate for opening text with no heading", () => {
+    const result = retrieve([
+      claim({
+        id: "s-1",
+        predicate: { text: "the works were delayed" },
+        evidence: { ...anchorFor("a six-week delay"), sectionPath: [] },
+      }),
+      claim({
+        id: "s-2",
+        predicate: { text: "the works suffered disruption" },
+        evidence: { ...anchorFor("a six-week delay"), sectionPath: [] },
+      }),
+    ]);
+    expect(result.perCheck.C9).toBe(0);
+  });
 });
 
 describe("C10 scope retrieval", () => {
@@ -509,6 +576,33 @@ describe("retrieval registry", () => {
     // not a zero, which would claim it ran and found nothing.
     expect(result.perCheck.C2).toBeUndefined();
     expect(result.candidates.every((candidate) => candidate.checkId === "C1")).toBe(true);
+  });
+
+  it("deduplicates duplicate check ids so each check runs once", () => {
+    const claims = [
+      claim({
+        id: "c-1",
+        subjectIds: ["entity-works"],
+        predicate: { text: "the works were delayed" },
+      }),
+      claim({
+        id: "c-2",
+        subjectIds: ["entity-works"],
+        predicate: { text: "the works suffered disruption" },
+      }),
+    ];
+    const normalised = normaliseClaims(claims);
+    const aliases = buildAliasIndex(collectAliasEntries(claims));
+    const indices = buildIndices(normalised);
+    const result = retrieveCandidates({
+      indices,
+      aliases,
+      maxPerSubject: 400,
+      checks: ["C1", "C1"],
+    });
+    expect(result.perCheck.C1).toBe(1);
+    expect(result.candidates).toHaveLength(1);
+    expect(result.candidates[0]?.id).toBe("C1-0001");
   });
 
   it("treats an empty selection as all ten, so a caller that does not select still runs the full set", () => {

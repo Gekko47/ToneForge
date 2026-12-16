@@ -47,6 +47,14 @@ function client(fetchImpl: typeof fetch, tokenStore = new SessionTokenStore()) {
   });
 }
 
+function defaultClient(fetchImpl: typeof fetch, tokenStore = new SessionTokenStore()) {
+  return new HttpProviderGatewayClient({
+    origin: ORIGIN,
+    tokenStore,
+    fetchImpl,
+  });
+}
+
 describe("gateway origin validation", () => {
   it("accepts a same-origin path", () => {
     expect(isValidGatewayOrigin("/__toneforge/gateway/v1")).toBe(true);
@@ -54,6 +62,44 @@ describe("gateway origin validation", () => {
 
   it("rejects a protocol-relative path", () => {
     expect(isValidGatewayOrigin("//evil.example/v1")).toBe(false);
+  });
+
+  it.each([
+    "/\\evil.example/v1/connections",
+    "/\tevil.example/v1",
+    "/\u0000evil.example",
+    "https:localhost:3000",
+    "https://localhost:3000?query=1",
+    "https://localhost:3000#fragment",
+  ])("rejects unsafe origin form %j", (value) => {
+    expect(isValidGatewayOrigin(value)).toBe(false);
+    expect(normalizeGatewayOrigin(value)).toBeNull();
+  });
+
+  it("cannot escape the same origin when resolving a valid same-origin path", () => {
+    const origin = normalizeGatewayOrigin("/__toneforge/gateway");
+    expect(origin).toBe("/__toneforge/gateway");
+    const resolved = new URL(`${origin}/v1/connections`, "https://localhost:3000");
+    expect(resolved.origin).toBe("https://localhost:3000");
+  });
+
+  it("rejects invalid programmatic retry and timeout values", () => {
+    expect(
+      () =>
+        new HttpProviderGatewayClient({
+          origin: ORIGIN,
+          tokenStore: new SessionTokenStore(),
+          maxRetries: -1,
+        }),
+    ).toThrow(RangeError);
+    expect(
+      () =>
+        new HttpProviderGatewayClient({
+          origin: ORIGIN,
+          tokenStore: new SessionTokenStore(),
+          timeoutMs: 0,
+        }),
+    ).toThrow(RangeError);
   });
 
   it("accepts loopback development origins", () => {
@@ -212,6 +258,61 @@ describe("HttpProviderGatewayClient", () => {
     expect(JSON.stringify(result)).not.toContain("sk-or-v1");
   });
 
+  it.each([
+    ["503", 503, "Unavailable"],
+    ["429", 429, "Too Many"],
+  ])(
+    "does not retry a credential submission after a %s response",
+    async (_label, status, statusText) => {
+      const fetchImpl = vi.fn(async () =>
+        jsonResponse({}, status, statusText),
+      ) as unknown as typeof fetch;
+      const gateway = defaultClient(fetchImpl);
+      await expect(
+        gateway.submitBrokerApiKey("openrouter", "sk-or-v1-once", "https://openrouter.ai/api/v1"),
+      ).rejects.toThrow(GatewayError);
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      const init = (fetchImpl as unknown as { mock: { calls: unknown[][] } }).mock
+        .calls[0]?.[1] as {
+        body: string;
+      };
+      expect(JSON.parse(init.body).apiKey).toBe("sk-or-v1-once");
+      expect(init.body.match(/sk-or-v1-once/g)?.length).toBe(1);
+    },
+  );
+
+  it("does not retry a credential submission after a network failure", async () => {
+    const fetchImpl = vi.fn(async () => {
+      throw new TypeError("network down");
+    }) as unknown as typeof fetch;
+    await expect(
+      defaultClient(fetchImpl).submitBrokerApiKey(
+        "openrouter",
+        "sk-or-v1-once",
+        "https://openrouter.ai/api/v1",
+      ),
+    ).rejects.toThrow(GatewayError);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not retry authorization creation or callback requests", async () => {
+    const authorizeFetch = vi.fn(async () =>
+      jsonResponse({}, 503, "Unavailable"),
+    ) as unknown as typeof fetch;
+    await expect(defaultClient(authorizeFetch).startAuthorization("openai")).rejects.toThrow(
+      GatewayError,
+    );
+    expect(authorizeFetch).toHaveBeenCalledTimes(1);
+
+    const callbackFetch = vi.fn(async () =>
+      jsonResponse({}, 503, "Unavailable"),
+    ) as unknown as typeof fetch;
+    await expect(
+      defaultClient(callbackFetch).completeAuthorization("openai", "https://localhost:3000/cb"),
+    ).rejects.toThrow(GatewayError);
+    expect(callbackFetch).toHaveBeenCalledTimes(1);
+  });
+
   it("refuses an empty API key before making a request", async () => {
     const fetchImpl = vi.fn(async () => jsonResponse({})) as unknown as typeof fetch;
     const gateway = client(fetchImpl);
@@ -344,6 +445,55 @@ describe("HttpProviderGatewayClient", () => {
     expect(error.kind).toBe("aborted");
     expect(error.retryable).toBe(false);
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("treats an abort during an in-flight request as a non-retryable caller abort", async () => {
+    const controller = new AbortController();
+    let calls = 0;
+    const fetchImpl = vi.fn((_url: string, init: RequestInit) => {
+      calls += 1;
+      return new Promise((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () =>
+          reject(new DOMException("aborted", "AbortError")),
+        );
+      });
+    }) as unknown as typeof fetch;
+    const gateway = defaultClient(fetchImpl);
+    const pending = gateway
+      .fetchModelCatalog(connection(), controller.signal)
+      .catch((err: unknown) => err);
+    controller.abort();
+    const error = (await pending) as GatewayError;
+    expect(error).toBeInstanceOf(GatewayError);
+    expect(error.kind).toBe("aborted");
+    expect(error.retryable).toBe(false);
+    expect(calls).toBe(1);
+  });
+
+  it("stops retrying when the caller aborts during the backoff wait", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(1);
+    try {
+      const controller = new AbortController();
+      let calls = 0;
+      const fetchImpl = vi.fn(async () => {
+        calls += 1;
+        return jsonResponse({}, 503, "Unavailable");
+      }) as unknown as typeof fetch;
+      const gateway = defaultClient(fetchImpl);
+      const pending = gateway
+        .fetchModelCatalog(connection(), controller.signal)
+        .catch((err: unknown) => err);
+      await vi.advanceTimersByTimeAsync(0);
+      controller.abort();
+      const error = (await pending) as GatewayError;
+      expect(error).toBeInstanceOf(GatewayError);
+      expect(error.kind).toBe("aborted");
+      expect(error.retryable).toBe(false);
+      expect(calls).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("retries a transient server error and then succeeds", async () => {

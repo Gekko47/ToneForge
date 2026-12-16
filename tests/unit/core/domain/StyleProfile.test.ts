@@ -40,4 +40,11 @@ describe("StyleProfileSchema", () => {
     });
     expect(result.success).toBe(false);
   });
+
+  it("rejects revision zero, which is not a persisted revision", () => {
+    expect(
+      StyleProfileSchema.safeParse({ ...createEmptyProfile("Test"), revision: 0 }).success,
+    ).toBe(false);
+    expect(createEmptyProfile("Test", 1).revision).toBe(1);
+  });
 });

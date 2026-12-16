@@ -270,6 +270,7 @@ export async function extractClaims(
         workItemIds: raw.workItemIds,
         eventIds: raw.eventIds,
         programmeIds: raw.programmeIds,
+        programme: raw.programme,
         documentRefIds: raw.documentRefIds,
         temporal: raw.temporal,
         values: raw.values,

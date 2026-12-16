@@ -70,6 +70,9 @@ export function matchesChangePrecondition(
           reason: `expected text ${JSON.stringify(precondition.expectedText)}, found ${JSON.stringify(state.text ?? "")}`,
         };
   }
+  if (precondition.kind === "formatting") {
+    return matchesFormatting(precondition.expected, state.formatting);
+  }
   if (precondition.kind === "node") {
     if (state.nodeId !== precondition.nodeId) {
       return {

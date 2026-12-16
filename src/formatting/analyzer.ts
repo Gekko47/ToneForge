@@ -38,7 +38,7 @@ import type {
   HeaderFooterSnapshot,
 } from "./formattingSnapshot";
 import { lookupWordStyle, HEADING_STYLE_NAMES } from "./wordStyles";
-import { standardIsChecked } from "./structuralStandards";
+import { standardIsChecked, standardIsRequested } from "./structuralStandards";
 
 /**
  * The host capabilities the formatting comparisons depend on.
@@ -93,7 +93,7 @@ export function findFormattingIssues(options: FormattingCheckOptions): Finding[]
     return [];
   }
   return [
-    ...checkEmptyStyle(snapshot, profile),
+    ...checkEmptyStyle(snapshot, profile, capabilities),
     ...checkBodyStyle(snapshot, profile, capabilities),
     ...checkNamedStyles(snapshot, profile, capabilities),
     ...checkHeadingStyle(snapshot, profile, capabilities),
@@ -127,6 +127,15 @@ const TITLE_STYLES = new Set(["title", "subtitle", "caption"]);
  * whenever Word adds one.
  */
 const LIST_STYLE_RE = /^list(?: paragraph| bullet| number| continue)?(?: [2-5])?$/;
+const BODY_STYLE_RE = /^(?:normal|no spacing|body text(?: [2-5])?)$/i;
+
+/** Whether a style is a built-in body/default style, or the configured body style. */
+function isBodyStandardStyle(styleName: string, profile: DocumentFormattingProfile): boolean {
+  const trimmed = styleName.trim();
+  if (trimmed.length === 0) return false;
+  if (trimmed.toLowerCase() === profile.bodyStyle.styleName.trim().toLowerCase()) return true;
+  return BODY_STYLE_RE.test(trimmed);
+}
 
 function isHeadingStyle(name: string): boolean {
   return HEADING_RE.test(name.trim());
@@ -183,6 +192,10 @@ function expectedStandard(
     return profile.captions ? { standard: profile.captions, path: "formatting.captions" } : null;
   }
   if (isListStyle(styleName) || typeof paragraph.listLevel === "number") return null;
+  // Arbitrary custom styles have no configured standard. Mapping them to the
+  // body standard offered an applyStyle "Normal" correction for a style the
+  // profile never mentioned, which is the heuristic the module exists to avoid.
+  if (!isBodyStandardStyle(styleName, profile)) return null;
   return { standard: profile.bodyStyle, path: "formatting.bodyStyle" };
 }
 
@@ -567,7 +580,9 @@ function styleFindings(params: {
 function checkEmptyStyle(
   snapshot: FormattingSnapshot,
   profile: DocumentFormattingProfile,
+  capabilities: FormattingCapabilities,
 ): Finding[] {
+  if (!capabilities.supportsStyles) return [];
   return snapshot.paragraphs.flatMap((paragraph) => {
     if ((paragraph.styleName ?? "").trim().length > 0) return [];
     return [
@@ -732,12 +747,16 @@ function checkListFormatting(
   capabilities: FormattingCapabilities,
 ): Finding[] {
   const lists = profile.lists;
+  // List style needs only style names; the list level is a separate capability
+  // (`supportsListLevel`) checked below, so a host that serves style names but
+  // no list level still compares the list style.
+  const listStyleCheckEnabled = standardIsRequested(lists) && capabilities.supportsStyles;
   return snapshot.paragraphs.flatMap((paragraph) => {
     const styleName = (paragraph.styleName ?? "").trim();
     const listLike = isListStyle(styleName) || typeof paragraph.listLevel === "number";
     const findings: Finding[] = [];
 
-    if (lists?.styleName !== undefined && listLike) {
+    if (lists?.styleName !== undefined && listLike && listStyleCheckEnabled) {
       if (styleName.toLowerCase() !== lists.styleName.toLowerCase()) {
         findings.push(
           makeFinding({
@@ -765,7 +784,9 @@ function checkListFormatting(
     const level = paragraph.listLevel;
     if (typeof level !== "number") return findings;
 
-    if (!isListStyle(styleName) && level > 0) {
+    // A style-derived integrity claim is only truthful when the host served
+    // style names; an unread style must not read as "not a list style".
+    if (capabilities.supportsStyles && !isListStyle(styleName) && level > 0) {
       findings.push(
         makeFinding({
           category: "formatting.listLevel",
@@ -868,6 +889,7 @@ function checkTableFormatting(
     if (
       standard.headerRow !== undefined &&
       table.headerRow !== null &&
+      table.headerRow !== undefined &&
       table.headerRow !== standard.headerRow
     ) {
       findings.push(
@@ -894,6 +916,7 @@ function checkTableFormatting(
     if (
       standard.headerRowCount !== undefined &&
       table.headerRowCount !== null &&
+      table.headerRowCount !== undefined &&
       table.headerRowCount !== standard.headerRowCount
     ) {
       findings.push(
@@ -1184,6 +1207,7 @@ function checkPageSetup(
     if (
       standard.width !== undefined &&
       section.width !== null &&
+      section.width !== undefined &&
       section.width !== standard.width
     ) {
       findings.push(
@@ -1210,6 +1234,7 @@ function checkPageSetup(
     if (
       standard.height !== undefined &&
       section.height !== null &&
+      section.height !== undefined &&
       section.height !== standard.height
     ) {
       findings.push(

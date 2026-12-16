@@ -19,7 +19,10 @@ import type {
   DecisionProviderMetadata,
 } from "../ConsistencyDecisionProvider";
 import type { DecisionPlan } from "@/analysis/consistency/contracts/plan";
-import { SystemOneCompiler } from "@/analysis/consistency/decision/systemOne/SystemOneCompiler";
+import {
+  SystemOneCompiler,
+  type CompileOptions,
+} from "@/analysis/consistency/decision/systemOne/SystemOneCompiler";
 import { SystemOneResponseMapper } from "@/analysis/consistency/decision/systemOne/SystemOneResponseMapper";
 import { QUESTION_SET_VERSION } from "@/analysis/consistency/decision/questionRegistry";
 
@@ -33,53 +36,92 @@ export class SystemOneDecisionProvider implements ConsistencyDecisionProvider {
     private readonly provider: LlmProvider,
     private readonly compiler: SystemOneCompiler = new SystemOneCompiler(),
     private readonly mapper: SystemOneResponseMapper = new SystemOneResponseMapper(),
+    private readonly timeoutMs: number = DEFAULT_TIMEOUT_MS,
   ) {}
 
-  async evaluate(plan: DecisionPlan, signal?: AbortSignal): Promise<ConsistencyDecisionEvaluation> {
+  async evaluate(
+    plan: DecisionPlan,
+    signal?: AbortSignal,
+    options: CompileOptions = { includeRawText: false },
+  ): Promise<ConsistencyDecisionEvaluation> {
     const startTime = Date.now();
 
-    // Compile the plan into a model request
-    const request = this.compiler.compile(plan);
+    // Compile the plan into a model request behind the includeRawText gate.
+    const request = this.compiler.compile(plan, options);
 
-    // Call the provider, racing against a timeout so a hung provider cannot
-    // block the run indefinitely.
+    // One internal controller links the timeout and the caller signal to the
+    // in-flight provider request, so a timeout actually cancels it.
+    const controller = new AbortController();
+    let timedOut = false;
+
     const llmRequest: LlmRequest = {
       prompt: request.prompt,
       systemPrompt: request.systemPrompt,
       temperature: request.temperature,
       maxTokens: request.maxTokens,
+      signal: controller.signal,
     };
-    if (signal !== undefined) {
-      llmRequest.signal = signal;
-    }
     consistencyDebugLog("decision-request", {
       provider: this.provider.name,
       questionCount: plan.questions.length,
-      timeoutMs: DEFAULT_TIMEOUT_MS,
+      timeoutMs: this.timeoutMs,
       signalAborted: signal?.aborted === true,
     });
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_, reject) => {
-      timeoutId = setTimeout(
-        () =>
-          reject(
-            new LlmError(
-              `Decision provider timed out after ${DEFAULT_TIMEOUT_MS}ms`,
-              this.provider.name,
-              false,
-            ),
+      timeoutId = setTimeout(() => {
+        timedOut = true;
+        controller.abort(new Error(`Decision provider timed out after ${this.timeoutMs}ms`));
+        reject(
+          new LlmError(
+            `Decision provider timed out after ${this.timeoutMs}ms`,
+            this.provider.name,
+            true,
           ),
-        DEFAULT_TIMEOUT_MS,
-      );
+        );
+      }, this.timeoutMs);
     });
+
+    let rejectCaller: ((reason: unknown) => void) | undefined;
+    const callerAbort = new Promise<never>((_, reject) => {
+      rejectCaller = reject;
+    });
+    const onCallerAbort = (): void => {
+      controller.abort(signal?.reason);
+      rejectCaller?.(
+        new LlmError("Decision adjudication cancelled by caller", this.provider.name, false),
+      );
+    };
+    if (signal !== undefined) {
+      if (signal.aborted) {
+        onCallerAbort();
+      } else {
+        signal.addEventListener("abort", onCallerAbort, { once: true });
+      }
+    }
 
     let response: LlmResponse;
     try {
-      response = await Promise.race([this.provider.complete(llmRequest), timeout]);
+      response = await Promise.race([this.provider.complete(llmRequest), timeout, callerAbort]);
+    } catch (err) {
+      if (signal?.aborted === true) {
+        throw new LlmError("Decision adjudication cancelled by caller", this.provider.name, false);
+      }
+      if (timedOut) {
+        throw new LlmError(
+          `Decision provider timed out after ${this.timeoutMs}ms`,
+          this.provider.name,
+          true,
+        );
+      }
+      throw err;
     } finally {
-      // Clear the timer whether the provider won the race or the timeout fired,
-      // so a fast provider does not leave a pending timer behind.
+      // Clear the timer and the caller listener whether the provider won or
+      // the timeout/cancel fired, so nothing is left behind.
       if (timeoutId !== undefined) clearTimeout(timeoutId);
+      if (signal !== undefined) {
+        signal.removeEventListener("abort", onCallerAbort);
+      }
     }
 
     // Map the response back to typed answers. The mapper records whether the

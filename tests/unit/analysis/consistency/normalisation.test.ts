@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DateValue } from "../../../../src/analysis/consistency/contracts";
+import { extractQuantities } from "../../../../src/analysis/consistency/checks/primitives";
 import {
   baseUnit,
   buildAliasIndex,
@@ -101,6 +102,57 @@ describe("quantity normalisation equivalence", () => {
     expect(parseDecimal("1.5k")).toBe(1500);
   });
 
+  it("treats m as metres rather than million", () => {
+    expect(parseDecimal("5m")).toBe(5);
+    expect(parseDecimal("20 m")).toBe(20);
+    expect(parseDecimal("1.5 million")).toBe(1500000);
+    expect(parseDecimal("1.5m")).toBe(1.5);
+
+    const spacedMetres = normaliseValue({ raw: "20 m" });
+    expect(spacedMetres.normalized).toBe(20);
+    expect(spacedMetres.unit).toBe("m");
+    const compactMetres = normaliseValue({ raw: "20m" });
+    expect(compactMetres.normalized).toBe(20);
+    expect(compactMetres.unit).toBe("m");
+    const millions = normaliseValue({ raw: "1.5 million" });
+    expect(millions.normalized).toBe(1500000);
+    expect(millions.unit).toBeUndefined();
+    const compactM = normaliseValue({ raw: "1.5m" });
+    expect(compactM.normalized).toBe(1.5);
+    expect(compactM.unit).toBe("m");
+  });
+
+  it("parses a multi-token quantity suffix without corrupting magnitude or unit", () => {
+    expect(parseDecimal("1.5 million USD")).toBe(1500000);
+
+    const currency = normaliseValue({ raw: "1.5 million USD" });
+    expect(currency.normalized).toBe(1500000);
+    expect(currency.currency).toBe("USD");
+    expect(currency.unit).toBeUndefined();
+    expect(quantityKey(currency)).toBe(quantityKey(normaliseValue({ raw: "1500000 USD" })));
+
+    const explicit = normaliseValue({ raw: "1.5 million USD", normalized: 1500000 });
+    expect(explicit.unit).toBeUndefined();
+    expect(quantityKey(explicit)).toBe(quantityKey(currency));
+
+    const metres = normaliseValue({ raw: "1.5 million metres" });
+    expect(metres.normalized).toBe(1500000);
+    expect(metres.unit).toBe("metres");
+
+    const symbolMetres = normaliseValue({ raw: "1.5 million m" });
+    expect(symbolMetres.normalized).toBe(1500000);
+    expect(symbolMetres.unit).toBe("m");
+  });
+
+  it("extracts metre quantities without a million multiplier", () => {
+    const matches = extractQuantities(
+      "The length is 20 m, the shortcut is 20m, and the budget is 1.5 million.",
+    );
+    expect(matches[0]).toMatchObject({ value: 20, unit: "m", normalized: 20 });
+    expect(matches[1]).toMatchObject({ value: 20, unit: "m", normalized: 20 });
+    expect(matches[2]).toMatchObject({ value: 1.5, unit: "million", normalized: 1500000 });
+  });
+
   it("does not parse a value it cannot read", () => {
     expect(parseDecimal("six weeks")).toBeUndefined();
   });
@@ -148,6 +200,15 @@ describe("duration normalisation equivalence", () => {
     expect(parseDurationDays("2 years")).toBe(730);
   });
 
+  it("returns null for compound durations rather than dropping a component", () => {
+    expect(parseDurationDays("six weeks and two days")).toBeNull();
+    expect(parseDurationDays("42 days plus 3 weeks")).toBeNull();
+  });
+
+  it("parses one duration in surrounding text", () => {
+    expect(parseDurationDays("the delay was six weeks")).toBe(42);
+  });
+
   it("returns null for text that is not a known duration", () => {
     expect(parseDurationDays("a year")).toBeNull();
     expect(parseDurationDays("next tuesday")).toBeNull();
@@ -159,11 +220,13 @@ describe("unit compatibility", () => {
     expect(toBaseUnit(2, "weeks")).toBe(14);
     expect(toBaseUnit(48, "hours")).toBe(2);
     expect(toBaseUnit(1, "km")).toBe(1000);
+    expect(toBaseUnit(20, "m")).toBe(20);
   });
 
   it("tells convertible units apart from incompatible ones", () => {
     expect(compatibleUnits("weeks", "days")).toBe(true);
     expect(compatibleUnits("km", "miles")).toBe(true);
+    expect(compatibleUnits("km", "m")).toBe(true);
     expect(compatibleUnits("kg", "m")).toBe(false);
     expect(compatibleUnits("fortnights", "days")).toBe(false);
   });

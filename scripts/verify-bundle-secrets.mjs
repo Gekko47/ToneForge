@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { resolve } from "node:path";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 /**
  * Prove that no credential reaches a bundle.
@@ -68,12 +69,37 @@ export function findSentinels(text) {
 }
 
 /**
+ * Exact scan every emitted file for the sentinel values, naming each variable
+ * whose value reached the output. This is the real sentinel check; the generic
+ * shape scanner below remains as a second net for values not in the list.
+ */
+export function scanDirectoryForSentinels(directory = resolve(root, "dist")) {
+  const leaked = new Set();
+  const files = [];
+  const visit = (current) => {
+    for (const name of readdirSync(current)) {
+      const path = join(current, name);
+      const stats = statSync(path);
+      if (stats.isDirectory()) {
+        visit(path);
+        continue;
+      }
+      files.push(path);
+      findSentinels(readFileSync(path, "utf8")).forEach((variable) => leaked.add(variable));
+    }
+  };
+  visit(directory);
+  return { leaks: [...leaked], files };
+}
+
+/**
  * Run one build with the sentinel environment and scan its output.
  *
  * Returns the leaked variable names rather than throwing, so the caller
  * decides how to report and a test can assert on the result directly.
  */
-export function runSentinelBuild(build, { envImpl, scan } = {}) {
+export function runSentinelBuild(build, overrides = {}) {
+  const { envImpl, scan, distDir, scanDirectory } = overrides;
   const spawn = envImpl ?? spawnSync;
   const result = spawn(
     process.execPath,
@@ -96,17 +122,35 @@ export function runSentinelBuild(build, { envImpl, scan } = {}) {
       output: `${result.stdout ?? ""}${result.stderr ?? ""}`,
     };
   }
+  const readDist = scanDirectory ?? scanDirectoryForSentinels;
+  let exactLeaks;
+  try {
+    exactLeaks = readDist(distDir ?? resolve(root, "dist")).leaks;
+  } catch (error) {
+    return {
+      build: build.name,
+      built: false,
+      leaks: [],
+      output: `${result.stdout ?? ""}${result.stderr ?? ""}sentinel scan failed: ${error.message}`,
+    };
+  }
   const check = scan ?? spawnSync;
   const scanned = check(process.execPath, ["scripts/check-secrets.mjs", "--dist"], {
     cwd: root,
     encoding: "utf8",
     shell: false,
   });
+  const leaks = [...exactLeaks];
+  if (scanned.status !== 0 && !leaks.includes("secret-shaped value")) {
+    leaks.push("secret-shaped value");
+  }
   return {
     build: build.name,
     built: true,
-    leaks: scanned.status === 0 ? [] : ["secret-shaped value"],
-    output: `${scanned.stdout ?? ""}${scanned.stderr ?? ""}`,
+    leaks,
+    output: `${scanned.stdout ?? ""}${scanned.stderr ?? ""}${
+      exactLeaks.length === 0 ? "" : `Sentinel value reached the bundle: ${exactLeaks.join(", ")}\n`
+    }`,
   };
 }
 

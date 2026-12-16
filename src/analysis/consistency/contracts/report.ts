@@ -11,9 +11,13 @@ import { DOutcomeSchema } from "./evaluation";
  * `suggestedText` and `suggestedNodeId`, and the bridge maps this to a
  * `Finding` preserving `kind: "consistency"`.
  *
- * `actionable` is false below `CONSISTENCY_ACTIONABLE_CONFIDENCE`. A finding
- * that is not actionable is advisory: it is shown, it is explained, and the
- * planner produces nothing from it.
+ * Consistency issues are advisory-only. The engine never names a faulty side
+ * and never sets `suggestedNodeId` or `suggestedText`; the bridge always maps a
+ * finding to `actionable: false` with an advisory reason, so no consistency
+ * finding enters `ChangePlan` or the apply path. `actionable` on this shape only
+ * records whether confidence cleared `CONSISTENCY_ACTIONABLE_CONFIDENCE` for
+ * presentation; it is not permission to rewrite prose. The confidence scale is
+ * unvalidated.
  */
 export const ConsistencyIssueSchema = z.object({
   checkId: ConsistencyCheckIdSchema,

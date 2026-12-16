@@ -8,11 +8,11 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  ReviewSessionIdentitySchema,
   changedIdentityFields,
   type ReviewSessionIdentity,
 } from "../../../../src/core/domain/ReviewSession";
 import {
-  clearReviewDecision,
   clearReviewSession,
   ensureReviewSession,
   loadReviewSession,
@@ -86,13 +86,6 @@ describe("the review session", () => {
     expect(decisions[0]?.decision).toBe("skipped");
   });
 
-  it("withdraws a decision so the occurrence can be reviewed again", () => {
-    ensureReviewSession(IDENTITY);
-    saveReviewDecision(DECISION);
-    clearReviewDecision(DECISION.identity);
-    expect(loadReviewSession()?.decisions).toEqual([]);
-  });
-
   it("discards the whole session when the document has changed", () => {
     ensureReviewSession(IDENTITY);
     saveReviewDecision(DECISION);
@@ -149,6 +142,16 @@ describe("the review session", () => {
     expect(
       changedIdentityFields(IDENTITY, { ...IDENTITY, profileRevision: 9, contentHash: "z" }),
     ).toEqual(["contentHash", "profileRevision"]);
+  });
+
+  it("rejects zero profile and governance revisions", () => {
+    expect(ReviewSessionIdentitySchema.safeParse({ ...IDENTITY, profileRevision: 0 }).success).toBe(
+      false,
+    );
+    expect(
+      ReviewSessionIdentitySchema.safeParse({ ...IDENTITY, governancePolicyRevision: 0 }).success,
+    ).toBe(false);
+    expect(ReviewSessionIdentitySchema.safeParse(IDENTITY).success).toBe(true);
   });
 });
 

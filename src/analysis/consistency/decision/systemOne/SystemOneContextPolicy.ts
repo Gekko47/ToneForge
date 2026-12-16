@@ -62,6 +62,15 @@ export function contextRequestsForQuestion(eQuestion: EQuestion): readonly Conte
   return CONTEXT_BY_QUESTION[eQuestion] ?? [];
 }
 
+/** Context requests for a question filtered to a profile's allowed vocabulary. */
+export function allowedContextRequestsForQuestion(
+  eQuestion: EQuestion,
+  allowedKinds: readonly ContextRequestKind[],
+): ContextRequestKind[] {
+  const allowed = new Set(allowedKinds);
+  return contextRequestsForQuestion(eQuestion).filter((kind) => allowed.has(kind));
+}
+
 /**
  * The context a compiled question requests.
  *

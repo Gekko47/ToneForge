@@ -339,13 +339,55 @@ describe("findFormattingIssues", () => {
         {
           profile: profile({
             bodyStyle: { styleName: "Normal" },
-            lists: { styleName: "List Paragraph" },
+            lists: { styleName: "List Paragraph", requested: true },
           }),
         },
       );
       const listStyle = findings.filter((f) => f.category === "formatting.listStyle");
       expect(listStyle).toHaveLength(1);
       expect(listStyle[0]?.deterministic?.profilePath).toBe("formatting.lists.styleName");
+    });
+
+    it("does not compare a list style on a host that cannot serve style names", () => {
+      const findings = run(
+        [{ ...paragraph(0, "An item"), styleName: "List Bullet", listLevel: 0 }],
+        {
+          profile: profile({
+            bodyStyle: { styleName: "Normal" },
+            lists: { styleName: "List Paragraph", requested: true },
+          }),
+          capabilities: { ...CAPABILITIES, supportsStyles: false },
+        },
+      );
+      expect(categories(findings)).not.toContain("formatting.listStyle");
+    });
+
+    it("compares the list style on a host with styles but no list-level support", () => {
+      const findings = run(
+        [{ ...paragraph(0, "An item"), styleName: "List Bullet", listLevel: 0 }],
+        {
+          profile: profile({
+            bodyStyle: { styleName: "Normal" },
+            lists: { styleName: "List Paragraph", requested: true },
+          }),
+          capabilities: { ...CAPABILITIES, supportsListLevel: false },
+        },
+      );
+      expect(findings.some((finding) => finding.category === "formatting.listStyle")).toBe(true);
+    });
+
+    it("does not compare the list style when the house did not request it, even on a styles host", () => {
+      const findings = run(
+        [{ ...paragraph(0, "An item"), styleName: "List Bullet", listLevel: 0 }],
+        {
+          profile: profile({
+            bodyStyle: { styleName: "Normal" },
+            lists: { styleName: "List Paragraph", requested: false },
+          }),
+          capabilities: { ...CAPABILITIES, supportsListLevel: false },
+        },
+      );
+      expect(categories(findings)).not.toContain("formatting.listStyle");
     });
 
     /*
@@ -547,6 +589,7 @@ describe("findFormattingIssues", () => {
 
     it("does not offer to replace an unknown style, which would discard author structure", () => {
       const findings = run([paragraph(0, "Body", "Custom Style")]);
+      expect(categories(findings)).not.toContain("formatting.bodyStyle");
       const unknown = findings.find((f) => f.category === "formatting.unknownStyle");
       expect(unknown?.deterministic?.correctionAvailable).toBe(false);
     });
@@ -582,7 +625,7 @@ describe("findFormattingIssues", () => {
       const findings = run([paragraph(0, "Body", "Body Text"), paragraph(1, "Body", "")], {
         capabilities: NO_CAPABILITIES,
       });
-      expect(categories(findings)).toEqual(["formatting.emptyStyle"]);
+      expect(findings).toEqual([]);
     });
   });
 
@@ -741,6 +784,30 @@ describe("findFormattingIssues", () => {
         expect(categories(findings)).not.toContain("formatting.tableStyle");
       });
 
+      it("treats an omitted table property the same as null", () => {
+        const {
+          headerRow: _headerRow,
+          cellStyleName: _cellStyleName,
+          headerRowCount: _headerRowCount,
+          ...minimal
+        } = table({ styleName: "Table Normal" });
+        const findings = runStructural(
+          { tables: [minimal] },
+          {
+            profile: profile({
+              tables: {
+                styleName: "Table Normal",
+                headerRow: true,
+                headerRowCount: 2,
+                cellStyleName: "Table Text",
+                requested: true,
+              },
+            }),
+          },
+        );
+        expect(categories(findings)).not.toContain("formatting.tableStyle");
+      });
+
       it("compares the header-row count the host did read", () => {
         const findings = runStructural(
           { tables: [table({ styleName: "Table Normal", headerRowCount: 1 })] },
@@ -883,6 +950,31 @@ describe("findFormattingIssues", () => {
         const findings = runStructural(
           { sections: [section({ orientation: null, margins: {}, width: null, height: null })] },
           { profile: pageProfile() },
+        );
+        expect(categories(findings)).not.toContain("formatting.pageSetup");
+      });
+
+      it("treats omitted page geometry the same as null", () => {
+        const {
+          orientation: _orientation,
+          margins: _margins,
+          width: _width,
+          height: _height,
+          ...minimal
+        } = section();
+        const findings = runStructural(
+          { sections: [minimal] },
+          {
+            profile: profile({
+              page: {
+                orientation: "landscape",
+                margins: { top: 72 },
+                width: 20000,
+                height: 20000,
+                requested: true,
+              },
+            }),
+          },
         );
         expect(categories(findings)).not.toContain("formatting.pageSetup");
       });

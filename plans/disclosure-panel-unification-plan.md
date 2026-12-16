@@ -191,14 +191,14 @@ Pinned to the old DOM and rewritten (~26 assertions across 8 files):
   `renderOpened` uses `.open = true`; click the header instead.
 - [`findingDetailVariants.test.tsx`](../tests/unit/taskpane/components/findingDetailVariants.test.tsx:65) —
   `.tf-finding-detail-region` presence / absence (A5).
-- [`PhaseCComponents.test.tsx`](../tests/unit/taskpane/components/PhaseCComponents.test.tsx:103) —
+- `PhaseCComponents.test.tsx` —
   `.tf-finding-detail-region` count = 2 (A5/A6).
 - [`ProfileHistoryCompare.test.tsx`](../tests/unit/taskpane/components/ProfileHistoryCompare.test.tsx:25) —
   `getByText("Technical field diff")` (A9).
 
 Verify (likely already green — they use `getByRole` + `aria-expanded`, and the migrated header is a real
 button): `ApplyResultBlock.test.tsx` (removed, ADR-0141),
-[`findingsListIntegrity.test.tsx`](../tests/unit/taskpane/components/findingsListIntegrity.test.tsx:180),
+`findingsListIntegrity.test.tsx`,
 [`ProfileRecordSection.test.tsx`](../tests/unit/taskpane/components/ProfileRecordSection.test.tsx:167).
 
 New tests:

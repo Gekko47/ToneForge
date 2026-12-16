@@ -1,10 +1,10 @@
 /**
- * Live LLM connectivity smoke harness.
+ * Mock-only LLM gateway smoke harness (not a live connectivity test).
  *
  * Starts the development gateway, issues a connection, fetches the model
  * catalog, tests the connection, sends a chat completion, and disconnects —
- * proving the end-to-end path from the gateway client to a provider response
- * and back.
+ * exercising the end-to-end path from the gateway client to a provider
+ * response and back against a mock fetch implementation.
  *
  * The upstream provider is a mock fetch implementation, not a real API call.
  * The harness proves the gateway plumbing works; it does not prove a specific
@@ -99,7 +99,7 @@ function mockUpstreamFetch(url, init) {
 }
 
 async function main() {
-  console.log(`\n=== ToneForge LLM Smoke Harness ===\n`);
+  console.log(`\n=== ToneForge mock LLM smoke harness ===\n`);
   console.log(`Provider: ${provider}`);
   console.log(`Port:     ${port}\n`);
 

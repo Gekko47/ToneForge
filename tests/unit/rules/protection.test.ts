@@ -8,6 +8,14 @@ import {
   isProtectedRange,
 } from "../../../src/rules/protection";
 import { DocumentNodeSchema } from "../../../src/core/domain/DocumentSnapshot";
+import { ProtectionPolicySchema } from "../../../src/core/domain/GovernanceProfile";
+import type { GovernanceProfile } from "../../../src/core/domain/GovernanceProfile";
+
+function policyWith(overrides: Partial<GovernanceProfile["protection"]>): GovernanceProfile {
+  return {
+    protection: ProtectionPolicySchema.parse(overrides),
+  } as unknown as GovernanceProfile;
+}
 
 function makeNode(
   type: string,
@@ -149,5 +157,61 @@ describe("isProtectedRange", () => {
   it("returns false when nodeId not found", () => {
     const nodes = [makeNode("paragraph")];
     expect(isProtectedRange(["nonexistent"], nodes)).toBe(false);
+  });
+
+  it("passes the policy through to the protection decision", () => {
+    const caption = makeNode("caption");
+    expect(
+      isProtectedRange([caption.nodeId], [caption], [], policyWith({ protectCaptions: true })),
+    ).toBe(true);
+    expect(
+      isProtectedRange([caption.nodeId], [caption], [], policyWith({ protectCaptions: false })),
+    ).toBe(false);
+  });
+});
+
+describe("protection policy flags", () => {
+  const governedNode = (type: string, protectionReason?: string) =>
+    makeNode(type, protectionReason === undefined ? {} : { protectionReason });
+
+  it.each([
+    ["protectQuotedText", "paragraph", "quoted-text"],
+    ["protectCaptions", "caption", undefined],
+    ["protectTrackedDeletions", "paragraph", "tracked-deletion"],
+    ["protectComments", "comment", undefined],
+    ["protectTextBoxes", "textBox", undefined],
+    ["protectShapes", "shape", undefined],
+    ["protectAltText", "image", undefined],
+    ["protectHeadersFooters", "header", undefined],
+    ["protectFields", "field", undefined],
+    ["protectFootnotes", "footnote", undefined],
+  ] as const)("honours %s in both states", (flag, type, reason) => {
+    const node = governedNode(type, reason);
+    const enabled = policyWith({ [flag]: true });
+    const disabled = policyWith({ [flag]: false });
+
+    expect(isProtectedNode(node, [], enabled)).toBe(true);
+    expect(isProtectedNode(node, [], disabled)).toBe(false);
+  });
+
+  it("protects a user-locked range only when the node is in the list", () => {
+    const node = makeNode("paragraph");
+    expect(isProtectedNode(node, [], policyWith({ userLockedRanges: [node.nodeId] }))).toBe(true);
+    expect(isProtectedNode(node, [], policyWith({ userLockedRanges: [] }))).toBe(false);
+  });
+
+  it("never unprotects a truly non-editable host range", () => {
+    const node = makeNode("paragraph", { editable: false });
+    expect(
+      isProtectedNode(
+        node,
+        [],
+        policyWith({
+          protectQuotedText: false,
+          protectCaptions: false,
+          protectComments: false,
+        }),
+      ),
+    ).toBe(true);
   });
 });

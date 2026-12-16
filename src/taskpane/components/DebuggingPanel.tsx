@@ -12,6 +12,7 @@ import {
 } from "@fluentui/react-components";
 import type { CoverageReport } from "../../core/domain/DocumentSnapshot";
 import { Breadcrumb } from "../shell";
+import { useOptionalShellAnnouncement } from "../shell/announcementContext";
 import { parentRoute } from "../routes";
 import { isTrackedEditingEnabled, prepareReformatHost } from "../../reformat";
 import { formatDiagnostics, probeOfficeRuntime } from "../../shared/office/diagnostics";
@@ -71,9 +72,8 @@ const useStyles = makeStyles({
 interface DebuggingPanelProps {
   onBack: () => void;
   coverage?: CoverageReport | null;
-  /** Pending and reviewed counts, so the Apply blocker can be reported here too. */
-  plannedCount?: number;
-  reviewedCount?: number;
+  /** Why the current Accept control is unavailable, when it is. */
+  acceptBlocker?: string | null;
   /**
    * How much of the document the last Consistency Review actually compared.
    *
@@ -126,8 +126,7 @@ interface DebuggingPanelProps {
 function currentInput(input: {
   trackedEditing: boolean;
   coverage: CoverageReport | null;
-  plannedCount: number;
-  reviewedCount: number;
+  acceptBlocker: string | null;
   consistency: {
     usedModel: boolean;
     complete: boolean;
@@ -150,8 +149,7 @@ function currentInput(input: {
     semanticProfileActive: state.activeSemanticProfileId !== null,
     providerConfigured: isGeneralRoleConfigured(state),
     rawTextConsent: state.settings.semanticOptIn,
-    plannedCount: input.plannedCount,
-    reviewedCount: input.reviewedCount,
+    acceptBlocker: input.acceptBlocker,
     consistency: input.consistency,
     decisionRoleConfigured: isDecisionRoleConfigured(state),
     decisionFallbackPolicy: state.settings.decisionFallbackPolicy,
@@ -182,8 +180,7 @@ function currentInput(input: {
 export default function DebuggingPanel({
   onBack,
   coverage = null,
-  plannedCount = 0,
-  reviewedCount = 0,
+  acceptBlocker = null,
   consistency = null,
   semanticSelectionCaptured = null,
   semanticSelectionChars = null,
@@ -197,34 +194,20 @@ export default function DebuggingPanel({
   const [diagnostics, setDiagnostics] = useState<string | null>(null);
   const [trackedEditing, setTrackedEditing] = useState(isTrackedEditingEnabled);
   const [busy, setBusy] = useState(false);
-  /*
-   * Which diagnostic the user ran last, not which outputs happen to be on
-   * screen. Both outputs persist side by side, so deciding the announcement
-   * from "is there a probe result" named the wrong result the moment a second
-   * action ran — running the runtime diagnosis after the probe announced the
-   * probe, which is the opposite of what happened.
-   *
-   * `probeFailed` is separate from both completed actions: a probe that threw
-   * produced no capability result, and announcing it as a finished diagnosis
-   * reported a runtime diagnosis the user never ran. `copied`/`copyFailed` are
-   * the clipboard outcome, announced through the same single region.
-   */
-  const [lastAction, setLastAction] = useState<
-    "probe" | "diagnose" | "probeFailed" | "copied" | "copyFailed" | null
-  >(null);
+  const announcement = useOptionalShellAnnouncement();
 
   async function probeCapabilities(): Promise<void> {
     setBusy(true);
     setDiagnostics(null);
     try {
       setCapabilities(await prepareReformatHost());
-      setLastAction("probe");
+      announcement?.announce("Capability probe finished. The result is below.");
     } catch {
       setCapabilities(null);
-      setLastAction("probeFailed");
       setDiagnostics(
         "Capability probe did not complete. Confirm the add-in is running inside a supported Word host.",
       );
+      announcement?.announce("Capability probe did not complete. The reason is below.");
     } finally {
       // Re-read rather than assuming: the flag may have changed on the Settings
       // page, and a diagnostics panel that reports a stale value is worse than
@@ -236,10 +219,8 @@ export default function DebuggingPanel({
 
   /*
    * Copy whatever the panel is currently showing, so a user can paste it into a
-   * support request. The confirmation reuses the panel's single live region
-   * (ADR-0062) rather than a toaster: the Fluent Toaster renders its own
-   * `aria-live` region, and a second one on this page is exactly the defect the
-   * one-region test guards against.
+   * support request. The confirmation goes through the pane's single live
+   * region (ADR-0062) rather than a local region or toaster.
    */
   async function copyDiagnostics(): Promise<void> {
     const text = [capabilities ? JSON.stringify(capabilities, null, 2) : null, diagnostics]
@@ -250,11 +231,13 @@ export default function DebuggingPanel({
     }
     try {
       await navigator.clipboard.writeText(text);
-      setLastAction("copied");
+      announcement?.announce("Diagnostics copied to the clipboard.");
     } catch {
       // Do not clobber the output the user is trying to copy: announce the
       // refusal and leave the text on screen to be selected by hand.
-      setLastAction("copyFailed");
+      announcement?.announce(
+        "Copying to the clipboard was refused by the host. Select the text and copy it manually.",
+      );
     }
   }
 
@@ -271,8 +254,7 @@ export default function DebuggingPanel({
     currentInput({
       trackedEditing,
       coverage,
-      plannedCount,
-      reviewedCount,
+      acceptBlocker,
       consistency,
       semanticSelectionCaptured,
       semanticSelectionChars,
@@ -299,7 +281,7 @@ export default function DebuggingPanel({
               <Button
                 onClick={() => {
                   setDiagnostics(formatDiagnostics(probeOfficeRuntime()));
-                  setLastAction("diagnose");
+                  announcement?.announce("Office runtime diagnosis finished. The result is below.");
                 }}
               >
                 Diagnose Office runtime
@@ -308,27 +290,7 @@ export default function DebuggingPanel({
                 Copy diagnostics
               </Button>
             </div>
-            {/*
-              One live region, not one per output. Probing and then diagnosing
-              leaves both blocks on screen, and two polite regions updating in one
-              session read in DOM order rather than in the order they were run —
-              the same defect ADR-0062 fixed on the pane. The text therefore
-              follows `lastAction`, so the announcement names the run that
-              actually happened last.
-            */}
-            <p className="sr-only" role="status" aria-live="polite">
-              {lastAction === "probe"
-                ? "Capability probe finished. The result is below."
-                : lastAction === "diagnose"
-                  ? "Office runtime diagnosis finished. The result is below."
-                  : lastAction === "probeFailed"
-                    ? "Capability probe did not complete. The reason is below."
-                    : lastAction === "copied"
-                      ? "Diagnostics copied to the clipboard."
-                      : lastAction === "copyFailed"
-                        ? "Copying to the clipboard was refused by the host. Select the text and copy it manually."
-                        : ""}
-            </p>
+            {/* Announcements route through the pane's single shell region (ADR-0062). */}
             {capabilities && (
               <Card>
                 <Text as="pre" className={styles.output}>

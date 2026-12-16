@@ -60,7 +60,7 @@ export default function SemanticAssessmentView({
             </dt>
             <dd>
               {observation.explanation}
-              {observation.evidenceQuote !== undefined && (
+              {typeof observation.evidenceQuote === "string" && (
                 <>
                   {" "}
                   <q>{observation.evidenceQuote}</q>

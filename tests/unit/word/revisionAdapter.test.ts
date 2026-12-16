@@ -6,9 +6,12 @@ import {
   setStage01Passed,
   validatePlanBeforeApply,
 } from "../../../src/word/revisionAdapter";
+import { ProtectionPolicySchema } from "../../../src/core/domain/GovernanceProfile";
+import type { GovernanceProfile } from "../../../src/core/domain/GovernanceProfile";
 import { createTestPlan } from "../../fixtures/changePlans";
 import type { Change } from "../../../src/core/domain/Change";
 import type { WordCapabilities } from "../../../src/word/capabilityProbe";
+import type { DocumentNode } from "../../../src/core/domain/DocumentSnapshot";
 import { logger } from "../../../src/shared/utils/logger";
 
 function setOffice(office: unknown): void {
@@ -35,9 +38,29 @@ const FULL_CAPABILITIES: WordCapabilities = {
   supportsHeadersFooters: false,
   supportsSections: false,
   supportsRibbonUpdate: true,
+  supportsTrackedChangeInspection: true,
   hostName: "Word",
   hostVersion: "16.0",
 };
+
+const TEST_NODES: DocumentNode[] = [
+  {
+    nodeId: "word-paragraph-test",
+    type: "paragraph",
+    text: "hello world",
+    sourcePath: "body/paragraph/0",
+    sourceRange: {
+      nodeId: "word-paragraph-test",
+      paragraphIndex: 0,
+      structuralPath: "body/paragraph/0",
+      startOffset: 0,
+      endOffset: 1000,
+    },
+    editable: true,
+    includedInGovernance: true,
+    includedInAIReview: true,
+  },
+];
 
 function makeRangeMock(bodyText = "") {
   let lastStart = 0;
@@ -75,6 +98,7 @@ function defaultOfficeMock(): unknown {
             load: vi.fn(),
             paragraphs: { load: vi.fn(), items: [] },
             getRange: vi.fn(() => makeRangeMock("")),
+            getTrackedChanges: vi.fn(() => ({ load: vi.fn(), items: [] })),
           },
           selection: {
             text: "",
@@ -145,7 +169,7 @@ describe("revisionAdapter", () => {
     it("refuses to apply when Stage 01 gate is not passed", async () => {
       const plan = createTestPlan("hash1", "doc1", [makeChange()]);
 
-      const results = await applyChangePlan(plan, "hash1");
+      const results = await applyChangePlan(plan, "hash1", false, TEST_NODES);
 
       expect(results).toHaveLength(1);
       expect(results[0]?.applied).toBe(false);
@@ -160,7 +184,7 @@ describe("revisionAdapter", () => {
       setStage01Passed(true, FULL_CAPABILITIES);
       const plan = createTestPlan("hash1", "doc1", []);
 
-      await applyChangePlan(plan, "hash1");
+      await applyChangePlan(plan, "hash1", false, TEST_NODES);
 
       expect(logger.warn).toHaveBeenCalledWith(
         "ChangePlan validation failed",
@@ -172,7 +196,7 @@ describe("revisionAdapter", () => {
       setStage01Passed(true, FULL_CAPABILITIES);
       const plan = createTestPlan("hash1", "doc1", [makeChange()]);
 
-      const results = await applyChangePlan(plan, "");
+      const results = await applyChangePlan(plan, "", false, TEST_NODES);
 
       expect(results).toHaveLength(1);
       expect(results[0]?.applied).toBe(false);
@@ -183,7 +207,7 @@ describe("revisionAdapter", () => {
       setStage01Passed(true, FULL_CAPABILITIES);
       const plan = createTestPlan("hash1", "doc1", [makeChange()]);
 
-      await applyChangePlan(plan, "different-hash");
+      await applyChangePlan(plan, "different-hash", false, TEST_NODES);
 
       expect(logger.warn).toHaveBeenCalledWith(
         "Document hash mismatch; refusing to apply ChangePlan",
@@ -207,6 +231,7 @@ describe("revisionAdapter", () => {
                 text: "hello world",
                 load: vi.fn(),
                 getRange: vi.fn(() => rangeMock),
+                getTrackedChanges: vi.fn(() => ({ load: vi.fn(), items: [] })),
               },
             },
             sync: vi.fn(),
@@ -216,7 +241,7 @@ describe("revisionAdapter", () => {
 
       const plan = createTestPlan("hash1", "doc1", [makeChange()]);
 
-      await applyChangePlan(plan, "hash1");
+      await applyChangePlan(plan, "hash1", false, TEST_NODES);
 
       expect(logger.error).toHaveBeenCalledWith(
         "Failed to apply change",
@@ -235,6 +260,7 @@ describe("revisionAdapter", () => {
                 text: "hello world",
                 load: vi.fn(),
                 getRange: vi.fn(() => makeRangeMock("hello world")),
+                getTrackedChanges: vi.fn(() => ({ load: vi.fn(), items: [] })),
               },
             },
             sync: vi.fn(),
@@ -244,7 +270,7 @@ describe("revisionAdapter", () => {
 
       const plan = createTestPlan("hash1", "doc1", [makeChange()]);
 
-      await applyChangePlan(plan, "hash1");
+      await applyChangePlan(plan, "hash1", false, TEST_NODES);
 
       expect(logger.warn).not.toHaveBeenCalled();
       expect(logger.error).not.toHaveBeenCalled();
@@ -259,7 +285,12 @@ describe("revisionAdapter", () => {
         run: async (func: (context: unknown) => Promise<unknown>) =>
           func({
             document: {
-              body: { text: "hello world", load: vi.fn(), getRange },
+              body: {
+                text: "hello world",
+                load: vi.fn(),
+                getRange,
+                getTrackedChanges: vi.fn(() => ({ load: vi.fn(), items: [] })),
+              },
             },
             sync: vi.fn(),
           }),
@@ -268,7 +299,7 @@ describe("revisionAdapter", () => {
 
       const plan = createTestPlan("hash1", "doc1", [makeChange()]);
 
-      const results = await applyChangePlan(plan, "hash1");
+      const results = await applyChangePlan(plan, "hash1", false, TEST_NODES);
 
       expect(results[0]?.applied).toBe(true);
       expect(getRange).toHaveBeenCalledWith("Whole");
@@ -288,6 +319,7 @@ describe("revisionAdapter", () => {
                 text: "hi",
                 load: vi.fn(),
                 getRange: vi.fn(() => makeRangeMock("hi")),
+                getTrackedChanges: vi.fn(() => ({ load: vi.fn(), items: [] })),
               },
             },
             sync: vi.fn(),
@@ -302,7 +334,7 @@ describe("revisionAdapter", () => {
         "hi",
       );
 
-      const results = await applyChangePlan(plan, "hash1");
+      const results = await applyChangePlan(plan, "hash1", false, TEST_NODES);
 
       expect(results[0]?.applied).toBe(false);
       expect(results[0]?.error).toContain("out of bounds");
@@ -327,6 +359,7 @@ describe("revisionAdapter", () => {
                 text: "hello world",
                 load: vi.fn(),
                 getRange: vi.fn(() => makeRangeMock("hello world")),
+                getTrackedChanges: vi.fn(() => ({ load: vi.fn(), items: [] })),
               },
             },
             sync: vi.fn(),
@@ -338,7 +371,7 @@ describe("revisionAdapter", () => {
         makeChange({ type: "insertText", payload: { text: "x" } }),
       ]);
 
-      const results = await applyChangePlan(plan, "hash1");
+      const results = await applyChangePlan(plan, "hash1", false, TEST_NODES);
 
       expect(results[0]?.applied).toBe(false);
       expect(results[0]?.error).toContain("not supported");
@@ -367,7 +400,7 @@ describe("revisionAdapter", () => {
     it("returns empty array for valid plan", () => {
       const plan = createTestPlan("hash1", "doc1", [makeChange()]);
 
-      const problems = validatePlanBeforeApply(plan);
+      const problems = validatePlanBeforeApply(plan, false, TEST_NODES);
 
       expect(problems).toHaveLength(0);
     });
@@ -422,7 +455,7 @@ describe("revisionAdapter", () => {
         changes: [{ ...change, type: "resetCharacterFormatting" as const, payload: {} }],
       };
 
-      expect(validatePlanBeforeApply(plan)).toHaveLength(0);
+      expect(validatePlanBeforeApply(plan, false, TEST_NODES)).toHaveLength(0);
     });
 
     it("rejects malformed setListLevel payloads independently of reset formatting", () => {
@@ -527,6 +560,39 @@ describe("the merge point's two checks, with no Finding in the plan", () => {
     const problems = validatePlanBeforeApply(plan, false, [node({ editable: false })]);
 
     expect(problems.some((problem) => problem.includes("targets protected range"))).toBe(true);
+  });
+
+  it("consults the governance policy when deciding protection", () => {
+    const plan = createTestPlan("hash1", "doc1", [
+      makeChange({
+        range: {
+          start: 0,
+          end: 1,
+          unit: "paragraph",
+          target: { kind: "paragraph", index: 0, nodeId: "word-paragraph-p1" },
+        },
+        precondition: { kind: "text", expectedText: "The pour completed on 3 March 2026." },
+        payload: { text: "The pour finished on 3 March 2026." },
+      }),
+    ]);
+    const caption = node({ nodeId: "word-paragraph-p1", type: "caption" });
+    const protectedPolicy = {
+      protection: ProtectionPolicySchema.parse({ protectCaptions: true }),
+    } as unknown as GovernanceProfile;
+    const unprotectedPolicy = {
+      protection: ProtectionPolicySchema.parse({ protectCaptions: false }),
+    } as unknown as GovernanceProfile;
+
+    expect(
+      validatePlanBeforeApply(plan, false, [caption], undefined, protectedPolicy).some((problem) =>
+        problem.includes("targets protected range"),
+      ),
+    ).toBe(true);
+    expect(
+      validatePlanBeforeApply(plan, false, [caption], undefined, unprotectedPolicy).some(
+        (problem) => problem.includes("targets protected range"),
+      ),
+    ).toBe(false);
   });
 
   it("refuses a change whose precondition drops a preserved literal", () => {

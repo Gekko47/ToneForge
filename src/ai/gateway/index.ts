@@ -11,24 +11,11 @@ export {
   HttpProviderGatewayClient,
   createProviderGatewayClient,
 } from "./gatewayClient";
-export {
-  type OAuthSupport,
-  PROVIDER_OAUTH_SUPPORT,
-  oauthSupportFor,
-  canStartOAuth,
-  resolveAuthMode,
-  AuthorizationAttemptSchema,
-  type AuthorizationAttempt,
-  AuthorizationStateSchema,
-  type AuthorizationState,
-  AUTHORIZATION_ATTEMPT_TTL_MS,
-  createAuthorizationState,
-  type AuthorizationAction,
-  validateCallback,
-  authorizationReducer,
-  toConnectionStatus,
-  describeAuthorizationError,
-} from "./oauthState";
+/**
+ * `oauthState.ts` is retained as pure, unit-tested validation scaffolding for a
+ * future Phase 6 OAuth wiring. It is deliberately not re-exported here because
+ * no production surface currently consumes it.
+ */
 export {
   normalizeModelCatalog,
   normalizeOpenRouterModel,

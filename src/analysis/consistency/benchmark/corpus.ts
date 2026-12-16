@@ -8,10 +8,13 @@
  * decision models and measures whether their answers reproduce the expert's
  * derived outcome.
  *
- * The corpus covers attribution, scenarios, delay, quantum, definitions,
- * references and scope, including legitimate updates and basis changes beside
- * true contradictions — the false positives the 16-outcome derivation exists
- * to prevent.
+ * The corpus covers terminology and definitions (C1, C5), numeric and period
+ * differences (C2), temporal (C3), entity attributes (C4), units and
+ * measurement basis (C6), status and updates (C7), references (C8), section
+ * promises (C9), and scope (C10), including legitimate differences and updates
+ * beside true contradictions — the false positives the 16-outcome derivation
+ * exists to prevent. It does not yet contain attribution, delay, or quantum
+ * fixtures, and the harness does not measure context quality.
  */
 
 import type { ConsistencyCheckId, DOutcome } from "../contracts";
@@ -52,7 +55,7 @@ const COMPARABLE: readonly CorpusEAnswer[] = [
   a("E-EVENT-SAME", true, "same event"),
   a("E-PREDICATE-COMPARABLE", true, "comparable predicate"),
   a("E-SCOPE-SAME", true, "same scope"),
-  a("E-SCOPE-EXCEPTION", true, "no scope exception"),
+  a("E-SCOPE-EXCEPTION", false, "no scope exception"),
   a("E-SCENARIO-SAME", true, "same scenario"),
   a("E-ATTRIBUTION-COMPATIBLE", true, "compatible attribution"),
   a("E-TEMPORAL-COMPARABLE", true, "comparable dates"),
@@ -62,6 +65,7 @@ const COMPARABLE: readonly CorpusEAnswer[] = [
   a("E-CURRENCY-COMPATIBLE", true, "compatible units"),
   a("E-EVIDENCE-SUFFICIENT", true, "sufficient evidence"),
   a("E-VALUE-INCOMPATIBLE", false, "values compatible"),
+  a("E-SUBSTANTIVE-CONFLICT", false, "no substantive conflict"),
 ];
 
 /** The comparable set with named facets overridden. */
@@ -116,13 +120,23 @@ export const CORPUS: readonly CorpusFixture[] = [
     id: "C3-temporal-conflict",
     checkId: "C3",
     deterministicAnswers: COMPARABLE,
-    expertAnswers: [a("E-VALUE-INCOMPATIBLE", true, "two dates are given for one event")],
+    expertAnswers: [a("E-TEMPORAL-COMPARABLE", false, "two dates are given for one event")],
     expectedDOutcome: "D-CONFLICT",
     expectedPresent: true,
   },
   {
-    id: "C3-period-difference",
+    id: "C3-temporal-consistent",
     checkId: "C3",
+    deterministicAnswers: COMPARABLE,
+    expertAnswers: [
+      a("E-TEMPORAL-COMPARABLE", true, "both statements give the same date for the event"),
+    ],
+    expectedDOutcome: "D-CONSISTENT",
+    expectedPresent: false,
+  },
+  {
+    id: "C2-period-difference",
+    checkId: "C2",
     deterministicAnswers: withFacets({ "E-TEMPORAL-COMPARABLE": false }),
     expertAnswers: [a("E-VALUE-INCOMPATIBLE", false, "the dates are for different periods")],
     expectedDOutcome: "D-DIFFERENT-PERIOD",
@@ -182,7 +196,7 @@ export const CORPUS: readonly CorpusFixture[] = [
     id: "C8-reference-conflict",
     checkId: "C8",
     deterministicAnswers: COMPARABLE,
-    expertAnswers: [a("E-SUBSTANTIVE-CONFLICT", true, "the reference contradicts the claim")],
+    expertAnswers: [a("E-REFERENCE-SUPPORTS-CLAIM", true, "the reference contradicts the claim")],
     expectedDOutcome: "D-CONFLICT",
     expectedPresent: true,
   },
@@ -191,7 +205,7 @@ export const CORPUS: readonly CorpusFixture[] = [
     checkId: "C8",
     deterministicAnswers: COMPARABLE,
     expertAnswers: [
-      a("E-SUBSTANTIVE-CONFLICT", false, "the reference does not contradict the claim"),
+      a("E-REFERENCE-SUPPORTS-CLAIM", false, "the reference does not contradict the claim"),
     ],
     expectedDOutcome: "D-AMBIGUOUS",
     expectedPresent: false,
@@ -200,7 +214,9 @@ export const CORPUS: readonly CorpusFixture[] = [
     id: "C9-section-conflict",
     checkId: "C9",
     deterministicAnswers: COMPARABLE,
-    expertAnswers: [a("E-SUBSTANTIVE-CONFLICT", true, "the section fails to deliver its promise")],
+    expertAnswers: [
+      a("E-SECTION-FULFILS-PROMISE", true, "the section fails to deliver its promise"),
+    ],
     expectedDOutcome: "D-CONFLICT",
     expectedPresent: true,
   },
@@ -208,7 +224,7 @@ export const CORPUS: readonly CorpusFixture[] = [
     id: "C9-section-difference",
     checkId: "C9",
     deterministicAnswers: COMPARABLE,
-    expertAnswers: [a("E-SUBSTANTIVE-CONFLICT", false, "the section delivers what it promises")],
+    expertAnswers: [a("E-SECTION-FULFILS-PROMISE", false, "the section delivers what it promises")],
     expectedDOutcome: "D-AMBIGUOUS",
     expectedPresent: false,
   },
@@ -216,7 +232,7 @@ export const CORPUS: readonly CorpusFixture[] = [
     id: "C10-scope-conflict",
     checkId: "C10",
     deterministicAnswers: COMPARABLE,
-    expertAnswers: [a("E-SUBSTANTIVE-CONFLICT", true, "one claim is qualified two ways")],
+    expertAnswers: [a("E-SCOPE-EXCEPTION", true, "one claim is qualified two ways")],
     expectedDOutcome: "D-CONFLICT",
     expectedPresent: true,
   },

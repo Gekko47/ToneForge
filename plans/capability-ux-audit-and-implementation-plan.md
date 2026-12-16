@@ -42,7 +42,7 @@ Legend:
 | Semantic deviation engine                                                                                      | M     | `analysis/deviationEngine.ts`. Every finding is `source: "ai"`, `actionable: false`, `status: "deferred"`, `nodeIds: []` (lines 111-127) and is never planned into a change. It runs only when `includeRawText` is true, which the observer never sets ([`documentObserver.ts`](src/word/documentObserver.ts)) and ReformatPanel sets only from `semanticOptIn` with no registry passed (`ReformatPanel.tsx`, line 74 passes `registry` only when injected). |
 | Document observer (debounced conservative full rescan)                                                         | P     | [`word/documentObserver.ts`](src/word/documentObserver.ts). Advertised as "incremental"; every scan examines all acquired nodes (lines 144-154). No changed-range event reaches it.                                                                                                                                                                                                                                                                          |
 | Word paragraph change events                                                                                   | P     | `word/wordParagraphEvents.ts`. Adapter exists; [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx) wires it, but the handler at line 237 discards the change payload and calls `onDocumentChanged()` — a full rescan.                                                                                                                                                                                                                                       |
-| Source locator ("Go to text")                                                                                  | F     | [`word/sourceLocator.ts`](src/word/sourceLocator.ts), [`FindingCard.tsx`](src/taskpane/components/FindingCard.tsx)                                                                                                                                                                                                                                                                                                                                           |
+| Source locator ("Go to text")                                                                                  | F     | [`word/sourceLocator.ts`](src/word/sourceLocator.ts), `FindingCard.tsx`                                                                                                                                                                                                                                                                                                                                                                                      |
 | Document hashing / stale detection                                                                             | F     | [`reformat/orchestrator.ts`](src/reformat/orchestrator.ts), [`changes/staleGuard.ts`](src/changes/staleGuard.ts)                                                                                                                                                                                                                                                                                                                                             |
 
 ### 1.2 Change planning and Word mutation
@@ -123,7 +123,7 @@ Legend:
 These are the specific places where the interface implies a capability the runtime
 does not deliver.
 
-1. **Apply looks available and is not.** [`PendingChanges.tsx`](src/taskpane/components/PendingChanges.tsx) computes `canApply` from plan-level gates only. The host-readiness prop `applyDisabledReason` exists (line 16) but **is never passed** by [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx). Tracked editing, revision support, and per-change capability are discovered only after the click, as a failure message in `<p role="status">` (line 630).
+1. **Apply looks available and is not.** `PendingChanges.tsx` computes `canApply` from plan-level gates only. The host-readiness prop `applyDisabledReason` exists (line 16) but **is never passed** by [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx). Tracked editing, revision support, and per-change capability are discovered only after the click, as a failure message in `<p role="status">` (line 630).
 
 2. **Tracked editing is armed by default, silently.** [`trackedEditing.ts`](src/reformat/trackedEditing.ts) reads `localStorage.getItem(KEY) !== "false"`, so an absent key means **enabled**. But [`revisionAdapter.ts`](src/word/revisionAdapter.ts) starts `STAGE_01_PASSED = false`, and only [`prepareTrackedEditing`](src/reformat/trackedEditing.ts) arms it — which runs _during_ Apply, not before. The Settings toggle therefore shows "Enabled" before any probe has ever run, and the first Apply is where the user learns whether their host supports revisions.
 
@@ -137,13 +137,13 @@ does not deliver.
 
 7. **`Review` on a finding card changes nothing durable.** [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx) mutates a local `status` copy; the next observer emission overwrites it. The `reviewed` status never reaches persistence and never affects a count in `GovernanceDashboard.tsx`, which counts `reviewed` as open.
 
-8. **Findings "Next / Previous" navigation updates a counter but not the view.** [`FindingsToolbar.tsx`](src/taskpane/components/FindingsToolbar.tsx) dispatches `plan/selectFinding`, but [`FindingsList.tsx`](src/taskpane/components/FindingsList.tsx) never receives `selectedFindingIndex` and renders no selection state. "Finding 4 of 12" is announced; nothing is highlighted or scrolled to.
+8. **Findings "Next / Previous" navigation updates a counter but not the view.** `FindingsToolbar.tsx` dispatches `plan/selectFinding`, but `FindingsList.tsx` never receives `selectedFindingIndex` and renders no selection state. "Finding 4 of 12" is announced; nothing is highlighted or scrolled to.
 
 9. **The first-run profile gate hides the whole app.** [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx) returns a bare `<main>` with no header, no Settings, no Troubleshooting, no AI Review. A user who needs to grant consent or change the theme before creating a profile cannot.
 
 10. **Telemetry is a full settings section for a no-op.** `TelemetrySettingsSection.tsx`.
 
-11. **Design-system drift.** Fluent components (`Dropdown`, `Toggle`, `MessageBar`, `PrimaryButton`) sit beside raw `<button>` elements and large inline-style blocks that hardcode Fluent palette hexes: [`PendingChanges.tsx`](src/taskpane/components/PendingChanges.tsx) `#a4262c`, [`StaleBanner.tsx`](src/taskpane/components/StaleBanner.tsx) `#c00`/`#fff5f5`, `ReformatPanel.tsx`, [`CoverageBanner.tsx`](src/taskpane/components/CoverageBanner.tsx). These bypass the `--tf-*` tokens in [`taskpane.css`](src/taskpane/taskpane.css) and therefore do not respond to dark theme.
+11. **Design-system drift.** Fluent components (`Dropdown`, `Toggle`, `MessageBar`, `PrimaryButton`) sit beside raw `<button>` elements and large inline-style blocks that hardcode Fluent palette hexes: `PendingChanges.tsx` `#a4262c`, [`StaleBanner.tsx`](src/taskpane/components/StaleBanner.tsx) `#c00`/`#fff5f5`, `ReformatPanel.tsx`, [`CoverageBanner.tsx`](src/taskpane/components/CoverageBanner.tsx). These bypass the `--tf-*` tokens in [`taskpane.css`](src/taskpane/taskpane.css) and therefore do not respond to dark theme.
 
 12. **`loadState()` is called during render in three places**, so settings changed in one pane section are not observed by another until navigation: [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx) and `:638`, `ReformatPanel.tsx`. There is no store subscription anywhere in the app.
 
@@ -185,7 +185,7 @@ the findings list is not a listbox so the toolbar's position announcement is
 unanchored; inline hex colours fail contrast in dark theme.
 
 **Responsiveness.** CSS handles narrow panes (`minmax(240px, 1fr)` grids,
-`min(320px, calc(100% - 48px))` drawer). But [`PendingChanges.tsx`](src/taskpane/components/PendingChanges.tsx) renders a 5-column table with inline fixed padding and no horizontal scroll container, and [`ProfileEditor.tsx`](src/taskpane/components/ProfileEditor.tsx) uses `sectionStyle`/`gridStyle` constants instead of the token classes.
+`min(320px, calc(100% - 48px))` drawer). But `PendingChanges.tsx` renders a 5-column table with inline fixed padding and no horizontal scroll container, and [`ProfileEditor.tsx`](src/taskpane/components/ProfileEditor.tsx) uses `sectionStyle`/`gridStyle` constants instead of the token classes.
 
 **Validation.** Genuinely good: Zod at every boundary, per-field profile
 validation with duplicate-terminology detection
@@ -245,7 +245,7 @@ already-built capability actually reachable and truthful.
 - **User value:** removes the "clicked Apply and it failed" class of surprise,
   which is currently the most common first-run experience.
 - **Files:** [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx),
-  [`PendingChanges.tsx`](src/taskpane/components/PendingChanges.tsx).
+  `PendingChanges.tsx`.
 - **Approach:** `Dashboard` already holds `caps`
   ([`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx)) and the pending plan.
   Compute an `applyDisabledReason` from
@@ -301,9 +301,9 @@ already-built capability actually reachable and truthful.
 #### 1.5 Fix findings navigation and Review — M
 
 - **User value:** two controls currently produce no visible or durable effect.
-- **Files:** [`FindingsToolbar.tsx`](src/taskpane/components/FindingsToolbar.tsx),
-  [`FindingsList.tsx`](src/taskpane/components/FindingsList.tsx),
-  [`FindingCard.tsx`](src/taskpane/components/FindingCard.tsx),
+- **Files:** `FindingsToolbar.tsx`,
+  `FindingsList.tsx`,
+  `FindingCard.tsx`,
   [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx),
   [`word/documentObserver.ts`](src/word/documentObserver.ts).
 - **Approach:**
@@ -545,7 +545,7 @@ class of dishonesty as 1.8.
 
 ### Phase 5 — Design-system and accessibility consolidation (M)
 
-- Replace the inline hex blocks in [`PendingChanges.tsx`](src/taskpane/components/PendingChanges.tsx),
+- Replace the inline hex blocks in `PendingChanges.tsx`,
   [`StaleBanner.tsx`](src/taskpane/components/StaleBanner.tsx),
   [`CoverageBanner.tsx`](src/taskpane/components/CoverageBanner.tsx),
   `ReformatPanel.tsx`, and

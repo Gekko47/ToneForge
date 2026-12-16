@@ -10,9 +10,10 @@
 
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import TerminologyBulkAdd from "../../../../src/taskpane/components/TerminologyBulkAdd";
+import { AnnouncementProvider } from "../../../../src/taskpane/shell/announcementContext";
 import type { TerminologyRule } from "../../../../src/core/domain/StyleProfile";
 
 function rule(overrides: Partial<TerminologyRule> & { id: string }): TerminologyRule {
@@ -49,7 +50,11 @@ function renderOpened(
   existing: TerminologyRule[] = [],
   onAdd: (rules: TerminologyRule[]) => void = vi.fn(),
 ): void {
-  render(<Harness existing={existing} onAdd={onAdd} />);
+  render(
+    <AnnouncementProvider>
+      <Harness existing={existing} onAdd={onAdd} />
+    </AnnouncementProvider>,
+  );
   const disclosure = screen.getByRole("button", { name: "Add many terms" });
   fireEvent.click(disclosure);
 }
@@ -140,14 +145,17 @@ describe("TerminologyBulkAdd", () => {
     expect(screen.getByRole("button", { name: "Add many terms" })).toBeInTheDocument();
   });
 
-  it("announces the count politely, because it changes as the user types", () => {
+  it("announces the count politely through the shell region as the user types", async () => {
     renderOpened();
     paste("colour: color");
-    expect(screen.getByRole("status")).toHaveTextContent("1 term would be added.");
+    expect(screen.getByText("1 term would be added.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("1 term would be added."),
+    );
   });
 
   it("prompts rather than showing a zero when the box is empty", () => {
     renderOpened();
-    expect(screen.getByRole("status")).toHaveTextContent("Paste some lines");
+    expect(screen.getByText(/Paste some lines/)).toBeInTheDocument();
   });
 });

@@ -53,37 +53,39 @@ export function parseTerminology(
   value: string,
   nouns: TermNouns = TERMINOLOGY_NOUNS,
 ): TerminologyParse {
-  const values: Record<string, string> = {};
-  const lines = value.split(/\r?\n/u);
-  for (const [index, rawLine] of lines.entries()) {
-    const line = rawLine.trim();
-    if (line.length === 0) {
-      continue;
-    }
-    const separatorIndex = line.indexOf(":");
-    if (separatorIndex <= 0) {
+  return value.split(/\r?\n/u).reduce<TerminologyParse>(
+    (accumulator, rawLine, index) => {
+      if (accumulator.error !== null) return accumulator;
+      const line = rawLine.trim();
+      if (line.length === 0) return accumulator;
+      const separatorIndex = line.indexOf(":");
+      if (separatorIndex <= 0) {
+        return {
+          values: accumulator.values,
+          error: `${nouns.subject} line ${index + 1} must use "${nouns.left}: ${nouns.right}".`,
+        };
+      }
+      const term = line.slice(0, separatorIndex).trim();
+      const replacement = line.slice(separatorIndex + 1).trim();
+      if (term.length === 0 || replacement.length === 0) {
+        return {
+          values: accumulator.values,
+          error: `${nouns.subject} line ${index + 1} needs both a ${nouns.left} and a ${nouns.right}.`,
+        };
+      }
+      if (Object.prototype.hasOwnProperty.call(accumulator.values, term)) {
+        return {
+          values: accumulator.values,
+          error: `${nouns.subject} "${term}" is listed more than once.`,
+        };
+      }
       return {
-        values,
-        error: `${nouns.subject} line ${index + 1} must use "${nouns.left}: ${nouns.right}".`,
+        values: { ...accumulator.values, [term]: replacement },
+        error: null,
       };
-    }
-    const term = line.slice(0, separatorIndex).trim();
-    const replacement = line.slice(separatorIndex + 1).trim();
-    if (term.length === 0 || replacement.length === 0) {
-      return {
-        values,
-        error: `${nouns.subject} line ${index + 1} needs both a ${nouns.left} and a ${nouns.right}.`,
-      };
-    }
-    if (Object.prototype.hasOwnProperty.call(values, term)) {
-      return {
-        values,
-        error: `${nouns.subject} "${term}" is listed more than once.`,
-      };
-    }
-    values[term] = replacement;
-  }
-  return { values, error: null };
+    },
+    { values: {}, error: null },
+  );
 }
 
 export function parseTermList(value: string): string[] {

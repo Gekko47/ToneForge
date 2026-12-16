@@ -22,3 +22,11 @@ export declare function validateProductionOrigin(value: unknown): string[];
 export declare function findDevelopmentArtifacts(manifest: unknown): DevelopmentArtifact[];
 
 export declare function buildProductionManifest<T>(sourceManifest: T, productionOrigin: string): T;
+
+export declare function findXmlDevelopmentArtifacts(xml: string): DevelopmentArtifact[];
+
+export declare function buildProductionXml(
+  sourceXml: string,
+  sourceManifest: { validDomains?: readonly string[] },
+  productionOrigin: string,
+): string;

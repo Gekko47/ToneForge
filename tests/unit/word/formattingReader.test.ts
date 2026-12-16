@@ -1,5 +1,6 @@
-import { describe, expect, it, afterEach } from "vitest";
+import { describe, expect, it, afterEach, vi } from "vitest";
 import { getFormattingSnapshot } from "../../../src/word/formattingReader";
+import { logger } from "../../../src/shared/utils/logger";
 
 function setOffice(office: unknown): void {
   (globalThis as unknown as { Office?: unknown }).Office = office;
@@ -109,7 +110,7 @@ describe("getFormattingSnapshot", () => {
     expect(snapshot.hash).toMatch(/^[0-9a-f]{8}$/);
   });
 
-  it("falls back to Normal style and null fields when host data is missing", async () => {
+  it("reports unread style as empty rather than fabricating Normal", async () => {
     const run = async (func: (context: unknown) => Promise<unknown>): Promise<unknown> =>
       func({
         document: {
@@ -130,12 +131,137 @@ describe("getFormattingSnapshot", () => {
     expect(snapshot.paragraphs[0]).toMatchObject({
       index: 0,
       text: "Only text.",
-      styleName: "Normal",
+      styleName: "",
       alignment: null,
       fontName: null,
       fontSize: null,
       bold: null,
     });
+  });
+
+  it("logs a host read failure instead of silently returning unavailable", async () => {
+    const warn = vi.spyOn(logger, "warn");
+    const run = async (): Promise<unknown> => {
+      throw new Error("host refused");
+    };
+    setOffice({ run });
+    const snapshot = await getFormattingSnapshot();
+    expect(snapshot.id).toBe("unavailable");
+    expect(snapshot.coverage?.unsupported).toContain("officeRuntime");
+    expect(warn).toHaveBeenCalledWith(
+      "Formatting snapshot could not be read",
+      expect.objectContaining({ errorMessage: "host refused" }),
+    );
+  });
+
+  it("loads nested font paths explicitly and listItem only for list paragraphs", async () => {
+    const paragraphLoaded = new Set<string>();
+    const styleLoaded = new Set<string>();
+    const requested: string[] = [];
+    const fontChild = (loaded: Set<string>) => ({
+      get name() {
+        if (!loaded.has("font/name")) throw new Error("PropertyNotLoaded font/name");
+        return "Calibri";
+      },
+      get size() {
+        if (!loaded.has("font/size")) throw new Error("PropertyNotLoaded font/size");
+        return 11;
+      },
+      get color() {
+        if (!loaded.has("font/color")) throw new Error("PropertyNotLoaded font/color");
+        return "#000000";
+      },
+      get bold() {
+        if (!loaded.has("font/bold")) throw new Error("PropertyNotLoaded font/bold");
+        return false;
+      },
+      get italic() {
+        if (!loaded.has("font/italic")) throw new Error("PropertyNotLoaded font/italic");
+        return false;
+      },
+      get underline() {
+        if (!loaded.has("font/underline")) throw new Error("PropertyNotLoaded font/underline");
+        return false;
+      },
+    });
+    const listItemFont = fontChild(paragraphLoaded);
+    const styleFont = fontChild(styleLoaded);
+    let listItemLoaded = false;
+    const paragraph = {
+      text: "A list item",
+      style: "List Paragraph",
+      styleBuiltIn: "ListParagraph",
+      uniqueLocalId: "p-1",
+      isListItem: true,
+      alignment: "left",
+      lineSpacing: 12,
+      spaceAfter: 8,
+      spaceBefore: 0,
+      load(properties: string | string[]) {
+        (Array.isArray(properties) ? properties : [properties]).forEach((property) => {
+          requested.push(property);
+          paragraphLoaded.add(property);
+          if (property === "listItem") listItemLoaded = true;
+        });
+        return paragraph;
+      },
+      get font() {
+        return listItemFont;
+      },
+      get listItem() {
+        if (!listItemLoaded) throw new Error("PropertyNotLoaded listItem");
+        return { level: 1 };
+      },
+    };
+    const style = {
+      name: "List Paragraph",
+      nameLocal: "List Paragraph",
+      load(properties: string | string[]) {
+        (Array.isArray(properties) ? properties : [properties]).forEach((property) => {
+          requested.push(`style:${property}`);
+          styleLoaded.add(property);
+        });
+        return style;
+      },
+      get font() {
+        return styleFont;
+      },
+    };
+    const run = async (func: (context: unknown) => Promise<unknown>): Promise<unknown> =>
+      func({
+        document: {
+          id: "doc-1",
+          body: {
+            text: "A list item",
+            load: () => undefined,
+            paragraphs: { load: () => undefined, items: [paragraph] },
+          },
+          styles: { load: () => undefined, items: [style] },
+        },
+        sync: () => Promise.resolve(),
+      });
+    setOffice({ run });
+
+    const snapshot = await getFormattingSnapshot();
+
+    expect(snapshot.paragraphs[0]).toMatchObject({
+      styleName: "List Paragraph",
+      listLevel: 1,
+      fontName: "Calibri",
+      fontSize: 11,
+    });
+    expect(requested).toEqual(
+      expect.arrayContaining([
+        "font/name",
+        "font/size",
+        "font/color",
+        "font/bold",
+        "font/italic",
+        "font/underline",
+        "listItem",
+        "style:font/name",
+      ]),
+    );
   });
 
   it("is read-only and never calls insertText or insertBreak", async () => {

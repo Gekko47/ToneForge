@@ -156,7 +156,7 @@ export function buildProfilePromptV2(
   constraints: string[] = [],
   opts: ProfilePromptOptions = { includeRawText: false },
 ): string {
-  if (!opts.includeRawText) {
+  if (opts.includeRawText !== true) {
     throw new Error(
       "buildProfilePromptV2 requires includeRawText: true — raw document text must not leave the add-in without explicit user opt-in",
     );

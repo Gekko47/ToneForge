@@ -99,6 +99,7 @@ declare global {
       removeHandlerAsync?: (
         eventType: string,
         options?: { handler?: unknown; id?: string },
+        callback?: (asyncResult: { status: Office.AsyncResultStatus; error?: unknown }) => void,
       ) => void;
     }
 

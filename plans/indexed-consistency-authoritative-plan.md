@@ -157,6 +157,7 @@ Lint scope in [`eslint.config.mjs`](eslint.config.mjs:349) unchanged: `ai/provid
 - Tasks: IndexedDB stores matching logical tables, WebCrypto field encryption, TTL wipe, session provenance, coverage V3, preflight with measured counts and redaction list, progress per original §32, results and Why-confidence UI per original §33, expert-labelled corpus, identical-DecisionPlan benchmark across candidate decision models selecting on precision above presentation threshold.
 - Acceptance: full audit reproduction from store; stale evidence invalidates exceptions; cancellation across both model stages; benchmark report checked in.
 - Validation: end-to-end corpus run measuring per-check precision and recall, E-calibration, D-accuracy, context quality, false rates, stability, latency, cost; `npm run verify` green; Word-host verification recorded separately.
+- Status note (S11c-F15): the current harness measures precision/recall, D-accuracy, E-calibration, false rates, stability, latency, and cost, but **not** context quality; that gap is recorded in [`docs/consistency-benchmark.md`](../docs/consistency-benchmark.md). The corpus also lacks attribution, delay, and quantum fixtures.
 
 ## 8. Sequencing
 

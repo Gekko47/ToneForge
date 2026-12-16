@@ -1,5 +1,6 @@
 import React from "react";
 import { Button, Card, MessageBar } from "@fluentui/react-components";
+import { useOptionalShellAnnouncement } from "../shell/announcementContext";
 import {
   activatePublished,
   discardDraft,
@@ -17,17 +18,13 @@ export interface ProfileRecordSectionProps {
   record: ProfileRecord;
   onChange: (record: ProfileRecord) => void;
   /**
-   * Where this section's announcements go, when the page already has a region.
+   * Where this section's announcements go, when the page composes them.
    *
-   * **Optional, and the absence is the meaningful case.** On the deterministic
-   * Profile page this section is the only thing that speaks, so it owns its own
-   * polite region. On a page that already has one — ADR-0062 says a pane has
-   * exactly one, and the Semantic Style page has had its own since the split —
-   * a second `role="status"` would make two regions update in the same tick and
-   * a screen reader would read them in DOM order rather than in the order the
-   * events happened. That is the precise failure ADR-0062 was written to stop,
-   * so a page that owns a region passes its setter here and this component
-   * stops rendering one.
+   * The pane's one polite live region lives above the shells (ADR-0062), so
+   * this section never renders its own status region. On the Semantic Style
+   * page that combined the record sentence with the learning status, the page
+   * passes a setter here so it can fold both into one announcement; otherwise
+   * the sentence goes straight to the shell controller.
    */
   onAnnounce?: (message: string) => void;
   /**
@@ -50,10 +47,10 @@ function dateLabel(iso: string): string {
  *
  * Publishing appends and activates an immutable version; activating an older
  * published revision is a separate explicit action. The audit trail lists every
- * recorded revision. Exactly one polite status
- * region is rendered, and only after an action, so assistive technology is not
- * interrupted on every render — or none, when `onAnnounce` hands the sentence to
- * a page that already owns one.
+ * recorded revision. Action outcomes are announced through the pane's single
+ * shell live region (ADR-0062) — or handed to `onAnnounce` when the page
+ * composes them — and only after an action, so assistive technology is not
+ * interrupted on every render.
  */
 export default function ProfileRecordSection({
   record,
@@ -61,7 +58,7 @@ export default function ProfileRecordSection({
   onAnnounce,
   onPublished,
 }: ProfileRecordSectionProps): React.ReactNode {
-  const [announcement, setAnnouncement] = React.useState<string | null>(null);
+  const shellAnnouncement = useOptionalShellAnnouncement();
   const [error, setError] = React.useState<string | null>(null);
   /**
    * Whether the full revision audit trail is expanded.
@@ -85,8 +82,8 @@ export default function ProfileRecordSection({
     onChange(next);
     setError(null);
     const message = `${detail} Now at revision ${next.nextRevision - 1}.`;
-    if (onAnnounce === undefined) setAnnouncement(message);
-    else onAnnounce(message);
+    if (onAnnounce !== undefined) onAnnounce(message);
+    else shellAnnouncement?.announce(message);
   }
 
   function handlePublish(): void {
@@ -160,17 +157,6 @@ export default function ProfileRecordSection({
           <MessageBar intent="error" role="alert">
             {error}
           </MessageBar>
-        )}
-
-        {/*
-          Rendered only when this component owns the page's region. A caller with
-          its own live region passes `onAnnounce` and this div must not appear, or
-          the pane has two regions that update independently.
-        */}
-        {onAnnounce === undefined && (
-          <div role="status" aria-live="polite" className="tf-sub">
-            {announcement}
-          </div>
         )}
 
         <p id="publish-draft-hint" className="tf-sub">
