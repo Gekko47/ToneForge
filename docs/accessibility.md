@@ -139,9 +139,11 @@ rescan of an unchanged document does not repeat itself.
 
 ## Verification
 
-Run `npm run lint` — the `jsx-a11y` plugin flags violations automatically. The
-component suite covers disabled reasons, status announcements, Escape/focus
-restoration, and keyboard focus containment. Live screen-reader, browser, ribbon,
+`npm run lint` does not check JSX accessibility: no `jsx-a11y` plugin is
+installed. The component and unit tests cover disabled reasons, status
+announcements, Escape/focus restoration, and keyboard focus containment, and
+source-scanning guard tests pin structural rules such as heading order, one live
+region, accessible names, and theme tokens. Live screen-reader, browser, ribbon,
 and Word-host evidence remains a release gate and is not claimed by unit tests.
 
 ## The two semantic pages

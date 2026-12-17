@@ -111,4 +111,12 @@ describe("AiReviewSection", () => {
     expect(screen.queryByRole("button", { name: /review this document/i })).not.toBeInTheDocument();
     expect(screen.getByText(/900/)).toBeInTheDocument();
   });
+
+  it("renders a settled notice as plain text with no alert role", () => {
+    renderSection({ notice: "Consistency run cancelled." });
+    const notice = screen.getByTestId("ai-review-notice");
+    expect(notice).toHaveTextContent("Consistency run cancelled.");
+    expect(notice.closest('[role="alert"]')).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });

@@ -30,7 +30,7 @@ No shim with both roots. Single canonical root avoids import divergence and test
   - Add `Settings` page + form with password-type key field, base URL, model, telemetry toggle, explicit opt-in checkbox for semantic analysis.
   - Wire to [`loadState()`](src/core/state/persistence.ts:104) on mount and [`saveState()`](src/core/state/persistence.ts:134) on submit with `saveAsync` persistence.
   - Redact on display via [`redact()`](src/core/config/env.ts:43) and [`logger.ts`](src/shared/utils/logger.ts:1); never log raw key.
-  - Add `jsx-a11y` compliant labels, error association, `aria-live` per [`docs/accessibility.md`](docs/accessibility.md:1).
+  - Add accessible labels, error association, and `aria-live` per [`docs/accessibility.md`](docs/accessibility.md:1).
 - Essential skills/resources: [`toneforge-scaffold`](.roo/skills/toneforge-scaffold/SKILL.md:1) for placement and verify chain; [`toneforge-testing`](.roo/skills/toneforge-testing/SKILL.md:1) for component tests with Testing Library; zoo rules `typescript-contracts`, `persistence-state`, `llm-privacy`, `officejs-boundary`, `build-manifest`, `commit-docs`.
 - Dependencies: blocks 10 semantic opt-in; feeds 11 persistence wiring.
 - Risks: storing key in plaintext `localStorage` fallback; diverging `roamingSettings` vs `localStorage`; leaking key in logs; building `src/ui/` instead of `src/taskpane/`.
@@ -91,7 +91,7 @@ No shim with both roots. Single canonical root avoids import divergence and test
   - Build `ProfileEditor` with sections for measured read-only plus semantic/typography/house-style editable fields, Zod-validated on change.
   - Build `VersionDiff` read-only preview — full versioning logic deferred to Stage 12 per [`docs/stages/12-profile-versioning.md`](docs/stages/12-profile-versioning.md:1), do not build `versioning.ts` early.
   - Wire active profile load/save via [`loadState()`](src/core/state/persistence.ts:104) and [`saveState()`](src/core/state/persistence.ts:134).
-  - Enforce `import type` for types, no `any`, `exactOptionalPropertyTypes` discipline, `jsx-a11y` clean.
+  - Enforce `import type` for types, no `any`, `exactOptionalPropertyTypes` discipline, and accessible markup.
 - Essential skills/resources: scaffold skill for taskpane placement; testing skill for component + integration tests; zoo rules `typescript-contracts`, `persistence-state`, `officejs-boundary` — UI must not import [`revisionAdapter`](src/word/revisionAdapter.ts:1) directly.
 - Dependencies: culmination of 07–10; must not anticipate Stage 12 diff engine beyond display.
 - Risks: scope creep into versioning; direct Word mutation from UI; uncontrolled inputs breaking Zod parse; a11y violations blocking Stage 23 later.
@@ -163,7 +163,7 @@ Each stage follows stage protocol in [`ROADMAP.md`](ROADMAP.md:55): read stage f
 1. Inspect [`StyleProfile.ts`](src/core/domain/StyleProfile.ts:80), [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx:1), [`accessibility.md`](docs/accessibility.md:1).
 2. Add `ProfileEditor` and `VersionDiff` display components under `src/taskpane/`, wire persistence.
 3. Add component plus integration tests for edit-validate-save round-trip.
-4. Run verify chain including `jsx-a11y`, update state, commit.
+4. Run verify chain, update state, commit.
 
 ## 4. Resource and capability requirements
 

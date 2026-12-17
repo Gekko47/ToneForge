@@ -874,10 +874,13 @@ omission:
 
 ## Open gate — live accessibility evidence
 
-The accessibility claims in `docs/accessibility.md` are covered by jsx-a11y lint
-and by component tests that assert roles, names, and state. They are **not**
-screen-reader evidence, and unit tests cannot produce any: axe and Testing Library
-check the markup contract, not whether a user can hear it work.
+The accessibility claims in `docs/accessibility.md` are covered by component and
+unit tests that assert roles, names, and state, plus source-scanning guard tests
+for structural rules (heading order, one live region, accessible names, and theme
+tokens). `npm run lint` has no `jsx-a11y` plugin, so lint does not check JSX
+accessibility. These tests are **not** screen-reader evidence, and unit tests
+cannot produce any: Testing Library in jsdom checks the markup contract, not
+whether a user can hear it work.
 
 Nothing below may be marked passed from a unit test run.
 
@@ -998,7 +1001,7 @@ claim; the check below is what the lint rule cannot do.
    unconditionally and proves nothing. That is precisely why this step stays
    here, and why no green run may be reported as closing it.
 
-   Open the Deterministic Style Profile tab in dark theme and confirm every
+   Open the Deterministic Style tab in dark theme and confirm every
    Dropdown and TextField is legible, including the ones inside a collapsed
    section. Confirm the native fields (`.tf-native`) are equally legible — they
    now follow `--tf-surface` directly, and a regression there is invisible to

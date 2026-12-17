@@ -61,8 +61,8 @@ running to five sentences. The budget is now enforced by
 `src/taskpane/copy/sectionCopy.ts` (26 entries, each one sentence within the
 thesis budget), so a page cannot re-inflate one without failing a test rather than
 a review. The test also checks that every referenced registry key resolves, that
-no entry is orphaned, and that every `Section`/`SettingsSectionCard` description
-resolves to a registry entry. Arbitrary JSX prose outside the registry is not
+no entry is orphaned, and that every `SettingsSectionCard` description resolves to
+a registry entry. Arbitrary JSX prose outside the registry is not
 statically budget-checked; the notes and hints compacted in this pass are pinned
 only where a component test already asserts them.
 
@@ -127,8 +127,8 @@ its surface is marked PASS WITH DOCUMENTED LIMITATION rather than PASS.
   marked PASS WITH DOCUMENTED LIMITATION rather than PASS.
 - **Budget automation is registry-scoped.** `sectionCopy.test.ts` enforces the
   registry budgets, resolved and non-orphaned keys, and registry-backed
-  `Section`/`SettingsSectionCard` descriptions. It does not statically scan every
-  JSX string, field hint, or refusal sentence; those were compacted by hand.
+  `SettingsSectionCard` descriptions. It does not statically scan every JSX
+  string, field hint, or refusal sentence; those were compacted by hand.
 - **`(s)` pluralisation.** `ModelPicker` and `ProfileEditor` still render
   "`{n}` model(s)" and "`{n}` revision(s)". This is machine-flavoured copy, not a
   hierarchy or repetition defect, so it was recorded rather than changed in a pass

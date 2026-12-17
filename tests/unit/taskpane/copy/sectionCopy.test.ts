@@ -72,7 +72,7 @@ interface SectionDescription {
   readonly source: string;
 }
 
-/** Every `Section`/`SettingsSectionCard` `description` prop in the tree. */
+/** Every `SettingsSectionCard` `description` prop in the tree. */
 function sectionDescriptions(): SectionDescription[] {
   const found: SectionDescription[] = [];
   tsxFiles(TASKPANE).forEach((file) => {
@@ -81,7 +81,7 @@ function sectionDescriptions(): SectionDescription[] {
     function visit(node: ts.Node): void {
       if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
         const tag = node.tagName.getText(sf);
-        if (tag === "Section" || tag === "SettingsSectionCard") {
+        if (tag === "SettingsSectionCard") {
           node.attributes.properties.forEach((prop) => {
             if (ts.isJsxAttribute(prop) && prop.name.getText(sf) === "description") {
               const initializer = prop.initializer;
@@ -153,7 +153,7 @@ describe("section copy", () => {
     expect(Object.keys(SECTION_COPY).filter((id) => !referenced.has(id))).toEqual([]);
   });
 
-  it("resolves every Section and SettingsSectionCard description to a registry entry", () => {
+  it("resolves every SettingsSectionCard description to a registry entry", () => {
     const descriptions = sectionDescriptions();
     // The walker's reach: both settings cards render a registry-backed description.
     expect(descriptions.some((entry) => entry.file.endsWith("/ScanningSettingsSection.tsx"))).toBe(

@@ -1,6 +1,7 @@
 import React from "react";
 import AiReviewSection, { type AiReviewStage } from "../components/AiReviewSection";
 import { Breadcrumb } from "../shell";
+import { useShellAnnouncementOnChange } from "../shell/announcementContext";
 import { parentRoute } from "../routes";
 import { getStructuredSnapshot } from "../../word/documentReader";
 import { loadState } from "../../core/state/persistence";
@@ -78,6 +79,9 @@ export default function ConsistencyReview({
   const [cancelled, setCancelled] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
+  // The settled cancellation notice is plain visible text with no alert role, so
+  // the shell polite controller is what lets assistive technology hear it once.
+  useShellAnnouncementOnChange(notice);
   /*
    * The per-run redaction opt-out (D13). Deliberately component state, not a
    * persisted setting: it is a decision about *this* run, and a stored "yes"

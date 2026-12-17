@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ConsistencyReview from "../../../../src/taskpane/pages/ConsistencyReview";
+import { AnnouncementProvider } from "../../../../src/taskpane/shell/announcementContext";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -272,12 +273,14 @@ describe("ConsistencyReview page", () => {
     const pending = deferred<unknown>();
     mocks.runConsistencyReview.mockReturnValue(pending.promise);
     render(
-      <ConsistencyReview
-        onBack={vi.fn()}
-        onOpenSettings={vi.fn()}
-        result={null}
-        onResult={vi.fn()}
-      />,
+      <AnnouncementProvider>
+        <ConsistencyReview
+          onBack={vi.fn()}
+          onOpenSettings={vi.fn()}
+          result={null}
+          onResult={vi.fn()}
+        />
+      </AnnouncementProvider>,
     );
 
     await userEvent.click(screen.getByRole("button", { name: "Check Consistency" }));
@@ -300,7 +303,12 @@ describe("ConsistencyReview page", () => {
     expect(notice).toHaveTextContent(/cancelled/i);
     expect(notice).toHaveTextContent(/partial/i);
     expect(notice).toHaveTextContent(/do not complete/i);
+    expect(notice.closest('[role="alert"]')).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByTestId("message")).toHaveTextContent("");
+    const regions = document.querySelectorAll('[data-shell-announcement="true"]');
+    expect(regions).toHaveLength(1);
+    await waitFor(() => expect(regions[0]).toHaveTextContent(/cancelled/i), { timeout: 3000 });
   });
 
   it("ignores a superseded run's late result", async () => {
