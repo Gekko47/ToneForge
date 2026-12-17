@@ -90,7 +90,7 @@ interface ProfileValidation {
 // governance policy editor cannot ship a second, subtly different one.
 
 /*
- * The four layout objects that used to live here are gone (S6).
+ * The layout objects that used to live here are gone (S6).
  *
  * `sectionStyle` and `sectionHeadingStyle` were the D-5 defect in miniature: an
  * inline `fontSize: 20` that no theme token could reach, no stylesheet rule could
@@ -100,9 +100,9 @@ interface ProfileValidation {
  * that one declaration because the other three lived in JavaScript where the
  * stylesheet could not see them.
  *
- * They are now `.tf-editor-panel`, `.tf-editor-grid` and `.tf-editor-actions` in
- * `taskpane.css`, so the type ramp (S7) can reach them and a theme can re-skin
- * them without a component change.
+ * The action rows now use `.tf-editor-actions` in `taskpane.css`; the unused
+ * panel, grid and single-button rules were deleted with the dead legacy CSS
+ * (S15-F08).
  */
 
 function dropdownValue(optionValue: string | undefined): string | null {
@@ -545,7 +545,7 @@ export default function ProfileEditor({
         No heading here.
 
         The editor used to open with its own `<h1>Style Profile</h1>`, directly
-        under the page's `<h1>Deterministic Style Profile</h1>`. Two competing
+        under the page's `<h1>Deterministic Style</h1>`. Two competing
         h1s on one screen, the second naming the same thing less precisely, and
         a page header that is the one the navigation and the tests address. The
         page owns the heading; a component embedded in it does not add another.

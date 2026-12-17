@@ -66,6 +66,7 @@ import {
   AnnouncementProvider,
   useRouteStatusAnnouncement,
   useShellAnnouncement,
+  useShellAnnouncer,
 } from "./announcementContext";
 import { hostReadinessMessage } from "../settings/applyReadiness";
 import type { StyleProfile, StyleProfileSchema } from "../../core/domain/StyleProfile";
@@ -1010,6 +1011,7 @@ function PaneShellWithProfile({
    * testable on its own.
    */
   const announcement = useShellAnnouncement();
+  const announceOwned = useShellAnnouncer();
   const activeProfileKey = `${activeProfile.id}:${activeProfile.revision}`;
   /**
    * One host verdict, computed once and read by the banner, the announcement,
@@ -1286,8 +1288,8 @@ function PaneShellWithProfile({
     if (sentence === lastAnnounced.current) return;
     lastAnnounced.current = sentence;
     if (sentence === null) announcement.clear();
-    else announcement.announce(sentence);
-  }, [status, applyMessage, hostBlocker, announcement]);
+    else announceOwned(sentence);
+  }, [status, applyMessage, hostBlocker, announcement, announceOwned]);
 
   /**
    * Put an outcome in the overlay's visible note and speak the same sentence
@@ -1295,7 +1297,7 @@ function PaneShellWithProfile({
    */
   function announceReviewNote(message: string): void {
     setReviewNote(message);
-    announcement.announce(message);
+    announceOwned(message);
   }
 
   function ignoreFinding(finding: Finding): void {
@@ -1636,7 +1638,7 @@ function PaneShellWithProfile({
     setReformatResult(null);
     setReviewNote(null);
     observerRef.current?.onDocumentChanged(true);
-    announcement.announce("Re-scanning the document.");
+    announceOwned("Re-scanning the document.");
   }
 
   /*

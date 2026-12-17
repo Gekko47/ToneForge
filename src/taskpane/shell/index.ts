@@ -2,7 +2,6 @@ export { AppShell, type AppShellProps } from "./AppShell";
 export { Breadcrumb, type BreadcrumbProps } from "./Breadcrumb";
 export { PaneHeader, type PaneHeaderProps, type PaneWarning } from "./PaneHeader";
 export { PageContainer, type PageContainerProps } from "./PageContainer";
-export { Section, type SectionProps } from "./Section";
 export {
   reviewHeaderMarkers,
   styleHeaderMarkers,

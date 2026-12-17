@@ -481,7 +481,7 @@ export default function SemanticStyle({
               </section>
             )}
             {/* "Sample diagnostics" section removed (R12). Measured metrics are available on
-              the Deterministic Style Profile tab. */}
+              the Deterministic Style tab. */}
             {/*
             The semantic record's own revision history, which existed but were never
             rendered here: the section was wired only on the deterministic Profile

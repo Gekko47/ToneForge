@@ -57,10 +57,15 @@ window.addEventListener(
 
 function renderFallback(): React.ReactNode {
   return (
-    <div role="alert">
-      <h2>Something went wrong</h2>
-      <p>Reload the add-in to try again.</p>
-    </div>
+    <main role="alert" className="tf-debug-warning">
+      <p>
+        <strong>ToneForge could not render this pane.</strong>
+      </p>
+      <p>
+        Save any open work in Word, close this task pane, then reopen ToneForge from the ribbon to
+        reload the add-in.
+      </p>
+    </main>
   );
 }
 

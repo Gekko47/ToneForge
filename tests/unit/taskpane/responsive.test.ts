@@ -9,10 +9,10 @@
  * the horizontal scroll the gate forbids.
  *
  * So the guard is the invariant, not the pixel: every `justifyContent:
- * "space-between"` style block in the pane must also declare `flexWrap: "wrap"`.
- * The primitives that already wrap (CoverageSummary, ProfileIndicator,
- * StickyActionBar, Section, PageHeader) pass unchanged; the Home rows and
- * MetadataRow were given `flexWrap` in P11 to satisfy it.
+ * "space-between"` style block in the pane — TSX style objects and CSS rules
+ * alike — must also declare wrapping. The primitives that already wrap pass
+ * unchanged; the Home rows and MetadataRow were given `flexWrap` in P11, and
+ * the CSS rules were brought under the same guard in S15.
  */
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -22,6 +22,7 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = join(__dirname, "..", "..", "..");
 const TASKPANE = join(ROOT, "src", "taskpane");
+const STYLESHEET = join(TASKPANE, "taskpane.css");
 
 /** Every .tsx under src/taskpane, recursively. */
 function tsxFiles(dir: string): string[] {
@@ -72,6 +73,42 @@ function spaceBetweenBlocks(source: string): string[] {
   return results;
 }
 
+interface CssRule {
+  selectors: string[];
+  body: string;
+}
+
+function cssRules(): CssRule[] {
+  const source = withoutComments(readFileSync(STYLESHEET, "utf8"));
+  const rules: CssRule[] = [];
+  const pattern = /([^{}]+)\{([^{}]*)\}/g;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(source)) !== null) {
+    const selectorText = (match[1] ?? "").trim();
+    if (selectorText.startsWith("@")) continue;
+    rules.push({
+      selectors: selectorText.split(",").map((selector) => selector.trim()),
+      body: match[2] ?? "",
+    });
+  }
+  return rules;
+}
+
+/** CSS selectors that justify with space-between but never declare wrapping. */
+function cssSpaceBetweenOffenders(): string[] {
+  const rules = cssRules();
+  const wrappingSelectors = new Set<string>();
+  rules.forEach((rule) => {
+    if (/flex-wrap\s*:\s*wrap\b/.test(rule.body)) {
+      rule.selectors.forEach((selector) => wrappingSelectors.add(selector));
+    }
+  });
+  return rules
+    .filter((rule) => /justify-content\s*:\s*space-between\b/.test(rule.body))
+    .flatMap((rule) => rule.selectors)
+    .filter((selector) => !wrappingSelectors.has(selector));
+}
+
 describe("responsive layout in the task pane", () => {
   it("wraps every space-between flex row, so neither end can overflow the pane", () => {
     const offenders = tsxFiles(TASKPANE).flatMap((file) => {
@@ -81,5 +118,9 @@ describe("responsive layout in the task pane", () => {
 
     // Read back as an array so a failure names the files rather than a count.
     expect(offenders).toEqual([]);
+  });
+
+  it("wraps every CSS space-between rule as well, including the legacy stylesheet", () => {
+    expect(cssSpaceBetweenOffenders()).toEqual([]);
   });
 });

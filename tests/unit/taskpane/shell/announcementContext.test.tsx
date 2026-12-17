@@ -3,6 +3,7 @@ import { act, render } from "@testing-library/react";
 import {
   AnnouncementProvider,
   useShellAnnouncementOnChange,
+  useShellAnnouncer,
 } from "../../../../src/taskpane/shell/announcementContext";
 
 function AnnouncingSurface({ message }: { message: string | null }) {
@@ -92,6 +93,48 @@ describe("useShellAnnouncementOnChange", () => {
 
     view.rerender(<ProviderWithSurface message="Profile saved." mounted={false} />);
     act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(politeRegion()).toHaveTextContent("");
+  });
+
+  it("cancels a pending event-driven announcement when the surface unmounts", () => {
+    const captured: { announce?: (message: string) => void } = {};
+    function AnnouncerSurface(): null {
+      captured.announce = useShellAnnouncer();
+      return null;
+    }
+    function Host({ mounted }: { mounted: boolean }) {
+      return <AnnouncementProvider>{mounted ? <AnnouncerSurface /> : null}</AnnouncementProvider>;
+    }
+
+    const view = render(<Host mounted />);
+    act(() => {
+      captured.announce?.("Profile saved.");
+      vi.advanceTimersByTime(100);
+    });
+    view.rerender(<Host mounted={false} />);
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(politeRegion()).toHaveTextContent("");
+  });
+
+  it("ignores a late event-driven announcement after unmount", () => {
+    const captured: { announce?: (message: string) => void } = {};
+    function AnnouncerSurface(): null {
+      captured.announce = useShellAnnouncer();
+      return null;
+    }
+    function Host({ mounted }: { mounted: boolean }) {
+      return <AnnouncementProvider>{mounted ? <AnnouncerSurface /> : null}</AnnouncementProvider>;
+    }
+
+    const view = render(<Host mounted />);
+    const lateAnnounce = captured.announce;
+    view.rerender(<Host mounted={false} />);
+    act(() => {
+      lateAnnounce?.("Stale after unmount.");
       vi.advanceTimersByTime(400);
     });
     expect(politeRegion()).toHaveTextContent("");

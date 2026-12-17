@@ -12,7 +12,7 @@ import {
 } from "@fluentui/react-components";
 import type { CoverageReport } from "../../core/domain/DocumentSnapshot";
 import { Breadcrumb } from "../shell";
-import { useOptionalShellAnnouncement } from "../shell/announcementContext";
+import { useShellAnnouncer } from "../shell/announcementContext";
 import { parentRoute } from "../routes";
 import { isTrackedEditingEnabled, prepareReformatHost } from "../../reformat";
 import { formatDiagnostics, probeOfficeRuntime } from "../../shared/office/diagnostics";
@@ -194,20 +194,20 @@ export default function DebuggingPanel({
   const [diagnostics, setDiagnostics] = useState<string | null>(null);
   const [trackedEditing, setTrackedEditing] = useState(isTrackedEditingEnabled);
   const [busy, setBusy] = useState(false);
-  const announcement = useOptionalShellAnnouncement();
+  const announce = useShellAnnouncer();
 
   async function probeCapabilities(): Promise<void> {
     setBusy(true);
     setDiagnostics(null);
     try {
       setCapabilities(await prepareReformatHost());
-      announcement?.announce("Capability probe finished. The result is below.");
+      announce("Capability probe finished. The result is below.");
     } catch {
       setCapabilities(null);
       setDiagnostics(
         "Capability probe did not complete. Confirm the add-in is running inside a supported Word host.",
       );
-      announcement?.announce("Capability probe did not complete. The reason is below.");
+      announce("Capability probe did not complete. The reason is below.");
     } finally {
       // Re-read rather than assuming: the flag may have changed on the Settings
       // page, and a diagnostics panel that reports a stale value is worse than
@@ -231,11 +231,11 @@ export default function DebuggingPanel({
     }
     try {
       await navigator.clipboard.writeText(text);
-      announcement?.announce("Diagnostics copied to the clipboard.");
+      announce("Diagnostics copied to the clipboard.");
     } catch {
       // Do not clobber the output the user is trying to copy: announce the
       // refusal and leave the text on screen to be selected by hand.
-      announcement?.announce(
+      announce(
         "Copying to the clipboard was refused by the host. Select the text and copy it manually.",
       );
     }
@@ -281,7 +281,7 @@ export default function DebuggingPanel({
               <Button
                 onClick={() => {
                   setDiagnostics(formatDiagnostics(probeOfficeRuntime()));
-                  announcement?.announce("Office runtime diagnosis finished. The result is below.");
+                  announce("Office runtime diagnosis finished. The result is below.");
                 }}
               >
                 Diagnose Office runtime

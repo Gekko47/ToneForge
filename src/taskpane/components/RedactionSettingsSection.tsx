@@ -24,7 +24,7 @@ export function RedactionSettingsSection({
 
   return (
     <section className="tf-settings-section" aria-label="Redaction and consent">
-      <h3 className="tf-role-title">Redaction and consent</h3>
+      <h2 className="tf-role-title">Redaction and consent</h2>
       <p className="tf-sub">{SECTION_COPY["settings.sending"].thesis}</p>
       <Switch
         label="Allow semantic analysis"

@@ -2,20 +2,27 @@
 
 ## Keyboard navigation
 
-- All interactive controls are native HTML `<button>` / `<a>` elements — keyboard accessible by default.
-- Tab order follows DOM order; no `tabindex` overrides that break natural flow.
-- Focus indicators are visible (Fluent UI theme tokens provide them).
+- Interactive controls are Fluent UI v9 components (`Button`, `Checkbox`, `Switch`, `Dropdown`, `Combobox`) or native form controls where Fluent has no equivalent (the file input in `LearnSemanticStyle`). Native HTML `<button>` and `<a>` are not the universal rule: a read-only `StatePill` is a focusable `<span>` with `role="note"`.
+- Tab order follows DOM order; no `tabindex` overrides that break natural flow. The navigation drawer traps Tab while open, closes on Escape, and restores focus to its trigger.
+- Focus indicators are visible: a global `:focus-visible` outline in `taskpane.css` covers native and Fluent controls, and the pane's `<main>` has an inset outline when focused.
 
 ## Screen reader
 
 - The pane keeps exactly one polite live region, owned above the shells by
   `AnnouncementProvider` (ADR-0062). Surfaces route outcome messages through
-  its controller rather than rendering their own status regions.
+  its controller rather than rendering their own status regions. The Fluent
+  `Toaster` is given an `announce` callback by `useToaster` so it does not mount
+  Fluent's own assertive and polite `AriaLive` regions; toast narration uses the
+  shell region (ADR-0133).
 - Loading states render visual busy text (`aria-busy="true"`) without adding a
-  second polite live region; `role="alert"` is reserved for assertive inline
-  error states that are documented where they are used.
+  second polite live region. `role="alert"` is used only for documented
+  assertive inline error/refusal states (for example a refused profile or
+  governance save, semantic-review errors, and the tracked-editing host
+  refusal), never for informational coverage limitations or cancellation
+  notices.
 - Icons used decoratively are hidden from AT (`aria-hidden="true"`).
-- Card headings use semantic `<h1>`–`<h3>`.
+- Headings use semantic elements: one `<h1>` per pane in `PaneHeader`, section
+  headings `<h2>`–`<h4>`, and `ReviewModeCard` titles render as `<h2>`.
 
 ## Motion
 
@@ -33,8 +40,15 @@
 
 ## Forms
 
-- All inputs have associated `<label>` or `aria-labelledby`.
-- Error messages are programmatically associated with the fields they describe.
+- Inputs are named through Fluent `Field` labels or explicit
+  `aria-label`/`aria-labelledby` attributes; the native file input in
+  `LearnSemanticStyle` has its own visible label.
+- Field-level validation in Fluent `Field` controls is associated with the field
+  it describes, but not every error is field-associated: section-level errors
+  in `SettingsSectionCard` are section text, `OpenRouterConnectionSettings`
+  links its connection error to the action buttons with `aria-describedby`
+  rather than to the key or URL fields, and `ProfileEditor` associates field
+  validation only for the name field.
 
 ## Deterministic review and apply readiness
 
@@ -160,12 +174,13 @@ word count, the level and the consequence in text, and only the two thin bands a
 for an acknowledgement through a labelled checkbox. A transient warning trains
 users to dismiss the one signal that would matter at 40 words.
 
-**Structural controls, not colour.** The diagnostics disclosure is a `button` with
-`aria-expanded`; the before/after comparison is a table; the assessment is a
-description list with visible terms; the preservation summary separates hard from
-soft findings as text as well as by weight. The focus order on each page follows
-the reading order: breadcrumb, learn, the reason for anything disabled, picker,
-editor, activation, diagnostics, record history.
+**Structural controls, not colour.** The before/after comparison is a table (or
+explicit text when values are unavailable); the assessment is a description list
+with visible terms; the preservation summary separates hard from soft findings as
+text as well as by weight. The sample-diagnostics disclosure was removed in R12,
+so it is no longer claimed here; measured metrics are on the Deterministic Style
+tab. Focus order follows the DOM order of the rendered page; no separate
+per-page focus-order sequence is claimed.
 
 **Still unverified.** Nothing in this section is screen-reader evidence. These are
 markup and wiring claims, checked by tests; the listening is in

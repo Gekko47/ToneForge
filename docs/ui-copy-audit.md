@@ -49,7 +49,7 @@ Each surface was read against the four copy rules in §15.2:
 | Governance policy | The intro said "the two marked as safety-critical" while four flags were marked                                                      | The count is derived from the flags, and the marker is an inline sentence on each row                     |
 | Governance policy | Protection details and the out-of-scope mandatory reason lived only in `title`                                                       | Both are visible text, and each disabled row names the control that resolves it                           |
 | Profile record    | A disabled Recall explained itself only through `title`                                                                              | The reason is visible text in the row                                                                     |
-| Troubleshooting   | The remedy told the reader to press a **Review** control that does not exist                                                         | The remedy and its target now name **Approve**, the control the finding card actually offers              |
+| Troubleshooting   | The remedy told the reader to press a **Review** control that does not exist                                                         | The remedy and its target now name **Accept**, the control the finding overlay actually offers            |
 | Home              | The empty Deterministic card offered a disabled **Run review** while the Semantic card beside it offered an enabled **Choose style** | Both empty cards render the same state and guidance, and the same enabled action, each with its own route |
 | Home              | A **Ready** pill above the cards repeated the header marker strip                                                                    | The pill is gone; the header is the one status signal, and each card carries its own mode status          |
 
@@ -129,10 +129,6 @@ its surface is marked PASS WITH DOCUMENTED LIMITATION rather than PASS.
   registry budgets, resolved and non-orphaned keys, and registry-backed
   `Section`/`SettingsSectionCard` descriptions. It does not statically scan every
   JSX string, field hint, or refusal sentence; those were compacted by hand.
-- **Reachability of the findings list is unverified.** `FindingsList` renders the
-  card that offers Approve, but no page currently imports it. The remedy above
-  names the control that exists and is correct; whether a user can reach it from
-  the current route is a routing question this copy pass did not settle.
 - **`(s)` pluralisation.** `ModelPicker` and `ProfileEditor` still render
   "`{n}` model(s)" and "`{n}` revision(s)". This is machine-flavoured copy, not a
   hierarchy or repetition defect, so it was recorded rather than changed in a pass

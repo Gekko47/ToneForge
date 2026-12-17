@@ -5,7 +5,6 @@ import {
   CoverageSummary,
   DiffCardList,
   DisclosurePanel,
-  EmptyState,
   ErrorState,
   LoadingState,
   MetadataRow,
@@ -18,6 +17,7 @@ import {
   useConfirmDialog,
   useToaster,
 } from "../../../src/taskpane/components/common";
+import { AnnouncementProvider } from "../../../src/taskpane/shell/announcementContext";
 import { renderWithFluent, resetGriffelStyles } from "../../helpers/fluentV9";
 
 /**
@@ -84,20 +84,6 @@ describe("common primitives", () => {
   it("reads a zero total as 0% rather than dividing by zero", () => {
     renderWithFluent(<CoverageSummary checked={0} total={0} />);
     expect(screen.getByText("0% of requested scope checked")).toBeInTheDocument();
-    resetGriffelStyles();
-  });
-
-  it("renders an EmptyState with its title and action", () => {
-    renderWithFluent(
-      <EmptyState
-        icon="info"
-        title="No findings"
-        description="Nothing to review."
-        action={<button type="button">Rescan</button>}
-      />,
-    );
-    expect(screen.getByText("No findings")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Rescan" })).toBeInTheDocument();
     resetGriffelStyles();
   });
 
@@ -324,6 +310,44 @@ describe("common primitives", () => {
     renderWithFluent(<ToastHost />);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Saved")).toBeInTheDocument();
+    resetGriffelStyles();
+  });
+
+  it("mounts the toaster without adding a second live region", async () => {
+    function ToastHost(): React.ReactNode {
+      const { toaster, notify } = useToaster();
+      return (
+        <>
+          <button type="button" onClick={() => notify("Saved", "success")}>
+            Save
+          </button>
+          {toaster}
+        </>
+      );
+    }
+
+    renderWithFluent(
+      <AnnouncementProvider>
+        <ToastHost />
+      </AnnouncementProvider>,
+    );
+
+    expect(document.querySelectorAll("[aria-live]")).toHaveLength(1);
+    expect(document.querySelector('[aria-live="polite"]')).toHaveAttribute(
+      "data-shell-announcement",
+      "true",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    await waitFor(
+      () =>
+        expect(document.querySelector('[data-shell-announcement="true"]')).toHaveTextContent(
+          "Saved",
+        ),
+      { timeout: 3000 },
+    );
+    expect(document.querySelectorAll("[aria-live]")).toHaveLength(1);
     resetGriffelStyles();
   });
 });

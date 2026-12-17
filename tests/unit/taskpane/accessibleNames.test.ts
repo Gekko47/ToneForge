@@ -10,9 +10,10 @@
  * evidence (plan §11.2) — no axe dependency is added for them (Ponytail).
  *
  * What is left, and what this file guards, is the one thing a text scan can
- * prove: a `Button` that renders only an icon and no text child carries an
- * `aria-label` (or `title`/`aria-labelledby`). A button with a visible label
- * needs none, so the guard only fires on the icon-only case.
+ * prove: a `Button` that is self-closing or has no readable text child carries
+ * an `aria-label` (or `title`/`aria-labelledby`). A button with a visible label
+ * needs none, so the guard fires on the icon-only case regardless of whether
+ * the icon arrives through the `icon` prop or as a child.
  */
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -76,13 +77,20 @@ function buttonTags(source: string): ButtonTag[] {
   return results;
 }
 
+function hasReadableText(children: string): boolean {
+  const withoutTags = children.replace(/<[^>]*>/g, "");
+  // A dynamic child (`{label}`, `{busy ? … : …}`) may render text; only a
+  // statically empty or icon-only body is the defect this guard can prove.
+  if (/\{[^}]*\}/.test(withoutTags)) return true;
+  return /[A-Za-z0-9]/.test(withoutTags);
+}
+
 describe("accessible names in the task pane", () => {
   it("names every icon-only button, so no control is announced as just 'button'", () => {
     const offenders = tsxFiles(TASKPANE).flatMap((file) => {
       const source = withoutComments(readFileSync(file, "utf8"));
       return buttonTags(source)
-        .filter((button) => button.tag.includes("icon="))
-        .filter((button) => button.selfClosing || !/[A-Za-z]/.test(button.children))
+        .filter((button) => button.selfClosing || !hasReadableText(button.children))
         .filter(
           (button) =>
             !button.tag.includes("aria-label") &&

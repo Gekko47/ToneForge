@@ -21,7 +21,6 @@ import { updateGovernancePolicy } from "../../core/state/persistence";
 import { useConfirmDialog } from "./common/ConfirmDialog";
 import { useToaster } from "./common/useToast";
 import { SECTION_COPY } from "../copy/sectionCopy";
-import { useShellAnnouncementOnChange } from "../shell/announcementContext";
 
 /**
  * Authoring for the normative half of the policy contract.
@@ -340,7 +339,6 @@ export default function GovernancePolicySection({
   const [draft, setDraft] = React.useState<PolicyDraft>(() => toDraft(policy));
   const [savedAt, setSavedAt] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  useShellAnnouncementOnChange(savedAt);
   // A protection flag switched off is held until confirmed, so the act of
   // exploring a looser policy cannot itself change what Apply will write.
   const [pendingProtection, setPendingProtection] = React.useState<keyof ProtectionPolicy | null>(
@@ -455,7 +453,8 @@ export default function GovernancePolicySection({
       onPolicySaved(next);
       setSavedAt(`Policy saved as version ${next.version}.`);
       // The durable MessageBar below keeps the version visible; the toast is the
-      // transient confirmation (spec §20, ADR-0133) that the save landed.
+      // transient confirmation (spec §20, ADR-0133) and its narration routes through
+      // the pane's one shell live region, so the save is spoken once.
       notify(`Policy saved as version ${next.version}.`, "success");
       setError(null);
     } catch (caught: unknown) {

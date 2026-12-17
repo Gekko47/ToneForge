@@ -47,7 +47,7 @@ export default function ReviewWithoutProfile({
         provider (ADR-0062), and a static remedy sentence does not announce itself.
       */}
       <p className="tf-sub tf-review-no-profile-status">
-        No deterministic style profile is active. Open Deterministic Style Profile to create one.
+        No deterministic style profile is active. Open Deterministic Style to create one.
       </p>
 
       <section aria-label="Findings section">
@@ -58,7 +58,7 @@ export default function ReviewWithoutProfile({
       </section>
 
       <div className="tf-actions tf-review-no-profile-actions">
-        <Button onClick={onOpenProfile}>Deterministic Style Profile</Button>
+        <Button onClick={onOpenProfile}>Deterministic Style</Button>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import React from "react";
 import { Button, Card, MessageBar } from "@fluentui/react-components";
-import { useOptionalShellAnnouncement } from "../shell/announcementContext";
+import { useShellAnnouncer } from "../shell/announcementContext";
 import {
   activatePublished,
   discardDraft,
@@ -58,7 +58,7 @@ export default function ProfileRecordSection({
   onAnnounce,
   onPublished,
 }: ProfileRecordSectionProps): React.ReactNode {
-  const shellAnnouncement = useOptionalShellAnnouncement();
+  const announce = useShellAnnouncer();
   const [error, setError] = React.useState<string | null>(null);
   /**
    * Whether the full revision audit trail is expanded.
@@ -83,7 +83,7 @@ export default function ProfileRecordSection({
     setError(null);
     const message = `${detail} Now at revision ${next.nextRevision - 1}.`;
     if (onAnnounce !== undefined) onAnnounce(message);
-    else shellAnnouncement?.announce(message);
+    else announce(message);
   }
 
   function handlePublish(): void {

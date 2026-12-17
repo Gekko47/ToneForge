@@ -17,6 +17,9 @@ const useStyles = makeStyles({
     width: "100%",
     boxSizing: "border-box",
   },
+  title: {
+    margin: 0,
+  },
   header: {
     alignItems: "flex-start",
   },
@@ -124,7 +127,11 @@ export function ReviewModeCard({
             <Icon />
           </span>
         }
-        header={<Text weight="semibold">{title}</Text>}
+        header={
+          <Text as="h2" weight="semibold" className={styles.title}>
+            {title}
+          </Text>
+        }
         description={
           <Text size={300} className={styles.description}>
             {description}

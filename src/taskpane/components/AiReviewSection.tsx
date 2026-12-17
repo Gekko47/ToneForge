@@ -58,6 +58,8 @@ export interface AiReviewSectionProps {
   cancelled: boolean;
   result: ConsistencyReport | null;
   message: string | null;
+  /** Settled non-error outcome, such as a cancelled run's partial notice. */
+  notice?: string | null;
   onOpenSettings: () => void;
   onStart: () => void;
   onConfirm: () => void;
@@ -105,6 +107,7 @@ export default function AiReviewSection({
   cancelled,
   result,
   message,
+  notice = null,
   onOpenSettings,
   onStart,
   onConfirm,
@@ -141,6 +144,8 @@ export default function AiReviewSection({
           {message}
         </p>
       )}
+
+      {notice !== null && <p data-testid="ai-review-notice">{notice}</p>}
 
       {stage === "idle" ? (
         <Button

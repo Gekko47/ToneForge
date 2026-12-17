@@ -112,9 +112,37 @@ describe("the heading ramp", () => {
   });
 
   it("raises the page title to the Title size everywhere, not just on one page", () => {
-    // D-d: `.tf-title` sits on nine h1s across the app. Changing it per-page was
+    // D-d: every page title is the pane's single h1. Changing it per-page was
     // explicitly rejected — uniformity was the point.
-    expect(blockOf(".tf-title")).not.toContain("14px");
+    expect(blockOf("h1")).toContain("var(--tf-font-title)");
+    expect(blockOf("h1")).not.toContain("14px");
+  });
+
+  it("does not override a heading level with a different ramp size", () => {
+    const expected: Record<number, string> = {
+      1: "--tf-font-title",
+      2: "--tf-font-subtitle",
+      3: "--tf-font-body",
+      4: "--tf-font-caption",
+      5: "--tf-font-caption",
+      6: "--tf-font-caption",
+    };
+    const source = selectorsOnly();
+    const pattern = /([^{}]+)\{([^{}]*)\}/g;
+    const offenders: string[] = [];
+    let match: RegExpExecArray | null;
+    while ((match = pattern.exec(source)) !== null) {
+      const selector = (match[1] ?? "").trim();
+      const body = match[2] ?? "";
+      const heading = /\bh([1-6])\b/.exec(selector);
+      const size = /font-size\s*:\s*([^;]+);/.exec(body);
+      if (heading === null || size === null) continue;
+      const level = Number(heading[1]);
+      if ((size[1] ?? "").trim() !== `var(${expected[level]})`) {
+        offenders.push(`${selector.replace(/\s+/g, " ")}: ${size[1]}`);
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 
   it("leaves no heading wearing a body class", () => {

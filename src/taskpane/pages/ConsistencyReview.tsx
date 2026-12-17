@@ -42,6 +42,9 @@ export interface ConsistencyReviewProps {
   onResult: (report: ConsistencyReport | null) => void;
 }
 
+const CANCELLED_RUN_NOTICE =
+  "Consistency run cancelled. Any results from it are partial and do not complete a review of the document.";
+
 /** What the preflight is opened with: the document to be reviewed. */
 interface Preflight {
   /** The measured disclosure, built once from the document that will be sent. */
@@ -74,6 +77,7 @@ export default function ConsistencyReview({
   const [progress, setProgress] = React.useState<ConsistencyProgress | null>(null);
   const [cancelled, setCancelled] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
+  const [notice, setNotice] = React.useState<string | null>(null);
   /*
    * The per-run redaction opt-out (D13). Deliberately component state, not a
    * persisted setting: it is a decision about *this* run, and a stored "yes"
@@ -120,6 +124,7 @@ export default function ConsistencyReview({
     onResult(null);
     setCancelled(false);
     setMessage(null);
+    setNotice(null);
     setProgress(null);
     if (!loadState().settings.consistencyReviewConsent) {
       setMessage(
@@ -183,6 +188,7 @@ export default function ConsistencyReview({
     abortRef.current = controller;
     setCancelled(false);
     setMessage(null);
+    setNotice(null);
     setProgress({ phase: "segmenting", fraction: 0, message: "Reading the document…" });
     try {
       const state = loadState();
@@ -234,11 +240,19 @@ export default function ConsistencyReview({
         },
       );
       if (runIdRef.current !== runId) return;
+      if (controller.signal.aborted) {
+        setNotice(CANCELLED_RUN_NOTICE);
+        return;
+      }
       onResult(report);
       setPreflight(null);
     } catch (error: unknown) {
       if (runIdRef.current !== runId) return;
-      setMessage(error instanceof Error ? error.message : String(error));
+      if (controller.signal.aborted) {
+        setNotice(CANCELLED_RUN_NOTICE);
+      } else {
+        setMessage(error instanceof Error ? error.message : String(error));
+      }
     } finally {
       if (runIdRef.current === runId) {
         setProgress(null);
@@ -274,6 +288,7 @@ export default function ConsistencyReview({
         cancelled={cancelled}
         result={result}
         message={message}
+        notice={notice}
         onOpenSettings={onOpenSettings}
         onStart={() => void openPreflight()}
         onConfirm={() => void start()}

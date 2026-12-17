@@ -5,10 +5,12 @@ import ConsistencyReview from "../../../../src/taskpane/pages/ConsistencyReview"
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((res) => {
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
     resolve = res;
+    reject = rej;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 const mocks = vi.hoisted(() => ({
@@ -46,6 +48,7 @@ vi.mock("../../../../src/taskpane/components/AiReviewSection", () => ({
     onConfirm,
     onCancelRun,
     message,
+    notice,
     providerName,
   }: {
     stage: string;
@@ -53,11 +56,13 @@ vi.mock("../../../../src/taskpane/components/AiReviewSection", () => ({
     onConfirm: () => void;
     onCancelRun: () => void;
     message: string | null;
+    notice?: string | null;
     providerName: string;
   }) => (
     <section aria-label="Consistency Review">
       <p data-testid="stage">{stage}</p>
       <p data-testid="message">{message ?? ""}</p>
+      <p data-testid="notice">{notice ?? ""}</p>
       <p data-testid="provider-name">{providerName}</p>
       <button type="button" onClick={onStart}>
         Check Consistency
@@ -261,6 +266,41 @@ describe("ConsistencyReview page", () => {
     expect(options?.signal?.aborted).toBe(false);
     unmount();
     expect(options?.signal?.aborted).toBe(true);
+  });
+
+  it("keeps a settled cancellation notice after the progress surface unmounts", async () => {
+    const pending = deferred<unknown>();
+    mocks.runConsistencyReview.mockReturnValue(pending.promise);
+    render(
+      <ConsistencyReview
+        onBack={vi.fn()}
+        onOpenSettings={vi.fn()}
+        result={null}
+        onResult={vi.fn()}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Check Consistency" }));
+    await waitFor(() => expect(screen.getByTestId("stage")).toHaveTextContent("preflight"));
+    await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(screen.getByTestId("stage")).toHaveTextContent("running"));
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel run" }));
+    const options = mocks.runConsistencyReview.mock.calls[0]?.[1] as
+      { signal?: AbortSignal } | undefined;
+    expect(options?.signal?.aborted).toBe(true);
+
+    await act(async () => {
+      pending.reject(new Error("Consistency run cancelled"));
+      await Promise.resolve();
+    });
+
+    await waitFor(() => expect(screen.getByTestId("stage")).toHaveTextContent("preflight"));
+    const notice = screen.getByTestId("notice");
+    expect(notice).toHaveTextContent(/cancelled/i);
+    expect(notice).toHaveTextContent(/partial/i);
+    expect(notice).toHaveTextContent(/do not complete/i);
+    expect(screen.getByTestId("message")).toHaveTextContent("");
   });
 
   it("ignores a superseded run's late result", async () => {

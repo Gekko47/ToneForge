@@ -7,6 +7,7 @@ import {
   useToastController,
   type ToastIntent,
 } from "@fluentui/react-components";
+import { useShellAnnouncer } from "../../shell/announcementContext";
 
 export interface ToasterHandle {
   /** Render this once, inside the provider, wherever the caller lives. */
@@ -23,6 +24,7 @@ export interface ToasterHandle {
 export function useToaster(): ToasterHandle {
   const toasterId = useId("toneforge-toaster");
   const { dispatchToast } = useToastController(toasterId);
+  const announce = useShellAnnouncer();
 
   const notify = React.useCallback(
     (message: string, intent: ToastIntent = "info"): void => {
@@ -36,7 +38,12 @@ export function useToaster(): ToasterHandle {
     [dispatchToast],
   );
 
-  const toaster = <Toaster toasterId={toasterId} position="bottom-end" />;
+  /*
+   * Supplying `announce` makes Fluent skip its own `AriaLive` renderer. Toast
+   * narration goes through the pane's single shell live region (ADR-0062), and
+   * an owner-scoped call is cancelled if the surface unmounts first.
+   */
+  const toaster = <Toaster toasterId={toasterId} position="bottom-end" announce={announce} />;
 
   return { toaster, notify };
 }

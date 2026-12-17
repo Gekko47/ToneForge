@@ -107,6 +107,7 @@ export default function ProfileSection({
     <DisclosurePanel
       title={title}
       id={id}
+      as="h2"
       defaultOpen={defaultOpen}
       className="tf-section"
       headerSlot={

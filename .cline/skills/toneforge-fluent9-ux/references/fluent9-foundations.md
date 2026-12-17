@@ -332,7 +332,7 @@ Rules:
 | Finding detail               | `FindingDetailOverlay` / `FindingDetail`                          |
 | Status                       | `StatusBadge` or `StatePill`                                      |
 | Metadata                     | `MetadataRow`                                                     |
-| Empty                        | `EmptyState`                                                      |
+| Empty                        | page-owned empty copy (shared `EmptyState` removed as unused)     |
 | Loading                      | `LoadingState`                                                    |
 | Error                        | `ErrorState`                                                      |
 | Confirmation                 | `ConfirmDialog`                                                   |

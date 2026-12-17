@@ -39,7 +39,7 @@ The four levels, as corrected by the owner:
 components (`Text`, `Badge`, `MessageBar`) and Fluent `tokens` through
 `makeStyles`, exactly as the existing shell does in
 [`PaneHeader.tsx`](src/taskpane/shell/PaneHeader.tsx) and
-[`Section.tsx`](src/taskpane/shell/Section.tsx:4). This plan introduces **no
+`Section.tsx` (removed later as unused, S15-F10). This plan introduces **no
 bespoke marker CSS system** — it reuses the Fluent primitives and the existing
 ToneForge wrappers so the look stays uniform while a small, fixed set of
 **markers** distinguishes the key facts ([§5.4](#54-markers-uniform-frame-distinct-facts)).
@@ -350,7 +350,7 @@ changes:
 
 Layout uses `makeStyles` + `mergeClasses` + Fluent `tokens` for spacing and
 typography, identical to [`PaneHeader.tsx`](src/taskpane/shell/PaneHeader.tsx)
-and [`Section.tsx`](src/taskpane/shell/Section.tsx:4). The legacy `.tf-brand-lockup`
+and `Section.tsx` (removed later as unused, S15-F10). The legacy `.tf-brand-lockup`
 and `.tf-active-profile` selectors in [`taskpane.css`](src/taskpane/taskpane.css:821)
 are **deleted**, not renamed.
 
@@ -704,7 +704,7 @@ records why. Do not run both header edits concurrently.
 ### Phase 2 — Styling (Fluent v9)
 
 - [x] Style `PaneHeader` with `makeStyles` + Fluent `tokens`, mirroring
-      [`Section.tsx`](src/taskpane/shell/Section.tsx:4). No new colour literals
+      `Section.tsx` (removed later as unused, S15-F10). No new colour literals
       (lint), no new `--tf-*` aliases, no bespoke marker classes.
 - [ ] Delete `.tf-brand-lockup` and `.tf-active-profile` from
       [`taskpane.css`](src/taskpane/taskpane.css:821); keep `.tf-app-header`
@@ -756,8 +756,7 @@ Wire one pane per step, keeping the suite green after each.
       [`Home.tsx`](src/taskpane/pages/Home.tsx:99).
 - [ ] Move each deleted title's intro `tf-sub` paragraph: short intros become the
       header `description`; long intros (Semantic Review, Semantic Style) become
-      the first [`Section`](src/taskpane/shell/Section.tsx:54) description so the
-      header stays dense.
+      the first section description so the header stays dense.
 - [ ] Keep each page's [`Breadcrumb`](src/taskpane/shell/Breadcrumb.tsx:34) as the
       auxiliary row beneath the sticky bar (unchanged behaviour, ADR-0137).
 

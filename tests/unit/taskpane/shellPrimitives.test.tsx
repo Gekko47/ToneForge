@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { PageContainer, Section } from "../../../src/taskpane/shell";
+import { PageContainer } from "../../../src/taskpane/shell";
 import { renderWithFluent, resetGriffelStyles } from "../../helpers/fluentV9";
 
 /**
@@ -18,28 +18,6 @@ describe("shell primitives", () => {
     );
     expect(screen.getByText("content")).toBeInTheDocument();
     expect(document.querySelector('[data-page="home"]')).not.toBeNull();
-    resetGriffelStyles();
-  });
-
-  it("gives Section a level-two heading and its body", () => {
-    renderWithFluent(
-      <Section title="Active styles">
-        <span>body</span>
-      </Section>,
-    );
-    expect(screen.getByRole("heading", { level: 2, name: "Active styles" })).toBeInTheDocument();
-    expect(screen.getByText("body")).toBeInTheDocument();
-    resetGriffelStyles();
-  });
-
-  it("omits the Section header entirely when it has no title, description or action", () => {
-    renderWithFluent(
-      <Section>
-        <span>bare</span>
-      </Section>,
-    );
-    expect(screen.queryByRole("heading")).toBeNull();
-    expect(screen.getByText("bare")).toBeInTheDocument();
     resetGriffelStyles();
   });
 });

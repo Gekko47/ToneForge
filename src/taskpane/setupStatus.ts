@@ -96,7 +96,7 @@ export function setupStatus(state: PersistedState, providerUsable: boolean): Set
         : "Scanning this document and applying corrections are unavailable until a deterministic " +
           "style profile exists.",
       destination: "profile",
-      control: "Deterministic Style Profile → Save draft",
+      control: "Deterministic Style → Save draft",
     },
     {
       id: "semanticProfile",

@@ -101,6 +101,29 @@ describe("inline type in the task pane", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("declares no hard-coded font weight on any element", () => {
+    const offenders = tsxFiles(TASKPANE).flatMap((file) =>
+      withoutComments(readFileSync(file, "utf8"))
+        .split("\n")
+        .flatMap((raw, index) =>
+          /\bfontWeight\s*:\s*["'`]?\d/.test(raw)
+            ? [`${file.replace(/\\/g, "/")}:${index + 1}`]
+            : [],
+        ),
+    );
+
+    expect(offenders).toEqual([]);
+  });
+
+  it("keeps every stylesheet font-size on the type ramp", () => {
+    const css = readFileSync(STYLESHEET, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const offered = Array.from(css.matchAll(/font-size\s*:\s*([^;]+);/g))
+      .map((match) => (match[1] ?? "").trim())
+      .filter((value) => !/^var\(--tf-font-[a-z]+\)$/.test(value));
+
+    expect(offered).toEqual([]);
+  });
+
   it("leaves no font-size, font-weight or line-height in an inline style object", () => {
     const banned = /style=\{\{[^}]*(fontSize|fontWeight|lineHeight|font-size)/;
     const offenders = inlineStyleProps()

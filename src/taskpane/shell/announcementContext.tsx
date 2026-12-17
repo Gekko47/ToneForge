@@ -67,13 +67,46 @@ export function useShellAnnouncementOnChange(message: string | null): void {
   }, [message, controller]);
 }
 
+/**
+ * An event-driven announcement owned by the calling component.
+ *
+ * A pending message from a surface that unmounted — or an async outcome that
+ * settles after unmount — must not speak over the page the user moved to. The
+ * owner is cancelled on unmount, and late calls are ignored once disposed.
+ */
+export function useShellAnnouncer(): (message: string) => void {
+  const controller = useOptionalShellAnnouncement();
+  const controllerRef = React.useRef(controller);
+  controllerRef.current = controller;
+  const owner = React.useRef<object>({});
+  const active = React.useRef(true);
+  /*
+   * Cleanup is for unmount only. `controller` is a new object whenever the
+   * settled message changes, and depending on it here ran cleanup between the
+   * click and its pending timer, cancelling the announcement the click made.
+   */
+  React.useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+      controllerRef.current?.cancelPending(owner.current);
+    };
+  }, []);
+  return React.useCallback((message: string) => {
+    if (!active.current) return;
+    controllerRef.current?.announce(message, owner.current);
+  }, []);
+}
+
 /** Announce a route change once, without speaking the initial page title. */
 export function useRouteStatusAnnouncement(routeLabel: string): void {
-  const { announce } = useShellAnnouncement();
+  const { announce, cancelPending } = useShellAnnouncement();
   const previous = React.useRef(routeLabel);
+  const owner = React.useRef<object>({});
   React.useEffect(() => {
     if (previous.current === routeLabel) return;
     previous.current = routeLabel;
-    announce(routeLabel);
+    announce(routeLabel, owner.current);
   }, [routeLabel, announce]);
+  React.useEffect(() => () => cancelPending(owner.current), [cancelPending]);
 }

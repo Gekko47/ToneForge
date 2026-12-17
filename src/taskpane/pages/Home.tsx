@@ -65,7 +65,7 @@ const useStyles = makeStyles({
   },
   setupItemLabel: {
     color: tokens.colorNeutralForeground1,
-    fontWeight: 600,
+    fontWeight: tokens.fontWeightSemibold,
   },
   setupText: {
     color: tokens.colorNeutralForeground2,

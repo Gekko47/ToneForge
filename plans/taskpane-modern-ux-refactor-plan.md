@@ -49,8 +49,8 @@ ADR-0130 chooses Fluent v9 `tokens.*` + `makeStyles` and states that after
 migration `taskpane.css` shrinks to four non-component concerns with "no `--tf-*`
 colour ramp". The tree is mid-migration:
 
-- Already `makeStyles`: [`Section`](../src/taskpane/shell/Section.tsx:54),
-  [`PageContainer`](../src/taskpane/shell/PageContainer.tsx:33),
+- Already `makeStyles` (the shared `Section` primitive was later removed as
+  unused, S15-F10): [`PageContainer`](../src/taskpane/shell/PageContainer.tsx:33),
   [`StickyActionBar`](../src/taskpane/components/common/StickyActionBar.tsx:38),
   [`AppShell`](../src/taskpane/shell/AppShell.tsx:39), `Home`,
   `SelectedTextStyle`.
@@ -539,8 +539,8 @@ destination?, onNavigate? }`. `Tooltip` around a `Button` (`shape="circular"`)
 "blocked"`. A per-stage 3 px marker with `data-stage-state`, `aria-current="step"`
    on exactly one stage, and a `Step {n} of {m}: {label}` sentence for a reader
    who cannot see the markers.
-3. Extend [`Section`](../src/taskpane/shell/Section.tsx:54) with
-   `divider?: boolean` and `aside?: React.ReactNode`.
+3. Extend the shared section primitive with `divider?: boolean` and
+   `aside?: React.ReactNode` (later removed as unused, S15-F10).
 4. Export both primitives from `components/common/index.ts`.
 5. Tests: a pill without a destination is not a button; a destination with no
    handler is still not a button; a read-only pill exposes value, meaning, and

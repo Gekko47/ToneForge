@@ -3,6 +3,10 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyProfile, StyleProfileSchema } from "../../../../src/core/domain/StyleProfile";
 import { createRecord } from "../../../../src/core/domain/ProfileRecord";
+import {
+  createGovernanceProfile,
+  GovernanceProfileSchema,
+} from "../../../../src/core/domain/GovernanceProfile";
 import { TASKPANE_DESTINATIONS } from "../../../../src/taskpane/routes";
 import { AnnouncementProvider } from "../../../../src/taskpane/shell/announcementContext";
 import { LoadingState } from "../../../../src/taskpane/components/common/LoadingState";
@@ -86,6 +90,10 @@ const LAZY_PAGE = { timeout: 5000 } as const;
 function baseState(withProfile: boolean): Record<string, unknown> {
   const profile = StyleProfileSchema.parse(createEmptyProfile("Matrix profile"));
   const record = createRecord(profile.id, profile.name, profile.createdAt, profile);
+  const governance = GovernanceProfileSchema.parse({
+    ...createGovernanceProfile(profile),
+    id: record.id,
+  });
   return {
     version: 15,
     profileRecords: withProfile ? { [record.id]: record } : {},
@@ -94,9 +102,9 @@ function baseState(withProfile: boolean): Record<string, unknown> {
     activeSemanticProfileId: null,
     ignoredFindings: [],
     reviewedFindings: [],
-    governanceProfiles: {},
-    governanceHistory: {},
-    activeGovernanceProfileId: null,
+    governanceProfiles: withProfile ? { [record.id]: governance } : {},
+    governanceHistory: withProfile ? { [record.id]: [governance] } : {},
+    activeGovernanceProfileId: withProfile ? record.id : null,
     providerConnections: [],
     settings: {
       llmProvider: "mock",
@@ -142,6 +150,24 @@ describe("whole-pane live-region route matrix", () => {
         expect(politeLiveRegions()).toHaveLength(1);
       },
     );
+  });
+
+  it("mounts the governance policy editor with one polite live region and no Fluent Toaster regions", async () => {
+    mocks.state = baseState(true);
+    render(<PaneRouter initialPage="governance-policy" />);
+
+    expect(
+      await screen.findByRole("heading", { name: "Governance policy" }, LAZY_PAGE),
+    ).toBeInTheDocument();
+
+    // The Fluent Toaster renders its own assertive and polite AriaLive regions
+    // unless the helper supplies `announce`. Only the shell region may exist.
+    const allLive = Array.from(document.querySelectorAll("[aria-live]"));
+    expect(allLive).toHaveLength(1);
+    expect(allLive[0]).toHaveAttribute("aria-live", "polite");
+    expect(allLive[0]).toHaveAttribute("data-shell-announcement", "true");
+    expect(document.querySelectorAll('[aria-live="assertive"]')).toHaveLength(0);
+    expect(politeLiveRegions()).toHaveLength(1);
   });
 
   it("keeps one polite live region while a Suspense fallback is showing", () => {

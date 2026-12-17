@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ConsistencyReviewPreflight from "../../../../src/taskpane/components/ConsistencyReviewPreflight";
 import ConsistencyReviewProgress from "../../../../src/taskpane/components/ConsistencyReviewProgress";
@@ -167,7 +167,7 @@ describe("consistency progress", () => {
     );
   });
 
-  it("marks a cancelled run as partial rather than finished", () => {
+  it("marks a cancelled run as partial rather than finished without an alert region", () => {
     render(
       <ConsistencyReviewProgress
         progress={{ phase: "adjudicating", fraction: 0.7, message: "Reviewing…" }}
@@ -175,11 +175,66 @@ describe("consistency progress", () => {
         onCancel={() => undefined}
       />,
     );
-    expect(screen.getByRole("alert").textContent).toMatch(/partial/i);
+    const notice = screen.getByText(/Review cancelled.*partial/i);
+    expect(notice).toBeInTheDocument();
+    expect(notice.closest('[role="alert"]')).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("cancels a pending progress announcement when the progress surface unmounts", () => {
+    vi.useFakeTimers();
+    try {
+      function Host({ show }: { show: boolean }) {
+        return (
+          <AnnouncementProvider>
+            {show ? (
+              <ConsistencyReviewProgress
+                progress={{ phase: "comparing", fraction: 0.2, message: "Comparing claims…" }}
+                onCancel={() => undefined}
+              />
+            ) : null}
+          </AnnouncementProvider>
+        );
+      }
+
+      const view = render(<Host show />);
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+      view.rerender(<Host show={false} />);
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+
+      expect(document.querySelector('[data-shell-announcement="true"]')).toHaveTextContent("");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
 describe("consistency results", () => {
+  it("renders coverage limitations as ordinary text rather than alerts", () => {
+    const base = report();
+    render(
+      <ConsistencyReviewResults
+        report={{
+          ...base,
+          coverage: {
+            ...base.coverage,
+            complete: false,
+            limitations: ["The per-subject cap skipped comparisons.", "One provider call failed."],
+          },
+        }}
+        onDismiss={() => undefined}
+      />,
+    );
+
+    expect(screen.getByText("The per-subject cap skipped comparisons.")).toBeInTheDocument();
+    expect(screen.getByText("One provider call failed.")).toBeInTheDocument();
+    expect(screen.queryAllByRole("alert")).toHaveLength(0);
+  });
+
   it("puts coverage before the finding count in the rendered order", () => {
     // A clean result is only meaningful next to the scope that produced it, so
     // coverage is rendered first rather than tucked away below the list.

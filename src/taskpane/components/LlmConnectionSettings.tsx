@@ -159,6 +159,7 @@ export function LlmConnectionSettings({
   return (
     <div className="tf-settings-dashboard">
       {dialog}
+      <h2>Role connections</h2>
       {views.map((view) => (
         <RoleConnectionCard
           key={view.role}

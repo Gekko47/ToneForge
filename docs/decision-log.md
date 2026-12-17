@@ -5447,20 +5447,28 @@ uses (ADR-0031), applied to the theme layer itself.
   outcomes announce through one `Toaster` helper over Fluent `Toaster` +
   `useToastController`. Native `alert`/`confirm`/`window.confirm` are banned by
   an ESLint rule so the gate cannot regress. The single live region (ADR-0062) is
-  unchanged: the Toaster is transient visual feedback, not a second live region.
+  unchanged: `useToaster` supplies Fluent's `announce` prop so the Toaster does
+  not render Fluent's own `AriaLive` (`aria-live="assertive"` / `"polite"`),
+  and routes toast narration through the shell announcement controller when one
+  is available (a no-op outside the provider). A surface must not also announce
+  the same outcome through a second path; the Governance policy save uses the
+  toast path only, with its durable `MessageBar` remaining visible text.
 - **Consequences**:
   - Positive: destructive actions are reversible-by-refusal; transient outcomes
     are visible without a modal.
   - Positive: the ban is enforced, not documented.
+  - Positive: mounting the Toaster creates no second live region, so the
+    single-live-region claim holds on every route that mounts it.
   - Cost: two shared primitives and their tests; the three destructive call sites
     gain a confirmation step.
   - **Not claimed**: `Dialog`/`Toast` portals inside the Office pane iframe are
     verified in a real Word host (manual evidence); a `FluentProvider`-scoped
     portal is the fallback if the default portal misbehaves.
 - **Evidence**: `plans/unified-fluent-v9-ux-implementation-plan.md` §1.5, §2.7,
-  §8; `src/taskpane/components/SemanticProfilePicker.tsx`;
+  §8; `src/taskpane/components/common/useToast.tsx`;
   `src/taskpane/components/GovernancePolicySection.tsx`;
-  `src/taskpane/components/PendingChanges.tsx`; ADR-0062.
+  `tests/unit/taskpane/pages/PaneRouterLiveRegionMatrix.test.tsx` (Governance
+  policy editor live-region case); ADR-0062.
 
 ## ADR-0134 — The ribbon speaks the Home vocabulary, and secondary commands are pane-only
 

@@ -129,18 +129,18 @@ page; ask only when two surfaces would get contradictory behavior.
 
 ## Core placement rules
 
-| Concern             | Rule                                                                                      |
-| ------------------- | ----------------------------------------------------------------------------------------- |
-| Page title          | Exactly one `h1` per page, in the pane header. Section titles are subordinate.            |
-| Primary action      | One per region, in the same relative position on every page.                              |
-| Secondary actions   | Overflow menu or tooltip, never a row of equal-weight buttons.                            |
-| Destructive action  | Confirmed in a dialog that names the consequence; cancel is the default focus.            |
-| Long lists          | Flat type rows with count and severity, opening one-finding detail. Do not nest cards.    |
-| Commit actions      | `StickyActionBar` with the consequence stated beside the action.                          |
-| Status              | `StatusBadge` / `StatePill` vocabulary; text first, tone second.                          |
-| Metadata            | `MetadataRow`; label left, value right, wrap rather than widen.                           |
-| Empty/loading/error | `EmptyState`, `LoadingState`, `ErrorState`; one action or one recovery path each.         |
-| Tooltip             | `Tooltip` with `relationship="description"`; never the sole carrier of an essential fact. |
+| Concern             | Rule                                                                                               |
+| ------------------- | -------------------------------------------------------------------------------------------------- |
+| Page title          | Exactly one `h1` per page, in the pane header. Section titles are subordinate.                     |
+| Primary action      | One per region, in the same relative position on every page.                                       |
+| Secondary actions   | Overflow menu or tooltip, never a row of equal-weight buttons.                                     |
+| Destructive action  | Confirmed in a dialog that names the consequence; cancel is the default focus.                     |
+| Long lists          | Flat type rows with count and severity, opening one-finding detail. Do not nest cards.             |
+| Commit actions      | `StickyActionBar` with the consequence stated beside the action.                                   |
+| Status              | `StatusBadge` / `StatePill` vocabulary; text first, tone second.                                   |
+| Metadata            | `MetadataRow`; label left, value right, wrap rather than widen.                                    |
+| Empty/loading/error | `LoadingState`, `ErrorState`; pages render their own empty copy, with one action or recovery path. |
+| Tooltip             | `Tooltip` with `relationship="description"`; never the sole carrier of an essential fact.          |
 
 ## Shell map
 
@@ -150,7 +150,6 @@ page; ask only when two surfaces would get contradictory behavior.
 | Router and shells           | [`PaneRouter.tsx`](../../../src/taskpane/shell/PaneRouter.tsx:1)                                     |
 | Page title and marker strip | [`PaneHeader.tsx`](../../../src/taskpane/shell/PaneHeader.tsx:1) — owns the pane's single `h1`       |
 | Page container              | [`PageContainer.tsx`](../../../src/taskpane/shell/PageContainer.tsx:1)                               |
-| Section heading             | [`Section.tsx`](../../../src/taskpane/shell/Section.tsx:1)                                           |
 | Parent navigation           | [`Breadcrumb.tsx`](../../../src/taskpane/shell/Breadcrumb.tsx:1)                                     |
 
 ## Responsive and density guardrails

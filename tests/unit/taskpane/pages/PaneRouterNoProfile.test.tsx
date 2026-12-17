@@ -125,7 +125,7 @@ describe(
       expect(screen.getByText("AI provider")).toBeInTheDocument();
       // The remedy names the control it lands on, not the act of setting up.
       expect(
-        screen.getByRole("button", { name: "Save draft: Deterministic Style Profile" }),
+        screen.getByRole("button", { name: "Save draft: Deterministic Style" }),
       ).toBeInTheDocument();
     });
 
@@ -251,9 +251,7 @@ describe(
         await screen.findByRole("heading", { name: "Deterministic Review" }, LAZY_PAGE),
       ).toBeInTheDocument();
       expect(screen.getByText(/No deterministic style profile is active/)).toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: "Deterministic Style Profile" }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Deterministic Style" })).toBeInTheDocument();
     });
 
     it("offers a direct profile remedy from Governance", async () => {

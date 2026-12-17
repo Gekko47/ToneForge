@@ -156,29 +156,29 @@ body {
   margin: 6px 0;
   padding: 6px 8px;
   border-left: 2px solid var(--tf-accent);
-  font-size: 0.9rem;
+  font-size: var(--tf-font-body);
 }
 
 .tf-finding-category {
-  font-size: 0.9rem;
+  font-size: var(--tf-font-caption);
 }
 
 .tf-finding-meta,
 .tf-finding-location {
   color: var(--tf-muted);
-  font-size: 0.8rem;
+  font-size: var(--tf-font-caption);
 }
 
 .tf-finding-message {
   margin: 0 0 4px;
-  font-size: 0.85rem;
+  font-size: var(--tf-font-body);
 }
 
 .tf-finding-explanation,
 .tf-finding-detail {
   margin: 0 0 3px;
   color: var(--tf-muted);
-  font-size: 0.8rem;
+  font-size: var(--tf-font-caption);
 }
 
 .tf-finding-location {
@@ -217,7 +217,7 @@ body {
  * lose; the "later statement" label carries it in text. */
 .tf-evidence-section {
   margin: 0 0 4px;
-  font-size: 0.85em;
+  font-size: var(--tf-font-caption);
   font-weight: 600;
   color: var(--tf-muted);
   text-transform: uppercase;
@@ -244,7 +244,7 @@ body {
 .tf-assessment-list dt {
   font-weight: 600;
   color: var(--tf-muted);
-  font-size: 0.9em;
+  font-size: var(--tf-font-caption);
 }
 
 .tf-assessment-list dd {
@@ -284,7 +284,7 @@ body {
 .tf-evidence-connector {
   align-self: center;
   color: var(--tf-muted);
-  font-size: 1.1em;
+  font-size: var(--tf-font-subtitle);
   line-height: 1;
 }
 
@@ -426,7 +426,7 @@ body {
 
 .tf-finding-type-row-parent {
   color: var(--tf-muted);
-  font-size: 0.8rem;
+  font-size: var(--tf-font-caption);
   font-weight: 400;
   line-height: 1.25;
 }
@@ -442,7 +442,7 @@ body {
   border-radius: 12px;
   background: var(--tf-surface-subtle);
   color: var(--tf-muted);
-  font-size: 0.8rem;
+  font-size: var(--tf-font-caption);
   font-weight: 600;
 }
 
@@ -494,7 +494,7 @@ body {
 
 .tf-finding-overlay-header-count {
   color: var(--tf-muted);
-  font-size: 0.8rem;
+  font-size: var(--tf-font-caption);
   line-height: 1.2;
   white-space: nowrap;
 }
@@ -533,10 +533,10 @@ body {
   width: 100%;
   margin: 0 0 4px;
   padding: 6px 8px;
-  font-size: 12px;
+  font-size: var(--tf-font-caption);
   line-height: 1.4;
   color: var(--tf-muted);
-  background: var(--tf-overlay-note-bg, var(--tf-surface));
+  background: var(--tf-surface);
   border: 1px solid var(--tf-border);
   border-radius: 6px;
 }
@@ -552,7 +552,7 @@ body {
 .tf-finding-overlay-blocked {
   margin: 0;
   padding: 8px 16px;
-  font-size: 12px;
+  font-size: var(--tf-font-caption);
   line-height: 1.4;
   color: var(--tf-text);
   background: var(--tf-warning-bg);
@@ -602,7 +602,7 @@ textarea:focus-visible,
  * pane edge. Every real control keeps its own outline.
  */
 .tf-app-main:focus-visible {
-  outline: 2px solid var(--tf-focus, currentColor);
+  outline: 2px solid var(--tf-accent);
   outline-offset: -2px;
 }
 
@@ -618,32 +618,12 @@ textarea:focus-visible,
 }
 
 /*
- * The profile editor's own layout, moved out of JavaScript (S6).
+ * The profile editor's action-row layout, moved out of JavaScript (S6).
  *
- * These four rules replace `sectionStyle`, `sectionHeadingStyle`, `gridStyle` and
- * `buttonStyle` in `ProfileEditor`. The heading carried `fontSize: 20`, a value
- * on no ramp and used nowhere else — and the lint guard could not see it,
- * because the guard bans colour literals and a font size is not a colour.
- *
- * Declared here so the type ramp (S7) can reach them: a heading size fixed in a
- * `React.CSSProperties` object cannot be moved onto Microsoft's 21/17/14/12
- * steps without editing every component that holds one.
+ * The panel, grid and single-button helpers were unreferenced legacy classes
+ * and were deleted with the rest of the dead `.tf-*` rules (S15-F08). The
+ * action row and its spacing remain because `ProfileEditor` renders them.
  */
-.tf-editor-panel {
-  border: 1px solid var(--tf-border);
-  border-radius: 4px;
-  margin-bottom: 20px;
-  padding: 16px;
-}
-
-.tf-editor-grid {
-  display: grid;
-  gap: 12px;
-  /* `min(100%, 240px)` keeps two columns when there is room and lets one column
-     shrink below 240px when there is not, instead of overflowing the pane. */
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-}
-
 .tf-editor-actions {
   display: flex;
   flex-wrap: wrap;
@@ -652,10 +632,6 @@ textarea:focus-visible,
 
 .tf-editor-actions-spaced {
   margin-top: 12px;
-}
-
-.tf-editor-action {
-  margin-top: 16px;
 }
 
 .tf-editor-note {
@@ -684,8 +660,7 @@ textarea:focus-visible,
  * under-weight beside a semibold subhead at this width; the *sizes* are
  * Microsoft's, unchanged.
  */
-h1,
-.tf-title {
+h1 {
   font-size: var(--tf-font-title);
   font-weight: 600;
   line-height: 1.2;
@@ -713,36 +688,9 @@ h4 {
   margin: var(--tf-space-2) 0 var(--tf-space-1);
 }
 
-.tf-button {
-  background: var(--tf-accent);
-  color: var(--tf-surface);
-  border: none;
-  border-radius: 2px;
-  padding: 6px 12px;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.tf-button:disabled {
-  background: var(--tf-border);
-  color: var(--tf-muted);
-  cursor: not-allowed;
-}
-
-.tf-input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 6px 8px;
-  border: 1px solid var(--tf-border);
-  border-radius: 2px;
-  background-color: var(--tf-surface);
-  color: var(--tf-text);
-  font-size: 13px;
-}
-
 .tf-error {
   color: var(--tf-danger);
-  font-size: 12px;
+  font-size: var(--tf-font-caption);
   margin: 4px 0;
 }
 
@@ -756,7 +704,7 @@ h4 {
   border-radius: 4px;
   background: var(--tf-surface);
   color: var(--tf-muted);
-  font-size: 0.85rem;
+  font-size: var(--tf-font-caption);
 }
 
 .tf-readiness-blocked {
@@ -789,9 +737,8 @@ h4 {
   margin-top: var(--tf-space-2);
 }
 
-/* 1.1rem matches .tf-coverage-reasons and .tf-apply-result-list, which are
- * the two lists this class sits beside; a fourth indention for the same list
- * would be the inconsistency, not the fix. */
+/* 1.1rem matches .tf-coverage-reasons, the list this class sits beside; a
+ * fourth indention for the same list would be the inconsistency, not the fix. */
 .tf-detail-list {
   padding-left: 1.1rem;
 }
@@ -807,11 +754,6 @@ h4 {
 .tf-inline-row {
   display: flex;
   gap: var(--tf-space-2);
-}
-
-.tf-inline-row-wrap {
-  flex-wrap: wrap;
-  gap: var(--tf-space-3);
 }
 
 /* The coverage verdict's reason lines. The panel that carries them is styled
@@ -840,64 +782,7 @@ h4 {
 .tf-coverage-reasons {
   margin: 0.35rem 0 0;
   padding-left: 1.1rem;
-  font-size: 0.85rem;
-}
-
-/*
- * The re-scan remedy.
-
- * Styled as a plain button rather than a link so it does not read as
- * navigation: it does not move the reader anywhere, it runs the analysis again,
- * and a link would promise the wrong thing.
- */
-.tf-coverage-action {
-  margin-top: 0.5rem;
-  padding: 0.35rem 0.7rem;
-  border: 1px solid var(--tf-border);
-  border-radius: 4px;
-  background-color: var(--tf-surface);
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.tf-coverage-action:hover {
-  border-color: var(--tf-accent);
-}
-
-/*
- * The post-apply result block (spec §19).
- *
- * Same panel treatment as the coverage banner, and the same asymmetry: the
- * border carries the verdict, the surface is the theme's own, so neither can
- * disagree with the page in light or dark mode. A *partial* apply is a failure
- * of the operation the user asked for — some writes landed and some did not —
- * so it takes the danger border rather than a warning one.
- */
-.tf-apply-result {
-  margin-top: 1rem;
-  padding: 0.75rem;
-  border: 1px solid var(--tf-border);
-  border-radius: 4px;
-  background-color: var(--tf-surface);
-}
-
-.tf-apply-result-partial {
-  border-color: var(--tf-danger);
-}
-
-.tf-apply-result-list {
-  margin: 0.5rem 0 0;
-  padding-left: 1.1rem;
-  font-size: 0.85rem;
-}
-
-.tf-apply-result-ok {
-  color: var(--tf-success);
-}
-
-.tf-apply-result-bad {
-  color: var(--tf-danger);
+  font-size: var(--tf-font-caption);
 }
 
 /*
@@ -920,7 +805,7 @@ h4 {
 .tf-standard-block legend {
   padding: 0 0.3rem;
   color: var(--tf-muted);
-  font-size: 0.75rem;
+  font-size: var(--tf-font-annotation);
   font-weight: 600;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -938,95 +823,14 @@ h4 {
 .tf-subheading {
   margin: 0.9rem 0 0.2rem;
   color: var(--tf-text);
-  font-size: 0.8rem;
+  font-size: var(--tf-font-caption);
   font-weight: 600;
   letter-spacing: 0.02em;
-}
-
-/*
- * An inline add/remove control.
- *
- * `border: 0` with an inherited `color` and `background: none` is deliberate: a
- * hard-coded background or border colour is exactly what makes a control ignore
- * the host theme (UX-4a). This button has no paint of its own, so it inherits the
- * pane's dark or light surface from whatever the theme says.
- */
-.tf-link-button {
-  align-self: flex-start;
-  padding: 0.2rem 0;
-  border: 0;
-  background: none;
-  color: var(--tf-accent);
-  font: inherit;
-  font-size: 0.8rem;
-  text-decoration: underline;
-  cursor: pointer;
 }
 
 .tf-pending-actions {
   display: flex;
   gap: 0.5rem;
-}
-
-/* Pending Changes is a list of cards, not a table (spec §17). The table it
-   replaced was five columns wide in a pane that can be 320px across, so every
-   cell was one word wide and the wrapper scrolled horizontally — a horizontally
-   scrolling list of corrections is a list nobody can read at a glance. One card
-   per change gives the before/after comparison the full width it needs. */
-.tf-pending-cards {
-  list-style: none;
-  margin: 0 0 1rem;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.tf-pending-card {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--tf-border);
-  border-radius: 4px;
-  background: var(--tf-surface);
-}
-
-.tf-pending-card-heading {
-  margin: 0 0 0.25rem;
-  font-size: 0.95rem;
-}
-
-.tf-pending-card-diff {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-}
-
-/* The labels are small and the values are not, so the reader can see which is
-   which at a glance without reading either. */
-.tf-pending-card-label {
-  margin: 0.25rem 0 0;
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--tf-muted);
-}
-
-.tf-pending-card-value {
-  margin: 0;
-}
-
-.tf-pending-card-state {
-  margin: 0.5rem 0 0.25rem;
-  color: var(--tf-muted);
-}
-
-.tf-pending-card-actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.tf-conflict-list {
-  margin-bottom: 0.5rem;
-  color: var(--tf-danger);
 }
 
 .tf-app-header {
@@ -1078,6 +882,7 @@ h4 {
 
 .tf-nav-panel-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -1088,7 +893,6 @@ h4 {
 
 .tf-nav-panel-header h2 {
   margin: 0;
-  font-size: 16px;
 }
 
 .tf-nav-drawer {
@@ -1109,7 +913,7 @@ h4 {
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--tf-text-muted);
+  color: var(--tf-muted);
 }
 
 .tf-nav-drawer button {
@@ -1137,30 +941,7 @@ h4 {
 .tf-settings-note {
   margin: 0 0 8px;
   color: var(--tf-muted);
-  font-size: 12px;
-}
-
-/* A consent that is deliberately separate from the ones above it. The rule and
-   the gap exist to say "this is a different decision", not to decorate it. */
-.tf-consent-block {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--tf-border);
-}
-
-.tf-header-actions,
-.tf-breadcrumbs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.tf-header-actions {
-  margin-top: 0.75rem;
-}
-
-.tf-breadcrumbs {
-  margin-bottom: 0.75rem;
+  font-size: var(--tf-font-caption);
 }
 
 .tf-debug-warning {
@@ -1184,51 +965,11 @@ h4 {
 
 .tf-sub {
   color: var(--tf-muted);
-  font-size: 12px;
+  font-size: var(--tf-font-caption);
   margin-top: 4px;
   display: block;
 }
 
-/* The Home checklist. A row is a status plus a remedy, so the status is a
-   heading and the remedy is a button beneath it rather than two controls on one
-   line — the reader has to be able to act on the row without hunting for which
-   of several labels belongs to it. */
-.tf-setup-list {
-  display: grid;
-  gap: 10px;
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tf-setup-row {
-  display: grid;
-  gap: 6px;
-  padding: 12px;
-  border: 1px solid var(--tf-border);
-  border-radius: 6px;
-  background: var(--tf-surface-subtle);
-}
-
-.tf-setup-row-blocked {
-  border-left: 3px solid var(--tf-warning-border);
-}
-
-.tf-setup-row-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.tf-setup-row-label {
-  margin: 0;
-  font-size: 0.95rem;
-  font-weight: 600;
-}
-
-.tf-settings-page,
 .tf-settings-section {
   display: grid;
   gap: 12px;
@@ -1243,7 +984,6 @@ h4 {
 
 .tf-settings-section h2 {
   margin: 0;
-  font-size: 16px;
 }
 
 .tf-settings-fields {

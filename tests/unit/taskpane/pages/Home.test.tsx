@@ -12,7 +12,7 @@ const ITEMS: readonly SetupItem[] = [
     ready: false,
     blocked: "Scanning this document and applying corrections are unavailable until one exists.",
     destination: "profile",
-    control: "Deterministic Style Profile → Save draft",
+    control: "Deterministic Style → Save draft",
   },
   {
     id: "semanticProfile",
@@ -58,9 +58,7 @@ describe("Home", () => {
   it("names the page and the control on every blocking row", () => {
     render(<Home state={state()} onNavigate={vi.fn()} />);
 
-    expect(
-      screen.getByRole("button", { name: "Save draft: Deterministic Style Profile" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save draft: Deterministic Style" })).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "Create empty profile: Semantic Style" }),
     ).toBeTruthy();
@@ -74,9 +72,7 @@ describe("Home", () => {
     const onNavigate = vi.fn();
     render(<Home state={state()} onNavigate={onNavigate} />);
 
-    await user.click(
-      screen.getByRole("button", { name: "Save draft: Deterministic Style Profile" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Save draft: Deterministic Style" }));
     await user.click(screen.getByRole("button", { name: "Create empty profile: Semantic Style" }));
     await user.click(screen.getByRole("button", { name: "Connect a provider: LLM Settings" }));
 

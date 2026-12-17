@@ -33,7 +33,7 @@
 
 import React from "react";
 import { Button, makeStyles, tokens } from "@fluentui/react-components";
-import { useOptionalShellAnnouncement } from "../shell/announcementContext";
+import { useShellAnnouncer } from "../shell/announcementContext";
 import {
   collapsedCount,
   groupConsistencyIssues,
@@ -208,7 +208,7 @@ export default function ConsistencyReviewResults({
   const { coverage, issues } = report;
   const groups = groupConsistencyIssues(issues);
   const collapsed = collapsedCount(groups);
-  const announcement = useOptionalShellAnnouncement();
+  const announce = useShellAnnouncer();
 
   /*
    * Stepping, and one announcement for it.
@@ -253,7 +253,7 @@ export default function ConsistencyReviewResults({
     setPosition(next);
     setScrollRequests((count) => count + 1);
     setAnnounced({ at: requests.current, index: next });
-    announcement?.announce(`Contradiction ${next + 1} of ${groups.length}`);
+    announce(`Contradiction ${next + 1} of ${groups.length}`);
   }
 
   return (
@@ -277,9 +277,7 @@ export default function ConsistencyReviewResults({
             : "No language model was used in this run. Only directly comparable differences were found."}
         </p>
         {coverage.limitations.map((limitation) => (
-          <p key={limitation} role="alert">
-            {limitation}
-          </p>
+          <p key={limitation}>{limitation}</p>
         ))}
         <DisclosurePanel title="Checks performed">
           <ul>
@@ -332,19 +330,14 @@ export default function ConsistencyReviewResults({
             Next contradiction
           </Button>
           {/*
-            One element, doing both jobs: showing where you are, and announcing
-            that you moved. Splitting them was the wrong instinct — two elements
-            each holding the count means two things to keep in step and two
-            counts on screen.
+            The visible position count is plain text. Movement is spoken through
+            the pane's one shell live region by `step()`, not by this element, so
+            there is no second announcement source.
 
-            `announced` is null until the first step, and falls back to
-            `position` so the count is visible on first render rather than
-            appearing only once the user moves. A live region populated at
-            insertion is not announced by a screen reader — only subsequent
-            mutations are — so this speaks on arrival, not on mount. After a
-            step the two are the same index, and on a burst only the last click's
-            counter reaches the DOM, which is what collapses three announcements
-            into one.
+            `announced` is null until the first step, and falls back to `position`
+            so the count is visible on first render. After a step the two match,
+            and a burst collapses to the last click because React coalesces the
+            state updates into one render.
           */}
           <span className="tf-sub">
             {`Contradiction ${(announced?.index ?? position) + 1} of ${groups.length}`}
