@@ -3,8 +3,8 @@
 > **Status:** Proposed. Awaiting approval before implementation.
 >
 > **Input documents:**
-> [`ToneForge_HOME_AND_UNIFIED_FLUENT_UX_IMPLEMENTATION.md`](../systematic review/ToneForge_HOME_AND_UNIFIED_FLUENT_UX_IMPLEMENTATION.md) (the target spec)
-> and [`ToneForge_LLM_SETTINGS_SYSTEMATIC_IMPLEMENTATION.md`](../systematic review/ToneForge_LLM_SETTINGS_SYSTEMATIC_IMPLEMENTATION.md) (the LLM settings split).
+> `ToneForge_HOME_AND_UNIFIED_FLUENT_UX_IMPLEMENTATION.md` (in the untracked `systematic review/` folder; the target spec)
+> and `ToneForge_LLM_SETTINGS_SYSTEMATIC_IMPLEMENTATION.md` (in the untracked `systematic review/` folder; the LLM settings split).
 >
 > **Canonical governance:** [`ROADMAP.md`](../ROADMAP.md) is the status ledger; [`docs/architecture.md`](../docs/architecture.md) is the module-boundary authority; [`docs/decision-log.md`](../docs/decision-log.md) records the ADRs this plan creates.
 
