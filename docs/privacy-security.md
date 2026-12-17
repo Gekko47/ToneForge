@@ -25,8 +25,8 @@ security posture and known limitations.
 - **OpenRouter transient user key**: OpenRouter is the one user-held-key
   exception (ADR-0050). `OpenRouterConnectionSettings.tsx`, mounted from the LLM
   Settings page through `RoleConnectionCard.tsx`, holds the key in component
-  state only, submits it once over the loopback same-origin,
-  session-nonce-protected channel, and drops it when that request settles —
+  state only, submits it once over the loopback same-origin (or session-nonce)
+  channel, and drops it when that request settles —
   success or failure. The local development gateway holds the key in memory
   only; only the opaque connection reference is persisted, and
   `LlmSettingsDraft` has no field that could retain the key. This remains a
@@ -43,11 +43,11 @@ security posture and known limitations.
   string field that is not in the known-safe set causes the test to fail.
 - **Document text**: read locally for deterministic analysis. It is sent to an
   LLM only after the user explicitly enables the corresponding review consent.
-- **Spot review consent**: selection and paragraph review share the explicit
-  spot consent and are limited by the context minimizer.
-- **Full-document consent**: whole-document review has a separate consent flag,
-  excludes protected nodes, and uses bounded batches. Partial results are never
-  presented as complete.
+- **Review consents**: two independent flags gate model egress — `semanticOptIn`
+  for the semantic review and `consistencyReviewConsent` for the cross-report
+  consistency review. Both default to `false` and neither is derived from the
+  other. The retired spot and full-document consent flags are migration-only
+  (ADR-0055).
 - **Telemetry**: disabled by default. No analytics endpoint is configured.
 
 ## Prompt safety
@@ -106,14 +106,15 @@ security posture and known limitations.
 The consistency engine is the widest data-egress surface in the product and is
 governed separately from every other review.
 
-**Three consents, none of which implies another.** Spot review,
-full-document review, and semantic opt-in are all scope-specific. A fourth flag,
-`settings.consistencyReviewConsent` (state v9), gates the consistency engine
-alone. It defaults to `false`, `migrateV8ToV9` sets it to `false` rather than
-deriving it, and `normalizeSettings` re-derives every consent flag from a strict
-boolean so a persisted `"yes"` or `1` reads as a refusal rather than as
-permission. A user who agreed to send a selection has not agreed to send a whole
-document to be compared against itself.
+**Two consents, neither of which implies the other.** `semanticOptIn` gates the
+semantic review and `consistencyReviewConsent` gates the cross-report consistency
+engine alone. Each defaults to `false`, and `normalizeSettings` re-derives every
+consent flag from a strict boolean so a persisted `"yes"` or `1` reads as a
+refusal rather than as permission. `consistencyReviewConsent` was introduced at
+state v9 (migrated to `false`, never derived), and the retired spot and
+full-document consent flags are migration-only (ADR-0055). A user who agreed to
+send a selection has not agreed to send a whole document to be compared against
+itself.
 
 **One consent governs the one feature that needs it.** Per ADR-0055 the task pane
 now presents a single AI Review, the cross-report consistency check, so

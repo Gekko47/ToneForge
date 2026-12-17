@@ -93,26 +93,39 @@ Word-host evidence remain external and are not PASS. The full `npm run verify`
 graph passed all stages with the `word-host-evidence` gate still open; no
 Word-host or release verification is claimed (ADR-0051 remains open). The
 close-out is recorded in a conventional commit; no existing commit was amended.
-Batch B7 (cross-cutting close-out: S16 then S17) is in progress. S16 (test
-infrastructure, coverage, fixtures, guards) had a senior-reviewer discovery
-pass (S16-F01–S16-F17: 4 Major, 13 Minor), a test-only fix pass committed as
-`6df9973` (`test: close test infrastructure and coverage findings`), and a
-read-only senior re-review that returned **Approve with changes
-(documentation/truthfulness nits only) — 0 Blockers, 0 Majors; all
+Batch B7 (cross-cutting close-out: S16 then S17) is **closed at code level**.
+S16 (test infrastructure, coverage, fixtures, guards) had a senior-reviewer
+discovery pass (S16-F01–S16-F17: 4 Major, 13 Minor), a test-only fix pass
+committed as `6df9973` (`test: close test infrastructure and coverage
+findings`), and a read-only senior re-review that returned **Approve with
+changes (documentation/truthfulness nits only) — 0 Blockers, 0 Majors; all
 S16-F01–S16-F17 closed** — with two new minor documentation nits (S16-F18,
-S16-F19). Both documentation nits and two test-hygiene nits are fixed in the
-close-out pass recorded at the bottom of this file, so S16 open-finding counts
-are now **0 Blockers, 0 Majors, 0 Minors, 0 Nits**. S16 is **closed at code
-level** by `6df9973` and the close-out commit; B7 remains in progress with S17
-next. The stale `toneforge-testing` skill baseline and timeout claim are
-recorded as an S17-owned deferred observation (no skill file was edited in this
-close-out). External gates are unchanged: `word-host-evidence` remains pending
-(a human step in real Word, ADR-0051, `docs/manual-verification.md`); the host
-matrix recorded state remains 4 hosts / 0 fully passing
-(`build/verification/host-matrix.md`); `release:check` remains blocked. No
-Word-host or release verification is claimed.
+S16-F19). Both documentation nits and two test-hygiene nits were fixed in the
+S16 close-out pass (`9d7e4b4`), so S16 open-finding counts are **0 Blockers, 0
+Majors, 0 Minors, 0 Nits**. S16 is **closed at code level** by `6df9973` and
+`9d7e4b4`.
+S17 (documentation, ADR, privacy and status truth) had a senior-reviewer
+discovery pass (S17-F01–S17-F12: 1 Major, 11 Minor), a docs-only fix pass
+committed as `deaca8e` (`docs: reconcile s17 documentation, adr and status
+truth`), and a read-only senior re-verification that returned **ACCEPT WITH
+MINOR NOTES — 0 Blockers, 0 Majors; all S17-F01–S17-F12 closed** — raising four
+non-blocking residuals (S17-F13–S17-F16: 3 Minor, 1 Nit). All four are fixed in
+the S17 close-out pass recorded at the bottom of this file, so S17
+open-finding counts are **0 Blockers, 0 Majors, 0 Minors, 0 Nits**. S17 is
+**closed at code level** by `deaca8e` and the S17 close-out commit. The
+`toneforge-testing` skill baseline and timeout claim were reconciled in
+`deaca8e`: both skill roots contain the same 11 canonical skills (validator
+parity), the measured baseline is 279 test files / 4209 tests, and the skill's
+20 s claim matches `tests/setup.ts:15` (`asyncUtilTimeout: 20_000`); the stale
+items were the `vitest.config.ts:43` citation (now `:49`) and the
+`vitest.config.ts:46` "(10s)" comment. Batch B7 is the final batch in the review
+plan; no further review batch follows. External gates are unchanged:
+`word-host-evidence` remains pending (a human step in real Word, ADR-0051,
+`docs/manual-verification.md`); the host matrix recorded state remains 4 hosts /
+0 fully passing (`build/verification/host-matrix.md`); `release:check` remains
+blocked. No Word-host or release verification is claimed.
 Findings IDs refer to the Senior Reviewer
-B1/B2/B3/B4/S08/S09/S10/S11a/S11b/S11c/S12/S13/S14/S15/S16 baselines and re-reviews.
+B1/B2/B3/B4/S08/S09/S10/S11a/S11b/S11c/S12/S13/S14/S15/S16/S17 baselines and re-reviews.
 
 Verification commands and outcomes are recorded at the bottom of this file. A
 green automated run is not a release claim; the human Word-host evidence gate
@@ -2272,3 +2285,85 @@ Verification commands and outcomes (close-out):
   remain external and are not recorded as PASS.
 - The close-out is recorded in a single conventional commit with parent
   `6df9973`; `6df9973` was not amended and nothing was pushed.
+
+## B7/S17 close-out — senior re-verification verdict and closure
+
+S17 (documentation, ADR, privacy and status truth reconciliation; scope defined
+in `plans/systematic-codebase-review-plan.md` — `ROADMAP.md` status, supporting
+docs, ADRs, plans, README, both skill roots, and the docs/skills validators) had
+a read-only senior-reviewer discovery pass producing 12 findings (S17-F01–S17-F12:
+1 Major, 11 Minor; 0 Blocker). The docs-only fix pass was committed as
+`deaca8e4d5f819267709c79d97554dbae2cd5db9` (`docs: reconcile s17 documentation,
+adr and status truth`; parent `9d7e4b4`, 28 files changed); `npm run verify`
+passed on that commit. A read-only senior re-verification of `deaca8e` returned
+**ACCEPT WITH MINOR NOTES — 0 Blockers, 0 Majors; all S17-F01–S17-F12 closed**,
+raising four non-blocking residuals (S17-F13, S17-F14, S17-F15 Minor; S17-F16
+Nit). All four are fixed in this close-out pass, so S17 open-finding counts are
+now **0 Blockers, 0 Majors, 0 Minors, 0 Nits**. S17 is **closed at code level**
+by `deaca8e` and the S17 close-out commit; batch B7 is **closed at code level**.
+
+### B7/S17 findings S17-F01–S17-F12 (original discovery IDs)
+
+| Finding | Severity | Status           | Title and location / fix summary                                                                                                                                                                                                                                                     | Verification after fix                                                                                                          |
+| ------- | -------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| S17-F01 | Major    | Fixed in deaca8e | Privacy doc says API keys are "not accepted by the Settings form" and omits the OpenRouter transient key path. Corrected the credentials wording and added the ADR-0050 OpenRouter transient-key bullet in `docs/privacy-security.md`.                                               | Verified closed by the read-only senior re-verification of `deaca8e`.                                                           |
+| S17-F02 | Minor    | Fixed in deaca8e | ROADMAP and project-state quote superseded test counts and coverage figures. Updated to 279 files / 4209 tests / 93.72% lines and statements / 84.14% branches / 95.67% functions, keeping the dated earlier measurement as history.                                                 | Verified closed by the read-only senior re-verification of `deaca8e`.                                                           |
+| S17-F03 | Minor    | Fixed in deaca8e | ROADMAP still claims spot/full-document consent settings exist and counts six skills. Privacy gate now states the two independent consents with retired flags migration-only; Stage 03 evidence now states 11 canonical skills in both roots.                                        | Verified closed by the read-only senior re-verification of `deaca8e`; the residual Data handling bullets were filed as S17-F13. |
+| S17-F04 | Minor    | Fixed in deaca8e | Architecture still calls provider/C1-C10 planned and spot/full review active; project-state says "Fluent v8 dashboard". Architecture now marks Phases 1–5 delivered, Phase 6 HELD, the semantic review engine consumer, and the two-consent model; project-state says Fluent v9.     | Verified closed by the read-only senior re-verification of `deaca8e`.                                                           |
+| S17-F05 | Minor    | Fixed in deaca8e | toneforge-testing baseline is stale; vitest.config.ts line citation stale; "20 s" timeout claim is correct. Both skill roots updated to the measured baseline, citation corrected to `vitest.config.ts:49`, and the `vitest.config.ts:46` and `tests/setup.ts:8` comments corrected. | Verified closed by the read-only senior re-verification of `deaca8e`.                                                           |
+| S17-F06 | Minor    | Fixed in deaca8e | Skill and project-state line anchors drifted after B1–B6 edits; validators do not detect it. Refreshed the anchors in both skill roots and `docs/project-state.md`.                                                                                                                  | Verified closed by the read-only senior re-verification of `deaca8e`.                                                           |
+| S17-F07 | Minor    | Fixed in deaca8e | CHANGELOG and active plans still describe removed consistency helpers and the quadratic 400-statement bound. Added `_Correction (S17-F07)` notes and marked the superseded plans historical.                                                                                         | Verified closed by the read-only senior re-verification of `deaca8e`; the residual stale comment was filed as S17-F15.          |
+| S17-F08 | Minor    | Fixed in deaca8e | navigation-and-tab-restructure-plan is "ready to implement" but references removed rewrite() and ANTHROPIC_OAUTH_ENABLED. Marked the plan historical/superseded and removed the stale instructions.                                                                                  | Verified closed by the read-only senior re-verification of `deaca8e`.                                                           |
+| S17-F09 | Minor    | Fixed in deaca8e | ADR-0057 status remains Accepted though ADR-0130 explicitly supersedes it. Set ADR-0057 status to Superseded by ADR-0130 (2026-10-09) in `docs/decision-log.md`.                                                                                                                     | Verified closed by the read-only senior re-verification of `deaca8e`.                                                           |
+| S17-F10 | Minor    | Fixed in deaca8e | Several plans cite line numbers past EOF; check-docs strips :line and only checks existence. Corrected the past-EOF anchors across the plans; `scripts/check-docs.mjs` was left unchanged.                                                                                           | Verified closed by the read-only senior re-verification of `deaca8e`.                                                           |
+| S17-F11 | Minor    | Fixed in deaca8e | Onboarding lists six skills and calls .cline the "fuller set" though both roots hold the same eleven. Onboarding now lists all 11 canonical skills and states parity is enforced by `skills:validate`.                                                                               | Verified closed by the read-only senior re-verification of `deaca8e`.                                                           |
+| S17-F12 | Minor    | Fixed in deaca8e | Storage docs do not state that state writes are best-effort (logged, never thrown). Documented the best-effort persistence contract in `docs/privacy-security.md` and `docs/architecture.md`; ledger rows updated to Closed by S17-F12.                                              | Verified closed by the read-only senior re-verification of `deaca8e`.                                                           |
+
+Corrected truth notes (S17-F05):
+
+- The `toneforge-testing` skill's 20 s claim is **TRUE**: `tests/setup.ts:15`
+  configures `asyncUtilTimeout: 20_000`.
+- The stale items were the skill's `vitest.config.ts:43` citation (now `:49`),
+  the `vitest.config.ts:46` comment `asyncUtilTimeout (10s)` (now 20 s), the
+  skill baseline, and the inverted framing at ledger line ~2257.
+- Measured truth baseline: 279 test files, 4209 tests, 93.72% statements,
+  93.72% lines, 84.14% branches, 95.67% functions.
+
+### B7/S17 re-verification residuals S17-F13–S17-F16
+
+| Finding | Severity | Status                            | Title and summary                                                                                                                                                                                                                                                                                                                                                                                       | Verification outcome                                                                   |
+| ------- | -------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| S17-F13 | Minor    | Fixed in the S17 close-out commit | Privacy Data handling still lists retired spot/full-document consents as current (`docs/privacy-security.md:46–50`). Replaced with the two current independent consents (`semanticOptIn`, `consistencyReviewConsent`), both defaulting to `false` and never derived from another flag, with the retired flags tagged migration-only; also corrected the stale "Three consents" paragraph at `:109–116`. | `npm run docs:validate`, `npm run format`, and the full `npm run verify` graph passed. |
+| S17-F14 | Minor    | Fixed in the S17 close-out commit | Phase 5 consistency row still calls `consistencyReviewConsent` a "third consent" (`docs/project-state.md:37`). Qualified the wording as historical and stated the current two-consent model, leaving the row's historical facts (state v9 and the rest) unchanged.                                                                                                                                      | `npm run docs:validate`, `npm run format`, and the full `npm run verify` graph passed. |
+| S17-F15 | Minor    | Fixed in the S17 close-out commit | `sampleQuality.ts` comment cites removed `CONSISTENCY_DEFAULT_MAX_STATEMENTS` (`src/style/sampleQuality.ts:17`). Changed only the stale symbol in the comment to `CONSISTENCY_DEFAULT_MAX_PER_SUBJECT`; no behavioural change.                                                                                                                                                                          | `npm run lint`, `npm run format`, and the full `npm run verify` graph passed.          |
+| S17-F16 | Nit      | Fixed in the S17 close-out commit | OpenRouter channel wording reads as same-origin AND session-nonce (`docs/privacy-security.md:28–29`). Changed to "loopback same-origin (or session-nonce) channel", matching `scripts/dev-gateway.mjs:261–262` and ADR-0050 at `docs/decision-log.md:609`.                                                                                                                                              | `npm run docs:validate`, `npm run format`, and the full `npm run verify` graph passed. |
+
+No other ledger rows referenced S17-F13–S17-F16.
+
+### B7/S17 close-out verification
+
+- `npm run docs:validate` — passed (157 Markdown files).
+- `npm run skills:validate` — passed (2 skill roots validated; 11 skills per
+  root with content parity; 9 rule files per root).
+- `npm run format` — passed (Prettier check only).
+- `npm run verify` — passed the `toneforge-repository-v1` graph in order:
+  `typecheck`, `lint`, `format`, `secret-scan`, `docs`, `skills`, `test`,
+  `coverage`, `build-artifacts`, `built-secret-scan`, `manifest`, `package`,
+  `package-check`. Open external gate reported by the graph: `word-host-evidence`
+  — **pending**.
+- `npm run release:check` — **blocked** as expected (non-zero exit; the hard
+  human Word-host evidence gate is open). It was not made to pass.
+- `npm run host:matrix` — recorded state remains 4 hosts, **0 fully passing**
+  (`ROADMAP.md:417`; `build/verification/host-matrix.md`).
+- External gates, stated truthfully: `word-host-evidence` pending (ADR-0051); a
+  green automated run is not a release claim; no real Word host, visual, or
+  assistive-technology evidence was produced by this close-out;
+  `release:check` remains blocked.
+- Batch B7 status: S16 is closed at code level by `6df9973` (fix) and `9d7e4b4`
+  (close-out); S17 is closed at code level by `deaca8e` (fix) and the S17
+  close-out commit. Batch B7 is closed at code level; B7 is the final batch in
+  the review plan.
+- `deaca8e` was not amended, nothing was pushed, ROADMAP stage statuses were
+  unchanged by this close-out, and no `scripts/**` or other `src/**` files were
+  touched (only the comment-only change in `src/style/sampleQuality.ts`);
+  `.cline/skills` and `.roo/skills` remain identical.

@@ -14,7 +14,7 @@ import type { CapturedSample } from "./sampleCapture";
  *
  * **A band is a statement of confidence, not a permission.** Exported so the
  * badge, the gate and the tests cannot quote different numbers — the same
- * discipline `CONSISTENCY_DEFAULT_MAX_STATEMENTS` follows. These are product
+ * discipline `CONSISTENCY_DEFAULT_MAX_PER_SUBJECT` follows. These are product
  * thresholds, not measurements, and the numbers are here so that changing one is
  * a deliberate edit rather than a coincidence between three files (D7).
  */
