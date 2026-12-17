@@ -2064,3 +2064,56 @@ Verification commands and outcomes:
 - Truthfulness note: automated stages passed, but a green automated run is not
   a release claim. Visual, assistive-technology, and real Word-host evidence
   remain external and are not recorded as PASS.
+
+### B6/S15 close-out follow-up — S15-U04
+
+Senior re-verification of the `c4bfd889` close-out returned **READY TO CLOSE
+for S15 / batch B6 at code level** with **0 Blockers, 0 Majors, 0 Minors, and
+1 optional docs-only Nit (S15-U04)**, explicitly non-blocking; re-review was
+not required. S15-U04 is fixed in this follow-up, so S15 open-finding counts
+remain **0 Blockers, 0 Majors, 0 Minors, 0 Nits**.
+
+#### B6/S15 close-out follow-up finding S15-U04 (plan §6 format)
+
+```text
+Finding ID: S15-U04
+Title: Plan §3 still names the removed Section primitive in the present tense
+Severity: nit (optional, docs-only, non-blocking)
+System: S15 — Taskpane UI/UX, theme and accessibility
+Owner system / affected systems: S15 / S15
+Evidence:
+  - plans/taskpane-modern-ux-refactor-plan.md — §3 "Design language to adopt" (~line 194) read "Every page is a `PageContainer` of `Section`s. A `Section` owns an optional divider..." as present primitives
+  - src/taskpane/shell/Section.tsx was deleted under S15-F10; plan lines ~52 and ~543 already annotate that removal
+  - Senior re-review of c4bfd889 returned READY TO CLOSE with 0 Blockers / 0 Majors / 0 Minors / 1 optional docs-only Nit (S15-U04), non-blocking, re-review not required
+Violated invariant: docs alignment and truthfulness of claims; the design-language section named a removed primitive as if it still existed
+Impact: documentation drift only; no runtime, safety, privacy, or accessibility behaviour affected
+Recommendation: add a past-tense or removal parenthetical at line ~194 matching the S15-F10 treatment at lines 52 and 543
+Fix class: docs
+Verification after fix: npm run docs:validate and npm run format pass; plan §3 no longer names `Section` as a present primitive
+Re-review required: no (optional docs-only nit; senior re-review explicitly did not require it)
+```
+
+#### B6/S15 close-out follow-up disposition
+
+| Finding | Severity | Status                  | Summary                                                                                                                         | Verification outcome                                                                   |
+| ------- | -------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| S15-U04 | Nit      | Fixed in this follow-up | Updated plan §3 to record that the shared `Section` primitive was later removed as unused (S15-F10), matching lines 52 and 543. | `npm run docs:validate`, `npm run format`, and the full `npm run verify` graph passed. |
+
+S15-U04 was docs-only and non-blocking; no re-review was required. The
+`26783846` verified-fix commit and the `c4bfd889` close-out commit were not
+amended, and nothing was pushed.
+
+External gates remain unchanged: `word-host-evidence` remains **pending**
+(ADR-0051); the host matrix recorded state remains 4 hosts, 0 fully passing
+(`npm run host:matrix` was not run); visual, assistive-technology, and real
+Word-host evidence remain external and are never recorded as PASS. No visual,
+AT, or host PASS is claimed. Automated verification passed, but a green
+automated run is not a release.
+
+Verification commands and outcomes:
+
+- `npm run verify` — passed the `toneforge-repository-v1` graph in order:
+  `typecheck`, `lint`, `format`, `secret-scan`, `docs`, `skills`, `test`,
+  `coverage`, `build-artifacts`, `built-secret-scan`, `manifest`, `package`,
+  `package-check`.
+- `npm run host:matrix` was not run.

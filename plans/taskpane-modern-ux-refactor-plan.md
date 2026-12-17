@@ -191,11 +191,12 @@ Blast radius, verified:
 
 ## 3. Design language to adopt
 
-**Rhythm.** Every page is a `PageContainer` of `Section`s. A `Section` owns an
-optional divider, a heading row (title, one-line summary, right-aligned actions
-or pills) and a body. Sections are separated by one divider, never by arbitrary
-`margin-top` on cards. Reading stays continuous because the divider is a rule,
-not a gap.
+**Rhythm.** Every page is a `PageContainer` of sections (the shared `Section`
+primitive that composed them was later removed as unused, S15-F10). That
+primitive owned an optional divider, a heading row (title, one-line summary,
+right-aligned actions or pills) and a body. Sections are separated by one
+divider, never by arbitrary `margin-top` on cards. Reading stays continuous
+because the divider is a rule, not a gap.
 
 **Density.** One visible line per fact. Anything longer than one clause becomes a
 tooltip on a named element, a collapsed `DisclosurePanel`, or a detail page. The
