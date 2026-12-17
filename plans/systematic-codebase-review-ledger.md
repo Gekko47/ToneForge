@@ -75,15 +75,26 @@ R01–R08, and S01/S02 were verified intact. S14-U01 (note wording) and S14-U02
 (stray zero-byte untracked file deleted) are fixed; S14-U03 (test-strength
 observation) is deferred to S16 as an accepted optional nit. S14 is **verified —
 closed at code level** as recorded in the "B6/S14 close-out — senior
-re-verification verdict and closure" section below. Batch B6 remains open: S14
-is half closed and S15 (taskpane UI/UX, theme and accessibility) has not
-started. S14-F09 remains an external Word-host limitation under ADR-0051 (not
-closed). The full `npm run verify` graph passed all stages with the
-`word-host-evidence` gate still open; no Word-host or release verification is
-claimed (ADR-0051 remains open). No commit was created in any of these passes.
+re-verification verdict and closure" section below. S15 (taskpane UI/UX, theme
+and accessibility) has since completed two fix passes (S15-F01–S15-F14 and
+S15-U01–S15-U02 in the first; S15-F15–S15-F17 and S15-U03 in the second) and a
+read-only senior re-review that returned **READY TO CLOSE for S15 at code
+level** — 0 Blockers, 0 Majors, 1 new docs-only Minor (S15-F18), 0 Nits;
+S15-F15, S15-F16, S15-F17 and S15-U03 verified fixed; S15-F01–S15-F14 and
+S15-U01–S15-U02 remain verified; no regressions to the S14 concerns. S15-F18 is
+fixed in the close-out pass recorded at the bottom of this file, so S15 open
+finding counts are now **0 Blockers, 0 Majors, 0 Minors, 0 Nits**. S15 is
+**verified — closed at code level** and batch B6 (S14 + S15) is **closed at
+code level**. S14-F09 remains an external Word-host limitation under ADR-0051
+(not closed). External gates also remain open: `word-host-evidence` remains
+pending (ADR-0051); the host matrix recorded state remains 4 hosts, 0 fully
+passing (not re-run in the close-out); visual, assistive-technology and real
+Word-host evidence remain external and are not PASS. The full `npm run verify`
+graph passed all stages with the `word-host-evidence` gate still open; no
+Word-host or release verification is claimed (ADR-0051 remains open). The
+close-out is recorded in a conventional commit; no existing commit was amended.
 Findings IDs refer to the Senior Reviewer
-B1/B2/B3/B4/S08/S09/S10/S11a/S11b/S11c/S12/S13/S14 baselines and re-reviews. No
-commit was created in this pass.
+B1/B2/B3/B4/S08/S09/S10/S11a/S11b/S11c/S12/S13/S14/S15 baselines and re-reviews.
 
 Verification commands and outcomes are recorded at the bottom of this file. A
 green automated run is not a release claim; the human Word-host evidence gate
@@ -1979,3 +1990,77 @@ Verification commands and outcomes:
   re-review; batch B6 remains open. No Word-host, visual,
   assistive-technology, or release verification is claimed; the
   `word-host-evidence` gate remains pending (ADR-0051).
+
+## B6/S15 close-out — senior re-verification verdict and closure
+
+Final read-only senior re-review verdict on commit
+`26783846e6a83e358d5a21a8d95aa80ebe847c9e` (`fix(ui): apply s15 second
+accessibility and docs fix pass`): **READY TO CLOSE for S15 at code level** —
+**0 Blockers, 0 Majors, 1 new docs-only Minor (S15-F18), 0 Nits**.
+
+Verified in that re-review: S15-F15, S15-F16, S15-F17 and S15-U03 are fixed;
+S15-F01–S15-F14 and S15-U01–S15-U02 remain verified. No regressions to the S14
+concerns were found (single polite live region, Toaster with no internal
+`AriaLive`, owner-scoped announcements, assertive errors not routed through the
+polite region, `LoadingState` visual-only, `CoverageBanner`/`PaneHeader`
+unchanged, module boundaries intact, docs truthful).
+
+S15-F18 (Minor, docs-only, non-blocking) was fixed in this close-out pass, so
+S15 open-finding counts are now **0 Blockers, 0 Majors, 0 Minors, 0 Nits**.
+S15 is **verified — closed at code level**; batch B6 (S14 + S15) is **closed at
+code level**. External gates remain open: `word-host-evidence` remains pending
+(ADR-0051); the host matrix recorded state remains 4 hosts, 0 fully passing (not
+re-run in this close-out); visual, assistive-technology and real Word-host
+evidence remain external and are never recorded as PASS. S14-F09 remains an
+external Word-host limitation under ADR-0051 (not closed). The full
+`npm run verify` graph passed all automated stages with `word-host-evidence`
+still open; a green automated run is not a release.
+
+### B6/S15 close-out finding S15-F18 (plan §6 format)
+
+```text
+Finding ID: S15-F18
+Title: Stale Section primitive references remain after its S15-F10 removal
+Severity: minor
+System: S15 — Taskpane UI/UX, theme and accessibility
+Owner system / affected systems: S15 / S15, S17
+Evidence:
+  - plans/taskpane-modern-ux-refactor-plan.md — §2 landed-copy wording (~line 514) and §6 regression-protection wording (~line 883) still named `Section`/`SettingsSectionCard`
+  - ROADMAP.md — P2 shared-primitives row (~line 249) still listed `Section`
+  - docs/project-state.md — Unified Fluent v9 UX migration row (~line 42) still listed `Section` among shared primitives
+  - src/taskpane/shell/Section.tsx was deleted under S15-F10; the Section AST branch in tests/unit/taskpane/copy/sectionCopy.test.ts was removed under S15-F17
+Violated invariant: docs alignment and truthfulness of claims; stale primitive references contradict the recorded S15-F10 removal
+Impact: documentation and status drift only; no runtime, safety, privacy, or accessibility behaviour affected
+Recommendation: remove `Section` from the scan wording and current shared-primitive lists
+Fix class: docs
+Verification after fix: npm run docs:validate and npm run format pass; the named plan/ROADMAP/project-state locations no longer name `Section` as a current primitive or scan target
+Re-review required: no (docs-only minor; senior re-review returned READY TO CLOSE with this fix non-blocking)
+```
+
+### B6/S15 close-out disposition
+
+| Finding | Severity | Status                                             | Summary                                                                                                                                                                               | Verification outcome                                                                   |
+| ------- | -------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| S15-F15 | Major    | Verified — fixed by senior re-review on `26783846` | Cancellation notice routed through the shell polite controller with `useShellAnnouncementOnChange(notice)`; visible notice is plain text with no `role="alert"`.                      | Read-only senior re-review verified the fix; S15-F15 is closed.                        |
+| S15-F16 | Minor    | Verified — fixed by senior re-review on `26783846` | Verification passages in `docs/accessibility.md` and `docs/manual-verification.md` now describe actual gates; no `jsx-a11y` claim; no dependency added.                               | Read-only senior re-review verified the fix; S15-F16 is closed.                        |
+| S15-F17 | Minor    | Verified — fixed by senior re-review on `26783846` | Dead `Section` AST branch removed from `sectionCopy.test.ts`; `docs/ui-copy-audit.md` and `docs/manual-verification.md` corrected.                                                    | Read-only senior re-review verified the fix; S15-F17 is closed.                        |
+| S15-U03 | Nit      | Verified — fixed by senior re-review on `26783846` | S15-F08 ledger row corrected to 33 deleted unreferenced `.tf-*` legacy classes (116 → 83 allowlist entries).                                                                          | Read-only senior re-review verified the ledger-only correction; S15-U03 is closed.     |
+| S15-F18 | Minor    | Fixed in this close-out                            | Removed stale `Section` primitive references from `plans/taskpane-modern-ux-refactor-plan.md` (~lines 514 and 883), `ROADMAP.md` (~line 249), and `docs/project-state.md` (~line 42). | `npm run docs:validate`, `npm run format`, and the full `npm run verify` graph passed. |
+
+S15-F01–S15-F14 and S15-U01–S15-U02 remain verified; no S15 findings remain
+open. The close-out is recorded in a single conventional commit; commit
+`26783846` was not amended and nothing was pushed.
+
+Verification commands and outcomes:
+
+- `npm run verify` — passed the `toneforge-repository-v1` graph in order:
+  `typecheck`, `lint`, `format`, `secret-scan`, `docs`, `skills`, `test`,
+  `coverage`, `build-artifacts`, `built-secret-scan`, `manifest`, `package`,
+  `package-check`.
+- Open external gates reported by the graph: `word-host-evidence` — **pending**
+  (satisfied only by a human in a real Word host, never automated).
+- `npm run host:matrix` was not run in this close-out; the recorded state
+  remains 4 hosts, 0 fully passing.
+- Truthfulness note: automated stages passed, but a green automated run is not
+  a release claim. Visual, assistive-technology, and real Word-host evidence
+  remain external and are not recorded as PASS.

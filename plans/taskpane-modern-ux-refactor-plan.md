@@ -511,7 +511,7 @@ The priority content phase, deliberately mechanical because the defect is unifor
    `tests/unit/taskpane/copy/sectionCopy.test.ts`: every registry entry is within
    the thesis word budget, one sentence, and non-empty; every
    `SECTION_COPY["key"]` reference resolves and no entry is orphaned; and a
-   TypeScript AST scan resolves every `Section`/`SettingsSectionCard`
+   TypeScript AST scan resolves every `SettingsSectionCard`
    `description` prop to a registry entry with a non-vacuous reach assertion. It
    does **not** statically budget-scan arbitrary free-standing JSX prose, field
    hints, or refusals; those were compacted by hand.
@@ -880,7 +880,7 @@ counts, then run the full graph.
 - No new `.tf-*` class (Phase 0 guard).
 - No registry-backed section thesis over budget or unresolved
   (`sectionCopy.test.ts`: word/sentence budget, key resolution, no orphaned
-  entries, and an AST scan of `Section`/`SettingsSectionCard` descriptions).
+  entries, and an AST scan of `SettingsSectionCard` descriptions).
   Free-standing JSX prose is not statically budget-scanned; it was compacted
   manually and recorded in `docs/ui-copy-audit.md`.
 - No fixed pixel width, and no pixel `min-width` above 200, on a control.
