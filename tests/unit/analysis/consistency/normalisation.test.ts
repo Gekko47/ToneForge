@@ -131,9 +131,12 @@ describe("quantity normalisation equivalence", () => {
     expect(currency.unit).toBeUndefined();
     expect(quantityKey(currency)).toBe(quantityKey(normaliseValue({ raw: "1500000 USD" })));
 
-    const explicit = normaliseValue({ raw: "1.5 million USD", normalized: 1500000 });
+    const explicit = normaliseValue({ raw: "1.5 million USD", normalized: 42 });
+    expect(explicit.normalized).toBe(42);
+    expect(explicit.currency).toBe("USD");
     expect(explicit.unit).toBeUndefined();
-    expect(quantityKey(explicit)).toBe(quantityKey(currency));
+    expect(quantityKey(explicit)).toBe(quantityKey(normaliseValue({ raw: "42 USD" })));
+    expect(quantityKey(explicit)).not.toBe(quantityKey(currency));
 
     const metres = normaliseValue({ raw: "1.5 million metres" });
     expect(metres.normalized).toBe(1500000);

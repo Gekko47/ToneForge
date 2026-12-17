@@ -552,6 +552,74 @@ describe("runDeterministicReview", () => {
         false,
       );
     });
+
+    it("restricts formatting findings to the examined table when narrowed", async () => {
+      const profile = StyleProfileSchema.parse({
+        ...REVIEW_PROFILE,
+        formatting: { ...REVIEW_PROFILE.formatting, tables: EDITOR_WRITTEN_FORMATTING.tables },
+      });
+      const baseFormatting = snapshotWithStructures();
+      const formatting: FormattingSnapshot = {
+        ...baseFormatting,
+        tables: [
+          ...(baseFormatting.tables ?? []),
+          {
+            index: 1,
+            nodeId: "table-2",
+            sourcePath: "body/table/1",
+            styleName: "Table Grid",
+            headerRow: false,
+            headerRowCount: 1,
+            rowCount: 2,
+            columnCount: 2,
+          },
+        ],
+      };
+      const nodes = [
+        DocumentNodeSchema.parse({
+          nodeId: "body",
+          type: "body",
+          sourcePath: "body",
+          editable: true,
+          includedInGovernance: true,
+          includedInAIReview: true,
+        }),
+        DocumentNodeSchema.parse({
+          nodeId: "table-1",
+          type: "table",
+          text: "Table one",
+          sourcePath: "body/table/0",
+          editable: true,
+          includedInGovernance: true,
+          includedInAIReview: true,
+        }),
+        DocumentNodeSchema.parse({
+          nodeId: "table-2",
+          type: "table",
+          text: "Table two",
+          sourcePath: "body/table/1",
+          editable: true,
+          includedInGovernance: true,
+          includedInAIReview: true,
+        }),
+      ];
+      const report = await runDeterministicReview({
+        context: {
+          ...contextFor(TEXT, profile, formatting, nodes),
+          capabilities: { ...FULL_CAPABILITIES, supportsTables: true },
+        },
+        examinedNodeIds: ["table-1"],
+        incremental: true,
+        incrementalReason: "Word reported 1 changed table.",
+      });
+
+      const tableFindings = report.findings.filter(
+        (finding) => finding.category === "formatting.tableStyle",
+      );
+      expect(tableFindings.length).toBeGreaterThan(0);
+      expect(tableFindings.every((finding) => finding.nodeIds?.includes("table-1"))).toBe(true);
+      expect(tableFindings.some((finding) => finding.nodeIds?.includes("table-2"))).toBe(false);
+    });
   });
 
   describe("protected spans", () => {

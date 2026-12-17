@@ -14,23 +14,11 @@ import { expect } from "vitest";
  * rather than any string inside it.
  */
 
-/**
- * How long to wait for the Home page.
- *
- * The same budget the lazily imported pages get elsewhere in these suites: the
- * first paint is a "Loading…" fallback and the page arrives on a later tick.
- * A case that passes only in isolation is a flaky case, not a passing one.
- */
-const HOME_TIMEOUT = 5000;
-
 /** Wait until the Home command centre is on screen. */
 export async function findHome(): Promise<void> {
-  await waitFor(
-    () => {
-      expect(document.querySelector('[data-page="home"]')).not.toBeNull();
-    },
-    { timeout: HOME_TIMEOUT },
-  );
+  await waitFor(() => {
+    expect(document.querySelector('[data-page="home"]')).not.toBeNull();
+  });
 }
 
 /**

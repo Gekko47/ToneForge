@@ -1,6 +1,6 @@
 import { FindingSchema, type Finding } from "../../src/core/domain/Finding";
 import { DocumentNodeSchema } from "../../src/core/domain/DocumentSnapshot";
-import { TypographyRulesSchema } from "../../src/core/domain/StyleProfile";
+import { StyleProfileSchema, TypographyRulesSchema } from "../../src/core/domain/StyleProfile";
 import { createEmptySemanticStyleProfile } from "../../src/core/domain/SemanticStyleProfile";
 
 /**
@@ -15,7 +15,7 @@ export function sampleFinding(overrides: Partial<Finding> = {}): Finding {
     id: "22222222-2222-2222-2222-222222222222",
     kind: "deterministic",
     category: "typography.emDash",
-    message: "An em dash is used where the profile calls for a spaced en dash.",
+    message: "An em dash is used where the profile calls for a hyphen.",
     status: "new",
     severity: "warning",
     range: { start: 0, end: 12, unit: "character" },
@@ -71,7 +71,7 @@ export function sampleTypography(
   return TypographyRulesSchema.parse(overrides);
 }
 
-export const SAMPLE_PROFILE = {
+export const SAMPLE_PROFILE = StyleProfileSchema.parse({
   id: "11111111-1111-1111-1111-111111111111",
   name: "Sample",
   revision: 1,
@@ -108,8 +108,6 @@ export const SAMPLE_PROFILE = {
     ellipsis: "ellipsis",
   },
   houseStyle: {
-    preferredTerminology: {},
-    bannedTerms: [],
     // `sentenceCase` was removed with its rule and toggle (ADR-0125). Zod strips
     // the unknown key, so leaving it here would have been harmless and misleading:
     // a fixture that names a field the product does not have is a fixture that
@@ -120,4 +118,4 @@ export const SAMPLE_PROFILE = {
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
   sourceSampleIds: [],
-};
+});

@@ -55,6 +55,15 @@ function normalisedClaim(
   };
 }
 
+function evidenceLess(overrides: Partial<ExpertReportClaim> = {}): NormalisedClaim {
+  const base = normalisedClaim(overrides);
+  // ponytail: ExpertReportClaimSchema requires evidence; stripping it simulates defensive gate input.
+  return {
+    ...base,
+    claim: { ...base.claim, evidence: undefined } as unknown as ExpertReportClaim,
+  };
+}
+
 describe("R4 comparison: ClaimPairDiff", () => {
   it("builds a diff with matches, differences, and unknowns", () => {
     const left = normalisedClaim({
@@ -220,6 +229,7 @@ describe("R4 comparison: deterministicEvaluationResolver", () => {
     const resolution = resolveCandidate(candidate, [left, right]);
 
     expect(resolution.state).toBe("consistent");
+    expect(resolution.reasonCodes).toContain("equivalent-values-no-differences");
     expect(resolution.diff).not.toBeNull();
     expect(resolution.answers.length).toBeGreaterThan(0);
   });
@@ -277,6 +287,7 @@ describe("R4 comparison: deterministicEvaluationResolver", () => {
 
     expect(resolution.state).toBe("conflict");
     expect(resolution.reasonCodes.some((r) => r.includes("substantive-conflict"))).toBe(true);
+    expect(resolution.reasonCodes).toContain("substantive-conflict-proven");
   });
 
   it("classifies a candidate with different scenarios as not_comparable", () => {
@@ -916,6 +927,7 @@ describe("S11b comparison fixes", () => {
     });
     const resolution = resolveCandidate(candidateFor("C1", ["c-1", "c-2"]), [left, right]);
     expect(resolution.state).toBe("unresolved");
+    expect(resolution.reasonCodes).toContain("unresolved:E-DEFINITION-INCOMPATIBLE");
     expect(resolution.unresolved.map((u) => u.question)).toContain("E-DEFINITION-INCOMPATIBLE");
   });
 
@@ -1051,5 +1063,38 @@ describe("S11b comparison fixes", () => {
     const blocked = runPreModelGates([forecastLeft, right], "C2", diff);
     expect(blocked.proceedToModel).toBe(false);
     expect(blocked.reasonCodes).toContain("forecast-vs-actual");
+  });
+
+  it("classifies claims without evidence as not_comparable via the insufficient-evidence gate", () => {
+    // Gate 8 (insufficient-evidence) fires before gate 9 (unresolved-source-evidence) for every
+    // profile that lists both, so the unresolved-source-evidence gate is unreachable through
+    // resolveCandidate without a production gate-order change.
+    const left = evidenceLess({ id: "c-1", subjectIds: ["entity-works"] });
+    const right = evidenceLess({ id: "c-2", subjectIds: ["entity-works"] });
+
+    const resolution = resolveCandidate(candidateFor("C2", ["c-1", "c-2"]), [left, right]);
+
+    expect(resolution.state).toBe("not_comparable");
+    expect(resolution.reasonCodes).toContain("insufficient-evidence");
+  });
+
+  it("classifies C10 claims with matching scope and qualifiers as consistent", () => {
+    const left = normalisedClaim({
+      id: "c-1",
+      subjectIds: ["entity-works"],
+      scope: { kind: "universal" },
+      qualifiers: [{ text: "approximately" }],
+    });
+    const right = normalisedClaim({
+      id: "c-2",
+      subjectIds: ["entity-works"],
+      scope: { kind: "universal" },
+      qualifiers: [{ text: "approximately" }],
+    });
+
+    const resolution = resolveCandidate(candidateFor("C10", ["c-1", "c-2"]), [left, right]);
+
+    expect(resolution.state).toBe("consistent");
+    expect(resolution.reasonCodes).toContain("all-questions-answered-no-conflict");
   });
 });

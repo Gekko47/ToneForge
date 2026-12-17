@@ -447,4 +447,26 @@ describe("readReviewedText", () => {
     const result = await readReviewedText();
     expect(result).toEqual({ text: "literal", reviewed: false });
   });
+
+  it("reports reviewed: false when the second sync rejects", async () => {
+    setOffice({
+      run: async (func: (context: unknown) => Promise<unknown>) =>
+        func({
+          document: {
+            body: {
+              text: "literal",
+              load: vi.fn(),
+              getReviewedText: vi.fn(() => ({ value: "accepted", load: vi.fn() })),
+            },
+          },
+          sync: vi
+            .fn()
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(new Error("second sync failed")),
+        }),
+    });
+
+    const result = await readReviewedText();
+    expect(result).toEqual({ text: "literal", reviewed: false });
+  });
 });

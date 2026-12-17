@@ -307,6 +307,117 @@ describe("OpenRouterAdapter", () => {
     expect(instance.configured).toBe(true);
     await expect(instance.complete({ prompt: "hi" })).resolves.toBeTruthy();
   });
+
+  it("retries a timed-out request as a retryable failure", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchImpl = mockFetch(
+        (_url, init) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener(
+              "abort",
+              () => reject(new DOMException("The operation was aborted.", "AbortError")),
+              { once: true },
+            );
+          }),
+      );
+      const pending = new OpenRouterAdapter({
+        gatewayBaseUrl: GATEWAY,
+        connection: connection("openrouter"),
+        fetchImpl,
+        timeoutMs: 25,
+        maxRetries: 1,
+      })
+        .complete({ prompt: "hi" })
+        .catch((err: unknown) => err);
+      await vi.runAllTimersAsync();
+      const error = (await pending) as LlmError;
+
+      expect(error).toBeInstanceOf(LlmError);
+      expect(error.retryable).toBe(true);
+      expect(error.message).toBe("openrouter request timed out");
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+      expect(error.attemptTimings).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not retry when the caller aborts the request", async () => {
+    const controller = new AbortController();
+    const fetchImpl = mockFetch(
+      (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener(
+            "abort",
+            () => reject(new DOMException("The operation was aborted.", "AbortError")),
+            { once: true },
+          );
+          controller.abort();
+        }),
+    );
+    const error = (await new OpenRouterAdapter({
+      gatewayBaseUrl: GATEWAY,
+      connection: connection("openrouter"),
+      fetchImpl,
+      maxRetries: 2,
+    })
+      .complete({ prompt: "hi", signal: controller.signal })
+      .catch((err: unknown) => err)) as LlmError;
+
+    expect(error).toBeInstanceOf(LlmError);
+    expect(error.retryable).toBe(false);
+    expect(error.message).toBe("openrouter request aborted by caller");
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(error.attemptTimings).toHaveLength(1);
+  });
+
+  it("forwards a caller abort when AbortSignal.any is unavailable", async () => {
+    const originalAny = AbortSignal.any;
+    Object.defineProperty(AbortSignal, "any", {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+    try {
+      const controller = new AbortController();
+      let seenSignal: AbortSignal | null | undefined;
+      const fetchImpl = mockFetch(
+        (_url, init) =>
+          new Promise<Response>((_resolve, reject) => {
+            seenSignal = init?.signal;
+            init?.signal?.addEventListener(
+              "abort",
+              () => reject(new DOMException("The operation was aborted.", "AbortError")),
+              { once: true },
+            );
+            controller.abort();
+            if (init?.signal?.aborted !== true) {
+              reject(new DOMException("The operation was aborted.", "AbortError"));
+            }
+          }),
+      );
+      const error = (await new OpenRouterAdapter({
+        gatewayBaseUrl: GATEWAY,
+        connection: connection("openrouter"),
+        fetchImpl,
+      })
+        .complete({ prompt: "hi", signal: controller.signal })
+        .catch((err: unknown) => err)) as LlmError;
+
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      expect(seenSignal?.aborted).toBe(true);
+      expect(error).toBeInstanceOf(LlmError);
+      expect(error.retryable).toBe(false);
+      expect(error.message).toBe("openrouter request aborted by caller");
+    } finally {
+      Object.defineProperty(AbortSignal, "any", {
+        value: originalAny,
+        configurable: true,
+        writable: true,
+      });
+    }
+  });
 });
 
 describe("createOpenRouterConnection", () => {

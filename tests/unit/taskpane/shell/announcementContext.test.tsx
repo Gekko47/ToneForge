@@ -139,4 +139,53 @@ describe("useShellAnnouncementOnChange", () => {
     });
     expect(politeRegion()).toHaveTextContent("");
   });
+
+  it("keeps a pending surface announcement across an unchanged rerender", () => {
+    const view = render(<ProviderWithSurface message={null} />);
+    view.rerender(<ProviderWithSurface message="Profile saved." />);
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    view.rerender(<ProviderWithSurface message="Profile saved." />);
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(politeRegion()).toHaveTextContent("Profile saved.");
+  });
+
+  it("keeps the announcer callback stable when the controller identity changes", () => {
+    const captured: { announce?: (message: string) => void } = {};
+    function AnnouncerSurface(): null {
+      captured.announce = useShellAnnouncer();
+      return null;
+    }
+    function Host() {
+      return (
+        <AnnouncementProvider>
+          <AnnouncerSurface />
+        </AnnouncementProvider>
+      );
+    }
+
+    const view = render(<Host />);
+    const firstAnnounce = captured.announce;
+    act(() => {
+      captured.announce?.("First.");
+      vi.advanceTimersByTime(400);
+    });
+    expect(politeRegion()).toHaveTextContent("First.");
+
+    view.rerender(<Host />);
+    expect(captured.announce).toBe(firstAnnounce);
+
+    act(() => {
+      captured.announce?.("Second.");
+      vi.advanceTimersByTime(100);
+    });
+    view.rerender(<Host />);
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(politeRegion()).toHaveTextContent("Second.");
+  });
 });

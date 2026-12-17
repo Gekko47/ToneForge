@@ -79,7 +79,7 @@ describe("the consistency preflight", () => {
   });
 
   it("states the same cap when the whole document fits", () => {
-    render(
+    const { container } = render(
       <ConsistencyReviewPreflight
         approximateWords={400}
         statementCount={40}
@@ -93,6 +93,10 @@ describe("the consistency preflight", () => {
     // warning that appears only for long documents.
     expect(screen.getByText(/first 400 per subject/)).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
+    // No retention or time-limit promise is made in the preflight copy.
+    const text = container.textContent ?? "";
+    expect(text).not.toMatch(/Temporary on this device/i);
+    expect(text).not.toMatch(/7 days/i);
   });
 
   it("says nothing is sent by default even when a provider is configured", () => {

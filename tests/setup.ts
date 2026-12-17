@@ -1,7 +1,7 @@
 import { afterEach, vi } from "vitest";
 import { configure } from "@testing-library/dom";
 import { cleanup } from "@testing-library/react";
-import { createOfficeLoad } from "./fixtures/officeLoad";
+import { attachOfficeLoad } from "./fixtures/officeLoad";
 import "@testing-library/jest-dom/vitest";
 
 // Raise the async-query timeout from the 1000ms default to 20s. Under parallel
@@ -47,34 +47,48 @@ const roamingStore = new Map<string, unknown>();
 
 // Provide a minimal Office global so shared/word modules can be imported in tests.
 /*
- * The range's `load` is a faithful double rather than `vi.fn()`.
+ * Every `load` in this shared mock is a faithful double rather than `vi.fn()`.
  *
  * A bare spy accepts any arguments and records nothing, so a call the host would
- * **silently truncate** \u2014 `load("text", "start", "end")` against a one-argument
- * signature \u2014 is indistinguishable from a correct one here, and fails only in a
+ * **silently truncate** — `load("text", "start", "end")` against a one-argument
+ * signature — is indistinguishable from a correct one here, and fails only in a
  * real Word. That is not hypothetical: it shipped, and ADR-0100 records it. The
  * double below throws on a variadic call, so the next one fails here first.
  *
- * Scoped to the range deliberately. The other `load: vi.fn()`s in this file model
- * objects whose reads are not asserted anywhere, and widening them all would
- * change what 2 350 tests are exercising for no gain.
+ * Per-test doubles that remain bare `vi.fn()` are listed with a justification in
+ * `tests/unit/architecture/variadicLoadGuard.test.ts`; that guard fails when a
+ * new file adds one without the list changing.
  */
-const rangeDouble = (extra: Record<string, unknown>): Record<string, unknown> => ({
-  ...extra,
-  load: createOfficeLoad(
-    () => undefined,
-    () => rangeDouble(extra),
-  ),
-});
+const withOfficeLoad = (target: Record<string, unknown>): Record<string, unknown> =>
+  attachOfficeLoad(target, () => undefined);
+
+const rangeDouble = (extra: Record<string, unknown>): Record<string, unknown> =>
+  withOfficeLoad({ ...extra });
+
+const insertParagraphDouble = (): Record<string, unknown> => withOfficeLoad({ format: {} });
+
+const paragraphsDouble = (): Record<string, unknown> => withOfficeLoad({ items: [] });
+
+const fontDouble = (extra: Record<string, unknown> = {}): Record<string, unknown> =>
+  withOfficeLoad({ name: "", size: 0, color: "", ...extra });
+
+const selectionDouble = (): Record<string, unknown> =>
+  withOfficeLoad({
+    text: "",
+    insertText: vi.fn(),
+    insertBreak: vi.fn(),
+    insertParagraph: vi.fn(() => insertParagraphDouble()),
+    paragraphs: paragraphsDouble(),
+    font: fontDouble(),
+  });
 
 const officeMock = {
   run: <T>(func: (context: unknown) => Promise<T>): Promise<T> =>
     func({
       document: {
-        body: {
+        body: withOfficeLoad({
           text: "",
-          load: vi.fn(),
-          paragraphs: { load: vi.fn(), items: [] },
+          paragraphs: paragraphsDouble(),
           getRange: vi.fn(() =>
             rangeDouble({
               text: "",
@@ -82,9 +96,9 @@ const officeMock = {
                 return this;
               }),
               insertBreak: vi.fn(),
-              insertParagraph: vi.fn(() => ({ format: {}, load: vi.fn() })),
-              paragraphs: { load: vi.fn(), items: [] },
-              font: { name: "", size: 0, color: "", load: vi.fn(), set: vi.fn() },
+              insertParagraph: vi.fn(() => insertParagraphDouble()),
+              paragraphs: paragraphsDouble(),
+              font: fontDouble({ set: vi.fn() }),
               /*
                * Range.paragraphFormat, which is real — Word exposes it on a range,
                * and `revisionAdapter` sets paragraph formatting through one. The
@@ -106,29 +120,12 @@ const officeMock = {
               set: vi.fn(function (this: unknown) {
                 return this;
               }),
-              load: vi.fn(),
             }),
           ),
-        },
-        selection: {
-          text: "",
-          insertText: vi.fn(),
-          insertBreak: vi.fn(),
-          insertParagraph: vi.fn(() => ({ format: {}, load: vi.fn() })),
-          paragraphs: { load: vi.fn(), items: [] },
-          font: { name: "", size: 0, color: "", load: vi.fn() },
-          load: vi.fn(),
-        },
-        getSelection: vi.fn(() => ({
-          text: "",
-          insertText: vi.fn(),
-          insertBreak: vi.fn(),
-          insertParagraph: vi.fn(() => ({ format: {}, load: vi.fn() })),
-          paragraphs: { load: vi.fn(), items: [] },
-          font: { name: "", size: 0, color: "", load: vi.fn() },
-          load: vi.fn(),
-        })),
-        styles: { name: "", load: vi.fn(), items: [] },
+        }),
+        selection: selectionDouble(),
+        getSelection: vi.fn(() => selectionDouble()),
+        styles: withOfficeLoad({ name: "", items: [] }),
       },
       host: { name: "Word", version: "16.0" },
       sync: vi.fn(),
@@ -163,6 +160,8 @@ const officeMock = {
 };
 
 (globalThis as { Office?: unknown }).Office = officeMock;
+// Captured so a test that replaces the Word global cannot leak it into the next.
+const baselineWord = (globalThis as { Word?: unknown }).Word;
 
 // Keep storage access away from Node's experimental global getter. In Vitest's
 // jsdom environment, `window` is an alias for the worker global and its
@@ -211,7 +210,7 @@ function exposeStorage(storage: Storage): void {
   }
 }
 
-function installLocalStoragePolyfill(): void {
+function installLocalStoragePolyfill(): Storage {
   const store = new Map<string, string>();
   const polyfill: Storage = {
     getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
@@ -230,19 +229,23 @@ function installLocalStoragePolyfill(): void {
     },
   };
   exposeStorage(polyfill);
+  return polyfill;
 }
 
 const jsdomStorage = getJSDOMStorage();
 const browserStorage = jsdomStorage ?? getBrowserStorage();
 if (browserStorage) {
   exposeStorage(browserStorage);
-} else {
-  installLocalStoragePolyfill();
 }
+const activeStorage: Storage = browserStorage ?? installLocalStoragePolyfill();
 
-// Mock fetch for LLM tests.
+// Mock fetch for LLM tests. Unmatched URLs reject instead of silently reaching the
+// network, so a test that forgets a local fetch double fails loudly. Tests that
+// genuinely need the real fetch opt in by setting `__toneforgeAllowRealFetch` on
+// globalThis; the flag is cleared after every test.
+type RealFetchOptIn = { __toneforgeAllowRealFetch?: boolean };
 const { fetch: originalFetch } = globalThis;
-globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
   const url = typeof input === "string" ? input : input.toString();
   if (url.includes("/chat/completions")) {
     return new Response(
@@ -254,7 +257,10 @@ globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
       { status: 200, headers: { "Content-Type": "application/json" } },
     );
   }
-  return originalFetch(input);
+  if ((globalThis as RealFetchOptIn).__toneforgeAllowRealFetch === true) {
+    return originalFetch(input, init);
+  }
+  throw new Error(`Unexpected network request in tests: ${url}`);
 }) as typeof fetch;
 
 // jsdom does not implement `NodeFilter`. Fluent's Drawer uses tabster for focus
@@ -361,6 +367,18 @@ afterEach(async () => {
   // roamingSettings over localStorage, so this is the leak a test sees even when
   // it clears `localStorage` in its own `beforeEach`.
   roamingStore.clear();
+  // ToneForge state also lives in `localStorage`; clear only ToneForge-owned keys
+  // so saved state or theme preference cannot leak into the next test.
+  const storageKeys = Array.from({ length: activeStorage.length }, (_, index) =>
+    activeStorage.key(index),
+  );
+  for (const key of storageKeys) {
+    if (key?.startsWith("ToneForge.")) activeStorage.removeItem(key);
+  }
+  // Restore the baseline host globals and clear the real-fetch opt-in.
+  (globalThis as { Office?: unknown }).Office = officeMock;
+  (globalThis as { Word?: unknown }).Word = baselineWord;
+  delete (globalThis as RealFetchOptIn).__toneforgeAllowRealFetch;
   /*
    * Let React 19's queued work finish before the environment is torn down.
    *

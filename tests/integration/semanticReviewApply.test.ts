@@ -243,6 +243,11 @@ function revision(overrides: Partial<ApprovedSemanticRevision> = {}): ApprovedSe
   };
 }
 
+const originalGlobals = {
+  Office: (globalThis as { Office?: unknown }).Office,
+  Word: (globalThis as { Word?: unknown }).Word,
+};
+
 describe("applying an approved semantic revision", () => {
   beforeEach(async () => {
     documentText = ORIGINAL;
@@ -258,6 +263,8 @@ describe("applying an approved semantic revision", () => {
 
   afterEach(() => {
     window.localStorage.removeItem("ToneForge.TrackedEditingEnabled");
+    (globalThis as { Office?: unknown; Word?: unknown }).Office = originalGlobals.Office;
+    (globalThis as { Office?: unknown; Word?: unknown }).Word = originalGlobals.Word;
     vi.restoreAllMocks();
   });
 

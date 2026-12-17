@@ -448,6 +448,66 @@ describe("R4 multi-claim driving pair", () => {
   });
 });
 
+describe("deterministic conflict resolution", () => {
+  it("resolves a proven C2 conflict before the decision provider is consulted", async () => {
+    const conflictDocument = {
+      revision: "doc-s16-f12",
+      text: "## Quantum\n\nThe delay was ten days.\n\nThe delay was twenty days.",
+      sections: ["Quantum"],
+    };
+    const baseClaim = {
+      claimClass: "FACT_ASSERTION",
+      predicate: "the delay duration",
+      adoptionStatus: "author_opinion",
+      polarity: "positive",
+      subjectIds: ["entity-works"],
+      scenario: { type: "primary" },
+      scope: { kind: "universal" },
+    };
+    const rawClaims = [
+      {
+        ...baseClaim,
+        speaker: { id: "party-employer", name: "The Employer" },
+        values: [{ raw: "10 days" }],
+        evidence: { paragraphId: "p-1-0", exactText: "ten days" },
+      },
+      {
+        ...baseClaim,
+        speaker: { id: "party-employer", name: "The Employer" },
+        values: [{ raw: "20 days" }],
+        evidence: { paragraphId: "p-1-1", exactText: "twenty days" },
+      },
+    ];
+    const provider = new MockAdapter({
+      responses: { Quantum: JSON.stringify({ claims: rawClaims }) },
+    });
+    // A proven conflict resolves deterministically before the model, so the
+    // decision provider is never consulted. The model-contradicts-proven
+    // post-gate rejection is unreachable through runConsistencyReview: the
+    // resolver returns answers and unresolved disjoint per question.
+    const report = await runConsistencyReview(
+      {
+        consistencyConsent: true,
+        document: conflictDocument,
+        checks: ["C2"],
+        allowUnredacted: true,
+      },
+      { provider, decisionProvider: scriptedDecision({}) },
+    );
+
+    expect(report.coverage.gated).toBe(0);
+    expect(report.coverage.decisionAdjudicated).toBe(0);
+    expect(report.coverage.modelAdjudicated).toBe(0);
+    const issue = report.issues.find((candidate) => candidate.checkId === "C2");
+    expect(issue).toBeDefined();
+    if (issue === undefined) return;
+    expect(issue.outcome).toBe("D-CONFLICT");
+    expect(issue.reason).toBe(
+      "substantive-conflict-proven, a substantive incompatibility was proven",
+    );
+  });
+});
+
 interface ScriptedQuestion {
   readonly id: string;
   readonly kind: string;

@@ -75,4 +75,33 @@ describe("useAnnouncement", () => {
     });
     expect(result.current.message).toBe("Second.");
   });
+
+  it("keeps the controller and its callbacks stable across rerenders", () => {
+    const { result, rerender } = renderHook(() => useAnnouncement(400));
+    const first = result.current;
+    act(() => {
+      result.current.announce("Scan complete.");
+    });
+    rerender();
+    expect(result.current).toBe(first);
+    expect(result.current.announce).toBe(first.announce);
+    expect(result.current.cancelPending).toBe(first.cancelPending);
+    expect(result.current.clear).toBe(first.clear);
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(result.current.message).toBe("Scan complete.");
+  });
+
+  it("keeps a pending announcement across an unchanged rerender", () => {
+    const { result, rerender } = renderHook(() => useAnnouncement(400));
+    act(() => {
+      result.current.announce("Profile saved.");
+    });
+    rerender();
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(result.current.message).toBe("Profile saved.");
+  });
 });

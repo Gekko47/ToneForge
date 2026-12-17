@@ -118,6 +118,7 @@ describe("the production call sites", () => {
       },
     };
 
+    const previousOffice = (globalThis as { Office?: unknown }).Office;
     (globalThis as { Office?: unknown }).Office = {
       run: async <T>(fn: (context: unknown) => Promise<T>): Promise<T> =>
         fn({
@@ -144,7 +145,7 @@ describe("the production call sites", () => {
        */
       expect(log.requests).toEqual(["text", "start", "end"]);
     } finally {
-      (globalThis as { Office?: unknown }).Office = undefined;
+      (globalThis as { Office?: unknown }).Office = previousOffice;
     }
   });
 
@@ -163,6 +164,7 @@ describe("the production call sites", () => {
       load: createOfficeLoad(record, () => selection),
     };
 
+    const previousOffice = (globalThis as { Office?: unknown }).Office;
     (globalThis as { Office?: unknown }).Office = {
       run: async <T>(fn: (context: unknown) => Promise<T>): Promise<T> =>
         fn({
@@ -178,7 +180,7 @@ describe("the production call sites", () => {
       expect(result).toEqual({ text: "a sentence", start: 0, end: 11 });
       expect(log.requests).toEqual(["text", "start", "end"]);
     } finally {
-      (globalThis as { Office?: unknown }).Office = undefined;
+      (globalThis as { Office?: unknown }).Office = previousOffice;
     }
   });
 });
