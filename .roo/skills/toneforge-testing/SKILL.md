@@ -54,7 +54,8 @@ Mirror the source path: `src/word/documentReader.ts` →
 source file without a test does not quietly change the denominator. `src/taskpane`
 is outside the `include` list by design; pane behaviour is covered by component
 tests and the production build. Both facts matter before reading a coverage drop
-as a regression. Current baseline: 255 files, 3 473 tests, 92.44% lines.
+as a regression. Current baseline: 279 files, 4 209 tests, 93.72% lines and
+statements, 84.14% branches, 95.67% functions.
 
 No per-directory overrides are configured, and you should not add one. If a
 module legitimately cannot reach 80%, document the gap in
@@ -82,7 +83,7 @@ gate, not an inner loop: it also rebuilds for packaging.
 ## Timeouts
 
 [`tests/setup.ts`](../../../tests/setup.ts:15) raises Testing Library's async query
-timeout to 20 s, and [`vitest.config.ts`](../../../vitest.config.ts:43) sets
+timeout to 20 s, and [`vitest.config.ts`](../../../vitest.config.ts:49) sets
 `testTimeout: 30_000` so the query timeout fires first. A `findBy*` failing at 5 s
 means one of those values was overridden, or the test set its own timeout.
 

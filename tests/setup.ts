@@ -5,7 +5,7 @@ import { attachOfficeLoad } from "./fixtures/officeLoad";
 import "@testing-library/jest-dom/vitest";
 
 // Raise the async-query timeout from the 1000ms default to 20s. Under parallel
-// load (238 test files), a findByRole call can take seconds to resolve when the
+// load (279 test files), a findByRole call can take seconds to resolve when the
 // event loop is saturated — the default timeout is far too tight and causes
 // intermittent "Unable to find" failures that pass in isolation. Raised from 10s
 // to 20s after a Fluent dialog's action button, which mounts in a portal after

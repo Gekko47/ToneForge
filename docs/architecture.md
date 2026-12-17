@@ -293,18 +293,18 @@ to `applyReviewedPlan()` only after user review and all existing safety checks.
 Ignored findings use a versioned content fingerprint that excludes generated
 UUIDs, and optional broker settings are omitted when cleared.
 
-The approved Phase 1–6 plan adds a resolved policy contract between learned
-style evidence and normative governance, followed by Learn Style, B23 workflow
-projection, Word event evidence, provider gateway contracts, dynamic model
-catalogs, C1–C10, and production/security/accessibility/performance evidence.
-Phase 1 is implemented: [`resolveResolvedPolicy()`](../src/core/domain/ResolvedPolicy.ts)
+The approved Phase 1–6 implementation sequence delivered the resolved policy
+contract, Learn Style, the B23 workflow projection, provider-neutral gateway
+and role-bound connections, dynamic model catalogs, and the indexed C1–C10
+consistency engine in Phases 1–5. [`resolveResolvedPolicy()`](../src/core/domain/ResolvedPolicy.ts)
 is consumed by analysis and the orchestrator always records a policy revision,
 and [`learnStyleDraft()`](../src/style/learnStyle.ts) plus the Profile entry
-point create an editable, quality-gated draft. The B23, provider, C1–C10, and
-release contracts remain planned boundaries, not claims of current OAuth, live
-Word event, or release capability. They must preserve the same `ChangePlan` and
-single mutation path. The implementation sequence is recorded
-in
+point create an editable, quality-gated draft. Phase 6 — production deployment,
+rollback, security, accessibility, performance, and final host evidence — is
+**HELD** by release authority pending further testing and the deferred
+dependency-upgrade decision; it is not a claim of release capability. Remaining
+release work must preserve the same `ChangePlan` and single mutation path. The
+implementation sequence is recorded in
 [`plans/toneforge-modern-ux-provider-consistency-implementation-plan.md`](../plans/toneforge-modern-ux-provider-consistency-implementation-plan.md:1).
 
 ## StyleProfile field enforcement
@@ -319,7 +319,7 @@ not converted into unsupported Word formatting commands.
 
 | Profile field                              | Consumer                                                        | Planned change                                 |
 | ------------------------------------------ | --------------------------------------------------------------- | ---------------------------------------------- |
-| `semantic.*`                               | Consent-gated semantic deviation prompt and spot/full AI review | Validated AI replacement or advisory finding   |
+| `semantic.*`                               | Consent-gated semantic review engine (`src/analysis/semantic/`) | Validated AI replacement or advisory finding   |
 | `typography.emDash`                        | `findTypographyIssues`                                          | `replaceText` or `deleteRange`                 |
 | `typography.emDashSpacing`                 | `findTypographyIssues`                                          | `replaceText`                                  |
 | `typography.enDashSpacing`                 | `findTypographyIssues`                                          | `replaceText`                                  |
@@ -365,9 +365,12 @@ performance goal is not yet proven in Word.
 ### AI review
 
 Review requests are validated, context is minimized, protected nodes are
-excluded, and responses become `Finding`/`ChangePlan` objects. Spot and
-full-document consent are separate. Full-document review is bounded and
-coverage-gated, but token-aware limits and live host behavior remain qualified.
+excluded, and responses become `Finding`/`ChangePlan` objects. Consent is two
+independent flags: `semanticOptIn` gates semantic review and
+`consistencyReviewConsent` gates cross-report consistency review; the retired
+spot and full-document consents are retained only for migration. Consistency
+review is bounded and coverage-gated, but token-aware limits and live host
+behavior remain qualified.
 
 ### Safety
 
@@ -408,6 +411,9 @@ helpers are not rendered in the production taskpane.
 - Ordinary application state contains provider/model/broker configuration and
   consent, never API keys. State v15 migrates v0-v14 records, removes legacy
   credential fields, and purges legacy storage keys while preserving consent.
+- Persistence writes are best-effort: failures in either `localStorage` or
+  Office `roamingSettings`, including the asynchronous `saveAsync` write, are
+  logged and never thrown.
 - Webpack compiles only an explicit non-secret environment allowlist. Local
   development reads `.env` only in the Node process and exposes a loopback
   same-origin or session-nonce LLM gateway; browser requests do not include an

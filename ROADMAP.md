@@ -69,8 +69,11 @@ compatibility path until node-based navigation is proven in real Word.
 ### Privacy gate
 
 Raw document text may leave the add-in only through an explicit raw-text opt-in.
-Spot review and full-document review have separate consent settings. AI prompts
-require `includeRawText: true`, and model responses are parsed with Zod.
+Consent is two independent flags — `semanticOptIn` and
+`consistencyReviewConsent` — each defaulting to `false` and never derived from
+another; the spot and full-document consents are retired and retained only for
+migration (ADR-0055). AI prompts require `includeRawText: true`, and model
+responses are parsed with Zod.
 
 ## Verified architecture
 
@@ -138,7 +141,7 @@ The original 00–28 stage map remains preserved. Status meanings:
 | 00    | Repository discovery       | PASS                            | Baseline files and repository inventory exist.                                                                                                                                                                                                                                                                                                                                                                |
 | 01    | Office.js capability spike | PASS WITH DOCUMENTED LIMITATION | Desktop Word probe and live tracked text smoke are recorded in [`manual-verification`](docs/manual-verification.md). Web Chrome, web Edge, and Mac remain untested; styles and breaks remain false on the tested host.                                                                                                                                                                                        |
 | 02    | Scaffold                   | PASS                            | Build, manifest JSON/XML fallback, assets, tests, CI, and hooks exist.                                                                                                                                                                                                                                                                                                                                        |
-| 03    | Cline governance           | PASS                            | `.cline` rules and six skills plus the synced `.roo` equivalents exist, and `npm run skills:validate` covers both roots.                                                                                                                                                                                                                                                                                      |
+| 03    | Cline governance           | PASS                            | `.cline` rules and 11 canonical skills in both `.cline/skills` and the synced `.roo/skills` root exist, and `npm run skills:validate` enforces parity.                                                                                                                                                                                                                                                        |
 | 04    | Domain model               | PASS                            | Core Zod contracts and tests exist.                                                                                                                                                                                                                                                                                                                                                                           |
 | 05    | Storage/state              | PASS                            | Persistence, v5 migration, governance-policy history, and corruption fallback exist.                                                                                                                                                                                                                                                                                                                          |
 | 06    | LLM provider layer         | PASS                            | Gateway-routed adapters (OpenAI, Anthropic, OpenRouter) and the offline mock, registry, retry, redaction, and tests exist. Two roles — `general` and `consistency_decision` — bind separately over opaque connections (ADR-0127).                                                                                                                                                                             |
@@ -293,9 +296,10 @@ Changes. The existing mutation path remains fail-closed through
 
 ### Findings labels, range bounds, and reviewed/raw relocation — 2026-10-19
 
-Recorded under ADR-0155 and ADR-0156. Full suite: **3473 tests pass** across
-**255 files**, global line coverage **92.44%**; all thirteen stages of
-`npm run verify` are green, build and manifest included.
+Recorded under ADR-0155 and ADR-0156. Current baseline: **4209 tests pass**
+across **279 files**, global coverage **93.72% lines/statements**, **84.14%
+branches**, and **95.67% functions**; all thirteen stages of `npm run verify`
+are green, build and manifest included.
 
 - **A findings group is named from a declared label, not its category string**
   (ADR-0155). [`findingLabels.ts`](src/taskpane/findingLabels.ts) declares the
@@ -407,8 +411,8 @@ remains an explicit release gate.
 | Typecheck           | PASS       | `npm run typecheck`                                                                                                                                                                |
 | Lint                | PASS       | `npm run lint`                                                                                                                                                                     |
 | Format              | PASS       | `npm run format`                                                                                                                                                                   |
-| Tests               | PASS       | `npm run test`: 221 files, 2956 tests                                                                                                                                              |
-| Coverage            | PASS       | `npm run test:coverage`: 93.8% lines, 93.8% statements, 81.29% functions, 82.95% branches; 80% exercised-core gate passes                                                          |
+| Tests               | PASS       | `npm run test`: 279 files, 4209 tests                                                                                                                                              |
+| Coverage            | PASS       | `npm run test:coverage`: 93.72% lines, 93.72% statements, 95.67% functions, 84.14% branches; 80% exercised-core gate passes                                                        |
 | Bundle secrets      | PASS       | `npm run secrets:verify-build`: both dev and production bundles are clean of all 5 sentinel values (OpenAI key, OAuth client secret, PKCE verifier, OpenRouter key, Anthropic key) |
 | Host matrix         | OPEN       | `npm run host:matrix`: 4 hosts recorded, **0 fully passing**; the human Word-host gate is open and cannot be closed by automation                                                  |
 | Build               | PASS       | `npm run build:check`; Webpack emits no performance warnings                                                                                                                       |

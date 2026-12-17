@@ -29,7 +29,7 @@ Trigger phrases: "add a provider", "role binding", "semantic review", "preservat
 
 | Path                                     | Entry point                                                                                     | Produces                                                          |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| **Semantic review** (live, user-invoked) | [`reviewSemanticSelection`](../../../src/analysis/semantic/semanticReviewEngine.ts:145)         | `SemanticReviewResult`; an approved revision becomes one `Change` |
+| **Semantic review** (live, user-invoked) | [`reviewSemanticSelection`](../../../src/analysis/semantic/semanticReviewEngine.ts:186)         | `SemanticReviewResult`; an approved revision becomes one `Change` |
 | **Consistency** (opt-in, whole document) | [`src/analysis/consistency/`](../../../src/analysis/consistency/README.md)                      | an ordinary `Finding` through `bridge.ts`                         |
 | **Semantic style learning** (draft)      | [`parseSemanticStyleExtraction`](../../../src/analysis/semantic/semanticStyleExtraction.ts:165) | a draft `SemanticStyleProfile`; activation is a second press      |
 
@@ -46,16 +46,16 @@ The layer is role-bound, and the bindings are persisted in state v15.
 - A binding references an opaque `connectionId` plus `selectedModel`. It holds **no credential**.
 - `reuseGeneral` lets the decision role reuse the general connection's credential with a different model. It is only meaningful for `consistency_decision`.
 - Resolution is pure: [`resolveRoleBinding`](../../../src/taskpane/settings/llmRoles.ts:27), [`effectivePurpose`](../../../src/taskpane/settings/llmRoles.ts:37), [`setRoleBinding`](../../../src/taskpane/settings/llmRoles.ts:63), [`setReuseGeneral`](../../../src/taskpane/settings/llmRoles.ts:89).
-- Registries are built per role: [`createRegistryForRole`](../../../src/taskpane/settings/providerComposition.ts:219), [`generalRegistryFromState`](../../../src/taskpane/settings/providerComposition.ts:286), [`decisionProviderFromState`](../../../src/taskpane/settings/providerComposition.ts:322).
+- Registries are built per role: [`createRegistryForRole`](../../../src/taskpane/settings/providerComposition.ts:270), [`generalRegistryFromState`](../../../src/taskpane/settings/providerComposition.ts:314), [`decisionProviderFromState`](../../../src/taskpane/settings/providerComposition.ts:350).
 - An unbound role is **unconfigured**, not silently borrowed. It must report itself as unavailable and fall back to the offline mock, never to another role's connection.
 
 ## Providers
 
 - [`LlmProvider`](../../../src/ai/providers/LlmProvider.ts:1) — `complete`, optional `stream`/`redact`, `LlmRequest` with `AbortSignal`, `LlmResponse`, `LlmError`.
-- [`GatewayRoutedAdapter`](../../../src/ai/providers/gatewayAdapter.ts:37) — the shared base every remote adapter extends.
+- [`GatewayRoutedAdapter`](../../../src/ai/providers/gatewayAdapter.ts:88) — the shared base every remote adapter extends.
 - `openaiAdapter.ts`, `anthropicAdapter.ts`, `openRouterAdapter.ts` — thin wrappers over request/response shape only.
-- [`MockAdapter`](../../../src/ai/providers/mockAdapter.ts:29) — scripted responses keyed by prompt substring; `configured` is always `true`.
-- [`LlmRegistry`](../../../src/ai/providers/registry.ts:42) — selection and `completeWithFallback`; [`createLlmRegistry`](../../../src/ai/providers/registry.ts:160) builds one.
+- [`MockAdapter`](../../../src/ai/providers/mockAdapter.ts:15) — scripted responses keyed by prompt substring; `configured` is always `true`.
+- [`LlmRegistry`](../../../src/ai/providers/registry.ts:42) — selection and `completeWithFallback`; [`createLlmRegistry`](../../../src/ai/providers/registry.ts:165) builds one.
 - [`src/ai/gateway/`](../../../src/ai/gateway/gatewayClient.ts:1) — the only module that talks to a credential service.
 
 ## Credentials
@@ -71,7 +71,7 @@ The layer is role-bound, and the bindings are persisted in state v15.
 
 1. [`readSelectionScope`](../../../src/word/selectionScope.ts:165) reads the selection at the size of the selection — no whole-document read, no document hash.
 2. [`buildSemanticReviewPrompt`](../../../src/analysis/semantic/reviewPrompt.ts:77) throws unless `includeRawText === true`. The gate is load-bearing: no prompt string exists without consent.
-3. [`reviewSemanticSelection`](../../../src/analysis/semantic/semanticReviewEngine.ts:145) makes one bounded call. `SemanticReviewEngineOptions.includeRawText` is typed as the literal `true`.
+3. [`reviewSemanticSelection`](../../../src/analysis/semantic/semanticReviewEngine.ts:186) makes one bounded call. `SemanticReviewEngineOptions.includeRawText` is typed as the literal `true`.
 4. [`SemanticReviewResponseSchema`](../../../src/analysis/semantic/reviewSchema.ts:42) validates the response. Fields a model may omit or null are `.nullish()`, not `.optional()` — a `null` must not trigger the repair path and a third call.
 5. [`validatePreservation`](../../../src/analysis/semantic/preservationValidator.ts:266) is local and deterministic: protected facts and qualifiers.
 6. Session freshness: [`checkSessionFreshness`](../../../src/analysis/semantic/session.ts:98) and [`isApplicable`](../../../src/analysis/semantic/session.ts:140) gate what may be offered for Apply.

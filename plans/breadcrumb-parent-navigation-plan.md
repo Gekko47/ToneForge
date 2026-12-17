@@ -132,10 +132,9 @@ say one thing and go somewhere else.
      [`PaneShellWithProfile`](src/taskpane/shell/PaneRouter.tsx:529) with the hook.
    - Route the direct `setPage` calls (arrival mapping at
      [`984`](src/taskpane/shell/PaneRouter.tsx:984), and
-     [`1926`](src/taskpane/shell/PaneRouter.tsx:1926),
-     [`1990`](src/taskpane/shell/PaneRouter.tsx:1990),
-     [`2073`](src/taskpane/shell/PaneRouter.tsx:2073)) through `navigate` so the
-     previous page is recorded for the settings breadcrumb.
+     [`1926`](src/taskpane/shell/PaneRouter.tsx:1926)) and the settings-return
+     paths in [`PaneRouter.tsx`](src/taskpane/shell/PaneRouter.tsx) through
+     `navigate` so the previous page is recorded for the settings breadcrumb.
    - Pass `parent={parent}` and `onBack={goToParent}` to `LlmSettings`/`GeneralSettings`;
      keep each page's existing `onBack` semantics for the other routes.
    - Delete the now-dead `back` closures and the long comment at
@@ -156,7 +155,7 @@ Update (labels change):
 - [`activeGovernance.test.tsx`](tests/unit/taskpane/activeGovernance.test.tsx:166) — Governance → "Back to Home".
 - [`ConsistencyReview.test.tsx`](tests/unit/taskpane/pages/ConsistencyReview.test.tsx:209) — → "Back to Home".
 - [`PaneRouterNoProfile.test.tsx`](tests/unit/taskpane/pages/PaneRouterNoProfile.test.tsx:211) — rewrite to Semantic Review → Home.
-- [`GeneralSettings.test.tsx`](tests/unit/taskpane/pages/GeneralSettings.test.tsx:60), [`LlmSettings.test.tsx`](tests/unit/taskpane/pages/LlmSettings.test.tsx:34) — label now Home (or previous).
+- [`GeneralSettings.test.tsx`](tests/unit/taskpane/pages/GeneralSettings.test.tsx:53), [`LlmSettings.test.tsx`](tests/unit/taskpane/pages/LlmSettings.test.tsx:27) — label now Home (or previous).
 
 Add:
 

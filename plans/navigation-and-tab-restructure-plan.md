@@ -1,6 +1,6 @@
 # ToneForge — Tab Restructure, Semantic Review, and Consistency Tab
 
-**Status:** ready to implement. All open design questions answered.
+**Status:** superseded/historical — not ready to implement. Superseded by ADR-0055, ADR-0059, and ADR-0060; the `rewrite()` path in `withSemanticHelpers` (§2) and `ANTHROPIC_OAUTH_ENABLED` (§12.2) referenced below were removed (S09-F11).
 
 **Reverses ADR-0055** (one AI surface) deliberately. Restores capability the previous cleanup
 removed, and adds a semantic rewrite engine that does not currently exist.

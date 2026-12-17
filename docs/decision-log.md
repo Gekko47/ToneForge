@@ -1191,7 +1191,7 @@ every scan, and the skip list still reports the narrowing rather than hiding it.
 
 ## ADR-0057 — A Fluent theme is inverted, and the token scope is the document element
 
-- Status: Accepted
+- Status: Superseded by ADR-0130 (2026-10-09)
 - Date: 2026-09-26
 
 ### Context

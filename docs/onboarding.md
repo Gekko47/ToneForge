@@ -102,17 +102,23 @@ context.
 **Skills** (loaded on demand) are in
 [`.cline/skills/`](../.cline/skills/) and [`.roo/skills/`](../.roo/skills/):
 
-| Skill                    | Covers                                                        |
-| ------------------------ | ------------------------------------------------------------- |
-| `toneforge-scaffold`     | Where a file belongs, and the verification chain              |
-| `toneforge-architecture` | Module boundaries and the deterministic-first exception       |
-| `toneforge-officejs`     | Reading Word, the single mutation path, tracked-editing gates |
-| `toneforge-llm`          | Providers, the gateway, credentials, consents                 |
-| `toneforge-testing`      | Vitest, mocks, coverage                                       |
-| `toneforge-consistency`  | The cross-report consistency engine (C1–C10)                  |
+| Skill                         | Covers                                                          |
+| ----------------------------- | --------------------------------------------------------------- |
+| `ponytail`                    | Lazy senior-dev rules: YAGNI, reuse existing code, minimal diff |
+| `toneforge-architecture`      | Module boundaries and the deterministic-first exception         |
+| `toneforge-consistency`       | The cross-report consistency engine (C1–C10)                    |
+| `toneforge-domain-state`      | Persisted state, schemas, migrations, and consent flags         |
+| `toneforge-findings-pipeline` | Findings to reviewed changes and the single Apply path          |
+| `toneforge-fluent9-ux`        | Fluent v9 task-pane layouts, states, and accessibility          |
+| `toneforge-llm`               | Providers, gateway, roles, semantic review, credentials         |
+| `toneforge-officejs`          | Reading Word, the single mutation path, tracked-editing gates   |
+| `toneforge-scaffold`          | Where a file belongs, and the verification chain                |
+| `toneforge-style-profile`     | Learned style profile pipeline, sample quality, versioning      |
+| `toneforge-testing`           | Vitest, mocks, coverage                                         |
 
-`.cline` is the fuller set; `.roo` is the Roo Code equivalent and is kept in
-sync. Both state what has **not** been verified — the open Word-host gate, the
+Both `.cline/skills` and `.roo/skills` contain the same 11 canonical skills and
+are kept in sync (content parity enforced by `npm run skills:validate`). Both
+state what has **not** been verified — the open Word-host gate, the
 uncalibrated consistency checks, the model never having run — so a mocked result
 is not mistaken for an integration. See ADR-0083.
 

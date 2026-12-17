@@ -5,7 +5,7 @@ This file is the executable task list: ordered work items, each independently
 implementable by Code mode, with exact files, tests, risks, acceptance criteria,
 and a conventional-commit scope.
 
-Status: proposed, awaiting approval
+Status: superseded/historical — not an active plan; the consistency engine is the indexed R1–R7 engine (current bound `CONSISTENCY_DEFAULT_MAX_PER_SUBJECT`, request `maxPerSubject` up to 2000; `CONSISTENCY_DEFAULT_MAX_STATEMENTS` removed; ADR-0055), and `analysis/consistency/engine.ts` / `ai/review/batcher.ts` named below were deleted.
 Canonical status remains [`ROADMAP.md`](../ROADMAP.md); this plan does not replace it.
 
 ## How to execute
@@ -799,6 +799,10 @@ with orphans).
 partial result is not a clean document." Meanwhile
 `src/ai/review/batcher.ts` contains a working
 partitioning primitive that is about to be deleted in 2.1.
+
+_Superseded (S17-F07): the indexed R1–R7 engine replaced this quadratic path;
+`CONSISTENCY_DEFAULT_MAX_STATEMENTS`, `src/analysis/consistency/engine.ts`, and
+`src/ai/review/batcher.ts` were deleted (ADR-0055)._
 
 **Files.**
 

@@ -226,7 +226,7 @@ future reader does not re-add them.
 
 ### 6.3 Which report-only findings need the UI revision
 
-The pane's [`unapprovableReason()`](src/taskpane/approvalControls.ts:170) uses
+The pane's [`unapprovableReason()`](src/taskpane/approvalControls.ts:19) uses
 `deterministic.correctionReason` when present and otherwise the fallback
 **"Detected, but ToneForge cannot safely correct this property in this Word
 host."**
@@ -263,7 +263,7 @@ Approve that does nothing**. C1 removes this class; C5 asserts it.
 - A `correctionAvailable: false` finding renders **without an Approve button** —
   [`FindingDetail.tsx:182`](src/taskpane/components/FindingDetail.tsx:182) omits
   it rather than disabling it, leaving "Go to text".
-- The refusal sentence is [`unapprovableReason()`](src/taskpane/approvalControls.ts:170).
+- The refusal sentence is [`unapprovableReason()`](src/taskpane/approvalControls.ts:19).
 - Because language findings set no reason (G4), every one — a missing term, a
   spelled-out numeral, an ambiguous date, an unmappable code — is shown the
   host-scoped sentence, which is wrong: the obstacle is a semantic decision, an
@@ -362,7 +362,7 @@ recommended execution order; dependencies noted.
 | **C3** | Add a `correctionReason` parameter to [`makeFinding()`](src/rules/language.ts:175) and set it on all 9 report-only language categories with the true cause | G4, G7 | every `correctionAvailable: false` finding carries a reason that is not host-scoped |
 | **C4** | Extend the `language.currency.spacing` marker to the code list | G5 | `GBP100` is found and corrected to `GBP 100` |
 | **C6** | Add a shape formatter for `dmy`/`mdy`/`year-first`/`day-month-year` (preserve the source's separator and year width; `day-month-year` output spells the month); make `language.date.format` conditionally correctable; split `language/dates` so `language.date.ambiguous` stays report-only. **Category-set moves required:** remove `language.date.format` from [`DETERMINISTIC_REPORTED_ONLY_CATEGORIES`](src/changes/deterministicChanges.ts:119), add it to `DETERMINISTIC_CORRECTABLE_CATEGORIES`, add a planner case — moving only one side fails the "never declares a category both correctable and reported-only" invariant | G6 | field-ordered dates carry a `replaceText`; `numeric` stays report-only with a reason; both category sets and the planner agree |
-| **C7** | Replace the host-scoped fallback in [`unapprovableReason()`](src/taskpane/approvalControls.ts:170) with a neutral fallback that does not assert a host limitation. **GA-9 rider:** reword the `actionable === false` sibling branch ([`approvalControls.ts:171`](src/taskpane/approvalControls.ts:171)) with the same neutrality, and update the tests asserting the current fallback string (in C5) | G7, GA-9 | a report-only language finding shows its specific reason; both fallback branches are neutral; fallback-string tests updated |
+| **C7** | Replace the host-scoped fallback in [`unapprovableReason()`](src/taskpane/approvalControls.ts:19) with a neutral fallback that does not assert a host limitation. **GA-9 rider:** reword the `actionable === false` sibling branch ([`approvalControls.ts:20`](src/taskpane/approvalControls.ts:20)) with the same neutrality, and update the tests asserting the current fallback string (in C5) | G7, GA-9 | a report-only language finding shows its specific reason; both fallback branches are neutral; fallback-string tests updated |
 | **C5** | Targeted verification tests (depends on C1–C4, C6, C7) | — | see §10.4 |
 
 Dependency: C1 before C5; C3 before C5; C6 before the date-related C5 cases.
@@ -381,7 +381,7 @@ Dependency: C1 before C5; C3 before C5; C6 before the date-related C5 cases.
 | Id | Change | Acceptance |
 |---|---|---|
 | **E6** | New `language/numbers` rule owns `language.number.*` + `language.numbers.*`; `typography/numbers` keeps the two separators | `ruleId`, category and path agree; registry invariants hold |
-| **E7** | Migrate `titleCaseWords` into `properNouns`; keep the legacy field readable for migration; delete the rule, `houseStyle.ts` and the `houseStyle.capitalization.titleCase` category. **Keep the `houseStyle` section** — [`HouseStyleSchema`](src/core/domain/StyleProfile.ts:685) also holds `spellingVariant`, which R5 preserves as excused metadata and [`ProfileEditor.tsx`](src/taskpane/components/ProfileEditor.tsx:130) still edits. Consumers to update: [`resolveHouseStyle`](src/core/domain/ResolvedPolicy.ts:96), the versioning label ([`versioning.ts`](src/style/versioning.ts:149)), the incremental special-case ([`incrementalCoordinator.ts`](src/analysis/incrementalCoordinator.ts:88)), the governance source map ([`GovernanceProfile.ts`](src/core/domain/GovernanceProfile.ts:469)), and the planner case ([`deterministicChanges.ts`](src/changes/deterministicChanges.ts:490)) | no `houseStyle.*` *category*; `spellingVariant` still parses, edits and stays excused; existing findings still produced from `properNouns` |
+| **E7** | Migrate `titleCaseWords` into `properNouns`; keep the legacy field readable for migration; delete the rule, `houseStyle.ts` and the `houseStyle.capitalization.titleCase` category. **Keep the `houseStyle` section** — [`HouseStyleSchema`](src/core/domain/StyleProfile.ts:685) also holds `spellingVariant`, which R5 preserves as excused metadata and [`ProfileEditor.tsx`](src/taskpane/components/ProfileEditor.tsx:130) still edits. Consumers to update: [`resolveHouseStyle`](src/core/domain/ResolvedPolicy.ts:96), the versioning label ([`versioning.ts`](src/style/versioning.ts:149)), the incremental special-case ([`incrementalCoordinator.ts`](src/analysis/incrementalCoordinator.ts)), the governance source map ([`GovernanceProfile.ts`](src/core/domain/GovernanceProfile.ts:469)), and the planner case ([`deterministicChanges.ts`](src/changes/deterministicChanges.ts:490)) | no `houseStyle.*` *category*; `spellingVariant` still parses, edits and stays excused; existing findings still produced from `properNouns` |
 | **E8** | Rename category `formatting.headingHierarchy` → `structure.headingHierarchy` | structure rule carries a structure namespace |
 | **E9** | Remove the `capitalisation.sentenceCase` check, field, category, registry path and UI toggle. **No state migration:** a profile-field removal is not a state-schema change — persisted profiles re-parse through `StyleProfileSchema`, which strips the removed key (`CURRENT_STATE_VERSION` is 15, [`migration.ts`](src/core/state/migration.ts:34), and a version bump is reserved for state-shape changes). Removal sites: the check ([`language.ts`](src/rules/language.ts:754)), the field ([`StyleProfile.ts`](src/core/domain/StyleProfile.ts:185)), `CAPITALISATION_CATEGORIES`, the registry `emits`/`profilePaths`, the planner case, `DETERMINISTIC_CORRECTABLE_CATEGORIES`, the UI toggle, and the tests | field gone everywhere; old persisted profiles still parse; profile audit updated |
 
@@ -454,9 +454,9 @@ code-confirmation evidence that justifies them.
 | G2 — the tight en-dash range is the dash alone | [`typography.ts:227`](src/rules/typography.ts:227) |
 | G3 — the closing quote glyph is returned unconditionally | [`deterministicChanges.ts:354`](src/changes/deterministicChanges.ts:354) |
 | G4 — `makeFinding` has no `correctionReason` parameter | [`language.ts:175`](src/rules/language.ts:175) |
-| G7 — the host-scoped fallback | [`approvalControls.ts:178`](src/taskpane/approvalControls.ts:178) |
+| G7 — the host-scoped fallback | [`approvalControls.ts:26`](src/taskpane/approvalControls.ts:26) |
 | The 7 formatting report-only categories all carry reasons | [`analyzer.ts:344`](src/formatting/analyzer.ts:344) |
 | 24 registered rules | [`ruleRegistry.ts:414`](src/analysis/deterministic/ruleRegistry.ts:414) |
 | E7 blast radius — `HouseStyleSchema` also holds `spellingVariant` | [`StyleProfile.ts:685`](src/core/domain/StyleProfile.ts:685) |
-| E7 consumers — resolver, versioning, incremental, governance, planner | [`ResolvedPolicy.ts:96`](src/core/domain/ResolvedPolicy.ts:96), [`versioning.ts:149`](src/style/versioning.ts:149), [`incrementalCoordinator.ts:88`](src/analysis/incrementalCoordinator.ts:88), [`GovernanceProfile.ts:469`](src/core/domain/GovernanceProfile.ts:469), [`deterministicChanges.ts:490`](src/changes/deterministicChanges.ts:490) |
+| E7 consumers — resolver, versioning, incremental, governance, planner | [`ResolvedPolicy.ts:96`](src/core/domain/ResolvedPolicy.ts:96), [`versioning.ts:149`](src/style/versioning.ts:149), [`incrementalCoordinator.ts`](src/analysis/incrementalCoordinator.ts), [`GovernanceProfile.ts:469`](src/core/domain/GovernanceProfile.ts:469), [`deterministicChanges.ts:490`](src/changes/deterministicChanges.ts:490) |
 | E9 — no state migration needed; version is 15, reserved for state-shape changes | [`migration.ts:34`](src/core/state/migration.ts:34) |

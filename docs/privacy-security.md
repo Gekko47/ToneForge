@@ -6,8 +6,9 @@ security posture and known limitations.
 
 ## Data handling
 
-- **Credentials**: API keys are not ordinary settings, are not accepted by the
-  Settings form, and are not compiled into Webpack browser assets. State v15
+- **Credentials**: API keys are not ordinary settings, the Settings form never
+  persists one (no field in `LlmSettingsDraft` or `ProviderConnection` can hold
+  a key), and keys are not compiled into Webpack browser assets. State v15
   removes legacy `openAiApiKey` values and purges v1-v14 storage records while
   preserving user consent. Settings includes a clear-legacy-credential action
   that selects the offline mock provider.
@@ -20,7 +21,16 @@ security posture and known limitations.
   nonce. It accepts only `application/json`, validates the bounded chat-completion
   schema, and does not log prompts, document text, request/response bodies, or
   authorization headers. The development gateway holds a deployment-managed
-  credential in memory; no user API key is required.
+  credential in memory for that route; no user API key is required there.
+- **OpenRouter transient user key**: OpenRouter is the one user-held-key
+  exception (ADR-0050). `OpenRouterConnectionSettings.tsx`, mounted from the LLM
+  Settings page through `RoleConnectionCard.tsx`, holds the key in component
+  state only, submits it once over the loopback same-origin,
+  session-nonce-protected channel, and drops it when that request settles —
+  success or failure. The local development gateway holds the key in memory
+  only; only the opaque connection reference is persisted, and
+  `LlmSettingsDraft` has no field that could retain the key. This remains a
+  development arrangement; production custody is a Phase 6 release decision.
 - **Production custody**: this repository does not claim an approved production
   browser-credential model. A deployed gateway, identity model, and
   formal threat model remain release decisions; unsupported production live-AI
@@ -65,6 +75,9 @@ security posture and known limitations.
 
 - `Office.roamingSettings` is used when available; localStorage is the fallback.
   Neither store is a credential vault.
+- Persistence is best-effort: failures in either `localStorage` or Office
+  `roamingSettings` are logged via `logger` and never thrown; the asynchronous
+  `saveAsync` write is awaited best-effort.
 - Both stores are written when available, legacy v1-v4 keys are read through
   the v5 migration path, and those legacy records are removed after migration.
 - `manifest.json` v1.30 is the canonical execute-function manifest;

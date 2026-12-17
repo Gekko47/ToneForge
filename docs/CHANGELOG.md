@@ -16,6 +16,9 @@
   holds the twelve section theses, each one sentence of ten words or fewer, and
   a test fails on a longer one. Eleven section notes were rewritten; the
   before/after table is in [`ui-copy-audit.md`](docs/ui-copy-audit.md).
+  _Correction (S17-F07): `SECTION_COPY` now holds 26 entries at
+  `src/taskpane/copy/sectionCopy.ts`; the twelve-thesis count was the initial
+  set. See `docs/ui-copy-audit.md`._
 - **State is a pill that acts only when it can.** `StatePill` is a
   Tooltip-wrapped button when it has a destination and a plain badge when it
   does not; its accessible name carries the value _and_ the meaning, so the
@@ -152,6 +155,10 @@
 - **Fixed: AES-GCM key extractability.** `unwrapDataKey` and `deriveDeviceKey`
   created extractable keys, exposing key material to any code with access to
   the CryptoKey object. Both now use `extractable: false`.
+  _Correction (S17-F07): `unwrapDataKey` and `deriveDeviceKey` were removed in
+  S11c-F04; the consistency store now uses an ephemeral non-extractable data key
+  and `CONSISTENCY_STORE_VERSION` 2, with no wrapped-key or device-key
+  persistence._
 - **Fixed: AAD binding for encrypted audit records.** `encryptString`/
   `decryptString` now accept an optional `additionalData` parameter, and the
   persistence layer passes the revision as AAD so a ciphertext from one revision
@@ -648,6 +655,11 @@ and live accessibility evidence. Neither is claimed as verified.
 - The engine reports its own coverage. Pairwise comparison is bounded at 400
   statements, the bound appears in the report as a limitation, and a partial
   result is labelled as such in both the panel and the summary line.
+  _Correction (S17-F07): the quadratic pairwise engine and the
+  `CONSISTENCY_DEFAULT_MAX_STATEMENTS` bound were removed. The indexed R1–R7
+  engine bounds each subject with `CONSISTENCY_DEFAULT_MAX_PER_SUBJECT`
+  (default 400, request `maxPerSubject` up to 2000); partial coverage is still
+  reported truthfully._
 - `consistency` was added to `FindingKind`, so a consistency finding is planned,
   gated, and applied through exactly the same path as every other finding. It
   has no privileged route to the document.

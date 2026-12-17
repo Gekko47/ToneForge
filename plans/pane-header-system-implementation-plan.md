@@ -328,7 +328,7 @@ Two rules the contract encodes:
    a string someone must remember to change.
 2. **Every marker is plain text.** No marker is a live region. Consistent with
    ADR-0062 and [`accessibility.md`](docs/accessibility.md:98), the pane keeps
-   exactly one live region, in [`AppShell`](src/taskpane/shell/AppShell.tsx:42);
+   exactly one live region, in [`AppShell`](src/taskpane/shell/AppShell.tsx:31);
    the header updates silently.
 
 ### 5.4 Markers: uniform frame, distinct facts
@@ -421,7 +421,7 @@ These are the acceptance criteria for the refactor; each is asserted by a test
    the page title (ADR-0135 guards accessible names).
 4. Status is text + icon, never colour alone (spec §15).
 5. No marker, action, or warning creates a second live region; the pane's one
-   region stays in [`AppShell`](src/taskpane/shell/AppShell.tsx:42) (ADR-0062).
+   region stays in [`AppShell`](src/taskpane/shell/AppShell.tsx:31) (ADR-0062).
 6. Focus order: drawer trigger → title → actions → markers → (warning action) →
    page body. Verified by keyboard traversal at 329 px in both themes.
 

@@ -30,14 +30,14 @@ Trigger phrases: "add a setting", "bump the state version", "migration", "lost s
 | Concern                     | Location                                                               |
 | --------------------------- | ---------------------------------------------------------------------- |
 | Domain schemas (Zod)        | `src/core/domain/`                                                     |
-| Persisted shape, load/save  | [`persistence.ts`](../../../src/core/state/persistence.ts:415)         |
-| Version and migrations      | [`migration.ts`](../../../src/core/state/migration.ts:34)              |
+| Persisted shape, load/save  | [`persistence.ts`](../../../src/core/state/persistence.ts:408)         |
+| Version and migrations      | [`migration.ts`](../../../src/core/state/migration.ts:38)              |
 | Pure profile projections    | [`profileSelectors.ts`](../../../src/core/state/profileSelectors.ts:1) |
 | Profile draft/publish/audit | [`ProfileRecord.ts`](../../../src/core/domain/ProfileRecord.ts:55)     |
 
 ## Non-negotiables
 
-1. **One version constant.** [`CURRENT_STATE_VERSION`](../../../src/core/state/migration.ts:34) and `STORAGE_KEY` in [`persistence.ts`](../../../src/core/state/persistence.ts:219) move together. Never copy the number into a document, a comment, or a second constant; a stale copy is how the governance rules drifted. Verify the current values in code before editing.
+1. **One version constant.** [`CURRENT_STATE_VERSION`](../../../src/core/state/migration.ts:38) and `STORAGE_KEY` in [`persistence.ts`](../../../src/core/state/persistence.ts:212) move together. Never copy the number into a document, a comment, or a second constant; a stale copy is how the governance rules drifted. Verify the current values in code before editing.
 2. **Migrations are append-only.** Add a new `case`; never edit an earlier one. An older version may still be in a user's storage, and a rewritten step re-runs against data it was not written for.
 3. **Bump the key, keep the old one.** Add the previous `ToneForge.State.vN` key to the legacy list so it is read, migrated, and then purged.
 4. **Consent is never derived.** A new consent flag defaults to `false` and is set explicitly. `semanticOptIn` and `consistencyReviewConsent` are independent; one does not imply the other. A stored non-boolean must not read as permission.

@@ -41,13 +41,13 @@ Findings (deterministic, formatting, semantic, consistency)
 ## Invariants
 
 1. **Ranges are half-open.** A `Finding` and a `Change` carry `[start, end)`. Word's `Range.set` treats `end` as the last character, so every crossing goes through [`toWordRangeBounds`](../../../src/shared/office/officeHelpers.ts:74). A one-character finding once selected and replaced two characters (ADR-0156).
-2. **Planning is pure.** [`planChanges`](../../../src/changes/planner.ts:201) and [`planDeterministicChange`](../../../src/changes/deterministicChanges.ts:423) take findings and return a plan. No Office, no store, no model.
+2. **Planning is pure.** [`planChanges`](../../../src/changes/planner.ts:212) and [`planDeterministicChange`](../../../src/changes/deterministicChanges.ts:423) take findings and return a plan. No Office, no store, no model.
 3. **`actionable: false` produces no change.** A finding may be reported without being correctable. Do not invent a change to make the count look better.
 4. **A refusal is a refusal.** A conflict, stale plan, failed precondition, or protected range produces an explicit refusal for that change — never a silent skip, and never an apply of the remainder presented as success.
 5. **Partial coverage is not compliance.** A run that did not see the whole document must say so and must not claim it. The coverage verdict drives the gate; do not re-derive it in a second place.
 6. **Preview is not Apply.** Preview renders the plan. Only explicit approval reaches the adapter, and the plan-level Apply is the single commit action.
 7. **A name comes from a declaration.** Finding groups take their names from [`findingLabels.ts`](../../../src/taskpane/findingLabels.ts:1), keyed by the key the projection groups by. Do not fall back to a category string or camelCase leaf (ADR-0155).
-8. **Applied is verified, not assumed.** [`applyReviewedPlan`](../../../src/reformat/orchestrator.ts:849) reports mutation and verification separately; readback confirms every change rather than stopping at the first mismatch.
+8. **Applied is verified, not assumed.** [`applyReviewedPlan`](../../../src/reformat/orchestrator.ts:1332) reports mutation and verification separately; readback confirms every change rather than stopping at the first mismatch.
 
 ## Gate map
 

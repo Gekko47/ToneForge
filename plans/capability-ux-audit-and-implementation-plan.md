@@ -1,6 +1,6 @@
 # ToneForge — Capability, UX, and Runtime Audit + Prioritized Implementation Plan
 
-Status: proposed plan, awaiting approval
+Status: superseded/historical — not an active plan. The indexed R1–R7 consistency engine (ADR-0055) replaces the quadratic path; `CONSISTENCY_DEFAULT_MAX_STATEMENTS`, `analysis/consistency/engine.ts`, and `ai/review/batcher.ts` named below no longer exist, and the current per-subject bound is `CONSISTENCY_DEFAULT_MAX_PER_SUBJECT` (request `maxPerSubject` up to 2000).
 Author: Architect mode
 Scope: every user-facing and underlying capability in the add-in, traced from UI
 control through state, business logic, integration, persistence, error handling,
@@ -398,7 +398,9 @@ code.
   them, or promote them. Recommendation: **promote the batching primitive**
   (`ai/review/batcher.ts`) into the consistency engine's long-document path —
   consistency is currently unbounded below 400 statements and quadratic — and
-  delete the review pipeline that wrapped it.
+  delete the review pipeline that wrapped it. _Superseded (S17-F07): the indexed
+  R1–R7 engine replaced this quadratic path; `ai/review/batcher.ts` and the
+  `400`-statement bound were deleted._
 - **ADR:** record that Phase D/E engines are removed and why, so the ROADMAP's
   "AI only where interpretation is necessary" rule is not read as licensing a
   second review engine.
@@ -517,7 +519,9 @@ The engine is quadratic and hard-bounded at 400 statements
 document, which the preflight already admits. Reuse the batching partition from
 `ai/review/batcher.ts` (salvaged in 2.1) so long
 documents are processed in windows with cross-window candidate retention, and
-report the true scope.
+report the true scope. _Superseded (S17-F07): the indexed R1–R7 engine replaced
+this quadratic/400-statement path; `ai/review/batcher.ts` and
+`CONSISTENCY_DEFAULT_MAX_STATEMENTS` were deleted (ADR-0055)._
 
 #### 4.2 Make the observer incremental where the host allows (M, host-gated)
 

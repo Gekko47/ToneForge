@@ -35,7 +35,7 @@ Overwriting baseline causes save no-op and reset failure. After restore [`valida
 - Change [`restoreHistorySnapshot()`](src/taskpane/components/ProfileEditor.tsx:452) to preserve latest baseline:
   - Keep [`draftBaseProfile`](src/taskpane/components/ProfileEditor.tsx:454) as previous latest, do not overwrite with snapshot. Use previous [`draftBaseProfile`](src/taskpane/components/ProfileEditor.tsx:390) or [`savedProfile`](src/taskpane/components/ProfileEditor.tsx:55) fallback.
   - Set [`baseProfile`](src/taskpane/components/ProfileEditor.tsx:453) to snapshot content but with version from [`savedProfile`](src/taskpane/components/ProfileEditor.tsx:55), such as version from latest v1.0.2 instead of snapshot v1.0.1. Preserve `id` so [`buildCandidate()`](src/taskpane/components/ProfileEditor.tsx:224) keeps identity.
-  - Build [`values`](src/taskpane/components/ProfileEditor.tsx:457) from that version-preserved base so [`VersionDiff`](src/taskpane/components/ProfileEditor.tsx:891) shows content changes only, not version downgrade.
+  - Build [`values`](src/taskpane/components/ProfileEditor.tsx:457) from that version-preserved base so [`VersionDiff`](src/taskpane/components/ProfileEditor.tsx:698) shows content changes only, not version downgrade.
   - Compute [`dirty`](src/taskpane/components/ProfileEditor.tsx:458) against [`savedProfile`](src/taskpane/components/ProfileEditor.tsx:458) as now, which will be true for restored content.
 - Keep [`save()`](src/taskpane/components/ProfileEditor.tsx:465) comparison against [`draftBaseProfile`](src/taskpane/components/ProfileEditor.tsx:474), now still latest. Restored content differs from latest, so [`contentChanged`](src/taskpane/components/ProfileEditor.tsx:474) true and [`versionChanged`](src/taskpane/components/ProfileEditor.tsx:475) false, therefore [`shouldAutoPatch`](src/taskpane/components/ProfileEditor.tsx:485) true and [`bumpProfileVersion()`](src/style/versioning.ts:33) bumps latest such as v1.0.2 to v1.0.3. Immediate save without further edits must now succeed and create v1.0.3, not no-op.
 - Keep [`reset()`](src/taskpane/components/ProfileEditor.tsx:387) restoring from [`draftBaseProfile`](src/taskpane/components/ProfileEditor.tsx:390). Since restore no longer clobbers baseline, Reset correctly reverts to latest revision data.
@@ -48,7 +48,7 @@ Overwriting baseline causes save no-op and reset failure. After restore [`valida
   - Add restore earlier revision then Save asserts [`upsertProfile`](src/core/state/persistence.ts:182) called once with tone from snapshot, version bumped from latest patch plus one such as v1.0.2 to v1.0.3, not snapshot version plus one, and [`changedCount`](src/style/versioning.ts:29) greater than zero via [`diffProfiles()`](src/style/versioning.ts:125).
   - Add restore then Reset asserts tone reverts to latest and version label returns to latest such as v1.0.2, with Save disabled.
   - Add restore then explicit [`bumpVersion()`](src/taskpane/components/ProfileEditor.tsx:416) then save asserts no double auto-patch.
-  - Add changelog assertion that after restore [`VersionDiff`](src/taskpane/components/ProfileEditor.tsx:891) does not show version downgrade.
+  - Add changelog assertion that after restore [`VersionDiff`](src/taskpane/components/ProfileEditor.tsx:698) does not show version downgrade.
 - Keep deterministic engine tests in [`versioning.test.ts`](tests/unit/style/versioning.test.ts:10) unchanged. They already cover [`bumpProfileVersion()`](src/style/versioning.ts:33).
 
 ## 2. Invalid Caret Icon Resolved With ChevronDown Fallback
@@ -126,7 +126,7 @@ Bare global [`localStorage`](src/core/state/persistence.ts:98) access hits Node 
   - `npm run test -- tests/unit/core/state/persistence.test.ts` for safe storage
 - Manual checks:
   - Launch taskpane via [`dev`](package.json:14) and confirm [`ComboBox`](src/taskpane/components/ProfileEditor.tsx:655) carets render as [`ChevronDown`](tests/unit/taskpane/components/ProfileEditor.test.tsx:333) with no console warning.
-  - Restore earlier revision such as v1.0.1 when latest is v1.0.2, confirm [`VersionDiff`](src/taskpane/components/ProfileEditor.tsx:891) shows content changes without version downgrade, Save creates v1.0.3 with restored Tone and Rhetorical style via [`bumpProfileVersion()`](src/style/versioning.ts:33), Reset reverts to latest v1.0.2 data, explicit Major Minor Patch via [`bumpVersion()`](src/taskpane/components/ProfileEditor.tsx:416) does not double-bump.
+  - Restore earlier revision such as v1.0.1 when latest is v1.0.2, confirm [`VersionDiff`](src/taskpane/components/ProfileEditor.tsx:698) shows content changes without version downgrade, Save creates v1.0.3 with restored Tone and Rhetorical style via [`bumpProfileVersion()`](src/style/versioning.ts:33), Reset reverts to latest v1.0.2 data, explicit Major Minor Patch via [`bumpVersion()`](src/taskpane/components/ProfileEditor.tsx:416) does not double-bump.
   - Run tests on Node 20.18.1 per [`.nvmrc`](.nvmrc:1) and Node 22 to confirm warning gone on both without `NODE_OPTIONS` no-warnings flag.
 
 ## Workflow Diagram

@@ -185,7 +185,7 @@ regresses the surface.
 and lines 194-207 pass it only to `title` on a **disabled** button. Disabled
 buttons are not keyboard-focusable in Word's WebView2 and `title` is not reliably
 announced, so the reason is effectively absent at exactly the moment the user
-needs it. [`Dashboard.tsx`](../src/taskpane/shell/PaneRouter.tsx:2034) supplies the three reasons, and the page also renders a
+needs it. [`Dashboard.tsx`](../src/taskpane/shell/PaneRouter.tsx) supplies the three reasons, and the page also renders a
 `role="status"` paragraph for remaining scopes (line 2140) — but that paragraph is
 **behind the overlay**, so it does not satisfy adjacency. The matrix promises
 "Accept and Accept all are disabled with the reason" (row 48).
