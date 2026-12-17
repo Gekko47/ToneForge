@@ -50,7 +50,7 @@ export function sampleNode(
   });
 }
 
-export const SAMPLE_PARAGRAPHS = [
+const SAMPLE_PARAGRAPHS = [
   "The quick brown fox jumps over the lazy dog. This sentence has exactly twelve words.",
   "Second paragraph here. It introduces a new idea and ends with a question?",
 ];

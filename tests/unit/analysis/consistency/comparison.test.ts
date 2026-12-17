@@ -57,7 +57,7 @@ function normalisedClaim(
 
 function evidenceLess(overrides: Partial<ExpertReportClaim> = {}): NormalisedClaim {
   const base = normalisedClaim(overrides);
-  // ponytail: ExpertReportClaimSchema requires evidence; stripping it simulates defensive gate input.
+  // ExpertReportClaimSchema requires evidence; stripping it simulates defensive gate input.
   return {
     ...base,
     claim: { ...base.claim, evidence: undefined } as unknown as ExpertReportClaim,
