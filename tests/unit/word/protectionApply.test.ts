@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { v4 as uuidv4 } from "uuid";
 import { getStructuredSnapshot } from "../../../src/word/documentReader";
+import { createWordHost, installWordHost } from "../../helpers/wordHost";
 import { validatePlanBeforeApply } from "../../../src/word/revisionAdapter";
 import {
   createGovernanceProfile,
@@ -13,35 +14,38 @@ import { ChangeSchema } from "../../../src/core/domain/Change";
 import type { DocumentNode } from "../../../src/core/domain/DocumentSnapshot";
 import { createTestPlan } from "../../fixtures/changePlans";
 
-function setOffice(office: unknown): void {
-  (globalThis as { Office?: unknown }).Office = office;
-}
+let restoreHost: (() => void) | undefined;
 
-function officeForParagraph(text: string, style: string): unknown {
+afterEach(() => {
+  restoreHost?.();
+  restoreHost = undefined;
+});
+
+/*
+ * OfficeMockObject treats arrays as raw values, so once `paragraphs.items` is
+ * loaded the item's scalar fields (`text`, `style`) are not independently
+ * load-gated. This suite uses the shared helper, but `paragraph.load` remains a
+ * permissive `vi.fn()` and the file stays on the variadicLoadGuard allowlist.
+ */
+function installParagraphHost(text: string, style: string): void {
   const paragraph = {
     text,
     style,
     load: vi.fn(),
     getRange: vi.fn(() => ({ load: vi.fn(), start: 0, end: text.length })),
   };
-  return {
-    run: <T>(func: (context: unknown) => Promise<T>): Promise<T> =>
-      func({
+  restoreHost = installWordHost(
+    createWordHost({
+      context: {
         document: {
           body: {
             text,
-            load: vi.fn(),
-            paragraphs: { load: vi.fn(), items: [paragraph] },
+            paragraphs: { items: [paragraph] },
           },
         },
-        sync: vi.fn(),
-      }),
-    roamingSettings: {
-      get: vi.fn(),
-      set: vi.fn(),
-      saveAsync: vi.fn(),
-    },
-  };
+      },
+    }),
+  );
 }
 
 function policyWith(overrides: Partial<GovernanceProfile["protection"]>): GovernanceProfile {
@@ -78,7 +82,7 @@ describe("apply-time protection from the live structured snapshot", () => {
   const quotedText = 'He said "leave it alone".';
 
   it("refuses a change in a quoted paragraph under the default policy", async () => {
-    setOffice(officeForParagraph(quotedText, "Normal"));
+    installParagraphHost(quotedText, "Normal");
     const snapshot = await getStructuredSnapshot();
     const paragraph = snapshot.nodes.find((node) => node.type === "paragraph");
     expect(paragraph?.protectionReason).toBe("quoted-text");
@@ -95,7 +99,7 @@ describe("apply-time protection from the live structured snapshot", () => {
   });
 
   it("accepts the same change only when quoted-text protection is off", async () => {
-    setOffice(officeForParagraph(quotedText, "Normal"));
+    installParagraphHost(quotedText, "Normal");
     const snapshot = await getStructuredSnapshot();
     const paragraph = snapshot.nodes.find((node) => node.type === "paragraph");
 
@@ -112,7 +116,7 @@ describe("apply-time protection from the live structured snapshot", () => {
 
   it("refuses a change in a caption paragraph under the default policy", async () => {
     const captionText = "Figure 1. Results";
-    setOffice(officeForParagraph(captionText, "Caption"));
+    installParagraphHost(captionText, "Caption");
     const snapshot = await getStructuredSnapshot();
     const paragraph = snapshot.nodes.find((node) => node.type === "paragraph");
     expect(paragraph?.protectionReason).toBe("caption");
@@ -130,7 +134,7 @@ describe("apply-time protection from the live structured snapshot", () => {
 
   it("accepts the same caption change only when caption protection is off", async () => {
     const captionText = "Figure 1. Results";
-    setOffice(officeForParagraph(captionText, "Caption"));
+    installParagraphHost(captionText, "Caption");
     const snapshot = await getStructuredSnapshot();
     const paragraph = snapshot.nodes.find((node) => node.type === "paragraph");
 
@@ -182,16 +186,11 @@ describe("apply-time protection from the live structured snapshot", () => {
   });
 
   it("refuses a degraded body-only live snapshot", async () => {
-    setOffice({
-      run: <T>(func: (context: unknown) => Promise<T>): Promise<T> =>
-        func({
-          document: {
-            body: { text: quotedText, load: vi.fn() },
-          },
-          sync: vi.fn(),
-        }),
-      roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
-    });
+    restoreHost = installWordHost(
+      createWordHost({
+        context: { document: { body: { text: quotedText } } },
+      }),
+    );
     const snapshot = await getStructuredSnapshot();
     expect(snapshot.nodes.map((node) => node.type)).toEqual(["body"]);
 

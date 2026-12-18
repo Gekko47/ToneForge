@@ -1,6 +1,15 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { findForbiddenTestArtifacts } from "./check-build-artifacts.mjs";
 import {
   buildProductionManifest,
   buildProductionXml,
@@ -42,6 +51,14 @@ export function stageReleasePackage({
   const staging = resolve(rootDir, "build/release");
   if (!existsSync(dist)) {
     throw new Error("dist/ is missing; run npm run build first");
+  }
+  const forbiddenTestArtifacts = findForbiddenTestArtifacts(
+    readdirSync(dist, { recursive: true }).map(String),
+  );
+  if (forbiddenTestArtifacts.length > 0) {
+    throw new Error(
+      `Refusing to stage release package: dist/ contains test-only artifact(s): ${forbiddenTestArtifacts.join(", ")}. Run npm run build first.`,
+    );
   }
 
   const sourceManifestPath = resolve(rootDir, "manifest.json");

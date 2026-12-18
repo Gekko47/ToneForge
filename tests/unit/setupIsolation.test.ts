@@ -19,16 +19,34 @@ describe("global test setup isolation", () => {
   it("sees baseline globals, no leaked ToneForge storage, and rejects unknown fetches", async () => {
     const host = globalThis as {
       Office?: { run?: unknown; roamingSettings?: unknown; addin?: unknown };
-      Word?: unknown;
+      Word?: { run?: unknown };
       __toneforgeAllowRealFetch?: boolean;
     };
 
-    expect(host.Word).toBeUndefined();
+    expect(typeof host.Word?.run).toBe("function");
+    expect(host.Word?.run).not.toBe("leaked");
     expect(host.__toneforgeAllowRealFetch).toBeUndefined();
-    expect(typeof host.Office?.run).toBe("function");
+    expect(host.Office?.run).toBeUndefined();
     expect(host.Office?.roamingSettings).toBeDefined();
     expect(host.Office?.addin).toBeUndefined();
     expect(window.localStorage.getItem("ToneForge.LeakProbe")).toBeNull();
+
+    /*
+     * Reset restores the strict default host, not merely replacement globals:
+     * an unloaded client property still returns OfficeMockObject's sentinel
+     * and only becomes readable after load(...) + sync().
+     */
+    const word = host.Word as {
+      run: (func: (context: Office.Context) => Promise<void>) => Promise<void>;
+    };
+    await word.run(async (context) => {
+      const body = context.document.body;
+      expect(body.text).toBe("Error, property was not loaded");
+      body.load("text");
+      expect(body.text).toBe("Error, context.sync() was not called");
+      await context.sync();
+      expect(body.text).toBe("");
+    });
 
     await expect(fetch("https://example.invalid/unmatched")).rejects.toThrow(
       "Unexpected network request in tests",

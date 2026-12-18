@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  TEST-ONLY manifest for the host smoke harness (ADR-0159 Phase 4).
+
+  It is NOT the production add-in manifest and is NOT packaged in release
+  artifacts. It deliberately uses a unique add-in Id (the production manifests
+  use 96df86d6-ce2f-42e9-8fba-916143aeeb5c) and ReadDocument permission, and its
+  page is emitted only by the development webpack config.
+
+  Because this is a separate add-in registration, Word keeps it registered
+  until it is unregistered and Word is fully closed. Run `npm run stop` or
+  `office-addin-debugging stop tests/host/manifest.smoke.xml` and close every
+  Word window before switching back to the production manifest.
+-->
+<OfficeApp
+    xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
+    xsi:type="TaskPaneApp">
+  <Id>3f6a2c9e-0b7d-4d51-9a84-5e2f7c1d8b64</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>Gekko47</ProviderName>
+  <DefaultLocale>en-US</DefaultLocale>
+  <DisplayName DefaultValue="ToneForge Host Smoke (test only)" />
+  <Description DefaultValue="Test-only developer smoke harness for ToneForge. Runs a read-only Word capability check and posts a small non-content result to the local TestServer; not the product add-in." />
+  <IconUrl DefaultValue="https://localhost:3000/assets/icon-32.png" />
+  <HighResolutionIconUrl DefaultValue="https://localhost:3000/assets/icon-80.png" />
+  <SupportUrl DefaultValue="https://github.com/Gekko47/ToneForge/issues" />
+  <AppDomains>
+    <AppDomain>https://localhost:3000</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Document" />
+  </Hosts>
+  <Requirements>
+    <Sets DefaultMinVersion="1.1">
+      <Set Name="WordApi" MinVersion="1.1" />
+    </Sets>
+  </Requirements>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="https://localhost:3000/host-smoke.html" />
+  </DefaultSettings>
+  <!-- ReadDocument is the minimal permission this read-only smoke needs. -->
+  <Permissions>ReadDocument</Permissions>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
+                    xsi:type="VersionOverridesV1_0">
+    <Requirements>
+      <bt:Sets DefaultMinVersion="1.1">
+        <bt:Set Name="AddinCommands" MinVersion="1.1" />
+      </bt:Sets>
+    </Requirements>
+    <Hosts>
+      <Host xsi:type="Document">
+        <DesktopFormFactor>
+          <FunctionFile resid="Smoke.Commands.Url" />
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <OfficeTab id="TabHome">
+              <Group id="ToneForgeHostSmokeGroup">
+                <Label resid="Smoke.GroupLabel" />
+                <Icon>
+                  <bt:Image size="16" resid="Smoke.Icon.16" />
+                  <bt:Image size="32" resid="Smoke.Icon.32" />
+                  <bt:Image size="80" resid="Smoke.Icon.80" />
+                </Icon>
+                <Control xsi:type="Button" id="ToneForgeHostSmokeButton">
+                  <Label resid="Smoke.TaskpaneLabel" />
+                  <Supertip>
+                    <Title resid="Smoke.TaskpaneLabel" />
+                    <Description resid="Smoke.TaskpaneDesc" />
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Smoke.Icon.16" />
+                    <bt:Image size="32" resid="Smoke.Icon.32" />
+                    <bt:Image size="80" resid="Smoke.Icon.80" />
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>HostSmokePane</TaskpaneId>
+                    <SourceLocation resid="Smoke.Taskpane.Url" />
+                  </Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Images>
+        <bt:Image id="Smoke.Icon.16" DefaultValue="https://localhost:3000/assets/icon-16.png" />
+        <bt:Image id="Smoke.Icon.32" DefaultValue="https://localhost:3000/assets/icon-32.png" />
+        <bt:Image id="Smoke.Icon.80" DefaultValue="https://localhost:3000/assets/icon-80.png" />
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="Smoke.Taskpane.Url" DefaultValue="https://localhost:3000/host-smoke.html" />
+        <!-- Dev-only inert FunctionFile stub; never the production commands runtime. -->
+        <bt:Url id="Smoke.Commands.Url" DefaultValue="https://localhost:3000/smoke-commands.html" />
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="Smoke.GroupLabel" DefaultValue="ToneForge Host Smoke" />
+        <bt:String id="Smoke.TaskpaneLabel" DefaultValue="Open Host Smoke" />
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="Smoke.TaskpaneDesc" DefaultValue="Test-only harness: opens the read-only smoke page that reports to npm run host:smoke." />
+      </bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>

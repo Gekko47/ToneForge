@@ -14,6 +14,7 @@ import {
   resolveWholeParagraphIndex,
   supportsRangedReplacement,
 } from "../../../src/word/rangeResolution";
+import { createWordHost, installWordHost, type WordHost } from "../../helpers/wordHost";
 import type { SemanticSelectionAnchor } from "../../../src/core/domain/SemanticReviewSession";
 import type { DocumentNode } from "../../../src/core/domain/DocumentSnapshot";
 import { hashText } from "../../../src/shared/utils/text";
@@ -140,14 +141,15 @@ describe("resolveWholeParagraphIndex", () => {
 });
 
 describe("supportsRangedReplacement", () => {
-  const originalOffice = (globalThis as { Office?: unknown }).Office;
+  let restoreHost: (() => void) | undefined;
 
   beforeEach(() => {
-    installOffice(hostServingRequirementSet("WordApiDesktop", "1.4", true));
+    restoreHost = installWordHost(hostServingRequirementSet("WordApiDesktop", "1.4", true));
   });
 
   afterEach(() => {
-    (globalThis as { Office?: unknown }).Office = originalOffice;
+    restoreHost?.();
+    restoreHost = undefined;
     vi.restoreAllMocks();
   });
 
@@ -155,8 +157,43 @@ describe("supportsRangedReplacement", () => {
     await expect(supportsRangedReplacement()).resolves.toBe(true);
   });
 
+  it("reports true when the request context omits requirements and global Office.context.requirements answers true", async () => {
+    restoreHost?.();
+    restoreHost = installWordHost(hostWithGlobalRequirementSet(true));
+
+    await expect(supportsRangedReplacement()).resolves.toBe(true);
+  });
+
+  it("reports false when the request context omits requirements and the global requirement set answers false", async () => {
+    restoreHost?.();
+    restoreHost = installWordHost(hostWithGlobalRequirementSet(false));
+
+    await expect(supportsRangedReplacement()).resolves.toBe(false);
+  });
+
+  it("reports false when neither the request context nor global Office.context answers", async () => {
+    restoreHost?.();
+    restoreHost = installWordHost(
+      createWordHost({
+        context: {
+          host: { name: "Word", version: "16.0" },
+          document: {
+            selection: { text: "" },
+            getSelection: function (this: HostSelectionContainer) {
+              return this.selection;
+            },
+            body: { text: "" },
+          },
+        },
+      }),
+    );
+
+    await expect(supportsRangedReplacement()).resolves.toBe(false);
+  });
+
   it("reports false for a host without WordApiDesktop 1.4, which is Word on the web", async () => {
-    installOffice(hostServingRequirementSet("WordApiDesktop", "1.4", false));
+    restoreHost?.();
+    restoreHost = installWordHost(hostServingRequirementSet("WordApiDesktop", "1.4", false));
 
     await expect(supportsRangedReplacement()).resolves.toBe(false);
   });
@@ -167,13 +204,16 @@ describe("supportsRangedReplacement", () => {
      * desktop build exposes `Range.set` regardless of whether 1.4 is in its
      * requirement set, so a method probe answers "yes" and the write then fails.
      */
-    installOffice(hostServingRequirementSet("WordApiDesktop", "1.4", false, { set: vi.fn() }));
+    restoreHost?.();
+    restoreHost = installWordHost(
+      hostServingRequirementSet("WordApiDesktop", "1.4", false, { set: vi.fn() }),
+    );
 
     await expect(supportsRangedReplacement()).resolves.toBe(false);
   });
 
   it("reports false rather than throwing when Word is unreachable", async () => {
-    delete (globalThis as { Office?: unknown }).Office;
+    delete (globalThis as { Word?: unknown }).Word;
 
     await expect(supportsRangedReplacement()).resolves.toBe(false);
   });
@@ -189,27 +229,49 @@ function hostServingRequirementSet(
   version: string,
   supported: boolean,
   selectionOverrides: Record<string, unknown> = {},
-): unknown {
-  const selection: Record<string, unknown> = { text: "", load: vi.fn(), ...selectionOverrides };
-  return {
-    run: <T>(func: (context: unknown) => Promise<T>): Promise<T> =>
-      func({
-        document: {
-          getSelection: () => selection,
-          body: { text: "", load: vi.fn() },
+): WordHost {
+  return createWordHost({
+    context: {
+      host: { name: "Word", version: "16.0" },
+      document: {
+        selection: { text: "", ...selectionOverrides },
+        getSelection: function (this: HostSelectionContainer) {
+          return this.selection;
         },
-        host: { name: "Word", version: "16.0" },
+        body: { text: "" },
+      },
+      requirements: {
+        isSetSupported: vi.fn(
+          (set: string, asked: string) => set === requirementSet && asked === version && supported,
+        ),
+      },
+    },
+  });
+}
+
+function hostWithGlobalRequirementSet(supported: boolean): WordHost {
+  return createWordHost({
+    context: {
+      host: { name: "Word", version: "16.0" },
+      document: {
+        selection: { text: "" },
+        getSelection: function (this: HostSelectionContainer) {
+          return this.selection;
+        },
+        body: { text: "" },
+      },
+    },
+    office: {
+      context: {
         requirements: {
           isSetSupported: vi.fn(
             (set: string, asked: string) =>
-              set === requirementSet && asked === version && supported,
+              set === "WordApiDesktop" && asked === "1.4" && supported,
           ),
         },
-        sync: vi.fn(),
-      }),
-  };
+      },
+    },
+  });
 }
 
-function installOffice(office: unknown): void {
-  (globalThis as { Office?: unknown }).Office = office;
-}
+type HostSelectionContainer = { selection: unknown };

@@ -20,7 +20,7 @@ function mockOffice(_findings: Finding[] = []): void {
     select: vi.fn(),
     highlight: { color: "" },
   };
-  (globalThis as { Office?: unknown }).Office = {
+  (globalThis as { Word?: unknown }).Word = {
     run: vi.fn(<T>(func: (context: unknown) => Promise<T>): Promise<T> =>
       func({
         document: {
@@ -90,10 +90,10 @@ describe("navigateToFinding", () => {
     expect(result.method).toBe("offsets");
     expect(result.message).toContain(finding.id);
     expect(result.message).toContain("abc123");
-    const office = (globalThis as unknown as { Office: { run: ReturnType<typeof vi.fn> } }).Office;
+    const word = (globalThis as unknown as { Word: { run: ReturnType<typeof vi.fn> } }).Word;
     // A single transaction: navigation reuses the runInWord context rather than
     // starting a nested Word.run.
-    expect(office.run).toHaveBeenCalledTimes(1);
+    expect(word.run).toHaveBeenCalledTimes(1);
     // The finding range is end-exclusive [5, 15); `Range.set` wants the inclusive
     // last character position, so the end is 14, not 15.
     expect(rangeMock.set).toHaveBeenCalledWith({ start: 5, end: 14 });
@@ -114,9 +114,9 @@ describe("navigateToFinding", () => {
   });
 
   it("handles navigation failure gracefully", async () => {
-    (globalThis as { Office?: unknown }).Office = {
+    (globalThis as { Word?: unknown }).Word = {
       run: async () => {
-        throw new Error("Office not available");
+        throw new Error("Word not available");
       },
       roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
       InsertBreakBehavior: { Paragraph: 0 },
@@ -131,8 +131,8 @@ describe("navigateToFinding", () => {
   });
 
   it("fails closed when the host cannot narrow the body range", async () => {
-    const office = (globalThis as unknown as { Office: { run: ReturnType<typeof vi.fn> } }).Office;
-    office.run.mockImplementation(async (func: (context: unknown) => Promise<unknown>) =>
+    const word = (globalThis as unknown as { Word: { run: ReturnType<typeof vi.fn> } }).Word;
+    word.run.mockImplementation(async (func: (context: unknown) => Promise<unknown>) =>
       func({
         document: {
           body: {
@@ -158,8 +158,8 @@ describe("navigateToFinding", () => {
 
   it("resolves a paragraph finding to its paragraph, not its index as an offset", async () => {
     const paragraphRange = { select: vi.fn(), highlight: vi.fn() };
-    const office = (globalThis as unknown as { Office: { run: ReturnType<typeof vi.fn> } }).Office;
-    office.run.mockImplementation(async (func: (context: unknown) => Promise<unknown>) =>
+    const word = (globalThis as unknown as { Word: { run: ReturnType<typeof vi.fn> } }).Word;
+    word.run.mockImplementation(async (func: (context: unknown) => Promise<unknown>) =>
       func({
         document: {
           body: {
@@ -187,8 +187,8 @@ describe("navigateToFinding", () => {
   });
 
   it("refuses rather than guessing when the expected text is not in the raw view", async () => {
-    const office = (globalThis as unknown as { Office: { run: ReturnType<typeof vi.fn> } }).Office;
-    office.run.mockImplementation(async (func: (context: unknown) => Promise<unknown>) =>
+    const word = (globalThis as unknown as { Word: { run: ReturnType<typeof vi.fn> } }).Word;
+    word.run.mockImplementation(async (func: (context: unknown) => Promise<unknown>) =>
       func({
         document: {
           body: {
@@ -248,8 +248,8 @@ describe("navigateToFinding", () => {
       },
       getRange: () => deletedRange,
     };
-    const office = (globalThis as unknown as { Office: { run: ReturnType<typeof vi.fn> } }).Office;
-    office.run.mockImplementation(async (func: (context: unknown) => Promise<unknown>) =>
+    const word = (globalThis as unknown as { Word: { run: ReturnType<typeof vi.fn> } }).Word;
+    word.run.mockImplementation(async (func: (context: unknown) => Promise<unknown>) =>
       func({
         document: {
           body: {
@@ -286,8 +286,8 @@ describe("navigateToFinding", () => {
     const slotRange = { select: vi.fn(), highlight: vi.fn() };
     const getHeader = vi.fn(() => ({ getRange: () => slotRange }));
     const getFooter = vi.fn(() => ({ getRange: () => slotRange }));
-    const office = (globalThis as unknown as { Office: { run: ReturnType<typeof vi.fn> } }).Office;
-    office.run.mockImplementation(async (func: (context: unknown) => Promise<unknown>) =>
+    const word = (globalThis as unknown as { Word: { run: ReturnType<typeof vi.fn> } }).Word;
+    word.run.mockImplementation(async (func: (context: unknown) => Promise<unknown>) =>
       func({
         document: {
           body: { text: "", load: vi.fn() },
@@ -321,8 +321,8 @@ describe("navigateToFinding", () => {
   it("refuses a header/footer finding whose slot cannot be determined", async () => {
     const slotRange = { select: vi.fn(), highlight: vi.fn() };
     const getHeader = vi.fn(() => ({ getRange: () => slotRange }));
-    const office = (globalThis as unknown as { Office: { run: ReturnType<typeof vi.fn> } }).Office;
-    office.run.mockImplementation(async (func: (context: unknown) => Promise<unknown>) =>
+    const word = (globalThis as unknown as { Word: { run: ReturnType<typeof vi.fn> } }).Word;
+    word.run.mockImplementation(async (func: (context: unknown) => Promise<unknown>) =>
       func({
         document: {
           body: { text: "", load: vi.fn() },

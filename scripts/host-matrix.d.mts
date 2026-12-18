@@ -18,6 +18,7 @@ export interface HostCheck {
 
 export interface HostMatrixRow {
   host: string;
+  manifest: string;
   version: string;
   engine: string;
   checks: HostCheck[];
@@ -28,8 +29,10 @@ export interface HostMatrixRow {
 
 export interface HostMatrixTotals {
   hosts: number;
+  evidenceRows: number;
   byOverall: Partial<Record<HostCheckStatus, number>>;
   passing: number;
+  hostsPassing: number;
 }
 
 export interface HostMatrixDashboard {

@@ -9,7 +9,7 @@
  *
  * ## What the guard can and cannot do
  *
- * `Office.run` has **no cancellation**. A request already dispatched to Word
+ * A Word request already dispatched to the host has **no cancellation**. It
  * cannot be withdrawn, so aborting an `AbortController` here does not stop that
  * work; it only stops *us* from believing the result. The real protection against
  * flooding is therefore structural: **at most one jump is in flight, and at most

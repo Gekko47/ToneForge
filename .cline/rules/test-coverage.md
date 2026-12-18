@@ -25,8 +25,13 @@ shared data in `tests/fixtures/`.
   test needs the Office mock, the function is not pure.
 - **Semantic and consistency** — `MockAdapter` with `{ provider: "mock" }`. Never
   hit the live network.
-- **Word boundary** — the `Office` mock in
-  [`tests/setup.ts`](../../tests/setup.ts).
+- **Word boundary** — the shared Word host in
+  [`tests/setup.ts`](../../tests/setup.ts) or
+  [`tests/helpers/wordHost.ts`](../../tests/helpers/wordHost.ts): `Word.run`
+  backed by `OfficeMockObject`, with `Office` supplying `roamingSettings` and
+  enums and no `run`. `OfficeMockObject` treats arrays as raw values, so scalar
+  fields inside collection items are not independently load-gated; a per-item
+  `load` spy can still be permissive and stays on the variadic-load allowlist.
 
 `mockReset`, `clearMocks`, and `restoreMocks` are all true. Re-establish
 `vi.fn()` behaviour per test.
@@ -58,7 +63,7 @@ result as a verified one.
 ## Referenced resources
 
 - [vitest.config.ts](../../vitest.config.ts) — runner, coverage, aliases
-- [tests/setup.ts](../../tests/setup.ts) — global mocks
+- [tests/setup.ts](../../tests/setup.ts) — default Word host (`Word.run` + `OfficeMockObject`) + fetch/localStorage mocks
 - [tests/fixtures/](../../tests/fixtures/) — shared data
 - [docs/project-state.md](../../docs/project-state.md) — gate evidence
 - [.cline/skills/toneforge-testing/SKILL.md](../skills/toneforge-testing/SKILL.md)

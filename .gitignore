@@ -34,6 +34,8 @@ office-addin-debugging.log
 manifest*.xml
 !manifest.json
 !manifest.xml
+# The test-only host smoke manifest is tracked source for the opt-in harness.
+!tests/host/manifest.smoke.xml
 
 ## TypeScript
 *.tsbuildinfo

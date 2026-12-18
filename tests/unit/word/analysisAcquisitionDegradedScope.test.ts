@@ -223,7 +223,7 @@ const HOST_PARAGRAPH_PROPERTIES: ReadonlySet<string> = new Set([
   "font/underline",
 ]);
 
-/** Number of `Office.run` transactions the current host has served. */
+/** Number of `Word.run` transactions the current host has served. */
 let TRANSACTIONS = 0;
 
 /**
@@ -354,17 +354,13 @@ function installHost(failRichScope: boolean | "always", hostIsList = true): void
     },
   };
 
-  (globalThis as { Office?: unknown }).Office = {
+  (globalThis as { Word?: unknown }).Word = {
     run: <T>(func: (ctx: unknown) => Promise<T>): Promise<T> => {
       TRANSACTIONS += 1;
       return func(context);
     },
-    roamingSettings: {
-      get: () => undefined,
-      set: () => undefined,
-      saveAsync: (cb?: (result: unknown) => void) => cb?.(undefined),
-    },
-    InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
+    BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
+    InsertLocation: { Before: 0, After: 1, Start: 2, End: 3 },
   };
 }
 

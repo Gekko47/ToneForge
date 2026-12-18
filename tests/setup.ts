@@ -1,11 +1,11 @@
 import { afterEach, vi } from "vitest";
 import { configure } from "@testing-library/dom";
 import { cleanup } from "@testing-library/react";
-import { attachOfficeLoad } from "./fixtures/officeLoad";
+import { createWordHost, type WordHost } from "./helpers/wordHost";
 import "@testing-library/jest-dom/vitest";
 
 // Raise the async-query timeout from the 1000ms default to 20s. Under parallel
-// load (279 test files), a findByRole call can take seconds to resolve when the
+// load, a findByRole call can take seconds to resolve when the
 // event loop is saturated — the default timeout is far too tight and causes
 // intermittent "Unable to find" failures that pass in isolation. Raised from 10s
 // to 20s after a Fluent dialog's action button, which mounts in a portal after
@@ -45,123 +45,47 @@ afterEach(async () => {
  */
 const roamingStore = new Map<string, unknown>();
 
-// Provide a minimal Office global so shared/word modules can be imported in tests.
 /*
- * Every `load` in this shared mock is a faithful double rather than `vi.fn()`.
+ * Shared default host.
  *
- * A bare spy accepts any arguments and records nothing, so a call the host would
- * **silently truncate** — `load("text", "start", "end")` against a one-argument
- * signature — is indistinguishable from a correct one here, and fails only in a
- * real Word. That is not hypothetical: it shipped, and ADR-0100 records it. The
- * double below throws on a variadic call, so the next one fails here first.
- *
- * Per-test doubles that remain bare `vi.fn()` are listed with a justification in
- * `tests/unit/architecture/variadicLoadGuard.test.ts`; that guard fails when a
- * new file adds one without the list changing.
+ * The Word request context is a strict `OfficeMockObject` (via the shared helper):
+ * a client property read before `load(...)` + `sync()` returns the mock's
+ * load/sync error sentinel instead of a fabricated value, and `Word.run` is the
+ * only run entry point. The Office global keeps the non-run members the add-in
+ * reads (roamingSettings round-trip, enums, AsyncResultStatus) and does not
+ * expose `run`.
  */
-const withOfficeLoad = (target: Record<string, unknown>): Record<string, unknown> =>
-  attachOfficeLoad(target, () => undefined);
-
-const rangeDouble = (extra: Record<string, unknown>): Record<string, unknown> =>
-  withOfficeLoad({ ...extra });
-
-const insertParagraphDouble = (): Record<string, unknown> => withOfficeLoad({ format: {} });
-
-const paragraphsDouble = (): Record<string, unknown> => withOfficeLoad({ items: [] });
-
-const fontDouble = (extra: Record<string, unknown> = {}): Record<string, unknown> =>
-  withOfficeLoad({ name: "", size: 0, color: "", ...extra });
-
-const selectionDouble = (): Record<string, unknown> =>
-  withOfficeLoad({
-    text: "",
-    insertText: vi.fn(),
-    insertBreak: vi.fn(),
-    insertParagraph: vi.fn(() => insertParagraphDouble()),
-    paragraphs: paragraphsDouble(),
-    font: fontDouble(),
-  });
-
-const officeMock = {
-  run: <T>(func: (context: unknown) => Promise<T>): Promise<T> =>
-    func({
-      document: {
-        body: withOfficeLoad({
-          text: "",
-          paragraphs: paragraphsDouble(),
-          getRange: vi.fn(() =>
-            rangeDouble({
-              text: "",
-              insertText: vi.fn(function (this: unknown) {
-                return this;
-              }),
-              insertBreak: vi.fn(),
-              insertParagraph: vi.fn(() => insertParagraphDouble()),
-              paragraphs: paragraphsDouble(),
-              font: fontDouble({ set: vi.fn() }),
-              /*
-               * Range.paragraphFormat, which is real — Word exposes it on a range,
-               * and `revisionAdapter` sets paragraph formatting through one. The
-               * comment is here because the *same name on a paragraph* is not real,
-               * and this mock is a plausible thing to copy when building a paragraph
-               * double.
-               *
-               * That mistake was made for real: 21ce84d added "paragraphFormat" to
-               * the paragraph load plan on the assumption it was the way to reach
-               * `Word.ParagraphFormat` from a paragraph, and so asked Word for a
-               * property that does not exist there. The request is rejected whole,
-               * which cost every other property in that group too. Do not read this
-               * as evidence that a paragraph has one — see ADR-0084, and
-               * `LOADABLE_PARAGRAPH_PROPERTIES` for the names a paragraph does have.
-               */
-              paragraphFormat: { set: vi.fn() },
-              listFormat: { set: vi.fn() },
-              style: "",
-              set: vi.fn(function (this: unknown) {
-                return this;
-              }),
-            }),
-          ),
-        }),
-        selection: selectionDouble(),
-        getSelection: vi.fn(() => selectionDouble()),
-        styles: withOfficeLoad({ name: "", items: [] }),
-      },
-      host: { name: "Word", version: "16.0" },
-      sync: vi.fn(),
-    }),
+function createDefaultHost(): WordHost {
   /*
    * A working `roamingSettings` round-trip, not a pair of no-op spies.
    *
    * `loadState` prefers `roamingSettings` over `localStorage` whenever an Office
-   * runtime is present, and this mock makes one present. With `get` returning
-   * undefined the store therefore read as permanently empty while every write
-   * landed in `localStorage` — so a persisted value could never be read back,
-   * and a test asserting "the ignore was saved" failed for a reason that had
-   * nothing to do with the code under test.
+   * runtime is present, and this host makes one present. With `get` returning
+   * undefined the store would read as permanently empty while every write landed
+   * in `localStorage`.
    */
-  roamingSettings: (() => {
-    return {
-      get: vi.fn((key: string) => roamingStore.get(key)),
-      set: vi.fn((key: string, value: unknown) => {
-        roamingStore.set(key, value);
-      }),
-      remove: vi.fn((key: string) => {
-        roamingStore.delete(key);
-      }),
-      saveAsync: vi.fn((cb?: (result: unknown) => void) => {
-        if (cb) cb(undefined);
-      }),
-    };
-  })(),
-  InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
-  BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
-  InsertLocation: { Before: 0, After: 1, Start: 2, End: 3 },
-};
+  const roamingSettings = {
+    get: vi.fn((key: string) => roamingStore.get(key)),
+    set: vi.fn((key: string, value: unknown) => {
+      roamingStore.set(key, value);
+    }),
+    remove: vi.fn((key: string) => {
+      roamingStore.delete(key);
+    }),
+    saveAsync: vi.fn((cb?: (result: unknown) => void) => {
+      if (cb) cb(undefined);
+    }),
+  };
+  return createWordHost({ office: { roamingSettings } });
+}
 
-(globalThis as { Office?: unknown }).Office = officeMock;
-// Captured so a test that replaces the Word global cannot leak it into the next.
-const baselineWord = (globalThis as { Word?: unknown }).Word;
+function installDefaultHost(): void {
+  const host = createDefaultHost();
+  (globalThis as { Office?: unknown }).Office = host.Office;
+  (globalThis as { Word?: unknown }).Word = host.Word;
+}
+
+installDefaultHost();
 
 // Keep storage access away from Node's experimental global getter. In Vitest's
 // jsdom environment, `window` is an alias for the worker global and its
@@ -375,9 +299,9 @@ afterEach(async () => {
   for (const key of storageKeys) {
     if (key?.startsWith("ToneForge.")) activeStorage.removeItem(key);
   }
-  // Restore the baseline host globals and clear the real-fetch opt-in.
-  (globalThis as { Office?: unknown }).Office = officeMock;
-  (globalThis as { Word?: unknown }).Word = baselineWord;
+  // Restore the strict default host (fresh so loaded state cannot leak) and
+  // clear the real-fetch opt-in.
+  installDefaultHost();
   delete (globalThis as RealFetchOptIn).__toneforgeAllowRealFetch;
   /*
    * Let React 19's queued work finish before the environment is torn down.

@@ -5,13 +5,13 @@ import {
   resolveSourceRange,
 } from "../../../src/word/documentReader";
 
-function setOffice(office: unknown) {
-  (globalThis as unknown as { Office?: unknown }).Office = office;
+function setWord(word: unknown) {
+  (globalThis as unknown as { Word?: unknown }).Word = word;
 }
 
 describe("getStructuredSnapshot", () => {
   afterEach(() => {
-    setOffice({
+    setWord({
       run: <T>(func: (context: unknown) => Promise<T>) =>
         func({
           document: {
@@ -65,7 +65,7 @@ describe("getStructuredSnapshot", () => {
 
   it("returns the paragraph at the current insertion point", async () => {
     const paragraph = { text: "Current paragraph", load: vi.fn() };
-    setOffice({
+    setWord({
       run: async (func: (context: unknown) => Promise<unknown>) =>
         func({
           document: {
@@ -80,7 +80,7 @@ describe("getStructuredSnapshot", () => {
   });
 
   it("returns a DocumentSnapshot with nodes", async () => {
-    setOffice({
+    setWord({
       run: async (func: (context: unknown) => Promise<unknown>) =>
         func({
           document: {
@@ -118,7 +118,7 @@ describe("getStructuredSnapshot", () => {
   });
 
   it("creates heading nodes for heading text", async () => {
-    setOffice({
+    setWord({
       run: async (func: (context: unknown) => Promise<unknown>) =>
         func({
           document: {
@@ -155,7 +155,7 @@ describe("getStructuredSnapshot", () => {
   });
 
   it("includes a body node", async () => {
-    setOffice({
+    setWord({
       run: async (func: (context: unknown) => Promise<unknown>) =>
         func({
           document: {
@@ -173,7 +173,7 @@ describe("getStructuredSnapshot", () => {
   });
 
   it("all nodes have required fields", async () => {
-    setOffice({
+    setWord({
       run: async (func: (context: unknown) => Promise<unknown>) =>
         func({
           document: {
@@ -216,7 +216,7 @@ describe("getStructuredSnapshot", () => {
 
   it("tags quoted paragraphs with the quoted-text protection reason", async () => {
     const text = 'He said "leave it alone".';
-    setOffice({
+    setWord({
       run: async (func: (context: unknown) => Promise<unknown>) =>
         func({
           document: {
@@ -249,7 +249,7 @@ describe("getStructuredSnapshot", () => {
 
   it("tags caption-styled paragraphs with the caption protection reason", async () => {
     const text = "Figure 1. Results";
-    setOffice({
+    setWord({
       run: async (func: (context: unknown) => Promise<unknown>) =>
         func({
           document: {
@@ -282,7 +282,7 @@ describe("getStructuredSnapshot", () => {
 
   it("recognises a caption style object and does not fabricate caption protection without a style", async () => {
     const captionText = "Figure 2. Results";
-    setOffice({
+    setWord({
       run: async (func: (context: unknown) => Promise<unknown>) =>
         func({
           document: {

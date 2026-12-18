@@ -2,10 +2,10 @@
  * One guard, shared by every "go to this finding" control.
  *
  * The defect this pins: each finding card called `navigateToFinding` itself,
- * and `office.run` cannot be cancelled. Clicking one card then another started
- * two host navigations and whichever finished last won, so the card that
- * reported "selected" was the one that happened to resolve last rather than the
- * one the user most recently asked for.
+ * and a `Word.run` transaction cannot be cancelled. Clicking one card then
+ * another started two host navigations and whichever finished last won, so the
+ * card that reported "selected" was the one that happened to resolve last
+ * rather than the one the user most recently asked for.
  */
 
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
@@ -103,8 +103,9 @@ describe("the shared finding-navigation guard", () => {
    * is the guard working, not a missing call.
    *
    * Rule 3 is deliberately different from rule 4. A repeated jump to the place
-   * the document is already at must not reach the host, because `office.run`
-   * cannot be cancelled and the user gains nothing from a second selection
+   * the document is already at must not reach the host, because a host
+   * transaction cannot be cancelled and the user gains nothing from a second
+   * selection
    * change. Rule 4 is about *concurrent* attempts carrying one id, which the
    * per-attempt request id here makes unrepresentable.
    */

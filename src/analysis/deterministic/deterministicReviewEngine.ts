@@ -12,7 +12,7 @@
  * `includeRawText`. Deleting it removes a claim the code could not back.
  *
  * Boundary rule: this module reads an `AnalysisContext` and produces findings.
- * It never calls `Office.run` and never mutates the document.
+ * It never calls `Word.run` and never mutates the document.
  */
 
 import { deterministicProfileOf } from "../../core/domain/StyleProfile";

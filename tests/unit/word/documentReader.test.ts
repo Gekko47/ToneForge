@@ -31,14 +31,14 @@ describe("hashDocument", () => {
   });
 });
 
-function setOffice(office: unknown) {
-  (globalThis as unknown as { Office?: unknown }).Office = office;
+function setWord(word: unknown) {
+  (globalThis as unknown as { Word?: unknown }).Word = word;
 }
 
 describe("getDocumentSnapshot", () => {
   afterEach(() => {
     // Restore the default Office mock from tests/setup.ts.
-    setOffice({
+    setWord({
       run: <T>(func: (context: unknown) => Promise<T>): Promise<T> =>
         func({
           document: {
@@ -92,7 +92,7 @@ describe("getDocumentSnapshot", () => {
 
   it("truncates text beyond maxChars", async () => {
     const longText = "x".repeat(100);
-    setOffice({
+    setWord({
       run: async (func: (context: unknown) => Promise<unknown>) =>
         func({
           document: { body: { text: longText, load: vi.fn() } },
@@ -108,7 +108,7 @@ describe("getDocumentSnapshot", () => {
   });
 
   it("uses a stable document id from context when available", async () => {
-    setOffice({
+    setWord({
       run: async (func: (context: unknown) => Promise<unknown>) =>
         func({
           document: {
@@ -125,7 +125,7 @@ describe("getDocumentSnapshot", () => {
   });
 
   it("falls back to a text hash when no document id is available", async () => {
-    setOffice({
+    setWord({
       run: async (func: (context: unknown) => Promise<unknown>) =>
         func({
           document: { body: { text: "some text", load: vi.fn() } },
@@ -140,7 +140,7 @@ describe("getDocumentSnapshot", () => {
 
 describe("live selection", () => {
   afterEach(() => {
-    setOffice({
+    setWord({
       run: <T>(func: (context: unknown) => Promise<T>) =>
         func({
           document: {
@@ -161,7 +161,7 @@ describe("live selection", () => {
       if (!selection) throw new Error("Selection read was not expected");
       return { ...selection, load: vi.fn() };
     });
-    setOffice({
+    setWord({
       run: <T>(func: (context: unknown) => Promise<T>) =>
         func({ document: { getSelection }, sync: vi.fn() }),
     });
@@ -180,7 +180,7 @@ describe("live selection", () => {
   });
 
   it("fails closed when live selection identity is unavailable", async () => {
-    setOffice({
+    setWord({
       run: <T>(func: (context: unknown) => Promise<T>) =>
         func({
           document: {
@@ -209,7 +209,7 @@ describe("getParagraphRange", () => {
         this.text = "second paragraph";
       }),
     };
-    setOffice({
+    setWord({
       run: async (func: (context: unknown) => Promise<unknown>) =>
         func({
           document: {
@@ -230,7 +230,7 @@ describe("getParagraphRange", () => {
   });
 
   it("returns an empty array when paragraphs are unavailable", async () => {
-    setOffice({
+    setWord({
       run: async (func: (context: unknown) => Promise<unknown>) =>
         func({
           document: { body: {} },
@@ -250,7 +250,7 @@ describe("getParagraphRange", () => {
         this.text = t;
       }),
     }));
-    setOffice({
+    setWord({
       run: async (func: (context: unknown) => Promise<unknown>) =>
         func({
           document: {
@@ -365,14 +365,14 @@ describe("readBodyTextIn", () => {
 
 describe("readReviewedText", () => {
   afterEach(() => {
-    setOffice({
+    setWord({
       run: <T>(func: (context: unknown) => Promise<T>): Promise<T> =>
         func({ document: { body: { text: "", load: vi.fn() } }, sync: vi.fn() }),
     });
   });
 
   it("reports reviewed: true when the host serves the accept-all view", async () => {
-    setOffice({
+    setWord({
       run: async (func: (context: unknown) => Promise<unknown>) =>
         func({
           document: {
@@ -391,7 +391,7 @@ describe("readReviewedText", () => {
   });
 
   it("reports reviewed: false on a host without getReviewedText", async () => {
-    setOffice({
+    setWord({
       run: async (func: (context: unknown) => Promise<unknown>) =>
         func({
           document: { body: { text: "literal", load: vi.fn() } },
@@ -404,7 +404,7 @@ describe("readReviewedText", () => {
   });
 
   it("reports reviewed: false when getReviewedText throws", async () => {
-    setOffice({
+    setWord({
       run: async (func: (context: unknown) => Promise<unknown>) =>
         func({
           document: {
@@ -425,7 +425,7 @@ describe("readReviewedText", () => {
   });
 
   it("reports reviewed: false when the reviewed range load throws", async () => {
-    setOffice({
+    setWord({
       run: async (func: (context: unknown) => Promise<unknown>) =>
         func({
           document: {
@@ -449,7 +449,7 @@ describe("readReviewedText", () => {
   });
 
   it("reports reviewed: false when the second sync rejects", async () => {
-    setOffice({
+    setWord({
       run: async (func: (context: unknown) => Promise<unknown>) =>
         func({
           document: {

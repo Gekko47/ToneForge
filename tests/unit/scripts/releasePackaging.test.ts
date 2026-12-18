@@ -106,6 +106,18 @@ describe("production release packaging", () => {
       true,
     );
   });
+
+  it("rejects a staged package containing test-only host-smoke or smoke-commands artifacts", () => {
+    for (const artifact of ["host-smoke.html", "smoke-commands.html", "host-smoke.1234.js"]) {
+      withTempStaging((staging) => {
+        writeStaging(staging, productionManifest, productionXml, pages);
+        writeFileSync(join(staging, artifact), "<html></html>", "utf8");
+        expect(() =>
+          checkReleasePackage(staging, { releaseMode: true, productionOrigin: PROD }),
+        ).toThrow(/test-only artifact/);
+      });
+    }
+  });
 });
 
 function withTempRoot(run: (root: string) => void): void {
@@ -192,6 +204,14 @@ describe("staging a release package", () => {
       expect(manifest.validDomains[0]).toContain(PROD);
       expect(readFileSync(join(staging, "manifest.json"), "utf8")).not.toContain("localhost");
       expect(readFileSync(join(staging, "manifest.xml"), "utf8")).toContain(PROD);
+    });
+  });
+
+  it("refuses to stage a dist/ that contains test-only artifacts", () => {
+    withTempRoot((rootDir) => {
+      writeFileSync(join(rootDir, "dist", "smoke-commands.html"), "<html></html>", "utf8");
+      expect(() => stageReleasePackage({ rootDir })).toThrow(/test-only artifact/);
+      expect(existsSync(join(rootDir, "build", "release"))).toBe(false);
     });
   });
 });

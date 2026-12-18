@@ -50,21 +50,34 @@ const OFF_CAPABILITIES: AnalysisCapabilities = {
 const DELETED_PREFIX = "DELETED ";
 const REVIEWED = 'He said "leave it alone" -- late.';
 const RAW = `${DELETED_PREFIX}${REVIEWED}`;
+const RAW_WITH_INTERNAL_DELETION = REVIEWED.replace("said", "saaid");
 
-function installTrackedDeletionHost(): void {
+function installTrackedDeletionHost(
+  options: {
+    includeRequestRequirements?: boolean;
+    rawText?: string;
+    servedRange?: { start: number; end: number };
+  } = {},
+): { getRange: ReturnType<typeof vi.fn> } {
+  const rawText = options.rawText ?? RAW;
+  const servedRange = options.servedRange ?? {
+    start: DELETED_PREFIX.length,
+    end: RAW.length,
+  };
+  const getRange = vi.fn(() => ({
+    load: vi.fn(),
+    start: servedRange.start,
+    end: servedRange.end,
+  }));
   const paragraph = {
     text: REVIEWED,
     uniqueLocalId: "p-1",
     load: vi.fn(),
-    getRange: vi.fn(() => ({
-      load: vi.fn(),
-      start: DELETED_PREFIX.length,
-      end: RAW.length,
-    })),
+    getRange,
   };
   const body = {
     get text() {
-      return RAW;
+      return rawText;
     },
     load: vi.fn(),
     paragraphs: { load: vi.fn(), items: [paragraph] },
@@ -73,7 +86,7 @@ function installTrackedDeletionHost(): void {
       load: vi.fn(),
     })),
   };
-  const context = {
+  const context: Record<string, unknown> = {
     document: {
       id: "doc-1",
       body,
@@ -82,10 +95,33 @@ function installTrackedDeletionHost(): void {
     requirements: { isSetSupported: () => true },
     sync: vi.fn(async () => undefined),
   };
-  (globalThis as { Office?: unknown }).Office = {
+  if (options.includeRequestRequirements === false) {
+    delete context.requirements;
+  }
+  (globalThis as { Word?: unknown }).Word = {
     run: <T>(func: (context: unknown) => Promise<T>): Promise<T> => func(context),
-    roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
-    InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
+    BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
+    InsertLocation: { Before: 0, After: 1, Start: 2, End: 3 },
+  };
+  return { getRange };
+}
+
+function installGlobalRequirements(supported: boolean): () => void {
+  const previousOffice = (globalThis as { Office?: unknown }).Office;
+  const office = (
+    previousOffice !== null && typeof previousOffice === "object" ? previousOffice : {}
+  ) as Record<string, unknown>;
+  (globalThis as { Office?: unknown }).Office = {
+    ...office,
+    context: {
+      requirements: {
+        isSetSupported: (set: string, version: string) =>
+          set === "WordApiDesktop" && version === "1.4" && supported,
+      },
+    },
+  };
+  return () => {
+    (globalThis as { Office?: unknown }).Office = previousOffice;
   };
 }
 
@@ -173,5 +209,62 @@ describe("analysis acquisition coordinate spaces", () => {
       rawStartOffset: DELETED_PREFIX.length,
       rawEndOffset: RAW.length,
     });
+  });
+
+  it("uses global Office.context.requirements for acquisition offsets when request context omits requirements", async () => {
+    __resetRefusedCapabilities();
+    __resetPageSetupRefusal();
+    /*
+     * The internal tracked deletion makes the served range distinct from the
+     * indexOf fallback: getRange end is one character past the reviewed text,
+     * while the fallback would stop at reviewed length. A request-context-only
+     * gate would take the fallback path and fail these offsets.
+     */
+    const host = installTrackedDeletionHost({
+      includeRequestRequirements: false,
+      rawText: RAW_WITH_INTERNAL_DELETION,
+      servedRange: { start: 0, end: RAW_WITH_INTERNAL_DELETION.length },
+    });
+    const restore = installGlobalRequirements(true);
+    try {
+      const context = await acquireAnalysisContext({
+        profile: REVIEW_PROFILE,
+        capabilities: OFF_CAPABILITIES,
+      });
+      const paragraphNode = context.snapshot.nodes.find((node) => node.type === "paragraph");
+
+      expect(host.getRange).toHaveBeenCalledWith("Whole");
+      expect(paragraphNode?.sourceRange).toMatchObject({
+        startOffset: 0,
+        endOffset: REVIEWED.length,
+        rawStartOffset: 0,
+        rawEndOffset: RAW_WITH_INTERNAL_DELETION.length,
+      });
+    } finally {
+      restore();
+    }
+  });
+
+  it("uses global Office.context.requirements for structured reader offsets when request context omits requirements", async () => {
+    const host = installTrackedDeletionHost({
+      includeRequestRequirements: false,
+      rawText: RAW_WITH_INTERNAL_DELETION,
+      servedRange: { start: 0, end: RAW_WITH_INTERNAL_DELETION.length },
+    });
+    const restore = installGlobalRequirements(true);
+    try {
+      const snapshot = await getStructuredSnapshot();
+      const paragraphNode = snapshot.nodes.find((node) => node.type === "paragraph");
+
+      expect(host.getRange).toHaveBeenCalledWith("Whole");
+      expect(paragraphNode?.sourceRange).toMatchObject({
+        startOffset: 0,
+        endOffset: REVIEWED.length,
+        rawStartOffset: 0,
+        rawEndOffset: RAW_WITH_INTERNAL_DELETION.length,
+      });
+    } finally {
+      restore();
+    }
   });
 });

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve } from "node:path";
+import { findForbiddenTestArtifacts } from "./check-build-artifacts.mjs";
 import {
   buildProductionManifest,
   buildProductionXml,
@@ -155,6 +156,14 @@ export function checkProductionManifest(manifest, productionOrigin) {
 export function checkReleasePackage(staging = resolve(root, "build/release"), options = {}) {
   if (!existsSync(staging)) {
     throw new Error("build/release is missing; run npm run release:package first");
+  }
+  const forbiddenTestArtifacts = findForbiddenTestArtifacts(
+    readdirSync(staging, { recursive: true }).map(String),
+  );
+  if (forbiddenTestArtifacts.length > 0) {
+    throw new Error(
+      `Release package contains test-only artifact(s): ${forbiddenTestArtifacts.join(", ")}`,
+    );
   }
   for (const file of requiredFiles) assertFile(staging, file);
 

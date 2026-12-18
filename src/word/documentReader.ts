@@ -5,6 +5,7 @@
  */
 
 import { runInWord } from "../shared/office/officeHelpers";
+import { supportsWordApiDesktop14 } from "../shared/office/requirements";
 import {
   alignRawToReviewed,
   splitParagraphs,
@@ -386,7 +387,7 @@ export async function getStructuredSnapshot(
      * The read is isolated per paragraph: a host that refuses `getRange` for one
      * paragraph costs that paragraph's offsets, not the whole scan.
      */
-    if (context.requirements?.isSetSupported?.("WordApiDesktop", "1.4") === true) {
+    if (supportsWordApiDesktop14(context)) {
       const rangeProxies: Array<{ start?: number; end?: number } | null> = [];
       items.forEach((paragraph) => {
         if (typeof paragraph.getRange !== "function") {

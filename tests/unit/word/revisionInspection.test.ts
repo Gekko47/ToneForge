@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { readTrackedRevisions } from "../../../src/word/revisionInspection";
 
-function setOffice(office: unknown) {
-  (globalThis as unknown as { Office?: unknown }).Office = office;
+function setWord(word: unknown) {
+  (globalThis as unknown as { Word?: unknown }).Word = word;
 }
 
 function makeChangeItem(overrides: {
@@ -86,12 +86,12 @@ describe("readTrackedRevisions", () => {
   let originalOffice: unknown;
 
   afterEach(() => {
-    setOffice(originalOffice);
+    setWord(originalOffice);
   });
 
   it("returns supported: false when getTrackedChanges is absent", async () => {
     originalOffice = (globalThis as unknown as { Office?: unknown }).Office;
-    setOffice(makeOfficeWithoutGetTrackedChanges());
+    setWord(makeOfficeWithoutGetTrackedChanges());
     const result = await readTrackedRevisions();
     expect(result.supported).toBe(false);
     expect(result.revisions).toEqual([]);
@@ -103,7 +103,7 @@ describe("readTrackedRevisions", () => {
       makeChangeItem({ author: "ToneForge", text: "corrected", type: "Added" }),
       makeChangeItem({ author: "Bob", text: "deleted text", type: "Deleted", date: null }),
     ];
-    setOffice(makeOfficeWithChanges(items));
+    setWord(makeOfficeWithChanges(items));
 
     const result = await readTrackedRevisions();
     expect(result.supported).toBe(true);
@@ -133,7 +133,7 @@ describe("readTrackedRevisions", () => {
     // Real Desktop Word serves `date` as a Date object, not a string; the DTO
     // schema wants a string, so the reader must coerce it or drop the row.
     (served as Record<string, unknown>).date = new Date("2026-10-13T10:00:00Z");
-    setOffice(makeOfficeWithChanges([served]));
+    setWord(makeOfficeWithChanges([served]));
 
     const result = await readTrackedRevisions();
     expect(result.supported).toBe(true);
@@ -155,7 +155,7 @@ describe("readTrackedRevisions", () => {
       }),
       makeChangeItem({ author: "Carol", text: "third" }),
     ];
-    setOffice(makeOfficeWithChanges(items));
+    setWord(makeOfficeWithChanges(items));
 
     const result = await readTrackedRevisions();
     expect(result.supported).toBe(true);
@@ -190,7 +190,7 @@ describe("readTrackedRevisions", () => {
     (items[0] as Record<string, unknown>).acceptAll = acceptAll;
     (items[0] as Record<string, unknown>).rejectAll = rejectAll;
 
-    setOffice(makeOfficeWithChanges(items));
+    setWord(makeOfficeWithChanges(items));
 
     await readTrackedRevisions();
 
@@ -213,7 +213,7 @@ describe("readTrackedRevisions", () => {
       }),
       getRange: vi.fn(),
     };
-    setOffice(makeOfficeWithChanges([goodItem, badItem]));
+    setWord(makeOfficeWithChanges([goodItem, badItem]));
 
     const result = await readTrackedRevisions();
     expect(result.supported).toBe(true);
@@ -224,7 +224,7 @@ describe("readTrackedRevisions", () => {
   it("handles null date gracefully", async () => {
     originalOffice = (globalThis as unknown as { Office?: unknown }).Office;
     const items = [makeChangeItem({ author: "Alice", text: "no date", date: null })];
-    setOffice(makeOfficeWithChanges(items));
+    setWord(makeOfficeWithChanges(items));
 
     const result = await readTrackedRevisions();
     expect(result.revisions[0]!.date).toBeNull();
@@ -235,7 +235,7 @@ describe("readTrackedRevisions", () => {
     const item = makeChangeItem({ author: "Alice", text: "no getRange" });
     // Remove getRange
     delete (item as Record<string, unknown>).getRange;
-    setOffice(makeOfficeWithChanges([item]));
+    setWord(makeOfficeWithChanges([item]));
 
     const result = await readTrackedRevisions();
     expect(result.supported).toBe(true);

@@ -15,11 +15,11 @@ All Word access goes through `runInWord`. Only the revision adapter writes.
 
 ## Rules
 
-### 1. Always use `runInWord`, never `Office.run` directly
+### 1. Always use `runInWord`, never `Word.run` directly
 
 [`src/shared/office/officeHelpers.ts`](../../src/shared/office/officeHelpers.ts) is
-the single entry point for host access. It wraps `Office.run` with readiness
-checks. Never call `Office.run` inline in a component, command, or rule. If you
+the single entry point for host access. It wraps `Word.run` with readiness
+checks. Never call `Word.run` inline in a component, command, or rule. If you
 need `Word.RequestContext`, narrow inside the callback rather than importing Word
 types. Always `await context.sync()` after `load()`.
 

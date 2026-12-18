@@ -28,6 +28,16 @@
       "preLaunchTask": "Debug: Word Desktop"
     },
     {
+      "name": "Word Desktop (Edge Chromium, Unified Manifest)",
+      "type": "msedge",
+      "request": "attach",
+      "useWebView": true,
+      "port": 9229,
+      "timeout": 600000,
+      "webRoot": "${workspaceFolder}",
+      "preLaunchTask": "Debug: Word Desktop (Unified Manifest)"
+    },
+    {
       "name": "Word on the Web (Chrome)",
       "type": "chrome",
       "request": "launch",

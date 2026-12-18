@@ -34,7 +34,7 @@ function main() {
     );
   }
   console.log(
-    `[host-matrix] ${dashboard.totals.hosts} hosts, ${dashboard.totals.passing} fully passing.`,
+    `[host-matrix] ${dashboard.totals.hosts} hosts, ${dashboard.totals.evidenceRows} evidence rows, ${dashboard.totals.passing} fully passing evidence row(s), ${dashboard.totals.hostsPassing} fully passing host(s).`,
   );
 }
 

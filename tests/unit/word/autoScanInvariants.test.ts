@@ -308,7 +308,7 @@ describe("auto-scan invariants (spec §23)", () => {
     /*
      * The same reason one level worse: applying writes to the user's document.
      * The observer is constructed with no capability set, no plan and no
-     * reviewed plan, so it has nothing to apply with — and `Office.run` is only
+     * reviewed plan, so it has nothing to apply with — and `Word.run` is only
      * ever reached through acquisition, which reads.
      *
      * The assertion that carries weight is the one below it: the module graph

@@ -11,6 +11,18 @@ import {
 import type { WordCapabilities } from "../../../src/word/capabilityProbe";
 import type { DocumentNode } from "../../../src/core/domain/DocumentSnapshot";
 
+function setOfficeDouble(double: Record<string, unknown>): void {
+  const { run, ...officeMembers } = double;
+  (globalThis as { Office?: unknown }).Office = officeMembers;
+  if (typeof run === "function") {
+    (globalThis as { Word?: unknown }).Word = {
+      run,
+      BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
+      InsertLocation: { Before: 0, After: 1, Start: 2, End: 3 },
+    };
+  }
+}
+
 const FULL_CAPABILITIES: WordCapabilities = {
   supportsInsertText: true,
   supportsReplaceText: true,
@@ -206,6 +218,29 @@ describe("applyChangePlan apply path", () => {
     };
   }
 
+  function installWordEnums(
+    breakType: Record<string, number>,
+    insertLocation: Record<string, number>,
+  ): () => void {
+    const previousWord = (globalThis as { Word?: unknown }).Word;
+    const previousOffice = (globalThis as { Office?: unknown }).Office;
+    const retainedRun = (previousWord as { run?: unknown }).run;
+    const officeWithoutEnums = { ...(previousOffice as Record<string, unknown>) };
+    delete officeWithoutEnums.BreakType;
+    delete officeWithoutEnums.InsertLocation;
+    delete officeWithoutEnums.InsertBreakBehavior;
+    (globalThis as { Office?: unknown }).Office = officeWithoutEnums;
+    (globalThis as { Word?: unknown }).Word = {
+      run: retainedRun,
+      BreakType: breakType,
+      InsertLocation: insertLocation,
+    };
+    return () => {
+      (globalThis as { Word?: unknown }).Word = previousWord;
+      (globalThis as { Office?: unknown }).Office = previousOffice;
+    };
+  }
+
   function installApplyMock() {
     const bodyText = "hello world";
     const rangeMock = makeRangeMock(bodyText);
@@ -226,7 +261,7 @@ describe("applyChangePlan apply path", () => {
       host: { name: "Word", version: "16.0" },
       sync: vi.fn(),
     };
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       run: <T>(func: (ctx: unknown) => Promise<T>): Promise<T> => func(context),
       roamingSettings: {
         get: vi.fn(),
@@ -236,7 +271,7 @@ describe("applyChangePlan apply path", () => {
       InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
       BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
       InsertLocation: { Before: 0, After: 1, Start: 2, End: 3 },
-    };
+    });
     return { rangeMock, getRange };
   }
 
@@ -291,13 +326,13 @@ describe("applyChangePlan apply path", () => {
       host: { name: "Word", version: "16.0" },
       sync: vi.fn(),
     };
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       run: <T>(func: (ctx: unknown) => Promise<T>): Promise<T> => func(context),
       roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
       InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
       BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
       InsertLocation: { Before: 0, After: 1, Start: 2, End: 3 },
-    };
+    });
     const plan = createTestPlan("hash-123", "doc-1", [
       {
         id: "123e4567-e89b-12d3-a456-426614174000",
@@ -338,11 +373,11 @@ describe("applyChangePlan apply path", () => {
       host: { name: "Word", version: "16.0" },
       sync: vi.fn(),
     };
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       run: <T>(func: (ctx: unknown) => Promise<T>): Promise<T> => func(context),
       roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
       InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
-    };
+    });
 
     const plan = createTestPlan(
       "hash-123",
@@ -505,6 +540,7 @@ describe("applyChangePlan apply path", () => {
     const { rangeMock } = installApplyMock();
     const previousWord = (globalThis as { Word?: unknown }).Word;
     const previousOffice = (globalThis as { Office?: unknown }).Office;
+    const retainedRun = (previousWord as { run?: unknown }).run;
     // Simulate the live host: Word global carries the enums, Office does not.
     const officeWithoutEnums = {
       ...(previousOffice as Record<string, unknown>),
@@ -514,6 +550,7 @@ describe("applyChangePlan apply path", () => {
     delete officeWithoutEnums.InsertBreakBehavior;
     (globalThis as { Office?: unknown }).Office = officeWithoutEnums;
     (globalThis as { Word?: unknown }).Word = {
+      run: retainedRun,
       BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
       InsertLocation: { Before: 0, After: 1, Start: 2, End: 3 },
     };
@@ -541,11 +578,144 @@ describe("applyChangePlan apply path", () => {
     }
   });
 
+  it("resolves the live lowercase break enums and passes defined values to range.insertBreak", async () => {
+    setStage01Passed(true, FULL_CAPABILITIES);
+    const { rangeMock } = installApplyMock();
+    const restore = installWordEnums(
+      {
+        next: 0,
+        line: 1,
+        page: 2,
+        sectionNext: 3,
+        sectionContinuous: 4,
+        sectionEven: 5,
+        sectionOdd: 6,
+      },
+      { before: 0, after: 1, start: 2, end: 3, replace: 4 },
+    );
+    try {
+      const plan = createTestPlan("hash-123", "doc-1", [
+        {
+          id: "123e4567-e89b-12d3-a456-426614174006",
+          type: "insertBreak",
+          range: { start: 5, end: 5 },
+          payload: { breakType: "page" },
+          rationale: "test",
+          reversible: true,
+          source: "deterministic",
+          risk: "none",
+          approvalRequired: false,
+          dependsOn: [],
+        },
+      ]);
+      const results = await applyChangePlan(plan, "hash-123", false, TEST_NODES);
+      expect(results[0]?.applied).toBe(true);
+      expect(rangeMock.insertBreak).toHaveBeenCalledWith(2, 1);
+      const call = (rangeMock.insertBreak as unknown as { mock: { calls: unknown[][] } }).mock
+        .calls[0];
+      expect(call?.[0]).toBeDefined();
+      expect(call?.[1]).toBeDefined();
+    } finally {
+      restore();
+    }
+  });
+
+  it("passes the defined zero-valued nextParagraph break for the default payload", async () => {
+    setStage01Passed(true, FULL_CAPABILITIES);
+    const { rangeMock } = installApplyMock();
+    const restore = installWordEnums(
+      { next: 0, line: 1, page: 2 },
+      { before: 0, after: 1, start: 2, end: 3, replace: 4 },
+    );
+    try {
+      const plan = createTestPlan("hash-123", "doc-1", [
+        {
+          id: "123e4567-e89b-12d3-a456-426614174006",
+          type: "insertBreak",
+          range: { start: 5, end: 5 },
+          payload: {},
+          rationale: "test",
+          reversible: true,
+          source: "deterministic",
+          risk: "none",
+          approvalRequired: false,
+          dependsOn: [],
+        },
+      ]);
+      const results = await applyChangePlan(plan, "hash-123", false, TEST_NODES);
+      expect(results[0]?.applied).toBe(true);
+      expect(rangeMock.insertBreak).toHaveBeenCalledWith(0, 1);
+    } finally {
+      restore();
+    }
+  });
+
+  it("refuses cleanly when break enums expose only unrelated union members", async () => {
+    setStage01Passed(true, FULL_CAPABILITIES);
+    const { rangeMock } = installApplyMock();
+    const restore = installWordEnums({ sectionNext: 3 }, { replace: 4 });
+    try {
+      const plan = createTestPlan("hash-123", "doc-1", [
+        {
+          id: "123e4567-e89b-12d3-a456-426614174006",
+          type: "insertBreak",
+          range: { start: 5, end: 5 },
+          payload: { breakType: "page" },
+          rationale: "test",
+          reversible: true,
+          source: "deterministic",
+          risk: "none",
+          approvalRequired: false,
+          dependsOn: [],
+        },
+      ]);
+      const results = await applyChangePlan(plan, "hash-123", false, TEST_NODES);
+      expect(results[0]?.applied).toBe(false);
+      expect(results[0]?.error).toContain("unavailable in this host");
+      expect(results[0]?.error).toContain("missing required enum member(s)");
+      expect(rangeMock.insertBreak).not.toHaveBeenCalled();
+    } finally {
+      restore();
+    }
+  });
+
+  it("refuses cleanly when a required break type member is missing from a partial enum", async () => {
+    setStage01Passed(true, FULL_CAPABILITIES);
+    const { rangeMock } = installApplyMock();
+    const restore = installWordEnums(
+      { next: 0, page: 2 },
+      { before: 0, after: 1, start: 2, end: 3, replace: 4 },
+    );
+    try {
+      const plan = createTestPlan("hash-123", "doc-1", [
+        {
+          id: "123e4567-e89b-12d3-a456-426614174006",
+          type: "insertBreak",
+          range: { start: 5, end: 5 },
+          payload: { breakType: "nextParagraph" },
+          rationale: "test",
+          reversible: true,
+          source: "deterministic",
+          risk: "none",
+          approvalRequired: false,
+          dependsOn: [],
+        },
+      ]);
+      const results = await applyChangePlan(plan, "hash-123", false, TEST_NODES);
+      expect(results[0]?.applied).toBe(false);
+      expect(results[0]?.error).toContain("BreakType.line/LineBreak");
+      expect(rangeMock.insertBreak).not.toHaveBeenCalled();
+    } finally {
+      restore();
+    }
+  });
+
   it("reports applied:false when break enums are unavailable in the host", async () => {
     setStage01Passed(true, FULL_CAPABILITIES);
     installApplyMock();
     const previousWord = (globalThis as { Word?: unknown }).Word;
     const previousOffice = (globalThis as { Office?: unknown }).Office;
+    const retainedRun = (previousWord as { run?: unknown }).run;
     const officeWithoutEnums = {
       ...(previousOffice as Record<string, unknown>),
     };
@@ -553,7 +723,7 @@ describe("applyChangePlan apply path", () => {
     delete officeWithoutEnums.InsertLocation;
     delete officeWithoutEnums.InsertBreakBehavior;
     (globalThis as { Office?: unknown }).Office = officeWithoutEnums;
-    (globalThis as { Word?: unknown }).Word = undefined;
+    (globalThis as { Word?: unknown }).Word = { run: retainedRun };
     try {
       const plan = createTestPlan("hash-123", "doc-1", [
         {
@@ -633,7 +803,7 @@ describe("applyChangePlan apply path", () => {
         seenModes.push(value);
       },
     });
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       run: <T>(func: (ctx: unknown) => Promise<T>): Promise<T> =>
         func({
           document: sharedDoc,
@@ -644,7 +814,7 @@ describe("applyChangePlan apply path", () => {
       InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
       BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
       InsertLocation: { Before: 0, After: 1, Start: 2, End: 3 },
-    };
+    });
     const plan = createTestPlan("hash-123", "doc-1", [
       {
         id: "123e4567-e89b-12d3-a456-426614174000",
@@ -687,7 +857,7 @@ describe("applyChangePlan apply path", () => {
       load: vi.fn(),
       changeTrackingMode: "TrackAll",
     };
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       run: <T>(func: (ctx: unknown) => Promise<T>): Promise<T> =>
         func({
           document: {
@@ -708,7 +878,7 @@ describe("applyChangePlan apply path", () => {
       InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
       BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
       InsertLocation: { Before: 0, After: 1, Start: 2, End: 3 },
-    };
+    });
     const plan = createTestPlan("hash-123", "doc-1", [
       {
         id: "123e4567-e89b-12d3-a456-426614174000",
@@ -822,11 +992,11 @@ describe("applyChangePlan apply path", () => {
       host: { name: "Word", version: "16.0" },
       sync: vi.fn(),
     };
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       run: <T>(func: (ctx: unknown) => Promise<T>): Promise<T> => func(context),
       roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
       InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
-    };
+    });
 
     const plan = createTestPlan(
       "hash-123",
@@ -988,10 +1158,10 @@ describe("applyChangePlan apply path", () => {
       host: { name: "Word", version: "16.0" },
       sync: vi.fn(),
     };
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       run: <T>(func: (ctx: unknown) => Promise<T>): Promise<T> => func(context),
       roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
-    };
+    });
     const plan = createTestPlan("hash-123", "doc-1", [
       {
         id: "123e4567-e89b-12d3-a456-426614174007",
@@ -1080,13 +1250,13 @@ describe("applyChangePlan apply path", () => {
       host: { name: "Word", version: "16.0" },
       sync: vi.fn(),
     };
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       run: <T>(func: (ctx: unknown) => Promise<T>): Promise<T> => func(context),
       roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
       InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
       BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
       InsertLocation: { Before: 0, After: 1, Start: 2, End: 3, Replace: 4 },
-    };
+    });
     const plan = createTestPlan("hash-123", "doc-1", [
       {
         id: "123e4567-e89b-12d3-a456-426614174000",
@@ -1146,13 +1316,13 @@ describe("applyChangePlan apply path", () => {
       host: { name: "Word", version: "16.0" },
       sync: vi.fn(),
     };
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       run: <T>(func: (ctx: unknown) => Promise<T>): Promise<T> => func(context),
       roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
       InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
       BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
       InsertLocation: { Before: 0, After: 1, Start: 2, End: 3, Replace: 4 },
-    };
+    });
     const plan = createTestPlan("hash-123", "doc-1", [
       {
         id: "123e4567-e89b-12d3-a456-426614174000",
@@ -1212,13 +1382,13 @@ describe("applyChangePlan apply path", () => {
       host: { name: "Word", version: "16.0" },
       sync: vi.fn(),
     };
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       run: <T>(func: (ctx: unknown) => Promise<T>): Promise<T> => func(context),
       roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
       InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
       BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
       InsertLocation: { Before: 0, After: 1, Start: 2, End: 3, Replace: 4 },
-    };
+    });
     const plan = createTestPlan("hash-123", "doc-1", [
       {
         id: "123e4567-e89b-12d3-a456-426614174000",
@@ -1278,13 +1448,13 @@ describe("applyChangePlan apply path", () => {
       host: { name: "Word", version: "16.0" },
       sync: vi.fn(),
     };
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       run: <T>(func: (ctx: unknown) => Promise<T>): Promise<T> => func(context),
       roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
       InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
       BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
       InsertLocation: { Before: 0, After: 1, Start: 2, End: 3, Replace: 4 },
-    };
+    });
     const plan = createTestPlan("hash-123", "doc-1", [
       {
         id: "123e4567-e89b-12d3-a456-426614174000",
@@ -1329,13 +1499,13 @@ describe("applyChangePlan apply path", () => {
       host: { name: "Word", version: "16.0" },
       sync: vi.fn(),
     };
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       run: <T>(func: (ctx: unknown) => Promise<T>): Promise<T> => func(context),
       roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
       InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
       BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
       InsertLocation: { Before: 0, After: 1, Start: 2, End: 3, Replace: 4 },
-    };
+    });
     const plan = createTestPlan("hash-123", "doc-1", [
       {
         id: "123e4567-e89b-12d3-a456-426614174000",
@@ -1390,13 +1560,15 @@ describe("applyChangePlan apply path", () => {
       sync: vi.fn(),
     };
     // Office carries break enums but NOT InsertLocation, matching Desktop Word.
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       run: <T>(func: (ctx: unknown) => Promise<T>): Promise<T> => func(context),
       roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
       InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
       BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
-    };
+    });
+    const wordRun = (globalThis as { Word?: { run?: unknown } }).Word?.run;
     (globalThis as { Word?: unknown }).Word = {
+      run: wordRun,
       InsertLocation: { before: 0, after: 1, start: 2, end: 3, replace: 4 },
     };
     const plan = createTestPlan("hash-123", "doc-1", [
@@ -1447,13 +1619,13 @@ describe("applyChangePlan apply path", () => {
       host: { name: "Word", version: "16.0" },
       sync: vi.fn(),
     };
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       run: <T>(func: (ctx: unknown) => Promise<T>): Promise<T> => func(context),
       roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
       InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
       BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
       InsertLocation: { Before: 0, After: 1, Start: 2, End: 3, Replace: 4 },
-    };
+    });
     const plan = createTestPlan("hash-123", "doc-1", [
       {
         id: "123e4567-e89b-12d3-a456-426614174000",
@@ -1498,13 +1670,13 @@ describe("applyChangePlan apply path", () => {
       host: { name: "Word", version: "16.0" },
       sync: vi.fn(),
     };
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       run: <T>(func: (ctx: unknown) => Promise<T>): Promise<T> => func(context),
       roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
       InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
       BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
       InsertLocation: { Before: 0, After: 1, Start: 2, End: 3, Replace: 4 },
-    };
+    });
     const plan = createTestPlan("hash-123", "doc-1", [
       {
         id: "123e4567-e89b-12d3-a456-426614174000",
@@ -1549,13 +1721,13 @@ describe("applyChangePlan apply path", () => {
       host: { name: "Word", version: "16.0" },
       sync: vi.fn(),
     };
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       run: <T>(func: (ctx: unknown) => Promise<T>): Promise<T> => func(context),
       roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
       InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
       BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
       InsertLocation: { Before: 0, After: 1, Start: 2, End: 3, Replace: 4 },
-    };
+    });
     const plan = createTestPlan("hash-123", "doc-1", [
       {
         id: "123e4567-e89b-12d3-a456-426614174000",
@@ -1736,13 +1908,13 @@ describe("applyChangePlan apply path", () => {
       host: { name: "Word", version: "16.0" },
       sync: vi.fn(),
     };
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       run: <T>(func: (ctx: unknown) => Promise<T>): Promise<T> => func(context),
       roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
       InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
       BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
       InsertLocation: { Before: 0, After: 1, Start: 2, End: 3, Replace: 4 },
-    };
+    });
     const plan = createTestPlan("hash-123", "doc-1", [
       {
         id: "123e4567-e89b-12d3-a456-426614174000",
@@ -1810,7 +1982,7 @@ describe("applyChangePlan apply path", () => {
         if (!active) throw new Error("context used outside runInWord");
       }),
     };
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       run: async <T>(func: (ctx: unknown) => Promise<T>): Promise<T> => {
         active = true;
         try {
@@ -1823,7 +1995,7 @@ describe("applyChangePlan apply path", () => {
       InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
       BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
       InsertLocation: { Before: 0, After: 1, Start: 2, End: 3, Replace: 4 },
-    };
+    });
     const plan = createTestPlan("hash-123", "doc-1", [
       {
         id: "123e4567-e89b-12d3-a456-426614174000",
@@ -1942,7 +2114,7 @@ describe("applyChangePlan apply path", () => {
         seenModes.push(value);
       },
     });
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       run: <T>(func: (ctx: unknown) => Promise<T>): Promise<T> =>
         func({
           document: sharedDoc,
@@ -1953,7 +2125,7 @@ describe("applyChangePlan apply path", () => {
       InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
       BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
       InsertLocation: { Before: 0, After: 1, Start: 2, End: 3, Replace: 4 },
-    };
+    });
     const plan = createTestPlan("hash-123", "doc-1", [
       {
         id: "123e4567-e89b-12d3-a456-426614174000",
@@ -2292,7 +2464,7 @@ describe("applyChangePlan apply path", () => {
         currentMode = value;
       },
     });
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       run: <T>(func: (ctx: unknown) => Promise<T>): Promise<T> =>
         func({
           document: sharedDoc,
@@ -2305,7 +2477,7 @@ describe("applyChangePlan apply path", () => {
       InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
       BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
       InsertLocation: { Before: 0, After: 1, Start: 2, End: 3, Replace: 4 },
-    };
+    });
     const plan = createTestPlan("hash-123", "doc-1", [
       {
         id: "123e4567-e89b-12d3-a456-426614174000",

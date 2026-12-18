@@ -6,26 +6,44 @@
 
 **Decision already confirmed:** sideloading remains a required debugging path. The legacy Office tooling chain was contained by a parent release, not by nested overrides.
 
-**Phase 3B is intentionally not implemented.** Microsoft 365 Agents Toolkit remains
-a future project import/restructure initiative, not a dependency change.
+**Decision update (2026-12-17):** ADR-0042 was amended by ADR-0159. The
+pre-upgrade check inspected only direct `dependencies` and missed the required
+`@microsoft/m365agentstoolkit-cli` peer dependency of
+`office-addin-dev-settings@3.1.2`/`4.0.1`: both declare
+`"@microsoft/m365agentstoolkit-cli": "^1.1.11"` in `peerDependencies` with no
+optional marker, so npm auto-installs the CLI as a dev-only registration
+dependency. The maintainer approved moving to the latest testing toolkit; the
+no-overrides rule and the rejection of an Agents Toolkit project migration
+still hold. Historical measurements below are retained as recorded.
 
-## 1. Current validated baseline
+**Phase 3B is intentionally not implemented.** Microsoft 365 Agents Toolkit
+project import/restructure remains a future initiative; the CLI's required
+peer installation is a dev-only registration dependency, not a project
+migration.
 
-The current checkout was inspected without changing dependencies or the lockfile.
+## 1. Historical baseline at remediation start
 
-| Area                      | Current evidence                                                  | Classification                                                                                                                                                 |
-| ------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node                      | Running `v26.7.0`                                                 | Outside the repository’s exact `.nvmrc` pin; not a source/build failure                                                                                        |
-| Project Node pin          | [`.nvmrc`](../.nvmrc:1) = `20.18.1`                               | Authoritative local/CI runtime target                                                                                                                          |
-| npm                       | Running `12.0.2`                                                  | Meets the broad `>=10` engine, but should be tested with the project’s npm baseline                                                                            |
-| Package engines           | [`package.json`](../package.json:9)                               | Node `>=20.0.0`, npm `>=10.0.0`                                                                                                                                |
-| Lockfile                  | [`package-lock.json`](../package-lock.json:1)                     | `lockfileVersion: 3`; preserve this version                                                                                                                    |
-| Current-tree verification | [`npm run verify`](../package.json:39)                            | Passes typecheck, lint, format, tests, 80% coverage, build/artifact checks, secret scans, manifest validation, staging, and package check                      |
-| Current test result       | 68 files / 680 tests                                              | Passes                                                                                                                                                         |
-| Clean-install check       | [`clean-install-check.mjs`](../scripts/clean-install-check.mjs:1) | Install itself succeeds, but the committed snapshot fails `format`, `docs`, and `skills`; this is a repository-snapshot problem, not a package-install failure |
-| Install warnings          | `npm ci --dry-run --ignore-scripts`                               | Two `EBADENGINE` warnings for transitive `@azure/msal-node@1.18.4` under Node 26                                                                               |
-| Audit                     | `npm audit --json`                                                | 44 findings: 3 critical, 22 high, 15 moderate, 4 low; no blanket `npm audit fix --force`                                                                       |
-| Git state                 | 21 pre-existing modified files from the prior remediation work    | Must not be conflated with dependency cleanup changes                                                                                                          |
+This section records the checkout inspected when the remediation plan began,
+without changing dependencies or the lockfile. Its figures (for example 68 test
+files / 680 tests, 44 audit findings, and Node 20.18.1) are historical and are
+retained as the starting snapshot, not current state. The current measured
+baseline lives in [`docs/project-state.md`](../docs/project-state.md) and
+[`ROADMAP.md`](../ROADMAP.md), with the later Office testing-toolkit
+measurements in Section 7 below.
+
+| Area                         | Historical baseline evidence                                      | Classification                                                                                                                                                 |
+| ---------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node                         | Running `v26.12.1`                                                | Matches the repository `.nvmrc` pin; Node 26 LTS                                                                                                               |
+| Project Node pin             | [`.nvmrc`](../.nvmrc:1) = `26.12.1`                               | Authoritative local/CI runtime target; CI/release use `node-version-file: .nvmrc`                                                                              |
+| npm                          | Running `12.0.2`                                                  | Matches the `>=12.0.2` engine baseline                                                                                                                         |
+| Package engines              | [`package.json`](../package.json:9)                               | Node `>=26.0.0`, npm `>=12.0.2`                                                                                                                                |
+| Lockfile                     | [`package-lock.json`](../package-lock.json:1)                     | `lockfileVersion: 3`; preserve this version                                                                                                                    |
+| Historical-tree verification | [`npm run verify`](../package.json:39)                            | Passes typecheck, lint, format, tests, 80% coverage, build/artifact checks, secret scans, manifest validation, staging, and package check                      |
+| Historical test result       | 68 files / 680 tests                                              | Passes                                                                                                                                                         |
+| Clean-install check          | [`clean-install-check.mjs`](../scripts/clean-install-check.mjs:1) | Install itself succeeds, but the committed snapshot fails `format`, `docs`, and `skills`; this is a repository-snapshot problem, not a package-install failure |
+| Install warnings             | `npm ci --dry-run --ignore-scripts`                               | Two `EBADENGINE` warnings for transitive `@azure/msal-node@1.18.4` under Node 26                                                                               |
+| Audit                        | `npm audit --json`                                                | 44 findings: 3 critical, 22 high, 15 moderate, 4 low; no blanket `npm audit fix --force`                                                                       |
+| Git state                    | 21 pre-existing modified files from the prior remediation work    | Must not be conflated with dependency cleanup changes                                                                                                          |
 
 The clean-install script intentionally archives committed `HEAD` with `git archive`; therefore it does not test the current uncommitted working tree. That behavior is correct for reproducibility and must be tested again from a commit or CI checkout containing the candidate changes.
 
@@ -53,7 +71,7 @@ These are evidenced by scripts, configuration, CI, or tests and must not be remo
 - Prettier, Husky, lint-staged, Commitlint, and the config files: formatting and commit gates.
 - `office-addin-debugging`: [`package.json`](../package.json:75) invokes the required sideload/stop workflow.
 - `office-addin-dev-certs`: documented certificate installation in [`docs/onboarding.md`](../docs/onboarding.md:13) and used by the HTTPS development workflow.
-- `office-addin-manifest`: [`scripts/validate-manifest.mjs`](../scripts/validate-manifest.mjs:1) optionally invokes the official manifest validator.
+- `office-addin-manifest`: [`scripts/validate-manifest.mjs`](../scripts/validate-manifest.mjs:1) invokes the official `office-addin-manifest validate` CLI for both manifests in the `npm run validate` executable path, alongside the published-schema check.
 - `esbuild`: currently a direct development declaration but the repository’s Webpack path uses `ts-loader`; first determine whether it is intentionally pinned for a script/tool or is only inherited through Vitest/Vite before removal.
 - `@playwright/test`: no current test or script import was found. Treat as a removal candidate only after checking the full repository, CI, local documentation, and maintainer workflow.
 - `@types/uuid`: no direct source import was found. Treat as a type-package candidate only after confirming the direct `uuid` version’s own declarations and TypeScript resolution.
@@ -209,9 +227,11 @@ Windows Edge WebView2.
    [`stop`](../package.json:22) as the terminal workflow and recovery path.
 6. Adjust [`.gitignore`](../.gitignore) so only the two reviewed VS Code
    debugging files are tracked; other local VS Code settings remain ignored.
-7. Document installation of Microsoft's **Microsoft Debugger for Edge**
-   extension, F5 usage, Shift+F5 cleanup, and the documented limitation that
-   breakpoints in `Office.initialize` and `Office.onReady` are ignored.
+7. Document that Visual Studio Code's built-in `msedge` debugger with
+   `useWebView: true` is used (no extra debugger extension is required), F5
+   usage, Shift+F5 cleanup, the **WebView Stop On Load** prompt, and the
+   documented limitation that breakpoints in `Office.initialize` and
+   `Office.onReady` are ignored.
 8. Record F5 evidence in [`docs/manual-verification.md`](../docs/manual-verification.md)
    without claiming it as automated or host-matrix evidence.
 
@@ -366,9 +386,9 @@ Then perform:
 
 ## 6. Unresolved risks and confirmation points
 
-1. **Open.** The project’s exact supported npm 10.x version is still not pinned in [`package.json`](../package.json:9). The lockfile was regenerated with npm `12.0.2`, which satisfies the declared `>=10.0.0` engine, but CI resolves its own npm. Pin the maintainer-approved npm version if exact reproducibility across machines is required.
-2. **Resolved.** The Office tooling parent upgrade path was checked against the live npm registry. `office-addin-debugging@5.1.6` was selected on measured evidence; see Section 7.
-3. **Partially resolved.** Audit findings dropped from 44 to 25. The remainder is classified in Section 7.4; no finding was silently ignored.
+1. **Open.** The project’s exact supported npm version is still not pinned in [`package.json`](../package.json:9). The declared engines are now `node >=26.0.0` and `npm >=12.0.2` (Node pinned to `26.12.1` in [`.nvmrc`](../.nvmrc:1)). The lockfile was regenerated with npm `12.0.2`, which satisfies the declared `>=12.0.2` engine, but CI resolves its own npm. Pin the maintainer-approved npm version if exact reproducibility across machines is required.
+2. **Resolved, later amended.** The Office tooling parent upgrade path was checked against the live npm registry. `office-addin-debugging@5.1.6` was selected on measured evidence; see Section 7. The selection and its 6.x/7.x rationale were later amended by ADR-0159 (2026-12-17).
+3. **Partially resolved — historical figure superseded by ADR-0159.** Audit findings dropped from 44 to 25 in the pre-ADR-0159 pass; that count is historical and not current state. Current state is the 2026-12-17 measurement in Section 7.4: HEAD lockfile baseline 59 findings → 42 current findings (1 high production finding, `zod`), with the rest classified there; no finding was silently ignored.
 4. **Resolved.** Phase 1 was implemented, and `npm run clean-install:check` now passes end to end against committed `HEAD`; see [Section 7.6](#76-phase-1-clean-install-reproducibility).
 5. **Resolved.** The prior remediation edits were committed first (`01eee64`); the dependency work is isolated in its own commit.
 
@@ -378,6 +398,12 @@ All results below were measured on this repository. Phase 3B was not
 implemented, by maintainer instruction.
 
 ### 7.1 Changes applied
+
+> **Historical (pre-ADR-0159).** The `After` column in this table records the
+> earlier Phase 1 dependency pass. In particular, the `office-addin-debugging`
+> `^5.1.6` selection is historical and superseded by ADR-0159 (see Section
+> 7.2); current toolchain state is `office-addin-debugging@^7.0.1` and the
+> 2026-12-17 measurement in Section 7.4.
 
 | Package                           | Before    | After     | Reason                                                                                        |
 | --------------------------------- | --------- | --------- | --------------------------------------------------------------------------------------------- |
@@ -401,26 +427,46 @@ type declarations, `@types/uuid` is no longer needed and was removed.
 
 ### 7.2 Why 5.1.6 and not 6.x/7.x
 
-Measured in isolated installs:
+> **Corrected and superseded (2026-12-17).** The original pre-upgrade check
+> inspected only direct `dependencies` and therefore missed the required peer.
+> Measured from published registry metadata, `office-addin-dev-settings@3.1.2`
+> and `@4.0.1` both declare
+> `"@microsoft/m365agentstoolkit-cli": "^1.1.11"` in `peerDependencies` with no
+> `peerDependenciesMeta` optional marker. `office-addin-debugging@6.1.2` depends
+> on `office-addin-dev-settings@^3.1.2` and `7.0.1` on `^4.0.1`, so npm
+> auto-installs `@microsoft/m365agentstoolkit-cli@1.1.19` plus
+> `@microsoft/teamsfx-api@0.24.4` and `@microsoft/teamsfx-core@3.1.5`; the
+> lockfile marks that closure dev + peer. There is no supported way to use
+> `office-addin-dev-settings@4.0.1` without it. The maintainer approved moving
+> to the latest Microsoft testing toolkit, accepting the required peer as a
+> development-only registration dependency (the unified-manifest path invokes
+> `npx -p @microsoft/m365agentstoolkit-cli atk install/uninstall`), not as
+> adoption of Agents Toolkit project structure or a CLI migration. ADR-0159
+> records the amended decision. The no-overrides rule remains: no `overrides`,
+> no `resolutions`, no nested lockfile edits, and npm-only lockfile
+> regeneration. The legacy-entry counts recorded below were not measured with
+> peer dependencies and are retained only as history.
 
-| Parent version   | CLI parent introduced              | Legacy entries | Verdict                               |
-| ---------------- | ---------------------------------- | -------------- | ------------------------------------- |
-| `4.6.7` (prev)   | `@microsoft/teamsfx-cli@1.1.5`     | many           | Baseline                              |
-| `5.1.6`          | `@microsoft/teamsapp-cli@3.0.2`    | 9              | **Selected**                          |
-| `6.1.2`          | `@microsoft/m365agentstoolkit-cli` | 12             | Rejected: pulls Agents Toolkit        |
-| `7.0.1` (latest) | `@microsoft/m365agentstoolkit-cli` | 25             | Rejected: worst legacy surface of all |
+The isolated-install measurements below were recorded at the time, before the
+2026-12-17 review:
 
-`office-addin-debugging@6.0.0+` and `7.x` introduce
-`@microsoft/m365agentstoolkit-cli`, which reintroduces TeamsFx _and_ adds the
-Agents Toolkit dependency the maintainer explicitly rejected. `7.0.1` is the
-largest jump and the worst deprecation surface. `5.1.6` is the minimum safe
-parent release: it removes the deprecated chain **without** adopting Agents
-Toolkit.
+| Parent version   | Measured direct/peer finding                                                                 | Legacy entries                      | Status                                          |
+| ---------------- | -------------------------------------------------------------------------------------------- | ----------------------------------- | ----------------------------------------------- |
+| `4.6.7` (prev)   | `@microsoft/teamsfx-cli@1.1.5` (direct)                                                      | many                                | Baseline                                        |
+| `5.1.6`          | `office-addin-dev-settings@^2.3.6`, required peer `@microsoft/teamsapp-cli@3.0.2`            | 9                                   | Superseded by ADR-0159                          |
+| `6.1.2`          | `office-addin-dev-settings@^3.1.2`, required peer `@microsoft/m365agentstoolkit-cli@^1.1.11` | ~~12~~ (historical, not peer-aware) | Superseded by ADR-0159; CLI peer auto-installed |
+| `7.0.1` (latest) | `office-addin-dev-settings@^4.0.1`, required peer `@microsoft/m365agentstoolkit-cli@^1.1.11` | ~~25~~ (historical, not peer-aware) | Selected by ADR-0159; CLI peer auto-installed   |
 
-The `office-addin-dev-settings` boundary is the precise cause. Versions `1.15.1`
-and `2.0.0` depend on `@microsoft/teamsfx-cli@1.1.5`; **`2.1.0` is the first
-release with no TeamsFx dependency at all**. `office-addin-debugging@5.1.6`
-depends on `office-addin-dev-settings@^2.3.6`, which is past that boundary.
+At the time, `office-addin-debugging@6.1.2` and `7.0.1` were rejected on the
+belief that they pulled in Agents Toolkit. The measured fact is that both
+depend on an `office-addin-dev-settings` release whose required peer is
+`@microsoft/m365agentstoolkit-cli`; npm installs that peer, and ADR-0159
+supersedes the earlier selection of `5.1.6`. The historical `5.1.6` line is
+also peer-sensitive: `office-addin-dev-settings` `1.15.1` and `2.0.0` depend
+directly on `@microsoft/teamsfx-cli@1.1.5`; `2.1.0` drops the direct dependency
+but declares required peer `@microsoft/teamsfx-cli@2.0.3-alpha.e5db52f29.0`;
+`2.3.6`, used by `office-addin-debugging@5.1.6`, declares required peer
+`@microsoft/teamsapp-cli@3.0.2`.
 
 ### 7.3 CLI compatibility
 
@@ -433,9 +479,36 @@ depends on `office-addin-dev-settings@^2.3.6`, which is past that boundary.
 - `npm run start:desktop` → `office-addin-debugging start manifest.xml desktop`
 - `.vscode/tasks.json` pre-launch task → `start:desktop -- --app Word`
 
+**Manifest validation CLI re-test (2026-12-18, ADR-0159 Phase 3).** With
+`office-addin-manifest@3.0.1` and `@microsoft/app-manifest@1.1.4`:
+
+- `npx office-addin-manifest validate manifest.xml` exited 0 and reported
+  "The manifest is valid." It calls Microsoft's validation gateway, so network
+  access is required. `npm run validate -- --offline` keeps the local
+  schema/parity checks and local JSON CLI validation, skips only this remote XML
+  CLI check with a loud warning, and does not weaken CI or release, which stay
+  online by default.
+- `npx office-addin-manifest validate manifest.json` exited 0 with no output on
+  a valid manifest, and exited 1 on a valid-JSON copy missing a required field
+  (`ManifestConversionError: Missing required property "description"`). The JSON
+  branch validates locally through `readTeamsManifest` + `validateAgainstSchema`;
+  the ADR-0053 type-guard defect is fixed.
+- The `-p` production/store flag rejects the checked-in `manifest.xml` because
+  its URLs use `https://localhost:3000` (exit 1, five localhost/URL errors). On
+  `manifest.json`, `-p` leaves exit 0 unchanged because the JSON branch does not
+  use the production flag. `-p` is therefore kept out of the normal local/CI
+  `validate` path.
+
 No override, no `resolutions` block, and no nested package edit was introduced.
 
 ### 7.4 Measured results
+
+> **Historical (pre-ADR-0159).** The table below records the earlier Phase 1
+> dependency pass before the 2026-12-17 Office testing-toolkit upgrade. Its
+> figures, including the `44 → 36` audit total and the pre-upgrade
+> deprecated-package entries, are retained as history and are not current
+> state. The current measurement is the **2026-12-17 testing-toolkit upgrade
+> measurement** table below: HEAD lockfile baseline 59 → current 42.
 
 | Signal                           | Before | After    | Change         |
 | -------------------------------- | ------ | -------- | -------------- |
@@ -478,20 +551,79 @@ None of these are reachable from production runtime dependencies. The `uuid@8.3.
 instances are nested inside Office tooling packages that have not yet released
 versions using `uuid@10+`. The `@microsoft/teamsapp-cli@3.0.2` deprecation is
 the same one documented in [Section 7.2](#72-why-516-and-not-6x7x) — the only
-fix is `office-addin-debugging@7.0.1`, which is rejected.
+fix is `office-addin-debugging@7.0.1` (the earlier rejection of that release
+is superseded by ADR-0159).
 
 **Remaining audit findings are classified, not dismissed:**
 
-- `vitest` / `@vitest/coverage-v8` / `vite` (critical, high) — dev-only test
-  runner. Fix requires a Vitest 2 → 5 major migration, which
+- `zod@3.25.76` (high, direct production dependency) — advisory 1243066 /
+  [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5),
+  range `<4.6.6`; ships in the bundle. The fix is the major `zod@4.6.7`
+  migration, which is out of scope for this dependency pass.
+- `vitest` / `@vitest/coverage-v8` / `vite` (critical, high, moderate) — dev-only
+  test runner. Fix requires a Vitest 2 → 5 major migration, which
   [Section 5](#5-explicitly-deferred-or-prohibited-changes) prohibits as routine
   cleanup. Requires a separate, tested change.
-- `office-addin-debugging` and its `adm-zip` / `tmp` / `teamsfx-core` chain (high)
-  — dev-only sideload tooling. The only available fix is `7.0.1`, which drags in
-  Agents Toolkit. Contained, not reachable from shipped add-in code.
-- No remaining finding is reachable from production runtime dependencies
-  (`react`, `react-dom`, `@fluentui/react`, `react-error-boundary`, `uuid`,
-  `zod`).
+- Office testing-toolkit chain (high, moderate) — dev-only sideload and
+  unified-manifest tooling. `office-addin-debugging@7.0.1` /
+  `office-addin-dev-settings@4.0.1` reach required peer
+  `@microsoft/m365agentstoolkit-cli@1.1.19` and its closure; includes
+  `@azure/msal-node@6.0.1` advisory 1243111 /
+  [GHSA-xcx6-jx8p-x3h5](https://github.com/advisories/GHSA-xcx6-jx8p-x3h5)
+  (`>=5.0.0-beta.0 <7.1.0`), propagated high on the toolkit CLI, plus transitive
+  `node-forge`, `tar`, `body-parser`, `qs`, and `uuid` findings. Contained and
+  not reachable from shipped add-in code.
+- Apart from `zod`, no finding is reachable from production runtime
+  dependencies (`react`, `react-dom`, `@fluentui/react-components`,
+  `react-error-boundary`, and `uuid@14.0.2`).
+
+**Current measurement — 2026-12-17 testing-toolkit upgrade:**
+
+| Signal                                  | HEAD lockfile baseline  | Current installed tree | Change |
+| --------------------------------------- | ----------------------- | ---------------------- | ------ |
+| `npm audit` total                       | 59                      | **42**                 | −17    |
+| `npm audit` critical                    | 8                       | **7**                  | −1     |
+| `npm audit` high                        | 13                      | **11**                 | −2     |
+| `npm audit` moderate                    | 34                      | **24**                 | −10    |
+| `npm audit` low                         | 4                       | **0**                  | −4     |
+| `npm audit --omit=dev` production total | not separately recorded | **1 high** (`zod`)     | —      |
+
+The baseline was measured by running `npm audit --package-lock-only` against
+the `package-lock.json` at `HEAD`; the current column is the installed
+`package-lock.json` state. `npm audit --omit=dev` reports one high production
+finding (`zod`); the other 41 are dev-only.
+
+**Phase 4 addendum (2026-12-18):** Adding
+`office-addin-test-helpers@^3.0.1` and `office-addin-test-server@^3.0.1` as
+devDependencies changed no audit counts: `npm audit --json` remained **42**
+(**24 moderate, 11 high, 7 critical**), with `npm audit --omit=dev` still
+**1 high** (`zod`). The packages are dev-only, are not imported by `src/`, and
+do not ship in `dist/`.
+
+The upgrade also adds the required Agents Toolkit peer closure as dev + peer:
+`@microsoft/m365agentstoolkit-cli@1.1.19`, `@microsoft/teamsfx-api@0.24.4`,
+`@microsoft/teamsfx-core@3.1.5`, `@azure/msal-node@6.0.1`,
+`@azure/msal-node-extensions@1.5.32`, and `keytar@7.9.0`. The toolkit CLI is
+invoked through an unpinned
+`npx -p @microsoft/m365agentstoolkit-cli atk install/uninstall` in
+`office-addin-dev-settings/lib/publish.js`, so the unified-manifest
+registration path can fetch the latest CLI at runtime.
+
+**Blocked install scripts (npm 12.0.2).**
+`npm approve-scripts --allow-scripts-pending` reports four packages whose
+install scripts are blocked by npm's allow-scripts policy:
+
+- `@azure/msal-node-extensions@1.5.32` (`install: exit 0`)
+- `@microsoft/m365agentstoolkit-cli@1.1.19` (`postinstall: node deletePS1.js`)
+- `keytar@7.9.0` (`install: node-gyp rebuild`)
+- `esbuild@0.21.5` (`postinstall: node install.js`)
+
+The `keytar` native binding is absent (`build/Release/keytar.node` does not
+exist), and `require("@azure/msal-node-extensions")` fails with
+`Cannot find module '../build/Release/keytar.node'`. The toolkit CLI's
+`deletePS1.js` postinstall did not run. `atk install/uninstall` has not been
+exercised and may fail or degrade, and `npm run sideload:json` is unverified in
+a host so far. This is not a real-host claim.
 
 ### 7.5 Verification performed
 

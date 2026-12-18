@@ -22,6 +22,7 @@
  */
 
 import { runInWord } from "../shared/office/officeHelpers";
+import { supportsWordApiDesktop14 } from "../shared/office/requirements";
 import { logger } from "../shared/utils/logger";
 import type { SemanticSelectionAnchor } from "../core/domain/SemanticReviewSession";
 import { wordParagraphNodeId, type DocumentNode } from "../core/domain/DocumentSnapshot";
@@ -36,16 +37,16 @@ import { wordParagraphNodeId, type DocumentNode } from "../core/domain/DocumentS
  * before it. `requirements.isSetSupported("WordApiDesktop", "1.4")` is the question
  * the requirement sets exist to answer, and it is what Troubleshooting reports.
  *
+ * The query goes through the shared requirement helper: request context first,
+ * then global `Office.context.requirements`, so live Word (whose request
+ * context omits `requirements`) agrees with the capability probe.
+ *
  * Still guarded and still non-destructive (ADR-0012): a host that cannot answer
  * reports `false` rather than throwing.
  */
 export async function supportsRangedReplacement(): Promise<boolean> {
   try {
-    return await runInWord(async (context) => {
-      const requirements = context.requirements;
-      if (requirements?.isSetSupported === undefined) return false;
-      return requirements.isSetSupported("WordApiDesktop", "1.4");
-    });
+    return await runInWord(async (context) => supportsWordApiDesktop14(context));
   } catch {
     logger.warn("Ranged replacement could not be established on this host", {
       verificationResult: "refused",

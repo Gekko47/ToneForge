@@ -14,6 +14,8 @@
 
 import { runInWord } from "../shared/office/officeHelpers";
 import { getCachedHostInfo } from "../shared/office/hostInfo";
+import { supportsWordApiDesktop14 } from "../shared/office/requirements";
+import { resolveBreakEnums } from "./breakEnums";
 // A direct type-only import, not the `analysis` barrel: the barrel re-exports
 // modules that reach back toward this boundary, and a type import should not be
 // able to introduce a cycle.
@@ -46,6 +48,12 @@ export interface WordCapabilities {
    * Asked of `requirements.isSetSupported("WordApiDesktop", "1.4")` rather than of
    * the presence of the method, because desktop Word exposes `Range.set` on hosts
    * whose requirement set does not include 1.4.
+   *
+   * Live Desktop Word (Word 16.0.20625.20232, 2026-12-18 agent-assisted
+   * diagnostics) omits `requirements` from the `Word.run` request context but
+   * exposes the requirement set on global `Office.context.requirements`; the
+   * probe checks the request context first and falls back to the global host
+   * requirement set, never to the method alone.
    */
   supportsRangedReplacement: boolean;
   supportsParagraphResolution: boolean;
@@ -183,23 +191,33 @@ export async function probeWordCapabilities(): Promise<WordCapabilities> {
 
   try {
     const ctx = await runInWord(async (context) => {
+      const host = readHostFields((context as unknown as { host?: unknown }).host);
       return {
-        hostName: context.host?.name ?? null,
-        hostVersion: context.host?.version ?? null,
+        hostName: host.name,
+        hostVersion: host.version,
       };
     });
     // Word.RequestContext does not reliably carry host identity in the real
-    // host; prefer the authoritative `Office.onReady` info captured at startup
-    // when the request context omits it.
+    // host, and live Word exposes `Office.context.host` as the HostType string
+    // with the build on `Office.context.diagnostics.version`. Prefer the
+    // request context when present, then the authoritative `Office.onReady`
+    // identity cached at startup, then the global Office.context shapes.
     const cached = getCachedHostInfo();
-    const hostName = ctx?.hostName ?? cached?.host ?? null;
+    const globalContext = readGlobalOfficeContext();
+    const globalHost = readHostFields(globalContext?.host);
+    const hostName = ctx?.hostName ?? nonEmptyString(cached?.host) ?? globalHost.name ?? null;
     caps.hostName = normalizeHostName(hostName);
-    caps.hostVersion = ctx?.hostVersion ?? null;
+    caps.hostVersion =
+      ctx?.hostVersion ?? globalHost.version ?? globalContext?.diagnosticsVersion ?? null;
   } catch {
     const cached = getCachedHostInfo();
-    if (cached?.host) {
-      caps.hostName = normalizeHostName(cached.host);
+    const globalContext = readGlobalOfficeContext();
+    const globalHost = readHostFields(globalContext?.host);
+    const hostName = nonEmptyString(cached?.host) ?? globalHost.name ?? null;
+    if (hostName !== null) {
+      caps.hostName = normalizeHostName(hostName);
     }
+    caps.hostVersion = globalHost.version ?? globalContext?.diagnosticsVersion ?? null;
     return caps;
   }
 
@@ -229,8 +247,7 @@ export async function probeWordCapabilities(): Promise<WordCapabilities> {
       "supportsInsertBreak",
       async () => {
         const result = await runInWordSafe(async (context) => {
-          const range = getProbeRange(context);
-          return range !== null && hasMethod(range, "insertBreak") && hasWordBreakSupport();
+          return hasInsertBreakMethod(context) && hasWordBreakSupport();
         });
         return result === true;
       },
@@ -361,11 +378,11 @@ export async function probeWordCapabilities(): Promise<WordCapabilities> {
         // Asked of the requirement set, not of `Range.set`. Every desktop build
         // exposes that method, so a method probe reports a capability the host does
         // not serve and the refusal then arrives mid-apply instead of before it.
-        const result = await runInWordSafe(async (context) => {
-          const isSetSupported = context.requirements?.isSetSupported;
-          if (isSetSupported === undefined) return false;
-          return isSetSupported.call(context.requirements, "WordApiDesktop", "1.4");
-        });
+        //
+        // Live Word.RequestContext omits `requirements`; the shared helper asks
+        // the request context first and falls back to global
+        // `Office.context.requirements`, matching the write-time guard.
+        const result = await runInWordSafe(async (context) => supportsWordApiDesktop14(context));
         return result === true;
       },
     ],
@@ -467,7 +484,7 @@ export async function probeWordCapabilities(): Promise<WordCapabilities> {
   ];
 
   // Context menus are an Office UI extension point, not a Word document
-  // capability. This inspection is non-destructive and stays outside Office.run.
+  // capability. This inspection is non-destructive and stays outside Word.run.
   //
   // The namespace is `Office.contextMenu` — singular. This previously checked
   // `Office.contextMenus` and `Office.ui.contextMenus`, neither of which exists
@@ -512,59 +529,116 @@ async function runInWordSafe<T>(func: (context: Office.Context) => Promise<T>): 
   }
 }
 
+function getProbeSelection(context: Office.Context): unknown {
+  try {
+    return context.document.getSelection();
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Obtain a probe Range from the current selection without mutating anything.
  * Returns `null` when the host cannot provide a usable Range.
  */
 function getProbeRange(context: Office.Context): Office.Range | null {
   try {
-    const selection = context.document.getSelection();
-    if (typeof selection.getRange !== "function") return null;
-    const range = selection.getRange("Start");
-    return range;
+    const selection = getProbeSelection(context);
+    if (
+      selection === null ||
+      typeof selection === "undefined" ||
+      !hasMethod(selection, "getRange")
+    ) {
+      return null;
+    }
+    return (selection as { getRange: (location: string) => Office.Range }).getRange("Start");
   } catch {
     return null;
   }
 }
 
+/**
+ * Whether the live selection or a range derived from it exposes `insertBreak`.
+ *
+ * Live Desktop Word exposes `insertBreak` on the selection object; a request
+ * context can also resolve a Range. Either non-mutating method check is a
+ * truthful API signal, and the enum check still gates actual break insertion.
+ */
+function hasInsertBreakMethod(context: Office.Context): boolean {
+  const selection = getProbeSelection(context);
+  if (selection !== null && selection !== undefined && hasMethod(selection, "insertBreak")) {
+    return true;
+  }
+  const range = getProbeRange(context);
+  return range !== null && hasMethod(range, "insertBreak");
+}
+
 function hasMethod(target: unknown, methodName: string): boolean {
+  if (target === null || (typeof target !== "object" && typeof target !== "function")) {
+    return false;
+  }
   return typeof (target as { [key: string]: unknown })[methodName] === "function";
 }
 
+/**
+ * Whether the host exposes the break enums the adapter requires.
+ *
+ * Resolved through the same shared helper `revisionAdapter` uses, so a probe
+ * `true` means the adapter can resolve defined values for every supported
+ * break type (`line`, `page`, `nextParagraph`) and `After`. Accepting any one
+ * key from a broad union let a partial enum report support the adapter could
+ * not honour.
+ */
 function hasWordBreakSupport(): boolean {
-  // Live Desktop Word (WebView2, 2026-09-22 diagnostics) exposes break enums
-  // on the `Word` global (`Word.InsertLocation: true`) while
-  // `Office.InsertBreakBehavior` is absent. Check the Word global first so
-  // the probe does not report a false negative on a capable host.
-  const word = (
-    globalThis as unknown as {
-      Word?: { BreakType?: unknown; InsertLocation?: unknown };
-    }
-  ).Word;
-  if (
-    word?.BreakType !== undefined &&
-    word?.InsertLocation !== undefined &&
-    Object.prototype.hasOwnProperty.call(word.BreakType, "NextParagraph") &&
-    Object.prototype.hasOwnProperty.call(word.InsertLocation, "After")
-  ) {
-    return true;
-  }
-  // Legacy fallback for test doubles and older hosts.
-  return hasOfficeInsertBreakBehavior();
+  return resolveBreakEnums().ok;
 }
 
-function hasOfficeInsertBreakBehavior(): boolean {
-  const office = (
-    globalThis as unknown as {
-      Office?: { InsertBreakBehavior?: { Paragraph?: unknown } };
-    }
-  ).Office;
-  // Office.InsertBreakBehavior is an enum where Paragraph === 0, so we must
-  // check for key presence rather than truthiness.
-  return (
-    office?.InsertBreakBehavior !== undefined &&
-    Object.prototype.hasOwnProperty.call(office.InsertBreakBehavior, "Paragraph")
-  );
+function readHostFields(host: unknown): {
+  name: string | null;
+  version: string | null;
+} {
+  if (typeof host === "string") {
+    return { name: nonEmptyString(host), version: null };
+  }
+  if (host !== null && typeof host === "object") {
+    const record = host as { name?: unknown; version?: unknown };
+    return {
+      name: nonEmptyString(record.name),
+      version: nonEmptyString(record.version),
+    };
+  }
+  return { name: null, version: null };
+}
+
+function readGlobalOfficeContext(): {
+  host: unknown;
+  diagnosticsVersion: string | null;
+} | null {
+  try {
+    const office = (
+      globalThis as unknown as {
+        Office?: {
+          context?: {
+            host?: unknown;
+            diagnostics?: { version?: unknown };
+          };
+        };
+      }
+    ).Office;
+    const context = office?.context;
+    if (context === null || typeof context !== "object") return null;
+    const version = context.diagnostics?.version;
+    return {
+      host: context.host,
+      diagnosticsVersion: nonEmptyString(version),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function nonEmptyString(value: unknown): string | null {
+  return typeof value === "string" && value.length > 0 ? value : null;
 }
 
 function normalizeHostName(name: unknown): WordCapabilities["hostName"] {

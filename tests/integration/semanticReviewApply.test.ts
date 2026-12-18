@@ -210,13 +210,14 @@ function installOffice(): void {
   };
   const globals = globalThis as { Office?: unknown; Word?: unknown };
   globals.Office = {
-    run: <T>(func: (ctx: unknown) => Promise<T>): Promise<T> => func(context),
     roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
     InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
+  };
+  globals.Word = {
+    run: <T>(func: (ctx: unknown) => Promise<T>): Promise<T> => func(context),
     BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
     InsertLocation: { Before: 0, After: 1, Start: 2, End: 3 },
   };
-  globals.Word = { run: <T>(func: (ctx: unknown) => Promise<T>): Promise<T> => func(context) };
 }
 
 function anchor(): SemanticSelectionAnchor {

@@ -14,8 +14,8 @@ import type { WordCapabilities } from "../../../src/word/capabilityProbe";
 import type { DocumentNode } from "../../../src/core/domain/DocumentSnapshot";
 import { logger } from "../../../src/shared/utils/logger";
 
-function setOffice(office: unknown): void {
-  (globalThis as { Office?: unknown }).Office = office;
+function setWord(word: unknown): void {
+  (globalThis as { Word?: unknown }).Word = word;
 }
 
 const FULL_CAPABILITIES: WordCapabilities = {
@@ -154,13 +154,13 @@ function makeChange(overrides: Partial<Change> = {}): Change {
 describe("revisionAdapter", () => {
   beforeEach(() => {
     setStage01Passed(false);
-    setOffice(defaultOfficeMock());
+    setWord(defaultOfficeMock());
     vi.spyOn(logger, "warn").mockImplementation(() => {});
     vi.spyOn(logger, "error").mockImplementation(() => {});
   });
 
   afterEach(() => {
-    setOffice(defaultOfficeMock());
+    setWord(defaultOfficeMock());
     setStage01Passed(false);
     vi.restoreAllMocks();
   });
@@ -223,7 +223,7 @@ describe("revisionAdapter", () => {
         throw new Error("insertText failed");
       });
 
-      setOffice({
+      setWord({
         run: async (func: (context: unknown) => Promise<unknown>) =>
           func({
             document: {
@@ -252,7 +252,7 @@ describe("revisionAdapter", () => {
     it("logs nothing on successful apply", async () => {
       setStage01Passed(true, FULL_CAPABILITIES);
 
-      setOffice({
+      setWord({
         run: async (func: (context: unknown) => Promise<unknown>) =>
           func({
             document: {
@@ -281,7 +281,7 @@ describe("revisionAdapter", () => {
       const rangeMock = makeRangeMock("hello world");
       const getRange = vi.fn(() => rangeMock);
 
-      setOffice({
+      setWord({
         run: async (func: (context: unknown) => Promise<unknown>) =>
           func({
             document: {
@@ -311,7 +311,7 @@ describe("revisionAdapter", () => {
     it("reports out-of-bounds ranges as per-change failures", async () => {
       setStage01Passed(true, FULL_CAPABILITIES);
 
-      setOffice({
+      setWord({
         run: async (func: (context: unknown) => Promise<unknown>) =>
           func({
             document: {
@@ -351,7 +351,7 @@ describe("revisionAdapter", () => {
     it("blocks insertText when the host lacks support", async () => {
       setStage01Passed(true, { ...FULL_CAPABILITIES, supportsInsertText: false });
 
-      setOffice({
+      setWord({
         run: async (func: (context: unknown) => Promise<unknown>) =>
           func({
             document: {
@@ -522,7 +522,7 @@ describe("the merge point's two checks, with no Finding in the plan", () => {
 
   beforeEach(() => {
     setStage01Passed(false);
-    setOffice(defaultOfficeMock());
+    setWord(defaultOfficeMock());
     vi.spyOn(logger, "warn").mockImplementation(() => {});
     vi.spyOn(logger, "error").mockImplementation(() => {});
   });

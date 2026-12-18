@@ -2,7 +2,14 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } 
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { validateManifests } from "../../../scripts/validate-manifest.mjs";
+import {
+  MANIFEST_VALIDATION_EXIT_CODES,
+  runManifestValidation,
+  runOfficialManifestValidation,
+  validateManifests,
+  validateManifestWithOfficialCli,
+} from "../../../scripts/validate-manifest.mjs";
+import type { ManifestValidationRunOptions } from "../../../scripts/validate-manifest.mjs";
 import {
   VERIFICATION_GRAPH,
   VERIFICATION_GRAPH_NAME,
@@ -546,15 +553,184 @@ describe("command and manifest contracts", () => {
   });
 
   it("passes the published v1.30 schema check, which the manifest stage runs in CI", async () => {
-    // The stage is skipped on Windows, where the official validator is not run.
-    // Asserting it here keeps the manifest from silently losing schema
-    // conformance on a platform that only ever verifies it on Linux.
+    // The manifest executable now invokes the official CLI on every platform;
+    // asserting the direct schema check here keeps conformance pinned without
+    // depending on that CLI or its network use.
     const errors = await validateManifests({
       manifestPath: repositoryPath("manifest.json"),
       xmlManifestPath: repositoryPath("manifest.xml"),
       runOfficialValidator: true,
     });
     expect(errors).toEqual([]);
+  });
+
+  it("invokes the installed official manifest CLI and reports its result", () => {
+    const calls: Array<{ command: string; args: string[] }> = [];
+    const errors = validateManifestWithOfficialCli("/repo/manifest.json", {
+      cliPath: "/tool/office-addin-manifest-cli.js",
+      nodePath: "/node",
+      run: (command, args) => {
+        calls.push({ command, args });
+        return { status: 0, stdout: "", stderr: "" };
+      },
+    });
+    expect(errors).toEqual([]);
+    expect(calls).toEqual([
+      {
+        command: "/node",
+        args: ["/tool/office-addin-manifest-cli.js", "validate", "/repo/manifest.json"],
+      },
+    ]);
+  });
+
+  it("surfaces official manifest CLI failures with output and exit status", () => {
+    const errors = validateManifestWithOfficialCli("/repo/manifest.xml", {
+      cliPath: "/tool/office-addin-manifest-cli.js",
+      nodePath: "/node",
+      run: () => ({ status: 1, stdout: "The manifest is not valid.", stderr: "" }),
+    });
+    expect(errors).toEqual([
+      "manifest.xml official CLI validation failed (exit 1): The manifest is not valid.",
+    ]);
+    const launchFailure = validateManifestWithOfficialCli("/repo/manifest.json", {
+      cliPath: "/tool/office-addin-manifest-cli.js",
+      nodePath: "/node",
+      run: () => ({ status: null, stdout: "", stderr: "", error: new Error("ENOENT") }),
+    });
+    expect(launchFailure).toEqual(["manifest.json official CLI validation could not run: ENOENT"]);
+  });
+
+  it("classifies network and validation-service failures separately from invalid manifests", () => {
+    for (const diagnostic of [
+      "getaddrinfo ENOTFOUND validationgateway.omex.office.net",
+      "connect ECONNREFUSED 127.0.0.1:443",
+      "ETIMEDOUT",
+      "EAI_AGAIN",
+      "request failed, fetch failed",
+      "Unable to contact the manifest validation service.\nError: validation gateway unreachable",
+      "Unable to validate the manifest.\n408\nRequest Timeout",
+      "Unable to validate the manifest.\n429\nToo Many Requests",
+      "Unable to validate the manifest.\n503\nService Unavailable",
+      "Unable to validate the manifest.\n500\nInternal Server Error",
+    ]) {
+      const outcome = runOfficialManifestValidation("/repo/manifest.xml", {
+        cliPath: "/tool/office-addin-manifest-cli.js",
+        nodePath: "/node",
+        run: () => ({ status: 1, stdout: diagnostic, stderr: "" }),
+      });
+      expect(outcome.ok, diagnostic).toBe(false);
+      expect(outcome.kind, diagnostic).toBe("service-failure");
+      expect(outcome.message, diagnostic).toMatch(/network or validation-service failure/);
+      expect(outcome.message, diagnostic).not.toMatch(/The manifest is not valid/);
+    }
+
+    for (const diagnostic of [
+      "Unable to validate the manifest.\n400\nBad Request",
+      "Unable to validate the manifest.\n404\nNot Found",
+      "Unable to validate the manifest.\n422\nUnprocessable Entity",
+    ]) {
+      const outcome = runOfficialManifestValidation("/repo/manifest.xml", {
+        cliPath: "/tool/office-addin-manifest-cli.js",
+        nodePath: "/node",
+        run: () => ({ status: 1, stdout: diagnostic, stderr: "" }),
+      });
+      expect(outcome.ok, diagnostic).toBe(false);
+      expect(outcome.kind, diagnostic).toBe("invalid-manifest");
+      expect(outcome.message, diagnostic).toContain(`exit 1): ${diagnostic}`);
+      expect(outcome.message, diagnostic).not.toMatch(/network or validation-service failure/);
+    }
+
+    const invalid = runOfficialManifestValidation("/repo/manifest.json", {
+      cliPath: "/tool/office-addin-manifest-cli.js",
+      nodePath: "/node",
+      run: () => ({ status: 1, stdout: "The manifest is not valid.", stderr: "" }),
+    });
+    expect(invalid).toEqual({
+      ok: false,
+      kind: "invalid-manifest",
+      message: "manifest.json official CLI validation failed (exit 1): The manifest is not valid.",
+    });
+  });
+
+  it("skips only the remote XML CLI check in offline mode and warns loudly", async () => {
+    const calls: string[][] = [];
+    const warnings: string[] = [];
+    const result = await runManifestValidation({
+      manifestPath: repositoryPath("manifest.json"),
+      xmlManifestPath: repositoryPath("manifest.xml"),
+      commandDefinitionsPath: repositoryPath("src/commands/commandDefinitions.json"),
+      offline: true,
+      cliPath: "/tool/office-addin-manifest-cli.js",
+      nodePath: "/node",
+      warn: (message: string) => warnings.push(message),
+      run: (_command, args) => {
+        calls.push(args);
+        return { status: 0, stdout: "", stderr: "" };
+      },
+    });
+
+    expect(calls).toEqual([
+      ["/tool/office-addin-manifest-cli.js", "validate", repositoryPath("manifest.json")],
+    ]);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/OFFLINE WARNING: skipping remote XML official CLI validation/);
+    expect(warnings[0]).toMatch(/validation gateway/);
+    expect(result.errors).toEqual([]);
+    expect(result.serviceFailures).toEqual([]);
+    expect(result.exitCode).toBe(MANIFEST_VALIDATION_EXIT_CODES.passed);
+  });
+
+  it("uses distinct exit codes for network/service failures and invalid manifests", async () => {
+    const base = {
+      manifestPath: repositoryPath("manifest.json"),
+      xmlManifestPath: repositoryPath("manifest.xml"),
+      commandDefinitionsPath: repositoryPath("src/commands/commandDefinitions.json"),
+      cliPath: "/tool/office-addin-manifest-cli.js",
+      nodePath: "/node",
+    };
+    const serviceFailure = await runManifestValidation({
+      ...base,
+      run: (_command, args) => {
+        const manifest = args[args.length - 1] ?? "";
+        if (manifest.endsWith(".xml")) {
+          return {
+            status: 1,
+            stdout: "",
+            stderr:
+              "Unable to contact the manifest validation service.\ngetaddrinfo ENOTFOUND validationgateway.omex.office.net",
+          };
+        }
+        return { status: 0, stdout: "", stderr: "" };
+      },
+    });
+    expect(serviceFailure.errors).toEqual([]);
+    expect(serviceFailure.serviceFailures).toHaveLength(1);
+    expect(serviceFailure.serviceFailures[0]).toMatch(/network or validation-service failure/);
+    expect(serviceFailure.exitCode).toBe(MANIFEST_VALIDATION_EXIT_CODES.serviceFailure);
+
+    const invalid = await runManifestValidation({
+      ...base,
+      run: () => ({
+        status: 1,
+        stdout: "Unable to validate the manifest.\n400\nBad Request",
+        stderr: "",
+      }),
+    });
+    expect(invalid.errors).toHaveLength(2);
+    expect(invalid.serviceFailures).toEqual([]);
+    expect(invalid.exitCode).toBe(MANIFEST_VALIDATION_EXIT_CODES.invalid);
+  });
+
+  it("keeps runManifestValidation options limited to its path, offline, runner, and warning fields", () => {
+    // Compile-time contract: manifest/xml/runOfficialValidator belong to
+    // validateManifests(), not to the CLI-running wrapper.
+    const runOptions: ManifestValidationRunOptions = {
+      manifestPath: repositoryPath("manifest.json"),
+      xmlManifestPath: repositoryPath("manifest.xml"),
+      // @ts-expect-error — runManifestValidation does not accept a preloaded manifest
+      manifest: {},
+    };
+    expect(runOptions.manifestPath).toBe(repositoryPath("manifest.json"));
   });
 
   it("rejects a manifest whose ribbon control drops a schema-required field", async () => {

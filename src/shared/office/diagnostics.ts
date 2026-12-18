@@ -16,7 +16,6 @@ export interface OfficeDiagnostics {
   userAgent: string | null;
   onReady: boolean;
   initialize: boolean;
-  run: boolean;
   context: boolean;
   host: boolean;
   hostName: string | null;
@@ -43,7 +42,6 @@ export function probeOfficeRuntime(): OfficeDiagnostics {
     userAgent: null,
     onReady: false,
     initialize: false,
-    run: false,
     context: false,
     host: false,
     hostName: null,
@@ -59,14 +57,15 @@ export function probeOfficeRuntime(): OfficeDiagnostics {
   };
 
   // --- Cached onReady host identity ---
-  // The authoritative host name comes from the `Office.onReady(info)` payload
-  // captured at startup, not from `Office.context.host` (which the real host
-  // does not populate as an object with name/version).
+  // The authoritative host name and platform come from the `Office.onReady(info)`
+  // payload captured at startup. Live Word also exposes `Office.context.host`
+  // as the HostType string (`"Word"`) with the build on
+  // `Office.context.diagnostics.version`; both shapes are reported below.
   try {
     const cached = getCachedHostInfo();
     if (cached) {
-      result.onReadyHost = cached.host;
-      result.onReadyPlatform = cached.platform;
+      result.onReadyHost = nonEmptyString(cached.host);
+      result.onReadyPlatform = nonEmptyString(cached.platform);
     }
   } catch {
     // Non-fatal: cached host info is best-effort diagnostics only.
@@ -103,7 +102,6 @@ export function probeOfficeRuntime(): OfficeDiagnostics {
       Record<string, unknown> | undefined;
     result.onReady = typeof office?.onReady === "function";
     result.initialize = typeof office?.initialize === "function";
-    result.run = typeof office?.run === "function";
     result.context = typeof office?.context !== "undefined";
     result.roamingSettings = typeof office?.roamingSettings !== "undefined";
     result.insertBreakBehavior = typeof office?.InsertBreakBehavior !== "undefined";
@@ -115,14 +113,29 @@ export function probeOfficeRuntime(): OfficeDiagnostics {
   try {
     const office = (
       globalThis as unknown as {
-        Office?: { context?: { host?: { name?: unknown; version?: unknown } } };
+        Office?: {
+          context?: {
+            host?: unknown;
+            diagnostics?: { version?: unknown };
+          };
+        };
       }
     ).Office;
-    const host = office?.context?.host;
-    if (host && typeof host === "object") {
+    const context = office?.context;
+    const host = context?.host;
+    if (host !== null && host !== undefined) {
       result.host = true;
-      result.hostName = typeof host.name === "string" ? host.name : null;
-      result.hostVersion = typeof host.version === "string" ? host.version : null;
+      if (typeof host === "string") {
+        result.hostName = nonEmptyString(host);
+      } else if (typeof host === "object") {
+        const record = host as { name?: unknown; version?: unknown };
+        result.hostName = nonEmptyString(record.name);
+        result.hostVersion = nonEmptyString(record.version);
+      }
+    }
+    const diagnosticsVersion = context?.diagnostics?.version;
+    if (result.hostVersion === null) {
+      result.hostVersion = nonEmptyString(diagnosticsVersion);
     }
   } catch (err) {
     errors.push(
@@ -146,6 +159,10 @@ export function probeOfficeRuntime(): OfficeDiagnostics {
   return result;
 }
 
+function nonEmptyString(value: unknown): string | null {
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
 /**
  * Format diagnostics as a human-readable string for console logging.
  */
@@ -156,7 +173,6 @@ export function formatDiagnostics(d: OfficeDiagnostics): string {
   lines.push(`Office global present: ${d.officeGlobal} (type: ${d.officeGlobalType})`);
   lines.push(`Office.onReady: ${d.onReady}`);
   lines.push(`Office.initialize: ${d.initialize}`);
-  lines.push(`Office.run: ${d.run}`);
   lines.push(`Office.context present: ${d.context}`);
   lines.push(`Office.context.host present: ${d.host}`);
   lines.push(`Host name: ${d.hostName ?? "(null)"}`);

@@ -13,6 +13,17 @@
       "problemMatcher": []
     },
     {
+      "label": "Debug: Word Desktop (Unified Manifest)",
+      "type": "shell",
+      "command": "npm",
+      "args": ["run", "start:desktop:json", "--", "--app", "Word"],
+      "presentation": {
+        "clear": true,
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    },
+    {
       "label": "Debug: Word Web Dev Server",
       "type": "shell",
       "command": "npm",

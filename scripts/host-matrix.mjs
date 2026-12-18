@@ -31,7 +31,12 @@ export const HOST_MATRIX_STATUSES = Object.freeze([
 ]);
 
 /** Descriptive columns: what the host was, not how it performed. */
-export const HOST_MATRIX_DESCRIPTORS = Object.freeze(["Host", "Version", "Browser/engine"]);
+export const HOST_MATRIX_DESCRIPTORS = Object.freeze([
+  "Host",
+  "Manifest",
+  "Version",
+  "Browser/engine",
+]);
 
 /**
  * Verdict columns: the only cells that can be a pass or a failure.
@@ -163,6 +168,7 @@ export function buildHostMatrixDashboard(markdown, { now = new Date() } = {}) {
     }));
     return {
       host: record["Host"] ?? "(unnamed host)",
+      manifest: record["Manifest"] ?? "",
       version: record["Version"] ?? "",
       engine: record["Browser/engine"] ?? "",
       checks,
@@ -204,10 +210,17 @@ function tally(rows) {
   for (const row of rows) {
     byOverall[row.overall] = (byOverall[row.overall] ?? 0) + 1;
   }
+  const hostNames = [...new Set(rows.map((row) => row.host))];
+  const hostsPassing = hostNames.filter((host) => {
+    const hostRows = rows.filter((row) => row.host === host);
+    return hostRows.length > 0 && hostRows.every((row) => PASSING_STATUSES.includes(row.overall));
+  }).length;
   return {
-    hosts: rows.length,
+    hosts: hostNames.length,
+    evidenceRows: rows.length,
     byOverall,
     passing: rows.filter((row) => PASSING_STATUSES.includes(row.overall)).length,
+    hostsPassing,
   };
 }
 
@@ -217,16 +230,33 @@ function daysBetween(isoDate, now) {
   return Math.floor((now.getTime() - parsed) / (24 * 60 * 60 * 1000));
 }
 
+function descriptorValue(row, descriptor) {
+  switch (descriptor) {
+    case "Host":
+      return row.host;
+    case "Manifest":
+      return row.manifest;
+    case "Version":
+      return row.version;
+    case "Browser/engine":
+      return row.engine;
+    default:
+      return "";
+  }
+}
+
 /** Render the dashboard as a Markdown table for a report or a PR comment. */
 export function renderHostMatrixDashboard(dashboard) {
-  // The engine and version stay verbatim. They are descriptors, so collapsing
-  // them to a status would throw away information a reader needs and imply an
-  // assessment that was never made.
-  const header = `| Host | Version | Browser/engine | ${dashboard.checks.join(" | ")} | Overall |`;
-  const divider = `| --- | --- | --- | ${dashboard.checks.map(() => "---").join(" | ")} | --- |`;
+  // The host, manifest, version and engine stay verbatim. They are descriptors,
+  // so collapsing them to a status would throw away information a reader needs
+  // and imply an assessment that was never made.
+  const columns = [...dashboard.descriptors, ...dashboard.checks, "Overall"];
+  const header = `| ${columns.join(" | ")} |`;
+  const divider = `| ${columns.map(() => "---").join(" | ")} |`;
   const body = dashboard.rows.map((row) => {
+    const descriptors = dashboard.descriptors.map((descriptor) => descriptorValue(row, descriptor));
     const cells = row.checks.map((check) => check.status);
-    return `| ${row.host} | ${row.version} | ${row.engine} | ${cells.join(" | ")} | ${row.overall} |`;
+    return `| ${[...descriptors, ...cells, row.overall].join(" | ")} |`;
   });
   const freshness =
     dashboard.evidenceDate === null
@@ -245,7 +275,7 @@ export function renderHostMatrixDashboard(dashboard) {
     divider,
     ...body,
     "",
-    `Hosts: ${dashboard.totals.hosts}. Fully passing: ${dashboard.totals.passing}.`,
+    `Hosts: ${dashboard.totals.hosts}. Evidence rows: ${dashboard.totals.evidenceRows}. Fully passing: ${dashboard.totals.passing} evidence row(s), ${dashboard.totals.hostsPassing} host(s).`,
     "",
     `> ${dashboard.releaseNote}`,
     "",

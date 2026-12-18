@@ -1,8 +1,22 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { probeWordCapabilities, toAnalysisCapabilities } from "../../../src/word/capabilityProbe";
+import { setCachedHostInfo } from "../../../src/shared/office/hostInfo";
 
 function setOffice(office: unknown) {
-  (globalThis as unknown as { Office?: unknown }).Office = office;
+  const globals = globalThis as { Office?: unknown; Word?: unknown };
+  if (office === undefined) {
+    globals.Office = undefined;
+    return;
+  }
+  const { run, ...officeMembers } = office as Record<string, unknown>;
+  globals.Office = officeMembers;
+  if (typeof run === "function") {
+    globals.Word = {
+      run,
+      BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
+      InsertLocation: { Before: 0, After: 1, Start: 2, End: 3 },
+    };
+  }
 }
 
 function fullOffice(overrides: Record<string, unknown> = {}) {
@@ -37,15 +51,95 @@ function fullOffice(overrides: Record<string, unknown> = {}) {
   };
 }
 
+/**
+ * The live Desktop Word shape observed by agent-assisted diagnostics on
+ * 2026-12-18 (Word 16.0.20625.20232, Edge WebView2 159.0.4402.55):
+ * `Word.run` delivers a request context with no `host`/`requirements`,
+ * `Office.context.host` is the string `"Word"`, `Office.context.diagnostics.version`
+ * carries the build, `Office.context.requirements` carries the requirement set,
+ * and `Word.BreakType`/`Word.InsertLocation` use lowercase keys.
+ */
+function liveWordOffice(requirementsSupported = true) {
+  const range = {
+    text: "",
+    insertText: vi.fn(),
+    insertBreak: vi.fn(),
+    insertParagraph: vi.fn(),
+    insertOoxml: vi.fn(),
+    set: vi.fn(),
+    load: vi.fn(),
+    font: { name: "", size: 0, color: "", set: vi.fn() },
+    paragraphFormat: { set: vi.fn() },
+    listFormat: { set: vi.fn() },
+  };
+  const selection = { ...range, getRange: vi.fn(() => range) };
+  return {
+    run: <T>(func: (context: unknown) => Promise<T>): Promise<T> =>
+      func({
+        document: {
+          body: {
+            text: "",
+            load: vi.fn(),
+            getRange: vi.fn(() => range),
+            paragraphs: { load: vi.fn(), items: [] },
+            getTrackedChanges: vi.fn(),
+          },
+          getSelection: vi.fn(() => selection),
+          styles: { name: "", load: vi.fn(), items: [{ name: "Normal" }] },
+          sections: { load: vi.fn(), items: [] },
+          load: vi.fn(),
+          changeTrackingMode: "Off",
+        },
+        sync: vi.fn(),
+      }),
+    context: {
+      host: "Word",
+      diagnostics: { version: "16.0.20625.20232" },
+      requirements: {
+        isSetSupported: vi.fn(
+          (set: string, version: string) =>
+            set === "WordApiDesktop" && version === "1.4" && requirementsSupported,
+        ),
+      },
+    },
+    roamingSettings: {
+      get: vi.fn(),
+      set: vi.fn(),
+      saveAsync: vi.fn(),
+    },
+  };
+}
+
+function setLiveOffice(requirementsSupported = true) {
+  const office = liveWordOffice(requirementsSupported);
+  setOffice(office);
+  const word = (globalThis as { Word?: Record<string, unknown> }).Word;
+  if (word) {
+    word.BreakType = {
+      next: 0,
+      line: 1,
+      page: 2,
+      sectionNext: 3,
+      sectionContinuous: 4,
+      sectionEven: 5,
+      sectionOdd: 6,
+    };
+    word.InsertLocation = { before: 0, after: 1, start: 2, end: 3, replace: 4 };
+  }
+  return office;
+}
+
 describe("probeWordCapabilities", () => {
   let originalOffice: unknown;
 
   beforeEach(() => {
     originalOffice = (globalThis as unknown as { Office?: unknown }).Office;
+    setCachedHostInfo(null);
   });
 
   afterEach(() => {
     setOffice(originalOffice);
+    setCachedHostInfo(null);
   });
 
   it("returns a capability object with all keys", async () => {
@@ -156,7 +250,7 @@ describe("probeWordCapabilities", () => {
     expect((await probeWordCapabilities()).hostName).toBe("PowerPoint");
   });
 
-  it("returns all-false capabilities when Office.run throws", async () => {
+  it("returns all-false capabilities when Word.run throws", async () => {
     setOffice({
       run: vi.fn().mockRejectedValue(new Error("Office not ready")),
       roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
@@ -207,6 +301,166 @@ describe("probeWordCapabilities", () => {
       (globalThis as { Word?: unknown }).Word = previousWord;
       setOffice(previousOffice);
     }
+  });
+
+  it("detects insertBreak from live lowercase enums and selection.insertBreak", async () => {
+    setLiveOffice();
+    const caps = await probeWordCapabilities();
+    expect(caps.supportsInsertBreak).toBe(true);
+  });
+
+  it("checks the selection's insertBreak function when the selection resolves no range", async () => {
+    setOffice(
+      fullOffice({
+        document: {
+          body: { text: "", load: vi.fn(), getRange: vi.fn() },
+          getSelection: vi.fn(() => ({ insertBreak: vi.fn() })),
+          styles: { name: "", load: vi.fn(), items: [{ name: "Normal" }] },
+          load: vi.fn(),
+          changeTrackingMode: "Off",
+        },
+      }),
+    );
+    expect((await probeWordCapabilities()).supportsInsertBreak).toBe(true);
+  });
+
+  it("reports supportsInsertBreak false when no insertBreak method is exposed", async () => {
+    setOffice(
+      fullOffice({
+        document: {
+          body: { text: "", load: vi.fn(), getRange: vi.fn() },
+          getSelection: vi.fn(() => ({ getRange: vi.fn(() => ({ text: "" })) })),
+          styles: { name: "", load: vi.fn(), items: [{ name: "Normal" }] },
+          load: vi.fn(),
+          changeTrackingMode: "Off",
+        },
+      }),
+    );
+    expect((await probeWordCapabilities()).supportsInsertBreak).toBe(false);
+  });
+
+  it("reports supportsInsertBreak false when no break enum is exposed", async () => {
+    const office = fullOffice();
+    delete (office as Record<string, unknown>).InsertBreakBehavior;
+    setOffice(office);
+    const word = (globalThis as { Word?: Record<string, unknown> }).Word;
+    if (word) {
+      word.BreakType = {};
+      word.InsertLocation = {};
+    }
+    expect((await probeWordCapabilities()).supportsInsertBreak).toBe(false);
+  });
+
+  it("reports supportsInsertBreak false when enums expose only unrelated union members", async () => {
+    // The adapter can only insert the supported break types at `After`; a
+    // probe that accepted any one member from the union would report support
+    // for a host on which `insertBreak` receives undefined arguments.
+    const office = fullOffice();
+    delete (office as Record<string, unknown>).InsertBreakBehavior;
+    setOffice(office);
+    const word = (globalThis as { Word?: Record<string, unknown> }).Word;
+    if (word) {
+      word.BreakType = { sectionNext: 3, sectionContinuous: 4, sectionEven: 5, sectionOdd: 6 };
+      word.InsertLocation = { replace: 4 };
+    }
+    expect((await probeWordCapabilities()).supportsInsertBreak).toBe(false);
+  });
+
+  it("reports supportsInsertBreak false when a required break type member is missing", async () => {
+    const office = fullOffice();
+    delete (office as Record<string, unknown>).InsertBreakBehavior;
+    setOffice(office);
+    const word = (globalThis as { Word?: Record<string, unknown> }).Word;
+    if (word) {
+      word.BreakType = { next: 0, page: 2 };
+      word.InsertLocation = { before: 0, after: 1, start: 2, end: 3, replace: 4 };
+    }
+    expect((await probeWordCapabilities()).supportsInsertBreak).toBe(false);
+  });
+
+  it("uses request-context host version when the host exposes it", async () => {
+    setOffice(fullOffice());
+    const caps = await probeWordCapabilities();
+    expect(caps.hostName).toBe("Word");
+    expect(caps.hostVersion).toBe("16.0");
+  });
+
+  it("reads host identity and version from global Office.context and diagnostics on the live shape", async () => {
+    setLiveOffice();
+    const caps = await probeWordCapabilities();
+    expect(caps.hostName).toBe("Word");
+    expect(caps.hostVersion).toBe("16.0.20625.20232");
+  });
+
+  it("reads the global Office.context.host string without fabricating a missing version", async () => {
+    const office = liveWordOffice();
+    const contextWithoutDiagnostics = { ...office.context };
+    delete (contextWithoutDiagnostics as { diagnostics?: unknown }).diagnostics;
+    setOffice({ ...office, context: contextWithoutDiagnostics });
+    const caps = await probeWordCapabilities();
+    expect(caps.hostName).toBe("Word");
+    expect(caps.hostVersion).toBeNull();
+  });
+
+  it("normalizes empty request-host fields so onReady host and diagnostics version apply", async () => {
+    setCachedHostInfo({ host: "Word", platform: "PC" });
+    setOffice({
+      ...fullOffice({ host: { name: "", version: "" } }),
+      context: { diagnostics: { version: "16.0.20625.20232" } },
+    });
+    const caps = await probeWordCapabilities();
+    expect(caps.hostName).toBe("Word");
+    expect(caps.hostVersion).toBe("16.0.20625.20232");
+  });
+
+  it("normalizes an empty global object host version so diagnostics.version applies", async () => {
+    setOffice({
+      ...fullOffice({ host: undefined }),
+      context: {
+        host: { name: "", version: "" },
+        diagnostics: { version: "16.0.20625.20232" },
+      },
+    });
+    const caps = await probeWordCapabilities();
+    expect(caps.hostName).toBe("unknown");
+    expect(caps.hostVersion).toBe("16.0.20625.20232");
+  });
+
+  it("reports an empty-string global host/version as unknown/null", async () => {
+    setOffice({
+      ...fullOffice({ host: undefined }),
+      context: { host: "", diagnostics: { version: "" } },
+    });
+    const caps = await probeWordCapabilities();
+    expect(caps.hostName).toBe("unknown");
+    expect(caps.hostVersion).toBeNull();
+  });
+
+  it("uses global Office.context.requirements for ranged replacement when RequestContext omits it", async () => {
+    setLiveOffice();
+    const caps = await probeWordCapabilities();
+    expect(caps.supportsRangedReplacement).toBe(true);
+  });
+
+  it("keeps supportsRangedReplacement false when WordApiDesktop 1.4 is not served", async () => {
+    // The live selection Range still exposes `set`; the requirement set is the
+    // authority and the probe must not turn the method into a positive claim.
+    setLiveOffice(false);
+    const caps = await probeWordCapabilities();
+    expect(caps.supportsRangedReplacement).toBe(false);
+  });
+
+  it("uses the request-context requirement set when the host provides it", async () => {
+    setOffice(
+      fullOffice({
+        requirements: {
+          isSetSupported: vi.fn(
+            (set: string, version: string) => set === "WordApiDesktop" && version === "1.4",
+          ),
+        },
+      }),
+    );
+    expect((await probeWordCapabilities()).supportsRangedReplacement).toBe(true);
   });
 
   it("reports supportsStyles:true when the styles lookup API exists but items load empty", async () => {

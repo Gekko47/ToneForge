@@ -246,7 +246,7 @@ preserved for traceability. The key current decisions are:
 
 ## ADR-0042 — Contain the Office sideload chain by parent release, not nested overrides
 
-- **Status**: Accepted (2026-09-25)
+- **Status**: Amended by ADR-0159 (2026-12-17)
 - **Context**: Sideloading is a required debugging path, but
   `office-addin-debugging@4.x` reached
   `@microsoft/teamsfx-cli@1.1.5` through `office-addin-dev-settings@^1.15.1`,
@@ -255,13 +255,15 @@ preserved for traceability. The key current decisions are:
   produced 10 `EBADENGINE` warnings and 42 deprecation warnings during
   `npm ci`. The obvious remedies were nested `overrides` or
   `npm audit fix --force`, both of which fork Microsoft's tooling graph.
-  `office-addin-dev-settings@2.1.0` is the first release with no TeamsFx
-  dependency. `office-addin-debugging@6.x` and `7.x` reach it only by
-  introducing `@microsoft/m365agentstoolkit-cli`, which the maintainer
-  explicitly rejected for this repository.
+  `office-addin-dev-settings@2.1.0` is the first release with no direct TeamsFx
+  dependency (its TeamsFx CLI requirement moved to a required peer). At the
+  time, `office-addin-debugging@6.x` and `7.x` were understood to reach it only
+  by introducing `@microsoft/m365agentstoolkit-cli`, which the maintainer
+  rejected for this repository. That premise came from an incomplete
+  direct-dependency check; see the amendment below.
 - **Decision**: Move the single parent declaration to
   `office-addin-debugging@^5.1.6`, the minimum release line past the
-  TeamsFx boundary that does not adopt Agents Toolkit. Add no `overrides`,
+  TeamsFx boundary that at the time did not adopt Agents Toolkit. Add no `overrides`,
   no `resolutions`, and no nested lockfile edits. Regenerate
   `package-lock.json` through npm only. Remove the unused direct
   `@playwright/test` and `esbuild` declarations. Retain `@types/uuid`,
@@ -273,12 +275,40 @@ preserved for traceability. The key current decisions are:
   the VS Code pre-launch task are unaffected. One dev-only deprecation
   remains (`@microsoft/teamsapp-cli@3.0.2` via `office-addin-dev-settings`),
   and the remaining audit findings require a Vitest 2 to 5 major migration or
-  the rejected Agents Toolkit jump. Both are deliberately out of scope.
+  an Agents Toolkit jump (a rejection later found to rest on an incomplete
+  direct-dependency check; see the amendment below). Both are deliberately out
+  of scope.
   Microsoft 365 Agents Toolkit stays deferred as a separate project
   import/restructure initiative.
 - **Evidence**: `package.json`, `package-lock.json`,
   `plans/dependency-remediation-plan.md` (Section 7), and the passing
   `toneforge-repository-v1` graph.
+
+### Amendment (2026-12-17) — peer-dependency correction, ADR-0159
+
+The earlier check of the published dependency trees of
+`office-addin-debugging@6.1.2` and `@7.0.1`, and of
+`office-addin-dev-settings@3.1.2` and `@4.0.1`, inspected only direct
+`dependencies` and therefore missed a required peer. Both
+`office-addin-dev-settings@3.1.2` and `@4.0.1` declare
+`"@microsoft/m365agentstoolkit-cli": "^1.1.11"` in `peerDependencies` with no
+`peerDependenciesMeta` optional marker. `office-addin-debugging@6.1.2` depends
+on `office-addin-dev-settings@^3.1.2` and `@7.0.1` on `@4.0.1`, so npm
+auto-installs `@microsoft/m365agentstoolkit-cli@1.1.19` (plus
+`@microsoft/teamsfx-api`, `@microsoft/teamsfx-core`, and their transitive
+packages), and the lockfile marks that closure dev + peer. There is no
+supported way to use `office-addin-dev-settings@4.0.1` without it. The
+maintainer approved moving to the latest testing toolkit, accepting the
+required peer as a development-only registration dependency — the
+unified-manifest registration path invokes
+`npx -p @microsoft/m365agentstoolkit-cli atk install/uninstall` — and not as
+adoption of Agents Toolkit project structure or a CLI migration. The Agents
+Toolkit rejection rationale in this ADR is therefore withdrawn as a
+dependency-selection constraint, and ADR-0159 moves the toolchain to the latest
+published Microsoft testing toolkit. Still valid and retained: no `overrides`,
+no `resolutions`, and no nested lockfile edits; regenerate `package-lock.json`
+through npm only; do not adopt an Agents Toolkit project structure or migration
+in this pass.
 
 ## ADR-0043 — Project the task pane from one canonical workflow
 
@@ -810,7 +840,7 @@ still hold and are still enforced by `eslint.config.mjs`.
 
 ## ADR-0053 — Manifest validation reads Microsoft's published schema, not the CLI's converter
 
-- Status: Accepted
+- Status: Accepted; the CLI bypass is amended by ADR-0159 Phase 3 (2026-12-18)
 - Date: 2026-09-26
 
 ### Context
@@ -864,13 +894,35 @@ added, which is a genuine conformance fix the CLI's crash had been hiding.
 - `validateManifests` is now async, because `validateAgainstSchema` is. Its five
   test call sites were updated, and `scripts/validate-manifest.d.mts` now declares
   a `Promise`.
-- The stage still skips the schema check on Windows, matching the platform split
-  that predates this decision. A test now runs the check with
-  `runOfficialValidator: true` unconditionally, so a manifest cannot lose schema
-  conformance without a Windows developer seeing it.
+- At the time, the stage skipped the schema check on Windows, matching the
+  platform split that predates this decision; the 2026-12-18 amendment below
+  removes that skip so the direct schema check runs on every platform. A test now
+  runs the check with `runOfficialValidator: true` unconditionally, so a manifest
+  cannot lose schema conformance without a Windows developer seeing it.
 - This decision should be revisited when `@microsoft/app-manifest` fixes its
   type guard. At that point the CLI is usable again and this indirection can be
   removed.
+
+### Amendment (2026-12-18) — the CLI bypass is retired, ADR-0159 Phase 3
+
+`@microsoft/app-manifest@1.1.4` (installed via `office-addin-manifest@3.0.1`) no
+longer crashes on the spec-correct v1.30 `extensions` array. Phase 3 of ADR-0159
+re-tested the CLI against both manifests and integrated it into the
+`npm run validate` executable path (see ADR-0159 Phase 3 evidence). The direct
+published-schema check remains in `validateManifests()` as an independent,
+offline check and now runs on every platform, including Windows; the prior
+`process.platform !== "win32"` skip is removed. The schema check was verified
+passing on this Windows host, so no platform reason to skip it remained.
+
+The CLI split is explicit: unified JSON validation is local, while XML validation
+requires network access and posts `manifest.xml` to Microsoft's validation
+gateway. `npm run validate -- --offline` runs the schema/parity checks and local
+JSON CLI validation, skips only the remote XML CLI check, and prints a loud
+warning; CI and release keep the online default unchanged. Network/service
+failures (including `ENOTFOUND`, `ECONNREFUSED`, `ETIMEDOUT`, `EAI_AGAIN`,
+`fetch failed`, and validation-gateway failures) are classified separately from
+invalid-manifest errors and exit with code 2 rather than being reported as an
+invalid manifest or a pass.
 
 ### Evidence
 
@@ -5243,6 +5295,14 @@ asserted a reconciliation the code did not perform.
   `plans/semantic-review-systematic-implementation-plan.md`; spike run
   2026-10-09.
 
+### Amendment (2026-12-17) — current Node pin, ADR-0159
+
+The original evidence above recorded `.nvmrc` → `26.7.0` at the time. The
+current pin is `.nvmrc` → `26.12.1`; `package.json` engines require Node
+`>=26.0.0` and npm `>=12.0.2`, and CI/release use `node-version-file: .nvmrc`.
+See ADR-0159 and [`docs/project-state.md`](project-state.md) for the current
+toolchain record.
+
 ## ADR-0129 — Settings is two pages, because it answers two questions
 
 - **Status**: Accepted (2026-10-09)
@@ -6714,3 +6774,726 @@ so it survives a repair that throws.
   [`src/style/sampleCapture.ts`](../src/style/sampleCapture.ts);
   [`tests/unit/architecture/moduleBoundaries.test.ts`](../tests/unit/architecture/moduleBoundaries.test.ts);
   ADR-0096.
+
+## ADR-0159 — The Office testing toolkit moves to the latest Microsoft releases, with office-addin-mock and an opt-in in-host harness
+
+- **Status**: Accepted (2026-12-17); Phase 3 implemented (2026-12-18); Phase 4 implemented (2026-12-18); amended (2026-12-18) for the unified-manifest debug preflight and fail-loud launcher and live-host capability probe/runtime diagnostics shape corrections and shared-resolver review fixes
+- Amends: ADR-0042
+- **Context**: ADR-0042 pinned `office-addin-debugging@^5.1.6` after
+  concluding that `6.x`/`7.x` pulled in `@microsoft/m365agentstoolkit-cli`.
+  That check inspected only direct `dependencies` and was incomplete. Measured
+  from published registry metadata on 2026-12-17:
+  `office-addin-dev-settings@3.1.2` and `@4.0.1` both declare
+  `"@microsoft/m365agentstoolkit-cli": "^1.1.11"` in `peerDependencies` with no
+  `peerDependenciesMeta` optional marker, and `office-addin-debugging@6.1.2` /
+  `@7.0.1` depend on `office-addin-dev-settings@^3.1.2` / `^4.0.1`. npm
+  therefore auto-installs `@microsoft/m365agentstoolkit-cli@1.1.19` with
+  `@microsoft/teamsfx-api@0.24.4`, `@microsoft/teamsfx-core@3.1.5`, and their
+  transitive packages; the lockfile marks the toolkit and its peer closure
+  dev + peer. There is no supported way to use
+  `office-addin-dev-settings@4.0.1` without that required peer. The maintainer
+  explicitly approved moving to the latest Microsoft testing toolkit on
+  2026-12-17, accepting the required peer as a development-only registration
+  dependency — the unified-manifest registration path invokes
+  `npx -p @microsoft/m365agentstoolkit-cli atk install/uninstall` — and not as
+  adoption of Agents Toolkit project structure or a CLI migration. The earlier
+  recorded legacy-entry counts and Agents Toolkit attribution (including the
+  historical isolated-install table in
+  [`plans/dependency-remediation-plan.md`](../plans/dependency-remediation-plan.md))
+  are superseded/unverified and are not relied on. The latest published
+  Microsoft releases at decision time are `office-addin-debugging@7.0.1`,
+  `office-addin-dev-certs@3.0.1`, `office-addin-manifest@3.0.1`,
+  `office-addin-mock@4.0.1`, `office-addin-test-helpers@3.0.1`, and
+  `office-addin-test-server@3.0.1`. In parallel, the repository still carries
+  an `Office.run` production fallback and a mock-only type declaration, the
+  unified manifest has no local sideload path, and in-host smoke testing is
+  manual only.
+- **Decision**:
+  - **Toolchain target**: upgrade the Office development toolchain to
+    `office-addin-debugging@^7.0.1`, `office-addin-dev-certs@^3.0.1`,
+    `office-addin-manifest@^3.0.1`, and `office-addin-dev-settings@^4.0.1`
+    (latest published at decision time). Keep the ADR-0042 no-overrides rule:
+    no `overrides`, no `resolutions`, no nested lockfile edits, and regenerate
+    `package-lock.json` through npm only. Accept the required
+    `@microsoft/m365agentstoolkit-cli` peer (`^1.1.11`, resolved to `1.1.19` at
+    decision time) as a development-only registration dependency; do not
+    suppress it with `overrides`, and do not adopt Agents Toolkit project
+    structure or a CLI migration. Add `office-addin-mock@^4.0.1`,
+    `office-addin-test-helpers@^3.0.1`, and
+    `office-addin-test-server@^3.0.1` as development-only dependencies.
+  - **Unit-test the Office boundary**: adopt `office-addin-mock`
+    (`OfficeMockObject`) for Office.js boundary tests. Remove the production
+    `Office.run` fallback in
+    [`src/shared/office/officeHelpers.ts`](../src/shared/office/officeHelpers.ts)
+    and the mock-only `Office.run` declaration in
+    [`src/types/office.d.ts`](../src/types/office.d.ts). Keep the faithful
+    `load` behavior and the AST variadic-load guard
+    ([`tests/unit/architecture/variadicLoadGuard.test.ts`](../tests/unit/architecture/variadicLoadGuard.test.ts))
+    so a permissive double cannot hide a host-truncated call (ADR-0100).
+    Migrate boundary tests incrementally; pure unit tests that never touch the
+    Office boundary are not required to use the mock.
+  - **Debug and unified manifest**: add a local sideload/debug path for
+    [`manifest.json`](../manifest.json). Unified-manifest host evidence is
+    **required** alongside the existing `manifest.xml` host-evidence path, not
+    deployment-only. Switching between manifests requires stopping the add-in
+    and closing Word completely before sideloading the other manifest, because
+    Word retains the registered manifest until then.
+  - **Manifest validation**: re-test the `office-addin-manifest` CLI against
+    both manifests after upgrading to `3.0.1`. Integrate the CLI into the
+    `validate`/verification path only if the `@microsoft/app-manifest`
+    type-guard defect recorded in ADR-0053 is fixed; otherwise keep the
+    published-schema validation and record the CLI result.
+  - **Automated in-host testing**: implement an opt-in, test-only harness using
+    `office-addin-test-helpers@^3.0.1` and
+    `office-addin-test-server@^3.0.1`. No test hooks are allowed in the
+    production bundle. Passing the harness is useful automated evidence but
+    does **not** close the human Word-host evidence gate (ADR-0051).
+  - **Web debug launch configuration**: keep the VS Code Chrome/Edge launch
+    workaround from ADR-0054, because the current `office-addin-debugging`
+    still offers no browser-selection or remote-debugging-port option. Guard
+    the sideload query parameters duplicated in
+    [`.vscode/launch.json`](../.vscode/launch.json) against
+    `office-addin-dev-settings`' `generateSideloadUrl` so the two cannot
+    silently drift.
+- **Consequences**:
+  - Positive: the repository moves to the latest published Microsoft Office
+    tooling releases, uses Microsoft's supported Office.js mock at the
+    boundary, supports both manifests for local host evidence, and gains
+    opt-in automated in-host smoke coverage.
+  - Cost/risk: the required `@microsoft/m365agentstoolkit-cli@1.1.19` peer
+    brings `@microsoft/teamsfx-api@0.24.4`, `@microsoft/teamsfx-core@3.1.5`,
+    `@azure/msal-node@6.0.1`, `@azure/msal-node-extensions@1.5.32`, `keytar`,
+    and their transitive closure into the dev-only tree. It is not shipped in
+    `dist/`, and it does not adopt Agents Toolkit project structure.
+  - Cost/risk: measured audit state on 2026-12-17 is **42 vulnerabilities**
+    (**24 moderate, 11 high, 7 critical**) in `npm audit --json`, down from the
+    HEAD lockfile baseline of 59 (8 critical, 13 high, 34 moderate, 4 low).
+    `npm audit --omit=dev` reports 1 high production finding
+    (`zod@3.25.76`, advisory 1243066 / GHSA-mrhx-c7xc-m3w5, fix is the major
+    `zod@4.6.7`); the remaining 41 findings are dev-only. The Office tooling
+    chain contributes high findings including `@azure/msal-node@6.0.1`
+    (advisory 1243111 / GHSA-xcx6-jx8p-x3h5, range
+    `>=5.0.0-beta.0 <7.1.0`) via the toolkit CLI, propagated as high on
+    `@microsoft/m365agentstoolkit-cli@1.1.19`. The unified-manifest path in
+    `office-addin-dev-settings/lib/publish.js` runs
+    `npx -p @microsoft/m365agentstoolkit-cli atk install/uninstall` without a
+    version pin, so it can fetch the latest CLI at runtime.
+  - Cost/risk: npm 12.0.2's allow-scripts policy blocks 4 install scripts
+    (`npm approve-scripts --allow-scripts-pending`):
+    `@azure/msal-node-extensions@1.5.32` (`install: exit 0`),
+    `@microsoft/m365agentstoolkit-cli@1.1.19` (`postinstall: node deletePS1.js`),
+    `keytar@7.9.0` (`install: node-gyp rebuild`), and `esbuild@0.21.5`
+    (`postinstall: node install.js`). The native `keytar` binding is absent and
+    `@azure/msal-node-extensions` fails to load with
+    `Cannot find module '../build/Release/keytar.node'`. `atk install/uninstall`
+    has not been exercised and may fail or degrade; `npm run sideload:json` is
+    unverified in a host so far. No real-host claim is made.
+  - Cost/risk: `office-addin-mock` is CommonJS with shipped `.d.ts` files, so
+    ESM/Vitest interop and typing must be handled explicitly; the incremental
+    migration does not rewrite every pure unit test.
+  - Verified (Phase 2, 2026-12-17): `office-addin-mock@4.0.1` does not import or
+    call `office-addin-usage-data` at runtime; its `lib/` requires only
+    `office-addin-manifest` (for the `OfficeApp` enum). The installed
+    `office-addin-usage-data@3.0.1` is a compatibility no-op: every
+    `report*`/`send*` method does nothing, `isUsageDataOn()` is false,
+    `getUsageDataLevel()` is `off`, and no endpoint or network call exists.
+    Loading or using the mock therefore emits no telemetry and tests need no
+    opt-out (tests must still never make real network calls). The CommonJS
+    package's shipped `.d.ts` files work under Vitest and strict TypeScript as
+    an ESM named import (`{ OfficeMockObject }`).
+  - **Phase 2 review fixes (2026-12-18)**:
+    - **OfficeMockObject array limitation**: the mock's `populate` treats arrays
+      as raw values (`lib/officeMockObject.js` skips child-mock population when
+      `Array.isArray`), so scalar fields inside collection items (for example
+      `paragraphs.items[].text` / `.style`) are not load-gated once the array is
+      loaded. The migrated `tests/unit/word/protectionApply.test.ts` suite still
+      seeds a paragraph with a permissive `load: vi.fn()` and remains on the
+      explicit `tests/unit/architecture/variadicLoadGuard.test.ts` allowlist.
+    - **Migration status (incremental, not complete)**: the shared
+      `tests/helpers/wordHost.ts` helper / `OfficeMockObject` host is adopted by
+      the default setup host (`tests/setup.ts`),
+      `tests/unit/word/protectionApply.test.ts`, and
+      `tests/unit/word/rangeResolution.test.ts` (contract pinned by
+      `tests/unit/tooling/wordHostContract.test.ts` and
+      `tests/unit/setupIsolation.test.ts`). Suites updated only to `Word.run`
+      and still using custom doubles include
+      `tests/integration/reformatOrchestrator.test.ts`,
+      `tests/integration/semanticReviewApply.test.ts`,
+      `tests/unit/changes/hardening.test.ts`,
+      `tests/unit/shared/office/officeHelpers.test.ts`,
+      `tests/unit/taskpane/findingNavigation.test.ts`,
+      `tests/unit/word/analysisAcquisitionCoordinates.test.ts`,
+      `tests/unit/word/analysisAcquisitionDegradedScope.test.ts`,
+      `tests/unit/word/analysisAcquisitionStructuralScopes.test.ts`,
+      `tests/unit/word/capabilityProbe.test.ts`,
+      `tests/unit/word/documentObserver.test.ts`,
+      `tests/unit/word/documentReader.test.ts`,
+      `tests/unit/word/formattingReader.test.ts`,
+      `tests/unit/word/officeLoadContract.test.ts`,
+      `tests/unit/word/revisionAdapter.apply.test.ts`,
+      `tests/unit/word/revisionAdapter.test.ts`,
+      `tests/unit/word/revisionInspection.test.ts`,
+      `tests/unit/word/selectionScope.test.ts`,
+      `tests/unit/word/sourceLocator.test.ts`, and
+      `tests/unit/word/structuredSnapshot.test.ts` (other suites, for example
+      `tests/unit/analysis/analysisContext.test.ts`, also still use custom
+      doubles). The plan remains incremental: new boundary work uses the shared
+      helper where practical, without claiming complete boundary-suite adoption.
+    - **Metadata bypass and helper options**: `tests/helpers/wordHost.ts`
+      deliberately re-attaches only `context.host` and `document.id` as plain
+      metadata because production reads them without `load` (`capabilityProbe`
+      reads `context.host`; `documentReader` and `selectionScope` read
+      `document.id`). `document.id` is not independently host-verified — this
+      records production's existing read path, not a real-Word contract. All
+      other seeded client properties remain load-gated. `options.office.run` is
+      disallowed in the option type and stripped at runtime; `Word.run` is always
+      the helper's own and cannot be overridden.
+    - **Diagnostics change pinned**: removing `Office.run` from
+      `OfficeDiagnostics` and `formatDiagnostics` is deliberate (Phase 2 removed
+      the production `Office.run` fallback). `Word.run` availability was already
+      reported as `wordRun` / `Word.run`, and
+      `tests/unit/shared/office/diagnostics.test.ts` pins the new shape and
+      format (no `Office.run` field or output line; `Word.run` reported).
+      `Office.run` is not reintroduced.
+  - Cost/risk: `office-addin-manifest` CLI integration was conditional on the
+    upstream type-guard fix; the repository must not reshape `manifest.json` to
+    satisfy it (ADR-0053). **Resolved (Phase 3, 2026-12-18):**
+    `@microsoft/app-manifest@1.1.4` (via `office-addin-manifest@3.0.1`) accepts
+    the spec-correct `extensions` array and rejects a manifest missing a
+    required property, so the CLI is now invoked for both manifests in the
+    `npm run validate` executable path.
+  - **Phase 3 implementation (2026-12-18)**:
+    - **Manifest CLI measured result.** With `office-addin-manifest@3.0.1` and
+      `@microsoft/app-manifest@1.1.4`:
+      `npx office-addin-manifest validate manifest.xml` exited 0 with "The
+      manifest is valid." (remote validation gateway; network required).
+      `npx office-addin-manifest validate manifest.json` exited 0 silently on the
+      valid manifest and exited 1 on a valid-JSON copy missing a required
+      property (`ManifestConversionError`, missing `description`), so the JSON
+      branch validates locally through `readTeamsManifest` +
+      `validateAgainstSchema` and the ADR-0053 type-guard defect is fixed.
+      `-p` on `manifest.xml` exited 1 with five localhost/URL errors because the
+      checked-in manifest uses `https://localhost:3000`; `-p` on `manifest.json`
+      exited 0 because the JSON branch does not use the production flag. `-p` is
+      recorded and kept out of the normal local/CI `validate` path.
+    - **Integration:** [`scripts/validate-manifest.mjs`](../scripts/validate-manifest.mjs)
+      keeps exported `validateManifests()` free of tool and network execution and
+      runs the direct published-schema check on every platform (the old Windows
+      skip is removed), while its main executable path runs Microsoft's installed
+      CLI for both manifests. JSON CLI validation is local; XML CLI validation
+      requires network access and sends `manifest.xml` to Microsoft's validation
+      gateway. `npm run validate -- --offline` keeps the schema/parity checks and
+      local JSON CLI validation, skips only the remote XML CLI check with a loud
+      warning, and is not used by CI or release, which stay online by default.
+      Network/service failures (5xx, 408, 429, timeouts, and connection errors)
+      are classified separately from invalid manifests (exit code 2 vs 1),
+      while 4xx gateway rejections and schema/manifest errors remain invalid
+      manifests (exit 1). A gateway outage is therefore never reported as an
+      invalid manifest or a pass. Focused tests inject a fake runner and never
+      execute the tool or contact the network.
+    - **Unified-manifest evidence required:** the host matrix gains a `Manifest`
+      descriptor with `Add-in only (manifest.xml)` and `Unified (manifest.json)`
+      rows. [`scripts/release-check.mjs`](../scripts/release-check.mjs) requires
+      all six host + manifest pairs (Word on Windows, Word on the web (Chrome),
+      Word on the web (Edge) × the two manifest variants), matching normalized
+      Host + Manifest. All unified rows are PENDING/not recorded, so the release
+      check remains **BLOCKED** and `word-host-evidence` remains pending; no
+      real-host verification is claimed. Mac remains out of scope and is not a
+      required pair.
+  - **Not claimed**: the automated in-host harness does not satisfy or replace
+    the human `word-host-evidence` gate (ADR-0051), and the unified-manifest
+    evidence path is required, not a substitute for the XML path.
+  - **Rollback**: for the toolchain upgrade step, revert the `package.json`
+    changes and the npm-regenerated `package-lock.json` as one unit; do not
+    hand-edit lockfile entries. Later phases must also revert their own source
+    and test changes.
+- **Evidence**: measured npm registry metadata for
+  `office-addin-debugging@6.1.2`/`7.0.1` and
+  `office-addin-dev-settings@3.1.2`/`4.0.1` (including `peerDependencies` and
+  absent `peerDependenciesMeta`) on 2026-12-17; installed lockfile and
+  `npm explain @microsoft/m365agentstoolkit-cli` (1.1.19 dev + peer via
+  `office-addin-dev-settings@4.0.1`); `npm audit --json` (42 findings),
+  baseline `npm audit` on the HEAD lockfile (59 findings), and
+  `npm audit --omit=dev` (1 high);
+  `npm approve-scripts --allow-scripts-pending` (4 blocked install scripts);
+  `node_modules/office-addin-dev-settings/lib/publish.js`;
+  `node_modules/office-addin-mock/lib/officeMockObject.js`;
+  `node_modules/office-addin-usage-data/lib/usageData.js`; ADR-0042, ADR-0051,
+  ADR-0053, ADR-0054, ADR-0058, ADR-0100; [`package.json`](../package.json);
+  [`src/shared/office/officeHelpers.ts`](../src/shared/office/officeHelpers.ts);
+  [`src/types/office.d.ts`](../src/types/office.d.ts);
+  [`tests/unit/architecture/variadicLoadGuard.test.ts`](../tests/unit/architecture/variadicLoadGuard.test.ts);
+  [`tests/setup.ts`](../tests/setup.ts);
+  [`tests/helpers/wordHost.ts`](../tests/helpers/wordHost.ts);
+  [`tests/unit/tooling/wordHostContract.test.ts`](../tests/unit/tooling/wordHostContract.test.ts);
+  [`tests/unit/setupIsolation.test.ts`](../tests/unit/setupIsolation.test.ts);
+  [`tests/unit/word/protectionApply.test.ts`](../tests/unit/word/protectionApply.test.ts);
+  [`tests/unit/word/rangeResolution.test.ts`](../tests/unit/word/rangeResolution.test.ts);
+  [`tests/unit/shared/office/diagnostics.test.ts`](../tests/unit/shared/office/diagnostics.test.ts);
+  [`tests/fixtures/officeLoad.ts`](../tests/fixtures/officeLoad.ts);
+  [`scripts/validate-manifest.mjs`](../scripts/validate-manifest.mjs);
+  [`scripts/validate-manifest.d.mts`](../scripts/validate-manifest.d.mts);
+  [`scripts/host-matrix.mjs`](../scripts/host-matrix.mjs);
+  [`scripts/host-matrix.d.mts`](../scripts/host-matrix.d.mts);
+  [`scripts/generate-host-matrix.mjs`](../scripts/generate-host-matrix.mjs);
+  [`scripts/host-smoke.mjs`](../scripts/host-smoke.mjs);
+  [`scripts/host-smoke.d.mts`](../scripts/host-smoke.d.mts);
+  [`scripts/check-build-artifacts.mjs`](../scripts/check-build-artifacts.mjs);
+  [`tests/host/host-smoke.ts`](../tests/host/host-smoke.ts);
+  [`tests/host/hostSmokeResult.ts`](../tests/host/hostSmokeResult.ts);
+  [`tests/host/host-smoke.html`](../tests/host/host-smoke.html);
+  [`tests/host/smoke-commands.html`](../tests/host/smoke-commands.html);
+  [`tests/host/manifest.smoke.xml`](../tests/host/manifest.smoke.xml);
+  [`tests/unit/scripts/hostSmoke.test.ts`](../tests/unit/scripts/hostSmoke.test.ts);
+  [`tests/unit/host/hostSmokeResult.test.ts`](../tests/unit/host/hostSmokeResult.test.ts);
+  [`scripts/package-release.mjs`](../scripts/package-release.mjs);
+  [`scripts/check-release-package.mjs`](../scripts/check-release-package.mjs);
+  [`webpack.dev.js`](../webpack.dev.js);
+  [`.gitignore`](../.gitignore);
+  [`scripts/release-check.mjs`](../scripts/release-check.mjs);
+  [`tests/unit/scripts/hostMatrix.test.ts`](../tests/unit/scripts/hostMatrix.test.ts);
+  [`tests/unit/scripts/releaseCheck.test.ts`](../tests/unit/scripts/releaseCheck.test.ts);
+  [`tests/unit/commands/commandContracts.test.ts`](../tests/unit/commands/commandContracts.test.ts);
+  [`.vscode/launch.json`](../.vscode/launch.json);
+  [`docs/privacy-security.md`](privacy-security.md);
+  [`docs/onboarding.md`](onboarding.md);
+  [`docs/manual-verification.md`](manual-verification.md);
+  [`plans/dependency-remediation-plan.md`](../plans/dependency-remediation-plan.md).
+  - **Phase 3 measured online/offline results (2026-12-18, Windows 11, Node
+    26.12.1):** `npm run validate` exited 0 with "Manifest validation passed:
+    JSON/XML command identity, labels, and destinations match; Microsoft
+    office-addin-manifest CLI validation passed for both manifests."
+    `npm run validate -- --offline` exited 0 and printed
+    `OFFLINE WARNING: skipping remote XML official CLI validation for
+C:\repos\ToneForge\manifest.xml; XML CLI validation sends manifest.xml to
+Microsoft's validation gateway and requires network access.` followed by
+    "Manifest validation passed locally (offline): ... remote XML CLI validation
+    was skipped." `npm run host:matrix` exited 0 with 4 hosts, 7 evidence rows,
+    0 fully passing. `npm run release:check` exited 1 with 18 errors: Stages 27
+    and 28 open plus 16 incomplete host-matrix cells (no duplicate or
+    invalid-variant errors). Targeted Vitest for `hostMatrix`, `releaseCheck`,
+    and `commandContracts` passed 3 files / 80 tests.
+  - **Phase 4 implementation (2026-12-18, incorporating review fixes)**:
+    - **Dependencies and audit.** Added
+      `office-addin-test-helpers@^3.0.1` and
+      `office-addin-test-server@^3.0.1` as devDependencies (resolved `3.0.1`;
+      npm-regenerated lockfile only, no `overrides`/`resolutions` or manual
+      lockfile edits). `npm audit --json` on 2026-12-18 was **unchanged** from
+      the recorded Phase 1 measurement: **42** findings (**24 moderate, 11
+      high, 7 critical**), with `npm audit --omit=dev` still **1 high**
+      (`zod@3.25.76`).
+    - **Installed API facts and contract.** Read the installed
+      `.d.ts`/`.js` before designing the harness: `new TestServer(port)` creates
+      an HTTPS Express server using `office-addin-dev-certs`, with CORS, `GET
+/ping` returning the platform name, and `POST /results` reading
+      `req.query.data`; both `office-addin-test-helpers` and
+      `office-addin-test-server` export `defaultPort = 4201`. The constructor
+      also creates `this.resultsPromise = Promise.reject(new Error("No results
+available"))`; on Node 26 that is an unhandled rejection immediately, so
+      `defaultCreateServer()` attaches `void server.resultsPromise.catch(() =>
+{})` before returning, while `getTestResults()` still rejects until the
+      page posts a result. `startTestServer(mochaTest = false)` only sets
+      `NODE_TLS_REJECT_UNAUTHORIZED=0` when `mochaTest` is true, so the harness
+      starts it without that flag; `startTestServer` returning `false` or
+      `getTestServerState() === false` is a classified launch failure, and a
+      `stopTestServer()` rejection is a cleanup failure. `pingTestServer(port)`
+      uses `https://localhost:<port>/ping` and rejects with `{ status,
+platform, error }` on fetch failure; `sendTestResults(data, port)` posts
+      to `https://localhost:<port>/results/?data=...` and returns a boolean.
+    - **Fixed port contract and no `--port`.** The TestServer/result port is
+      fixed at `4201` in the runner (`DEFAULT_PORT`), in the page
+      (`TEST_SERVER_PORT`), and in both Microsoft packages
+      (`defaultPort`). `--port` and `--port=...` are rejected as usage errors
+      with a clear message; the page no longer reads a `?port=` query
+      parameter, so a runner/page mismatch is impossible. `--help` and
+      `--dry-run` document the fixed ports, owned dev server, and are updated
+      for both `npm run host:smoke` and direct `node scripts/host-smoke.mjs`.
+    - **Owned dev server and fail-fast port conflict.** The harness no longer
+      relies on `office-addin-debugging`'s CLI to discover or start a dev
+      server. It first checks port `3000` and then port `4201` (the fixed
+      TestServer port) with the same TCP port-in-use check before constructing
+      or starting the TestServer; if either is already in use it fails fast with
+      a clear `launch-failed` error and does not reuse, kill, or stop the
+      existing process. It then spawns `npm run dev` as a tracked child process
+      (on Windows, `cmd.exe /d /s /c "npm.cmd run dev"` with `shell: false` and
+      no interpolated arguments), waits until
+      `https://localhost:3000/host-smoke.html` responds `200` (polling with a
+      wall-clock timeout that includes probe duration and early-exit detection),
+      and classifies spawn failures/early exits/port-bind errors from output. The
+      local HTTPS readiness probe uses `rejectUnauthorized: false` narrowly and
+      only for a loopback hostname; every other hostname keeps verification on.
+      It then calls `startDebugging(manifestPath, { appType, app: Word,
+enableSideload: true, ... })` from `office-addin-debugging` **without**
+      `devServerCommandLine`/`devServerPort`, so no second dev server is
+      started. Library exceptions propagate and are classified as
+      `launch-failed`; there is no CLI exit code relied on and no remaining
+      stop CLI invocation.
+    - **Narrow cleanup and ownership.** Cleanup never calls global
+      `stopDebugging` and never reads the global temp dev-server PID file. It
+      stops the TestServer only when this run started it, terminates only the
+      dev-server child process this run spawned (Windows `taskkill /pid <owned
+pid> /T /F`, Unix `SIGTERM`), and unregisters only the test manifest when
+      a launch was actually attempted, using `office-addin-dev-settings`
+      `disableDebugging(testId)` plus `unregisterAddIn(manifestPath)`. A
+      failure before launch/spawn (unsupported platform, missing manifest, port
+      conflict, TestServer failure, spawn throw) kills and unregisters nothing;
+      a dev-server child that already exited is not killed. Cleanup runs in a
+      single guarded `finally`; cleanup errors are warnings when a primary
+      error exists and become `cleanup-failed` otherwise.
+    - **Abort and signal handling.** An `AbortSignal` is threaded through the
+      port checks for both fixed ports, TestServer construction/start,
+      dev-server spawn and readiness, launch (`startDebugging` is raced against
+      abort), and result waiting. Abort before an operation is started prevents
+      creating/starting the TestServer or spawning the dev server; a late
+      settlement after abort is still observed so a late-started TestServer or
+      late-spawned child is stopped. On abort during launch, the in-flight
+      `startDebugging` promise is awaited up to a bounded short timeout
+      (`LAUNCH_SETTLE_TIMEOUT_MS`) before cleanup/unregister, so registration
+      settles before unregister runs. The first SIGINT/SIGTERM aborts the run
+      and its cleanup executes exactly once; later signals are logged and
+      ignored rather than calling `process.exit()`. Abort during dev-server
+      readiness kills the owned child without unregistering (launch was not
+      attempted); abort during launch or result wait kills the child and
+      unregisters the test manifest; an abort triggered during cleanup does not
+      skip or repeat cleanup. Interrupted failures exit with code `130`.
+    - **Result validation and page timeouts.** A `passed` result requires
+      `testServerReachable === true`, `capabilitySummary.supportsInsertText ===
+true`, and `capabilitySummary.supportsReplaceText === true`, plus shape,
+      harness marker/version, status/ok consistency, Word host, and error
+      rules. The timestamp must be at least runner start minus a 5-second clock
+      skew and no more than the current time plus that skew; stale and
+      future-dated results are rejected as `malformed-result`. The page builder
+      derives `ok` from the same truthfulness rules, so an Office-unavailable
+      or unreachable run emits a failed payload with all-false capability flags
+      and host identity `null`. The page wraps `pingTestServer` and
+      `sendTestResults` in a 5-second client timeout and still renders a failed
+      status where the server is not reachable. The page remains read-only and
+      carries no document text or credentials.
+    - **Test-only page, inert commands stub, and isolation guards.** The page
+      source is under `tests/host/` (`host-smoke.ts`, pure
+      `hostSmokeResult.ts`, and `host-smoke.html`) and is declared only by
+      `webpack.dev.js` as the `host-smoke` entry plus an `HtmlWebpackPlugin`
+      page. The test manifest `tests/host/manifest.smoke.xml` has its own
+      add-in Id, `ReadDocument` permission, `https://localhost:3000/host-smoke.html`,
+      and a ribbon `Open Host Smoke` control. Its `FunctionFile` now points at
+      the dev-only inert `tests/host/smoke-commands.html` stub emitted as
+      `smoke-commands.html` by `webpack.dev.js` with `chunks: []` and no
+      scripts, so opening the test manifest never loads the production
+      commands runtime or its Office ready side effects. `webpack.common.js`
+      and `webpack.prod.js` reference neither test page nor stub. The shared
+      `findForbiddenTestArtifacts()` guard in
+      `scripts/check-build-artifacts.mjs` rejects `host-smoke.*` and
+      `smoke-commands.*`; it is applied by the production artifact check, by
+      `scripts/package-release.mjs` (refuses to stage a dist/ containing them),
+      and by `scripts/check-release-package.mjs` (rejects a staged package
+      containing them).
+    - **Unit coverage (fakes only, no real ports or GUI).** Expanded
+      `tests/unit/scripts/hostSmoke.test.ts` and
+      `tests/unit/host/hostSmokeResult.test.ts` cover CLI parsing/help/dry-run,
+      `--port` rejection, fixed port/dependency default contracts, the real
+      `TestServer` constructor's contained initial rejection (without
+      listening/binding), start-false/get-state-false/stop-rejection/listen
+      error cases, port conflict, spawn throw, owned dev-server readiness and
+      timeout, early exit with code 0 and error output, library launch throw,
+      pre-launch abort and abort during readiness/launch/result/cleanup,
+      ownership-aware cleanup (no global stop/PID kill), signal-handler
+      repeat-signal behavior, freshness/required-flag validation, page timeout
+      helper, builder-to-classifier round-trips, release-package rejection of
+      test artifacts, and production build/manifest isolation. The harness is
+      not wired into `toneforge-repository-v1`, CI, or release.
+    - **Not claimed.** The harness was not executed in this implementation pass
+      (no Word launch, sideload, browser, GUI, or interactive TestServer start).
+      A green automated run is not a real-host verification: real-host
+      execution remains unverified, and even a passing manual harness run would
+      not satisfy `word-host-evidence`, populate the host matrix, or close the
+      ADR-0051 human Word-host gate. `word-host-evidence` remains pending.
+    - **Phase 4 review-fix measured checks (2026-12-18, Windows 11, Node
+      26.12.1):**
+      - `node scripts/host-smoke.mjs --help` and `--dry-run` exited 0 with the
+        fixed-port/owned-dev-server plan and no launch, spawn, or port bind;
+        `node scripts/host-smoke.mjs --port 4300` exited 1 with the usage error
+        `--port is not supported: the TestServer and smoke page use the fixed
+default port 4201`.
+      - `npx office-addin-manifest validate tests/host/manifest.smoke.xml`
+        exited 0 and printed `The manifest is valid.` (network validation
+        gateway).
+      - `npm run build:dev` emitted `host-smoke.html`, `host-smoke.js`, and the
+        inert `smoke-commands.html` with no script tags/chunks; production
+        `npm run build:check` emitted **18** content-hashed JavaScript assets
+        with no `host-smoke` or `smoke-commands` artifact and passed the build
+        artifact check.
+      - `npm run release:package` and `npm run release:package:check` passed
+        (7 required files and 18 content-hashed JavaScript bundles); the staged
+        package contains no `host-smoke`/`smoke-commands` artifact, and the
+        release check/unit tests reject a staged package containing them.
+      - Targeted Vitest for `hostSmoke`, `hostSmokeResult`,
+        `releasePackaging`, `hostMatrix`, and `releaseCheck` passed **5 files /
+        115 tests**.
+      - `npm run validate` passed for both production manifests;
+        `npm run release:check` exited 1 with the same **18 expected errors**
+        (Stages 27/28 and the 16 incomplete host-matrix cells).
+      - Full `npm run verify` passed all **13** stages at **283 files / 4299
+        tests**, with **93.77%** lines/statements, **84.17%** branches, and
+        **95.67%** functions; `word-host-evidence` remains **pending**. The
+        audit was unchanged at **42** findings (24 moderate, 11 high, 7
+        critical), with `npm audit --omit=dev` still **1 high** (`zod`).
+      - No real Word launch, sideload, GUI, or live TestServer start was
+        performed; no real-host verification is claimed.
+    - **Phase 4 residual minor/nit review fixes (2026-12-18):** the runner now
+      prechecks port `4201` before constructing/starting the TestServer, threads
+      the abort signal through both port checks and TestServer/dev-server
+      startup, awaits a bounded settlement of an in-flight launch before
+      cleanup/unregister, measures dev-server readiness timeout in wall-clock
+      time including probe duration, and scans `dist/` recursively for
+      forbidden test artifacts in `scripts/check-build-artifacts.mjs`. The
+      final full `npm run verify` passed all **13** stages at **283 files /
+      4307 tests**, with **93.77%** lines/statements, **84.17%** branches, and
+      **95.67%** functions; `word-host-evidence` remains **pending** and release
+      remains **blocked**. `npm audit --json` was unchanged at **42** findings
+      (24 moderate, 11 high, 7 critical), with `npm audit --omit=dev` still
+      **1 high** (`zod`). No real Word launch, sideload, GUI, or live
+      TestServer start was performed; no real-host verification is claimed.
+
+### Amendment (2026-12-18) — unified-manifest debug preflight and fail-loud launcher
+
+- **Status**: Accepted (2026-12-18). This amends ADR-0159's unified-manifest
+  debug/sideload path; it does not change the manifest, toolchain, or release
+  gate.
+- **Live diagnosis (tooling evidence only; not host-gate evidence).** On
+  Windows 11 with Word 16.0.20625.20232, Edge WebView2 159.0.4402.55, and
+  `@microsoft/m365agentstoolkit-cli@1.1.19`, `npm run start:desktop:json --
+--app Word` and the VS Code **Word Desktop (Edge Chromium, Unified Manifest)**
+  F5 task failed during registration, before Word launched. Installed
+  `office-addin-debugging@7.0.1` delegates unified registration to
+  `office-addin-dev-settings@4.0.1`, whose `lib/publish.js` runs
+  `npx -p @microsoft/m365agentstoolkit-cli atk install --file-path
+"%TEMP%\manifest.zip" --interactive false`. That returned HTTP 401 because no
+  usable Microsoft 365 account was signed in: `atk auth list m365` printed
+  Use `atk auth login m365` to log in to Microsoft 365 account. (cached MOS3
+  token expired 2026-09-21). The `atk` CLI itself worked, Office satisfied the
+  unified-manifest version requirement, and both manifests validated offline;
+  this was not a manifest-structure or Office-version defect. The
+  `office-addin-debugging` CLI catches start errors (`lib/commands.js:131`) and
+  exits 0, while its dev-server run started the detached Webpack server first
+  and left it orphaned on port 3000. The XML desktop path (`manifest.xml`) and
+  the test-only smoke harness were already working; switching between manifests
+  still requires stopping the current manifest and closing every Word window.
+- **Decision.**
+  - Add [`scripts/unified-debug.mjs`](../scripts/unified-debug.mjs) (with
+    [`scripts/unified-debug.d.mts`](../scripts/unified-debug.d.mts)) and route
+    `start:desktop:json`, `sideload:json`, `start:web:json`, and `stop:json`
+    through it in [`package.json`](../package.json). Existing script names and
+    forwarded arguments (for example the VS Code task's `-- --app Word`) are
+    unchanged. `start:web:json` now runs a dev-server-only web mode of the
+    launcher (`start manifest.json web --no-sideload`): it skips the atk sign-in
+    and manifest.xml conflict preflight, owns and verifies the dev server, calls
+    the library `startDebugging` with `appType: "web"` and
+    `enableSideload: false`, and propagates throw/exit-0 failures as non-zero.
+    The web mode intentionally leaves its owned dev server running for the
+    browser debug session; `npm run stop:json` stops it from the recorded PID.
+  - **Preflight before side effects:** read the unified manifest id, run the
+    locally installed `atk auth list m365` non-interactively with a timeout and
+    no token/account-email output, classify signed-out versus unable-to-check
+    (timeout/spawn/non-zero/unrecognized), and only then read registry
+    registrations. A production-id registration mapped to `manifest.xml` —
+    including legacy path-keyed registry entries whose id is reported empty by
+    `getRegisteredAddIns()`, resolved by reading the registered manifest path
+    with read errors tolerated — fails with the exact `npm run stop` +
+    close-every-Word-window instruction; the launcher never auto-closes Word or
+    auto-stops a user session. The sign-in and conflict preflight is skipped for
+    no-registration modes (`--no-sideload`, `--local` because `sideloadAddIn`
+    uses launch-only and never calls `registerAddIn`, and the web
+    dev-server-only mode) because no registry mapping can be clobbered and no
+    `atk` registration runs. Failures exit
+    non-zero before starting a dev server or modifying the registry and print
+    `npx -p @microsoft/m365agentstoolkit-cli atk auth login m365` plus the
+    verification command. The npm 12 blocked-install-scripts caveat is printed
+    only when the failing output/error mentions the toolkit/keytar/MSAL install
+    scripts; the live 401 was a missing sign-in, not that caveat.
+  - **Fail loud and own cleanup:** call `office-addin-debugging`'s
+    `startDebugging`/`stopDebugging` library API instead of the CLI, so
+    exceptions propagate. On any failure the executable flushes its error output
+    and exits explicitly with the computed exit code, so an in-process
+    Node-debugger WebSocket reconnect timer started by proxy debugging cannot
+    keep a failed process alive. Start the Webpack dev server only after
+    preflight, record the owned PID in the same `%TEMP%\office-addin-debugging.json`
+    format `office-addin-debugging` reads (with injectable debug-info path and
+    temp-dir seams tested against `debugInfo.getDebuggingInfoPath()` and
+    `readDevServerProcessId()`), and add a `toneforge` session marker
+    (`{ registered, mode, owned }`) without changing `devServer.processId`
+    compatibility, leaving the server running for the debug or browser session
+    on success so `stop:json` cleans it up. **Marker ownership rules:** after
+    every successful `startDebugging` the marker is rewritten to describe the
+    current session regardless of any pre-existing legacy or registered file,
+    preserving the existing `devServer` record (including `processId`) when this
+    run did not own the server. A registering session writes `registered: true`;
+    its `stop:json` calls `stopDebugging`, which unregisters/clears dev settings
+    and stops the recorded dev server PID — including a pre-existing server or
+    one owned by an earlier session, because `stopDebugging` acts on the
+    recorded PID. A non-registering session (`start:web:json`, `--no-sideload`,
+    `--local`) writes `registered: false` plus `owned`: while that marker is
+    present its stop never calls `stopDebugging`, unregister, or `atk`; when it
+    owned the PID it stops that
+    PID and clears temp state, and when it reused a pre-existing server it does
+    not kill it, preserves the library PID record for its owner, and keeps a
+    non-destructive unowned marker so repeated `stop:json` calls remain safe
+    no-ops and cannot unregister the prior manifest. A non-registering marker
+    with no owned PID clears only its marker; legacy temp files without the
+    marker keep the prior stop behavior, and a legacy non-registering marker
+    without `owned` keeps the prior owned-PID behavior. If a non-registering
+    start with a pre-existing server fails in `startDebugging`, the safe
+    unowned marker is still recorded before the error is thrown; a
+    non-registering owned start that fails in readiness, `startDebugging`,
+    proxy verification, or SIGINT/SIGTERM cleanup stops the owned server,
+    clears its PID state, and then writes a marker-only safe record
+    (`registered: false`, `mode`, `owned: false`, `devServer: {}` with no
+    numeric PID) so a later `stop:json` is a safe no-op and never falls back to
+    `stopDebugging`/unregister. Writing the safe marker after PID clear is
+    required; failure to write a non-registering success or safe marker is an
+    actionable non-zero failure (`marker-failed` on the success path, reported
+    cleanup warning on failure paths), never a silent success. On
+    failure, stop only the PID started by this run (tree kill on Windows) and
+    clear that temporary PID state only after termination succeeds; a failed
+    kill retains the recorded PID for retry and reports the cleanup failure in a
+    conditional summary, a missing PID file is distinguished from a mismatch or
+    clear failure, and a mismatched PID file is never deleted. If the port was
+    already served by a pre-existing dev server, leave it untouched and do not
+    kill it. While an owned dev server is live from PID save through readiness
+    polling, `startDebugging` (atk install/npx), and proxy verification, a
+    one-shot SIGINT/SIGTERM handler runs the same cleanup before re-raising or
+    exiting with the conventional signal status; listeners are removed only
+    after all readiness checks succeed, and success leaves the server running.
+    Registration failure messages are distinct from not-signed-in and
+    unable-to-check/network, and mention the sign-in command when the error
+    carries a 401/expired-token signal. The manifest platform argument is
+    normalized case-insensitively to `desktop` or `web` (with `win32` mapped to
+    `desktop`) before any preflight, request, or stop-mode decision.
+  - **Proxy/packager limitation closed where observable:** `office-addin-debugging`
+    catches packager and Node-debugger start errors (`lib/start.js`) and still
+    resolves `startDebugging`. The launcher therefore checks the packager status
+    endpoint through an injectable boundary with a bounded timeout after
+    `startDebugging` when proxy mode requests a packager or Node debugger, and
+    fails non-zero with a distinct `proxy-failed` error if it is unreachable.
+    Because installed `office-addin-debugging` starts its Node debugger against
+    `localhost:8081` with no arguments, blank packager host/port values from the
+    CLI (`--packager-host=`, `--packager-port=`) or empty/whitespace npm-config
+    environment entries normalize to the default `localhost:8081` before being
+    assigned to `debuggingOptions` (and before probe/validation), while custom
+    non-default values are rejected before starting the dev server instead of
+    probing a conflicting endpoint; only the default `localhost:8081` is
+    accepted. Node-debugger readiness is inferred from that same endpoint rather
+    than probed separately, so a reachable endpoint does not prove the Node
+    debugger attached; the check also runs after `startDebugging` returns rather
+    than before sideload.
+  - **Docs and baselines:** [`docs/onboarding.md`](onboarding.md) and
+    [`docs/manual-verification.md`](manual-verification.md) record the explicit
+    `atk auth login m365` prerequisite, `atk auth list m365` verification,
+    stop + close-Word manifest-switch sequence, preflight/error behavior,
+    session-marker and non-registering stop behavior, cleanup, proxy host/port
+    restriction and probe timeout, signal-cleanup window, secondary
+    install-scripts caveat, and a troubleshooting row for the previous silent
+    exit-0/HTTP-401 behavior; [`README.md`](../README.md) qualifies the
+    preflight claim for no-registration modes. Tests in
+    [`tests/unit/scripts/unifiedDebug.test.ts`](../tests/unit/scripts/unifiedDebug.test.ts)
+    use injected fakes and isolated temp debug-info directories (no real `atk`,
+    Word, network, port binding, login, or sideload); they cover web
+    dev-server-only success/failure/pre-existing server, no-registration
+    preflight skips, legacy registry entries, ownership-aware session-marker
+    rewrites after successful starts (pre-existing legacy/registered markers,
+    registering after non-registering, earlier-session server reuse, unowned
+    preservation and repeated-stop no-op, marker-only clear, legacy marker
+    compatibility), mixed-case platform normalization, blank packager host/port
+    normalization from CLI and npm config env, registering/legacy stop paths,
+    missing vs mismatched PID state, signal cleanup during readiness/proxy
+    phases, proxy timeout and custom host/port rejection, executable exit
+    capture, and a child-process run showing explicit termination despite an
+    active Node-debugger-like timer.
+- **Consequences.** The unified debug path now fails quickly and clearly when
+  sign-in is absent, before the dev server or registry is touched, instead of
+  leaving an orphan server and a green task exit. A successful launch keeps the
+  same dev-server/Word/VS Code attach behavior (`--app Word`, runtime logging,
+  port 9229 attach) and registering `stop:json` cleanup contract; registering
+  stop unregisters and stops the recorded dev server even when it pre-existed or
+  belonged to an earlier session, while non-registering sessions never
+  unregister or call `atk`, stop only a PID they own, and leave an unowned
+  pre-existing server and its library PID record intact behind a non-destructive
+  marker. Mixed-case `WEB`/`Web`/`Desktop` arguments cannot bypass the
+  web-vs-desktop mode decision, and blank packager host/port values cannot
+  forward an invalid empty endpoint. Proxy-mode errors terminate explicitly even
+  while Node-debugger timers are active, and custom packager endpoints are
+  rejected rather than mis-probed. The safe live preflight
+  check on 2026-12-18 exited 1 with the actionable sign-in error, left no
+  listener on port 3000, no new temporary PID file, and the registry unchanged
+  (`manifest.xml` mapping). Automated tests and docs are repository evidence
+  only and **are not host-gate evidence**: this amendment does not perform an
+  interactive Microsoft 365 login, launch Word, sideload the unified manifest,
+  or close the human Word-host gate. `word-host-evidence` remains **pending**,
+  unified-manifest host rows remain pending, and release remains **blocked**.
+  The authenticated registration path and the npm 12 allow-scripts caveat
+  remain unverified in a real host.
+- **Measured repository checks (2026-12-18 fourth-round review-fix run):**
+  targeted Vitest for `unifiedDebug` and `launchConfig` passed **2 files / 85
+  tests**, including mixed-case platform and blank packager normalization,
+  ownership-aware marker rewrites, non-registering failure marker-only state
+  after readiness/startDebugging/proxy/signal failures with safe `stop:json`
+  no-ops, pre-existing server preservation, marker-write failure reporting, and
+  the isolated-temp child-process termination and hanging probe checks. Full
+  `npm run test` passed **284 files / 4390 tests**; `npm run test:coverage`
+  passed the 80% gate with **93.77% lines/statements**, **84.17% branches**, and
+  **95.67% functions**; full `npm run verify` passed all **13** automated stages
+  with `word-host-evidence` **pending** (release remains blocked). `npm run
+format`, `npm run docs:validate`, `npm run skills:validate`, `npm run
+typecheck`, `npm run lint`, `git diff --check`, `npm run validate`, and `npm
+run release:check` (same **18 expected errors** — Stages 27/28 open and 16
+  incomplete host-matrix cells) were run. The safe live preflight command `npm
+run start:desktop:json -- --app Word` exited **1** with the actionable
+  `not-signed-in` error and exact sign-in command, left no listener on port 3000
+  (`netstat -ano | findstr :3000` returned none), created no
+  `%TEMP%\office-addin-debugging.json`, and left the registry mapping unchanged
+  (`manifest.xml`). `npm run start:web:json -- --help` printed the wrapper usage
+  and exited 0 without starting a server or running preflight; `start:web:json`
+  was not run live because it intentionally starts the dev server, and no Node
+  login, Word launch, or sideload was performed.
+- **Evidence**: installed `office-addin-debugging@7.0.1`
+  (`lib/commands.js`, `lib/start.js`, `lib/stop.js`, `lib/debugInfo.js`,
+  `lib/process.js`, `lib/port.js`), `office-addin-dev-settings@4.0.1`
+  (`lib/publish.js`, `lib/dev-settings-windows.js`), and
+  `@microsoft/m365agentstoolkit-cli@1.1.19` (`cli.js`, `lib/index.js`);
+  `scripts/unified-debug.mjs`; `scripts/unified-debug.d.mts`;
+  `tests/unit/scripts/unifiedDebug.test.ts`; `package.json`;
+  `docs/onboarding.md`; `docs/manual-verification.md`; `README.md`.
+
+### Amendment (2026-12-18) — live-host capability probe and runtime diagnostics shapes (agent-assisted)
+
+- **Status**: Accepted observation/fix (2026-12-18); `word-host-evidence` remains **pending**.
+- **Live diagnosis (agent-assisted; diagnostic observation only, not human host-gate evidence).** On Windows 11 with Word 16.0.20625.20232 x64 and Edge WebView2/Chromium 159.0.4402.55, live CDP inspection of the task pane (no document content read) found:
+  - Inside `Word.run` (`Word.RequestContext`), `context.requirements` and `context.host` are `undefined`. On global `Office.context`, `requirements.isSetSupported("WordApiDesktop", "1.4") === true`, `host === "Word"` (a string, not an object), and `diagnostics.version === "16.0.20625.20232"`. `Word.Range.prototype.set` and selection `.set` are functions.
+  - `Word.BreakType` exposes lowercase keys (`page`, `next`, `sectionNext`, `sectionContinuous`, `sectionEven`, `sectionOdd`, `line`) and `Word.InsertLocation` exposes lowercase keys (`before`, `after`, `start`, `end`, `replace`); `selection.insertBreak` is a function and `Office.InsertBreakBehavior` is undefined.
+  - The prior probe read `context.requirements` inside `runInWord` and required PascalCase `Word.BreakType.NextParagraph` / `Word.InsertLocation.After`, returning false for `supportsRangedReplacement` and `supportsInsertBreak`. It read `context.host` inside `runInWord` (returning `hostVersion: null`), and diagnostics treated only an object `Office.context.host` as present, reporting `present: false`, `Host name: (null)` and `Host version: (null)`.
+- **Decision.**
+  - [`src/shared/office/requirements.ts`](../src/shared/office/requirements.ts) centralizes the requirement-set query: request-context `requirements` first, then global `Office.context.requirements.isSetSupported("WordApiDesktop", "1.4")`, and `false` when neither answers positively (never `Range.set` presence alone). [`src/word/capabilityProbe.ts`](../src/word/capabilityProbe.ts) uses it for `supportsRangedReplacement`; [`src/word/rangeResolution.ts`](../src/word/rangeResolution.ts) uses it for the write-time guard; [`src/word/documentReader.ts`](../src/word/documentReader.ts) and [`src/word/analysisAcquisition.ts`](../src/word/analysisAcquisition.ts) use it for their paragraph-offset gates, so live Word no longer reports probe support while the write/read paths refuse. No offset-gate live-host limitation remains for those two readers.
+  - [`src/word/breakEnums.ts`](../src/word/breakEnums.ts) is the shared pure break-enum resolver used by both the probe's `supportsInsertBreak` check and [`src/word/revisionAdapter.ts`](../src/word/revisionAdapter.ts)'s `insertBreak` path. It accepts live lowercase keys (`next`/`line`/`page`, `after`) and PascalCase legacy/test-double keys (`NextParagraph`/`LineBreak`/`PageBreak`, `After`), requires every member the adapter consumes for supported payloads, and returns defined values or a missing-member reason. The adapter throws a clear refusal when a member is missing, so no `undefined` reaches `range.insertBreak`; the probe reports support only when the same resolver succeeds. Partial/unrelated enum shapes (for example only `sectionNext`/`replace`) therefore report `false` and refuse cleanly.
+  - Host identity prefers request-context host fields, then cached `Office.onReady` info, then global `Office.context.host` (string or object); host version reads request-context/global host version then `Office.context.diagnostics.version`, and stays `null` when absent rather than fabricating a version. Empty-string host names/versions (request-context host, global object host, string host, cached onReady fields, and `diagnostics.version`) normalize to `null` before fallback/rendering, so an empty string neither suppresses the fallback nor prints as a blank value.
+  - [`src/shared/office/diagnostics.ts`](../src/shared/office/diagnostics.ts) treats a string/enum `Office.context.host` as present, reports its name, and reads `Office.context.diagnostics.version` when the host carries no version object; existing object-host test shapes remain supported, and empty-string cached/global host fields render `(null)`. [`src/types/office.d.ts`](../src/types/office.d.ts) declares the optional string/object host shape and `diagnostics.version`.
+  - `supportsStyles` and `supportsParagraphFormat` still returned false on the live host; ad-hoc debug inspection failed with RichApi property-not-loaded/GeneralException and did not establish the host's actual support either way. Their detection logic was left unchanged and they remain **unclassified** rather than guessed. A dirty-close prompt observed on the generated blank document after read-only checks is also unclassified; no document mutation/load behavior was changed.
+  - Tests cover the live shape and the shared contracts: [`tests/unit/word/capabilityProbe.test.ts`](../tests/unit/word/capabilityProbe.test.ts), [`tests/unit/shared/office/diagnostics.test.ts`](../tests/unit/shared/office/diagnostics.test.ts), [`tests/unit/word/rangeResolution.test.ts`](../tests/unit/word/rangeResolution.test.ts), [`tests/unit/word/revisionAdapter.apply.test.ts`](../tests/unit/word/revisionAdapter.apply.test.ts), [`tests/unit/reformat/semanticRevisionApply.test.ts`](../tests/unit/reformat/semanticRevisionApply.test.ts), [`tests/unit/word/analysisAcquisitionCoordinates.test.ts`](../tests/unit/word/analysisAcquisitionCoordinates.test.ts), [`tests/unit/word/breakEnums.test.ts`](../tests/unit/word/breakEnums.test.ts), and [`tests/unit/shared/office/requirements.test.ts`](../tests/unit/shared/office/requirements.test.ts) pin lowercase and PascalCase break enums, partial-enum refusal, branch-distinguishing global requirement fallback across probe/write/read gates (served offsets differ from the indexOf fallback and getRange is asserted), throwing requirement getters following the null/false contract, semantic char-unit acceptance on the live shape, and empty-string host normalization while preserving existing mock, false, and absence cases.
+- **Consequences.** The probe, diagnostics, write-time guard, and offset readers agree on this live host shape: no false negatives, no probe `true` that the adapter cannot honour, and no undefined enum arguments. Hosts without the requirement set or the required enum/method signals remain false, absent and empty-string versions stay null, and no offset-gate limitation remains for `documentReader`/`analysisAcquisition`. This is agent-assisted diagnostic observation and a targeted fix, **not** a human Word-host PASS; `word-host-evidence` remains **pending**, all six required host + manifest pairs remain required and no host-matrix row is marked PASS, and unified-manifest debug remains blocked on human Microsoft 365 sign-in (`atk auth login m365`).
+- **Measured repository checks (2026-12-18).** Targeted Vitest (`capabilityProbe`, `diagnostics`, `rangeResolution`, `revisionAdapter.apply`, `semanticRevisionApply`, `documentReader`, `analysisAcquisitionCoordinates`, `breakEnums`, `requirements`, `variadicLoadGuard`): **10 files / 188 tests** passed. Full `npm run test`: **286 files / 4447 tests** passed. `npm run test:coverage`: **93.83% lines/statements**, **84.45% branches**, **95.80% functions**, 80% gate passed. Full `npm run verify` passed all **13 automated stages** with `word-host-evidence` pending; `npm run release:check` exited 1 with the expected **18 errors** (Stages 27/28 open and 16 incomplete host-matrix cells). `npm run typecheck`, `npm run lint`, `npm run format`, `npm run docs:validate`, `npm run skills:validate`, `git diff --check`, and `npm run validate` passed. No Word launch, GUI, host smoke, or interactive Microsoft 365 login was run.
+- **Recheck fixes (2026-12-18).** Read-gate global-fallback tests in [`tests/unit/word/analysisAcquisitionCoordinates.test.ts`](../tests/unit/word/analysisAcquisitionCoordinates.test.ts) now seed an internal tracked deletion and assert `paragraph.getRange("Whole")` was called, so the expected served offsets differ from the `indexOf` fallback and a request-context-only gate fails them; `readGlobalOfficeContext` in [`src/word/capabilityProbe.ts`](../src/word/capabilityProbe.ts) drops its unused `requirements` field; and [`src/shared/office/requirements.ts`](../src/shared/office/requirements.ts) moves the `isSetSupported` and `requestContext.requirements` property reads inside `try`/`catch` so throwing getters follow the null/false cannot-answer contract, pinned by throwing-getter tests in [`tests/unit/shared/office/requirements.test.ts`](../tests/unit/shared/office/requirements.test.ts). Updated baselines: 286 files / 4447 tests, 93.83% lines/statements, 84.45% branches, 95.80% functions; `word-host-evidence` remains **pending**.
+- **Post-fix live retest (agent-assisted; 2026-12-18; Word 16.0.20625.20232, Edge WebView2/Chromium `Edg/159.0.4402.55`).** With the task pane loaded through desktop debug from `manifest.xml`, the probe returned `supportsInsertBreak: true`, `supportsRangedReplacement: true`, `supportsParagraphResolution: true`, `hostName: "Word"`, and `hostVersion: "16.0.20625.20232"`, confirming the false negatives above are fixed on the live host. Diagnose Office runtime reported `Office.context.host` present `true`, `Host name: Word`, `Host version: 16.0.20625.20232`, and `Word` global/run/InsertLocation present `true`, with no error lines. Read-only navigation worked with no uncaught exceptions or console errors from the fix; the prior blank-document `selectionScope` warning persists and the Microsoft Office.js `Permissions policy violation: unload is not allowed` log remains. `supportsStyles` and `supportsParagraphFormat` still report `false` and remain **unclassified**; no blocker check exists for them. Cleanup completed: Word closed with Don't Save, `npm run stop` ran, the pre-session registry mapping/flags were restored, no `WINWORD` process or listeners on 3000/9229/4201/9222/9223 remained, no temporary debug info remained, and the repository was unchanged by the live session. Unified-manifest desktop debug remains blocked on the human `npx -p @microsoft/m365agentstoolkit-cli atk auth login m365` sign-in; the launcher preflights and fails non-zero with instructions and leaves no dev server, the registry currently maps the production Id to `manifest.xml`, and `npm run stop` plus closing Word are required before switching manifests. This is **not** a human host-gate PASS: `word-host-evidence` remains **pending**, and the unified manifest still requires human Microsoft 365 sign-in.
+
+### Amendment (2026-12-18) — unified-manifest host evidence blocked by work/school account requirement
+
+- **Status**: Accepted (2026-12-18). This amends ADR-0159's unified-manifest host-evidence prerequisite. It retains the unified-manifest requirement and the release gate unchanged; it makes no behavioral, manifest, launcher-logic, or gate change. The accompanying change set is repository documentation plus launcher help/error guidance copy and matching test assertions.
+- **Finding (account-type research, 2026-12-18).** There is no supported non-`atk` sideloading or install route for the unified manifest (`manifest.json`) with a personal Microsoft account. Every documented route either calls `atk install` or requires a Microsoft 365 tenant catalog:
+  - Desktop/Windows local debug: `office-addin-debugging@7.0.1` delegates to `office-addin-dev-settings@4.0.1` (`lib/dev-settings-windows.js` JSON branch -> `registerWithTeams` -> `npx -p @microsoft/m365agentstoolkit-cli atk install --file-path <zip> --interactive false`). Mac dev-settings still calls `registerWithTeams` for `.json`.
+  - Tenant-backed catalogs: Teams custom app upload, Microsoft 365 admin center / integrated apps, and Marketplace require a Microsoft 365 tenant.
+  - The network-share catalog explicitly excludes unified manifests; the SharePoint catalog and Exchange are XML/Outlook-only; Office on the web **Upload My Add-in** is documented for the add-in-only XML manifest (a personal Microsoft account can use it for XML); manual WEF registry edits or copying JSON into WEF are undocumented/unsupported; Visual Studio F5 does not support the unified manifest.
+  - `atk auth login m365` requires a Microsoft 365 work/school (Entra ID) account. The maintainer has only a personal Microsoft account, so the sign-in prerequisite cannot be met without obtaining a work/school identity.
+- **Decision.**
+  - Keep the unified-manifest requirement and the release gate unchanged. `scripts/release-check.mjs`, `scripts/host-matrix.mjs`, and the six required host + manifest pairs are unchanged.
+  - Record the blocker truthfully as a personal-account limitation: the three unified-manifest rows (Word on Windows, Word on the web Chrome, Word on the web Edge) stay PENDING/BLOCKED; `word-host-evidence` stays pending; release stays blocked. No gate is weakened and no PASS is fabricated.
+  - The three add-in-only (`manifest.xml`) host rows remain collectible now with a personal Microsoft account: Windows desktop via `manifest.xml` debug, and Word on the web (Chrome/Edge) via **Upload My Add-in** with the XML manifest.
+- **Official options if a work/school identity is ever chosen** (documented, not acquired): Visual Studio Professional/Enterprise subscription Microsoft 365 developer benefit; Microsoft 365 Developer Program if eligible; Microsoft 365 business trial or purchase; an employer or school account. A bare Entra ID tenant alone lacks the Microsoft 365 licenses the unified sideload path needs.
+- **Consequences.** Unified-manifest evidence cannot be collected by the maintainer until a work/school Microsoft 365 account is available; the release candidate remains blocked on the human Word-host gate (ADR-0051). XML host rows can continue. This amendment records no host PASS and makes no behavioral, manifest, launcher-logic, or gate change; the accompanying change set is repository documentation plus launcher help/error guidance copy and matching test assertions.
+- **Evidence**: the documented sideload routes above (`office-addin-dev-settings@4.0.1` `lib/dev-settings-windows.js` and `lib/publish.js`), Microsoft Learn unified-manifest sideload documentation, `scripts/release-check.mjs`, `scripts/host-matrix.mjs`, `docs/manual-verification.md`, `docs/onboarding.md`, `ROADMAP.md`.

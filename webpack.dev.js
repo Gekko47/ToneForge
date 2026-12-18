@@ -70,6 +70,16 @@ const publicDevEnv = {
 const dev = {
   mode: "development",
   devtool: "inline-source-map",
+  /*
+   * Test-only host smoke page (ADR-0159 Phase 4). It is declared ONLY here so
+   * the production build and release package can never emit or reference it.
+   * The unique test manifest `tests/host/manifest.smoke.xml` points at
+   * `host-smoke.html`; no test hook is present in the shipped taskpane or
+   * commands bundles.
+   */
+  entry: {
+    "host-smoke": "./tests/host/host-smoke.ts",
+  },
   devServer: {
     static: {
       directory: path.resolve(__dirname, "dist"),
@@ -182,6 +192,21 @@ const dev = {
       filename: "commands.html",
       chunks: ["runtime", "commands"],
       inject: "body",
+    }),
+    // Test-only page, emitted only by this development config (ADR-0159 Phase 4).
+    new HtmlWebpackPlugin({
+      template: "./tests/host/host-smoke.html",
+      filename: "host-smoke.html",
+      chunks: ["runtime", "host-smoke"],
+      inject: "body",
+    }),
+    // Dev-only inert FunctionFile stub for the test manifest: no chunks or
+    // scripts, so Word never loads the production commands runtime for it.
+    new HtmlWebpackPlugin({
+      template: "./tests/host/smoke-commands.html",
+      filename: "smoke-commands.html",
+      chunks: [],
+      inject: false,
     }),
     // Only explicitly allowlisted, non-secret client settings are compiled in.
     new webpack.DefinePlugin({

@@ -7,17 +7,13 @@
  * type). Callers that need the Word-specific `Word.RequestContext` should
  * narrow the parameter inside their `runInWord` callback.
  *
- * Word document access must go through `Word.run`, not `Office.run`. The
- * real Word host exposes `Word.run`; `Office.run` does not exist in the
- * production runtime (it only existed in our old test doubles).
+ * Word document access must go through `Word.run`. The real Word host exposes
+ * `Word.run`; the `Office` namespace has no `run` member.
  */
 
 type HostGlobals = {
   Office?: {
     Context?: Office.Context;
-    // Legacy test doubles expose `run` on `Office`. The real Word host does
-    // not; production code must prefer `Word.run` below.
-    run?: <R>(func: (context: Office.Context) => Promise<R>) => Promise<R>;
     roamingSettings?: {
       get: (key: string) => unknown;
       set: (key: string, value: unknown) => void;
@@ -51,8 +47,6 @@ export async function runInWord<T>(func: (context: Office.Context) => Promise<T>
   ensureOfficeReady();
   const wordRun = getWord()?.run;
   if (typeof wordRun === "function") return wordRun(func);
-  const officeRun = getOffice()?.run;
-  if (typeof officeRun === "function") return officeRun(func);
   throw new Error("Word.run is not available");
 }
 

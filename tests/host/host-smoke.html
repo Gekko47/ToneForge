@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ToneForge Host Smoke (test only)</title>
+    <!-- Office.js must be loaded explicitly in the pane head, matching taskpane.html. -->
+    <script
+      src="https://officeapis.public.onecdn.static.microsoft/1/office.js"
+      type="text/javascript"
+    ></script>
+  </head>
+  <body>
+    <main>
+      <h1>ToneForge host smoke (test only)</h1>
+      <p>
+        This test-only page runs a read-only host capability check and sends the result to the local
+        test server started by <code>npm run host:smoke</code>. It never modifies the document and
+        never reads or sends document text or credentials.
+      </p>
+      <p id="status" role="status">ToneForge host smoke: starting…</p>
+    </main>
+  </body>
+</html>

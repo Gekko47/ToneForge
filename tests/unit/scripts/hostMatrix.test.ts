@@ -8,6 +8,7 @@ import {
   extractHostMatrix,
   hasObservation,
   HOST_MATRIX_CHECKS,
+  HOST_MATRIX_DESCRIPTORS,
   renderHostMatrixDashboard,
 } from "../../../scripts/host-matrix.mjs";
 
@@ -21,23 +22,27 @@ import {
  * - the output can never assert release readiness on its own.
  */
 
-const TODAY = new Date("2026-06-01T00:00:00.000Z");
+// Fixed clock after the latest recorded evidence date (2026-10-16) so the real
+// document's age is a positive, deterministic value.
+const TODAY = new Date("2026-12-18T00:00:00.000Z");
 
-function doc(rows: string[], evidenceDate: string | null = "2026-05-01"): string {
+function doc(rows: string[], evidenceDate: string | null = "2026-12-01"): string {
   return [
     "# ToneForge — Manual Word Verification",
     "",
     "## Host matrix",
     "",
-    "| Host | Version | Browser/engine | Sideload | Task pane | Probe | Current evidence |",
-    "| --- | --- | --- | --- | --- | --- | --- |",
+    "| Host | Manifest | Version | Browser/engine | Sideload | Task pane | Probe | Current evidence |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ...rows,
     "",
     ...(evidenceDate === null ? [] : [`## Local debugging evidence — ${evidenceDate}`, ""]),
   ].join("\n");
 }
 
-const ALL_PASS = "| Word on Windows | 16 | Edge | PASS | PASS | PASS | Done. |";
+const ADDIN_ONLY = "Add-in only (manifest.xml)";
+const UNIFIED = "Unified (manifest.json)";
+const ALL_PASS = `| Word on Windows | ${ADDIN_ONLY} | 16 | Edge | PASS | PASS | PASS | Done. |`;
 
 describe("hasObservation", () => {
   it("treats a recorded value as an observation", () => {
@@ -61,9 +66,10 @@ describe("hasObservation", () => {
 describe("extractHostMatrix", () => {
   it("reads the header and every data row", () => {
     const { header, dataRows } = extractHostMatrix(
-      doc([ALL_PASS, "| Word on Mac | — | Safari | — | — | — | No. |"]),
+      doc([ALL_PASS, `| Word on Mac | ${ADDIN_ONLY} | — | Safari | — | — | — | No. |`]),
     );
     expect(header[0]).toBe("Host");
+    expect(header).toContain("Manifest");
     expect(dataRows).toHaveLength(2);
   });
 
@@ -110,7 +116,7 @@ describe("buildHostMatrixDashboard", () => {
 
   it("never calls a silent cell a pass", () => {
     const dashboard = buildHostMatrixDashboard(
-      doc(["| Word on Windows | 16 | Edge | PASS | PASS | — | Partly done. |"]),
+      doc([`| Word on Windows | ${ADDIN_ONLY} | 16 | Edge | PASS | PASS | — | Partly done. |`]),
       { now: TODAY },
     );
     expect(dashboard.rows[0]?.overall).not.toBe("pass");
@@ -119,7 +125,9 @@ describe("buildHostMatrixDashboard", () => {
 
   it("calls two passes and one silence partial, not pass", () => {
     const dashboard = buildHostMatrixDashboard(
-      doc(["| Word on Windows | 16 | Edge | PASS | PASS | PENDING | Partly done. |"]),
+      doc([
+        `| Word on Windows | ${ADDIN_ONLY} | 16 | Edge | PASS | PASS | PENDING | Partly done. |`,
+      ]),
       { now: TODAY },
     );
     expect(dashboard.rows[0]?.overall).toBe("partial");
@@ -127,7 +135,7 @@ describe("buildHostMatrixDashboard", () => {
 
   it("calls a row with an explicit failure a failure", () => {
     const dashboard = buildHostMatrixDashboard(
-      doc(["| Word on Windows | 16 | Edge | FAIL | PASS | PASS | Broke. |"]),
+      doc([`| Word on Windows | ${ADDIN_ONLY} | 16 | Edge | FAIL | PASS | PASS | Broke. |`]),
       { now: TODAY },
     );
     expect(dashboard.rows[0]?.overall).toBe("fail");
@@ -135,7 +143,7 @@ describe("buildHostMatrixDashboard", () => {
 
   it("calls a wholly unobserved row unknown", () => {
     const dashboard = buildHostMatrixDashboard(
-      doc(["| Word on Mac | — | Safari | — | — | — | Not recorded. |"]),
+      doc([`| Word on Mac | ${ADDIN_ONLY} | — | Safari | — | — | — | Not recorded. |`]),
       { now: TODAY },
     );
     expect(dashboard.rows[0]?.overall).toBe("unknown");
@@ -143,7 +151,9 @@ describe("buildHostMatrixDashboard", () => {
 
   it("calls a wholly pending row pending", () => {
     const dashboard = buildHostMatrixDashboard(
-      doc(["| Word on the web | — | Chrome | PENDING | PENDING | PENDING | Not started. |"]),
+      doc([
+        `| Word on the web | ${ADDIN_ONLY} | — | Chrome | PENDING | PENDING | PENDING | Not started. |`,
+      ]),
       { now: TODAY },
     );
     expect(dashboard.rows[0]?.overall).toBe("pending");
@@ -151,7 +161,7 @@ describe("buildHostMatrixDashboard", () => {
 
   it("accepts the case-insensitive spellings the document actually uses", () => {
     const dashboard = buildHostMatrixDashboard(
-      doc(["| Word on Windows | 16 | Edge | PASS | PASS | PARTIAL | Some. |"]),
+      doc([`| Word on Windows | ${ADDIN_ONLY} | 16 | Edge | PASS | PASS | PARTIAL | Some. |`]),
       { now: TODAY },
     );
     expect(dashboard.rows[0]?.statuses).toEqual(["pass", "pass", "partial"]);
@@ -161,12 +171,31 @@ describe("buildHostMatrixDashboard", () => {
     // "Edge WebView2 153" is a descriptor. Reading it as a status would both
     // lose the value and imply it had been assessed.
     const dashboard = buildHostMatrixDashboard(
-      doc(["| Word on Windows | unknown | Edge WebView2 153 | PASS | PASS | PASS | Done. |"]),
+      doc([
+        `| Word on Windows | ${ADDIN_ONLY} | unknown | Edge WebView2 153 | PASS | PASS | PASS | Done. |`,
+      ]),
       { now: TODAY },
     );
+    expect(HOST_MATRIX_DESCRIPTORS).toEqual(["Host", "Manifest", "Version", "Browser/engine"]);
+    expect(dashboard.rows[0]?.manifest).toBe(ADDIN_ONLY);
     expect(dashboard.rows[0]?.engine).toBe("Edge WebView2 153");
     expect(dashboard.rows[0]?.checks).toHaveLength(HOST_MATRIX_CHECKS.length);
     expect(dashboard.checks).toEqual(["Sideload", "Task pane", "Probe"]);
+  });
+
+  it("counts unique hosts and evidence rows separately for manifest variants", () => {
+    const dashboard = buildHostMatrixDashboard(
+      doc([
+        `| Word on Windows | ${ADDIN_ONLY} | 16 | Edge | PASS | PASS | PASS | XML done. |`,
+        `| Word on Windows | ${UNIFIED} | 16 | Edge | PENDING | PENDING | PENDING | Unified pending. |`,
+        `| Word on the web (Chrome) | ${ADDIN_ONLY} | 16 | Chrome | PASS | PASS | PASS | Done. |`,
+      ]),
+      { now: TODAY },
+    );
+    expect(dashboard.totals.hosts).toBe(2);
+    expect(dashboard.totals.evidenceRows).toBe(3);
+    expect(dashboard.totals.passing).toBe(2);
+    expect(dashboard.totals.hostsPassing).toBe(1);
   });
 
   it("flags evidence older than the staleness window", () => {
@@ -176,7 +205,7 @@ describe("buildHostMatrixDashboard", () => {
   });
 
   it("does not flag fresh evidence as stale", () => {
-    const fresh = buildHostMatrixDashboard(doc([ALL_PASS], "2026-05-25"), { now: TODAY });
+    const fresh = buildHostMatrixDashboard(doc([ALL_PASS], "2026-12-01"), { now: TODAY });
     expect(fresh.staleEvidence).toBe(false);
     expect(fresh.evidenceAgeDays).toBeLessThan(EVIDENCE_STALENESS_DAYS);
   });
@@ -198,29 +227,31 @@ describe("buildHostMatrixDashboard", () => {
   });
 
   it("never reports release readiness on its own", () => {
-    const dashboard = buildHostMatrixDashboard(doc([ALL_PASS], "2026-05-25"), { now: TODAY });
+    const dashboard = buildHostMatrixDashboard(doc([ALL_PASS], "2026-12-01"), { now: TODAY });
     expect(dashboard.releaseReady).toBe(false);
   });
 
   it("counts every host even when nothing was observed", () => {
     const dashboard = buildHostMatrixDashboard(
       doc([
-        "| A | — | — | — | — | — | No. |",
-        "| B | — | — | — | — | — | No. |",
-        "| C | — | — | — | — | — | No. |",
+        `| A | ${ADDIN_ONLY} | — | — | — | — | — | No. |`,
+        `| B | ${ADDIN_ONLY} | — | — | — | — | — | No. |`,
+        `| C | ${ADDIN_ONLY} | — | — | — | — | — | No. |`,
       ]),
       { now: TODAY },
     );
     expect(dashboard.totals.hosts).toBe(3);
+    expect(dashboard.totals.evidenceRows).toBe(3);
     expect(dashboard.totals.passing).toBe(0);
+    expect(dashboard.totals.hostsPassing).toBe(0);
   });
 
   it("sums rows by overall status", () => {
     const dashboard = buildHostMatrixDashboard(
       doc([
-        "| A | 16 | Edge | PASS | PASS | PASS | Done. |",
-        "| B | 16 | Edge | FAIL | PASS | PASS | Broke. |",
-        "| C | — | Safari | — | — | — | No. |",
+        `| A | ${ADDIN_ONLY} | 16 | Edge | PASS | PASS | PASS | Done. |`,
+        `| B | ${ADDIN_ONLY} | 16 | Edge | FAIL | PASS | PASS | Broke. |`,
+        `| C | ${ADDIN_ONLY} | — | Safari | — | — | — | No. |`,
       ]),
       { now: TODAY },
     );
@@ -229,7 +260,9 @@ describe("buildHostMatrixDashboard", () => {
 
   it("keeps the evidence prose attached to its row", () => {
     const dashboard = buildHostMatrixDashboard(
-      doc(["| Word on Windows | 16 | Edge | PASS | PASS | PARTIAL | Breaks remain false. |"]),
+      doc([
+        `| Word on Windows | ${ADDIN_ONLY} | 16 | Edge | PASS | PASS | PARTIAL | Breaks remain false. |`,
+      ]),
       { now: TODAY },
     );
     expect(dashboard.rows[0]?.evidence).toBe("Breaks remain false.");
@@ -239,24 +272,28 @@ describe("buildHostMatrixDashboard", () => {
 describe("renderHostMatrixDashboard", () => {
   it("states that the output is generated", () => {
     const markdown = renderHostMatrixDashboard(
-      buildHostMatrixDashboard(doc([ALL_PASS], "2026-05-25"), { now: TODAY }),
+      buildHostMatrixDashboard(doc([ALL_PASS], "2026-12-01"), { now: TODAY }),
     );
     expect(markdown).toMatch(/Generated from/);
     expect(markdown).toMatch(/Do not edit by hand/);
   });
 
-  it("shows the engine and version verbatim", () => {
+  it("shows the engine, version, and manifest variant verbatim", () => {
     const markdown = renderHostMatrixDashboard(
       buildHostMatrixDashboard(
         doc(
-          ["| Word on Windows | 16.0 | Edge WebView2 153 | PASS | PASS | PASS | Done. |"],
-          "2026-05-25",
+          [
+            `| Word on Windows | ${ADDIN_ONLY} | 16.0 | Edge WebView2 153 | PASS | PASS | PASS | Done. |`,
+          ],
+          "2026-12-01",
         ),
         { now: TODAY },
       ),
     );
     expect(markdown).toContain("Edge WebView2 153");
     expect(markdown).toContain("16.0");
+    expect(markdown).toContain(ADDIN_ONLY);
+    expect(markdown).toContain("| Host | Manifest | Version | Browser/engine |");
   });
 
   it("warns loudly when evidence is stale", () => {
@@ -268,15 +305,18 @@ describe("renderHostMatrixDashboard", () => {
 
   it("repeats that the human host gate is separate", () => {
     const markdown = renderHostMatrixDashboard(
-      buildHostMatrixDashboard(doc([ALL_PASS], "2026-05-25"), { now: TODAY }),
+      buildHostMatrixDashboard(doc([ALL_PASS], "2026-12-01"), { now: TODAY }),
     );
     expect(markdown).toMatch(/separate/i);
   });
 
-  it("lists a row per host", () => {
+  it("lists a row per evidence row", () => {
     const markdown = renderHostMatrixDashboard(
       buildHostMatrixDashboard(
-        doc([ALL_PASS, "| Word on Mac | — | Safari | — | — | — | No. |"], "2026-05-25"),
+        doc(
+          [ALL_PASS, `| Word on Mac | ${ADDIN_ONLY} | — | Safari | — | — | — | No. |`],
+          "2026-12-01",
+        ),
         {
           now: TODAY,
         },
@@ -284,6 +324,24 @@ describe("renderHostMatrixDashboard", () => {
     );
     expect(markdown).toContain("Word on Windows");
     expect(markdown).toContain("Word on Mac");
+  });
+
+  it("reports unique hosts and evidence rows in the summary", () => {
+    const markdown = renderHostMatrixDashboard(
+      buildHostMatrixDashboard(
+        doc(
+          [
+            ALL_PASS,
+            `| Word on Windows | ${UNIFIED} | 16 | Edge | PENDING | PENDING | PENDING | Pending. |`,
+          ],
+          "2026-12-01",
+        ),
+        { now: TODAY },
+      ),
+    );
+    expect(markdown).toContain(
+      "Hosts: 1. Evidence rows: 2. Fully passing: 1 evidence row(s), 0 host(s).",
+    );
   });
 });
 
@@ -298,13 +356,22 @@ describe("the real docs/manual-verification.md", () => {
   });
 
   it("reports no host as fully passing", () => {
-    // The documented position: desktop text paths were exercised, but breaks
-    // and styles are still false and three hosts were never recorded. A
-    // dashboard that said otherwise would be lying about the release gate.
+    // The documented position: desktop add-in-only text paths were exercised,
+    // but breaks and styles are still partial, unified-manifest evidence is
+    // required and pending, and the web hosts were never recorded.
     expect(dashboard.totals.passing).toBe(0);
+    expect(dashboard.totals.hostsPassing).toBe(0);
+    expect(dashboard.totals.hosts).toBe(4);
+    expect(dashboard.totals.evidenceRows).toBe(7);
   });
 
   it("keeps the human host gate open", () => {
     expect(dashboard.releaseReady).toBe(false);
+  });
+
+  it("measures evidence age from the most recent evidence date as fresh", () => {
+    expect(dashboard.evidenceDate).toBe("2026-10-16");
+    expect(dashboard.evidenceAgeDays).toBe(63);
+    expect(dashboard.staleEvidence).toBe(false);
   });
 });

@@ -39,10 +39,20 @@ declare global {
 
     interface Context {
       document: Document;
-      host: {
-        name: string;
-        version: string;
-      };
+      /**
+       * Host identity. Live Word Desktop exposes `Office.context.host` as the
+       * `HostType` string (`"Word"`) rather than an object, while test doubles
+       * and some hosts expose `{ name, version }`; accept both shapes, and do
+       * not assume `Word.RequestContext` carries the member at all.
+       */
+      host?: { name?: string; version?: string } | string;
+      /**
+       * Host build/version diagnostics. Live Word Desktop exposes
+       * `Office.context.diagnostics.version` (for example
+       * `"16.0.20625.20232"`) even when `Office.context.host` is only the host
+       * name string. Optional because not every host double serves it.
+       */
+      diagnostics?: { version?: string };
       sync(): Promise<void>;
 
       /**
@@ -53,7 +63,9 @@ declare global {
        * absence is the interesting case and has to stay expressible, because a
        * host that cannot answer reports "unsupported" rather than throwing. Narrow
        * because this add-in asks exactly one question — whether WordApiDesktop 1.4
-       * is served, which is what decides whether `Range.set` exists.
+       * is served, which is what decides whether `Range.set` exists. Live Word
+       * exposes this on global `Office.context.requirements`; the `Word.run`
+       * request context omits it on the live host.
        */
       requirements?: {
         isSetSupported?: (requirementSet: string, version: string) => boolean;
@@ -479,11 +491,6 @@ declare global {
      * Absent on a host without a shared runtime. See `Office.Addin`.
      */
     addin?: Office.Addin;
-    /**
-     * Legacy test-double entry point. The real Word host does not expose
-     * `Office.run`; production code must use `Word.run`.
-     */
-    run?: Office.Run;
     roamingSettings: {
       get: (key: string) => unknown;
       set: (key: string, value: unknown) => void;

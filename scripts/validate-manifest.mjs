@@ -4,11 +4,19 @@
  * label, and task-pane destination. XML ShowTaskpane actions are intentionally
  * not described as executeFunction parity.
  *
- * The JSON manifest is additionally checked against Microsoft's own published
- * v1.30 schema, bundled in `@microsoft/app-manifest`. That package is a
- * dependency of `office-addin-manifest`, which is installed for `npm run
- * sideload`, so the schema is present wherever the add-in can be developed.
+ * Validation has two layers:
+ * - Exported `validateManifests()` runs local structural/parity checks plus the
+ *   independent published v1.30 JSON schema check (offline, on every platform).
+ *   It remains free of CLI and network execution so unit tests can call it
+ *   directly.
+ * - The executable path (`npm run validate`) also invokes the installed
+ *   `office-addin-manifest` CLI for both manifests. Unified JSON CLI validation
+ *   is local. XML CLI validation requires network access and sends `manifest.xml`
+ *   to Microsoft's validation gateway. `--offline` keeps the local checks and
+ *   local JSON CLI validation, skips the remote XML CLI check, and prints a loud
+ *   warning.
  */
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -27,17 +35,12 @@ const JSON_SCHEMA =
  * Microsoft's own v1.30 JSON schema, read from the installed
  * `@microsoft/app-manifest` package.
  *
- * The `office-addin-manifest validate` CLI cannot be used for this. Before
- * validating, that CLI runs the manifest through its own generated type
- * guard, and the guard in every published build (through
- * `@microsoft/app-manifest@1.1.3-beta.2026092303.0`) declares the top-level
- * `extensions` key as an optional *object*. The published schema, the
- * package's own `TeamsManifestV1D30.d.ts` (`extensions?: ElementExtension[]`),
- * and Microsoft's v1.30 documentation all define it as an *array* with at
- * most one element. The CLI therefore rejects every spec-correct unified
- * manifest, including this one, and the failure is a crash rather than a
- * validation report. Reading the schema and validating against it directly
- * checks the same published contract without the broken intermediate step.
+ * This is an independent offline check that runs in `validateManifests()` on
+ * every platform, including Windows. It does not invoke the CLI, contact the
+ * network, or post an XML manifest to Microsoft's validation gateway. The
+ * executable path additionally runs the official `office-addin-manifest` CLI
+ * for both manifests; see the module header for the network distinction and
+ * the offline flag.
  */
 function readPublishedSchema(errors) {
   try {
@@ -846,7 +849,7 @@ export async function validateManifests({
   commandDefinitionsPath: definitionsPath = commandDefinitionsPath,
   manifest: suppliedManifest,
   xml: suppliedXml,
-  runOfficialValidator = process.platform !== "win32",
+  runOfficialValidator = true,
 } = {}) {
   const errors = [];
   const manifest = suppliedManifest ?? readJson(manifestPath, "manifest.json", errors);
@@ -876,25 +879,237 @@ export async function validateManifests({
   return errors;
 }
 
+function resolveOfficialCliPath() {
+  const packageJsonPath = require.resolve("office-addin-manifest/package.json");
+  const packageJson = JSON.parse(readFileSync(packageJsonPath, "utf8"));
+  const bin =
+    typeof packageJson.bin === "string"
+      ? packageJson.bin
+      : packageJson.bin?.["office-addin-manifest"];
+  if (typeof bin !== "string" || bin.length === 0) {
+    throw new Error("office-addin-manifest package declares no CLI entry point");
+  }
+  return resolve(dirname(packageJsonPath), bin);
+}
+
+export const MANIFEST_VALIDATION_EXIT_CODES = Object.freeze({
+  passed: 0,
+  invalid: 1,
+  serviceFailure: 2,
+});
+
+/**
+ * Network and validation-service failure signatures.
+ *
+ * These mean the validator could not reach Microsoft's gateway or the service
+ * itself failed; they must never be reported as "the manifest is invalid" or
+ * as a pass.
+ *
+ * The installed CLI also prints `Unable to validate the manifest.` followed by
+ * the HTTP status for any non-2xx gateway response. That message alone is not
+ * enough: 5xx, 408, and 429 are service failures, while other 4xx statuses are
+ * the gateway rejecting the manifest itself and remain invalid-manifest
+ * failures. An unparseable gateway rejection stays a service failure so the
+ * classifier fails closed.
+ */
+const NETWORK_FAILURE_PATTERN =
+  /ENOTFOUND|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|ECONNRESET|ENETUNREACH|EHOSTUNREACH|fetch failed|network error|socket hang up|Unable to contact the manifest validation service|validation gateway unreachable/i;
+
+const GATEWAY_REJECTION_PATTERN = /Unable to validate the manifest\./i;
+const GATEWAY_STATUS_PATTERN = /Unable to validate the manifest\.\s*\r?\n\s*(\d{3})\b/i;
+
+function isNetworkFailure(text) {
+  const value = text ?? "";
+  if (NETWORK_FAILURE_PATTERN.test(value)) return true;
+  if (!GATEWAY_REJECTION_PATTERN.test(value)) return false;
+  const statusText = GATEWAY_STATUS_PATTERN.exec(value)?.[1];
+  if (statusText === undefined) return true;
+  const status = Number(statusText);
+  return !(status >= 400 && status < 500 && status !== 408 && status !== 429);
+}
+
+function manifestLabel(manifestPath) {
+  const lower = manifestPath.toLowerCase();
+  return lower.endsWith(".json")
+    ? "manifest.json"
+    : lower.endsWith(".xml")
+      ? "manifest.xml"
+      : manifestPath;
+}
+
+/**
+ * Run Microsoft's installed `office-addin-manifest` CLI against one manifest
+ * and classify the outcome.
+ *
+ * The installed package entry point is invoked directly so the behaviour is
+ * identical on Windows and Unix without shell-specific `npx.cmd` spawning.
+ * XML validation posts the manifest to Microsoft's remote validation gateway
+ * and requires network access; unified JSON validation runs locally against
+ * the published schema. `run`, `cliPath`, and `nodePath` are injectable so unit
+ * tests cover argument, classification, and failure handling without executing
+ * the tool or touching the network.
+ */
+export function runOfficialManifestValidation(
+  manifestPath,
+  { run = spawnSync, cliPath = resolveOfficialCliPath(), nodePath = process.execPath } = {},
+) {
+  const label = manifestLabel(manifestPath);
+  let result;
+  try {
+    result = run(nodePath, [cliPath, "validate", manifestPath], {
+      encoding: "utf8",
+      timeout: 120_000,
+    });
+  } catch (error) {
+    if (isNetworkFailure(error.message)) {
+      return {
+        ok: false,
+        kind: "service-failure",
+        message: `${label} official CLI validation could not complete because of a network or validation-service failure: ${error.message}`,
+      };
+    }
+    return {
+      ok: false,
+      kind: "service-failure",
+      message: `${label} official CLI validation could not run: ${error.message}`,
+    };
+  }
+  if (result.error) {
+    if (isNetworkFailure(result.error.message)) {
+      return {
+        ok: false,
+        kind: "service-failure",
+        message: `${label} official CLI validation could not complete because of a network or validation-service failure: ${result.error.message}`,
+      };
+    }
+    return {
+      ok: false,
+      kind: "service-failure",
+      message: `${label} official CLI validation could not run: ${result.error.message}`,
+    };
+  }
+  if (result.status === 0) return { ok: true, kind: "ok", message: null };
+  const output = [result.stdout ?? "", result.stderr ?? ""]
+    .map((text) => text.trim())
+    .filter((text) => text.length > 0)
+    .join("\n");
+  const status = result.status === null ? "no exit code" : `exit ${result.status}`;
+  if (isNetworkFailure(output)) {
+    return {
+      ok: false,
+      kind: "service-failure",
+      message: `${label} official CLI validation could not complete because of a network or validation-service failure (${status})${output ? `: ${output}` : ""}`,
+    };
+  }
+  return {
+    ok: false,
+    kind: "invalid-manifest",
+    message: `${label} official CLI validation failed (${status})${output ? `: ${output}` : ""}`,
+  };
+}
+
+/** Backwards-compatible string-list wrapper around the classified result. */
+export function validateManifestWithOfficialCli(manifestPath, options = {}) {
+  const outcome = runOfficialManifestValidation(manifestPath, options);
+  return outcome.ok ? [] : [outcome.message];
+}
+
+/**
+ * Run the full executable validation path: local manifest checks, the
+ * published JSON schema check, and official CLI validation for both manifests.
+ *
+ * `offline` skips only the remote XML CLI check. It still runs the local
+ * schema/parity checks and the local JSON CLI validation, and emits a warning
+ * so a skipped remote check is never silent. CI and release stay online and
+ * never pass `offline`.
+ */
+export async function runManifestValidation({
+  manifestPath = defaultManifestPath,
+  xmlManifestPath = defaultXmlManifestPath,
+  commandDefinitionsPath: definitionsPath = commandDefinitionsPath,
+  offline = false,
+  run = spawnSync,
+  cliPath,
+  nodePath = process.execPath,
+  warn = (message) => console.warn(message),
+} = {}) {
+  const errors = await validateManifests({
+    manifestPath,
+    xmlManifestPath,
+    commandDefinitionsPath: definitionsPath,
+  });
+  const serviceFailures = [];
+  const warnings = [];
+  for (const currentPath of [manifestPath, xmlManifestPath]) {
+    const isXml = currentPath.toLowerCase().endsWith(".xml");
+    if (offline && isXml) {
+      const warning = `OFFLINE WARNING: skipping remote XML official CLI validation for ${currentPath}; XML CLI validation sends manifest.xml to Microsoft's validation gateway and requires network access.`;
+      warnings.push(warning);
+      warn(warning);
+      continue;
+    }
+    let resolvedCliPath = cliPath;
+    if (!resolvedCliPath) {
+      try {
+        resolvedCliPath = resolveOfficialCliPath();
+      } catch (error) {
+        serviceFailures.push(`Official manifest CLI validation could not run: ${error.message}`);
+        continue;
+      }
+    }
+    const outcome = runOfficialManifestValidation(currentPath, {
+      run,
+      cliPath: resolvedCliPath,
+      nodePath,
+    });
+    if (outcome.ok) continue;
+    if (outcome.kind === "invalid-manifest") errors.push(outcome.message);
+    else serviceFailures.push(outcome.message);
+  }
+  const exitCode =
+    errors.length > 0
+      ? MANIFEST_VALIDATION_EXIT_CODES.invalid
+      : serviceFailures.length > 0
+        ? MANIFEST_VALIDATION_EXIT_CODES.serviceFailure
+        : MANIFEST_VALIDATION_EXIT_CODES.passed;
+  return { errors, serviceFailures, warnings, exitCode };
+}
+
 function parseArguments() {
   const args = process.argv.slice(2);
-  const values = new Map();
+  const values = {};
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
-    if (argument === "--json") values.set("manifestPath", resolve(args[++index] ?? ""));
-    if (argument === "--xml") values.set("xmlManifestPath", resolve(args[++index] ?? ""));
+    if (argument === "--json") values.manifestPath = resolve(args[++index] ?? "");
+    if (argument === "--xml") values.xmlManifestPath = resolve(args[++index] ?? "");
+    if (argument === "--offline") values.offline = true;
   }
   return values;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const errors = await validateManifests(parseArguments());
-  if (errors.length > 0) {
-    console.error("Manifest validation failed:");
-    errors.forEach((error) => console.error(`  - ${error}`));
-    process.exit(1);
+  const options = parseArguments();
+  const result = await runManifestValidation(options);
+  if (result.errors.length > 0) {
+    console.error("Manifest validation failed (invalid manifest or command contract):");
+    result.errors.forEach((error) => console.error(`  - ${error}`));
+    result.serviceFailures.forEach((error) => console.error(`  - ${error}`));
+    process.exit(MANIFEST_VALIDATION_EXIT_CODES.invalid);
   }
-  console.log(
-    "Manifest validation passed: JSON/XML command identity, labels, and destinations match.",
-  );
+  if (result.serviceFailures.length > 0) {
+    console.error(
+      "Manifest validation could not complete because of a network or validation-service failure (not reported as an invalid manifest):",
+    );
+    result.serviceFailures.forEach((error) => console.error(`  - ${error}`));
+    process.exit(MANIFEST_VALIDATION_EXIT_CODES.serviceFailure);
+  }
+  if (result.warnings.length > 0) {
+    console.log(
+      "Manifest validation passed locally (offline): JSON/XML command identity, labels, destinations, published JSON schema, and local JSON CLI validation passed; remote XML CLI validation was skipped.",
+    );
+  } else {
+    console.log(
+      "Manifest validation passed: JSON/XML command identity, labels, and destinations match; Microsoft office-addin-manifest CLI validation passed for both manifests.",
+    );
+  }
 }

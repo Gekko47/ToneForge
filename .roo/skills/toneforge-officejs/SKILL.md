@@ -25,7 +25,7 @@ Trigger phrases: "read the Word document", "probe Word capabilities", "apply Cha
 
 ## Entry point — always use the wrapper
 
-Do not call `Office.run` directly. Route all host access through
+Do not call `Word.run` directly. Route all host access through
 `runInWord` from `src/shared/office/officeHelpers.ts`:
 
 ```ts
@@ -39,10 +39,10 @@ await runInWord(async (context: Office.Context) => {
 });
 ```
 
-`runInWord` prefers `Word.run` and falls back to a legacy `Office.run` only for
-test doubles ([`officeHelpers.ts`](../../../src/shared/office/officeHelpers.ts:50)).
-`Office.run` does not exist in the real Word runtime, so nothing new may call it
-directly.
+`runInWord` uses `Word.run` only; the host namespace has no `run` member, and
+`runInWord` throws `Word.run is not available` when the Word global is absent
+([`officeHelpers.ts`](../../../src/shared/office/officeHelpers.ts:50)). Nothing
+may call `Word.run` or a namespace run entry point directly.
 
 Helpers in `src/shared/office/officeHelpers.ts`:
 
@@ -87,9 +87,11 @@ includes it.
 
 ## Testing
 
-`tests/setup.ts` provides a minimal `Office` mock (`run`, `roamingSettings`,
-`InsertBreakBehavior`). Use it to test `word/` modules without a live Word
-instance. Fixtures live in `tests/fixtures/`.
+`tests/setup.ts` installs the default host from `tests/helpers/wordHost.ts`:
+`Word.run` is backed by Microsoft's `OfficeMockObject`, and the `Office` global
+supplies `roamingSettings`, `InsertBreakBehavior` and `AsyncResultStatus` with
+no `run`. Use it (or `createWordHost`/`installWordHost`) to test `word/` modules
+without a live Word instance. Fixtures live in `tests/fixtures/`.
 
 Live Word verification is a **human** gate: `npm run host:matrix` currently
 reports 0 fully passing hosts, and the evidence is recorded in
@@ -99,7 +101,7 @@ reports 0 fully passing hosts, and the evidence is recorded in
 
 This skill is an instruction package — it registers no new executable tools.
 Live Word verification requires sideloading (`npm run sideload`) and cannot run
-headless; unit tests use the `tests/setup.ts` mock instead.
+headless; unit tests use the `tests/setup.ts` default host instead.
 
 ## Referenced resources
 

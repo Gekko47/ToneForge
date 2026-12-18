@@ -4,14 +4,21 @@ The canonical release status and open gate list are in
 [`ROADMAP.md`](../ROADMAP.md). This file is the evidence record for real Word
 hosts; it is not a replacement plan.
 
-**Current evidence status: PARTIAL.** Desktop Word has recorded the Stage 01
-probe, the Stage 18 text-mutation smoke, and one end-to-end semantic revision
-apply (2026-10-16). Web Chrome, web Edge, Mac, and the newer Phase C/E host paths
-remain open.
+**Current evidence status: PARTIAL.** Desktop Word with the add-in-only manifest
+(`manifest.xml`) has recorded the Stage 01 probe, the Stage 18 text-mutation
+smoke, and one end-to-end semantic revision apply (2026-10-16). The unified
+manifest (`manifest.json`) is required evidence alongside the add-in-only
+manifest for Word on Windows, Word on the web (Chrome), and Word on the web
+(Edge); no unified-manifest evidence has been recorded yet. The web add-in-only
+paths, Mac (out of scope), and the newer Phase C/E host paths remain open. The
+release gate requires all six host + manifest pairs (3 hosts × 2 manifests) to
+record Sideload, Task pane, and Probe as PASS.
 
 ## Evidence rules
 
 - Record the host product, version, browser/engine, build, and date.
+- Record the manifest variant for every row: **Add-in only (manifest.xml)** or
+  **Unified (manifest.json)**.
 - Record the exact capability result and any exception.
 - Mark unsupported behavior explicitly; do not infer it from unit tests.
 - Use a fresh disposable document for mutation checks.
@@ -20,21 +27,202 @@ remain open.
 
 ## Local debugging workflow
 
-ToneForge supports two equivalent local Word debugging entry points:
+ToneForge supports two equivalent local Word debugging entry points, for both
+[`manifest.xml`](../manifest.xml) and the unified
+[`manifest.json`](../manifest.json):
 
 1. **Visual Studio Code / Edge WebView2:** select **Word Desktop (Edge
-   Chromium)** in **View** | **Run** and press F5. The tracked
-   [`launch.json`](../.vscode/launch.json) and [`tasks.json`](../.vscode/tasks.json)
-   start the existing Webpack server, sideload the add-in, open Word, and attach
-   the Microsoft Debugger for Edge extension. This requires that extension to be
-   installed in Visual Studio Code.
-2. **Terminal workflow:** the existing `office-addin-debugging` commands.
+   Chromium)** for `manifest.xml`, or **Word Desktop (Edge Chromium, Unified
+   Manifest)** for `manifest.json`, in **View** | **Run** and press F5. The
+   tracked [`launch.json`](../.vscode/launch.json) and
+   [`tasks.json`](../.vscode/tasks.json) start the Webpack server, sideload the
+   manifest, open Word, and attach Visual Studio Code's built-in `msedge`
+   debugger with `useWebView: true`. An extra debugger extension is not required
+   for this configuration; follow [Microsoft's debug page](https://learn.microsoft.com/office/dev/add-ins/testing/debug-desktop-using-edge-chromium)
+   and accept the **WebView Stop On Load** prompt to attach. The unified-manifest
+   path requires Office Version 2304 / Build 16320.20000 or later **and** a
+   signed-in Microsoft 365 account for the Agents Toolkit CLI.
+2. **Terminal workflow:** the `office-addin-debugging` commands.
 
 ```text
 npm run dev
-npm run sideload
-npm run stop
+npm run sideload        # manifest.xml
+npm run sideload:json   # manifest.json (unified manifest)
+npm run stop            # manifest.xml
+npm run stop:json       # manifest.json (unified manifest)
 ```
+
+**Unified-manifest prerequisite (2026-12-18 live diagnosis).** Before the
+unified debug/sideload path can register, sign in once from an interactive
+terminal and verify the account:
+
+```text
+npx -p @microsoft/m365agentstoolkit-cli atk auth login m365
+npx -p @microsoft/m365agentstoolkit-cli atk auth list m365
+```
+
+The second command must report `Your Microsoft 365 account is:`; a cached token
+can expire (the 2026-12-18 diagnosis found an expired cached MOS3 token and
+`atk 1.1.19` printing ``Use `atk auth login m365` to log in to Microsoft 365
+account.``). Do not record a host PASS from sign-in alone, and do not attempt an
+interactive sign-in during automated verification.
+
+`start:desktop:json`, `sideload:json`, `start:web:json`, and `stop:json` are
+wired through [`scripts/unified-debug.mjs`](../scripts/unified-debug.mjs). For
+runs that register the add-in, its preflight runs `atk auth list m365`
+non-interactively (with a timeout, resolving the locally installed
+`@microsoft/m365agentstoolkit-cli/cli.js` first, then the Windows
+`node_modules/.bin/atk.cmd` or POSIX `node_modules/.bin/atk` shim) before
+starting a dev server or touching the registry. On failure it exits non-zero
+quickly with an actionable error distinguishing not-signed-in,
+unable-to-check/network, and registration failure; it prints no token or
+account email. The launcher also refuses to clobber an existing `manifest.xml`
+registration for the production add-in Id — including legacy path-keyed
+registry entries reported with an empty id by reading the registered manifest
+path — and prints the exact `npm run stop` + close-every-Word-window steps
+instead of forcing Word closed or stopping a user session.
+
+No-registration modes skip the atk sign-in and manifest.xml conflict preflight:
+`--no-sideload`, `--local` (the disk/launch-only path never calls
+`registerAddIn`), and the web dev-server-only mode. `start:web:json` now runs
+through the launcher with platform `web` and `--no-sideload`; the platform
+argument is normalized case-insensitively to `desktop` or `web` before mode and
+preflight decisions, so `WEB`/`Web` cannot fall through to the registering
+desktop path. It calls the library `startDebugging` with `appType: "web"` and
+`enableSideload: false`, owns/verifies the dev server, and propagates failures
+as non-zero exit codes (instead of the unwrapped CLI's silent exit 0). The
+session intentionally leaves the dev server it started running for the browser
+debug session; stop it with `npm run stop:json`. Every start that reaches
+`startDebugging` rewrites a ToneForge session marker (`registered`, `mode`, and
+`owned`) in the temp debug info, replacing any pre-existing legacy or registered
+marker while preserving `devServer.processId` for the library. Non-registering
+sessions (`start:web:json`, `--no-sideload`, `--local`) never call
+`stopDebugging`, unregister, or `atk` when the marker is present with
+`registered: false`: an owned session stops only its recorded owned PID and
+clears temp state; a session reusing a pre-existing server leaves that server
+running and preserves its library PID record while keeping a non-destructive
+unowned marker, so repeated `stop:json` remains a no-op and cannot unregister the
+prior manifest. When a non-registering owned start fails (readiness,
+`startDebugging`, proxy verification, or signal cleanup), cleanup stops the
+owned server, clears its PID state, and then writes a marker-only record
+(`registered: false`, `mode`, `owned: false`, `devServer: {}`) so a later
+`stop:json` is a safe no-op and never calls `stopDebugging`; failure to write
+that marker is reported as an actionable error. Registering sessions
+(`registered: true`) keep `stopDebugging` cleanup: it unregisters/clears dev
+settings and stops the recorded dev server PID, including a pre-existing server
+owned by an earlier session. Legacy temp files without any marker keep the
+prior stop behavior; a legacy non-registering marker without `owned` keeps the
+prior owned-PID behavior. A non-registering marker with no owned PID clears only
+the marker and touches no process or registration.
+
+`startDebugging`/`stopDebugging` are called as the `office-addin-debugging`
+library API, so exceptions propagate instead of the previous CLI behavior that
+logged errors and exited 0; on error the executable flushes its error output and
+exits explicitly so a lingering Node-debugger reconnect timer cannot keep a
+failed process alive. The launcher owns the dev server it starts: on success the
+server stays running for the debug or browser session and its PID plus the
+ToneForge session marker are recorded in `%TEMP%\office-addin-debugging.json`
+for `npm run stop:json`; the marker is rewritten after every successful
+`startDebugging` even when a prior file or pre-existing server exists. On failure
+only the dev server started by that run is stopped. Its temporary PID state is
+cleared only after termination succeeds (a failed kill retains the PID record
+for retry and reports the cleanup failure), a missing PID file is reported
+distinctly from a mismatch or clear failure, and a pre-existing dev server is
+never killed. For a non-registering failure, once that owned PID state is
+cleared the cleanup writes the marker-only safe record (including after
+SIGINT/SIGTERM cleanup) so a later `stop:json` cannot fall back to
+`stopDebugging`; a failure to write that safe marker, or the non-registering
+success marker, is reported as a non-zero error rather than silent success.
+While an owned dev server is live from PID save through readiness
+polling, `startDebugging`, and proxy verification, one-shot SIGINT/SIGTERM
+handling runs that cleanup before re-raising/exiting; listeners are removed only
+after all readiness checks succeed. `office-addin-debugging` catches packager
+and Node-debugger start errors and still resolves; when `--debug-method proxy`
+requests a packager or Node debugger, the launcher verifies the packager status
+endpoint (`http://localhost:8081/status`) after `startDebugging` with a bounded
+timeout and fails non-zero if it is unreachable. Proxy mode rejects custom
+`--packager-host`/`--packager-port` values (and matching npm config env values)
+before starting the dev server because the installed `office-addin-debugging`
+always starts its Node debugger against `localhost:8081` with no arguments.
+Blank packager host/port values from the CLI or empty npm config entries
+normalize to `localhost:8081` before they are forwarded, so empty values use
+the default endpoint instead of producing an invalid `http://:/status` URL.
+Node-debugger readiness is inferred from that endpoint rather than probed
+separately.
+
+**Previous silent failure (2026-12-18).** On Word 16.0.20625.20232 with Edge
+WebView2 159.0.4402.55 and `atk` 1.1.19, `npm run start:desktop:json -- --app
+Word` (and the VS Code **Word Desktop (Edge Chromium, Unified Manifest)** F5
+task) failed during registration with HTTP 401 because no Microsoft 365 account
+was signed in; `office-addin-debugging` caught that error and its CLI exited 0
+after ~30 s, orphaning the detached Webpack dev server on port 3000. Manifests
+validated offline and the Office version satisfied the unified-manifest
+requirement, so this was not a manifest-structure or Office-version defect.
+This diagnosis is tooling context only, not host-gate evidence:
+`word-host-evidence` remains pending.
+
+In `office-addin-dev-settings@4.0.1` the web sideload URL generator requires
+`defaultSettings.sourceLocation`, which the JSON manifest parser does not
+populate, so `office-addin-debugging start manifest.json web` without
+`--no-sideload` fails. The unified desktop registration path calls
+`atk install` / `atk uninstall` from the Agents Toolkit CLI through
+`office-addin-dev-settings`, so it needs a signed-in Microsoft 365 account and
+network access. That CLI is a dev-only required peer of
+`office-addin-dev-settings@4.0.1`: the package declares
+`@microsoft/m365agentstoolkit-cli` `^1.1.11` in `peerDependencies` with no
+optional marker, and npm installs `@microsoft/m365agentstoolkit-cli@1.1.19`
+with its `@microsoft/teamsfx-api` / `@microsoft/teamsfx-core` packages. This is
+a registration dependency only, not an Agents Toolkit project structure or CLI
+migration; no Agents Toolkit package is declared in `package.json`. ADR-0159's
+pre-upgrade check inspected only direct `dependencies` and missed the peer; the
+amended record corrects that. The registration path runs an unpinned
+`npx -p @microsoft/m365agentstoolkit-cli atk install/uninstall`, so it can fetch
+the CLI at runtime. **Install-script caveat (secondary troubleshooting):** npm
+12 blocks the toolkit CLI `postinstall` (`node deletePS1.js`) and the `keytar` /
+`@azure/msal-node-extensions` install scripts, so the native `keytar` binding is
+absent. The 2026-12-18 live diagnosis confirmed the 401 was the missing sign-in,
+not the blocked scripts; treat the scripts caveat as secondary if sign-in
+succeeds but token persistence still fails
+(`npm approve-scripts --allow-scripts-pending`). `atk install/uninstall` has
+not been exercised beyond that failed preflight diagnosis; it may still fail or
+degrade, and `npm run sideload:json` is unverified in a real host so far.
+
+**Manifest-switch rule.** Both manifests share the same add-in Id, and Word
+retains the registered manifest until it is unregistered and Word is closed
+completely. Before switching manifests, run the stop command for the current
+manifest and close every Word window:
+
+```text
+npm run stop          # current manifest is manifest.xml
+npm run stop:json     # current manifest is manifest.json
+# close every Word window — a background Word process keeps the registration
+npm run sideload      # or npm run sideload:json
+```
+
+The unified launcher detects an existing registration of the production add-in
+Id to `manifest.xml` (including legacy path-keyed entries with an empty id) and
+fails with this exact stop + close-Word sequence rather than silently replacing
+it; no-registration modes (`--no-sideload`, `--local`, web dev-server-only) skip
+that guard because they do not register. Cleanup: end every session with the
+matching stop command (`npm run stop`, `npm run stop:json`, or for the web
+dev-server-only session `npm run stop:json`); closing Word or the server window
+does not reliably unregister the add-in. `npm run stop:json` respects the
+ToneForge session marker: registering sessions invoke `stopDebugging`, which
+unregisters/clears dev settings and stops the recorded dev server PID (including
+a pre-existing server from an earlier session). Non-registering sessions with a
+`registered: false` marker stop only a dev server they own and clear temp state
+without calling `stopDebugging` or unregistering; if they reused a pre-existing
+server, stop leaves that server and its PID record intact and keeps a
+non-destructive no-op marker. Legacy temp files without the marker keep the
+prior behavior. Also verify no listener remains
+on port 3000 after a failed preflight (`netstat -ano | findstr :3000`) and check
+`%TEMP%\office-addin-debugging.json`. A failed registering run cleans it up,
+except that a PID record is intentionally retained for retry when stopping the
+owned dev server failed; a non-registering failure deliberately leaves a
+marker-only safe record (`registered: false`, `owned: false`, `devServer: {}`)
+so a later `stop:json` is a safe no-op and never calls `stopDebugging`, and
+`stop:json` clears that marker-only state. A failure to write that safe marker
+is reported as a non-zero error.
 
 For F5, record whether the pre-launch task started, Word opened, the webview
 attached, breakpoints fired, and Shift+F5 completed cleanup. Microsoft documents
@@ -44,8 +232,28 @@ developer tools.
 
 The `sideload` step loads the add-in in Word; Edge/WebView2 developer tools and
 Microsoft runtime logging are used when host-level diagnostics are required.
-Closing Word or the server does not reliably unregister the add-in, so every
-session must end with `npm run stop`.
+Enable runtime logging with `npx office-addin-dev-settings runtime-log --enable`
+and pass `--dev-tools` to `start` (for example
+`npm run start:desktop -- --dev-tools`) where the host supports it. Closing Word
+or the server does not reliably unregister the add-in, so every session must
+end with the matching stop command (`npm run stop` or `npm run stop:json`).
+
+An optional, test-only automated in-host smoke aid exists (`npm run host:smoke`
+or `node scripts/host-smoke.mjs`, ADR-0159 Phase 4). It uses a unique test-only
+manifest, an inert dev-only `smoke-commands.html` FunctionFile stub, and a
+read-only test page, posts a non-content result to a fixed localhost-only
+TestServer on port 4201 (no `--port` option), and reports host readiness only.
+The harness owns its dev server on port 3000, fails fast if that port is already
+in use rather than reusing or stopping the existing process, and on cleanup
+terminates only its own dev-server child and unregisters only the test manifest
+through narrow `office-addin-dev-settings` APIs — it does not use the global
+stop command or global PID file and does not touch production registration. It
+is not wired into `npm run verify` or CI, does **not** replace, populate, or
+change any host-matrix row or required evidence below, and does not satisfy the
+ADR-0051 human Word-host gate. Do not record its result as host-matrix evidence;
+all required rows and pending evidence remain unchanged. See
+[`docs/onboarding.md`](onboarding.md) for prerequisites, commands, cleanup, and
+the port-conflict behavior.
 
 Microsoft 365 Agents Toolkit is a project creation/import environment for
 Microsoft 365 apps, agents, and Office Add-ins. It is not a drop-in debugger for
@@ -75,12 +283,13 @@ npm run stop          # unregister first, or Word keeps the old manifest
 npm run sideload      # re-register with the new manifest
 ```
 
-Both npm scripts operate on [`manifest.xml`](../manifest.xml), which is the
-manifest the Office Add-in debugging tool registers. The unified
-[`manifest.json`](../manifest.json) is the deployment manifest and is validated
-in CI, but a local sideload does not read it — which is exactly why a control
-added to only one of the two files produces a build that passes every check and
-a Word that has never heard of it.
+Both manifests now have local sideload paths, but switching between them
+requires the manifest-switch rule above: stop the current manifest, close every
+Word window, then register the other manifest. Because both manifests share the
+add-in Id, Word retains whichever was registered first until it is unregistered
+and closed. The controls in both files must still match — which is exactly why a
+control added to only one of the two files produces a build that passes every
+check and a Word that has never heard of it.
 
 If the ribbon or context menu is still missing after that, the cause is not in
 this repository, and an absent control is not by itself evidence of a rejected
@@ -93,7 +302,13 @@ own logs and UI diagnostics to establish the cause. Check, in order:
    declare the same controls. A control in one and not the other is the most
    common cause, and it fails silently.
 2. **`npm run validate`.** `scripts/validate-manifest.mjs` checks the JSON
-   against the schema and verifies referenced files exist. The schema check in
+   against the schema, verifies referenced files exist, and invokes Microsoft's
+   installed `office-addin-manifest` CLI for both manifests. JSON CLI validation
+   is local; XML CLI validation requires network access and sends `manifest.xml`
+   to Microsoft's validation gateway. For offline work use
+   `npm run validate -- --offline`, which keeps the schema/parity checks and
+   local JSON CLI validation, skips only the remote XML CLI check, and prints a
+   loud warning. The schema check in
    `tests/unit/commands/commandContracts.test.ts` catches the shape errors that
    a real Word only reports as "the add-in did not load".
 3. **The shared runtime.** `Office.ribbon.requestUpdate` and
@@ -115,12 +330,15 @@ after a control is pressed.
 
 ## Host matrix
 
-| Host                     | Version | Browser/engine    | Sideload | Task pane | Probe   | Current evidence                                                                                                                                                                          |
-| ------------------------ | ------- | ----------------- | -------- | --------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Word on Windows          | unknown | Edge WebView2 153 | PASS     | PASS      | PARTIAL | Desktop text insert/replace and tracking smoke, and one semantic revision apply (2026-10-16), recorded below. Breaks/styles remain false; Phase C/E and accessibility matrix remain open. |
-| Word on the web (Chrome) | —       | Chrome            | PENDING  | PENDING   | PENDING | Not recorded. A debug path now exists via **Word on the Web (Chrome)** in [`.vscode/launch.json`](../.vscode/launch.json); no evidence has been collected yet.                            |
-| Word on the web (Edge)   | —       | Edge              | PENDING  | PENDING   | PENDING | Not recorded. A debug path now exists via **Word on the Web (Edge)** in [`.vscode/launch.json`](../.vscode/launch.json); no evidence has been collected yet.                              |
-| Word on Mac              | —       | Safari/WebKit     | PENDING  | PENDING   | PENDING | Not recorded. Out of scope: Mac is not a release commitment and no Mac hardware is available, so no Safari/WebKit debug configuration is provided.                                        |
+| Host                     | Manifest                   | Version | Browser/engine    | Sideload | Task pane | Probe   | Current evidence                                                                                                                                                                                                                                                                                                  |
+| ------------------------ | -------------------------- | ------- | ----------------- | -------- | --------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Word on Windows          | Add-in only (manifest.xml) | unknown | Edge WebView2 153 | PASS     | PASS      | PARTIAL | Desktop text insert/replace and tracking smoke, and one semantic revision apply (2026-10-16), recorded below. Breaks/styles remain false; Phase C/E and accessibility matrix remain open.                                                                                                                         |
+| Word on Windows          | Unified (manifest.json)    | unknown | Edge WebView2     | PENDING  | PENDING   | PENDING | Not recorded. Required unified-manifest evidence is blocked by the personal-account requirement: every supported unified sideload route uses `atk` or a Microsoft 365 tenant catalog and needs a Microsoft 365 work/school account; there is no supported non-`atk` route. Requirement retained; release blocked. |
+| Word on the web (Chrome) | Add-in only (manifest.xml) | —       | Chrome            | PENDING  | PENDING   | PENDING | Not recorded. A debug path now exists via **Word on the Web (Chrome)** in [`.vscode/launch.json`](../.vscode/launch.json); no evidence has been collected yet.                                                                                                                                                    |
+| Word on the web (Chrome) | Unified (manifest.json)    | —       | Chrome            | PENDING  | PENDING   | PENDING | Not recorded. Required unified-manifest evidence is blocked by the personal-account requirement (unified sideload needs a Microsoft 365 work/school account; there is no supported non-`atk` route). Requirement retained; release blocked.                                                                       |
+| Word on the web (Edge)   | Add-in only (manifest.xml) | —       | Edge              | PENDING  | PENDING   | PENDING | Not recorded. A debug path now exists via **Word on the Web (Edge)** in [`.vscode/launch.json`](../.vscode/launch.json); no evidence has been collected yet.                                                                                                                                                      |
+| Word on the web (Edge)   | Unified (manifest.json)    | —       | Edge              | PENDING  | PENDING   | PENDING | Not recorded. Required unified-manifest evidence is blocked by the personal-account requirement (unified sideload needs a Microsoft 365 work/school account; there is no supported non-`atk` route). Requirement retained; release blocked.                                                                       |
+| Word on Mac              | Add-in only (manifest.xml) | —       | Safari/WebKit     | PENDING  | PENDING   | PENDING | Not recorded. Out of scope: Mac is not a release commitment and no Mac hardware is available; this row is not part of the six required release-gate pairs.                                                                                                                                                        |
 
 ## Desktop evidence — 2026-09-22
 
@@ -198,7 +416,8 @@ accessibility, provider, and performance evidence, plus the web and Mac hosts.
 
 Reported by the maintainer on Windows 11 with Word Desktop (Edge WebView2),
 sideloaded with the documented workflow. The Word version and build were not
-recorded.
+recorded. This evidence was collected with the add-in-only manifest
+(`manifest.xml`); unified-manifest evidence is pending.
 
 ### Semantic revision apply
 
@@ -226,18 +445,87 @@ What this does **not** record, and must not be read into it:
 
 ## Required remaining procedure
 
-For each host, build and sideload with the current documented workflow, and
-record which Word version/build and browser engine were used:
+The release gate requires six host + manifest evidence pairs: Word on Windows,
+Word on the web (Chrome), and Word on the web (Edge), each with both the
+add-in-only manifest (`manifest.xml`) and the unified manifest (`manifest.json`).
+Every required row must record Sideload, Task pane, and Probe as PASS. For each
+pair, build with `npm run build`, register/sideload using the host-qualified
+route below, and record the manifest variant, Word version/build, browser engine,
+and date.
 
-```text
-Build:    npm run build
-Sideload: npm run sideload
-Cleanup:  npm run stop
-```
+**Unified-manifest evidence.** Collect `manifest.json` evidence using the unified
+debug/sideload path described in **Local debugging workflow** (`npm run
+sideload:json`, the VS Code **Word Desktop (Edge Chromium, Unified Manifest)** F5
+configuration, or `npm run start:web:json`, which serves the dev server only).
+First complete the explicit `atk auth login m365` prerequisite and verify with
+`atk auth list m365`; `atk auth login m365` requires a Microsoft 365 work/school
+(Entra ID) account. A personal Microsoft account cannot complete unified
+sideload, and there is no supported non-`atk` sideload/install route (the
+network-share catalog excludes unified manifests; web **Upload My Add-in** is
+XML-only; manual WEF registry edits are unsupported). Do not attempt
+workarounds and do not record PASS without a real host run. For runs that
+register the add-in, the debug launcher preflights this sign-in and fails
+non-zero before starting the dev server or touching the registry if it is not
+usable. No-registration modes (`--no-sideload`, `--local`, `start:web:json`)
+skip that preflight and their `stop:json` path does not unregister the
+manifest. Because of this personal-account blocker the three unified rows stay
+PENDING and release stays blocked; the three add-in-only XML rows remain
+collectible now (Windows desktop `manifest.xml` and Word on the web via **Upload
+My Add-in** in Chrome/Edge).
+Unified-manifest sideloading on Word on Windows requires Office Version 2304
+(Build 16320.20000) or later, and its Windows registration path carries the
+Agents Toolkit CLI caveat noted above. Microsoft documents that sideloading a
+unified-manifest add-in on Windows has the effect of sideloading it to Office on
+the web in the same account
+([Microsoft: sideload with the unified manifest](https://learn.microsoft.com/office/dev/add-ins/testing/sideload-add-in-with-unified-manifest)).
+Qualify that in the host: after a Windows unified sideload, open Word on the web
+with the same account and browser, confirm the add-in actually appears and runs
+its checks, and record the web Word version/build, browser/engine, and date
+rather than inferring web evidence from the Windows result. Microsoft also lists
+unified-manifest support for current Word on Mac, but Mac remains out of scope
+for ToneForge's required pairs. Switching manifests requires stopping the current
+manifest and closing every Word window before sideloading the other one (see
+**Manifest-switch rule**).
 
-For each host:
+**Host-qualified sideload routes.** The desktop commands `npm run sideload` and
+`npm run sideload:json` target Word on Windows only; do not use them for web
+rows. Register/sideload using the route for that host:
 
-1. Build with `npm run build` and sideload using `npm run sideload`.
+- **Word on Windows, Add-in only (`manifest.xml`)**: `npm run sideload` (cleanup
+  `npm run stop`) or the VS Code **Word Desktop (Edge Chromium)** F5
+  configuration.
+- **Word on Windows, Unified (`manifest.json`)**: sign in with
+  `npx -p @microsoft/m365agentstoolkit-cli atk auth login m365` and verify with
+  `npx -p @microsoft/m365agentstoolkit-cli atk auth list m365`, then
+  `npm run sideload:json` (cleanup `npm run stop:json`) or the VS Code **Word
+  Desktop (Edge Chromium, Unified Manifest)** F5 configuration.
+  `atk auth login m365` requires a Microsoft 365 work/school account; a personal
+  Microsoft account cannot complete this route and has no supported non-`atk`
+  alternative, so this row is blocked until a work/school account is available.
+  The unified Windows path carries the Agents Toolkit CLI caveat noted above;
+  the launcher preflight distinguishes not-signed-in, unable-to-check, and
+  registration failure and never kills a pre-existing dev server.
+- **Word on the web (Chrome/Edge), Add-in only (`manifest.xml`)**: use the VS
+  Code **Word on the Web (Chrome)** or **Word on the Web (Edge)** launch
+  configuration (F5), or the `Debug: Word Web Sideload` task. For manual
+  sideloading without the debugger, use **Upload My Add-in** in Chrome or Edge
+  with the XML manifest as described in **Manual sideloading without the
+  debugger** in [`docs/onboarding.md`](onboarding.md); a personal Microsoft
+  account is supported for this XML path. Run one web configuration at a time.
+- **Word on the web (Chrome/Edge), Unified (`manifest.json`)**: use the qualified
+  Windows unified-sideload route in **Unified-manifest evidence** above and
+  confirm the add-in in Word on the web with the same account and matching
+  browser. There is no separate local web debug or sideload route for the
+  unified manifest (`npm run start:web:json` serves the dev server only). This
+  route is blocked for a personal Microsoft account because it requires the
+  work/school-account `atk` sign-in; it stays PENDING. The add-in-only XML rows
+  remain collectible now: Windows desktop with `manifest.xml`, and Word on the
+  web via **Upload My Add-in** with the XML manifest in Chrome or Edge.
+
+1. Register/sideload the required manifest variant in the target host using the
+   route above, open Word, and confirm the ToneForge task pane opens. Record the
+   manifest variant, Word version/build, browser engine, and date; mark Sideload
+   PASS only when registration succeeds.
 2. Confirm the task pane loads with compact Office/Fluent styling; the hamburger
    opens navigation at the narrowest task-pane width, Escape/overlay dismissal
    works, and the active profile/version remains in the fixed header.

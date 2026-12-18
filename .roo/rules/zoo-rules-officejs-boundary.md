@@ -6,7 +6,7 @@ description: Route all Word access through runInWord and never mutate Word direc
 # Office.js Boundary
 
 All Word/Office.js interaction must go through `runInWord` in
-`src/shared/office/officeHelpers.ts`. Direct `Office.run` calls and direct
+`src/shared/office/officeHelpers.ts`. Direct `Word.run` calls and direct
 Word mutations from rules or UI are forbidden.
 
 ## When to use
@@ -17,9 +17,9 @@ Word mutations from rules or UI are forbidden.
 
 ## Rules
 
-### 1. Always use `runInWord`, never `Office.run` directly
+### 1. Always use `runInWord`, never `Word.run` directly
 
-`runInWord` wraps `Office.run` with readiness checks (`ensureOfficeReady`)
+`runInWord` wraps `Word.run` with readiness checks (`ensureOfficeReady`)
 and consistent typing against `Office.Context`. It is the single entry point
 for host access.
 
@@ -36,14 +36,14 @@ await runInWord(async (context) => {
 
 - If you need `Word.RequestContext` (not just `Office.Context`), narrow the
   parameter inside the callback — do not import `Word` types directly.
-- Never call `Office.run` inline in a component, command, or rule module.
+- Never call `Word.run` inline in a component, command, or rule module.
 
 **Evidence:** `runInWord` in `src/shared/office/officeHelpers.ts`;
 `toneforge-officejs` skill "Entry point — always use the wrapper".
 
 ### 2. Only `src/word/revisionAdapter.ts` mutates Word
 
-Rules and UI must never call `Office.run` to mutate the document. All changes
+Rules and UI must never call `Word.run` to mutate the document. All changes
 flow through `ChangePlan` → `applyChangePlan()` in `revisionAdapter.ts`.
 
 - ESLint enforces this: `ui/*` (`taskpane/`, `commands/`) may not import

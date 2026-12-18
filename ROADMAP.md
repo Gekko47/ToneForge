@@ -139,7 +139,7 @@ The original 00–28 stage map remains preserved. Status meanings:
 | Stage | Scope                      | Status                          | Evidence and qualification                                                                                                                                                                                                                                                                                                                                                                                    |
 | ----- | -------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 00    | Repository discovery       | PASS                            | Baseline files and repository inventory exist.                                                                                                                                                                                                                                                                                                                                                                |
-| 01    | Office.js capability spike | PASS WITH DOCUMENTED LIMITATION | Desktop Word probe and live tracked text smoke are recorded in [`manual-verification`](docs/manual-verification.md). Web Chrome, web Edge, and Mac remain untested; styles and breaks remain false on the tested host.                                                                                                                                                                                        |
+| 01    | Office.js capability spike | PASS WITH DOCUMENTED LIMITATION | Desktop Word probe and live tracked text smoke with the add-in-only manifest are recorded in [`manual-verification`](docs/manual-verification.md). Unified-manifest evidence is required and pending; web Chrome, web Edge, and Mac remain untested; styles and breaks remain false on the tested host.                                                                                                       |
 | 02    | Scaffold                   | PASS                            | Build, manifest JSON/XML fallback, assets, tests, CI, and hooks exist.                                                                                                                                                                                                                                                                                                                                        |
 | 03    | Cline governance           | PASS                            | `.cline` rules and 11 canonical skills in both `.cline/skills` and the synced `.roo/skills` root exist, and `npm run skills:validate` enforces parity.                                                                                                                                                                                                                                                        |
 | 04    | Domain model               | PASS                            | Core Zod contracts and tests exist.                                                                                                                                                                                                                                                                                                                                                                           |
@@ -165,7 +165,7 @@ The original 00–28 stage map remains preserved. Status meanings:
 | 24    | Performance                | PASS WITH DOCUMENTED LIMITATION | Debounce, bounded batches, cancellation, and finding-list pagination exist; live 50k-word and edit-to-finding measurements remain pending.                                                                                                                                                                                                                                                                    |
 | 25    | Security/privacy           | PASS WITH DOCUMENTED LIMITATION | Separate consent, minimization, response validation, protection checks, and privacy documentation exist; key encryption and formal security review remain limitations.                                                                                                                                                                                                                                        |
 | 26    | Test/review                | PASS                            | `npm run test` and `npm run test:coverage` pass. The V8 gate is 80% across the configured exercised-core modules with `all: false`, avoiding Windows path-case duplicates; the taskpane layer and entrypoint TSX files are excluded from the V8 coverage gate and are verified by component tests and the production build.                                                                                   |
-| 27    | Manual Word verification   | PARTIAL                         | Desktop evidence exists; web Chrome, web Edge, Mac, and new Phase C/E paths are incomplete.                                                                                                                                                                                                                                                                                                                   |
+| 27    | Manual Word verification   | PARTIAL                         | Desktop add-in-only manifest evidence exists; unified-manifest evidence (required for Word on Windows, Word on the web (Chrome), and Word on the web (Edge)) is pending; web add-in-only paths, Mac (out of scope), and new Phase C/E paths are incomplete.                                                                                                                                                   |
 | 28    | Release candidate          | BLOCKED                         | Version/manifests/build, coverage, staging, and package checks are prepared, but Stage 27 and release acceptance gates are not complete.                                                                                                                                                                                                                                                                      |
 
 ## Semantic review ledger (added 2026-10-02)
@@ -294,11 +294,146 @@ Changes. The existing mutation path remains fail-closed through
 [`applyReviewedPlan()`](src/reformat/orchestrator.ts) and
 [`revisionAdapter.ts`](src/word/revisionAdapter.ts).
 
+### ADR-0159 Phase 4 — Office testing toolkit (2026-12-18)
+
+Recorded under ADR-0159 in [`docs/decision-log.md`](docs/decision-log.md).
+Status: **IMPLEMENTED, HOST-UNVERIFIED**.
+
+- **Toolchain:** the latest published Microsoft testing-toolkit releases are
+  installed: `office-addin-debugging@^7.0.1`, `office-addin-dev-certs@^3.0.1`,
+  `office-addin-dev-settings@^4.0.1`, `office-addin-manifest@^3.0.1`,
+  `office-addin-mock@^4.0.1`, `office-addin-test-helpers@^3.0.1`, and
+  `office-addin-test-server@^3.0.1`, with the required
+  `@microsoft/m365agentstoolkit-cli` peer accepted as a dev-only registration
+  dependency. `npm audit --json` is unchanged at 42 findings (24 moderate,
+  11 high, 7 critical) and `npm audit --omit=dev` remains 1 high (`zod`).
+- **Office boundary mock:** `office-addin-mock` (`OfficeMockObject`) is adopted
+  through [`tests/helpers/wordHost.ts`](tests/helpers/wordHost.ts) for the
+  default setup host and migrated boundary sets (`tests/setup.ts`,
+  `protectionApply`, `rangeResolution`). Suites updated only to `Word.run` and
+  still using custom doubles remain incremental and are listed in ADR-0159.
+- **Manifest CLI:** `office-addin-manifest@3.0.1` with
+  `@microsoft/app-manifest@1.1.4` is integrated into the `npm run validate`
+  executable path for both manifests. JSON validation is local, XML validation
+  uses Microsoft's remote gateway, and `--offline` skips only the remote XML
+  check with a loud warning; the published-schema check runs on every platform.
+- **Unified-manifest evidence:** the host matrix and `npm run release:check`
+  require all six host + manifest pairs, including the unified `manifest.json`
+  rows. Every unified row is pending and blocked by the personal-account
+  limitation recorded in the ADR-0159 2026-12-18 amendment: every supported
+  unified sideload/install route uses `atk` or a Microsoft 365 tenant catalog
+  and requires a Microsoft 365 work/school account, and there is no supported
+  non-`atk` route. The requirement and the six required pairs are retained
+  unchanged, `word-host-evidence` remains pending, and the release check remains
+  **BLOCKED**. The three add-in-only XML rows can still be collected with a
+  personal account (Windows desktop `manifest.xml` and Word web **Upload My
+  Add-in**).
+- **Unified-manifest debug prerequisite (2026-12-18 amendment):** the Windows
+  unified debug/sideload scripts (`start:desktop:json`, `sideload:json`,
+  `start:web:json`, `stop:json`) run through `scripts/unified-debug.mjs`. For
+  registering runs it preflights `atk auth list m365` and the `manifest.xml`
+  registration mapping (including legacy path-keyed entries) before starting a
+  dev server or touching the registry; no-registration modes (`--no-sideload`,
+  `--local`, `start:web:json`) skip that preflight. It fails non-zero instead of
+  the previous silent CLI exit 0 after HTTP 401 (explicit process exit on error
+  even with in-process Node-debugger timers alive), and cleans up only the dev
+  server it started. Every successful `startDebugging` rewrites a ToneForge
+  session marker (`registered`, `mode`, `owned`) alongside compatible
+  `devServer.processId`, replacing any pre-existing legacy or registered marker.
+  `stop:json` for registering sessions calls `stopDebugging` (unregister/clear
+  dev settings and stop the recorded dev server PID, including a pre-existing or
+  earlier-session server); non-registering sessions never unregister or call
+  `atk`, stop only a PID they own, and when reusing a pre-existing server leave
+  it and its PID record intact with a non-destructive unowned marker so repeated
+  stops are no-ops. Marker-only sessions clear safely; legacy marker-less files
+  keep prior behavior. The platform argument is normalized case-insensitively
+  to `desktop` or `web` before mode/preflight decisions. One-shot
+  SIGINT/SIGTERM cleanup is installed immediately after PID save and held
+  through readiness polling, `startDebugging`, and proxy verification, removed
+  only after all readiness checks succeed; a failed kill retains the PID record,
+  and missing PID state is reported distinctly from mismatch/clear failure.
+  `start:web:json` runs the launcher's web dev-server-only mode
+  (`appType: "web"`, `enableSideload: false`) and leaves its owned dev server
+  running for the browser session until `npm run stop:json`. Proxy runs verify
+  `http://localhost:8081/status` after `startDebugging` with a bounded timeout
+  and fail non-zero when unreachable; blank packager host/port values (CLI or
+  empty npm config env) normalize to `localhost:8081` before forwarding, custom
+  non-default packager host/port values are rejected before the dev server starts
+  because installed `office-addin-debugging` always dials its Node debugger at
+  localhost:8081, and Node-debugger readiness is inferred from that endpoint
+  rather than probed separately. Sign in with
+  `npx -p @microsoft/m365agentstoolkit-cli atk auth login m365` and verify
+  before unified registration debugging; `atk auth login m365` requires a
+  Microsoft 365 work/school account (personal Microsoft accounts are not
+  supported). Switch from `manifest.xml` by running `npm run stop` and closing
+  Word first. This is tooling prerequisite context only:
+  `word-host-evidence` remains **pending**, unified host rows remain pending and
+  blocked by the work/school account requirement, and no unified host PASS is
+  claimed.
+- **Test-only host smoke harness:** `npm run host:smoke`
+  ([`scripts/host-smoke.mjs`](scripts/host-smoke.mjs)) is implemented as an
+  opt-in, test-only harness with fixed ports (dev server 3000, Microsoft
+  TestServer 4201), an owned dev-server child, narrow ownership-aware cleanup,
+  abort handling, and a test-only manifest/page. It is not wired into
+  `npm run verify`, CI, or release and has not been executed in a real Word
+  host; passing it would not satisfy `word-host-evidence`.
+- **Live-host probe/diagnostics shape correction and review fixes (agent-assisted, 2026-12-18):**
+  live CDP diagnostics on Word 16.0.20625.20232 (Edge WebView2/Chromium
+  159.0.4402.55) found the request context omits `host`/`requirements`,
+  `Office.context.host` is the string `"Word"`,
+  `Office.context.requirements.isSetSupported("WordApiDesktop", "1.4") ===
+true`, `Office.context.diagnostics.version` is `"16.0.20625.20232"`, and break
+  enums use lowercase keys. `capabilityProbe` and `diagnostics` now read those
+  grounded signals. Break enum resolution is shared between the probe and
+  `revisionAdapter` (`src/word/breakEnums.ts`), accepts live lowercase and
+  PascalCase keys, requires `next`/`line`/`page` plus `After`, and refuses a
+  missing member instead of passing `undefined` to `range.insertBreak`.
+  WordApiDesktop 1.4 queries share `src/shared/office/requirements.ts`
+  (request context first, global `Office.context.requirements` fallback) across
+  the probe, the write-time `rangeResolution` guard, and the
+  `documentReader`/`analysisAcquisition` offset gates; empty host/version
+  strings normalize to null so fallbacks and `(null)` rendering apply. Recheck
+  fixes made the read-gate fallback tests branch-distinguishing, removed an
+  unused probe return field, and moved requirement property reads inside
+  `try`/`catch` so throwing getters return null/false.
+  `supportsStyles`/`supportsParagraphFormat` remain unclassified (live ad-hoc
+  inspection threw property-not-loaded/GeneralException), and the dirty-close
+  prompt after read-only checks is unclassified. This is agent-assisted
+  diagnostic observation only, not host-gate evidence: `word-host-evidence`
+  stays **pending**, unified host rows stay pending, all six required host +
+  manifest pairs remain required, and unified-manifest debug remains blocked on
+  human Microsoft 365 sign-in.
+- **Post-fix live retest (agent-assisted, 2026-12-18):** on the same Word
+  16.0.20625.20232 / WebView2 `Edg/159.0.4402.55` host, the task pane loaded
+  from `manifest.xml` and the probe returned `supportsInsertBreak: true`,
+  `supportsRangedReplacement: true`, `supportsParagraphResolution: true`,
+  `hostName: "Word"`, and `hostVersion: "16.0.20625.20232"`; runtime
+  diagnostics reported `Office.context.host` present with `Word` and the same
+  version and no error lines. Read-only navigation worked with no uncaught
+  exceptions or console errors from the fix; the blank-document
+  `selectionScope` warning persists and the Office.js `unload is not allowed`
+  log remains. `supportsStyles`/`supportsParagraphFormat` still report `false`
+  and remain unclassified, with no blocker check. The session was cleaned up
+  (Word closed Don't Save, `npm run stop`, registry mapping/flags restored, no
+  Word process or debug listeners, no temporary debug info, repository
+  unchanged). Unified-manifest desktop debug remains blocked on a human
+  Microsoft 365 work/school sign-in for `atk auth login m365` (a personal
+  Microsoft account cannot complete unified sideload, and there is no supported
+  non-`atk` route); the launcher preflights/fails non-zero with instructions and
+  leaves no dev server, and the registry currently maps the production Id to
+  `manifest.xml`. This confirms the fix on the live host but is **not** a human
+  host-gate PASS: `word-host-evidence` remains **pending**, unified host rows
+  stay pending and blocked by the work/school account requirement, all six
+  required host + manifest pairs remain required, and the unified manifest
+  still requires a Microsoft 365 work/school account.
+- **Gate:** `word-host-evidence` remains **pending** and release remains
+  **blocked**; a green automated run is not a release claim (ADR-0051).
+
 ### Findings labels, range bounds, and reviewed/raw relocation — 2026-10-19
 
-Recorded under ADR-0155 and ADR-0156. Current baseline: **4209 tests pass**
-across **279 files**, global coverage **93.72% lines/statements**, **84.14%
-branches**, and **95.67% functions**; all thirteen stages of `npm run verify`
+Recorded under ADR-0155 and ADR-0156. Current baseline: **4447 tests pass**
+across **286 files**, global coverage **93.83% lines/statements**, **84.45%
+branches**, and **95.80% functions**; all thirteen stages of `npm run verify`
 are green, build and manifest included.
 
 - **A findings group is named from a declared label, not its category string**
@@ -406,21 +541,21 @@ remains an explicit release gate.
 
 ### Current verification result
 
-| Check               | Result     | Evidence                                                                                                                                                                           |
-| ------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Typecheck           | PASS       | `npm run typecheck`                                                                                                                                                                |
-| Lint                | PASS       | `npm run lint`                                                                                                                                                                     |
-| Format              | PASS       | `npm run format`                                                                                                                                                                   |
-| Tests               | PASS       | `npm run test`: 279 files, 4209 tests                                                                                                                                              |
-| Coverage            | PASS       | `npm run test:coverage`: 93.72% lines, 93.72% statements, 95.67% functions, 84.14% branches; 80% exercised-core gate passes                                                        |
-| Bundle secrets      | PASS       | `npm run secrets:verify-build`: both dev and production bundles are clean of all 5 sentinel values (OpenAI key, OAuth client secret, PKCE verifier, OpenRouter key, Anthropic key) |
-| Host matrix         | OPEN       | `npm run host:matrix`: 4 hosts recorded, **0 fully passing**; the human Word-host gate is open and cannot be closed by automation                                                  |
-| Build               | PASS       | `npm run build:check`; Webpack emits no performance warnings                                                                                                                       |
-| Artifact budgets    | PASS       | `npm run build:check` enforces the 720 KiB JavaScript/initial-page budget                                                                                                          |
-| Manifest validation | PASS       | `npm run validate`                                                                                                                                                                 |
-| Stage verification  | PASS       | `npm run stage:verify` runs the ordered chain and release staging                                                                                                                  |
-| Manual host matrix  | INCOMPLETE | Desktop evidence only — Stage 01 probe, tracked text smoke, and one semantic revision apply (2026-10-16); web Chrome, web Edge, and Mac open                                       |
-| Release check       | BLOCKED    | Hard human Word-host evidence gate is open                                                                                                                                         |
+| Check               | Result     | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Typecheck           | PASS       | `npm run typecheck`                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Lint                | PASS       | `npm run lint`                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Format              | PASS       | `npm run format`                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Tests               | PASS       | `npm run test`: 286 files, 4447 tests                                                                                                                                                                                                                                                                                                                                                                                               |
+| Coverage            | PASS       | `npm run test:coverage`: 93.83% lines, 93.83% statements, 95.80% functions, 84.45% branches; 80% exercised-core gate passes                                                                                                                                                                                                                                                                                                         |
+| Bundle secrets      | PASS       | `npm run secrets:verify-build`: both dev and production bundles are clean of all 5 sentinel values (OpenAI key, OAuth client secret, PKCE verifier, OpenRouter key, Anthropic key)                                                                                                                                                                                                                                                  |
+| Host matrix         | OPEN       | `npm run host:matrix`: 4 hosts, 7 evidence rows (3 required hosts × 2 manifest variants = 6 required pairs), **0 fully passing**; the human Word-host gate is open and cannot be closed by automation                                                                                                                                                                                                                               |
+| Build               | PASS       | `npm run build:check`; Webpack emits no performance warnings                                                                                                                                                                                                                                                                                                                                                                        |
+| Artifact budgets    | PASS       | `npm run build:check` enforces the 720 KiB JavaScript/initial-page budget                                                                                                                                                                                                                                                                                                                                                           |
+| Manifest validation | PASS       | `npm run validate`                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Stage verification  | PASS       | `npm run stage:verify` runs the ordered chain and release staging                                                                                                                                                                                                                                                                                                                                                                   |
+| Manual host matrix  | INCOMPLETE | Add-in-only desktop evidence only — Stage 01 probe, tracked text smoke, and one semantic revision apply (2026-10-16); unified-manifest rows required but blocked by the work/school Microsoft 365 account requirement (personal Microsoft accounts cannot use `atk`; no supported non-`atk` route); web Chrome/Edge add-in-only XML rows collectible now with a personal account via Upload My Add-in and pending; Mac out of scope |
+| Release check       | BLOCKED    | Hard human Word-host evidence gate is open: all six required host + manifest pairs are not PASS (unified-manifest rows required and blocked by the work/school account requirement), and Stages 27/28 are incomplete                                                                                                                                                                                                                |
 
 ## Prioritized implementation plan
 

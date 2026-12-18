@@ -25,6 +25,7 @@ import {
 } from "../shared/utils/text";
 import { type BodyTextViews, readBodyTextViews } from "./documentReader";
 import { type WordCapabilities } from "./capabilityProbe";
+import { resolveBreakEnums } from "./breakEnums";
 import { isProtectedNode } from "../rules/protection";
 import type { DocumentNode } from "../core/domain/DocumentSnapshot";
 import type { GovernanceProfile } from "../core/domain/GovernanceProfile";
@@ -961,15 +962,22 @@ async function applySingleChange(change: Change): Promise<void> {
         const range = await getRangeByChange(context, change.range);
         const breakType = (change.payload as { breakType?: "line" | "page" | "nextParagraph" })
           .breakType;
-        const enums = resolveBreakEnums(change.id);
-        const breakValues: Record<string, Office.BreakType> = {
-          line: enums.breakType.LineBreak,
-          page: enums.breakType.PageBreak,
-          nextParagraph: enums.breakType.NextParagraph,
-        };
+        /*
+         * Resolve through the same shared helper the capability probe uses.
+         * Both lowercase live keys and PascalCase legacy keys are accepted; a
+         * missing required member refuses here rather than handing `undefined`
+         * to `range.insertBreak`.
+         */
+        const resolution = resolveBreakEnums();
+        if (!resolution.ok) {
+          throw new Error(
+            `insertBreak enums are unavailable in this host (change ${change.id}): ${resolution.reason}`,
+          );
+        }
         const breakValue =
-          breakValues[breakType ?? "nextParagraph"] ?? enums.breakType.NextParagraph;
-        range.insertBreak(breakValue, enums.insertLocation.After);
+          resolution.enums.breakTypes[breakType ?? "nextParagraph"] ??
+          resolution.enums.breakTypes.nextParagraph;
+        range.insertBreak(breakValue, resolution.enums.insertLocation.after);
         break;
       }
       case "setListLevel": {
@@ -987,51 +995,6 @@ async function applySingleChange(change: Change): Promise<void> {
     }
     await context.sync();
   });
-}
-
-/**
- * Resolve break enums from the live host at runtime.
- *
- * Live Desktop Word (WebView2, 2026-09-22 diagnostics) exposes
- * `Word.BreakType` / `Word.InsertLocation` while `Office.InsertBreakBehavior`
- * (and `Office.BreakType`, which exists only as a TypeScript namespace
- * merge, not a runtime property) is absent. Reading `Office.BreakType`
- * directly would yield `undefined` and crash `insertBreak` in production.
- * Prefer the `Word` global; fall back to the `Office` test-double values so
- * unit tests keep working without a live host.
- */
-function resolveBreakEnums(changeId: string): {
-  breakType: {
-    NextParagraph: Office.BreakType;
-    LineBreak: Office.BreakType;
-    PageBreak: Office.BreakType;
-  };
-  insertLocation: { After: Office.InsertLocation };
-} {
-  const globals = globalThis as unknown as {
-    Word?: {
-      BreakType?: {
-        NextParagraph: Office.BreakType;
-        LineBreak: Office.BreakType;
-        PageBreak: Office.BreakType;
-      };
-      InsertLocation?: { After: Office.InsertLocation };
-    };
-    Office?: {
-      BreakType?: {
-        NextParagraph: Office.BreakType;
-        LineBreak: Office.BreakType;
-        PageBreak: Office.BreakType;
-      };
-      InsertLocation?: { After: Office.InsertLocation };
-    };
-  };
-  const breakType = globals.Word?.BreakType ?? globals.Office?.BreakType;
-  const insertLocation = globals.Word?.InsertLocation ?? globals.Office?.InsertLocation;
-  if (!breakType || !insertLocation) {
-    throw new Error(`insertBreak enums are unavailable in this host (change ${changeId})`);
-  }
-  return { breakType, insertLocation };
 }
 
 /**

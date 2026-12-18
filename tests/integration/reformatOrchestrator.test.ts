@@ -198,18 +198,18 @@ function installOffice(
     sync: vi.fn(),
   };
   const wordRun = vi.fn(<T>(func: (ctx: unknown) => Promise<T>): Promise<T> => func(context));
-  const officeRun = vi.fn(<T>(func: (ctx: unknown) => Promise<T>): Promise<T> => func(context));
   const hostGlobals = globalThis as { Office?: unknown; Word?: unknown };
   hostGlobals.Office = {
-    run: officeRun,
     roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
     InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
+  };
+  hostGlobals.Word = {
+    run: wordRun,
     BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
     InsertLocation: { Before: 0, After: 1, Start: 2, End: 3 },
   };
-  hostGlobals.Word = { run: wordRun };
 
-  return { rangeMock, sharedDoc, wordRun, officeRun };
+  return { rangeMock, sharedDoc, wordRun };
 }
 
 describe("reformatDocument integration", () => {
@@ -235,7 +235,7 @@ describe("reformatDocument integration", () => {
   });
 
   it("runs the full pipeline with deterministic findings and tracked apply", async () => {
-    const { wordRun, officeRun } = installOffice("hello world");
+    const { wordRun } = installOffice("hello world");
     setStage01Passed(true, FULL_CAPABILITIES);
     const applySpy = vi.spyOn(revisionAdapter, "applyChangePlanWithTracking");
 
@@ -260,7 +260,6 @@ describe("reformatDocument integration", () => {
     expect(result.applied).toBe(true);
     expect(applySpy).toHaveBeenCalledTimes(1);
     expect(wordRun.mock.calls.length).toBeGreaterThan(0);
-    expect(officeRun).not.toHaveBeenCalled();
   });
 
   it("skips the apply step when there are no findings", async () => {

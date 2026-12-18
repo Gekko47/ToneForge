@@ -22,6 +22,7 @@ import type { StyleProfile } from "../core/domain/StyleProfile";
 import { alignRawToReviewed, hashText } from "../shared/utils/text";
 import { describeError, logger } from "../shared/utils/logger";
 import { runInWord } from "../shared/office/officeHelpers";
+import { supportsWordApiDesktop14 } from "../shared/office/requirements";
 import { isProtectedNode, paragraphProtectionReason } from "../rules/protection";
 import { hashDocument, readBodyTextViews } from "./documentReader";
 import { normalizeAlignment } from "./formattingReader";
@@ -780,7 +781,7 @@ async function acquireScope(
      * without served offsets fall back to `indexOf` in `buildSnapshot`.
      */
     let paragraphOffsets: Array<{ start: number; end: number } | null> = [];
-    if (context.requirements?.isSetSupported?.("WordApiDesktop", "1.4") === true) {
+    if (supportsWordApiDesktop14(context)) {
       const rangeProxies: Array<{ start?: number; end?: number } | null> = [];
       paragraphItems.forEach((paragraph) => {
         if (typeof paragraph.getRange !== "function") {

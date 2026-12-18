@@ -347,4 +347,45 @@ describe("applyApprovedSemanticRevision", () => {
       "character",
     );
   });
+
+  it("accepts a char-unit plan when the request context omits requirements and global Office.context.requirements answers true", async () => {
+    const previousOffice = (globalThis as { Office?: unknown }).Office;
+    const previousWord = (globalThis as { Word?: unknown }).Word;
+    (globalThis as { Office?: unknown }).Office = {
+      context: {
+        requirements: {
+          isSetSupported: (set: string, version: string) =>
+            set === "WordApiDesktop" && version === "1.4",
+        },
+      },
+    };
+    (globalThis as { Word?: unknown }).Word = {
+      run: <T>(func: (context: unknown) => Promise<T>): Promise<T> => func({}),
+    };
+    try {
+      const actual = (await vi.importActual("../../../src/word/rangeResolution")) as {
+        supportsRangedReplacement: () => Promise<boolean>;
+      };
+      mocks.supportsRangedReplacement.mockImplementation(actual.supportsRangedReplacement);
+      const { applyApprovedSemanticRevision } = await import("../../../src/reformat/semanticApply");
+
+      const result = await applyApprovedSemanticRevision({
+        revision: revision({
+          coversWholeParagraph: false,
+          anchor: anchor({ nodeIds: [], startOffset: 12, endOffset: 40 }),
+        }),
+      });
+
+      expect(mocks.applyReviewedPlan).toHaveBeenCalledTimes(1);
+      expect(submittedPlan().changes[0]?.range).toMatchObject({
+        start: 12,
+        end: 40,
+        unit: "character",
+      });
+      expect(result.refusal).toBeNull();
+    } finally {
+      (globalThis as { Office?: unknown }).Office = previousOffice;
+      (globalThis as { Word?: unknown }).Word = previousWord;
+    }
+  });
 });

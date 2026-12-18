@@ -208,35 +208,52 @@ profile that does not exist, a selection that is too long, and a revision the lo
 check protects are five different sentences with five different remedies, and
 Troubleshooting carries all five. None of them is a discovered host exception.
 
-## Dependency advisory audit — 2026-09-26
+**Test-only host smoke payload.** The opt-in `npm run host:smoke` harness
+(ADR-0159 Phase 4) posts a small result from a test-only page to a localhost-only
+Microsoft `TestServer` at the fixed `https://localhost:4201` port (no `--port`
+override; the page and runner share the same fixed port). The payload carries a
+harness/version marker, status, host name/version/platform, eight boolean
+capability flags, a TestServer-reachable flag, an error message, and a timestamp;
+it never contains document text, selection content, or credentials. A passed
+result is accepted only when reachability and the required text capability flags
+are true and the timestamp is fresh relative to the run start (stale and
+future-dated results are rejected). The page and inert `smoke-commands.html`
+FunctionFile stub are emitted only by the development webpack config and the
+unique test manifest is not packaged in release artifacts; the production
+taskpane and commands bundles carry no test hooks, and the build artifact and
+release package checks reject `host-smoke.*` and `smoke-commands.*` artifacts.
 
-`npm audit` reports 25 advisories. The classification below is by **whether the
-package reaches the shipped add-in bundle**, because severity alone does not
-say whether a user is exposed. [`webpack.common.js`](../webpack.common.js)
-bundles only `src/`, so a package that no module under `src/` imports cannot
-appear in `dist/`.
+## Dependency advisory audit — 2026-12-17
+
+`npm audit --json` reports **42 vulnerabilities**: **24 moderate, 11 high, 7
+critical** (0 low, 0 info). `npm audit --omit=dev` reports **1 high** finding, so
+41 findings are reachable only through development dependencies. Phase 4 of
+ADR-0159 (2026-12-18) added `office-addin-test-helpers@^3.0.1` and
+`office-addin-test-server@^3.0.1` as devDependencies; the measured audit result
+was **unchanged** at 42 (24 moderate, 11 high, 7 critical; still 1 high
+production finding, `zod`). The classification below is by **whether the package
+reaches the shipped add-in bundle**, because severity alone does not say whether
+a user is exposed.
+[`webpack.common.js`](../webpack.common.js) bundles only `src/`, so a package
+that no module under `src/` imports cannot appear in `dist/`.
 
 ### Reaches the shipped bundle
 
-| Package | Version | Severity | Advisory                                                                            | Assessment                                                                                  |
-| ------- | ------- | -------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `uuid`  | 9.0.1   | moderate | [GHSA-w5hq-g745-h8pq](https://github.com/advisories/GHSA-w5hq-g745-h8pq) (CVSS 7.5) | Out-of-bounds write in `v3`/`v5`/`v6` **when a `buf` argument is supplied**. Not reachable. |
+| Package | Version | Severity | Advisory                                                                                              | Assessment                                                                                                                                                                                                   |
+| ------- | ------- | -------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `zod`   | 3.25.76 | high     | [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) (advisory 1243066, CVSS 7.5) | Memory exhaustion when validating oversized constrained collections (`<4.6.6`). `zod` is a direct runtime dependency and validates boundary data; the fix is the major `zod@4.6.7` upgrade, outside Phase 1. |
 
-`uuid` is a direct runtime dependency and is imported at 17 call sites, all of
-the form `import { v4 as uuidv4 } from "uuid"`. Every call is `uuidv4()` with no
-arguments. The advisory requires both a non-`v4` function _and_ a caller-supplied
-`buf`, so the vulnerable path is not reachable from this codebase today. It is
-recorded here rather than dismissed: the version is in the bundle, and "we do
-not call the vulnerable function" is a weaker guarantee than "the version is
-not vulnerable".
+`uuid@14.0.2` is no longer flagged; the remaining `uuid` advisory is on a
+dev-only transitive `uuid@8.3.2` under `sockjs`.
 
 ### Does not reach the shipped bundle
 
-| Group                         | Packages                                                                                                                                                                                                                                                                                                                                                                                              | Severity            |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| Test runner                   | `vitest`, `@vitest/coverage-v8`, `@vitest/mocker`                                                                                                                                                                                                                                                                                                                                                     | critical, moderate  |
-| Sideload and manifest tooling | `office-addin-debugging`, `office-addin-manifest`, `office-addin-dev-certs` and their transitives (`@azure/msal-node`, `@microsoft/teamsfx-core`, `@microsoft/teamsapp-cli`, `adm-zip`, `tmp`, `inquirer`, `@inquirer/editor`, `@inquirer/prompts`, `external-editor`, `launch-editor`, `office-addin-node-debugger`, `office-addin-project`, `office-addin-usage-data`, `office-addin-dev-settings`) | high, moderate, low |
-| Development server            | `webpack-dev-server`, `sockjs`, `vite`, `vite-node`, `esbuild`                                                                                                                                                                                                                                                                                                                                        | high, moderate      |
+| Group                                        | Packages                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Severity                 |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| Test runner                                  | `vitest`, `@vitest/coverage-v8`, `@vitest/mocker`, `vite`, `vite-node`, `tinypool`, `test-exclude`                                                                                                                                                                                                                                                                                                                                                                                                                  | critical, moderate       |
+| Office / sideload / unified-manifest tooling | `office-addin-debugging@7.0.1`, `office-addin-dev-settings@4.0.1`, `office-addin-manifest@3.0.1`, `office-addin-dev-certs@3.0.1`, `office-addin-test-helpers@3.0.1`, `office-addin-test-server@3.0.1`, required peer `@microsoft/m365agentstoolkit-cli@1.1.19`, `@microsoft/teamsfx-api@0.24.4`, `@microsoft/teamsfx-core@3.1.5`, `@azure/msal-node@6.0.1`, `@azure/msal-node-extensions@1.5.32`, `keytar@7.9.0`, `node-forge`, `tar`, `body-parser`, `qs`, `uuid`, `adm-zip`, `tmp`, and other transitive packages | high, moderate, low      |
+| Development server / build tooling           | `webpack-dev-server`, `sockjs`, `websocket-driver`, `esbuild`, `http-proxy-middleware`, `launch-editor`, `html-webpack-plugin`, `terser`, `source-map-js`                                                                                                                                                                                                                                                                                                                                                           | critical, high, moderate |
+| Lint / test tooling                          | `eslint`, `@typescript-eslint/*`, `minimatch`, `glob`, `semver`, `fast-uri`, `shell-quote`, `ws`                                                                                                                                                                                                                                                                                                                                                                                                                    | critical, high, moderate |
 
 These execute on a developer's machine during `npm run sideload`, `npm run dev`,
 or `npm test`. They are not installed on an end user's machine and are not in
@@ -245,24 +262,57 @@ add-in. The `esbuild` and `vite` dev-server advisories in particular describe a
 local development server accepting requests it should not; that server is bound
 to `localhost` and is not part of any shipped artifact.
 
+The installed Office testing-toolkit chain is
+`office-addin-debugging@7.0.1`, `office-addin-dev-settings@4.0.1`,
+`office-addin-manifest@3.0.1`, and `office-addin-dev-certs@3.0.1`. The
+`dev-settings` package declares `@microsoft/m365agentstoolkit-cli@^1.1.11` as a
+required peer dependency (no `peerDependenciesMeta` optional marker), resolved
+here to `@microsoft/m365agentstoolkit-cli@1.1.19` with
+`@microsoft/teamsfx-api@0.24.4` and `@microsoft/teamsfx-core@3.1.5`; the lockfile
+marks that closure dev + peer. The high `@azure/msal-node` advisory 1243111
+([GHSA-xcx6-jx8p-x3h5](https://github.com/advisories/GHSA-xcx6-jx8p-x3h5), range
+`>=5.0.0-beta.0 <7.1.0`) is reached through `@azure/msal-node@6.0.1` under the
+toolkit CLI, and propagates as the high finding on
+`@microsoft/m365agentstoolkit-cli@1.1.19`. A second `@azure/msal-node@7.2.4`
+instance nested under `@azure/identity` is outside the advisory range.
+`office-addin-dev-settings/lib/publish.js` invokes
+`npx -p @microsoft/m365agentstoolkit-cli atk install/uninstall` without a
+version pin, so the unified-manifest registration path can fetch the latest CLI
+at runtime rather than the installed `1.1.19`.
+
+**Blocked install scripts (npm 12.0.2).**
+`npm approve-scripts --allow-scripts-pending` reports four packages whose
+install scripts are blocked by npm's allow-scripts policy:
+`@azure/msal-node-extensions@1.5.32` (`install: exit 0`),
+`@microsoft/m365agentstoolkit-cli@1.1.19` (`postinstall: node deletePS1.js`),
+`keytar@7.9.0` (`install: node-gyp rebuild`), and `esbuild@0.21.5`
+(`postinstall: node install.js`). The native `keytar` binding was not built
+(`build/Release/keytar.node` is absent), and loading
+`@azure/msal-node-extensions` fails with
+`Cannot find module '../build/Release/keytar.node'`. The toolkit CLI's
+postinstall did not run. `atk install/uninstall` has not been exercised and may
+fail or degrade; `npm run sideload:json` is unverified in a host so far. Unified
+sideload also requires a Microsoft 365 work/school account for `atk auth login
+m365`; a personal Microsoft account is not supported and there is no supported
+non-`atk` route (ADR-0159 2026-12-18 amendment). No real-host claim is made.
+
 ### Decision
 
-**No version changes were made in this phase.** The reasoning is recorded so it
-can be revisited rather than re-derived:
+The Phase 1 testing-toolkit review changes no additional dependency versions
+beyond the Office testing-toolkit upgrade already recorded above and in
+ADR-0159. `zod` remains at `3.25.76`; its fix is the major `zod@4.6.7` upgrade,
+recorded as remaining remediation rather than applied here. All Office
+testing-toolkit findings are dev-only and do not ship in `dist/`. The toolkit
+upgrade was approved by the maintainer with the required Agents Toolkit CLI
+peer accepted as a dev-only registration dependency (ADR-0159).
+`office-addin-mock@4.0.1` does not call `office-addin-usage-data` at runtime,
+and the installed `office-addin-usage-data@3.0.1` is a no-op compatibility stub
+whose reporting is removed, so the test mock emits no telemetry.
 
-- The one advisory that ships (`uuid`) is not reachable from any current call
-  site, and its fix is a five-major jump (`9` to `14`). Applying that mid-phase,
-  while Phase 6 is held and the add-in's provider layer is being restructured,
-  would change 17 import sites and the module's ESM/CommonJS surface at the same
-  time — a poor trade for an unreachable path.
-- Every remaining advisory is confined to development tooling, where the
-  exposure is a developer's own machine.
-
-**This is a deferral, not a clearance.** Taking the upgrade decision is a stated
-prerequisite for Phase 6 and is not optional there. Before release, `uuid` should
-be moved to a non-vulnerable major (or replaced with the platform
-`crypto.randomUUID`, which would remove the dependency entirely) and the sideload
-tooling should be re-audited when `office-addin-debugging` ships a fixed line.
+**This is a deferral, not a clearance.** Before release, the `zod` advisory and
+the remaining dev-only audit findings should be addressed through separately
+tested upgrades, and the sideload tooling should be re-audited when Microsoft
+publishes fixed lines or removes the required Agents Toolkit peer.
 
 ## Open work
 
@@ -273,5 +323,5 @@ tooling should be re-audited when `office-addin-debugging` ships a fixed line.
   browser credential experiment is claimed by this change.
 - Complete the host matrix and release acceptance checklist in
   [`ROADMAP.md`](../ROADMAP.md).
-- Take the deferred dependency-upgrade decision recorded above before any
-  Phase 6 work begins.
+- Address the `zod@3.25.76` high advisory (major `zod@4.6.7` migration) and the
+  remaining dev-only audit findings before any Phase 6 work begins.

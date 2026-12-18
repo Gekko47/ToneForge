@@ -137,6 +137,12 @@ function bareLoadDoubleFiles(): string[] {
  * variadic call — and each is in a test that builds its own host shape on
  * purpose. Listed explicitly so a new permissive double is a decision rather
  * than a silent addition, and a removed one fails the equality check below.
+ *
+ * `tests/unit/word/protectionApply.test.ts` is here because OfficeMockObject
+ * treats arrays as raw values: its paragraph item's scalar fields are not
+ * independently load-gated once `paragraphs.items` is loaded, so the paragraph
+ * keeps `load: vi.fn()`. It migrated to the shared helper for the host envelope
+ * only; incremental boundary migration does not remove the allowlist entry yet.
  */
 const PERMISSIVE_DOUBLE_ALLOWLIST: readonly string[] = [
   "tests/integration/reformatOrchestrator.test.ts",
@@ -147,7 +153,6 @@ const PERMISSIVE_DOUBLE_ALLOWLIST: readonly string[] = [
   "tests/unit/word/documentObserver.test.ts",
   "tests/unit/word/documentReader.test.ts",
   "tests/unit/word/protectionApply.test.ts",
-  "tests/unit/word/rangeResolution.test.ts",
   "tests/unit/word/revisionAdapter.apply.test.ts",
   "tests/unit/word/revisionAdapter.test.ts",
   "tests/unit/word/revisionInspection.test.ts",

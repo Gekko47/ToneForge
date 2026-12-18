@@ -2,13 +2,13 @@ import { describe, expect, it, afterEach, vi } from "vitest";
 import { getFormattingSnapshot } from "../../../src/word/formattingReader";
 import { logger } from "../../../src/shared/utils/logger";
 
-function setOffice(office: unknown): void {
-  (globalThis as unknown as { Office?: unknown }).Office = office;
+function setWord(word: unknown): void {
+  (globalThis as unknown as { Word?: unknown }).Word = word;
 }
 
 // Restore the default Office mock from tests/setup.ts after each test.
 afterEach(() => {
-  setOffice({
+  setWord({
     run: <T>(func: (context: unknown) => Promise<T>): Promise<T> =>
       func({
         document: {
@@ -25,7 +25,7 @@ afterEach(() => {
 
 describe("getFormattingSnapshot", () => {
   it("returns an empty snapshot when Office is unavailable", async () => {
-    setOffice(undefined);
+    setWord(undefined);
     const snapshot = await getFormattingSnapshot();
     expect(snapshot).toMatchObject({
       id: "unavailable",
@@ -71,7 +71,7 @@ describe("getFormattingSnapshot", () => {
         },
         sync: () => Promise.resolve(),
       });
-    setOffice({ run });
+    setWord({ run });
     const snapshot = await getFormattingSnapshot();
     expect(snapshot.id).toBe("doc-1");
     expect(paragraphsLoadCalled).toBe(true);
@@ -125,7 +125,7 @@ describe("getFormattingSnapshot", () => {
         },
         sync: () => Promise.resolve(),
       });
-    setOffice({ run });
+    setWord({ run });
     const snapshot = await getFormattingSnapshot();
     expect(snapshot.paragraphs).toHaveLength(1);
     expect(snapshot.paragraphs[0]).toMatchObject({
@@ -144,7 +144,7 @@ describe("getFormattingSnapshot", () => {
     const run = async (): Promise<unknown> => {
       throw new Error("host refused");
     };
-    setOffice({ run });
+    setWord({ run });
     const snapshot = await getFormattingSnapshot();
     expect(snapshot.id).toBe("unavailable");
     expect(snapshot.coverage?.unsupported).toContain("officeRuntime");
@@ -240,7 +240,7 @@ describe("getFormattingSnapshot", () => {
         },
         sync: () => Promise.resolve(),
       });
-    setOffice({ run });
+    setWord({ run });
 
     const snapshot = await getFormattingSnapshot();
 
@@ -294,7 +294,7 @@ describe("getFormattingSnapshot", () => {
         },
         sync: () => Promise.resolve(),
       });
-    setOffice({ run });
+    setWord({ run });
     await getFormattingSnapshot();
     expect(insertTextCalled).toBe(false);
     expect(insertBreakCalled).toBe(false);
@@ -322,7 +322,7 @@ describe("getFormattingSnapshot", () => {
         },
         sync: () => Promise.resolve(),
       });
-    setOffice({ run });
+    setWord({ run });
     const snapshot = await getFormattingSnapshot({ maxChars: 10 });
     expect(snapshot.text.length).toBe(10);
     const firstPara = snapshot.paragraphs[0];

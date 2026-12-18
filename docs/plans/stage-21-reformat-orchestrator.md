@@ -71,7 +71,7 @@
 - Host gaps: `supportsInsertBreak` false plus `supportsStyles` false on Desktop per [project-state.md](docs/project-state.md); per-kind refusal must surface cleanly.
 - Vague semantic full-text ranges diluting precise deterministic offsets.
 - Scope creep into Stage 22 confirmation UX or Stage 23 taskpane wiring.
-- Test-double infidelity masking live `Word.run` versus `Office.run` differences in [officeHelpers.ts](src/shared/office/officeHelpers.ts).
+- Test-double infidelity masking live `Word.run` behaviour in [officeHelpers.ts](src/shared/office/officeHelpers.ts).
 
 ### 2.8 Completion criteria
 
@@ -162,7 +162,7 @@ flowchart TD
 - Host gaps: rely on [`validatePlanBeforeApply()`](src/word/revisionAdapter.ts) per-kind checks; surface `unavailable in this host` without crashing.
 - Semantic vagueness: keep full-text range; rely on [`unifyFindings()`](src/analysis/unifiedFindings.ts) unit-aware grouping; never invent offsets.
 - Scope: explicitly defer UI confirmation plus re-hash UX to Stage 22 [22-safe-application.md](docs/stages/22-safe-application.md).
-- Mock fidelity: assert [`runInWord()`](src/shared/office/officeHelpers.ts) prefers `Word.run`; cover `Office.run` fallback only for test doubles.
+- Mock fidelity: assert [`runInWord()`](src/shared/office/officeHelpers.ts) uses `Word.run` only and throws when it is absent.
 
 ## 6. Measurable milestones and success criteria
 

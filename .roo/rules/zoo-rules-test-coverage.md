@@ -39,8 +39,13 @@ src/ai/providers/registry.ts → tests/unit/ai/providers/registry.test.ts
 - **Semantic engines** (analysis, profiling, deviation): always use
   `MockAdapter` (`{ provider: "mock" }` in `LlmRegistry`/`createLlmRegistry`).
   Never hit the live network in tests.
-- **Word-boundary modules**: use the `Office` mock from `tests/setup.ts`
-  (minimal `run`, `roamingSettings`, `InsertBreakBehavior`).
+- **Word-boundary modules**: use the shared Word host in `tests/setup.ts` or
+  `tests/helpers/wordHost.ts` — `Word.run` backed by Microsoft's
+  `OfficeMockObject`, while `Office` supplies `roamingSettings` and enums with
+  no `run`. A client property is readable only after `load(...)` + `sync()`.
+  `OfficeMockObject` treats arrays as raw values, so scalar fields inside
+  collection items are not independently load-gated; a per-item `load` spy can
+  still be permissive and stays on the variadic-load allowlist.
 - `vitest.config.ts` sets `mockReset: true`, `clearMocks: true`,
   `restoreMocks: true` — re-establish `vi.fn()` behavior per test.
 
@@ -77,7 +82,7 @@ Reusable test data (sample documents, sample profiles) lives in
 ## Referenced resources
 
 - `vitest.config.ts` — runner, coverage, aliases
-- `tests/setup.ts` — Office/fetch/localStorage mocks
+- `tests/setup.ts` — default Word host (`Word.run` + `OfficeMockObject`) + fetch/localStorage mocks
 - `tests/fixtures/sampleDocs.ts` — shared test data
 - `src/ai/providers/mockAdapter.ts` — deterministic LLM double
 - `docs/architecture.md` — future deterministic module boundaries

@@ -37,7 +37,7 @@ describe("Stage 1-2 hardening contracts", () => {
     const { getDocumentSnapshot } = await import("../../../src/word/documentReader");
     const first = "prefix-".repeat(80_000);
     const run = async (fullText: string) => {
-      (globalThis as { Office?: unknown }).Office = {
+      (globalThis as { Word?: unknown }).Word = {
         run: async (fn: (context: unknown) => Promise<unknown>) =>
           fn({
             document: { body: { text: fullText, load: () => undefined } },

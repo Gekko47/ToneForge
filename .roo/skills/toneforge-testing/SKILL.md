@@ -26,14 +26,14 @@ Trigger phrases: "add a test", "failing test", "mock Office", "mock the LLM", "c
 - **Runner**: Vitest (ESM, fast, native TypeScript).
 - **Environment**: jsdom (DOM simulation).
 - **Library**: Testing Library (DOM, React).
-- **Setup**: `tests/setup.ts` mocks the `Office` global and `fetch`.
+- **Setup**: `tests/setup.ts` installs the strict default Word host (`Word.run` on Microsoft's `OfficeMockObject`; `Office` has no `run`) and mocks `fetch`.
 - **Config**: `vitest.config.ts` (`include: tests/**/*.test.{ts,tsx}`, `setupFiles: ./tests/setup.ts`, path aliases `@` → `src`, `@tests` → `tests`).
 
 ## Test structure
 
 ```text
 tests/
-  setup.ts            # global mocks (Office + fetch + localStorage)
+  setup.ts            # strict default Word host (Word.run + OfficeMockObject, no Office.run) + fetch/localStorage
   unit/               # pure function tests, mirrors src/
   integration/        # cross-module tests (e.g. llm-registry.test.ts)
   fixtures/           # shared test data (e.g. sampleDocs.ts)
@@ -54,8 +54,8 @@ Mirror the source path: `src/word/documentReader.ts` →
 source file without a test does not quietly change the denominator. `src/taskpane`
 is outside the `include` list by design; pane behaviour is covered by component
 tests and the production build. Both facts matter before reading a coverage drop
-as a regression. Current baseline: 279 files, 4 209 tests, 93.72% lines and
-statements, 84.14% branches, 95.67% functions.
+as a regression. Current baseline: 286 files, 4 447 tests, 93.83% lines and
+statements, 84.45% branches, 95.80% functions.
 
 No per-directory overrides are configured, and you should not add one. If a
 module legitimately cannot reach 80%, document the gap in
@@ -96,9 +96,27 @@ and `responsive` guards), never as a computed value.
 
 ## Mocking Office
 
-`tests/setup.ts` provides a minimal `Office` mock with `run`,
-`roamingSettings`, and `InsertBreakBehavior`. Import shared data from
-[`tests/fixtures/`](../../../tests/fixtures/). Note
+`tests/setup.ts` installs the strict default host through
+`tests/helpers/wordHost.ts`: `Word.run` is backed by Microsoft's
+`OfficeMockObject` (`office-addin-mock`), so reading an unloaded client property
+returns the mock's load/sync error sentinel until `load(...)` + `sync()`. The
+`Office` global supplies `roamingSettings`, `InsertBreakBehavior`, and
+`AsyncResultStatus` and never exposes `run`; `Word` supplies `run`, `BreakType`,
+and `InsertLocation`. The helper exposes only `context.host` and `document.id`
+as plain metadata because production reads them without `load`; `document.id`
+is not independently host-verified. For a boundary test with its own seed, use
+`createWordHost` / `installWordHost` from the helper and restore prior globals
+in `finally`/`afterEach`.
+
+Migration is incremental, not complete: the default setup host,
+`tests/unit/word/protectionApply.test.ts`, and
+`tests/unit/word/rangeResolution.test.ts` use the helper/`OfficeMockObject`;
+many suites updated only to `Word.run` still build custom doubles.
+`OfficeMockObject` treats arrays as raw values, so scalar fields inside
+collection items (`paragraphs.items[].text`/`.style`) are not load-gated once
+the array is loaded; `protectionApply` still uses a permissive
+`paragraph.load: vi.fn()` and stays on the variadic-load allowlist. Import
+shared data from [`tests/fixtures/`](../../../tests/fixtures/). Note
 `vitest.config.ts` sets `mockReset: true, clearMocks: true,
 restoreMocks: true` — re-establish `vi.fn()` behavior per test where needed.
 
@@ -120,7 +138,8 @@ write a test, or a comment, that claims it does.
 ## Referenced resources
 
 - [`vitest.config.ts`](../../../vitest.config.ts) — runner, coverage, aliases
-- [`tests/setup.ts`](../../../tests/setup.ts) — Office/fetch/localStorage mocks
+- [`tests/setup.ts`](../../../tests/setup.ts) — default Word host + fetch/localStorage mocks
+- [`tests/helpers/wordHost.ts`](../../../tests/helpers/wordHost.ts) — shared `OfficeMockObject` Word host helper
 - [`tests/fixtures/`](../../../tests/fixtures/) — shared test data
 - [`src/ai/providers/mockAdapter.ts`](../../../src/ai/providers/mockAdapter.ts) — deterministic LLM double
 - [`docs/manual-verification.md`](../../../docs/manual-verification.md) — the human host gate

@@ -342,6 +342,35 @@ function hasDirectGlobalAssignment(source, name) {
  * property assignment or an `Object.assign(globalThis, { ... })` key exposes
  * the name where Office looks.
  */
+/**
+ * List every file under a directory recursively, relative to that directory.
+ *
+ * Mirrors the recursive scan used by release packaging so a nested artifact
+ * (for example `assets/smoke-commands.html`) cannot slip past the build check.
+ */
+export function listFilesRecursive(directory) {
+  return readdirSync(directory, { recursive: true })
+    .map(String)
+    .filter((name) => statSync(join(directory, name)).isFile());
+}
+
+/**
+ * Test-only host smoke artifacts that must never appear in a production build
+ * or release package.
+ *
+ * `webpack.dev.js` emits `host-smoke.html`, `host-smoke.*` bundles, and the
+ * inert `smoke-commands.html` FunctionFile stub for the opt-in `npm run
+ * host:smoke` harness (ADR-0159 Phase 4). The production config does not declare
+ * those entries, and this check lets the build artifact check, release package
+ * staging, and release package check share one guard rather than drifting.
+ */
+export function findForbiddenTestArtifacts(fileNames) {
+  return fileNames.filter((name) => {
+    const base = String(name).split(/[\\/]/).pop() ?? "";
+    return /^(?:host-smoke|smoke-commands)(?:\.|$)/.test(base);
+  });
+}
+
 export function findUnexposedXmlFunctions(commandsSource, xml) {
   const stripped = xml.replace(/<!--[\s\S]*?-->/g, "");
   const names = [
@@ -412,7 +441,13 @@ function runBuildArtifactCheck() {
     throw new Error("dist/ is missing; run npm run build first");
   }
 
-  const files = readdirSync(dist).map((name) => ({ name, path: join(dist, name) }));
+  const files = listFilesRecursive(dist).map((name) => ({ name, path: join(dist, name) }));
+  const leakedTestArtifacts = findForbiddenTestArtifacts(files.map(({ name }) => name));
+  if (leakedTestArtifacts.length > 0) {
+    throw new Error(
+      `Test-only host smoke artifact(s) must not be emitted by the production build: ${leakedTestArtifacts.join(", ")}`,
+    );
+  }
   const javascript = files.filter(({ name }) => name.endsWith(".js"));
   const secretLeaks = files.filter(({ path }) =>
     secretPatterns.some((pattern) => pattern.test(readFileSync(path, "utf8"))),

@@ -7,6 +7,19 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { createDocumentObserver } from "../../../src/word/documentObserver";
 import { createEmptyProfile } from "../../../src/core/domain/StyleProfile";
+
+function setOfficeDouble(double: Record<string, unknown>): void {
+  const { run, ...officeMembers } = double;
+  (globalThis as { Office?: unknown }).Office = officeMembers;
+  if (typeof run === "function") {
+    (globalThis as { Word?: unknown }).Word = {
+      run,
+      BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
+      InsertLocation: { Before: 0, After: 1, Start: 2, End: 3 },
+    };
+  }
+}
+
 vi.mock("../../../src/analysis/coverage", () => ({
   buildCoverage: vi.fn().mockReturnValue({
     runId: "test",
@@ -40,7 +53,7 @@ function mockOffice() {
   const removeHandlerAsync = vi.fn((_eventType: string, _options?: { id?: string }) =>
     Promise.resolve(),
   );
-  (globalThis as { Office?: unknown }).Office = {
+  setOfficeDouble({
     context: {
       document: {
         addHandlerAsync,
@@ -97,7 +110,7 @@ function mockOffice() {
     InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
     BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
     InsertLocation: { Before: 0, After: 1, Start: 2, End: 3 },
-  };
+  });
   return { addHandlerAsync, removeHandlerAsync };
 }
 
@@ -205,10 +218,10 @@ describe("documentObserver", () => {
      * while the empty result read as a clean document.
      */
     const onStatus = vi.fn();
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       run: vi.fn().mockRejectedValue(new Error("the host said no")),
       roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
-    };
+    });
     const observer = createDocumentObserver({
       debounceMs: 10,
       onStatus,
@@ -237,10 +250,10 @@ describe("documentObserver", () => {
     // opening scan.
     observer.startObserver();
     await vi.runAllTimersAsync();
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       run: vi.fn().mockRejectedValue(new Error("the host said no")),
       roamingSettings: { get: vi.fn(), set: vi.fn(), saveAsync: vi.fn() },
-    };
+    });
 
     observer.onDocumentChanged();
     await vi.runAllTimersAsync();
@@ -317,7 +330,7 @@ describe("documentObserver", () => {
       return Promise.resolve({ value: { id: "handler-1" } });
     });
     const removeHandlerAsync = vi.fn(() => Promise.resolve());
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       context: { document: { addHandlerAsync, removeHandlerAsync } },
       run: <T>(func: (context: unknown) => Promise<T>) =>
         func({
@@ -371,7 +384,7 @@ describe("documentObserver", () => {
       InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
       BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
       InsertLocation: { Before: 0, After: 1, Start: 2, End: 3 },
-    };
+    });
 
     const onStatus = vi.fn();
     const observer = createDocumentObserver({
@@ -406,7 +419,7 @@ describe("documentObserver", () => {
      */
     let bodyText = "hello -- world";
     const addHandlerAsync = vi.fn(() => Promise.resolve({ value: { id: "handler-1" } }));
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       context: {
         document: {
           addHandlerAsync,
@@ -463,7 +476,7 @@ describe("documentObserver", () => {
       InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
       BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
       InsertLocation: { Before: 0, After: 1, Start: 2, End: 3 },
-    };
+    });
 
     const onStatus = vi.fn();
     const observer = createDocumentObserver({ debounceMs: 20, onStatus, profile: makeProfile() });
@@ -508,7 +521,7 @@ describe("documentObserver", () => {
         load: vi.fn(),
       })),
     };
-    (globalThis as { Office?: unknown }).Office = {
+    setOfficeDouble({
       context: {
         document: {
           addHandlerAsync,
@@ -551,7 +564,7 @@ describe("documentObserver", () => {
       InsertBreakBehavior: { Paragraph: 0, LineBreak: 1, PageBreak: 2 },
       BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
       InsertLocation: { Before: 0, After: 1, Start: 2, End: 3 },
-    };
+    });
 
     const onStatus = vi.fn();
     const observer = createDocumentObserver({ debounceMs: 50, onStatus, profile: makeProfile() });

@@ -139,8 +139,8 @@ export default function FindingDetail({
        * Every card calling `navigateToFinding` itself meant two quick clicks
        * started two host navigations, and whichever finished last won — so the
        * card that said "selected" was the one that happened to resolve last,
-       * not the one the user most recently asked for. `office.run` cannot be
-       * cancelled, so the guard supersedes rather than interrupts.
+       * not the one the user most recently asked for. A host transaction cannot
+       * be cancelled, so the guard supersedes rather than interrupts.
        */
       const result = await goToFinding(finding);
       setNavigationState({

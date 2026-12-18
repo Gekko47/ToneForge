@@ -2,8 +2,8 @@
  * The one owner of "go to this finding in the document".
  *
  * Every finding card used to call `navigateToFinding` itself. Each card owns a
- * button, each button owned a host call, and `office.run` cannot be cancelled —
- * so clicking one card and then another started two navigations against the
+ * button, each button owned a host call, and a host transaction cannot be
+ * cancelled — so clicking one card and then another started two navigations against the
  * same host, and whichever finished last won. The card that reported
  * "selected" was the card that happened to resolve last, not the one the user
  * had most recently asked for.

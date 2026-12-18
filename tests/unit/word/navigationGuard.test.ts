@@ -156,8 +156,9 @@ describe("navigation guard", () => {
     const second = guard.request(request("b", "f2"));
 
     // The first was already at the host, so it only reports once the host
-    // finishes — `Office.run` cannot be recalled. Releasing before awaiting is
-    // what makes that observable; the guarantee is that the result is discarded.
+    // finishes — a Word.run transaction cannot be recalled. Releasing before
+    // awaiting is what makes that observable; the guarantee is that the result
+    // is discarded.
     host.release();
     const firstResult = await first;
     // Rule 2: superseded, and never allowed to claim the view.
@@ -173,8 +174,8 @@ describe("navigation guard", () => {
     // selection changes against the host, with Word settling on whichever
     // finished last rather than where the user stopped.
     //
-    // `Office.run` cannot be cancelled, so the first request is already at the
-    // host by the time the second arrives. The guarantee is therefore structural:
+    // A Word.run transaction cannot be cancelled, so the first request is
+    // already at the host by the time the second arrives. The guarantee is structural:
     // at most one in flight and one queued, and the run ends on the newest
     // selection. Two host calls, not ten.
     const host = deferredHost();

@@ -99,7 +99,7 @@ a host result.
 
 ## Testing
 
-Always `MockAdapter` with `{ provider: "mock" }`. [`tests/setup.ts`](../../../tests/setup.ts:243) mocks `fetch`, so adapter tests stay offline. Test the gate by asserting a throw, not by inspecting prompt text. A mocked result is a typed contract, not an integration.
+Always `MockAdapter` with `{ provider: "mock" }`. [`tests/setup.ts`](../../../tests/setup.ts) mocks `fetch`, so adapter tests stay offline. Test the gate by asserting a throw, not by inspecting prompt text. A mocked result is a typed contract, not an integration.
 
 ## Verification
 

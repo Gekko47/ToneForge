@@ -20,6 +20,42 @@ export const REQUIRED_STAGE_STATUSES = Object.freeze([
 
 const REQUIRED_HOSTS = ["Word on Windows", "Word on the web (Chrome)", "Word on the web (Edge)"];
 
+const MANIFEST_LABELS = Object.freeze({
+  "add-in-only": "Add-in only (manifest.xml)",
+  unified: "Unified (manifest.json)",
+});
+
+const MANIFEST_ALIASES = Object.freeze({
+  "add-in-only": Object.freeze([
+    "add-in only (manifest.xml)",
+    "add-in only",
+    "addin only",
+    "addin-only",
+    "manifest.xml",
+    "xml",
+    "xml fallback",
+  ]),
+  unified: Object.freeze(["unified (manifest.json)", "unified", "manifest.json", "json"]),
+});
+
+const MANIFEST_ALIAS_TO_VARIANT = new Map(
+  Object.entries(MANIFEST_ALIASES).flatMap(([variant, aliases]) =>
+    aliases.map((alias) => [alias, variant]),
+  ),
+);
+
+const ACCEPTED_MANIFEST_VARIANTS = Object.freeze([
+  MANIFEST_LABELS["add-in-only"],
+  MANIFEST_LABELS.unified,
+]);
+
+export const REQUIRED_HOST_MANIFEST_PAIRS = Object.freeze(
+  REQUIRED_HOSTS.flatMap((host) => [
+    { host, manifest: "add-in-only", label: MANIFEST_LABELS["add-in-only"] },
+    { host, manifest: "unified", label: MANIFEST_LABELS.unified },
+  ]),
+);
+
 export function parseMarkdownRow(line) {
   return line
     .replace(/^\s*\|/, "")
@@ -34,6 +70,52 @@ function isSeparatorRow(cells) {
 
 function normalizeStatus(value) {
   return value.trim().replace(/\s+/g, " ").toUpperCase();
+}
+
+function normalizeHost(value) {
+  return value.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function normalizeManifestCell(value) {
+  return (value ?? "").trim().replace(/`/g, "").replace(/\s+/g, " ").toLowerCase();
+}
+
+function hasConflictingManifestMarkers(normalized) {
+  const unifiedMarkers = /\bunified\b/.test(normalized) || /\bmanifest\.json\b/.test(normalized);
+  const addinOnlyMarkers =
+    /\badd-in only\b/.test(normalized) ||
+    /\badd-in-only\b/.test(normalized) ||
+    /\baddin only\b/.test(normalized) ||
+    /\baddin-only\b/.test(normalized) ||
+    /\bmanifest\.xml\b/.test(normalized) ||
+    /\bxml fallback\b/.test(normalized);
+  return unifiedMarkers && addinOnlyMarkers;
+}
+
+function manifestVariantError(host, raw, reason) {
+  const hostName = host || "(missing host)";
+  return `Manual host evidence has an invalid Manifest value for ${hostName}: ${JSON.stringify(raw)} (${reason}); accepted variants: ${ACCEPTED_MANIFEST_VARIANTS.join(" and ")} (aliases: ${[...MANIFEST_ALIAS_TO_VARIANT.keys()].join(", ")})`;
+}
+
+/**
+ * Map one manifest cell to its canonical variant, rejecting anything else.
+ *
+ * Exact label/alias matching keeps a contradictory string from matching the
+ * first marker it happens to contain: `Unified (manifest.xml)` names both
+ * variants and must fail, not pass as whichever branch was tested first.
+ */
+export function normalizeManifestVariant(value, host = "") {
+  const raw = typeof value === "string" ? value : value == null ? "" : String(value);
+  const normalized = normalizeManifestCell(raw);
+  if (normalized.length === 0) {
+    throw new Error(manifestVariantError(host, raw, "empty value"));
+  }
+  const variant = MANIFEST_ALIAS_TO_VARIANT.get(normalized);
+  if (variant) return variant;
+  const reason = hasConflictingManifestMarkers(normalized)
+    ? "conflicting manifest variant markers"
+    : "unknown manifest variant label";
+  throw new Error(manifestVariantError(host, raw, reason));
 }
 
 /** Read the Stage/Status columns of the canonical roadmap table. */
@@ -80,12 +162,50 @@ export function checkReleaseReadiness({ roadmap, manual }) {
   if (hostColumn === -1) {
     errors.push("Manual host evidence is missing the required column: Host");
   }
-  const rowsByHost = new Map(
-    matrix.dataRows.map((cells) => [
-      hostColumn === -1 ? "" : (cells[hostColumn]?.trim() ?? ""),
-      cells,
+  const manifestColumn = matrix.header.indexOf("Manifest");
+  if (manifestColumn === -1) {
+    errors.push("Manual host evidence is missing the required column: Manifest");
+  }
+  const requiredPairByKey = new Map(
+    REQUIRED_HOST_MANIFEST_PAIRS.map((pair) => [
+      `${normalizeHost(pair.host)}\u0000${pair.manifest}`,
+      pair,
     ]),
   );
+  const rowsByPair = new Map();
+  const reportedDuplicates = new Set();
+  if (hostColumn !== -1 && manifestColumn !== -1) {
+    for (const cells of matrix.dataRows) {
+      const rawHost = (cells[hostColumn] ?? "").trim();
+      const rawManifest = cells[manifestColumn] ?? "";
+      const host = normalizeHost(rawHost);
+      if (!host && rawManifest.trim().length === 0) continue;
+      if (!host) {
+        errors.push(
+          `Manual host evidence row has a Manifest value without a valid Host: ${JSON.stringify(rawManifest)}`,
+        );
+        continue;
+      }
+      let manifest;
+      try {
+        manifest = normalizeManifestVariant(rawManifest, rawHost);
+      } catch (error) {
+        errors.push(error.message);
+        continue;
+      }
+      const key = `${host}\u0000${manifest}`;
+      const rows = rowsByPair.get(key) ?? [];
+      rows.push(cells);
+      rowsByPair.set(key, rows);
+      const pair = requiredPairByKey.get(key);
+      if (pair && rows.length > 1 && !reportedDuplicates.has(key)) {
+        reportedDuplicates.add(key);
+        errors.push(
+          `Manual host evidence has duplicate or conflicting rows for ${pair.host} [${pair.label}]; each required host + manifest pair must appear exactly once and cannot be resolved by row order`,
+        );
+      }
+    }
+  }
   const checkColumns = HOST_MATRIX_CHECKS.map((name) => ({
     name,
     index: matrix.header.indexOf(name),
@@ -97,17 +217,19 @@ export function checkReleaseReadiness({ roadmap, manual }) {
   }
   const foundCheckColumns = checkColumns.filter((check) => check.index !== -1);
 
-  for (const host of REQUIRED_HOSTS) {
-    const cells = rowsByHost.get(host);
-    if (!cells) {
-      errors.push(`Manual host evidence is missing: ${host}`);
+  for (const { host, manifest, label } of REQUIRED_HOST_MANIFEST_PAIRS) {
+    const rows = rowsByPair.get(`${normalizeHost(host)}\u0000${manifest}`) ?? [];
+    if (rows.length === 0) {
+      errors.push(`Manual host evidence is missing: ${host} [${label}]`);
       continue;
     }
+    if (rows.length > 1) continue;
+    const cells = rows[0];
     for (const check of foundCheckColumns) {
       const status = normalizeStatus(cells[check.index] ?? "");
       if (status !== "PASS") {
         errors.push(
-          `Manual host evidence is incomplete: ${host} (${check.name}: ${status || "not recorded"})`,
+          `Manual host evidence is incomplete: ${host} [${label}] (${check.name}: ${status || "not recorded"})`,
         );
       }
     }
