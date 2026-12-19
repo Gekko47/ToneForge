@@ -59,6 +59,8 @@ describe("persistence", () => {
         autoScan: true,
         consistencyReviewConsent: false,
         semanticOptIn: false,
+        toneReviewConsent: false,
+        aiConsentRecord: {},
         decisionFallbackPolicy: "unresolved",
       },
       governanceProfiles: {},
@@ -153,7 +155,7 @@ describe("persistence", () => {
 
   it("falls back to unresolved for an invalid stored decisionFallbackPolicy", () => {
     window.localStorage.setItem(
-      "ToneForge.State.v15",
+      "ToneForge.State.v16",
       JSON.stringify({
         version: CURRENT_STATE_VERSION,
         profileRecords: {},
@@ -170,7 +172,7 @@ describe("persistence", () => {
     saveProfileRecord(valid);
     saveProfileRecord(corrupt);
 
-    const key = "ToneForge.State.v15";
+    const key = "ToneForge.State.v16";
     const raw = JSON.parse(window.localStorage.getItem(key) ?? "{}") as {
       profileRecords: Record<string, { draft: { semantic: unknown } }>;
     };
@@ -189,10 +191,10 @@ describe("persistence", () => {
     const { version: _version, ...withoutVersion } = state;
     saveState(withoutVersion as unknown as Parameters<typeof saveState>[0]);
 
-    const raw = JSON.parse(window.localStorage.getItem("ToneForge.State.v15") ?? "{}") as {
+    const raw = JSON.parse(window.localStorage.getItem("ToneForge.State.v16") ?? "{}") as {
       version?: number;
     };
     expect(raw.version).toBe(CURRENT_STATE_VERSION);
-    expect(CURRENT_STATE_VERSION).toBe(15);
+    expect(CURRENT_STATE_VERSION).toBe(16);
   });
 });

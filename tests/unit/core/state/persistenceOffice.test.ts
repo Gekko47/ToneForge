@@ -104,6 +104,8 @@ describe("persistence with Office roamingSettings", () => {
         autoScan: true,
         consistencyReviewConsent: false,
         semanticOptIn: false,
+        toneReviewConsent: false,
+        aiConsentRecord: {},
         decisionFallbackPolicy: "unresolved" as const,
       },
     });
@@ -227,14 +229,14 @@ describe("persistence with Office roamingSettings", () => {
     expect(values.has("ToneForge.State.v3")).toBe(false);
     expect(window.localStorage.getItem("ToneForge.State.v3")).toBeNull();
     await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(String(values.get("ToneForge.State.v10"))).not.toContain("openAiApiKey");
+    expect(String(values.get("ToneForge.State.v16"))).not.toContain("openAiApiKey");
   });
 
   it("round-trips decisionFallbackPolicy through Office roamingSettings", async () => {
     if (!officeRuntime?.roamingSettings) throw new Error("setup");
     let persisted: unknown = null;
     officeRuntime.roamingSettings.get = (key: string) =>
-      key === "ToneForge.State.v15" ? (persisted as string) : null;
+      key === "ToneForge.State.v16" ? (persisted as string) : null;
     officeRuntime.roamingSettings.set = (_key: string, value: unknown) => {
       persisted = value;
     };

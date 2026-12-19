@@ -8,8 +8,8 @@ security posture and known limitations.
 
 - **Credentials**: API keys are not ordinary settings, the Settings form never
   persists one (no field in `LlmSettingsDraft` or `ProviderConnection` can hold
-  a key), and keys are not compiled into Webpack browser assets. State v15
-  removes legacy `openAiApiKey` values and purges v1-v14 storage records while
+  a key), and keys are not compiled into Webpack browser assets. State v16
+  removes legacy `openAiApiKey` values and purges v1-v15 storage records while
   preserving user consent. Settings includes a clear-legacy-credential action
   that selects the offline mock provider.
 - **Development gateway**: the local Webpack HTTPS server exposes
@@ -44,14 +44,21 @@ security posture and known limitations.
 - **Document text**: read locally for deterministic analysis. It is sent to an
   LLM only after the user explicitly enables the corresponding feature consent
   and, for Tone, a fresh per-run confirmation.
-- **Review consents**: currently two independent flags gate model egress —
-  `semanticOptIn` for Selected-text review and `consistencyReviewConsent` for
-  the cross-report consistency review. Both default to `false` and neither is
-  derived from the other. The retired spot and full-document consent flags are
-  migration-only (ADR-0055). The three-engine plan adds a third independent
-  flag, `toneReviewConsent` (default `false`, never derived; state v16 arrives
-  in Batch 7), and a metadata-only consent record; neither implies another
-  consent (ADR-0163).
+- **Review consents**: three independent flags gate model egress —
+  `semanticOptIn` for Selected-text review, `consistencyReviewConsent` for
+  Substance (cross-report consistency), and `toneReviewConsent` for Tone. All
+  default to `false`, none is derived from another, and disabling one never
+  enables another (state v16). The retired spot and full-document consent flags
+  are migration-only (ADR-0055).
+- **Consent record**: every grant and revoke writes the latest
+  `{ action, at, via }` for that feature into `aiConsentRecord` (`via` is
+  `"settings"` or `"run-panel"`). It is metadata only, holds no document text,
+  and is never a gate — the boolean flags remain the gates. Settings shows the
+  record line and a Revoke control, so an inline grant is always visible; a flag
+  granted before the record existed reads "Allowed (date not recorded)".
+  `grantFeatureConsent` and `revokeFeatureConsent` in
+  `src/taskpane/settings/aiConsentActions.ts` are the single writers, and
+  revoking clears registered in-memory work for that feature (ADR-0163).
 - **Telemetry**: disabled by default. No analytics endpoint is configured.
 
 ## Three-engine data flow (target contract; ADR-0160, ADR-0163, ADR-0165, ADR-0168)
@@ -66,7 +73,7 @@ each has its own persisted feature flag; no flag implies another.
 | **Tone** (planned, advisory)              | Eligible document text, segmented and batched, for stage-1 profile and bounded adjudication.                | Persisted `toneReviewConsent === true` **and** a transient per-run confirmation (`allowUnredacted: true`) minted only by Send (or Ask inside the replacement panel); every prompt builder throws unless `includeRawText: true`; responses Zod-validated; calls bounded by caps and abort-aware; session caches in memory only, keyed by text hash/versions/provider/model. | `ToneReport` and review items in the workspace session only; captured revision and profile/governance provenance; no document text or model output persisted or logged; caches cleared on consent revoke, document switch and disposal. |
 | **Substance** (C1–C10, existing)          | Claim-extraction batches and bounded adjudication prompts for the reviewed document snapshot.               | Persisted `consistencyReviewConsent === true` **and** the per-run confirmation; extraction is never reached from the typing path or an observer; coverage records sampling, exclusions and skipped work; prompts validate with Zod; provider errors name only a check id and error name.                                                                                   | Report in the pane session; no credential persisted or logged; planned session extraction cache is in memory only and cleared on revoke/document switch/disposal.                                                                       |
 | **Combined review** (planned coordinator) | Nothing directly: it coordinates the selected engines on one captured context/revision.                     | One confirmation lists the selected engines; each selected AI engine still requires its own persisted flag granted inline and its own prompt gate; engine failures are isolated; no flattened score or certificate.                                                                                                                                                        | Separate per-engine reports, coverage and related links; one `AnalysisContext`/revision and one `ResolvedPolicy` with bound provenance.                                                                                                 |
-| **Consent record** (planned metadata)     | Nothing.                                                                                                    | Every grant and revoke records `{feature, action, at, via}` where `via` is `"settings"` or `"run-panel"`; the record is **never a gate** — the boolean flags remain the gates — and holds no document text.                                                                                                                                                                | Shown in Settings (for example "Tone review — allowed from the Review panel on 19 Dec 2026"), so an inline grant is never invisible; flags granted before the record existed read "Allowed (date not recorded)".                        |
+| **Consent record** (metadata)             | Nothing.                                                                                                    | Every grant and revoke records `{feature, action, at, via}` where `via` is `"settings"` or `"run-panel"`; the record is **never a gate** — the boolean flags remain the gates — and holds no document text.                                                                                                                                                                | Shown in Settings (for example "Tone review — allowed from the Review panel on 19 Dec 2026"), so an inline grant is never invisible; flags granted before the record existed read "Allowed (date not recorded)".                        |
 | **Re-check session grant** (planned)      | Only text already disclosed in this session, to the same provider and model, for the same document lineage. | First re-check shows an affirmative "Send N changed paragraphs (≈N words) and re-check" with an optional, unticked "don't ask again this session"; grant ends on consent revoke, provider change, pane close or Stop AI re-checks; no provider call without both consent gates and Send.                                                                                   | In memory only; cleared on revoke, document switch, provider change or disposal; never persisted or logged.                                                                                                                             |
 
 UI copy never uses the word "unredacted"; the technical field name remains

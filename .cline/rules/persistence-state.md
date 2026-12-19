@@ -13,14 +13,19 @@ credential.
 
 ## Current facts
 
-- `CURRENT_STATE_VERSION` is **15**; `STORAGE_KEY` is `ToneForge.State.v15`, with
-  v14 and earlier in `LEGACY_STORAGE_KEYS`.
+- `CURRENT_STATE_VERSION` is **16**; `STORAGE_KEY` is `ToneForge.State.v16`, with
+  v15 and earlier in `LEGACY_STORAGE_KEYS`.
 - `ProfileRecord` is the single persisted store for a profile: one mutable draft,
   immutable published versions with explicit activation and restore-as-draft, and
   an append-only revision audit trail capped at the newest 20 plus every published
   revision. A `ChangePlan` cites the exact integer revision it was built from.
 - Ordinary state holds provider, model, broker configuration, and consent —
-  **never a key**.
+  **never a key**. State v16 stores three independent consent flags
+  (`semanticOptIn`, `consistencyReviewConsent`, `toneReviewConsent`, each default
+  `false`) and `aiConsentRecord`, metadata-only latest `{ action, at, via }` per
+  feature. The record is never a gate and holds no document text;
+  `src/taskpane/settings/aiConsentActions.ts` is the single writer, and revoking
+  clears registered feature work.
 
 ## Rules
 

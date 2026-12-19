@@ -32,9 +32,9 @@ logging a warning. Users must never see a startup crash from bad state.
 ### 2. Migrations run before schema parse
 
 `loadState()` calls `migrate(raw)` before `StateSchema.parse`. Migration is
-versioned (`CURRENT_STATE_VERSION`, currently 15). Legacy state is upgraded
+versioned (`CURRENT_STATE_VERSION`, currently 16). Legacy state is upgraded
 on load, not discarded. Read the constant rather than trusting this sentence;
-it moved from 13 to 15 without the rule being updated.
+it moved from 13 to 16 without the rule being updated.
 
 - When adding a new state version, **add** a migration step — do not edit an
   existing one, since earlier versions may still be in a user's storage.
@@ -54,8 +54,8 @@ back to `localStorage` when the Office runtime is unavailable (e.g. unit
 tests). Always call `saveAsync()` on roamingSettings so changes survive
 add-in close.
 
-- The storage key is versioned. `CURRENT_STATE_VERSION` is **15** and
-  `STORAGE_KEY` is `ToneForge.State.v15`; v14 and earlier are in
+- The storage key is versioned. `CURRENT_STATE_VERSION` is **16** and
+  `STORAGE_KEY` is `ToneForge.State.v16`; v15 and earlier are in
   `LEGACY_STORAGE_KEYS`.
 - `ProfileRecord` is the single persisted store for a profile: one mutable
   draft, immutable published versions with explicit activation and
@@ -66,9 +66,17 @@ add-in close.
   broker configuration, and consent only. Legacy `openAiApiKey` values are
   stripped and legacy keys purged while consent is preserved.
 - Optional settings are omitted when cleared rather than persisted as `""`.
+- State v16 adds `toneReviewConsent` (default `false`, never derived) and the
+  metadata-only `aiConsentRecord` (default `{}`, latest `{ action, at, via }` per
+  feature). `migrateV15ToV16` sets both clean; `normalizeSettings` re-derives
+  every consent flag from a strict boolean and parses the record strictly. The
+  record is never a gate and holds no document text.
+- The single consent writer is `src/taskpane/settings/aiConsentActions.ts`;
+  `revokeFeatureConsent` also clears registered in-memory work for that feature
+  and the record line is shown in Settings (`aiFeatureDisclosure.ts`).
 
 **Evidence:** `src/core/state/persistence.ts`; `src/core/domain/ProfileRecord.ts`;
-ADR-0007.
+ADRs 0007, 0163.
 
 ### 4. State schema is Zod-validated
 

@@ -1,9 +1,15 @@
 import React from "react";
-import { Switch } from "@fluentui/react-components";
+import { Button, Link, Switch } from "@fluentui/react-components";
 import type { PersistedState } from "../../core/state/persistence";
+import type { AiFeature } from "../../core/state/aiConsentRecord";
 import { DecisionFallbackPolicyControl } from "./DecisionFallbackPolicyControl";
-import { CONSISTENCY_CONSENT_EXPLANATION } from "../settings/settingsModel";
 import { SECTION_COPY } from "../copy/sectionCopy";
+import { grantFeatureConsent, revokeFeatureConsent } from "../settings/aiConsentActions";
+import {
+  AI_DATA_FLOW_HREF,
+  AI_FEATURES,
+  formatConsentRecordLine,
+} from "../settings/aiFeatureDisclosure";
 
 export interface RedactionSettingsSectionProps {
   state: PersistedState;
@@ -11,10 +17,11 @@ export interface RedactionSettingsSectionProps {
 }
 
 /**
- * Consent and redaction controls for AI-powered features.
+ * AI feature permissions and their metadata record.
  *
- * Each consent is independent and never implied by another. The fallback
- * policy controls what happens when the decision LLM is unavailable.
+ * Each feature has its own independent persisted flag; none is derived from
+ * another. Grants and revokes go through the one consent writer, and the record
+ * line makes an inline grant visible here. The record is never a gate.
  */
 export function RedactionSettingsSection({
   state,
@@ -22,28 +29,54 @@ export function RedactionSettingsSection({
 }: RedactionSettingsSectionProps): React.ReactNode {
   const settings = state.settings;
 
+  function setFeatureConsent(feature: AiFeature, enabled: boolean): void {
+    const next = enabled
+      ? grantFeatureConsent(feature, "settings")
+      : revokeFeatureConsent(feature, "settings");
+    onChange(next);
+  }
+
   return (
-    <section className="tf-settings-section" aria-label="Redaction and consent">
-      <h2 className="tf-role-title">Redaction and consent</h2>
+    <section className="tf-settings-section" aria-label="AI features">
+      <h2 className="tf-role-title">AI features</h2>
       <p className="tf-sub">{SECTION_COPY["settings.sending"].thesis}</p>
-      <Switch
-        label="Allow semantic analysis"
-        checked={settings.semanticOptIn}
-        onChange={(_event, data) => {
-          onChange({ ...state, settings: { ...settings, semanticOptIn: data.checked } });
-        }}
-      />
-      <Switch
-        label="Allow Consistency Review"
-        checked={settings.consistencyReviewConsent}
-        onChange={(_event, data) => {
-          onChange({
-            ...state,
-            settings: { ...settings, consistencyReviewConsent: data.checked },
-          });
-        }}
-      />
-      <p className="tf-settings-note">{CONSISTENCY_CONSENT_EXPLANATION}</p>
+      <div className="tf-settings-fields">
+        {AI_FEATURES.map((descriptor) => {
+          const enabled = settings[descriptor.flagKey] === true;
+          const entry = settings.aiConsentRecord?.[descriptor.feature];
+          const status =
+            entry !== undefined
+              ? formatConsentRecordLine(descriptor.feature, entry)
+              : enabled
+                ? "Allowed (date not recorded)"
+                : null;
+          return (
+            <div key={descriptor.feature}>
+              <h3 className="tf-subheading">{descriptor.title}</h3>
+              <Switch
+                label={descriptor.switchLabel}
+                checked={enabled}
+                onChange={(_event, data) => setFeatureConsent(descriptor.feature, data.checked)}
+              />
+              <p className="tf-settings-note">{descriptor.disclosure}</p>
+              {status !== null ? (
+                <div className="tf-settings-actions">
+                  <p className="tf-settings-note">{status}</p>
+                  {enabled ? (
+                    <Button
+                      appearance="transparent"
+                      onClick={() => setFeatureConsent(descriptor.feature, false)}
+                    >
+                      Revoke
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+      <Link href={AI_DATA_FLOW_HREF}>What AI features send and keep</Link>
       <DecisionFallbackPolicyControl
         value={settings.decisionFallbackPolicy}
         onChange={(next) => {

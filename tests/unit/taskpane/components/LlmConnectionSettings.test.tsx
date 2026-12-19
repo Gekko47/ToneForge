@@ -161,17 +161,18 @@ describe("LlmConnectionSettings", () => {
     expect(screen.queryByText(/Connected — openai/)).not.toBeInTheDocument();
   });
 
-  it("states that each permission covers one feature, and what consistency sends", () => {
+  it("states that each permission covers one feature, and what Substance sends", () => {
     render(<LlmConnectionSettings state={makeState()} onStateChange={vi.fn()} />);
 
     // The section thesis says one permission per feature; the per-feature
-    // disclosure beside the switch says what the consistency check sends.
+    // disclosure beside the switch says what the Substance check sends.
     expect(
       screen.getByText("Each permission covers one feature and sends only its text."),
     ).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Allow Consistency Review" })).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Allow Tone review" })).toBeInTheDocument();
     expect(
-      screen.getByText(/Consistency Review sends the whole document to a language model/),
+      screen.getByText(/Substance sends the whole document to a language model/),
     ).toBeInTheDocument();
   });
 

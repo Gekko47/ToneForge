@@ -34,14 +34,17 @@ import {
   createEmptyRoleBindings,
 } from "../domain/LlmRole";
 import { type PersistedState } from "./persistence";
+import { parseAiConsentRecord } from "./aiConsentRecord";
 
-export const CURRENT_STATE_VERSION = 15;
+export const CURRENT_STATE_VERSION = 16;
 
 const DEFAULT_SETTINGS: PersistedState["settings"] = {
   llmProvider: "mock",
   openAiCredentialMode: "broker",
   consistencyReviewConsent: false,
   semanticOptIn: false,
+  toneReviewConsent: false,
+  aiConsentRecord: {},
   autoScan: true,
   decisionFallbackPolicy: "unresolved",
 };
@@ -110,6 +113,8 @@ export function migrate(raw: unknown): PersistedState {
       return migrateV13ToV14(obj);
     case 14:
       return migrateV14ToV15(obj);
+    case 15:
+      return migrateV15ToV16(obj);
     case CURRENT_STATE_VERSION:
       return readCurrentState(obj);
     default:
@@ -196,6 +201,13 @@ function migrateV14ToV15(obj: Record<string, unknown>): PersistedState {
     llmRoleBindings: createEmptyRoleBindings(),
     settings: { ...current.settings, decisionFallbackPolicy: "unresolved" },
   };
+}
+
+/** v15 -> v16: Tone review's independent consent and the metadata-only consent record start clean. */
+function migrateV15ToV16(obj: Record<string, unknown>): PersistedState {
+  const current = readCurrentState(obj);
+  const settings = { ...current.settings, toneReviewConsent: false, aiConsentRecord: {} };
+  return { ...current, version: CURRENT_STATE_VERSION, settings };
 }
 
 /**
@@ -946,6 +958,8 @@ function normalizeSettings(raw: unknown): PersistedState["settings"] {
     // Anything that is not literally `true` becomes `false`.
     consistencyReviewConsent: stored.consistencyReviewConsent === true,
     semanticOptIn: stored.semanticOptIn === true,
+    toneReviewConsent: stored.toneReviewConsent === true,
+    aiConsentRecord: parseAiConsentRecord(stored.aiConsentRecord),
     // A stored `false` is a real choice — the user turned auto-scanning off —
     // so this cannot be `stored.autoScan !== false`, which would turn it back
     // on. Anything other than a strict `false` keeps the default.

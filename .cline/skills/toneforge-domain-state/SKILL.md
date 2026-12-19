@@ -27,23 +27,44 @@ Trigger phrases: "add a setting", "bump the state version", "migration", "lost s
 
 ## Where it lives
 
-| Concern                     | Location                                                               |
-| --------------------------- | ---------------------------------------------------------------------- |
-| Domain schemas (Zod)        | `src/core/domain/`                                                     |
-| Persisted shape, load/save  | [`persistence.ts`](../../../src/core/state/persistence.ts:408)         |
-| Version and migrations      | [`migration.ts`](../../../src/core/state/migration.ts:38)              |
-| Pure profile projections    | [`profileSelectors.ts`](../../../src/core/state/profileSelectors.ts:1) |
-| Profile draft/publish/audit | [`ProfileRecord.ts`](../../../src/core/domain/ProfileRecord.ts:55)     |
+| Concern                     | Location                                                                      |
+| --------------------------- | ----------------------------------------------------------------------------- |
+| Domain schemas (Zod)        | `src/core/domain/`                                                            |
+| Persisted shape, load/save  | [`persistence.ts`](../../../src/core/state/persistence.ts:408)                |
+| Version and migrations      | [`migration.ts`](../../../src/core/state/migration.ts:38)                     |
+| AI consent record schema    | [`aiConsentRecord.ts`](../../../src/core/state/aiConsentRecord.ts:1)          |
+| AI consent writer           | [`aiConsentActions.ts`](../../../src/taskpane/settings/aiConsentActions.ts:1) |
+| Pure profile projections    | [`profileSelectors.ts`](../../../src/core/state/profileSelectors.ts:1)        |
+| Profile draft/publish/audit | [`ProfileRecord.ts`](../../../src/core/domain/ProfileRecord.ts:55)            |
 
 ## Non-negotiables
 
 1. **One version constant.** [`CURRENT_STATE_VERSION`](../../../src/core/state/migration.ts:38) and `STORAGE_KEY` in [`persistence.ts`](../../../src/core/state/persistence.ts:212) move together. Never copy the number into a document, a comment, or a second constant; a stale copy is how the governance rules drifted. Verify the current values in code before editing.
 2. **Migrations are append-only.** Add a new `case`; never edit an earlier one. An older version may still be in a user's storage, and a rewritten step re-runs against data it was not written for.
 3. **Bump the key, keep the old one.** Add the previous `ToneForge.State.vN` key to the legacy list so it is read, migrated, and then purged.
-4. **Consent is never derived.** A new consent flag defaults to `false` and is set explicitly. `semanticOptIn` and `consistencyReviewConsent` are independent; one does not imply the other. A stored non-boolean must not read as permission.
+4. **Consent is never derived.** A new consent flag defaults to `false` and is set explicitly. `semanticOptIn`, `consistencyReviewConsent` and `toneReviewConsent` are independent; none implies another. A stored non-boolean must not read as permission.
 5. **No field capable of holding a secret.** [`ProviderConnection.ts`](../../../src/core/domain/ProviderConnection.ts:1) describes which connection and how it was authenticated. A reflection test keeps it that way; if your change needs a credential there, the architecture is wrong.
 6. **Corrupt state returns defaults.** `loadState()` catches parse and migration failures, warns, and returns a usable default state. It must never throw at startup.
 7. **Omit cleared optional values.** Do not persist `""` for an unset optional field; omit the property.
+
+## AI consent flags and record (state v16)
+
+`CURRENT_STATE_VERSION` is **16** and `STORAGE_KEY` is `ToneForge.State.v16`, with
+v15 and earlier read through `LEGACY_STORAGE_KEYS` and purged. `migrateV15ToV16`
+adds `toneReviewConsent: false` and `aiConsentRecord: {}` while preserving every
+other setting; `normalizeSettings` re-derives each flag from a strict boolean
+and parses the record strictly.
+
+- `semanticOptIn` (Selected-text review), `consistencyReviewConsent`
+  (Substance) and `toneReviewConsent` (Tone) each default to `false` and are
+  never derived from one another.
+- `aiConsentRecord` stores only the latest `{ action, at, via }` per feature key
+  (`semanticReview`, `consistencyReview`, `toneReview`). It holds no document
+  text and is **never** a gate; the boolean flags remain the gates. A flag
+  granted before the record existed reads "Allowed (date not recorded)".
+- [`grantFeatureConsent` / `revokeFeatureConsent`](../../../src/taskpane/settings/aiConsentActions.ts:1)
+  are the single writers. Revoking calls registered feature cleanup so active
+  work aborts and in-memory session data clears.
 
 ## `ProfileRecord` is the profile store
 
@@ -90,6 +111,8 @@ Run `npx vitest run tests/unit/core/` and `npx tsc --noEmit` first; then
 
 - [`migration.ts`](../../../src/core/state/migration.ts:1) — version and migration chain
 - [`persistence.ts`](../../../src/core/state/persistence.ts:1) — schema, load, save, fallback
+- [`aiConsentRecord.ts`](../../../src/core/state/aiConsentRecord.ts:1) — consent record schema
+- [`aiConsentActions.ts`](../../../src/taskpane/settings/aiConsentActions.ts:1) — single consent writer and feature cleanup
 - [`ProfileRecord.ts`](../../../src/core/domain/ProfileRecord.ts:1) — draft/publish/audit contract
 - [`ProviderConnection.ts`](../../../src/core/domain/ProviderConnection.ts:1) — non-secret connection contract
 - [`docs/privacy-security.md`](../../../docs/privacy-security.md:1) — storage and privacy posture

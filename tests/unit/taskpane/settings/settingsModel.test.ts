@@ -17,6 +17,10 @@ const SETTINGS: PersistedState["settings"] = {
   openAiCredentialMode: "broker",
   consistencyReviewConsent: false,
   semanticOptIn: false,
+  toneReviewConsent: false,
+  aiConsentRecord: {
+    toneReview: { action: "granted", at: "2026-12-19T10:00:00.000Z", via: "run-panel" },
+  },
   // Auto-scan is persisted state but is deliberately **not** part of
   // `LlmSettingsDraft`: the provider section projects only the settings it owns,
   // and proving the projection is narrower than the stored shape is one of the
@@ -31,6 +35,7 @@ const DRAFT: LlmSettingsDraft = {
   llmProvider: "openai",
   consistencyReviewConsent: false,
   semanticOptIn: true,
+  toneReviewConsent: false,
 };
 
 describe("settings model", () => {
@@ -41,6 +46,7 @@ describe("settings model", () => {
       llmProvider: "mock",
       consistencyReviewConsent: false,
       semanticOptIn: false,
+      toneReviewConsent: false,
     });
   });
 
@@ -51,6 +57,8 @@ describe("settings model", () => {
     expect(saved.llmProvider).toBe("openai");
     expect(saved.consistencyReviewConsent).toBe(false);
     expect(saved.semanticOptIn).toBe(true);
+    expect(saved.toneReviewConsent).toBe(false);
+    expect(saved.aiConsentRecord).toEqual(SETTINGS.aiConsentRecord);
   });
 
   it("trims persisted text so an untrimmed draft is not left falsely dirty", () => {

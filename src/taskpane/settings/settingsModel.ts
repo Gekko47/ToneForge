@@ -100,6 +100,7 @@ export const LlmSettingsDraftSchema = z.object({
   llmProvider: z.enum(["openai", "anthropic", "openrouter", "mock"]),
   consistencyReviewConsent: z.boolean(),
   semanticOptIn: z.boolean(),
+  toneReviewConsent: z.boolean(),
 });
 
 export type LlmSettingsDraft = z.infer<typeof LlmSettingsDraftSchema>;
@@ -123,6 +124,7 @@ export function toLlmDraft(settings: PersistedState["settings"]): LlmSettingsDra
     llmProvider: settings.llmProvider,
     consistencyReviewConsent: settings.consistencyReviewConsent,
     semanticOptIn: settings.semanticOptIn,
+    toneReviewConsent: settings.toneReviewConsent,
   };
 }
 
@@ -269,6 +271,7 @@ export function applyLlmDraft(
     llmProvider: normalized.llmProvider,
     consistencyReviewConsent: normalized.consistencyReviewConsent,
     semanticOptIn: normalized.semanticOptIn,
+    toneReviewConsent: normalized.toneReviewConsent,
   };
   if (normalized.openAiBaseUrl) next.openAiBaseUrl = normalized.openAiBaseUrl;
   else delete next.openAiBaseUrl;

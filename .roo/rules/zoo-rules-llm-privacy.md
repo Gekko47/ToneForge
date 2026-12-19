@@ -75,20 +75,25 @@ in the **local development gateway's memory** (ADR-0050). It is kept in
 
 ### 4. One consent governs one feature
 
-`semanticOptIn`, `consistencyReviewConsent` and the planned `toneReviewConsent`
-are independent; the spot and full-document consents are retired and kept only
-for migration. None implies another. Each defaults to `false`, migration sets it
-to `false` rather than deriving it, and `normalizeSettings` re-derives every
+`semanticOptIn`, `consistencyReviewConsent` and `toneReviewConsent` are
+independent; the spot and full-document consents are retired and kept only for
+migration. None implies another. Each defaults to `false`, migration sets it to
+`false` rather than deriving it, and `normalizeSettings` re-derives every
 consent flag from a strict boolean so a stored `"yes"` cannot read as permission.
+State v16 persists all three flags; `grantFeatureConsent` and
+`revokeFeatureConsent` in `src/taskpane/settings/aiConsentActions.ts` are the
+single writers, and revoking clears registered in-memory feature work.
 
-The consent record (`aiConsentRecord`: latest `{feature, action, at, via}` per
-feature) is **metadata only** and is never read as a gate — the boolean flags
-remain the gates — and holds no document text. Every grant and inline grant is
-visible in Settings. Session grants for re-check cover only already-disclosed
-text, to the same provider/model/document lineage, and end on revoke, provider
-change, pane close or _Stop AI re-checks_. UI copy never uses the word
-"unredacted" (the internal `allowUnredacted` field name stays to avoid a state
-migration; it is a gate, not a redaction pipeline).
+The consent record (`aiConsentRecord`: latest `{action, at, via}` per feature
+key `semanticReview`/`consistencyReview`/`toneReview`) is **metadata only** and
+is never read as a gate — the boolean flags remain the gates — and holds no
+document text. Every grant and inline grant is visible in Settings, and a flag
+granted before the record existed reads "Allowed (date not recorded)". Session
+grants for re-check cover only already-disclosed text, to the same
+provider/model/document lineage, and end on revoke, provider change, pane close
+or _Stop AI re-checks_. UI copy never uses the word "unredacted" (the internal
+`allowUnredacted` field name stays to avoid a state migration; it is a gate, not
+a redaction pipeline).
 
 Tone requires both the persisted `toneReviewConsent` flag and a transient
 per-run `allowUnredacted` confirmation before any provider call; its prompt

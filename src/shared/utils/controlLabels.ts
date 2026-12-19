@@ -21,5 +21,5 @@ export const REMEDY_PATH = {
   decisionModel: `LLM Settings → ${CONTROL_LABEL.consistencyDecisionLlm} → ${CONTROL_LABEL.model}`,
   acceptFindings: `Deterministic Review → Findings → ${CONTROL_LABEL.acceptFinding} on each finding you want applied`,
   acceptFindingsControl: `Deterministic Review → Findings → ${CONTROL_LABEL.acceptFinding}`,
-  semanticConsent: `LLM Settings → Redaction and consent → ${CONTROL_LABEL.allowSemanticAnalysis}`,
+  semanticConsent: `LLM Settings → AI features → ${CONTROL_LABEL.allowSemanticAnalysis}`,
 } as const;

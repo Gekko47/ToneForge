@@ -42,6 +42,7 @@ import {
   type SemanticReviewOutcome,
   type SemanticSampleEvidence,
 } from "../domain/SemanticReviewSession";
+import { AiConsentRecordSchema } from "./aiConsentRecord";
 import { CURRENT_STATE_VERSION, migrate } from "./migration";
 
 const StateSchema = z.object({
@@ -165,6 +166,10 @@ const StateSchema = z.object({
        */
       consistencyReviewConsent: z.boolean().default(false),
       semanticOptIn: z.boolean().default(false),
+      // v16: Tone review's independent consent (default false, never derived).
+      toneReviewConsent: z.boolean().default(false),
+      // v16: metadata-only latest grant/revoke per feature; never a gate.
+      aiConsentRecord: AiConsentRecordSchema.default({}),
       /**
        * v15. What happens when the consistency decision LLM is unavailable.
        *
@@ -209,8 +214,9 @@ const StateSchema = z.object({
 
 export type PersistedState = z.infer<typeof StateSchema>;
 
-const STORAGE_KEY = "ToneForge.State.v15";
+const STORAGE_KEY = "ToneForge.State.v16";
 const LEGACY_STORAGE_KEYS = [
+  "ToneForge.State.v15",
   "ToneForge.State.v14",
   "ToneForge.State.v13",
   "ToneForge.State.v12",
