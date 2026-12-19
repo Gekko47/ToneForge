@@ -45,16 +45,22 @@ any `src/ai/` module. Semantic analysis lives in `src/analysis/`.
 
 ### 3. The sanctioned non-deterministic set
 
-The sanctioned set is `src/analysis/consistency/` **and**
-`src/analysis/semantic/` (ADR-0096, which amends ADR-0052). Both may import
-`ai/providers`, and each has its own ESLint scope forbidding `word`, `taskpane`,
-`commands`, `reformat`, `changes`, `shared/office`, and the `Office` global.
-Neither is reached from the typing path: consistency output is an ordinary
-`Finding` via `bridge.ts`, and semantic review runs only on an explicitly
-selected passage and returns a review value rather than a `ChangePlan`.
+The sanctioned set is `src/analysis/consistency/`, `src/analysis/semantic/`
+**and** `src/analysis/tone/` (ADR-0096, amended by ADR-0160; ADR-0096 itself
+amends ADR-0052). Each may import `ai/providers` where its scope allows, and
+each has its own ESLint scope forbidding `word`, `taskpane`, `commands`,
+`reformat`, `changes`, `shared/office`, and the `Office` global. None is
+reached from the typing path: consistency output is an ordinary `Finding` via
+`bridge.ts`, semantic review runs only on an explicitly selected passage and
+returns a review value rather than a `ChangePlan`, and Tone is advisory with no
+`ChangePlan` and two consent gates (`toneReviewConsent` plus a transient
+per-run confirmation).
 
-ADR-0096 is an exception, **not** a precedent. A third non-deterministic engine
-is a change to ADR-0096 and must be recorded as one.
+`src/analysis/structure/` is pure shared structure; `src/analysis/combined/`
+is a pure, contract-only/type-only coordinator with no runtime `analysis/`
+imports. ADR-0096 is an exception, **not** a precedent. A fourth
+non-deterministic engine is a change to ADR-0096/ADR-0160 and must be recorded
+as its own ADR.
 
 ### 4. Test deterministic engines directly
 
@@ -73,7 +79,8 @@ without Office mocks; `vitest.config.ts` coverage thresholds.
 
 - `docs/architecture.md` — module boundaries
 - `ROADMAP.md` — "Deterministic first" rule
-- `docs/decision-log.md` — ADR-0006, ADR-0052, ADR-0096, ADR-0158
+- `docs/decision-log.md` — ADR-0006, ADR-0052, ADR-0096, ADR-0158, ADR-0160
+- `docs/three-engine-ownership.md` — engine ownership and resolution paths
 - `src/shared/utils/text.ts` — canonical pure text helpers
 - `eslint.config.mjs` — `no-restricted-imports` and `no-restricted-globals` scopes
 - `.cline/skills/toneforge-architecture/SKILL.md` — the Cline equivalent of this rule

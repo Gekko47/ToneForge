@@ -12,16 +12,30 @@
 
 ## Mission
 
-Build ToneForge as a production-quality Microsoft Word Web Add-in with:
+Build ToneForge as a professional document quality review and editorial
+governance platform for Microsoft Word — document-centred, profile-aware and
+author-controlled. Its five primary functions are to:
 
-- editable style learning from writing samples;
-- deterministic micro-consistency and formatting checks;
-- semantic AI review only where interpretation is required;
-- unified findings and auditable `ChangePlan` objects;
-- preview-before-apply and a single native Word mutation path;
-- provider-agnostic LLM integration;
-- explicit privacy, security, accessibility, testing, and host-compatibility
-  discipline.
+- learn and govern the writing standard from suitable samples: one editable
+  `StyleProfile` plus a `GovernanceProfile` envelope resolved into one
+  `ResolvedPolicy` per run;
+- understand the captured document revision, its structure, exclusions and
+  source locations;
+- review three distinct engines — Style (how it is written), Tone (how it
+  sounds) and Substance (what it says) — as separate evidence-bearing reports;
+- explain evidence and support author decisions; and
+- improve the document under author control through an auditable reviewed
+  `ChangePlan`, preview-before-apply and the single native Word mutation path.
+
+ToneForge is not a generic chatbot, ghostwriter, automatic rewriting service,
+document-management system, legal or technical decision-maker, or external
+fact-checker; document assurance is an evidence-led review process, not
+certification or a guarantee of correctness. Its existing foundation includes
+editable style learning, deterministic micro-consistency and formatting checks,
+the opt-in consistency review, unified findings, provider-agnostic LLM
+integration, and explicit privacy, security, accessibility, testing and
+host-compatibility discipline. Planned Tone and combined-review capabilities are
+tracked in the ledger below and are not claimed as implemented.
 
 ## Canonical rules
 

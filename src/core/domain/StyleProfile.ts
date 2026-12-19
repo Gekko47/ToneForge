@@ -397,10 +397,10 @@ export type UnitProfile = z.infer<typeof UnitProfileSchema>;
  * different hat: a field that looks configured and governs nothing.
  *
  * Deliberately short. Each entry carries only the *default numeric date shape*,
- * which is the one convention where the day/month order genuinely differs and a
- * wrong guess would misreport a date. Everything else about a locale — spelling,
- * punctuation, currency placement — is a house decision, and inferring it here
- * would re-introduce the variant table spec §4.3 removed.
+ * where the day/month order genuinely differs and a wrong guess misreports a
+ * date. Spelling, punctuation and currency stay house decisions; inferring them
+ * here would restore the generic variant table §4.3 removed (the approved
+ * ADR-0154 lexicon reads the locale only when `variants.spelling.enforceLocale`).
  */
 export const LOCALE_OPTIONS = ["en-US", "en-GB", "en-AU", "en-CA", "en-IE", "en-NZ"] as const;
 export const LocaleSchema = z.enum(LOCALE_OPTIONS);
@@ -537,10 +537,10 @@ export const LanguageConventionProfileSchema = z.object({
    * **A closed set**, so the editor can offer a dropdown and a typo cannot
    * produce a locale that silently does nothing.
    *
-   * **What it does *not* drive.** Not a spelling dictionary: spec §4.3 removes
-   * the generic US/UK variant table precisely because it duplicated Word's
-   * spellchecker, and a locale driving one would reintroduce the same
-   * duplication through a different door.
+   * **What it does *not* drive.** Not a spelling dictionary or a generic US/UK
+   * variant table, which duplicated Word's spellchecker. Under the approved
+   * ADR-0154 revision the closed spelling/hyphenation lexicon reads the locale
+   * only when `variants.spelling.enforceLocale` is `true` (default `false`).
    *
    * **What it does drive.** The *default* numeric date shape, applied only where
    * the profile has declared no preferred format of its own. An explicit setting
@@ -787,7 +787,7 @@ export type DocumentStructureProfile = z.infer<typeof DocumentStructureProfileSc
  * house authored is not silently discarded. No rule reads it: the legacy
  * `language/legacyTitleCase` rule and its category are deleted, and
  * `resolveResolvedPolicy` folds the list into `language.capitalisation.properNouns`,
- * which performs the same operation. `spellingVariant` is metadata (R5).
+ * which performs the same operation. `spellingVariant` is legacy metadata (R5); ADR-0154's closed spelling policy lives in `variants.spelling`, not this field.
  */
 export const HouseStyleSchema = z.object({
   capitalization: z

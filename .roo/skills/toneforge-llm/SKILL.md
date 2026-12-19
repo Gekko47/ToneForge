@@ -25,13 +25,14 @@ Trigger phrases: "add a provider", "role binding", "semantic review", "preservat
 - Persisted settings, consent flags, or state versions: use `toneforge-domain-state`.
 - Pane copy, states, or layout: use `toneforge-fluent9-ux`.
 
-## Two paths, one provider layer
+## AI paths, one provider layer
 
-| Path                                     | Entry point                                                                                     | Produces                                                          |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| **Semantic review** (live, user-invoked) | [`reviewSemanticSelection`](../../../src/analysis/semantic/semanticReviewEngine.ts:186)         | `SemanticReviewResult`; an approved revision becomes one `Change` |
-| **Consistency** (opt-in, whole document) | [`src/analysis/consistency/`](../../../src/analysis/consistency/README.md)                      | an ordinary `Finding` through `bridge.ts`                         |
-| **Semantic style learning** (draft)      | [`parseSemanticStyleExtraction`](../../../src/analysis/semantic/semanticStyleExtraction.ts:165) | a draft `SemanticStyleProfile`; activation is a second press      |
+| Path                                          | Entry point                                                                                     | Produces                                                                 |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| **Semantic review** (live, user-invoked)      | [`reviewSemanticSelection`](../../../src/analysis/semantic/semanticReviewEngine.ts:186)         | `SemanticReviewResult`; an approved revision becomes one `Change`        |
+| **Consistency** (opt-in, whole document)      | [`src/analysis/consistency/`](../../../src/analysis/consistency/README.md)                      | an ordinary `Finding` through `bridge.ts`                                |
+| **Semantic style learning** (draft)           | [`parseSemanticStyleExtraction`](../../../src/analysis/semantic/semanticStyleExtraction.ts:165) | a draft `SemanticStyleProfile`; activation is a second press             |
+| **Tone review** (planned, advisory; ADR-0160) | `src/analysis/tone/` (not created yet)                                                          | a `ToneReport` of review items; never a `ChangePlan` or `Finding` stream |
 
 The semantic **deviation** and **rewrite** engines were deleted (P7, ADR-0055).
 `buildDeviationPrompt`, `buildRewritePrompt`, and `DeviationResponseSchema` no
@@ -84,7 +85,9 @@ a host result.
 ## Rules
 
 - Deterministic engines never call the LLM.
-- One consent governs one feature: `semanticOptIn` and `consistencyReviewConsent` are independent; the spot and full-document consents are retired.
+- Three independent consent flags gate model egress: `semanticOptIn`, `consistencyReviewConsent` and the planned `toneReviewConsent` (default `false`, never derived; state v16 arrives in Batch 7). None implies another; the consent record (`aiConsentRecord`) is metadata only and never a gate. The spot and full-document consents are retired.
+- Tone is advisory and is reached only through both its persisted flag and a transient per-run confirmation (`allowUnredacted: true` from Send or Ask); every prompt builder throws unless `includeRawText === true`; its session caches are in memory only, keyed by text hash plus prompt/schema/registry versions, provider and model, cleared on consent revoke, document switch and disposal, and never persisted or logged (ADR-0168).
+- Author replacement through Tone's last rungs goes through the existing `semanticApply` crossing and preservation validation with optional `source: "user"` provenance; it never adds a write path or a `ChangePlan` from Tone.
 - Validate every model response with Zod. Never trust raw output.
 - Honor `AbortSignal`. Caller abort is non-retryable; an internal timeout is retryable. Use [`withRetry`](../../../src/ai/providers/retry.ts:1).
 - Never log prompt or document text; use the shared redaction utility.
@@ -114,7 +117,7 @@ first; then `npm run verify` once. The full graph is a finish line, not an edit 
 - [`src/core/domain/LlmRole.ts`](../../../src/core/domain/LlmRole.ts:1) — role bindings
 - [`src/taskpane/settings/providerComposition.ts`](../../../src/taskpane/settings/providerComposition.ts:1) — per-role registries
 - [`docs/privacy-security.md`](../../../docs/privacy-security.md:1) — privacy posture
-- [`docs/decision-log.md`](../../../docs/decision-log.md:1) — ADR-0049, ADR-0050, ADR-0052, ADR-0094, ADR-0127
+- [`docs/decision-log.md`](../../../docs/decision-log.md:1) — ADR-0049, ADR-0050, ADR-0052, ADR-0094, ADR-0127, ADR-0160, ADR-0163, ADR-0168
 
 ## Tools and permissions
 

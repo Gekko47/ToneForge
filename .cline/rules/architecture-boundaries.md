@@ -7,6 +7,11 @@ paths:
   - "src/changes/**/*.ts"
   - "src/analysis/consistency/**/*.ts"
   - "src/analysis/semantic/**/*.ts"
+  - "src/analysis/tone/**/*.ts"
+  - "src/analysis/structure/**/*.ts"
+  - "src/analysis/combined/**/*.ts"
+  - "src/taskpane/workspace/**/*.ts"
+  - "src/taskpane/workspace/**/*.tsx"
   - "src/reformat/**/*.ts"
   - "src/word/**/*.ts"
   - "src/ai/**/*.ts"
@@ -43,14 +48,18 @@ No `LlmProvider`, `LlmRegistry`, or any `src/ai/` import in a rule. If you want
 a model inside a rule, the logic is not a rule — move it to
 `src/analysis/`.
 
-### 3. The sanctioned non-deterministic set is `consistency` and `semantic`
+### 3. The sanctioned non-deterministic set is `consistency`, `semantic` and `tone`
 
-ADR-0096 amends ADR-0052: `src/analysis/consistency/` and
-`src/analysis/semantic/` are the sanctioned set. Each may import `ai/providers`;
-each has a narrow ESLint scope forbidding `word`, `taskpane`, `commands`,
-`reformat`, `changes`, `shared/office`, and `Office`. Neither is reached from the
-typing path. A third non-deterministic engine is a change to ADR-0096, not a
-precedent.
+ADR-0096 (amended by ADR-0160) makes `src/analysis/consistency/`,
+`src/analysis/semantic/` and the planned `src/analysis/tone/` the sanctioned
+set. Each may import `ai/providers` where its scope allows; each has a narrow
+ESLint scope forbidding `word`, `taskpane`, `commands`, `reformat`, `changes`,
+`shared/office`, and `Office`. None is reached from the typing path. Tone is
+advisory, creates no `ChangePlan`, and requires both `toneReviewConsent` and a
+transient per-run confirmation. `src/analysis/structure/` is pure;
+`src/analysis/combined/` is a pure contract-only/type-only coordinator with no
+runtime `analysis/` imports. A fourth non-deterministic engine needs its own
+ADR, not a precedent.
 
 ### 4. `core/domain` is Office-free, AI-free, and UI-free
 
@@ -74,5 +83,6 @@ barrel re-exports no mutation functions.
 
 - [docs/architecture.md](../../docs/architecture.md) — authoritative boundary table
 - [eslint.config.mjs](../../eslint.config.mjs) — the enforced scopes
-- [docs/decision-log.md](../../docs/decision-log.md) — ADR-0031, ADR-0052, ADR-0096, ADR-0158
+- [docs/decision-log.md](../../docs/decision-log.md) — ADR-0031, ADR-0052, ADR-0096, ADR-0158, ADR-0160
+- [docs/three-engine-ownership.md](../../docs/three-engine-ownership.md) — engine ownership and resolution paths
 - [.cline/skills/toneforge-architecture/SKILL.md](../skills/toneforge-architecture/SKILL.md)

@@ -1,9 +1,25 @@
 # ToneForge
 
-ToneForge is a Microsoft Word Web Add-in for learning an editable style profile,
-running deterministic consistency and formatting checks, optionally performing
-consent-gated AI editorial review, and applying reviewed changes through a single
-Word mutation path.
+ToneForge is a **professional document quality review and editorial governance
+platform for Microsoft Word**. It is document-centred, profile-aware and
+author-controlled: one learned, editable `StyleProfile` plus its
+`GovernanceProfile` envelope is resolved into one `ResolvedPolicy` per captured
+document revision, and three distinct review engines — **Style** (how it is
+written), **Tone** (how it sounds) and **Substance** (what it says) — explain
+what deserves attention without scoring or autonomously rewriting the document.
+Every applied change goes through a reviewed `ChangePlan` and the single Word
+mutation path.
+
+ToneForge is not a generic chatbot, ghostwriter, automatic rewriting service,
+document-management system, legal or technical decision-maker, or external
+fact-checker. "Document assurance" means an evidence-led review process, not
+certification, a guarantee of correctness, or external verification of the
+document's truth. Current implementation and release gates are recorded in
+[`ROADMAP.md`](ROADMAP.md); the engine ownership contract is in
+[`docs/three-engine-ownership.md`](docs/three-engine-ownership.md) and the
+baseline coverage audit in
+[`docs/three-engine-coverage-matrix.md`](docs/three-engine-coverage-matrix.md).
+Planned Tone and combined-review capabilities are not claimed as implemented.
 
 ## Current status
 

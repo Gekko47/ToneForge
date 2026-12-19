@@ -104,6 +104,39 @@ Import restrictions and the `Office` global are enforced by
 global; direct host access outside `word/` is a convention enforced by review
 and tests.
 
+### Three-engine boundaries and ownership (ADR-0160, ADR-0161)
+
+See [`three-engine-ownership.md`](three-engine-ownership.md) for the product
+identity, engine ownership, lens vocabulary and resolution-path contract.
+
+- **Sanctioned non-deterministic set (ADR-0096 as amended by ADR-0160):**
+  `src/analysis/consistency/`, `src/analysis/semantic/` and the planned
+  `src/analysis/tone/` are the only model-assisted engines; a fourth needs its
+  own ADR. `src/analysis/structure/` is pure shared structure.
+  `src/analysis/combined/` is a pure, contract-only/type-only coordinator: it
+  may import only explicit contract files and types (never an engine
+  implementation, a barrel or any runtime `analysis/` module) and never
+  flattens, suppresses or scores three engine reports. Tone stays advisory: no
+  `ChangePlan`, two independent consent gates, the `includeRawText` prompt gate,
+  in-memory session caches only and no persistence or logging of document text
+  or model output.
+- **Workspace action layer (ADR-0162, ADR-0164, ADR-0168):** the planned
+  `src/taskpane/workspace/{presenters,recheck,components}` stay free of runtime
+  `analysis/` and `reformat/` imports and take injected callbacks; runtime
+  actions live only in narrow `src/taskpane/workspace/services/**` files with
+  exact per-file allowlists. Services reach Word only through read-only
+  `word/analysisAcquisition`, `word/capabilityProbe`, `word/selectionScope` and
+  `word/documentReader` via `runInWord`; they never import
+  `word/revisionAdapter`, `word/index`, bare `word`, `changes`, `core/state`,
+  `ai`, `rules`, `formatting`, `style`, `commands` or `shared/office`. Only
+  `src/word/revisionAdapter.ts` mutates Word.
+- **Reviewed crossings (ADR-0097, ADR-0164):** value alignment is a pure
+  proposal from `src/analysis/consistency/alignment/` applied through the
+  existing reviewed-apply path via `src/reformat/valueAlignmentApply.ts`;
+  Tone's author replacement uses the existing semantic apply crossing with the
+  additive optional `source: "user"` provenance and preservation gates. Neither
+  adds a `FindingKind` or a write path.
+
 ### Troubleshooting registry boundary
 
 `taskpane/troubleshooting/checks.ts` is pure: state in, notes out. It reads no

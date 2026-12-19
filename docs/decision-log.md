@@ -4040,8 +4040,14 @@ end: 1192`, so that guard returned nine lines **above** the caret branch and the
     strictness: it stops a real reader excusing itself by accident.
   - **The locale is still not a spelling dictionary.** It drives one convention
     because that is the one where a wrong guess would misreport a date. Inferring
-    spelling from it would reintroduce the US/UK variant table spec §4.3 removed,
-    which existed only to duplicate Word's spellchecker.
+    spelling from it by default would reintroduce the generic US/UK variant
+    table spec §4.3 removed, which existed only to duplicate Word's spellchecker.
+    **Revised (2026-12-19, D2):** ADR-0154 now authorizes a closed, data-only
+    spelling and hyphenation/compound variant lexicon for internal consistency
+    and limited policy compliance only when `variants.spelling.enforceLocale` is
+    explicitly `true` (effective default `false`); otherwise the locale still
+    does not drive spelling. The generic US/UK variant table and spelling
+    correctness remain excluded.
 - **Evidence**: `src/core/domain/StyleProfile.ts` (`LOCALE_OPTIONS`,
   `LOCALE_DATE_SHAPES`, `LocaleSchema`); `src/rules/language.ts`
   (`describeDateShape`, `findDateIssues`, `findUnitIssues`);
@@ -6557,6 +6563,33 @@ so it survives a repair that throws.
     written into every retained revision snapshot and pushed the persisted-state budget past
     its bound, and the answer to a growing snapshot is to stop storing whole snapshots, not to
     widen the number.
+  - **Revised (2026-12-19), D2 — narrow spelling and hyphenation/compound reintroduction.**
+    The product owner approved D2 on 2026-12-19. ToneForge may ship a **closed, data-only
+    spelling and hyphenation/compound variant lexicon** (stem plus suffix families and a
+    closed compound pair list; never a dictionary or spell checker) for internal variant
+    consistency, and limited locale policy compliance only when the profile sets
+    `variants.spelling.enforceLocale` explicitly to `true` (effective default `false`). The
+    lexicon is report-only internal consistency where no preference is declared; policy
+    applies only for the declared locale family (for example en-US `-ize` preference, or
+    en-GB/en-AU/en-NZ/en-IE `our`/`re`/`yse`/`ll`/`logue`), with `-ise`/`-ize` internal-only
+    outside en-US, en-CA internal-only, and proper names, quotations, source titles and
+    configured exceptions exempt. There is no majority inference from the document. Original
+    reasoning above stands. **Remains excluded:** spelling correctness, apostrophe grammar,
+    sentence-initial capitalisation, a generic dictionary/spellchecker, and any automatic
+    rewriting or Word-duplicating grammar correction.
+  - **Amended (2026-12-19), R4 serial-comma amendment (D11).** R4's de-scope of
+    Word-duplicating grammar correction and automatic rewriting remains. ToneForge is
+    authorized to ship the report-only internal-consistency Style variant
+    `variants.punctuation.serialComma` described in plan decision D11: it detects simple
+    three-or-more-item series joined by the closed conjunction list (`and`, `or`) as serial
+    (`a, b, and c`) vs non-serial (`a, b and c`), with quoted ranges and code-like text
+    exempt. The setting is typed `"unspecified" | "serial" | "nonSerial"` with effective
+    default `"unspecified"` supplied by `resolveVariants` (absence is not serialized).
+    Findings are `possible_inconsistency` only under `unspecified`, and `policy_violation`
+    only when the profile declares `serial` or `nonSerial`; there is no planner entry, no
+    correction and no policy otherwise. This amendment is independent of D2's
+    spelling/hyphenation approval, does not reintroduce a Word grammar rule, and keeps the
+    report-only scope of the Style variant family.
 - **Consequences**:
   - Positive: every surfaced finding now either carries a usable correction or states a true
     reason it does not, so a disabled Approve always has an answer beside it.
@@ -7497,3 +7530,347 @@ run start:desktop:json -- --app Word` exited **1** with the actionable
 - **Official options if a work/school identity is ever chosen** (documented, not acquired): Visual Studio Professional/Enterprise subscription Microsoft 365 developer benefit; Microsoft 365 Developer Program if eligible; Microsoft 365 business trial or purchase; an employer or school account. A bare Entra ID tenant alone lacks the Microsoft 365 licenses the unified sideload path needs.
 - **Consequences.** Unified-manifest evidence cannot be collected by the maintainer until a work/school Microsoft 365 account is available; the release candidate remains blocked on the human Word-host gate (ADR-0051). XML host rows can continue. This amendment records no host PASS and makes no behavioral, manifest, launcher-logic, or gate change; the accompanying change set is repository documentation plus launcher help/error guidance copy and matching test assertions.
 - **Evidence**: the documented sideload routes above (`office-addin-dev-settings@4.0.1` `lib/dev-settings-windows.js` and `lib/publish.js`), Microsoft Learn unified-manifest sideload documentation, `scripts/release-check.mjs`, `scripts/host-matrix.mjs`, `docs/manual-verification.md`, `docs/onboarding.md`, `ROADMAP.md`.
+
+## ADR-0160 — Tone review is a bounded model-assisted engine
+
+- **Status**: Accepted (2026-12-19)
+- Amends: ADR-0096 (adds `src/analysis/tone/` to the sanctioned
+  non-deterministic set as a narrow exception; not a precedent)
+- **Context**: Selected-passage Semantic Review cannot compare tone across a
+  whole document, and the deterministic engine cannot interpret stance,
+  qualification or audience effect. A document-wide Tone review therefore needs
+  a model-assisted engine with local deterministic stages, a bounded provider
+  budget, a closed coverage record and the same privacy posture as the other AI
+  paths. The repository already contains other sanctioned AI paths (ADR-0052,
+  ADR-0096 and ADR-0158); this is a third engine, not the second or only
+  exception.
+- **Decision**:
+  - **Location and exception.** Add `src/analysis/tone/` as a model-assisted
+    engine with local deterministic stages. ADR-0096 is amended to name
+    `consistency/`, `semantic/` and `tone/` as the sanctioned set; a fourth
+    non-deterministic engine needs its own ADR. Tone may import `core/domain`,
+    `shared/utils`, `ai/providers` and (when it lands) pure
+    `analysis/structure`; its ESLint scope forbids `word`, `taskpane`,
+    `commands`, `reformat`, `changes`, `rules`, `formatting`, sibling analysis
+    engines, `ai/gateway`, `ai/prompts`, the analysis barrel and the `Office`
+    global.
+  - **Advisory only.** Tone never creates a `ChangePlan` or a Tone-originated
+    change and never mutates Word. If a compatibility `Finding` is ever needed
+    it is `kind: "semantic"`, `source: "ai"`, category `tone.<Tn>.<slug>`,
+    `ruleId: "tone:<Tn>"`, `actionable: false` with a mandatory
+    `advisoryReason`; it never enters `unifiedFindings` or the planner, and
+    `src/changes/planner.ts` gains a defence-in-depth `tone:` rule-id guard.
+  - **Two independent gates.** A provider call requires both the persisted
+    `toneReviewConsent === true` flag (default `false`, never derived; settings
+    state v16, migration sets it to `false` and initializes the metadata-only
+    `aiConsentRecord` to `{}`) and the transient per-run
+    `allowUnredacted === true` confirmation; no provider call is made unless
+    both hold and the author presses Send (or the later suggested-rewrite Ask).
+    Every prompt builder keeps the `includeRawText: true` throw gate and every
+    response is parsed with Zod. Tone uses the existing `general` role,
+    reuses `SEMANTIC_STAGE_TIMEOUT_MS` for timeout and computes its own bounded
+    output tokens from named engine constants.
+  - **No text or output persistence.** Document text and model output are never
+    persisted by the Tone engine, and session caches keyed by text hash and
+    versions are in memory only, cleared on consent revoke, document/revision
+    switch and disposal, and never logged. Redaction and abort rules apply to
+    every request.
+  - **Policy precedence and split.** Explicit governance pins in
+    `ResolvedPolicy.governance.editorial.explicitFields` remain authoritative
+    as whole dimensions; the run resolves policy once and binds provenance
+    (document revision, profile ID/revision, governance ID/version). Measured
+    local stages cover T2, T3, T11, T13 and measurable parts of T5, T8, T9, T10,
+    T12 and T15; the model only interprets T1, T4, T6, T7, T14, T16 and the
+    interpretive parts of T5/T8/T9/T10/T12 plus section function when the
+    lexicon returns `unknown` (D13). R's D12 per-run three-mode baseline choice
+    is superseded by ADR-0167 (document-first baseline, selected tiers,
+    Quick/Full).
+  - **Non-goals.** No automatic rewrite, no external fact-checking or source
+    authentication, no universal quality score, no Tone text in the typing path
+    or incremental scan, and no Tone-originated `ChangePlan`.
+- **Consequences**: Tone becomes a bounded, consent-gated advisory engine with
+  explicit coverage (sampling, skipped segments, unparseable responses and
+  capped adjudication counted); author replacement text and suggestions live in
+  the session only; the fourth-engine boundary stays a named ADR decision.
+  Model-quality claims require calibrated owner evidence, not synthetic tests.
+- **Affected batches**: Batches 6, 7, 8, 9, 33–45, 55–58, 61 (W1.3, W1.4,
+  W1.5, W1.6, W4.1–W4.12, W6.1–W6.4, W7.3).
+- **Evidence**: [three-engine ownership](three-engine-ownership.md),
+  [architecture](architecture.md), [privacy and security](privacy-security.md),
+  [owner decisions](../plans/decisions.md); ADR-0052, ADR-0096, ADR-0158.
+
+## ADR-0161 — Three-engine ownership, finding classification and combined review
+
+- **Status**: Accepted (2026-12-19)
+- **Context**: Style, Tone and Substance make different kinds of judgement from
+  different evidence. The deterministic engine also needed to distinguish
+  internal inconsistency from policy violation without a second `FindingKind`,
+  and a combined page needs to coordinate three reports without flattening them
+  into one score. The plan's ownership, classification, combined-coordinator,
+  product-identity and coverage rules needed one binding record.
+- **Decision**:
+  - **Engine ownership and vocabulary.** Style owns deterministic conventions
+    and presentation (`S1`–`S9`); Tone owns interpretive communication
+    observations (`T1`–`T16`) and is advisory; Substance owns internal coherence
+    (`C1`–`C10`, coverage `X1`–`X8`). Category names stay S/T/C/X as defined.
+    Reports remain separate; related-finding links never merge, suppress or
+    average engine results. Internal-consistency rules stay in the existing
+    `language` rule group (`language/variant*`, categories
+    `language.variant.<family>` or `formatting.variant.<family>`); no new rule
+    group is added (D4).
+  - **Finding classification (D3–D5).** Occurrence classification is
+    `policy_violation | internal_inconsistency | possible_inconsistency` (a
+    missing classification reads as `policy_violation`); group statuses
+    (`consistent`, `mixed`, `profile_conflict`, `no_dominant`) stay separate.
+    Dominant style is computed as a strict plurality among non-exempt
+    occurrences; a tie has no dominant. A profile expectation is explicit and
+    typed (`silent`, `single`, `one_of` where the resolved policy expressly
+    allows the closed set). Internal inconsistency is report-only where no
+    policy preference exists; a correction is proposed only when a family
+    adapter can render it exactly. No new `FindingKind`: metadata is additive
+    (`classification`, `groupKey`, `relatedKey`).
+  - **Pure structure and combined coordinator (D15–D18).** `analysis/structure`
+    is pure and shared by Tone and combined review. `analysis/combined` is a
+    pure, contract-only, type-only coordinator: it may import only explicit
+    contract files (never engine implementations or barrels, and no runtime
+    `analysis/` import), captures one `AnalysisContext`/revision and one
+    `ResolvedPolicy`, injects engine runners and one shared provider-call
+    scheduler, and preserves per-engine provenance. Combined review never
+    produces a universal quality score, pass/fail certification, cross-engine
+    confidence average or flattened finding stream.
+  - **Additive Substance and honest coverage (D15–D18).** Substance changes are
+    additive; no check ID is added unless a failing fixture proves a material
+    gap. Claim links are optional, additive, model-supplied only. Coverage
+    honestly counts sampling, skipped segments/rules, unparseable responses,
+    exclusions and unsupported scopes. Synthetic fixtures are labelled
+    `synthetic-authored` and never support model-quality claims.
+  - **Product identity (D24–D30).** ToneForge is a professional document
+    quality review and editorial governance platform for Microsoft Word with one
+    canonical `StyleProfile`, one `GovernanceProfile`, one `ResolvedPolicy` per
+    run, no external-truth claim, no synthetic overall verdict and no autonomous
+    rewriting. Every engine proposal is previewed and approved through the
+    existing `ChangePlan` → revision-adapter path; Tone never mutates Word.
+- **Consequences**: One shared standard and vocabulary across the engines; a
+  presenter layer turns each engine report into review items; the combined
+  coordinator can be tested with injected runners and zero provider calls when
+  unavailable; classification is additive over existing findings. Substance
+  value alignment after an author decision is a separate reviewed crossing
+  (`analysis/consistency/alignment` proposal plus
+  `reformat/valueAlignmentApply`) with no new write path.
+- **Affected batches**: Batches 5, 12–17, 23, 31, 43–58 (W1.2, W2.3–W2.7,
+  W3.5, W3.11, W4.11, W5–W6).
+- **Evidence**: [three-engine ownership](three-engine-ownership.md),
+  [architecture](architecture.md),
+  [three-engine coverage matrix](three-engine-coverage-matrix.md),
+  [owner decisions](../plans/decisions.md); ADR-0045, ADR-0061, ADR-0096.
+
+## ADR-0162 — Review workspace, one issue model, one vocabulary
+
+- **Status**: Accepted (2026-12-19) (navigation: D40)
+- **Deciders**: product owner
+- **Context**: Three engines would otherwise ship as three pages with three card
+  types and three decision vocabularies, and the user would have no single
+  place to see what is left to do.
+- **Options**:
+  - (A) Three independent pages as in R — least change, highest learning cost.
+  - (B) One merged findings list — rejected: ADR-0161 forbids merging
+    incomparable results.
+  - (C) Shared shell over separate reports — chosen.
+- **Decision**: Add a `workspace` destination hosting Style, Tone and Substance
+  lenses with one shared `ReviewItem` view-model built by per-engine presenters,
+  one shared card shell, a to-fix tray with item status, and the standard
+  decisions _Fix · Go to · Acknowledge and skip · Not an issue · Next_. Style,
+  Tone and Substance **remain individual entries in the side navigation** (D40);
+  each opens the workspace on that lens. Engines keep separate reports; nothing
+  is merged or scored. A no-profile Style lens offers document-only checks
+  rather than an empty page.
+- **Consequences**: Easier learning, progress tracking, related chips and
+  journey tests. A presenter layer must be maintained and the lens pages reuse
+  the same components. Persisting item status across sessions is deferred with
+  its own trigger.
+- **Affected batches**: 12, 17, 23, 42, 50, 57 (W2.3, W2.7, W3.5, W4.10, W5.5,
+  W6.3).
+
+## ADR-0163 — One AI run panel; an affirmative Send action replaces the unchecked per-run box
+
+- **Status**: Accepted (2026-12-19) (D32, with the visible consent record)
+- **Deciders**: product owner (this touches the privacy model)
+- **Context**: Today an unticked _Allow unredacted evidence_ box lets a run
+  start and then silently compare nothing (`indexedEngine.ts`), and the box is
+  named for a redaction path that does not exist. R repeated that pattern per
+  engine.
+- **Options**:
+  - (A) R's unchecked-by-default dialog box per run — safe, but a dead end when
+    ignored and costly in clicks.
+  - (B) One-time global "always send" — rejected: removes per-run disclosure.
+  - (C) Affirmative button on the disclosure — chosen: same information, same
+    deliberate act, no hidden failure state.
+- **Decision**: Keep both gates in the engines (persisted feature flag and
+  transient run confirmation). Obtain them in one panel: an inline **Allow**
+  switch for the persisted flag, and a **Send N words and review** button that
+  states destination, model and size and is the only creator of the run
+  confirmation. Re-checks use a session grant bounded to already-disclosed text
+  (ADR-0168). Every grant and revoke is **recorded** (`feature`, `action`, `at`,
+  `via: "settings" | "run-panel"`) and shown in Settings, so an inline grant is
+  never invisible. The record is metadata only and is never a gate; the boolean
+  flags remain the gate. UI copy never says "unredacted"; preflight makes no
+  provider call and sends no text.
+- **Consequences**: Easier first and repeat runs and combined review; the panel
+  must be exhaustively tested for "no provider call without both gates". The
+  data-flow table in [privacy and security](privacy-security.md) is updated in
+  the same batch.
+- **Affected batches**: 7, 11, 42, 57, 61 (W1.4, W2.2, W4.10, W6.3, W7.3).
+
+## ADR-0164 — Resolution-path invariant and the wording ladder
+
+- **Status**: Accepted (2026-12-19) (D33, with the wording ladder)
+- **Deciders**: product owner (amends R:D10)
+- **Context**: Findings the user cannot act on erode trust, but a tool that
+  jumps straight to rewriting teaches authors to stop reading _why_ something
+  differs and lets a model write text the author never considered. The owner's
+  condition: explain first; let the author fix it, acknowledge and skip, or
+  supply their own replacement; only then ask the model.
+- **Options**:
+  - (A) R: advisory only, hand-off last and optional.
+  - (B) A one-click _Suggest aligned wording_ on the card — rejected by the
+    owner: it skips understanding and the author's own fix.
+  - (C) Engine-generated change plans — rejected (R:D30).
+  - (D) The wording ladder — chosen.
+- **Decision**: No issue class ships without (1) at least one resolution that is
+  enabled or carries a reason, (2) a re-check, and (3) an _Acknowledge and skip_
+  or _Not an issue_ path where intent is plausible. Tone's engine stays
+  advisory and writes nothing. The page presents the wording ladder: _why it
+  differs_ first; then the author's own options — **I'll fix it myself**,
+  **Write a replacement**, **Acknowledge and skip**; only from inside the
+  replacement panel may the author **Ask for a suggested rewrite**, through the
+  existing semantic rewrite pipeline (protected facts, preservation validation,
+  preview, tracked change) behind `semanticOptIn`, granted inline and recorded.
+  The existing revision adapter's literal check remains the at-write backstop;
+  hard preservation failures disable Apply, soft warnings require explicit
+  acknowledgement, and refusal sentences are shown verbatim. No new write path
+  is added and Tone never creates a `ChangePlan`.
+- **Consequences**: Authors stay in control and issues can close with or
+  without the model; a replacement panel with a local check is needed;
+  `reviewSemanticSelection` gains an additive optional `alignmentTarget` (a
+  reference excerpt or baseline description, data-delimited inside the existing
+  prompt); navigating to a selected passage must be verified on the host.
+  Substance gains one amendment: after the author decides which statement is
+  correct, it may propose an exact, previewed value alignment (ADR-0164/D3 split)
+  through the same reviewed-apply path.
+- **Affected batches**: 12, 43, 44, 50, 51 (W2.3, W4.11a, W4.11b, W5.5, W5.6).
+- **Evidence**: ADR-0161, ADR-0168; [architecture](architecture.md);
+  [privacy and security](privacy-security.md).
+
+## ADR-0165 — Substance: class and confidence are separate
+
+- **Status**: Accepted (2026-12-19) (D34)
+- **Deciders**: product owner (amends R:D22/G3)
+- **Context**: G3 corroboration required a distinct provider/model; most users
+  have one model, so the _Conflict_ class would never appear for them. G1 and G2
+  remain hard verification gates.
+- **Options**:
+  - (A) R: distinct model required.
+  - (B) Drop confirmation — loses the order-sensitivity filter.
+  - (C) Tiered confidence — chosen.
+- **Decision**: Use bounded verification and graded confirmation:
+
+  | Evidence                                                                                                                      | Class                             | Confidence label shown                                                  |
+  | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------- |
+  | Deterministic: both quotes verbatim (G1) and re-parsed values disagree (G2)                                                   | Conflict: decide which is correct | High — "found by direct comparison"                                     |
+  | Model verdict plus distinct provider/model also says contradiction                                                            | Conflict                          | High — "confirmed by a second model"                                    |
+  | Model verdict plus same-model self-consistency check (evidence-only prompt, reversed statement order) also says contradiction | Conflict                          | Moderate — "checked twice by the same model" (never called independent) |
+  | Self-consistency or distinct-model check disagrees, is unavailable or capped                                                  | Possible conflict                 | Low                                                                     |
+  | Anything failing G1                                                                                                           | Withheld and counted              | —                                                                       |
+
+  G3 moves from gate to confidence; a same-model self-consistency pass is a
+  noise filter that may support a Conflict at moderate confidence, labelled as
+  such. Nothing is called independent. The engine states what was compared and
+  asks the author to decide; for a pair or an even split it says a human
+  decision is needed, and for an outlier it shows how many places state the
+  majority position.
+
+- **Consequences**: More conflicts are visible with honest labels; precision is
+  protected by G1/G2 and the filter. Conflict precision is reported **by
+  confidence tier** (Batch 59) so an over-eager tier is visible. No new check
+  ID is added.
+- **Affected batches**: 48, 49, 50, 54, 59 (W5.3, W5.4, W5.5, W5.9, W7.1).
+
+## ADR-0166 — Vertical-slice delivery
+
+- **Status**: Accepted with the plan
+- **Decision**: Deliver in vertical slices: (1) friction fixes and the workspace
+  on today's engines; (2) Style with its UI per family; (3) Tone with its fix
+  path; (4) Substance gates, actions and re-check; (5) combined completion; (6)
+  calibration and release. A phase is releasable when its journey tests pass.
+- **Consequences**: The first user-visible improvement lands in Phase 2 instead
+  of after roughly 25 backend batches; later batches reuse the shell instead of
+  inventing new UI. No phase may regress an existing journey.
+- **Affected batches**: all phases; Phase 2 gate after Batch 17.
+
+## ADR-0167 — Tone: document-first baseline, tiers, Quick/Full
+
+- **Status**: Accepted (2026-12-19) (D36)
+- **Decision**: Adopt the document-first baseline, surfaces and Quick/Full runs.
+  **Supersedes** R:D12's per-run three-mode choice; presets and profile become
+  overlays/fallbacks.
+  - **Baseline.** The document's own dominant behaviour per dimension is always
+    computed (requires at least 3 sections, 600 observed words and 60%
+    dominance; otherwise the dimension is skipped and disclosed). A populated
+    semantic profile and explicit governance pins add compliance checks on top
+    (`profile_departure`); presets apply only when the document is too short to
+    infer and no profile exists, and live under _More options_. The user is
+    never asked to pick a mode. Cards say "differs from the rest of the
+    document" or "differs from your profile".
+  - **Tiers.** Registry attribute `surface`: **issue** — T1, T2, T3, T5, T6,
+    T7, T8, T9, T15, T16; **minor** (listed under _Minor differences_, only
+    when at least 3 sections show it) — T4, T10, T12, T14; **descriptive**
+    (section strip and Details, never raised) — T11, T13. All 16 stay in the
+    registry and coverage matrix; promotion to `issue` needs calibration
+    evidence.
+  - **Quick / Full.** Quick caps at `TONE_MAX_SEGMENTS` (initial 120); Full
+    lifts it to `TONE_MAX_SEGMENTS_FULL` (initial 600) and shows the larger
+    estimate. Quick is the default only when the document exceeds the Quick
+    cap. Segments profiled in Quick are cached so Full afterwards processes
+    only the rest.
+- **Consequences**: Zero configuration for a first run; consistency with the
+  document itself is the default lens and profile compliance is additive.
+  `ToneReviewRequest` carries `scope: "quick" | "full"`, optional `presetId`,
+  `overlay: { profile: boolean }` and no `baselineMode`.
+- **Affected batches**: 6, 38–40, 42, 45 (W1.3, W4.6–W4.8, W4.10, W4.12).
+
+## ADR-0168 — Session caches and session grants for re-check
+
+- **Status**: Accepted with the plan
+- **Decision**: Adopt cheap re-check, session caches and bounded session grants:
+  - **Changed-block detection.** The shared structure stores `{ nodeId,
+textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
+    maps changed blocks to Style groups (live), Tone segments, Substance
+    statements/extraction batches and items.
+  - **Session caches (in memory only).** Tone segment observations and
+    Substance extraction batches are keyed by text hash plus
+    prompt/schema/registry versions, provider and model; only validated
+    successes are cached; caches are never persisted or logged and are cleared
+    on consent revoke, document/revision switch and session disposal. A
+    re-check sends only uncached (changed) text.
+  - **Local first.** Style re-scans live; Substance value conflicts re-resolve
+    both spans and re-parse locally; Tone re-measures changed segments locally
+    before deciding whether a model call is needed (measured-only dimensions
+    never need one).
+  - **Banner, not auto-send.** When the observer reports edits touching open
+    items the tray shows "N items may have changed — **Re-check**"; local
+    re-checks run automatically and model re-checks wait for the button. An item
+    becomes `fixed` only when its re-check no longer reproduces it; otherwise
+    it returns to `open` with the reason.
+  - **Session grant.** A grant covers re-checks of text already disclosed, to
+    the same provider and model, for the same document lineage. It ends on
+    consent revoke, provider change, pane close or _Stop AI re-checks_. The
+    first re-check shows "Send 2 changed paragraphs (≈180 words) and re-check"
+    as an affirmative button with an optional unticked "don't ask again this
+    session"; no provider call is made without both consent gates and the Send
+    action.
+- **Consequences**: Fix → re-check loops do not re-pay for the whole report and
+  only changed text is re-sent; consent revocation aborts work and clears
+  feature session data. No cache or grant is persisted; a new session or
+  document lineage starts clean.
+- **Affected batches**: 9, 11, 15, 43, 44, 52, 57, 58, 61 (W1.6, W2.2, W2.6,
+  W4.11, W5.7, W6.3–W6.4, W7.3).

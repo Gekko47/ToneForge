@@ -53,11 +53,21 @@ in the local development gateway's memory (ADR-0050). Keep it in
 
 ### 4. One consent governs one feature
 
-`semanticOptIn` and `consistencyReviewConsent` are independent; the spot and
-full-document consents are retired and kept only for migration. None implies
-another, `consistencyReviewConsent` defaults to `false`, and migration sets it to
-`false` rather than deriving it. A change letting one consent enable another
-contradicts ADR-0052.
+`semanticOptIn`, `consistencyReviewConsent` and the planned `toneReviewConsent`
+are independent; the spot and full-document consents are retired and kept only
+for migration. None implies another, each defaults to `false`, and migration
+sets it to `false` rather than deriving it. A change letting one consent enable
+another contradicts ADR-0052/ADR-0163. The consent record
+(`aiConsentRecord`: latest `{feature, action, at, via}` per feature) is
+metadata only, holds no document text, and is never a gate — the boolean flags
+remain the gates. Every grant (including an inline grant) is visible in
+Settings. Session grants for re-check cover only already-disclosed text for the
+same provider/model/document lineage and end on revoke, provider change, pane
+close or _Stop AI re-checks_. UI copy never says "unredacted"; the internal
+`allowUnredacted` field is a gate, not a redaction pipeline. Tone requires both
+its persisted flag and a transient per-run confirmation; its prompt builders
+keep the `includeRawText === true` throw gate and its session caches are in
+memory only, never persisted or logged.
 
 ### 5. Redact secrets and content everywhere
 

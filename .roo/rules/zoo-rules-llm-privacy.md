@@ -75,13 +75,30 @@ in the **local development gateway's memory** (ADR-0050). It is kept in
 
 ### 4. One consent governs one feature
 
-`semanticOptIn` and `consistencyReviewConsent` are independent; the spot and
-full-document consents are retired and kept only for migration. None implies
-another. `consistencyReviewConsent` defaults to `false`, migration sets it to
-`false` rather than deriving it, and `normalizeSettings` re-derives every consent
-flag from a strict boolean so a stored `"yes"` cannot read as permission.
+`semanticOptIn`, `consistencyReviewConsent` and the planned `toneReviewConsent`
+are independent; the spot and full-document consents are retired and kept only
+for migration. None implies another. Each defaults to `false`, migration sets it
+to `false` rather than deriving it, and `normalizeSettings` re-derives every
+consent flag from a strict boolean so a stored `"yes"` cannot read as permission.
 
-**Evidence:** `docs/privacy-security.md`; ADR-0052.
+The consent record (`aiConsentRecord`: latest `{feature, action, at, via}` per
+feature) is **metadata only** and is never read as a gate — the boolean flags
+remain the gates — and holds no document text. Every grant and inline grant is
+visible in Settings. Session grants for re-check cover only already-disclosed
+text, to the same provider/model/document lineage, and end on revoke, provider
+change, pane close or _Stop AI re-checks_. UI copy never uses the word
+"unredacted" (the internal `allowUnredacted` field name stays to avoid a state
+migration; it is a gate, not a redaction pipeline).
+
+Tone requires both the persisted `toneReviewConsent` flag and a transient
+per-run `allowUnredacted` confirmation before any provider call; its prompt
+builders throw unless `includeRawText === true`, and its session caches are in
+memory only, never persisted or logged, and cleared on revoke, document switch
+and disposal. Do not describe Tone or Consistency as an implemented capability
+before its batch lands.
+
+**Evidence:** `docs/privacy-security.md`; ADR-0052, ADR-0160, ADR-0163,
+ADR-0168.
 
 ### 5. Redact secrets and content in logs and payloads
 
@@ -112,5 +129,5 @@ ADR-0011.
 - `src/core/domain/ProviderConnection.ts` — non-secret by construction
 - `src/core/config/env.ts` — env validation, no secret fields
 - `docs/privacy-security.md` — privacy posture
-- `docs/decision-log.md` — ADR-0011, ADR-0049, ADR-0050, ADR-0052
+- `docs/decision-log.md` — ADR-0011, ADR-0049, ADR-0050, ADR-0052, ADR-0160, ADR-0163, ADR-0168
 - `.cline/skills/toneforge-llm/SKILL.md` — the Cline equivalent of this rule
