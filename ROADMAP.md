@@ -197,6 +197,20 @@ run is never a release claim, and `npm run release:check` stays blocked.
 | P15 | every destination renders its own page | ADR-0102 | no fall-through to Home with no profile | PASS |
 | P16 | caret reviews its paragraph; pane follows the cursor | ADR-0103 | `source: "caret-paragraph"`, debounced event | PASS |
 
+## Three-engine implementation ledger (TF-3E, added 2026-12-19)
+
+The three-engine implementation plan is registered in `plans/` (reviewed and
+v2 inputs, with verbatim archive copies under `plans/archive/`). Owner
+decisions are in [`plans/decisions.md`](plans/decisions.md), per-batch
+operator progress in [`plans/three-engine-progress.md`](plans/three-engine-progress.md),
+and code-vs-plan differences in [`plans/three-engine-deviations.md`](plans/three-engine-deviations.md).
+This row is the canonical status; the supporting documents record evidence
+only.
+
+| Plan  | Scope                                                                                                | Status        | Evidence and qualification                                                                                                                                                                                                                                                                  |
+| ----- | ---------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TF-3E | Three-engine implementation (Style internal consistency, Tone, Substance workspace and verification) | `NOT STARTED` | Repository baseline recorded in [`docs/three-engine-baseline.md`](docs/three-engine-baseline.md) and the coverage audit in [`docs/three-engine-coverage-matrix.md`](docs/three-engine-coverage-matrix.md). Automated baseline only; the Word-host evidence gate remains pending (ADR-0051). |
+
 ## Refactor status and sequencing
 
 The incoming `ToneForge_Refactor_Implementation` proposal used incompatible

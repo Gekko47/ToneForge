@@ -38,3 +38,18 @@ systematic review/
 # review, and reformatting it would edit the spec rather than the code. It is
 # excluded so the format gate checks the implementation, not the approved input.
 plans/deterministic-language-linguistic-audit.md
+
+# Approved three-engine implementation-plan inputs, not repository source.
+#
+# These are specification and execution-plan documents authored outside the
+# repository's Prettier settings. Batch 1 archives the reviewed and v2 plans
+# verbatim and keeps their originals in `plans/`; reformatting them would edit
+# the approved input rather than the code. Exclude the three plan documents so
+# the format gate checks the implementation and the formatted docs this plan
+# writes, and verbatim archival stays possible. Remove these entries when the
+# plans are superseded and archived as historical text.
+plans/toneforge-three-engine-implementation-plan-consolidated.md
+plans/toneforge-three-engine-implementation-plan-reviewed.md
+plans/toneforge-three-engine-implementation-plan-v2.md
+plans/archive/toneforge-three-engine-implementation-plan-reviewed.md
+plans/archive/toneforge-three-engine-implementation-plan-v2.md
