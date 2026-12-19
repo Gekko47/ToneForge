@@ -1,0 +1,97 @@
+/**
+ * Tone report and coverage contracts.
+ *
+ * Coverage is explicit: what was read, sampled, skipped, failed, unparseable
+ * or capped. There is no overall score or confidence aggregate.
+ */
+import { z } from "zod";
+import { SectionFunctionOriginSchema, SectionFunctionSchema } from "../../structure/types";
+import { ToneBaselineSchema } from "./baseline";
+import { ToneDimensionIdSchema } from "./dimensions";
+import { ToneIssueSchema } from "./issue";
+
+export const ToneReportSectionSchema = z
+  .object({
+    id: z.string().trim().min(1),
+    heading: z.string(),
+    level: z.number().int().nonnegative(),
+    path: z.array(z.string()).default([]),
+    function: SectionFunctionSchema,
+    functionOrigin: SectionFunctionOriginSchema,
+  })
+  .strict();
+export type ToneReportSection = z.infer<typeof ToneReportSectionSchema>;
+
+const countMap = z.record(z.string(), z.number().int().nonnegative()).default({});
+
+export const ToneCoverageSchema = z
+  .object({
+    complete: z.boolean().default(false),
+    eligibleCharacters: z.number().int().nonnegative().default(0),
+    excludedCharacters: z.number().int().nonnegative().default(0),
+    excludedByReason: countMap,
+    eligibleSegments: z.number().int().nonnegative().default(0),
+    segmentsProfiled: z.number().int().nonnegative().default(0),
+    segmentsCached: z.number().int().nonnegative().default(0),
+    segmentsFailed: z.number().int().nonnegative().default(0),
+    segmentsUnparseable: z.number().int().nonnegative().default(0),
+    segmentsSampled: z.number().int().nonnegative().default(0),
+    adjudicationsRun: z.number().int().nonnegative().default(0),
+    adjudicationsSkipped: z.number().int().nonnegative().default(0),
+    adjudicationsCapped: z.number().int().nonnegative().default(0),
+    sectionsWithUnknownFunction: z.number().int().nonnegative().default(0),
+    sectionsOmitted: z.number().int().nonnegative().default(0),
+    edgePairCoverageLimited: z.boolean().default(false),
+    noDominantBaseline: z.array(ToneDimensionIdSchema).default([]),
+    limitations: z.array(z.string().trim().min(1)).default([]),
+  })
+  .strict();
+export type ToneCoverage = z.infer<typeof ToneCoverageSchema>;
+
+export const ToneReportSummarySchema = z
+  .object({
+    total: z.number().int().nonnegative().default(0),
+    byDimension: countMap,
+    bySeverity: z
+      .object({
+        high: z.number().int().nonnegative().default(0),
+        medium: z.number().int().nonnegative().default(0),
+        low: z.number().int().nonnegative().default(0),
+        informational: z.number().int().nonnegative().default(0),
+      })
+      .default({ high: 0, medium: 0, low: 0, informational: 0 }),
+    byClassification: z
+      .object({
+        profile_departure: z.number().int().nonnegative().default(0),
+        internal_departure: z.number().int().nonnegative().default(0),
+        possible_departure: z.number().int().nonnegative().default(0),
+        intentional_or_expected: z.number().int().nonnegative().default(0),
+      })
+      .default({
+        profile_departure: 0,
+        internal_departure: 0,
+        possible_departure: 0,
+        intentional_or_expected: 0,
+      }),
+  })
+  .strict();
+export type ToneReportSummary = z.infer<typeof ToneReportSummarySchema>;
+
+export const ToneReportLimitsSchema = z.record(
+  z.string().trim().min(1),
+  z.union([z.number(), z.string(), z.boolean()]),
+);
+export type ToneReportLimits = z.infer<typeof ToneReportLimitsSchema>;
+
+export const ToneReportSchema = z
+  .object({
+    revision: z.string().trim().min(1),
+    baseline: ToneBaselineSchema,
+    sections: z.array(ToneReportSectionSchema).default([]),
+    coverage: ToneCoverageSchema.default({}),
+    issues: z.array(ToneIssueSchema).default([]),
+    summary: ToneReportSummarySchema.default({}),
+    limits: ToneReportLimitsSchema.default({}),
+  })
+  .strict();
+export type ToneReport = z.infer<typeof ToneReportSchema>;
