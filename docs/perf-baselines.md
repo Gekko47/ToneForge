@@ -38,3 +38,16 @@ Production bundle at that baseline: 18 hashed JavaScript assets totalling
 1,676,395 bytes. Largest initial entry point: `semantic` at 647,918 bytes
 (`taskpane` 647,903; `commands` 635,544). Artifact budget reported by the
 check: 737,280 bytes (720 KiB).
+
+## Engine baselines, synthetic 50,000-word document
+
+Measured 2026-12-19 on Windows 11 Pro (local workstation class / audit
+sandbox), Node v26.12.1, npm 12.0.2, using
+`tests/helpers/syntheticDocument.ts` (`words: 50_000`, `seed: 1`, 40 sections)
+and `tests/unit/perf/deterministicBaseline.test.ts` (median of five runs;
+`TF_PERF=skip` was not set). These are engineering baselines, not release
+targets. Word-host timing remains pending human evidence (ADR-0051).
+
+| Stage                                                    | Median of 5 | Budget / note                               |
+| -------------------------------------------------------- | ----------: | ------------------------------------------- |
+| Existing deterministic review (`runDeterministicReview`) |    132.9 ms | Regression baseline; new Style rules ≤ +25% |
