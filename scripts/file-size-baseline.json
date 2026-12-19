@@ -16,7 +16,7 @@
   "src/analysis/consistency/decision/systemOne/SystemOneCompiler.ts": 401,
   "src/analysis/consistency/indexedEngine.ts": 962,
   "src/analysis/deterministic/coverage.ts": 534,
-  "src/analysis/deterministic/deterministicReviewEngine.ts": 588,
+  "src/analysis/deterministic/deterministicReviewEngine.ts": 594,
   "src/analysis/deterministic/ruleRegistry.ts": 1110,
   "src/analysis/semantic/protectedFacts.ts": 585,
   "src/analysis/semantic/semanticReviewEngine.ts": 831,

@@ -18,7 +18,7 @@
 
 import { z } from "zod";
 import { FindingBaseSchema, refineFindingTarget } from "../../core/domain/Finding";
-import type { Finding } from "../../core/domain/Finding";
+import type { DeterministicClassification, Finding } from "../../core/domain/Finding";
 import type { AnalysisContext, AnalysisIdentity } from "../analysisContext";
 import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
 import type { ResolvedPolicy } from "../../core/domain/ResolvedPolicy";
@@ -181,6 +181,14 @@ export const DeterministicReviewSummarySchema = z.object({
       error: z.number().int().nonnegative().default(0),
     })
     .default({ info: 0, warning: 0, error: 0 }),
+  /** Counts by occurrence classification; absent classification reads as policy. */
+  byClassification: z
+    .object({
+      policy_violation: z.number().int().nonnegative().default(0),
+      internal_inconsistency: z.number().int().nonnegative().default(0),
+      possible_inconsistency: z.number().int().nonnegative().default(0),
+    })
+    .default({ policy_violation: 0, internal_inconsistency: 0, possible_inconsistency: 0 }),
   /**
    * The three groups the Review UI shows as separate cards (spec §22).
    *
@@ -282,6 +290,13 @@ export function asDeterministicFinding(finding: Finding): DeterministicFinding |
   if (finding.kind !== "deterministic" && finding.kind !== "formatting") return null;
   const parsed = DeterministicFindingSchema.safeParse(finding);
   return parsed.success ? parsed.data : null;
+}
+
+/** Read an occurrence classification, defaulting absent metadata to policy. */
+export function classificationOf(
+  finding: Pick<DeterministicFinding, "deterministic">,
+): DeterministicClassification {
+  return finding.deterministic?.classification ?? "policy_violation";
 }
 
 /**

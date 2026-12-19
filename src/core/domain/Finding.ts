@@ -124,6 +124,14 @@ export type FindingRisk = z.infer<typeof FindingRiskSchema>;
 export const FindingStatusSchema = z.enum(["new", "reviewed", "accepted", "ignored", "deferred"]);
 export type FindingStatus = z.infer<typeof FindingStatusSchema>;
 
+/** Whether a deterministic occurrence violates the profile or its own convention. */
+export const DeterministicClassificationSchema = z.enum([
+  "policy_violation",
+  "internal_inconsistency",
+  "possible_inconsistency",
+]);
+export type DeterministicClassification = z.infer<typeof DeterministicClassificationSchema>;
+
 export const FindingTransformationSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("case"),
@@ -191,6 +199,12 @@ export const DeterministicFindingMetadataSchema = z.object({
    * batch approval, which is the common case for a formatting finding.
    */
   safeBatchKey: z.string().trim().min(1).optional(),
+  /** The occurrence classification; absent metadata reads as a policy violation. */
+  classification: DeterministicClassificationSchema.optional(),
+  /** The convention group this occurrence belongs to. */
+  groupKey: z.string().trim().min(1).optional(),
+  /** A link between this occurrence and a related group, when one exists. */
+  relatedKey: z.string().trim().min(1).optional(),
   /** Whether a safe correction exists for this finding in this host. */
   correctionAvailable: z.boolean().optional(),
   /**

@@ -25,6 +25,7 @@ import type { AnalysisContext } from "../analysisContext";
 import { unifyFindings } from "../unifiedFindings";
 import {
   asDeterministicFinding,
+  classificationOf,
   DeterministicReviewReportSchema,
   DeterministicReviewSummarySchema,
   isCorrectable,
@@ -85,6 +86,7 @@ export function summarize(findings: readonly DeterministicFinding[]): Determinis
   findings.forEach((finding) => {
     summary.total += 1;
     summary.bySeverity[finding.severity] += 1;
+    summary.byClassification[classificationOf(finding)] += 1;
     if (isCorrectable(finding)) summary.actionable += 1;
     else summary.reportedOnly += 1;
     summary.byCategoryGroup[groupOf(finding)] += 1;
@@ -159,6 +161,10 @@ export function groupFindings(
     if (single) {
       safeBatchApproval = true;
       batchRefusalReason = undefined;
+    }
+    if (occurrences.some((finding) => classificationOf(finding) === "possible_inconsistency")) {
+      safeBatchApproval = false;
+      batchRefusalReason = "possible inconsistencies are never batch-approved";
     }
     if (!sameBatchKey && !single) {
       safeBatchApproval = false;
