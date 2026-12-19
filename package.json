@@ -43,6 +43,7 @@
     "lint:fix": "eslint src tests --fix",
     "format": "prettier --check .",
     "format:write": "prettier --write .",
+    "size:check": "node scripts/check-file-sizes.mjs",
     "typecheck": "tsc --noEmit",
     "verify": "npm run stage:verify",
     "stage:verify": "node scripts/stage-verify.mjs",

@@ -803,12 +803,13 @@ describe("command and manifest contracts", () => {
     }
   });
 
-  it("uses one named ordered graph including skills, coverage, build, package, and package checks", () => {
+  it("uses one named ordered graph including file sizes, skills, coverage, build, package, and package checks", () => {
     expect(VERIFICATION_GRAPH_NAME).toBe("toneforge-repository-v1");
     expect(VERIFICATION_GRAPH.map(({ name }) => name)).toEqual([
       "typecheck",
       "lint",
       "format",
+      "file-sizes",
       "secret-scan",
       "docs",
       "skills",
@@ -820,6 +821,9 @@ describe("command and manifest contracts", () => {
       "package",
       "package-check",
     ]);
+    expect(VERIFICATION_GRAPH.find(({ name }) => name === "file-sizes")?.command).toBe(
+      "npm run size:check",
+    );
     expect(VERIFICATION_GRAPH.find(({ name }) => name === "skills")?.command).toBe(
       "npm run skills:validate",
     );

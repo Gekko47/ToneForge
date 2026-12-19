@@ -33,6 +33,7 @@ const STAGE_DEFINITIONS = [
   { name: "typecheck", command: "npm run typecheck", owner: "repository-code" },
   { name: "lint", command: "npm run lint", owner: "repository-code" },
   { name: "format", command: "npm run format", owner: "repository-code" },
+  { name: "file-sizes", command: "npm run size:check", owner: "repository-code" },
   { name: "secret-scan", command: "npm run secrets:scan", owner: "repository-code" },
   { name: "docs", command: "npm run docs:validate", owner: "repository-code" },
   { name: "skills", command: "npm run skills:validate", owner: "repository-code" },

@@ -29,12 +29,13 @@ describe("verification graph", () => {
     expect(VERIFICATION_GRAPH_NAME).toBe("toneforge-repository-v1");
   });
 
-  it("runs the thirteen automated stages in order", () => {
-    expect(VERIFICATION_GRAPH).toHaveLength(13);
+  it("runs the fourteen automated stages in order", () => {
+    expect(VERIFICATION_GRAPH).toHaveLength(14);
     expect(VERIFICATION_GRAPH.map((stage) => stage.name)).toEqual([
       "typecheck",
       "lint",
       "format",
+      "file-sizes",
       "secret-scan",
       "docs",
       "skills",
@@ -46,6 +47,23 @@ describe("verification graph", () => {
       "package",
       "package-check",
     ]);
+  });
+
+  it("runs the file-size guard after format with the repository-code owner", () => {
+    expect(VERIFICATION_GRAPH.find((stage) => stage.name === "file-sizes")).toEqual({
+      name: "file-sizes",
+      command: "npm run size:check",
+    });
+    const summary = buildVerificationSummary({
+      results: allPassed(),
+      startedAt: START,
+      finishedAt: END,
+    });
+    const stage = summary.stages.find((entry) => entry.name === "file-sizes");
+    expect(stage?.owner).toBe("repository-code");
+    expect(summary.stages.map((entry) => entry.name).indexOf("file-sizes")).toBe(
+      summary.stages.map((entry) => entry.name).indexOf("format") + 1,
+    );
   });
 
   it("gives every executable stage a command", () => {

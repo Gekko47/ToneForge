@@ -6,7 +6,7 @@ description: Verify the build, manifest, and format before committing — run th
 # Build & Manifest
 
 Before committing, the full verification chain must pass in order:
-typecheck → lint → format → test → build → manifest validate.
+typecheck → lint → format → file-sizes → test → build → manifest validate.
 
 ## When to use
 
@@ -22,13 +22,21 @@ typecheck → lint → format → test → build → manifest validate.
 `scripts/verification-graph.mjs`, in this order:
 
 ```text
-typecheck -> lint -> format -> secret-scan -> docs -> skills
+typecheck -> lint -> format -> file-sizes -> secret-scan -> docs -> skills
            -> test -> coverage -> build-artifacts -> built-secret-scan
            -> manifest -> package -> package-check
 ```
 
 - All stages must pass. A failing stage blocks the commit.
 - Never commit with a partial run.
+- `file-sizes` runs `npm run size:check` (owner `repository-code`) immediately
+  after `format`. It caps tracked source files at 400 lines, tests at 500,
+  fixtures at 600 and scripts at 400; pre-existing over-cap files are ratcheted
+  in `scripts/file-size-baseline.json`. A baselined file may not grow, and
+  `--write-baseline` may only lower or remove entries. A declared wiring
+  exception needs the exact-path one-shot
+  `--write-baseline --allow-growth <exact-path> --reason "<batch and justification>"`;
+  wildcard or global growth is refused.
 - The summary names the **owner** of a failure: `repository-code` is ours to
   fix, `dependency-install` usually means the registry or lockfile moved, and
   `build-package` points at `dist/` or the staged release.
@@ -98,5 +106,7 @@ be sideloaded — fix before commit.
 - `.prettierrc.json` — formatting config
 - `.lintstagedrc.cjs` — pre-commit hooks
 - `scripts/validate-manifest.mjs` — manifest validation
+- `scripts/check-file-sizes.mjs` — file-size guard
+- `scripts/file-size-baseline.json` — grandfathered over-cap baseline
 - `docs/decision-log.md` — ADR-0001 (manifest format)
 - `.cline/rules/toneforge.md` — "Before committing" checklist
