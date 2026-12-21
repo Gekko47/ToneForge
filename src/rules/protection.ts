@@ -14,6 +14,15 @@ export interface ProtectionFinding {
   nodeId: string;
   protectionReason: string;
   nodeType: string;
+  /**
+   * Node-relative span of an inline quotation, for the quoted-text detector.
+   *
+   * Optional because node-level detectors name a whole node and have no span.
+   * The shared structure module reads these spans as inline masked ranges, so
+   * the detector stays the one owner of what counts as a quotation.
+   */
+  startOffset?: number;
+  endOffset?: number;
 }
 
 /**
@@ -33,14 +42,18 @@ export function paragraphProtectionReason(paragraph: {
   return undefined;
 }
 
+const QUOTED_TEXT_PATTERN = /("(?:[^"\\]|\\.)*")/g;
+
 export function detectQuotedRanges(text: string): ProtectionFinding[] {
   const findings: ProtectionFinding[] = [];
-  const regex = /("(?:[^"\\]|\\.)*")/g;
-  for (const _match of text.matchAll(regex)) {
+  for (const match of text.matchAll(QUOTED_TEXT_PATTERN)) {
+    const startOffset = match.index;
     findings.push({
       nodeId: "",
       protectionReason: "quoted-text",
       nodeType: "text",
+      startOffset,
+      endOffset: startOffset + match[0].length,
     });
   }
   return findings;
