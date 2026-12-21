@@ -85,6 +85,16 @@ includes it.
 - [`selectionWatcher.ts`](../../../src/word/selectionWatcher.ts:1) — the debounced caret/selection signal.
 - [`documentObserver.ts`](../../../src/word/documentObserver.ts:1) — the conservative debounced rescan; it has no verified changed-range source.
 
+### Workspace readers (D14)
+
+`src/taskpane/workspace/services/**` may reach only the read-only
+`word/analysisAcquisition`, `word/capabilityProbe`, `word/selectionScope` and
+`word/documentReader` readers (each calls `runInWord` inside `src/word/`);
+`src/taskpane/workspace/recheck/**` may reach only read-only
+`word/documentReader`. They never import `shared/office`, `word/revisionAdapter`,
+`word/index`, bare `word` or another `word/*` subpath, and never mutate Word.
+Mutations still flow only through `ChangePlan` → `revisionAdapter`.
+
 ## Testing
 
 `tests/setup.ts` installs the default host from `tests/helpers/wordHost.ts`:

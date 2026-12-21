@@ -51,15 +51,21 @@ a model inside a rule, the logic is not a rule — move it to
 ### 3. The sanctioned non-deterministic set is `consistency`, `semantic` and `tone`
 
 ADR-0096 (amended by ADR-0160) makes `src/analysis/consistency/`,
-`src/analysis/semantic/` and the planned `src/analysis/tone/` the sanctioned
-set. Each may import `ai/providers` where its scope allows; each has a narrow
-ESLint scope forbidding `word`, `taskpane`, `commands`, `reformat`, `changes`,
+`src/analysis/semantic/` and `src/analysis/tone/` the sanctioned set. Each may
+import `ai/providers` where its scope allows; each has a narrow ESLint scope
+forbidding `word`, `taskpane`, `commands`, `reformat`, `changes`,
 `shared/office`, and `Office`. None is reached from the typing path. Tone is
 advisory, creates no `ChangePlan`, and requires both `toneReviewConsent` and a
-transient per-run confirmation. `src/analysis/structure/` is pure;
-`src/analysis/combined/` is a pure contract-only/type-only coordinator with no
-runtime `analysis/` imports. A fourth non-deterministic engine needs its own
-ADR, not a precedent.
+transient per-run confirmation. `src/analysis/structure/` is pure and may
+import `core/domain`, `shared/utils`, `rules/protection` and
+`formatting/formattingSnapshot` types only. `src/analysis/combined/` is a pure
+contract-only/type-only coordinator: its explicit allowlist is
+`analysis/structure/types`, `analysis/tone/contracts/{dimensions,observation,baseline,issue,report,request,stance}`,
+`analysis/consistency/contracts/{report,checkIds,evaluation,verdict,coverageCategories}`
+and `analysis/deterministic/contracts`; it never imports an engine
+implementation, barrel/index or any runtime `analysis/` module, and the
+architecture source scan treats that allowlist as authoritative. A fourth
+non-deterministic engine needs its own ADR, not a precedent.
 
 ### 4. `core/domain` is Office-free, AI-free, and UI-free
 
@@ -78,6 +84,28 @@ site.
 `taskpane/` and `commands/` reach Word only through the orchestrator. A component
 that needs a mutation calls a service, not `word/revisionAdapter`, and the word
 barrel re-exports no mutation functions.
+
+### 7. Workspace boundaries (D14)
+
+- `taskpane/workspace/presenters` and `components` never import runtime
+  `analysis/` or `reformat/`. Presenters take analysis report **types** only
+  (`import type`, enforced by an architecture source scan) and injected
+  callbacks; components take injected callbacks.
+- `taskpane/workspace/recheck` may import `core/domain`, `shared/utils`, pure
+  `analysis/structure` and read-only `word/documentReader`; it never reaches
+  `ai`, `reformat`, `changes`, `word/revisionAdapter`, `word/index`, bare
+  `word`, `shared/office`, `core/state` or `Office`.
+- `taskpane/workspace/services` is the narrow action layer: common imports are
+  `core/domain` types, `shared/utils` and read-only
+  `word/analysisAcquisition`, `word/capabilityProbe`, `word/selectionScope` and
+  `word/documentReader`. Each service file has an exact per-file
+  `analysis/`/`reformat/` allowlist enforced by `no-restricted-syntax`; those
+  blocks repeat the base `ForStatement` and UI colour/size selectors and omit
+  `toneforge/canonical-import-specifier`, so the services-scope canonical rule
+  with copied patterns stays in force. Services never import
+  `word/revisionAdapter`, `word/index`, bare `word`, another `word/*` subpath,
+  `shared/office`, `changes`, `core/state`, `ai`, `rules`, `formatting`, `style`
+  or `commands`.
 
 ## Referenced resources
 

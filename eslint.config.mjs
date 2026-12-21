@@ -4,7 +4,11 @@ import prettierConfig from "eslint-config-prettier";
 
 /** Bare directory and subpath forms of each restricted layer. */
 const forbiddenDirectories = (...directories) =>
-  directories.flatMap((directory) => [`**/${directory}`, `**/${directory}/*`]);
+  directories.flatMap((directory) => [
+    `**/${directory}`,
+    `**/${directory}/*`,
+    `**/${directory}/**`,
+  ]);
 
 /**
  * Rejects non-canonical module specifiers in boundary-restricted scopes:
@@ -229,6 +233,136 @@ const deterministicGlobals = [
   { name: "prompt", message: "Use a Fluent field, not a native prompt (ADR-0133)." },
 ];
 
+/**
+ * Syntax guards repeated wherever a narrower scope overrides
+ * `no-restricted-syntax` (per-file workspace service allowlists). Flat config
+ * is last-match-wins, so omitting these would silently drop them.
+ */
+const FOR_STATEMENT_SELECTOR = {
+  selector: "ForStatement",
+  message: "Use array methods or forEach instead of for loops",
+};
+const uiColourAndSizeSelectors = [
+  {
+    selector: "Literal[value=/^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/]",
+    message:
+      "Use a theme token such as var(--tf-border) instead of a colour literal; tokens are defined in src/taskpane/taskpane.css and flip with the theme.",
+  },
+  {
+    selector: "Literal[value=/^rgba?\\(/]",
+    message:
+      "Use a theme token such as var(--tf-surface) instead of a colour literal; tokens are defined in src/taskpane/taskpane.css and flip with the theme.",
+  },
+  {
+    selector:
+      "Property[key.name=/^(fontSize|font-size)$/] > Literal[value=/^\\d+(\\.\\d+)?(px|rem|em)?$/]",
+    message:
+      "Use a type token from src/taskpane/taskpane.css instead of a hard-coded font size; the ramp is --tf-font-title / subtitle / body / caption / annotation.",
+  },
+  {
+    selector:
+      "JSXAttribute[name.name='style'] > JSXExpressionContainer > ObjectExpression > Property[key.name=/^(fontSize|font-weight|lineHeight)$/]",
+    message:
+      "Style in the stylesheet rather than an inline style object: an inline size cannot be re-themed or moved onto the type ramp.",
+  },
+];
+const taskpaneSyntaxSelectors = [FOR_STATEMENT_SELECTOR, ...uiColourAndSizeSelectors];
+
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Build the paired import-boundary rules. `withBoundaryPatterns` copies the
+ * `no-restricted-imports` patterns into `toneforge/canonical-import-specifier`,
+ * so every block that defines one must define both (D14).
+ */
+function importBoundaryRules(message, patterns) {
+  return {
+    "no-restricted-imports": [
+      "error",
+      {
+        patterns: patterns.map((pattern) => ({ ...pattern, message: pattern.message ?? message })),
+      },
+    ],
+    "toneforge/canonical-import-specifier": ["error", { message }],
+  };
+}
+
+function analysisBarrelGuards() {
+  return [
+    { regex: "^\\.\\.(?:/\\.\\.)*(?:/index)?/?$" },
+    { regex: "^\\.(?:/index)?/?$" },
+    { regex: "(?:^|/)analysis(?:/index)?/?$" },
+  ];
+}
+
+function serviceImportSelector(allowedModules) {
+  const allowed = allowedModules.map(escapeRegExp).sort().join("|");
+  const pattern = `^(?!(?:.*/)?(?:${allowed})(?:$|/))(?:.*/)?(?:analysis|reformat|word)(?:$|/).*$`;
+  const selectorPattern = pattern.replace(/\//g, "\\/");
+  return {
+    selector: `:matches(ImportDeclaration, ExportNamedDeclaration, ExportAllDeclaration, ImportExpression) > Literal[value=/${selectorPattern}/]`,
+    message:
+      "workspace services may import only the analysis, reformat and word modules allowlisted for that file (D14, architecture.md).",
+  };
+}
+
+const WORKSPACE_SERVICE_COMMON_READERS = [
+  "word/analysisAcquisition",
+  "word/capabilityProbe",
+  "word/selectionScope",
+  "word/documentReader",
+];
+const WORKSPACE_SERVICE_ALLOWLISTS = [
+  {
+    file: "documentOnlyReview.ts",
+    modules: [
+      "analysis/deterministic/documentOnlyPolicy",
+      "analysis/deterministic/deterministicReviewEngine",
+    ],
+  },
+  {
+    file: "semanticService.ts",
+    modules: [
+      "analysis/semantic/semanticReviewEngine",
+      "analysis/semantic/preservationValidator",
+      "analysis/semantic/contracts",
+      "analysis/tone/checkReplacement",
+      "analysis/tone/contracts/issue",
+      "reformat/semanticApply",
+    ],
+  },
+  {
+    file: "recheckService.ts",
+    modules: [
+      "analysis/consistency/recheck/localRecheck",
+      "analysis/consistency/recheck/decisionCache",
+      "analysis/consistency/indexedEngine",
+      "analysis/consistency/contracts/report",
+      "analysis/tone/recheck",
+    ],
+  },
+  {
+    file: "valueAlignmentService.ts",
+    modules: [
+      "analysis/consistency/alignment/valueAlignment",
+      "analysis/consistency/alignment/renderValue",
+      "analysis/consistency/alignment/locateValueSpan",
+      "analysis/consistency/contracts/report",
+      "reformat/valueAlignmentApply",
+    ],
+  },
+];
+const workspaceServiceSyntaxBlocks = WORKSPACE_SERVICE_ALLOWLISTS.map(({ file, modules }) => ({
+  files: [`src/taskpane/workspace/services/${file}`],
+  rules: {
+    "no-restricted-syntax": [
+      "error",
+      ...taskpaneSyntaxSelectors,
+      serviceImportSelector([...WORKSPACE_SERVICE_COMMON_READERS, ...modules]),
+    ],
+  },
+}));
+
 const config = [
   prettierConfig,
   {
@@ -326,51 +460,7 @@ const config = [
     files: ["src/taskpane/**/*.tsx", "src/taskpane/**/*.ts"],
     ignores: ["src/taskpane/theme/toneForgeTheme.ts"],
     rules: {
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector: "ForStatement",
-          message: "Use array methods or forEach instead of for loops",
-        },
-        {
-          selector: "Literal[value=/^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/]",
-          message:
-            "Use a theme token such as var(--tf-border) instead of a colour literal; tokens are defined in src/taskpane/taskpane.css and flip with the theme.",
-        },
-        {
-          selector: "Literal[value=/^rgba?\\(/]",
-          message:
-            "Use a theme token such as var(--tf-surface) instead of a colour literal; tokens are defined in src/taskpane/taskpane.css and flip with the theme.",
-        },
-        /*
-         * Font sizes, added in S10 — the gap this file's colour rule left open.
-         *
-         * `ProfileEditor` carried `sectionHeadingStyle = { fontSize: 20 }` for
-         * years. It survived because 20 is not a colour, so the rule above had
-         * nothing to say about it, and because a size inside a
-         * `React.CSSProperties` object cannot be changed by a stylesheet rule or
-         * by the heading ramp added later. The result was a 20px section heading
-         * beside a 14px page title: an inverted hierarchy no rule could reach.
-         *
-         * Only sizes on the ramp are allowed, so a value that means something
-         * cannot be written where it cannot be changed. The ramp itself lives in
-         * `taskpane.css`; `toneForgeTheme.ts` is exempt below for the same reason
-         * the colour rule exempts it — it defines the palette, so a literal there
-         * is the definition rather than an escape from it.
-         */
-        {
-          selector:
-            "Property[key.name=/^(fontSize|font-size)$/] > Literal[value=/^\\d+(\\.\\d+)?(px|rem|em)?$/]",
-          message:
-            "Use a type token from src/taskpane/taskpane.css instead of a hard-coded font size; the ramp is --tf-font-title / subtitle / body / caption / annotation.",
-        },
-        {
-          selector:
-            "JSXAttribute[name.name='style'] > JSXExpressionContainer > ObjectExpression > Property[key.name=/^(fontSize|font-weight|lineHeight)$/]",
-          message:
-            "Style in the stylesheet rather than an inline style object: an inline size cannot be re-themed or moved onto the type ramp.",
-        },
-      ],
+      "no-restricted-syntax": ["error", ...taskpaneSyntaxSelectors],
     },
   },
   {
@@ -1308,6 +1398,262 @@ const config = [
       "no-restricted-globals": deterministicGlobals,
     },
   },
+  {
+    // Pure shared document structure (ADR-0161). It may reach core/domain,
+    // shared/utils, rules/protection and formatting/formattingSnapshot types;
+    // it never reaches AI, Word, UI, the orchestrator, the planner or a sibling
+    // analysis engine.
+    files: ["src/analysis/structure/**/*.ts"],
+    rules: {
+      ...importBoundaryRules(
+        "analysis/structure must stay pure: allowed imports are core/domain, shared/utils, rules/protection and formatting/formattingSnapshot types (architecture.md).",
+        [
+          {
+            group: forbiddenDirectories(
+              "ai",
+              "word",
+              "taskpane",
+              "commands",
+              "reformat",
+              "changes",
+              "shared/office",
+              "core/state",
+              "consistency",
+              "semantic",
+              "deterministic",
+              "tone",
+              "combined",
+            ),
+          },
+          { regex: "(?:^|/)rules(?:$|/(?!protection(?:$|/)))" },
+          { regex: "(?:^|/)formatting(?:$|/(?!formattingSnapshot(?:$|/)))" },
+          { regex: "(?:^|/)structure(?:/index)?/?$" },
+          ...analysisBarrelGuards(),
+        ],
+      ),
+      "no-restricted-globals": deterministicGlobals,
+    },
+  },
+  {
+    // Tone is the third sanctioned non-deterministic engine (ADR-0160) and
+    // stays advisory: bounded provider access through ai/providers only, plus
+    // pure structure. No Word, UI, orchestrator, planner, rules, formatting,
+    // sibling engine or analysis barrel.
+    files: ["src/analysis/tone/**/*.ts"],
+    rules: {
+      ...importBoundaryRules(
+        "analysis/tone/ must not reach Word, the task pane, commands, the orchestrator, the planner, rules, formatting, sibling engines, or ai beyond providers (ADR-0160).",
+        [
+          {
+            group: forbiddenDirectories(
+              "word",
+              "taskpane",
+              "commands",
+              "reformat",
+              "changes",
+              "shared/office",
+              "core/state",
+              "rules",
+              "formatting",
+              "consistency",
+              "semantic",
+              "deterministic",
+              "combined",
+            ),
+          },
+          { regex: "(?:^|/)ai(?:$|/(?!providers(?:$|/)))" },
+          { regex: "(?:^|/)tone(?:/index)?/?$" },
+          ...analysisBarrelGuards(),
+        ],
+      ),
+      "no-restricted-globals": deterministicGlobals,
+    },
+  },
+  {
+    // Combined review is a pure coordinator (D17): only allowlisted type-only
+    // contract files plus core/domain and shared/utils. Every engine
+    // implementation and barrel is forbidden; the architecture source scan
+    // treats the explicit allowlist as authoritative.
+    files: ["src/analysis/combined/**/*.ts"],
+    rules: {
+      ...importBoundaryRules(
+        "analysis/combined/ may import only allowlisted type-only contract files and no engine implementation or barrel (D17, architecture.md).",
+        [
+          {
+            group: forbiddenDirectories(
+              "ai",
+              "word",
+              "taskpane",
+              "commands",
+              "reformat",
+              "changes",
+              "shared/office",
+              "core/state",
+            ),
+          },
+          {
+            group: [
+              ...forbiddenDirectories(
+                "tone/model",
+                "tone/measure",
+                "tone/compare",
+                "tone/segment",
+                "tone/baseline",
+                "tone/presentation",
+                "consistency/extraction",
+                "consistency/candidates",
+                "consistency/comparison",
+                "consistency/decision",
+                "consistency/verification",
+                "consistency/presentation",
+                "consistency/recheck",
+              ),
+              ...[
+                "tone/index",
+                "tone/contracts/index",
+                "tone/toneEngine",
+                "tone/recheck",
+                "tone/checkReplacement",
+                "tone/bridge",
+                "tone/preflight",
+                "consistency/index",
+                "consistency/contracts/index",
+                "consistency/indexedEngine",
+                "consistency/issues",
+                "consistency/bridge",
+                "structure/index",
+                "structure/buildStructure",
+                "structure/buildConsistencyDocument",
+                "structure/exclusions",
+                "structure/sentences",
+                "deterministic/deterministicReviewEngine",
+              ].map((path) => `**/${path}*`),
+              "**/analysis/**/index*",
+            ],
+          },
+          { regex: "(?:^|/)tone/?$" },
+          { regex: "(?:^|/)tone/contracts/?$" },
+          { regex: "(?:^|/)consistency/?$" },
+          { regex: "(?:^|/)consistency/contracts/?$" },
+          { regex: "(?:^|/)structure/?$" },
+          { regex: "(?:^|/)deterministic/?$" },
+          ...analysisBarrelGuards(),
+        ],
+      ),
+      "no-restricted-globals": deterministicGlobals,
+    },
+  },
+  {
+    // Presenters take analysis report types and injected callbacks only; their
+    // imports of analysis are type-only and checked by the architecture tests.
+    files: ["src/taskpane/workspace/presenters/**/*.{ts,tsx}"],
+    rules: {
+      ...importBoundaryRules(
+        "workspace presenters must not import ai, word, reformat, changes, shared/office or core/state; analysis is type-only and actions are injected callbacks (D14, architecture.md).",
+        [
+          {
+            group: forbiddenDirectories(
+              "ai",
+              "word",
+              "reformat",
+              "changes",
+              "shared/office",
+              "core/state",
+            ),
+          },
+        ],
+      ),
+      "no-restricted-globals": deterministicGlobals,
+    },
+  },
+  {
+    // Workspace components receive injected callbacks and never reach analysis
+    // engines, AI, Word, the orchestrator, the planner or the store.
+    files: ["src/taskpane/workspace/components/**/*.{ts,tsx}"],
+    rules: {
+      ...importBoundaryRules(
+        "workspace components must not import analysis, ai, word, reformat, changes, core/state or shared/office; actions arrive as injected callbacks (D14, architecture.md).",
+        [
+          {
+            group: forbiddenDirectories(
+              "analysis",
+              "ai",
+              "word",
+              "reformat",
+              "changes",
+              "core/state",
+              "shared/office",
+              "rules",
+              "formatting",
+              "style",
+              "commands",
+            ),
+          },
+        ],
+      ),
+      "no-restricted-globals": deterministicGlobals,
+    },
+  },
+  {
+    // Re-check logic is pure changed-block/session-grant coordination: only
+    // core/domain, shared/utils, pure analysis/structure and injected service
+    // callbacks. No provider, orchestrator, planner, revision adapter or Store.
+    files: ["src/taskpane/workspace/recheck/**/*.{ts,tsx}"],
+    rules: {
+      ...importBoundaryRules(
+        "workspace recheck may reach only core/domain, shared/utils, pure analysis/structure and injected service callbacks; it must not reach ai, reformat, changes, the revision adapter or the Word barrel (architecture.md).",
+        [
+          {
+            group: forbiddenDirectories(
+              "ai",
+              "reformat",
+              "changes",
+              "shared/office",
+              "core/state",
+              "rules",
+              "formatting",
+              "style",
+              "commands",
+            ),
+          },
+          { regex: "(?:^|/)word(?:$|/(?!documentReader(?:$|/)))" },
+          { regex: "(?:^|/)analysis(?:$|/(?!structure(?:$|/)))" },
+        ],
+      ),
+      "no-restricted-globals": deterministicGlobals,
+    },
+  },
+  {
+    // Workspace action services (D14): broad layers are forbidden with
+    // no-restricted-imports; analysis and reformat are deliberately NOT here
+    // because per-file no-restricted-syntax allowlists relax them.
+    files: ["src/taskpane/workspace/services/**/*.{ts,tsx}"],
+    rules: {
+      ...importBoundaryRules(
+        "workspace services must not reach changes, core/state, ai, rules, formatting, style, commands, shared/office or non-allowlisted word modules (D14, architecture.md).",
+        [
+          {
+            group: forbiddenDirectories(
+              "changes",
+              "core/state",
+              "ai",
+              "rules",
+              "formatting",
+              "style",
+              "commands",
+              "shared/office",
+            ),
+          },
+          {
+            regex:
+              "(?:^|/)word(?:$|/(?!(?:analysisAcquisition|capabilityProbe|selectionScope|documentReader)(?:$|/)))",
+          },
+        ],
+      ),
+      "no-restricted-globals": deterministicGlobals,
+    },
+  },
+  ...workspaceServiceSyntaxBlocks,
 ];
 
 /**

@@ -39,25 +39,29 @@ Trigger phrases: "scaffold a new module", "add a new stage", "set up ToneForge",
 
 Current `src/` tree (verified):
 
-| Concern                            | Location                                               |
-| ---------------------------------- | ------------------------------------------------------ |
-| Canonical types and schemas        | `src/core/domain/`                                     |
-| Env config                         | `src/core/config/`                                     |
-| Persistence, migrations, selectors | `src/core/state/`                                      |
-| LLM providers and gateway          | `src/ai/providers/`, `src/ai/gateway/`                 |
-| Prompt builders                    | `src/ai/prompts/`                                      |
-| Semantic review and learning       | `src/analysis/semantic/`                               |
-| Consistency engine (exception)     | `src/analysis/consistency/`                            |
-| Word access boundary               | `src/word/`                                            |
-| Office helpers                     | `src/shared/office/`                                   |
-| Shared utils                       | `src/shared/utils/`                                    |
-| Deterministic engines              | `src/rules/`, `src/formatting/`, `src/style/`          |
-| Findings and planning              | `src/analysis/unifiedFindings.ts`, `src/changes/`      |
-| Reformat and apply                 | `src/reformat/`                                        |
-| UI task pane                       | `src/taskpane/`                                        |
-| Ribbon commands                    | `src/commands/`                                        |
-| Office.js types                    | `src/types/office.d.ts`                                |
-| Tests                              | `tests/unit/`, `tests/integration/`, `tests/fixtures/` |
+| Concern                            | Location                                                 |
+| ---------------------------------- | -------------------------------------------------------- |
+| Canonical types and schemas        | `src/core/domain/`                                       |
+| Env config                         | `src/core/config/`                                       |
+| Persistence, migrations, selectors | `src/core/state/`                                        |
+| LLM providers and gateway          | `src/ai/providers/`, `src/ai/gateway/`                   |
+| Prompt builders                    | `src/ai/prompts/`                                        |
+| Semantic review and learning       | `src/analysis/semantic/`                                 |
+| Consistency engine (exception)     | `src/analysis/consistency/`                              |
+| Tone engine (ADR-0160 exception)   | `src/analysis/tone/`                                     |
+| Pure shared structure              | `src/analysis/structure/`                                |
+| Pure contract-only coordinator     | `src/analysis/combined/` (type-only contracts)           |
+| Workspace action services (D14)    | `src/taskpane/workspace/services/` (per-file allowlists) |
+| Word access boundary               | `src/word/`                                              |
+| Office helpers                     | `src/shared/office/`                                     |
+| Shared utils                       | `src/shared/utils/`                                      |
+| Deterministic engines              | `src/rules/`, `src/formatting/`, `src/style/`            |
+| Findings and planning              | `src/analysis/unifiedFindings.ts`, `src/changes/`        |
+| Reformat and apply                 | `src/reformat/`                                          |
+| UI task pane                       | `src/taskpane/`                                          |
+| Ribbon commands                    | `src/commands/`                                          |
+| Office.js types                    | `src/types/office.d.ts`                                  |
+| Tests                              | `tests/unit/`, `tests/integration/`, `tests/fixtures/`   |
 
 > UI lives in `src/taskpane/` (not `src/ui/`). Its subfolders are `shell/`,
 > `pages/`, `components/` (with `common/`), `theme/`, `settings/`, `state/`,

@@ -58,6 +58,21 @@ The Word-host evidence gate is human, recorded in
 currently reports hosts with **0 fully passing**. Unit mocks do not change that,
 and no comment or test should imply otherwise.
 
+### 6. Workspace services and recheck read only through allowlisted readers
+
+`src/taskpane/workspace/services/**` and `src/taskpane/workspace/recheck/**`
+never import `shared/office` or `word/revisionAdapter` directly. Services may
+reach only read-only [`analysisAcquisition.ts`](../../src/word/analysisAcquisition.ts),
+`capabilityProbe.ts`, `selectionScope.ts` and
+[`documentReader.ts`](../../src/word/documentReader.ts) (each calls `runInWord`
+inside `src/word/`); recheck may reach only read-only `word/documentReader`.
+Every other `word/*` subpath, `word/index` and bare `word` are forbidden by the
+ESLint scopes. Workspace components and presenters never import `word/`.
+Mutations still flow only through `ChangePlan` → `revisionAdapter`.
+
+**Evidence:** [`eslint.config.mjs`](../../eslint.config.mjs) workspace scopes;
+[`tests/unit/architecture/workspaceServices.test.ts`](../../tests/unit/architecture/workspaceServices.test.ts).
+
 ## Referenced resources
 
 - [src/word/revisionAdapter.ts](../../src/word/revisionAdapter.ts) — sole mutation path

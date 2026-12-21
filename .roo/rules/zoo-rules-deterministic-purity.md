@@ -58,7 +58,12 @@ per-run confirmation).
 
 `src/analysis/structure/` is pure shared structure; `src/analysis/combined/`
 is a pure, contract-only/type-only coordinator with no runtime `analysis/`
-imports. ADR-0096 is an exception, **not** a precedent. A fourth
+imports. Its explicit allowlist is the pure contract files
+`analysis/structure/types`, `analysis/tone/contracts/{dimensions,observation,baseline,issue,report,request,stance}`,
+`analysis/consistency/contracts/{report,checkIds,evaluation,verdict,coverageCategories}`
+and `analysis/deterministic/contracts` — no barrel/index and no engine
+implementation; the architecture source scan treats that allowlist as
+authoritative. ADR-0096 is an exception, **not** a precedent. A fourth
 non-deterministic engine is a change to ADR-0096/ADR-0160 and must be recorded
 as its own ADR.
 
@@ -74,6 +79,32 @@ mocking Office or LLM providers. Use `tests/unit/` mirroring `src/`.
 
 **Evidence:** `tests/unit/shared/utils/text.test.ts` — tests pure helpers
 without Office mocks; `vitest.config.ts` coverage thresholds.
+
+### 5. Workspace boundaries (D14, D17)
+
+`src/taskpane/workspace/presenters` and `components` never import runtime
+`analysis/` or `reformat/`; presenters may import analysis report **types**
+only (`import type`, enforced by an architecture source scan) and actions arrive
+as injected callbacks. `recheck` may import `core/domain`, `shared/utils`, pure
+`analysis/structure` and read-only `word/documentReader`; it never reaches `ai`,
+`reformat`, `changes`, the revision adapter, the Word barrel or the store.
+
+`src/taskpane/workspace/services` is the narrow action layer. Common imports
+are `core/domain` types, `shared/utils` and the read-only Word readers
+(`word/analysisAcquisition`, `word/capabilityProbe`, `word/selectionScope`,
+`word/documentReader`); each service file's exact `analysis/`/`reformat/`
+allowlist is enforced by a per-file `no-restricted-syntax` selector. Those
+per-file blocks repeat the base `ForStatement` and UI colour/size selectors and
+omit `toneforge/canonical-import-specifier`, so the services-scope canonical
+rule with its copied patterns stays in force. Services never import
+`word/revisionAdapter`, `word/index`, bare `word`, another `word/*` subpath,
+`shared/office`, `changes`, `core/state`, `ai`, `rules`, `formatting`, `style`
+or `commands`.
+
+**Evidence:** `eslint.config.mjs` scopes;
+`tests/unit/architecture/moduleBoundaries.test.ts`;
+`tests/unit/architecture/combinedImports.test.ts`;
+`tests/unit/architecture/workspaceServices.test.ts`.
 
 ## Referenced resources
 

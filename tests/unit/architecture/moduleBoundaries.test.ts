@@ -52,6 +52,7 @@ async function boundaryMessages(filePath: string, source: string) {
   return (await lintMessages(filePath, source)).filter(
     (message) =>
       message.ruleId === "no-restricted-imports" ||
+      message.ruleId === "no-restricted-syntax" ||
       message.ruleId === "toneforge/canonical-import-specifier",
   );
 }
@@ -705,7 +706,7 @@ describe("the ESLint boundary scopes are live", () => {
     const boundaryEntries = configModule.default.filter((entry) =>
       Array.isArray(entry.rules?.["no-restricted-imports"]),
     );
-    expect(boundaryEntries.length).toBe(19);
+    expect(boundaryEntries.length).toBe(26);
     for (const entry of boundaryEntries) {
       const canonical = entry.rules?.["toneforge/canonical-import-specifier"];
       expect(Array.isArray(canonical)).toBe(true);
