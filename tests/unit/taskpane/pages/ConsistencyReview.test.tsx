@@ -1,369 +1,272 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type {
+  LlmProvider,
+  LlmRequest,
+  LlmResponse,
+} from "../../../../src/ai/providers/LlmProvider";
 import ConsistencyReview from "../../../../src/taskpane/pages/ConsistencyReview";
 import { AnnouncementProvider } from "../../../../src/taskpane/shell/announcementContext";
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
+import { RedactionSettingsSection } from "../../../../src/taskpane/components/RedactionSettingsSection";
+import { loadState, saveState } from "../../../../src/core/state/persistence";
+import { revokeFeatureConsent } from "../../../../src/taskpane/settings/aiConsentActions";
 
 const mocks = vi.hoisted(() => ({
-  loadState: vi.fn(),
   getStructuredSnapshot: vi.fn(),
-  runConsistencyReview: vi.fn(),
-}));
-
-vi.mock("../../../../src/core/state/persistence", () => ({
-  loadState: () => mocks.loadState(),
+  provider: null as unknown as LlmProvider | undefined,
+  providerConfigured: true,
+  providerName: "openrouter",
+  modelName: "gpt-test",
 }));
 
 vi.mock("../../../../src/word/documentReader", () => ({
   getStructuredSnapshot: () => mocks.getStructuredSnapshot(),
 }));
 
-vi.mock("../../../../src/analysis/consistency", () => ({
-  CONSISTENCY_DEFAULT_MAX_PER_SUBJECT: 400,
-  CONSISTENCY_DEFAULT_MAX_ADJUDICATIONS: 60,
-  buildPreflight: (input: { text: string; allowUnredacted: boolean }) => ({
-    approximateWords: input.text.split(/\s+/).filter((word) => word.length > 0).length,
-    statementCount: 1,
-    maxPerSubject: 400,
-    maxAdjudications: 60,
-    allowUnredacted: input.allowUnredacted,
-    redactionList: [],
-  }),
-  runConsistencyReview: (...args: unknown[]) => mocks.runConsistencyReview(...args),
+vi.mock("../../../../src/taskpane/settings/providerComposition", () => ({
+  generalProviderFromState: () => mocks.provider,
+  decisionProviderFromState: () => undefined,
+  generalModelFromState: () => mocks.modelName,
+  decisionModelFromState: () => undefined,
+  generalProviderNameFromState: () => mocks.providerName,
+  isGeneralRoleConfigured: () => mocks.providerConfigured,
 }));
 
-vi.mock("../../../../src/taskpane/components/AiReviewSection", () => ({
-  default: ({
-    stage,
-    onStart,
-    onConfirm,
-    onCancelRun,
-    message,
-    notice,
-    providerName,
-  }: {
-    stage: string;
-    onStart: () => void;
-    onConfirm: () => void;
-    onCancelRun: () => void;
-    message: string | null;
-    notice?: string | null;
-    providerName: string;
-  }) => (
-    <section aria-label="Consistency Review">
-      <p data-testid="stage">{stage}</p>
-      <p data-testid="message">{message ?? ""}</p>
-      <p data-testid="notice">{notice ?? ""}</p>
-      <p data-testid="provider-name">{providerName}</p>
-      <button type="button" onClick={onStart}>
-        Check Consistency
-      </button>
-      <button type="button" onClick={onConfirm}>
-        Confirm
-      </button>
-      <button type="button" onClick={onCancelRun}>
-        Cancel run
-      </button>
-    </section>
-  ),
-}));
+const SNAPSHOT = {
+  contentHash: "hash-1",
+  nodes: [
+    { type: "heading", text: "Intro" },
+    { type: "paragraph", text: "Onboarding is manual." },
+  ],
+};
 
-function installSettings(overrides: Record<string, unknown> = {}): void {
-  mocks.loadState.mockReturnValue({
+function installState({ consent = false, provider = true } = {}): void {
+  const current = loadState();
+  saveState({
+    ...current,
     settings: {
-      llmProvider: "mock",
-      openAiBaseUrl: "http://127.0.0.1:8787",
-      consistencyReviewConsent: true,
-      openAiModel: "gpt-test",
-      ...overrides,
+      ...current.settings,
+      consistencyReviewConsent: consent,
+      aiConsentRecord: {},
     },
-    providerConnections: {},
   });
+  mocks.providerConfigured = provider;
 }
 
-describe("ConsistencyReview page", () => {
+function installProvider(
+  completeImpl?: (request: LlmRequest) => Promise<LlmResponse>,
+): ReturnType<typeof vi.fn<(request: LlmRequest) => Promise<LlmResponse>>> {
+  const complete = vi.fn(
+    completeImpl ??
+      ((_request: LlmRequest): Promise<LlmResponse> =>
+        Promise.resolve({ text: JSON.stringify({ claims: [] }), model: "spy-model" })),
+  );
+  mocks.provider = { name: "spy", complete };
+  return complete;
+}
+
+function pendingOnAbortProvider(): {
+  complete: ReturnType<typeof vi.fn<(request: LlmRequest) => Promise<LlmResponse>>>;
+  request: () => LlmRequest | undefined;
+} {
+  let captured: LlmRequest | undefined;
+  const complete = vi.fn((request: LlmRequest): Promise<LlmResponse> => {
+    captured = request;
+    return new Promise<LlmResponse>((_, reject) => {
+      const fail = (): void => reject(new Error("aborted by test"));
+      if (request.signal?.aborted === true) fail();
+      request.signal?.addEventListener("abort", fail, { once: true });
+    });
+  });
+  mocks.provider = { name: "spy", complete };
+  return { complete, request: () => captured };
+}
+
+function renderPage(overrides: Partial<React.ComponentProps<typeof ConsistencyReview>> = {}) {
+  const onResult = vi.fn();
+  const props: React.ComponentProps<typeof ConsistencyReview> = {
+    onBack: vi.fn(),
+    onOpenSettings: vi.fn(),
+    result: null,
+    onResult,
+    ...overrides,
+  };
+  return {
+    onResult,
+    ...render(
+      <AnnouncementProvider>
+        <ConsistencyReview {...props} />
+      </AnnouncementProvider>,
+    ),
+  };
+}
+
+const SEND_LABEL = /Send \d+ words and review/;
+
+describe("ConsistencyReview page — run panel and inline consent", () => {
   beforeEach(() => {
-    mocks.loadState.mockReset();
     mocks.getStructuredSnapshot.mockReset();
-    mocks.runConsistencyReview.mockReset();
-    installSettings();
-    mocks.getStructuredSnapshot.mockResolvedValue({
-      contentHash: "hash-1",
-      nodes: [
-        { type: "heading", text: "Intro" },
-        { type: "paragraph", text: "Onboarding is manual." },
-      ],
-    });
+    mocks.getStructuredSnapshot.mockResolvedValue(SNAPSHOT);
+    mocks.provider = undefined;
+    mocks.providerConfigured = true;
+    mocks.providerName = "openrouter";
+    mocks.modelName = "gpt-test";
+    installProvider();
+    installState();
   });
 
-  it("starts idle and reads no document until asked", async () => {
-    /*
-     * Reading the document on mount would mean a user who opened the tab had
-     * already had their document collected for a review they did not start.
-     */
-    render(
-      <ConsistencyReview
-        onBack={vi.fn()}
-        onOpenSettings={vi.fn()}
-        result={null}
-        onResult={vi.fn()}
-      />,
-    );
+  it("reads no document and makes no provider call before Allow and Send", async () => {
+    const complete = installProvider();
+    renderPage();
 
-    expect(screen.getByTestId("stage")).toHaveTextContent("idle");
+    expect(screen.getByRole("region", { name: "AI run panel" })).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Allow" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: SEND_LABEL })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/unredacted/i);
+    expect(document.body.textContent).not.toMatch(/Extraction was skipped/i);
     expect(mocks.getStructuredSnapshot).not.toHaveBeenCalled();
-  });
+    expect(complete).not.toHaveBeenCalled();
 
-  it("refuses to read the document at all when consent is absent", async () => {
-    installSettings({ consistencyReviewConsent: false });
-    render(
-      <ConsistencyReview
-        onBack={vi.fn()}
-        onOpenSettings={vi.fn()}
-        result={null}
-        onResult={vi.fn()}
-      />,
-    );
+    await userEvent.click(screen.getByRole("switch", { name: "Allow" }));
 
-    await userEvent.click(screen.getByRole("button", { name: "Check Consistency" }));
-
-    expect(mocks.getStructuredSnapshot).not.toHaveBeenCalled();
-    expect(screen.getByTestId("message")).toHaveTextContent(/needs its own consent/i);
-  });
-
-  it("shows the provider from the effective general role connection, not the legacy field", () => {
-    mocks.loadState.mockReturnValue({
-      settings: {
-        llmProvider: "mock",
-        openAiBaseUrl: "http://127.0.0.1:8787",
-        consistencyReviewConsent: true,
-        openAiModel: "gpt-test",
-      },
-      llmRoleBindings: {
-        general: {
-          role: "general",
-          provider: "openrouter",
-          connectionId: "conn-or",
-        },
-      },
-      providerConnections: {
-        "conn-or": {
-          connectionId: "conn-or",
-          provider: "openrouter",
-          authMode: "brokerApiKey",
-          status: "connected",
-        },
-      },
+    const stored = loadState();
+    expect(stored.settings.consistencyReviewConsent).toBe(true);
+    expect(stored.settings.aiConsentRecord.consistencyReview).toMatchObject({
+      action: "granted",
+      via: "run-panel",
     });
-    render(
-      <ConsistencyReview
-        onBack={vi.fn()}
-        onOpenSettings={vi.fn()}
-        result={null}
-        onResult={vi.fn()}
-      />,
-    );
-
-    expect(screen.getByTestId("provider-name")).toHaveTextContent("openrouter");
-  });
-
-  it("opens a preflight that counts the document it will send", async () => {
-    render(
-      <ConsistencyReview
-        onBack={vi.fn()}
-        onOpenSettings={vi.fn()}
-        result={null}
-        onResult={vi.fn()}
-      />,
-    );
-
-    await userEvent.click(screen.getByRole("button", { name: "Check Consistency" }));
-
-    await waitFor(() => expect(screen.getByTestId("stage")).toHaveTextContent("preflight"));
+    expect(screen.getByText(/Allowed on \d{1,2} [A-Z][a-z]{2} \d{4}/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Manage in Settings" })).toBeInTheDocument();
+    await screen.findByRole("button", { name: SEND_LABEL });
     expect(mocks.getStructuredSnapshot).toHaveBeenCalledTimes(1);
+    expect(complete).not.toHaveBeenCalled();
+
+    render(<RedactionSettingsSection state={loadState()} onChange={vi.fn()} />);
+    expect(
+      screen.getByText(
+        /Substance review — allowed from the Review panel on \d{1,2} [A-Z][a-z]{2} \d{4}/,
+      ),
+    ).toBeInTheDocument();
   });
 
-  it("hands the finished report upward rather than keeping it", async () => {
-    /*
-     * The report belongs to the Dashboard because Deterministic Review's findings
-     * list shows it on another tab. A page that kept its own copy would drop the
-     * findings the moment the user navigated across to read them.
-     */
-    const onResult = vi.fn();
-    const report = { revision: "hash-1", issues: [], coverage: {}, usedModel: false };
-    mocks.runConsistencyReview.mockResolvedValue(report);
-    render(
-      <ConsistencyReview
-        onBack={vi.fn()}
-        onOpenSettings={vi.fn()}
-        result={null}
-        onResult={onResult}
-      />,
-    );
+  it("sends only from the affirmative Send and always starts extraction", async () => {
+    installState({ consent: true });
+    const complete = installProvider();
+    const { onResult } = renderPage();
 
-    await userEvent.click(screen.getByRole("button", { name: "Check Consistency" }));
-    await waitFor(() => expect(screen.getByTestId("stage")).toHaveTextContent("preflight"));
-    await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await screen.findByRole("button", { name: SEND_LABEL });
+    expect(complete).not.toHaveBeenCalled();
+    expect(screen.queryByRole("switch", { name: "Allow" })).toBeNull();
 
-    await waitFor(() => expect(onResult).toHaveBeenCalledWith(report));
+    await userEvent.click(screen.getByRole("button", { name: SEND_LABEL }));
+
+    await waitFor(() => expect(onResult).toHaveBeenCalled());
+    expect(complete).toHaveBeenCalled();
+    const firstRequest = complete.mock.calls[0]?.[0] as LlmRequest;
+    expect(firstRequest.prompt).toContain("Onboarding is manual.");
+    const report = onResult.mock.calls[0]?.[0] as {
+      usedModel: boolean;
+      coverage: { limitations: string[] };
+    };
+    expect(report.usedModel).toBe(true);
+    expect(report.coverage.limitations.join(" ")).not.toMatch(/Extraction was skipped/i);
+    expect(document.body.textContent).not.toMatch(/Extraction was skipped/i);
   });
 
-  it("refuses a send when consent was withdrawn while the preflight was open", async () => {
-    /*
-     * Consent can be withdrawn in Settings between the disclosure and the send.
-     * The engine's own gate is the backstop; this is the check that stops the
-     * document leaving at all — so the withdrawal is made through the settings
-     * the page actually reads, not by having the engine reject on its behalf.
-     * Mocking the rejection tested the engine's message, not this check.
-     */
-    render(
-      <ConsistencyReview
-        onBack={vi.fn()}
-        onOpenSettings={vi.fn()}
-        result={null}
-        onResult={vi.fn()}
-      />,
+  it("names Connect when no provider is configured and opens Settings with a return path", async () => {
+    installState({ consent: true, provider: false });
+    const complete = installProvider();
+    const onOpenSettings = vi.fn();
+    renderPage({ onOpenSettings });
+
+    expect(screen.getByText(/Allowed \(date not recorded\)/)).toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Allow" })).toBeNull();
+    expect(screen.queryByRole("button", { name: SEND_LABEL })).toBeNull();
+    expect(mocks.getStructuredSnapshot).not.toHaveBeenCalled();
+    expect(complete).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Connect an AI provider" }));
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it("re-checks persisted consent at Send so a withdrawn flag sends nothing", async () => {
+    installState({ consent: false });
+    const complete = installProvider();
+    renderPage();
+
+    await userEvent.click(screen.getByRole("switch", { name: "Allow" }));
+    await screen.findByRole("button", { name: SEND_LABEL });
+
+    const current = loadState();
+    saveState({
+      ...current,
+      settings: { ...current.settings, consistencyReviewConsent: false },
+    });
+    await userEvent.click(screen.getByRole("button", { name: SEND_LABEL }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/needs its own consent/i);
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  it("aborts an active run and clears in-memory data when consent is revoked", async () => {
+    installState({ consent: true });
+    const { complete, request } = pendingOnAbortProvider();
+    const { onResult } = renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: SEND_LABEL }));
+    await waitFor(() => expect(complete).toHaveBeenCalledTimes(1));
+    expect(request()?.signal?.aborted).toBe(false);
+
+    await act(async () => {
+      revokeFeatureConsent("consistencyReview", "settings");
+      await Promise.resolve();
+    });
+
+    expect(request()?.signal?.aborted).toBe(true);
+    expect(loadState().settings.consistencyReviewConsent).toBe(false);
+    expect(loadState().settings.aiConsentRecord.consistencyReview).toMatchObject({
+      action: "revoked",
+      via: "settings",
+    });
+    expect(screen.getByTestId("ai-review-notice")).toHaveTextContent(
+      /revoked in AI providers and features/i,
     );
+    expect(screen.getByRole("switch", { name: "Allow" })).toBeInTheDocument();
+    expect(onResult).toHaveBeenCalledWith(null);
+  });
 
-    await userEvent.click(screen.getByRole("button", { name: "Check Consistency" }));
-    await waitFor(() => expect(screen.getByTestId("stage")).toHaveTextContent("preflight"));
+  it("marks a user-cancelled run as partial and announces it through the shell region", async () => {
+    installState({ consent: true });
+    const { complete, request } = pendingOnAbortProvider();
+    const { onResult } = renderPage();
 
-    installSettings({ consistencyReviewConsent: false });
-    await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await userEvent.click(await screen.findByRole("button", { name: SEND_LABEL }));
+    await waitFor(() => expect(complete).toHaveBeenCalledTimes(1));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel review" }));
 
+    expect(request()?.signal?.aborted).toBe(true);
     await waitFor(() =>
-      expect(screen.getByTestId("message")).toHaveTextContent(/consent is required/i),
+      expect(screen.getByTestId("ai-review-notice")).toHaveTextContent(/cancelled/i),
     );
-    expect(mocks.runConsistencyReview).not.toHaveBeenCalled();
+    expect(screen.getByTestId("ai-review-notice")).toHaveTextContent(/partial/i);
+    expect(screen.getByTestId("ai-review-notice")).toHaveTextContent(/do not complete/i);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(onResult).not.toHaveBeenCalled();
+    const region = document.querySelector('[data-shell-announcement="true"]');
+    await waitFor(() => expect(region).toHaveTextContent(/cancelled/i), { timeout: 3000 });
   });
 
   it("aborts the in-flight run on unmount", async () => {
-    const pending = deferred<unknown>();
-    mocks.runConsistencyReview.mockReturnValue(pending.promise);
-    const { unmount } = render(
-      <ConsistencyReview
-        onBack={vi.fn()}
-        onOpenSettings={vi.fn()}
-        result={null}
-        onResult={vi.fn()}
-      />,
-    );
+    installState({ consent: true });
+    const { complete, request } = pendingOnAbortProvider();
+    const { unmount } = renderPage();
 
-    await userEvent.click(screen.getByRole("button", { name: "Check Consistency" }));
-    await waitFor(() => expect(screen.getByTestId("stage")).toHaveTextContent("preflight"));
-    await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
-    const options = mocks.runConsistencyReview.mock.calls[0]?.[1] as
-      { signal?: AbortSignal } | undefined;
-    expect(options?.signal?.aborted).toBe(false);
+    await userEvent.click(await screen.findByRole("button", { name: SEND_LABEL }));
+    await waitFor(() => expect(complete).toHaveBeenCalledTimes(1));
+    expect(request()?.signal?.aborted).toBe(false);
     unmount();
-    expect(options?.signal?.aborted).toBe(true);
-  });
-
-  it("keeps a settled cancellation notice after the progress surface unmounts", async () => {
-    const pending = deferred<unknown>();
-    mocks.runConsistencyReview.mockReturnValue(pending.promise);
-    render(
-      <AnnouncementProvider>
-        <ConsistencyReview
-          onBack={vi.fn()}
-          onOpenSettings={vi.fn()}
-          result={null}
-          onResult={vi.fn()}
-        />
-      </AnnouncementProvider>,
-    );
-
-    await userEvent.click(screen.getByRole("button", { name: "Check Consistency" }));
-    await waitFor(() => expect(screen.getByTestId("stage")).toHaveTextContent("preflight"));
-    await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
-    await waitFor(() => expect(screen.getByTestId("stage")).toHaveTextContent("running"));
-
-    await userEvent.click(screen.getByRole("button", { name: "Cancel run" }));
-    const options = mocks.runConsistencyReview.mock.calls[0]?.[1] as
-      { signal?: AbortSignal } | undefined;
-    expect(options?.signal?.aborted).toBe(true);
-
-    await act(async () => {
-      pending.reject(new Error("Consistency run cancelled"));
-      await Promise.resolve();
-    });
-
-    await waitFor(() => expect(screen.getByTestId("stage")).toHaveTextContent("preflight"));
-    const notice = screen.getByTestId("notice");
-    expect(notice).toHaveTextContent(/cancelled/i);
-    expect(notice).toHaveTextContent(/partial/i);
-    expect(notice).toHaveTextContent(/do not complete/i);
-    expect(notice.closest('[role="alert"]')).toBeNull();
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByTestId("message")).toHaveTextContent("");
-    const regions = document.querySelectorAll('[data-shell-announcement="true"]');
-    expect(regions).toHaveLength(1);
-    await waitFor(() => expect(regions[0]).toHaveTextContent(/cancelled/i), { timeout: 3000 });
-  });
-
-  it("ignores a superseded run's late result", async () => {
-    const first = deferred<unknown>();
-    const second = deferred<unknown>();
-    mocks.runConsistencyReview
-      .mockImplementationOnce(() => first.promise)
-      .mockImplementationOnce(() => second.promise);
-    const onResult = vi.fn();
-    render(
-      <ConsistencyReview
-        onBack={vi.fn()}
-        onOpenSettings={vi.fn()}
-        result={null}
-        onResult={onResult}
-      />,
-    );
-
-    await userEvent.click(screen.getByRole("button", { name: "Check Consistency" }));
-    await waitFor(() => expect(screen.getByTestId("stage")).toHaveTextContent("preflight"));
-    onResult.mockClear();
-    await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
-    await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
-    expect(mocks.runConsistencyReview).toHaveBeenCalledTimes(2);
-    const firstOptions = mocks.runConsistencyReview.mock.calls[0]?.[1] as
-      { signal?: AbortSignal; isCurrent?: () => boolean } | undefined;
-    expect(firstOptions?.signal?.aborted).toBe(true);
-    expect(firstOptions?.isCurrent?.()).toBe(false);
-
-    const staleReport = { revision: "hash-1", issues: [], coverage: {}, usedModel: false };
-    const freshReport = { revision: "hash-1", issues: [], coverage: {}, usedModel: true };
-    await act(async () => {
-      first.resolve(staleReport);
-      await Promise.resolve();
-    });
-    expect(onResult).not.toHaveBeenCalled();
-    await act(async () => {
-      second.resolve(freshReport);
-      await Promise.resolve();
-    });
-    await waitFor(() => expect(onResult).toHaveBeenCalledWith(freshReport));
-  });
-
-  it("offers a route back to Home", async () => {
-    const onBack = vi.fn();
-    render(
-      <ConsistencyReview
-        onBack={onBack}
-        onOpenSettings={vi.fn()}
-        result={null}
-        onResult={vi.fn()}
-      />,
-    );
-
-    await userEvent.click(screen.getByRole("button", { name: "Back to Home" }));
-    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(request()?.signal?.aborted).toBe(true);
   });
 });

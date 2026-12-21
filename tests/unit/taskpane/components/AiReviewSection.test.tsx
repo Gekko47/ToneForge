@@ -1,122 +1,83 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import AiReviewSection, {
-  aiReviewBlocker,
-} from "../../../../src/taskpane/components/AiReviewSection";
+import AiReviewSection from "../../../../src/taskpane/components/AiReviewSection";
+import type { ConsistencyReport } from "../../../../src/analysis/consistency";
+
+function report(overrides: Partial<ConsistencyReport> = {}): ConsistencyReport {
+  return {
+    revision: "r1",
+    issues: [],
+    usedModel: true,
+    startedAt: "2026-09-26T00:00:00.000Z",
+    finishedAt: "2026-09-26T00:00:01.000Z",
+    coverage: {
+      complete: true,
+      statementsConsidered: 2,
+      statementsTotal: 2,
+      comparisonsMade: 1,
+      blockOverflowSkipped: 0,
+      adjudicationsUsed: 0,
+      adjudicationsAvailable: 60,
+      perCheck: { C1: 0, C2: 0, C3: 0, C4: 0, C5: 0, C6: 0, C7: 0, C8: 0, C9: 0, C10: 0 },
+      limitations: [],
+      modelAdjudicated: 0,
+      quarantinedClaims: 0,
+      deterministicResolved: 0,
+      decisionAdjudicated: 0,
+      unresolved: 0,
+      gated: 0,
+      reviewBandSuppressed: 0,
+      budgetExceeded: 0,
+      decisionParseFailed: false,
+    },
+    ...overrides,
+  };
+}
 
 function renderSection(overrides: Partial<React.ComponentProps<typeof AiReviewSection>> = {}) {
   const props: React.ComponentProps<typeof AiReviewSection> = {
-    stage: "idle",
-    providerConfigured: true,
-    hasConsent: true,
-    providerName: "mock",
-    preflight: null,
-    progress: null,
-    cancelled: false,
+    runPanel: <div data-testid="run-panel-slot">Run panel</div>,
     result: null,
     message: null,
-    onOpenSettings: vi.fn(),
-    onStart: vi.fn(),
-    onConfirm: vi.fn(),
-    onCancel: vi.fn(),
-    onCancelRun: vi.fn(),
+    notice: null,
     onDismiss: vi.fn(),
-    onAllowUnredactedChange: vi.fn(),
     ...overrides,
   };
-  return { props, ...render(<AiReviewSection {...props} />) };
+  return render(<AiReviewSection {...props} />);
 }
 
 describe("AiReviewSection", () => {
-  it("presents one review with one labelled section and one action", () => {
-    renderSection();
-    // The section is labelled for what it does, matching the consent it is gated
-    // on (`consistencyReviewConsent`). The h2 was removed per ADR-0138 (one h1
-    // per pane); the aria-label carries the name instead.
-    const section = screen.getByRole("region", { name: "Consistency Review" });
-    expect(section).toBeInTheDocument();
-    // Exactly one trigger. The page used to offer three buttons, each carrying
-    // its own copy of the same consent sentence.
-    expect(screen.getAllByRole("button", { name: "Check Consistency" })).toHaveLength(1);
-  });
-
-  it("distinguishes its whole-document scope from Semantic Review selection scope", () => {
+  it("renders the page purpose and the injected run panel", () => {
     renderSection();
 
+    expect(screen.getByRole("region", { name: "Consistency Review" })).toBeInTheDocument();
     expect(
-      screen.getByText(/Whole-document review, not selection; separate consent, on request\./),
+      screen.getByText("Finds figures, dates, or terms that disagree across the document."),
     ).toBeInTheDocument();
-  });
-
-  it("states the missing consent once and links to LLM Settings", () => {
-    const onOpenSettings = vi.fn();
-    renderSection({ hasConsent: false, onOpenSettings });
-    const blocker = screen.getByTestId("ai-review-blocker");
-    expect(blocker).toHaveTextContent(/needs its own consent/i);
     expect(
-      screen.getAllByText(
-        /needs its own consent in LLM Settings before sending document text; other permissions do not cover it/,
-      ),
-    ).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Open LLM Settings" })).toBeInTheDocument();
+      screen.getByText("Whole-document review, not selection; separate consent, on request."),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("run-panel-slot")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/unredacted/i);
   });
 
-  it("disables the action while a prerequisite is missing", () => {
-    renderSection({ providerConfigured: false });
-    expect(screen.getByRole("button", { name: "Check Consistency" })).toBeDisabled();
-  });
-
-  it("describes the disabled trigger with the reason it can resolve", () => {
-    /*
-     * The reason is visible text, but a screen reader meets the disabled
-     * control before the paragraph above it — so the control's own accessible
-     * description is what tells the reader why it is disabled and what to press.
-     * The describedby target must exist for that to work: pointing at an id
-     * that is not in the DOM describes nothing at all.
-     */
-    renderSection({ hasConsent: false });
-
-    const trigger = screen.getByRole("button", { name: "Check Consistency" });
-    const describedBy = trigger.getAttribute("aria-describedby");
-    expect(describedBy).toBe("ai-review-blocker");
-
-    const reason = document.getElementById(describedBy ?? "");
-    expect(reason).not.toBeNull();
-    expect(reason).toHaveTextContent(/needs its own consent/i);
-  });
-
-  it("prefers the consent prerequisite over the provider prerequisite", () => {
-    expect(
-      aiReviewBlocker({ hasConsent: false, providerConfigured: false, onOpenSettings: vi.fn() })
-        ?.message,
-    ).toMatch(/consent/i);
-    expect(
-      aiReviewBlocker({ hasConsent: true, providerConfigured: false, onOpenSettings: vi.fn() })
-        ?.message,
-    ).toMatch(/provider/i);
-    expect(
-      aiReviewBlocker({ hasConsent: true, providerConfigured: true, onOpenSettings: vi.fn() }),
-    ).toBeNull();
-  });
-
-  it("shows the preflight instead of the trigger once a review is being started", () => {
+  it("shows a run error as an alert and a settled notice as plain text", () => {
     renderSection({
-      stage: "preflight",
-      preflight: {
-        wordCount: 900,
-        statementCount: 12,
-        allowUnredacted: false,
-      },
+      message: "No AI provider is configured.",
+      notice: "Consistency run cancelled.",
     });
-    expect(screen.queryByRole("button", { name: /review this document/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/900/)).toBeInTheDocument();
-  });
 
-  it("renders a settled notice as plain text with no alert role", () => {
-    renderSection({ notice: "Consistency run cancelled." });
+    expect(screen.getByRole("alert")).toHaveTextContent("No AI provider is configured.");
     const notice = screen.getByTestId("ai-review-notice");
     expect(notice).toHaveTextContent("Consistency run cancelled.");
     expect(notice.closest('[role="alert"]')).toBeNull();
-    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("renders the finished report through the one results view", () => {
+    renderSection({ result: report() });
+
+    expect(screen.getByText(/Reviewed the whole document/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Dismiss/ })).toBeInTheDocument();
   });
 });

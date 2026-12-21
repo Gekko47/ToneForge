@@ -1,10 +1,15 @@
 import React from "react";
-import AiReviewSection, { type AiReviewStage } from "../components/AiReviewSection";
+import AiReviewSection from "../components/AiReviewSection";
+import ConsistencyReviewProgress from "../components/ConsistencyReviewProgress";
+import RunPanel from "../workspace/components/RunPanel";
+import { deriveRunPanelState } from "../workspace/runPanelModel";
+import { mintRunConfirmation } from "../workspace/runConfirmation";
 import { Breadcrumb } from "../shell";
 import { useShellAnnouncementOnChange } from "../shell/announcementContext";
 import { parentRoute } from "../routes";
 import { getStructuredSnapshot } from "../../word/documentReader";
-import { loadState } from "../../core/state/persistence";
+import { loadState, type PersistedState } from "../../core/state/persistence";
+import { grantFeatureConsent, registerFeatureWork } from "../settings/aiConsentActions";
 import {
   decisionModelFromState,
   decisionProviderFromState,
@@ -22,6 +27,7 @@ import {
   type ConsistencyProgress,
   type ConsistencyReport,
 } from "../../analysis/consistency";
+import { hashText } from "../../shared/utils/text";
 
 export interface ConsistencyReviewProps {
   onBack: () => void;
@@ -39,34 +45,48 @@ export interface ConsistencyReviewProps {
    * inter-document judgement out of the deterministic findings list.
    */
   result: ConsistencyReport | null;
-  /** Receives a finished report, or null once it has been dismissed. */
+  /** Receives a finished report, or null once it has been dismissed or revoked. */
   onResult: (report: ConsistencyReport | null) => void;
 }
 
 const CANCELLED_RUN_NOTICE =
   "Consistency run cancelled. Any results from it are partial and do not complete a review of the document.";
+const CONSENT_REVOKED_NOTICE =
+  "Substance consent was revoked in AI providers and features. The run was stopped and its cached document text was cleared.";
 
-/** What the preflight is opened with: the document to be reviewed. */
-interface Preflight {
-  /** The measured disclosure, built once from the document that will be sent. */
+/** What the page measures locally before a Send: sizes, text and revision. */
+interface RunDocument {
+  /** Measured from the document that will be sent, for the Send label. */
   disclosure: ConsistencyPreflight;
   text: string;
   sections: string[];
   revision: string;
 }
 
+function buildRunDocument(snapshot: Awaited<ReturnType<typeof getStructuredSnapshot>>): {
+  text: string;
+  sections: string[];
+} {
+  const sections: string[] = [];
+  const blocks = snapshot.nodes.map((node) => {
+    const body = node.text ?? "";
+    if (node.type !== "heading") return body;
+    const title = body.trim();
+    if (title.length === 0) return "";
+    sections.push(title);
+    return `## ${title}`;
+  });
+  return { text: blocks.join("\n\n"), sections };
+}
+
 /**
- * The Consistency Review tab.
+ * The Substance page.
  *
- * This owns the run — the preflight, the progress, the cancellation, and the
- * abort handle — and nothing else. The report itself is deliberately not owned
- * here; see `result` above for why.
- *
- * The consent is checked twice, and both checks are load-bearing. The first
- * refuses before the document is read, so nothing is sent for a review the user
- * has not agreed to. The second refuses again at the moment of sending, because
- * consent can be withdrawn in Settings while the preflight is open, and the
- * engine's own gate is only the backstop for that.
+ * One AI run panel replaces the old preflight checkbox: the persisted consent
+ * is granted inline (and recorded through the single consent writer), the
+ * local size read sends nothing, and only Send mints the transient run
+ * confirmation that lets the engine extract claims. No UI path can start a run
+ * whose extraction is skipped.
  */
 export default function ConsistencyReview({
   onBack,
@@ -74,21 +94,12 @@ export default function ConsistencyReview({
   result,
   onResult,
 }: ConsistencyReviewProps): React.ReactNode {
-  const [preflight, setPreflight] = React.useState<Preflight | null>(null);
+  const [state, setState] = React.useState<PersistedState>(() => loadState());
+  const [runDocument, setRunDocument] = React.useState<RunDocument | null>(null);
   const [progress, setProgress] = React.useState<ConsistencyProgress | null>(null);
   const [cancelled, setCancelled] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
-  // The settled cancellation notice is plain visible text with no alert role, so
-  // the shell polite controller is what lets assistive technology hear it once.
-  useShellAnnouncementOnChange(notice);
-  /*
-   * The per-run redaction opt-out (D13). Deliberately component state, not a
-   * persisted setting: it is a decision about *this* run, and a stored "yes"
-   * would silently send exact text on every later run. It resets to false on
-   * every mount, so the default is always redaction.
-   */
-  const [allowUnredacted, setAllowUnredacted] = React.useState(false);
   const abortRef = React.useRef<AbortController | null>(null);
   /*
    * Monotonic run identity. A run that finishes after a newer run started is
@@ -96,118 +107,129 @@ export default function ConsistencyReview({
    * progress or error must not alter the page either.
    */
   const runIdRef = React.useRef(0);
+  const revokedRef = React.useRef(false);
+  const onResultRef = React.useRef(onResult);
+  onResultRef.current = onResult;
 
-  React.useEffect(
-    () => () => {
-      abortRef.current?.abort();
-    },
-    [],
-  );
+  // The settled cancellation/revocation notice is plain text with no alert role,
+  // so the shell polite controller is the one place it is announced.
+  useShellAnnouncementOnChange(notice);
 
-  const state = loadState();
-  const settings = state.settings;
-  const stage: AiReviewStage =
-    progress !== null
-      ? "running"
-      : result !== null
-        ? "results"
-        : preflight !== null
-          ? "preflight"
-          : "idle";
+  const consentGranted = state.settings.consistencyReviewConsent === true;
+  const providerConfigured = isGeneralRoleConfigured(state);
+  const providerName = generalProviderNameFromState(state);
+  const modelName = generalModelFromState(state) ?? "";
+  const consentEntry = state.settings.aiConsentRecord?.consistencyReview;
+  const allowedAt = consentEntry?.action === "granted" ? consentEntry.at : undefined;
 
-  /**
-   * Read the document and show what would be sent.
-   *
-   * Headings are carried into the run text as Markdown headings rather than
-   * flattened into the body. `segmentDocument` reads section identity from those
-   * markers, so flattening them leaves every statement unattributed: the
-   * cross-section checks would have no section to reason about. `heading` is the
-   * snapshot's own discriminator, not a guess at a style name.
-   */
-  async function openPreflight(): Promise<void> {
-    onResult(null);
+  const handleRevokedRef = React.useRef<() => void>(() => undefined);
+  handleRevokedRef.current = () => {
+    revokedRef.current = true;
+    runIdRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setProgress(null);
+    setRunDocument(null);
     setCancelled(false);
     setMessage(null);
-    setNotice(null);
-    setProgress(null);
-    if (!loadState().settings.consistencyReviewConsent) {
-      setMessage(
-        "Cross-report consistency review needs its own consent in Settings. It is not covered by the other review permissions.",
-      );
-      return;
-    }
-    /*
-     * Read inside the try, not before it. A host that rejects the read left an
-     * unhandled rejection on the click handler, so the page said nothing at
-     * all and looked as though the button were inert. `start()` already routes
-     * a failure to `message`; the preflight needs the same.
-     */
-    try {
-      const snapshot = await getStructuredSnapshot();
-      const sections: string[] = [];
-      const blocks = snapshot.nodes.map((node) => {
-        const body = node.text ?? "";
-        if (node.type !== "heading") return body;
-        const title = body.trim();
-        if (title.length === 0) return "";
-        sections.push(title);
-        return `## ${title}`;
-      });
-      const text = blocks.join("\n\n");
-      setPreflight({
-        // Measured from the document that will be sent, by the same splitter the
-        // engine segments with, so the disclosure counts the reviewed document
-        // and not a different one.
-        disclosure: buildPreflight({
+    setState(loadState());
+    setNotice(CONSENT_REVOKED_NOTICE);
+    onResultRef.current(null);
+  };
+
+  React.useEffect(() => {
+    const dispose = registerFeatureWork("consistencyReview", () => handleRevokedRef.current());
+    return () => {
+      dispose();
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  /*
+   * Measure the document locally as soon as the run panel is actually ready to
+   * send (consent on and a provider configured). This sends nothing and makes
+   * no provider call; it only supplies the word count the Send label states.
+   */
+  React.useEffect(() => {
+    if (!consentGranted || !providerConfigured || runDocument !== null || progress !== null) return;
+    let active = true;
+    void (async () => {
+      try {
+        const snapshot = await getStructuredSnapshot();
+        if (!active) return;
+        const { text, sections } = buildRunDocument(snapshot);
+        const disclosure = buildPreflight({
           text,
           maxPerSubject: CONSISTENCY_DEFAULT_MAX_PER_SUBJECT,
           maxAdjudications: CONSISTENCY_DEFAULT_MAX_ADJUDICATIONS,
-          allowUnredacted,
-        }),
-        text,
-        sections,
-        // The document's content hash is the run's identity, not its length: an
-        // edit that replaces a word with another of the same length leaves the
-        // length identical, and a guard keyed on length would report such a run
-        // as still current.
-        revision: snapshot.contentHash,
-      });
-    } catch (error: unknown) {
-      setMessage(error instanceof Error ? error.message : String(error));
-    }
+          allowUnredacted: true,
+        });
+        setRunDocument({ disclosure, text, sections, revision: snapshot.contentHash });
+      } catch (error: unknown) {
+        if (active) setMessage(error instanceof Error ? error.message : String(error));
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [consentGranted, providerConfigured, runDocument, progress]);
+
+  function allow(): void {
+    const next = grantFeatureConsent("consistencyReview", "run-panel");
+    revokedRef.current = false;
+    setState(next);
+    setMessage(null);
+    setNotice(null);
+  }
+
+  function cancelRun(): void {
+    abortRef.current?.abort();
+    setCancelled(true);
   }
 
   /**
-   * Run the review on exactly the document the preflight described.
-   *
-   * The preflight's text, never a fresh read: the disclosure counted this
-   * document, so this is the document that was agreed to.
+   * The one Send handler. It mints the run confirmation; no other caller does.
+   * The request's `allowUnredacted` is derived from that confirmation, so a run
+   * cannot reach the engine's skip-extraction branch from this UI.
    */
-  async function start(): Promise<void> {
-    if (preflight === null) return;
+  async function send(): Promise<void> {
+    const ready = runDocument;
+    if (ready === null) return;
+    const current = loadState();
+    if (current.settings.consistencyReviewConsent !== true) {
+      setMessage("Substance review needs its own consent in AI providers and features.");
+      return;
+    }
+    if (!isGeneralRoleConfigured(current)) {
+      setMessage("No AI provider is configured, so there is nothing to run the review.");
+      return;
+    }
+
     const runId = runIdRef.current + 1;
     runIdRef.current = runId;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+    revokedRef.current = false;
     setCancelled(false);
     setMessage(null);
     setNotice(null);
     setProgress({ phase: "segmenting", fraction: 0, message: "Reading the document…" });
+
     try {
       const state = loadState();
-      if (!state.settings.consistencyReviewConsent) {
-        throw new Error("Cross-report consistency review consent is required in Settings.");
+      if (state.settings.consistencyReviewConsent !== true) {
+        throw new Error("Substance review consent is required in AI providers and features.");
       }
-      const { text, sections, revision } = preflight;
-      /*
-       * Two roles, two providers. The general role extracts claims and runs the
-       * pre-model gates; the decision role adjudicates the resolver's unresolved
-       * residue. They are resolved from the v15 role bindings, so a run can
-       * extract with one model and adjudicate with another. The offline stub is
-       * passed as no provider at all, so the engine reports a deterministic-only
-       * run rather than pretending a model was consulted.
-       */
+      const providerName = generalProviderNameFromState(state);
+      const modelName = generalModelFromState(state) ?? "";
+      const confirmation = mintRunConfirmation({
+        runId,
+        revision: ready.revision,
+        provider: providerName,
+        model: modelName,
+        scopeHash: hashText(ready.text),
+      });
       const generalProvider = generalProviderFromState(state);
       const decisionProvider = decisionProviderFromState(state);
       const generalModel = generalModelFromState(state);
@@ -215,12 +237,9 @@ export default function ConsistencyReview({
       const report = await runConsistencyReview(
         {
           consistencyConsent: true,
-          document: { revision, text, sections },
+          document: { revision: ready.revision, text: ready.text, sections: ready.sections },
           model: generalModel ?? "",
-          // The live toggle value, not the frozen disclosure snapshot: the user
-          // may have toggled redaction off after the preflight opened, and the
-          // run must honour their final choice.
-          allowUnredacted,
+          allowUnredacted: confirmation !== null,
         },
         {
           ...(generalProvider === undefined ? {} : { provider: generalProvider }),
@@ -232,14 +251,7 @@ export default function ConsistencyReview({
           onProgress: (next) => {
             if (runIdRef.current === runId) setProgress(next);
           },
-          // The engine discards its own report if the document moved underneath
-          // it; this re-reads the live document's identity to tell it the
-          // document moved. Returning the value captured at the start would make
-          // the guard answer "unchanged" to every edit, including a same-length
-          // one, which is the edit it exists to catch.
           currentRevision: async () => (await getStructuredSnapshot()).contentHash,
-          // A newer run in this page supersedes this one even when the document
-          // itself did not change.
           isCurrent: () => runIdRef.current === runId,
         },
       );
@@ -249,7 +261,7 @@ export default function ConsistencyReview({
         return;
       }
       onResult(report);
-      setPreflight(null);
+      setRunDocument(null);
     } catch (error: unknown) {
       if (runIdRef.current !== runId) return;
       if (controller.signal.aborted) {
@@ -265,47 +277,44 @@ export default function ConsistencyReview({
     }
   }
 
+  const runPanel = deriveRunPanelState({
+    consentGranted,
+    providerConfigured,
+    running: progress !== null,
+    providerName,
+    modelName,
+    wordCount: runDocument?.disclosure.approximateWords ?? null,
+    ...(allowedAt === undefined ? {} : { allowedAt }),
+  });
+
   return (
     <div data-page="consistency">
       <Breadcrumb parent={parentRoute("consistency")} onBack={onBack} />
       <AiReviewSection
-        stage={stage}
-        // The same check Settings and the setup status use. Reading the base URL
-        // directly called a provider configured whenever one was typed, even with
-        // no key stored, and called it unconfigured when the key was brokered — so
-        // the section refused a run the rest of the product considers possible.
-        providerConfigured={isGeneralRoleConfigured(state)}
-        hasConsent={settings.consistencyReviewConsent}
-        providerName={generalProviderNameFromState(state)}
-        preflight={
-          preflight === null
-            ? null
-            : {
-                wordCount: preflight.disclosure.approximateWords,
-                statementCount: preflight.disclosure.statementCount,
-                // Live state, so the checkbox reflects the user's current choice
-                // rather than the value captured when the preflight opened.
-                allowUnredacted,
-              }
+        runPanel={
+          <RunPanel
+            feature="consistencyReview"
+            model={runPanel}
+            onAllow={allow}
+            onSend={() => void send()}
+            onConnect={onOpenSettings}
+            onManage={onOpenSettings}
+            onCancel={cancelRun}
+            progress={
+              progress === null ? undefined : (
+                <ConsistencyReviewProgress
+                  progress={progress}
+                  cancelled={cancelled}
+                  onCancel={cancelRun}
+                />
+              )
+            }
+          />
         }
-        progress={progress}
-        cancelled={cancelled}
         result={result}
         message={message}
         notice={notice}
-        onOpenSettings={onOpenSettings}
-        onStart={() => void openPreflight()}
-        onConfirm={() => void start()}
-        onCancel={() => {
-          setPreflight(null);
-          setMessage(null);
-        }}
-        onCancelRun={() => {
-          abortRef.current?.abort();
-          setCancelled(true);
-        }}
         onDismiss={() => onResult(null)}
-        onAllowUnredactedChange={setAllowUnredacted}
       />
     </div>
   );

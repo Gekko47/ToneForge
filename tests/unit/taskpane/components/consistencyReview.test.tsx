@@ -1,23 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import ConsistencyReviewPreflight from "../../../../src/taskpane/components/ConsistencyReviewPreflight";
 import ConsistencyReviewProgress from "../../../../src/taskpane/components/ConsistencyReviewProgress";
 import ConsistencyReviewResults from "../../../../src/taskpane/components/ConsistencyReviewResults";
 import { AnnouncementProvider } from "../../../../src/taskpane/shell/announcementContext";
-import { CONSISTENCY_DEFAULT_MAX_PER_SUBJECT } from "../../../../src/analysis/consistency";
 import type { ConsistencyReport } from "../../../../src/analysis/consistency";
 
 /**
  * These tests assert what the review surface is forbidden to do, mostly:
  *
- * - the preflight must say when a run will be partial, because "no problems
- *   found" over part of a document reads as "no problems found";
  * - the results must show coverage and both compared statements, and must label
  *   a low-confidence finding as advisory.
  *
- * The consent gate itself moved up into `AiReviewSection`, which now owns the
- * whole ladder; `aiReviewBlocker` is covered in `AiReviewSection.test.tsx`.
+ * The run panel and its inline consent are covered in
+ * `tests/unit/workspace/RunPanel.test.tsx`; the page wiring is covered in
+ * `tests/unit/taskpane/pages/ConsistencyReview.test.tsx`.
  */
 
 function report(overrides: Partial<ConsistencyReport> = {}): ConsistencyReport {
@@ -50,102 +47,6 @@ function report(overrides: Partial<ConsistencyReport> = {}): ConsistencyReport {
     ...overrides,
   };
 }
-
-describe("the consistency preflight", () => {
-  it("states the per-subject cap, because a capped run is not a complete review", () => {
-    render(
-      <ConsistencyReviewPreflight
-        approximateWords={9000}
-        statementCount={900}
-        maxPerSubject={CONSISTENCY_DEFAULT_MAX_PER_SUBJECT}
-        providerName="openai"
-        onStart={() => undefined}
-        onCancel={() => undefined}
-      />,
-    );
-    // Every statement is indexed now, so the honest limitation is the work per
-    // subject — not statements past a bound, which the old wording claimed and
-    // which is no longer true. The copy must still say *how* comparison is
-    // scoped and *what* the cap applies to, not only that a cap exists.
-    const text = screen.getByText(/statements are compared/).textContent ?? "";
-    expect(text).toMatch(/900 statements/);
-    expect(text).toMatch(/share a subject/);
-    expect(text).toMatch(/first 400 per subject/);
-    expect(text).toMatch(/skipped reported/);
-    expect(
-      screen.getByText("Clean results do not mean the whole document is consistent."),
-    ).toBeTruthy();
-    expect(text).not.toMatch(/will not be examined/i);
-  });
-
-  it("states the same cap when the whole document fits", () => {
-    const { container } = render(
-      <ConsistencyReviewPreflight
-        approximateWords={400}
-        statementCount={40}
-        maxPerSubject={CONSISTENCY_DEFAULT_MAX_PER_SUBJECT}
-        providerName="openai"
-        onStart={() => undefined}
-        onCancel={() => undefined}
-      />,
-    );
-    // The cap is stated unconditionally: it is the bound of the run, not a
-    // warning that appears only for long documents.
-    expect(screen.getByText(/first 400 per subject/)).toBeTruthy();
-    expect(screen.queryByRole("alert")).toBeNull();
-    // No retention or time-limit promise is made in the preflight copy.
-    const text = container.textContent ?? "";
-    expect(text).not.toMatch(/Temporary on this device/i);
-    expect(text).not.toMatch(/7 days/i);
-  });
-
-  it("says nothing is sent by default even when a provider is configured", () => {
-    render(
-      <ConsistencyReviewPreflight
-        approximateWords={400}
-        statementCount={40}
-        maxPerSubject={CONSISTENCY_DEFAULT_MAX_PER_SUBJECT}
-        providerName="openrouter"
-        onStart={() => undefined}
-        onCancel={() => undefined}
-      />,
-    );
-    const scope = screen.getByText(/Scope: whole document/).textContent ?? "";
-    expect(scope).toMatch(/nothing is sent to openrouter unless you allow unredacted evidence/i);
-    expect(scope).not.toMatch(/exact statement text will be sent/);
-  });
-
-  it("names the provider and exact text only when unredacted evidence is opted in", () => {
-    render(
-      <ConsistencyReviewPreflight
-        approximateWords={400}
-        statementCount={40}
-        maxPerSubject={CONSISTENCY_DEFAULT_MAX_PER_SUBJECT}
-        providerName="openrouter"
-        allowUnredacted
-        onStart={() => undefined}
-        onCancel={() => undefined}
-      />,
-    );
-    const scope = screen.getByText(/Scope: whole document/).textContent ?? "";
-    expect(scope).toMatch(/exact statement text will be sent to openrouter/i);
-    expect(scope).toMatch(/never limited to a selection/i);
-  });
-
-  it("says the review changes nothing in the document", () => {
-    render(
-      <ConsistencyReviewPreflight
-        approximateWords={400}
-        statementCount={40}
-        maxPerSubject={CONSISTENCY_DEFAULT_MAX_PER_SUBJECT}
-        providerName="openai"
-        onStart={() => undefined}
-        onCancel={() => undefined}
-      />,
-    );
-    expect(screen.getByText(/nothing in your document is changed/i)).toBeTruthy();
-  });
-});
 
 describe("consistency progress", () => {
   it("shows the current phase and announces it through the shell region", async () => {

@@ -59,6 +59,16 @@ security posture and known limitations.
   `grantFeatureConsent` and `revokeFeatureConsent` in
   `src/taskpane/settings/aiConsentActions.ts` are the single writers, and
   revoking clears registered in-memory work for that feature (ADR-0163).
+- **One AI run panel (Substance)**: the page gathers `consistencyReviewConsent`
+  inline through the one consent writer (`via: "run-panel"`) and shows
+  "Allowed on 19 Dec 2026 · Manage in Settings" (or "Allowed (date not
+  recorded)"), so an inline grant is never invisible. Reading the document to
+  size the Send label is local and sends nothing; the affirmative Send action is
+  the only caller of `mintRunConfirmation`, and the request derives
+  `allowUnredacted` from that confirmation, so no UI path can start a run whose
+  extraction is skipped. No checkbox remains and no UI copy says "unredacted".
+  Revoking consent mid-run aborts it, clears the captured document text and
+  pending result, and names **AI providers and features** in the visible notice.
 - **Telemetry**: disabled by default. No analytics endpoint is configured.
 
 ## Three-engine data flow (target contract; ADR-0160, ADR-0163, ADR-0165, ADR-0168)

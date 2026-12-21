@@ -68,7 +68,7 @@
   "tests/unit/scripts/devGateway.test.ts": 872,
   "tests/unit/scripts/hostSmoke.test.ts": 1158,
   "tests/unit/scripts/unifiedDebug.test.ts": 2055,
-  "tests/unit/taskpane/components/consistencyReview.test.tsx": 895,
+  "tests/unit/taskpane/components/consistencyReview.test.tsx": 796,
   "tests/unit/taskpane/components/DeterministicStyleSections.test.tsx": 1088,
   "tests/unit/taskpane/components/ProfileEditor.test.tsx": 675,
   "tests/unit/taskpane/pages/PaneRouterAutoScan.test.tsx": 714,
