@@ -1,0 +1,72 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createEmptyProfile, StyleProfileSchema } from "../../../../src/core/domain/StyleProfile";
+import {
+  createRecord,
+  newProfileId,
+  REVISION_RETENTION_CAP,
+  updateDraft,
+  type ProfileRecord,
+} from "../../../../src/core/domain/ProfileRecord";
+import { loadState, saveProfileRecord } from "../../../../src/core/state/persistence";
+
+const NOW = "2026-01-01T00:00:00.000Z";
+const ROAMING_SETTINGS_BUDGET_BYTES = 512 * 1024;
+
+function recordWithSaves(name: string, saves: number): ProfileRecord {
+  let rec = createRecord(newProfileId(), name, NOW, createEmptyProfile(name, 1));
+  Array.from({ length: saves }, (_unused, index) => index).forEach((index) => {
+    const draft = rec.draft;
+    if (!draft) throw new Error("expected the record to have a draft");
+    rec = updateDraft(rec, { ...draft, name: `${name} save ${index}` }, NOW).record;
+  });
+  return rec;
+}
+
+/**
+ * D18 budget guard: default variants add zero bytes to a retained snapshot and
+ * the three-profile retention-cap payload stays under half the roaming budget.
+ * Family batches add their non-default section case here (Batch 20 onward).
+ */
+describe("variant snapshot budget", () => {
+  let originalOffice: unknown;
+
+  beforeEach(() => {
+    originalOffice = (globalThis as { Office?: unknown }).Office;
+    (globalThis as { Office?: unknown }).Office = undefined;
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    (globalThis as { Office?: unknown }).Office = originalOffice;
+    window.localStorage.clear();
+  });
+
+  it("serializes no variants key and adds zero bytes per snapshot", () => {
+    const profile = createEmptyProfile("Variant default");
+    expect(Object.prototype.hasOwnProperty.call(profile, "variants")).toBe(false);
+    expect(JSON.stringify(profile)).not.toContain('"variants"');
+    expect(JSON.stringify(StyleProfileSchema.parse(profile))).toBe(JSON.stringify(profile));
+
+    const record = recordWithSaves("House", REVISION_RETENTION_CAP);
+    record.revisions.forEach((revision) => {
+      expect(Object.prototype.hasOwnProperty.call(revision.profile, "variants")).toBe(false);
+      expect(JSON.stringify(revision.profile)).not.toContain('"variants"');
+    });
+    const parsed = record.revisions.map((revision) => StyleProfileSchema.parse(revision.profile));
+    expect(parsed.map((item) => JSON.stringify(item))).toEqual(
+      record.revisions.map((revision) => JSON.stringify(revision.profile)),
+    );
+  });
+
+  it("keeps three profiles at the retention cap under the half-budget bound", () => {
+    const records = ["House", "Legal", "Marketing"].map((name) =>
+      recordWithSaves(name, REVISION_RETENTION_CAP + 10),
+    );
+    records.forEach(saveProfileRecord);
+
+    const payload = JSON.stringify(loadState());
+    const bytes = new TextEncoder().encode(payload).length;
+    expect(payload).not.toContain('"variants"');
+    expect(bytes).toBeLessThan(ROAMING_SETTINGS_BUDGET_BYTES / 2);
+  });
+});

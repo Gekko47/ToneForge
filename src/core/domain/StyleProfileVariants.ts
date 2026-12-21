@@ -1,0 +1,115 @@
+/**
+ * Sparse optional StyleProfile variants root (Batch 19 / D18).
+ *
+ * No section or field carries `.default(...)`: a default is supplied by
+ * `resolveVariants`, never serialized, so a profile that uses no variant adds
+ * zero bytes to every retained snapshot. Family batches add their optional
+ * section to `StyleProfileVariantsSchema` and their defaults to
+ * `resolveVariants`. The state version stays 16 — the root is additive and old
+ * records parse without it.
+ */
+import { z } from "zod";
+import type { StyleProfile } from "./StyleProfile";
+
+/** The sparse persisted root. Family sections are added by later batches. */
+export const StyleProfileVariantsSchema = z.object({}).strict();
+export type StyleProfileVariants = z.infer<typeof StyleProfileVariantsSchema>;
+
+/** The resolved/default view rules and the editor read. */
+export type ResolvedStyleVariants = StyleProfileVariants;
+
+export interface VariantsSource {
+  readonly variants?: StyleProfileVariants | undefined;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function pruneValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.length === 0 ? undefined : [...value];
+  if (isPlainRecord(value)) {
+    const entries = Object.entries(value)
+      .map(([key, item]) => [key, pruneValue(item)] as const)
+      .filter(([, item]) => item !== undefined);
+    return entries.length === 0 ? undefined : Object.fromEntries(entries);
+  }
+  return value;
+}
+
+/**
+ * Drop undefined values and empty sections/arrays so default values never
+ * serialize. Returns `undefined` when nothing non-default remains.
+ */
+export function pruneStyleProfileVariants(
+  variants: StyleProfileVariants | undefined,
+): StyleProfileVariants | undefined {
+  if (variants === undefined) return undefined;
+  const pruned = pruneValue(variants);
+  return isPlainRecord(pruned) ? (pruned as unknown as StyleProfileVariants) : undefined;
+}
+
+/** The default view for rules, `profilePaths` resolution and the editor. */
+export function resolveVariants(profile: VariantsSource): ResolvedStyleVariants {
+  const sparse = isPlainRecord(profile.variants) ? { ...profile.variants } : {};
+  return sparse as ResolvedStyleVariants;
+}
+
+/**
+ * Set or remove the sparse root on a profile without assigning `undefined`.
+ * An empty/default sparse object removes the key entirely.
+ */
+export function withStyleProfileVariants(
+  profile: StyleProfile,
+  variants: StyleProfileVariants | undefined,
+): StyleProfile {
+  const pruned = pruneStyleProfileVariants(variants);
+  if (pruned === undefined) {
+    if (profile.variants === undefined) return profile;
+    const withoutVariants: StyleProfile = { ...profile };
+    delete withoutVariants.variants;
+    return withoutVariants;
+  }
+  return { ...profile, variants: pruned };
+}
+
+export interface VariantSettingShape {
+  readonly section: string;
+  readonly field: string;
+  readonly defaultValue: string | boolean;
+}
+
+export type VariantSettingValue = string | boolean;
+
+/** Read one sparse setting, falling back to its normative default. */
+export function readVariantValue(
+  variants: StyleProfileVariants | undefined,
+  setting: VariantSettingShape,
+): VariantSettingValue {
+  const root = isPlainRecord(variants) ? variants : undefined;
+  const section = root === undefined ? undefined : root[setting.section];
+  const fieldValue = isPlainRecord(section) ? section[setting.field] : undefined;
+  if (typeof fieldValue === "boolean" || typeof fieldValue === "string") return fieldValue;
+  return setting.defaultValue;
+}
+
+/**
+ * Write one sparse setting, deleting the field and its section when the value
+ * returns to default. Returns `undefined` when the root becomes empty.
+ */
+export function writeVariantValue(
+  variants: StyleProfileVariants | undefined,
+  setting: VariantSettingShape,
+  value: VariantSettingValue,
+): StyleProfileVariants | undefined {
+  const root: Record<string, unknown> = isPlainRecord(variants) ? { ...variants } : {};
+  const existing = root[setting.section];
+  const section: Record<string, unknown> = isPlainRecord(existing) ? { ...existing } : {};
+  if (value === setting.defaultValue) delete section[setting.field];
+  else section[setting.field] = value;
+  if (Object.keys(section).length === 0) delete root[setting.section];
+  else root[setting.section] = section;
+  return Object.keys(root).length === 0
+    ? undefined
+    : pruneStyleProfileVariants(root as unknown as StyleProfileVariants);
+}

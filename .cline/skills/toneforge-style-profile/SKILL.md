@@ -61,6 +61,12 @@ Word selection or .txt import
    [`ResolvedPolicy`](../../../src/core/domain/ResolvedPolicy.ts:1) resolves them for analysis and planning.
 7. **Imports are validated before use.** `.txt` only, up to
    [`MAX_TEXT_FILE_BYTES`](../../../src/style/textFileImport.ts:28) (1 MiB).
+8. **Variants are sparse.** `StyleProfile.variants` is an optional sparse root;
+   sections and fields carry no `.default(...)`, defaults come from
+   [`resolveVariants`](../../../src/core/domain/StyleProfileVariants.ts:1), and
+   writers delete a field/section that returns to default. Defaults add zero
+   bytes per snapshot; `tests/unit/core/state/variantSnapshotBudget.test.ts`
+   guards the half-budget bound (D18). Never raise the 256 KB bound.
 
 ## Where it lives
 

@@ -12,6 +12,7 @@
 
 import { type Revision, type StyleProfile } from "../core/domain/StyleProfile";
 import type { GovernanceProfile } from "../core/domain/GovernanceProfile";
+import { diffVariantValues } from "./variantDiff";
 
 /** A single recorded change between two profile snapshots. */
 export interface ProfileChange {
@@ -188,6 +189,7 @@ const diffFields: readonly { label: string; path: readonly string[] }[] = [
    */
   { label: "Document formatting", path: ["formatting"] },
   { label: "Document structure", path: ["structure"] },
+  { label: "Style variants", path: ["variants"] },
 ];
 
 /**
@@ -198,6 +200,14 @@ const diffFields: readonly { label: string; path: readonly string[] }[] = [
 export function diffProfiles(from: StyleProfile, to: StyleProfile): ProfileDiff {
   const changes: ProfileChange[] = [];
   diffFields.forEach((field) => {
+    if (field.path.length === 1 && field.path[0] === "variants") {
+      const variantChange = diffVariantValues(
+        (from as { variants?: unknown }).variants,
+        (to as { variants?: unknown }).variants,
+      );
+      if (variantChange !== undefined) changes.push(variantChange);
+      return;
+    }
     const oldValue = readPath(from, field.path);
     const newValue = readPath(to, field.path);
     if (!sameValue(oldValue, newValue)) {

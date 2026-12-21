@@ -19,6 +19,11 @@ credential.
   immutable published versions with explicit activation and restore-as-draft, and
   an append-only revision audit trail capped at the newest 20 plus every published
   revision. A `ChangePlan` cites the exact integer revision it was built from.
+- `StyleProfile.variants` is an optional sparse root (state stays v16). Family
+  sections and fields are optional with no `.default(...)`; `resolveVariants`
+  supplies defaults, writers delete fields/sections at default, and
+  `tests/unit/core/state/variantSnapshotBudget.test.ts` guards zero default bytes
+  plus the half-budget bound (D18). Never raise the 256 KB bound.
 - Ordinary state holds provider, model, broker configuration, and consent —
   **never a key**. State v16 stores three independent consent flags
   (`semanticOptIn`, `consistencyReviewConsent`, `toneReviewConsent`, each default

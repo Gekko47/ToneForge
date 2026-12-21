@@ -12,6 +12,7 @@
 import { z } from "zod";
 import { v4 as uuidv4 } from "uuid";
 import { StoredSemanticStyleSchema } from "./SemanticStyleProfile";
+import { StyleProfileVariantsSchema } from "./StyleProfileVariants";
 
 export type {
   SemanticStyleProfile,
@@ -854,6 +855,7 @@ export const DeterministicStyleProfileSchema = z.object({
     bodyStyle: { styleName: "Normal" },
   }),
   structure: DocumentStructureProfileSchema.default({}),
+  variants: StyleProfileVariantsSchema.optional(),
 });
 export type DeterministicStyleProfile = z.infer<typeof DeterministicStyleProfileSchema>;
 
@@ -864,6 +866,7 @@ export function deterministicProfileOf(profile: StyleProfile): DeterministicStyl
     typography: profile.typography,
     formatting: profile.formatting,
     structure: profile.structure,
+    ...(profile.variants === undefined ? {} : { variants: profile.variants }),
   };
 }
 
@@ -898,6 +901,8 @@ export const StyleProfileSchema = z.object({
     bodyStyle: { styleName: "Normal" },
   }),
   structure: DocumentStructureProfileSchema.default({}),
+  /** Optional sparse variant root; absent unless a family value is non-default (D18). */
+  variants: StyleProfileVariantsSchema.optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
   sourceSampleIds: z.array(z.string().uuid()).default([]),

@@ -83,6 +83,15 @@ describe("persisted state budget", () => {
     expect(stored?.published[0]?.profile.name).toBe(base.name);
   });
 
+  it("serializes no variants key in retained snapshots", () => {
+    const record = recordWithSaves("House", REVISION_RETENTION_CAP);
+    saveProfileRecord(record);
+    record.revisions.forEach((revision) => {
+      expect(Object.prototype.hasOwnProperty.call(revision.profile, "variants")).toBe(false);
+    });
+    expect(JSON.stringify(loadState())).not.toContain('"variants"');
+  });
+
   it("grows linearly with the number of retained revisions", () => {
     const small = recordWithSaves("House", 5);
     saveProfileRecord(small);

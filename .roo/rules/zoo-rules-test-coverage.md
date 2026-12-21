@@ -79,6 +79,18 @@ Reusable test data (sample documents, sample profiles) lives in
 **Evidence:** `tests/fixtures/sampleDocs.ts`; `toneforge-testing` skill
 "Mocking Office".
 
+### 5. Guard the variant snapshot budget
+
+`StyleProfile.variants` is sparse: a default adds zero bytes per retained
+snapshot. `tests/unit/core/state/variantSnapshotBudget.test.ts` asserts a
+default profile serializes no `variants` key and the three-profile
+retention-cap payload stays under `ROAMING_SETTINGS_BUDGET_BYTES / 2`; every
+variants family batch adds its non-default section case (D18). Never raise the
+256 KB bound — if it fails, implement the designed snapshot-storage reduction.
+
+**Evidence:** `tests/unit/core/state/variantSnapshotBudget.test.ts`;
+`src/core/domain/StyleProfileVariants.ts`.
+
 ## Referenced resources
 
 - `vitest.config.ts` — runner, coverage, aliases

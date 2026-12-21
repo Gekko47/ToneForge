@@ -13,6 +13,7 @@ import {
   unwiredProfilePaths,
   validateRuleMetadata,
 } from "../../../../src/analysis/deterministic/ruleRegistry";
+import { VARIANT_RULES } from "../../../../src/analysis/deterministic/rules/variantRules";
 
 /**
  * Spec §11's audit.
@@ -253,6 +254,11 @@ describe("deterministic rule registry", () => {
         expect(uiGroupNames.has(category)).toBe(false);
       });
     });
+  });
+
+  it("spreads the variant rule registry into the one registry", () => {
+    expect(VARIANT_RULES.every((rule) => DETERMINISTIC_RULES.includes(rule))).toBe(true);
+    expect(DETERMINISTIC_RULES.length).toBe(allRules().length);
   });
 
   it("attaches a body to every rule the profile can reach a finding through", () => {

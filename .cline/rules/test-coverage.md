@@ -52,7 +52,15 @@ defect previously halved the global figure (ADR-0034).
 Import from [`tests/fixtures/`](../../tests/fixtures/) rather than duplicating data
 inline.
 
-### 5. Tests do not close the host gate
+### 5. Guard the variant snapshot budget
+
+`tests/unit/core/state/variantSnapshotBudget.test.ts` asserts default
+`StyleProfile.variants` add zero bytes per retained snapshot and the
+three-profile retention-cap payload stays under half the roaming budget. Every
+variants family batch adds its non-default section case; never raise the bound
+(D18).
+
+### 6. Tests do not close the host gate
 
 A green suite is a typed contract, not an integration or a host verification. The
 Word-host gate is human, in

@@ -13,11 +13,8 @@ import type { DeterministicStyleProfile } from "../../core/domain/StyleProfile";
 import {
   createEmptyProfile,
   formatRevision,
-  StyleProfileSchema,
-  type HouseStyle,
   type Revision,
   type StyleProfile,
-  type TypographyRules,
 } from "../../core/domain/StyleProfile";
 import {
   createProfileRecord,
@@ -28,9 +25,19 @@ import {
 } from "../../core/state/index";
 import { effectiveProfile, updateDraft, type ProfileRecord } from "../../core/domain/ProfileRecord";
 import { selectAllProfiles } from "../../core/state/profileSelectors";
-import { diffProfiles } from "../../style/versioning";
 import VersionDiff from "./VersionDiff";
 import DeterministicStyleSections from "./DeterministicStyleSections";
+import StyleVariantSettings from "./StyleVariantSettings";
+import {
+  applyVariantDraftEdit,
+  buildCandidate,
+  profileToValues,
+  sameEditableSnapshot,
+  validateValues,
+  type ProfileFormValues,
+} from "./profileDraft";
+
+export { buildCandidate, profileToValues, sameEditableSnapshot, validateValues };
 import { DisclosurePanel, StickyActionBar, useConfirmDialog } from "./common";
 import type { WordCapabilities } from "../../word/capabilityProbe";
 import { SECTION_COPY } from "../copy/sectionCopy";
@@ -41,29 +48,6 @@ const useEditorNoteStyles = makeStyles({
     marginTop: tokens.spacingVerticalL,
   },
 });
-
-/**
- * The deterministic style fields this editor owns.
- *
- * There is deliberately no `semantic` here. This tab is the deterministic style
- * profile; semantic style is authored on the Semantic tab. `buildCandidate`
- * carries `baseProfile.semantic` through untouched rather than rebuilding it,
- * so editing a dash rule cannot silently reset the profile's learned tone and
- * voice to whatever a hidden form field happened to hold.
- */
-interface ProfileFormValues {
-  name: string;
-  emDash: TypographyRules["emDash"];
-  enDashSpacing: TypographyRules["enDashSpacing"];
-  doubleQuotes: TypographyRules["doubleQuotes"];
-  singleQuotes: TypographyRules["singleQuotes"];
-  apostrophes: TypographyRules["apostrophes"];
-  decimalSeparator: TypographyRules["decimalSeparator"];
-  thousandsSeparator: TypographyRules["thousandsSeparator"];
-  ellipsis: TypographyRules["ellipsis"];
-  titleCaseWords: string;
-  spellingVariant: HouseStyle["spellingVariant"];
-}
 
 interface ProfileEditorState {
   baseProfile: StyleProfile;
@@ -78,12 +62,6 @@ interface ProfileEditorState {
   savedAt: string | null;
   fieldErrors: Record<string, string>;
   error: string | null;
-}
-
-interface ProfileValidation {
-  candidate: StyleProfile;
-  profile: StyleProfile | null;
-  errors: Record<string, string>;
 }
 
 // The `term: replacement` parser lives in `settings/terminologyText` so the
@@ -109,94 +87,6 @@ function dropdownValue(optionValue: string | undefined): string | null {
   return typeof optionValue === "string" ? optionValue : null;
 }
 
-function parseLines(value: string): string[] {
-  return value
-    .split(/\r?\n/u)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
-}
-
-function profileToValues(profile: StyleProfile): ProfileFormValues {
-  return {
-    name: profile.name,
-    emDash: profile.typography.emDash,
-    enDashSpacing: profile.typography.enDashSpacing,
-    doubleQuotes: profile.typography.doubleQuotes,
-    singleQuotes: profile.typography.singleQuotes,
-    apostrophes: profile.typography.apostrophes,
-    decimalSeparator: profile.typography.decimalSeparator,
-    thousandsSeparator: profile.typography.thousandsSeparator,
-    ellipsis: profile.typography.ellipsis,
-    titleCaseWords: profile.houseStyle.capitalization.titleCaseWords.join("\n"),
-    spellingVariant: profile.houseStyle.spellingVariant,
-  };
-}
-
-/**
- * Build the edited profile from the form values.
- *
- * The typography block is rebuilt from `baseProfile.typography` rather than
- * enumerated field by field, so a setting this form does not yet expose keeps
- * whatever the profile already had instead of being reset to the schema default
- * by an unrelated edit. That was a real failure mode once: adding a typography
- * field to the schema meant every save through this editor silently reverted it
- * until someone remembered to add a control for it.
- */
-function buildCandidate(values: ProfileFormValues, baseProfile: StyleProfile): StyleProfile {
-  return {
-    ...baseProfile,
-    name: values.name,
-    typography: {
-      ...baseProfile.typography,
-      emDash: values.emDash,
-      enDashSpacing: values.enDashSpacing,
-      doubleQuotes: values.doubleQuotes,
-      singleQuotes: values.singleQuotes,
-      apostrophes: values.apostrophes,
-      decimalSeparator: values.decimalSeparator,
-      thousandsSeparator: values.thousandsSeparator,
-      ellipsis: values.ellipsis,
-    },
-    houseStyle: {
-      ...baseProfile.houseStyle,
-      capitalization: {
-        ...baseProfile.houseStyle.capitalization,
-        titleCaseWords: parseLines(values.titleCaseWords),
-      },
-      spellingVariant: values.spellingVariant,
-    },
-  };
-}
-
-function fieldFromPath(path: readonly (string | number)[]): string {
-  const [section, field, nestedField] = path;
-  if (section === "houseStyle" && field === "capitalization" && nestedField !== undefined) {
-    return `capitalization.${String(nestedField)}`;
-  }
-  return path.map(String).join(".");
-}
-
-function validateValues(values: ProfileFormValues, baseProfile: StyleProfile): ProfileValidation {
-  const candidate = buildCandidate(values, baseProfile);
-  const errors: Record<string, string> = {};
-
-  const result = StyleProfileSchema.safeParse(candidate);
-  if (!result.success) {
-    result.error.issues.forEach((issue) => {
-      const field = fieldFromPath(issue.path);
-      if (!errors[field]) {
-        errors[field] = issue.message;
-      }
-    });
-  }
-
-  return {
-    candidate,
-    profile: result.success ? result.data : null,
-    errors,
-  };
-}
-
 function initialContext(): ProfileEditorState {
   const state = loadState();
   const recordId = state.activeProfileId;
@@ -219,10 +109,6 @@ function initialContext(): ProfileEditorState {
     fieldErrors: {},
     error: null,
   };
-}
-
-function sameEditableSnapshot(left: StyleProfile, right: StyleProfile): boolean {
-  return diffProfiles(left, right).changedCount === 0;
 }
 
 /*
@@ -667,6 +553,12 @@ export default function ProfileEditor({
         }}
         capabilities={capabilities}
         onChange={(next) => patchDeterministicSections(next)}
+      />
+      <StyleVariantSettings
+        value={draftProfile.variants}
+        onChange={(next) =>
+          setContext((prev) => ({ ...prev, ...applyVariantDraftEdit(prev, next) }))
+        }
       />
       {/*
        * The "Capital case defaults" panel is gone (E7/ADR-0129).

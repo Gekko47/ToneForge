@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { diffProfiles, formatChangelog } from "../../../src/style/versioning";
-import { createEmptyProfile, StyleProfileSchema } from "../../../src/core/domain/StyleProfile";
+import {
+  createEmptyProfile,
+  StyleProfileSchema,
+  type StyleProfile,
+} from "../../../src/core/domain/StyleProfile";
+
+function withVariants(profile: StyleProfile, variants: unknown): StyleProfile {
+  return { ...profile, variants: variants as StyleProfile["variants"] };
+}
 
 describe("diffProfiles", () => {
   it("reports no changes when profiles are identical", () => {
@@ -151,5 +159,80 @@ describe("formatChangelog", () => {
     const changelog = formatChangelog(diff);
     expect(changelog).toContain("Profile changes from revision 2 to revision 2:");
     expect(changelog).toContain("- Profile name: Saved profile -> Edited profile");
+  });
+});
+
+describe("variant diffing (D18)", () => {
+  it("treats absent vs absent and absent vs all-default sparse as equal", () => {
+    const absent = createEmptyProfile("Variants absent");
+    expect(diffProfiles(absent, { ...absent }).changedCount).toBe(0);
+    const defaultSparse = withVariants(absent, {});
+    const diff = diffProfiles(absent, defaultSparse);
+    expect(diff.changedCount).toBe(0);
+    expect(diff.changes).toEqual([]);
+  });
+
+  it("names an added non-default section and reports Style variants once", () => {
+    const from = createEmptyProfile("Variants added");
+    const to = withVariants(from, { units: { systemMix: true } });
+    const diff = diffProfiles(from, to);
+    expect(diff.changedCount).toBe(1);
+    const change = diff.changes[0]!;
+    expect(change.field).toBe("Style variants");
+    expect(change.to).toContain("Added: units");
+    expect(formatChangelog(diff)).toContain("Style variants");
+  });
+
+  it("names a changed field inside an existing section", () => {
+    const base = createEmptyProfile("Variants changed");
+    const from = withVariants(base, { units: { systemMix: true } });
+    const to = withVariants(base, { units: { systemMix: false } });
+    const diff = diffProfiles(from, to);
+    expect(diff.changedCount).toBe(1);
+    expect(diff.changes[0]?.field).toBe("Style variants");
+    expect(diff.changes[0]?.to).toContain("Changed: units.systemMix");
+  });
+
+  it("names a removed section when its last field is removed", () => {
+    const base = createEmptyProfile("Variants removed");
+    const from = withVariants(base, { units: { systemMix: true } });
+    const to = withVariants(base, {});
+    const diff = diffProfiles(from, to);
+    expect(diff.changedCount).toBe(1);
+    expect(diff.changes[0]?.to).toContain("Removed: units");
+  });
+
+  it("summarises added, changed and removed sections together", () => {
+    const base = createEmptyProfile("Variants summary");
+    const from = withVariants(base, {
+      units: { systemMix: true },
+      citation: { style: "numeric" },
+    });
+    const to = withVariants(base, {
+      numbers: { separator: "comma" },
+      units: { systemMix: false },
+    });
+    const change = diffProfiles(from, to).changes[0]!;
+    expect(change.to).toContain("Added: numbers");
+    expect(change.to).toContain("Changed: units.systemMix");
+    expect(change.to).toContain("Removed: citation");
+  });
+
+  it("reports a 200-exception spelling change as one summary entry, not 200", () => {
+    const base = createEmptyProfile("Variants spelling");
+    const before = Array.from({ length: 199 }, (_unused, index) => `word-${index}`);
+    const after = Array.from({ length: 200 }, (_unused, index) => `word-${index}`);
+    const from = withVariants(base, { spelling: { exceptions: before } });
+    const to = withVariants(base, { spelling: { exceptions: after } });
+    const diff = diffProfiles(from, to);
+    expect(diff.changedCount).toBe(1);
+    const change = diff.changes[0]!;
+    expect(change.field).toBe("Style variants");
+    expect(change.from).toContain("199 items");
+    expect(change.to).toContain("200 items");
+    expect(change.to).toContain("Changed: spelling.exceptions");
+    const changelog = formatChangelog(diff);
+    expect(changelog).toContain("Style variants");
+    expect(changelog).not.toContain("word-199");
   });
 });

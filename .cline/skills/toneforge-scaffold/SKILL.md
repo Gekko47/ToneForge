@@ -55,8 +55,9 @@ Current `src/` tree (verified):
 | Workspace store/provider/route     | `src/taskpane/workspace/` (`WorkspaceStoreProvider` above both shells; lazy `WorkspaceRoute`) |
 | Word access boundary               | `src/word/`                                                                                   |
 | Office helpers                     | `src/shared/office/`                                                                          |
-| Shared utils                       | `src/shared/utils/`                                                                           |
-| Deterministic engines              | `src/rules/`, `src/formatting/`, `src/style/`                                                 |
+| Shared utils                       | `src/shared/utils/` (`variantKey.ts` — D4 closed variant map)                                 |
+| Deterministic engines              | `src/rules/`, `src/rules/variants/`, `src/formatting/`, `src/style/`                          |
+| Sparse variant settings            | `src/core/domain/StyleProfileVariants.ts`, `src/taskpane/components/StyleVariantSettings.tsx` |
 | Findings and planning              | `src/analysis/unifiedFindings.ts`, `src/changes/`                                             |
 | Reformat and apply                 | `src/reformat/`                                                                               |
 | UI task pane                       | `src/taskpane/`                                                                               |

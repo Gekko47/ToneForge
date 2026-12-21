@@ -74,9 +74,18 @@ add-in close.
 - The single consent writer is `src/taskpane/settings/aiConsentActions.ts`;
   `revokeFeatureConsent` also clears registered in-memory work for that feature
   and the record line is shown in Settings (`aiFeatureDisclosure.ts`).
+- `StyleProfile.variants` is an optional sparse key; state stays **v16** (no
+  migration). Family sections and fields are optional with no `.default(...)`;
+  `resolveVariants(profile)` supplies the default view, `resolveResolvedPolicy`
+  and `deterministicProfileOf` preserve the sparse key, and writers delete a
+  field/section that returns to default, so defaults add zero bytes per snapshot.
+  `tests/unit/core/state/variantSnapshotBudget.test.ts` guards zero default
+  bytes and the three-profile retention-cap half-budget bound (D18); never raise
+  the 256 KB bound.
 
 **Evidence:** `src/core/state/persistence.ts`; `src/core/domain/ProfileRecord.ts`;
-ADRs 0007, 0163.
+`src/core/domain/StyleProfileVariants.ts`; ADRs 0007, 0163;
+`tests/unit/core/state/variantSnapshotBudget.test.ts`.
 
 ### 4. State schema is Zod-validated
 

@@ -66,6 +66,18 @@ and parses the record strictly.
   are the single writers. Revoking calls registered feature cleanup so active
   work aborts and in-memory session data clears.
 
+## Sparse StyleProfile variants (D18)
+
+`StyleProfile.variants` is an optional sparse root on the canonical profile; state
+stays **v16** (no migration). Family sections and fields are optional and carry no
+`.default(...)`. [`resolveVariants`](../../../src/core/domain/StyleProfileVariants.ts:1)
+supplies the default view for rules and the editor, while
+`resolveResolvedPolicy` / `deterministicProfileOf` preserve the sparse key.
+Writers delete a field or section that returns to default, so defaults add zero
+bytes per retained snapshot. [`variantSnapshotBudget.test.ts`](../../../tests/unit/core/state/variantSnapshotBudget.test.ts:1)
+guards the zero-byte default and the half-budget bound; never raise the 256 KB
+bound. `StyleVariantSettings.tsx` is the metadata-driven editor surface.
+
 ## `ProfileRecord` is the profile store
 
 One record per profile: a mutable `draft`, immutable published versions, and an
