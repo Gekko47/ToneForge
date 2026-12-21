@@ -25,6 +25,7 @@ import type { ResolvedPolicy } from "../../core/domain/ResolvedPolicy";
 import type { DeterministicFindingMetadata } from "../../core/domain/Finding";
 import type { Change } from "../../core/domain/Change";
 import type { DeterministicStyleProfile } from "../../core/domain/StyleProfile";
+import { VariantGroupSummarySchema } from "../../rules/variants/groupSummary";
 
 /**
  * The content kinds a deterministic review can be asked to cover.
@@ -244,6 +245,8 @@ export const DeterministicReviewReportSchema = z.object({
   profileRevision: z.number().int().positive(),
   findings: z.array(DeterministicFindingSchema).default([]),
   groups: z.array(DeterministicFindingGroupSchema).default([]),
+  /** Typed group summaries from the shared variant tally (Batch 18). */
+  variantGroups: z.array(VariantGroupSummarySchema).default([]),
   coverage: DeterministicCoverageSchema,
   summary: DeterministicReviewSummarySchema,
 });

@@ -41,6 +41,7 @@ import {
 import { buildDeterministicCoverage } from "./coverage";
 import { allRules, ruleByCategory, type DeterministicRule, type RuleGroup } from "./ruleRegistry";
 import * as ruleMetadata from "./ruleMetadata";
+import { buildVariantReport } from "./variantReport";
 
 /**
  * The scope kinds each rule group applies to.
@@ -593,6 +594,10 @@ function buildReport(input: {
     profileRevision: input.profile.revision,
     findings: input.findings,
     groups: groupFindings(input.findings, protectedNodeIds),
+    variantGroups:
+      input.ruleContext === undefined
+        ? []
+        : buildVariantReport(input.ruleContext, input.findings).variantGroups,
     coverage: input.coverage,
     summary: summarize(input.findings),
   });
