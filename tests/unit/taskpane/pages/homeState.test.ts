@@ -183,10 +183,8 @@ describe("computeHomeCards — deterministic (spec §11.1)", () => {
 
   it("offers Choose style when no deterministic profile exists", () => {
     /*
-     * The empty state answers exactly as the Semantic card does: one guidance
-     * line, and one enabled route to the page that creates the style. It used to
-     * be a disabled "Run review" with no destination and no line explaining why,
-     * sitting directly above an enabled "Choose style" on the next card.
+     * The empty state answers exactly as the tone line does: one guidance line
+     * and one enabled route to the page that creates the style.
      */
     const cards = computeHomeCards(
       homeState({
@@ -195,7 +193,7 @@ describe("computeHomeCards — deterministic (spec §11.1)", () => {
       }),
     );
     expect(cards.deterministic.statusText).toBe("Unavailable");
-    expect(cards.deterministic.metadata).toBe("No active Deterministic Style");
+    expect(cards.deterministic.metadata).toBe("No style profile yet");
     expect(cards.deterministic.primaryAction.label).toBe("Choose style");
     expect(cards.deterministic.primaryAction.disabled).toBe(false);
     expect(cards.deterministic.primaryAction.destination).toBe("profile");
@@ -217,6 +215,9 @@ describe("computeHomeCards — semantic (spec §11.2)", () => {
     const cards = computeHomeCards(homeState({ semantic: null, activeSemanticProfile: null }));
     expect(cards.semantic.statusText).toBe("Unavailable");
     expect(cards.semantic.status).toBe("neutral");
+    expect(cards.semantic.metadata).toBe("No tone profile yet");
+    expect(cards.semantic.primaryAction.label).toBe("Create tone profile");
+    expect(cards.semantic.primaryAction.destination).toBe("semantic-style");
   });
 
   it("reports Not checked when no selection has been made", () => {
@@ -274,12 +275,16 @@ describe("computeHomeCards — consistency (spec §11.3)", () => {
     const cards = computeHomeCards(homeState({ consistency: null }));
     expect(cards.consistency.statusText).toBe("Not checked");
     expect(cards.consistency.status).toBe("neutral");
+    expect(cards.consistency.metadata).toBe("No substance review yet");
+    expect(cards.consistency.primaryAction.label).toBe("Run Substance check");
   });
 
   it("reports Complete when the report has no issues", () => {
     const cards = computeHomeCards(homeState({ consistency: consistencyReport({}) }));
     expect(cards.consistency.statusText).toBe("Complete");
     expect(cards.consistency.status).toBe("success");
+    expect(cards.consistency.metadata).toContain("No inconsistencies");
+    expect(cards.consistency.primaryAction.label).toBe("View Substance");
   });
 
   it("reports Needs review when the report has issues", () => {
@@ -308,7 +313,7 @@ describe("computeHomeCards — attention line", () => {
     const cards = computeHomeCards(
       homeState({ deterministic: observerStatus({ phase: "clean", stale: true }) }),
     );
-    expect(cards.attention).toBe("Report changed since last deterministic review");
+    expect(cards.attention).toBe("Report changed since last review");
   });
 
   it("is null when no scan has run", () => {

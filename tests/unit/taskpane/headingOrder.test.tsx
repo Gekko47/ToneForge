@@ -37,11 +37,11 @@ function homeState(): HomeState {
       items: [
         {
           id: "deterministicProfile",
-          label: "Deterministic style profile",
+          label: "Style profile",
           ready: false,
-          blocked: "Scanning is unavailable until a deterministic style profile exists.",
+          blocked: "Style review is unavailable until a style profile exists.",
           destination: "profile",
-          control: "Deterministic Style → Save draft",
+          control: "Style profile → Save draft",
         },
       ],
       complete: false,
@@ -60,7 +60,7 @@ describe("pane heading order", () => {
     window.localStorage.clear();
   });
 
-  it("Home places card titles and the setup card below its single h1", () => {
+  it("Home places lens headings and the setup card below its single h1", () => {
     renderWithFluent(
       <>
         <PaneHeader title="Home" />
@@ -68,13 +68,10 @@ describe("pane heading order", () => {
       </>,
     );
 
-    expect(
-      screen.getByRole("heading", { level: 2, name: "Deterministic Review" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Semantic Review" })).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { level: 2, name: "Consistency Review" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Style" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Tone" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Substance" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Complete setup" })).toBeInTheDocument();
     expectNoSkippedHeadingLevels();
     resetGriffelStyles();
   });

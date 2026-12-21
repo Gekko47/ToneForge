@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyProfile, StyleProfileSchema } from "../../../../src/core/domain/StyleProfile";
@@ -181,7 +181,11 @@ describe("Dashboard profile resolution", () => {
     // from the navigation drawer.
     await findHome();
     await user.click(screen.getByRole("button", { name: "Open navigation" }));
-    await user.click(screen.getByRole("button", { name: "Deterministic Style" }));
+    await user.click(
+      within(screen.getByRole("navigation", { name: "Task pane navigation" })).getByRole("button", {
+        name: "Style profile",
+      }),
+    );
 
     const record = createRecord(profile.id, profile.name, profile.createdAt, profile);
     mocks.loadState.mockReturnValue({
@@ -234,7 +238,11 @@ describe("Dashboard profile resolution", () => {
 
     render(<PaneRouter />);
     await user.click(screen.getByRole("button", { name: "Open navigation" }));
-    await user.click(screen.getByRole("button", { name: "Deterministic Style" }));
+    await user.click(
+      within(screen.getByRole("navigation", { name: "Task pane navigation" })).getByRole("button", {
+        name: "Style profile",
+      }),
+    );
     await user.click(await screen.findByRole("button", { name: "Leave profile setup" }));
 
     // Leaving the editor returns to Home rather than reloading the pane.
@@ -260,7 +268,8 @@ describe("Dashboard profile resolution", () => {
     render(<PaneRouter />);
     await findHome();
     await user.click(screen.getByRole("button", { name: "Open navigation" }));
-    await user.click(screen.getByRole("button", { name: label }));
+    const navigation = screen.getByRole("navigation", { name: "Task pane navigation" });
+    await user.click(within(navigation).getByRole("button", { name: label }));
 
     expect(
       await screen.findByRole("heading", { level: 1, name: label }, LAZY_PAGE),
@@ -268,7 +277,11 @@ describe("Dashboard profile resolution", () => {
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
 
     await user.click(screen.getByRole("button", { name: "Open navigation" }));
-    expect(screen.getByRole("button", { name: label })).toHaveAttribute("aria-current", "page");
+    expect(
+      within(screen.getByRole("navigation", { name: "Task pane navigation" })).getByRole("button", {
+        name: label,
+      }),
+    ).toHaveAttribute("aria-current", "page");
   });
 
   /**

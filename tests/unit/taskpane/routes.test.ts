@@ -86,10 +86,14 @@ describe("resolveParentDestination", () => {
 });
 
 describe("routeLabel", () => {
-  it("returns the label a breadcrumb is derived from", () => {
+  it("returns the plain-language label a breadcrumb is derived from", () => {
     expect(routeLabel("landing")).toBe("Home");
-    expect(routeLabel("review")).toBe("Deterministic Review");
-    expect(routeLabel("semantic-review")).toBe("Semantic Review");
+    expect(routeLabel("review")).toBe("Style");
+    expect(routeLabel("consistency")).toBe("Substance");
+    expect(routeLabel("semantic-review")).toBe("Review selection");
+    expect(routeLabel("profile")).toBe("Style profile");
+    expect(routeLabel("semantic-style")).toBe("Tone profile");
+    expect(routeLabel("llm-settings")).toBe("AI providers and features");
   });
 
   it("returns the same label ROUTES carries", () => {
@@ -101,5 +105,15 @@ describe("routeLabel", () => {
   it("names the Home route the drawer uses", () => {
     expect(HOME_ROUTE.key).toBe("landing");
     expect(HOME_ROUTE.label).toBe("Home");
+  });
+
+  it("keeps Review selection last in the Review group", () => {
+    const reviewGroup = ROUTES.filter((route) => route.group === "review");
+    expect(reviewGroup.map((route) => route.key)).toEqual([
+      "review",
+      "consistency",
+      "semantic-review",
+    ]);
+    expect(reviewGroup.at(-1)?.label).toBe("Review selection");
   });
 });

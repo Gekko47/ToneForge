@@ -13,9 +13,7 @@ import { renderWithFluent, resetGriffelStyles } from "../../helpers/fluentV9";
 describe("Breadcrumb", () => {
   it("derives its label from the parent route", () => {
     renderWithFluent(<Breadcrumb parent="review" onBack={() => undefined} />);
-    expect(
-      screen.getByRole("button", { name: "Back to Deterministic Review" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Back to Style" })).toBeInTheDocument();
     resetGriffelStyles();
   });
 

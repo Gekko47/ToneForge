@@ -69,7 +69,7 @@ function deterministicCard(
     return {
       status: "neutral",
       statusText: "Unavailable",
-      metadata: "No active Deterministic Style",
+      metadata: "No style profile yet",
       primaryAction: { label: "Choose style", disabled: false, destination: "profile" },
     };
   }
@@ -138,7 +138,7 @@ function deterministicCard(
       status: "success",
       statusText: "Complete",
       profileLabel,
-      metadata: "No deterministic issues",
+      metadata: "No style issues",
       primaryAction: { label: "View review", disabled: false, destination: "review" },
     };
   }
@@ -166,8 +166,12 @@ function semanticCard(
     return {
       status: "neutral",
       statusText: "Unavailable",
-      metadata: "No active Semantic Style",
-      primaryAction: { label: "Choose style", disabled: false, destination: "semantic-style" },
+      metadata: "No tone profile yet",
+      primaryAction: {
+        label: "Create tone profile",
+        disabled: false,
+        destination: "semantic-style",
+      },
     };
   }
 
@@ -178,8 +182,12 @@ function semanticCard(
       status: "neutral",
       statusText: "Not checked",
       profileLabel,
-      metadata: "Select text in Word to review its semantic style.",
-      primaryAction: { label: "Review selection", disabled: false, destination: "semantic-review" },
+      metadata: "Select text in Word to review how it sounds.",
+      primaryAction: {
+        label: "Review selected text",
+        disabled: false,
+        destination: "semantic-review",
+      },
     };
   }
   if (semantic.preservationRefused) {
@@ -197,7 +205,11 @@ function semanticCard(
     statusText: "Needs review",
     profileLabel,
     metadata: `${chars} character${chars === 1 ? "" : "s"} selected`,
-    primaryAction: { label: "Review selection", disabled: false, destination: "semantic-review" },
+    primaryAction: {
+      label: "Review selected text",
+      disabled: false,
+      destination: "semantic-review",
+    },
   };
 }
 
@@ -212,8 +224,9 @@ function consistencyCard(report: ConsistencyReport | null): HomeCardState {
     return {
       status: "neutral",
       statusText: "Not checked",
+      metadata: "No substance review yet",
       primaryAction: {
-        label: "Run consistency check",
+        label: "Run Substance check",
         disabled: false,
         destination: "consistency",
       },
@@ -227,15 +240,15 @@ function consistencyCard(report: ConsistencyReport | null): HomeCardState {
     return {
       status: "success",
       statusText: "Complete",
-      metadata: `No presented inconsistencies · Last checked ${lastChecked}`,
-      primaryAction: { label: "View review", disabled: false, destination: "consistency" },
+      metadata: `No inconsistencies · Last checked ${lastChecked}`,
+      primaryAction: { label: "View Substance", disabled: false, destination: "consistency" },
     };
   }
   return {
     status: "warning",
     statusText: "Needs review",
     metadata: `${issues} unresolved issue${issues === 1 ? "" : "s"} · Last checked ${lastChecked}`,
-    primaryAction: { label: "Review issues", disabled: false, destination: "consistency" },
+    primaryAction: { label: "Review Substance", disabled: false, destination: "consistency" },
   };
 }
 
@@ -259,7 +272,6 @@ export function computeHomeCards(state: HomeState): HomeCards {
     deterministic: deterministicCard(state.deterministic, state.activeDeterministicProfile),
     semantic: semanticCard(state.semantic, state.activeSemanticProfile),
     consistency: consistencyCard(state.consistency),
-    attention:
-      state.deterministic?.stale === true ? "Report changed since last deterministic review" : null,
+    attention: state.deterministic?.stale === true ? "Report changed since last review" : null,
   };
 }

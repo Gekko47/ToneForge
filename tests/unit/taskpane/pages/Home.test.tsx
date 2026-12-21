@@ -8,43 +8,41 @@ import type { SetupItem, SetupStatus } from "../../../../src/taskpane/setupStatu
 const ITEMS: readonly SetupItem[] = [
   {
     id: "deterministicProfile",
-    label: "Deterministic style profile",
+    label: "Style profile",
     ready: false,
-    blocked: "Scanning this document and applying corrections are unavailable until one exists.",
+    blocked: "Style review is unavailable until a style profile exists.",
     destination: "profile",
-    control: "Deterministic Style → Save draft",
+    control: "Style profile → Save draft",
   },
   {
     id: "semanticProfile",
-    label: "Semantic style profile",
+    label: "Tone profile",
     ready: false,
-    blocked: "Semantic Review is unavailable until one exists.",
+    blocked: "Tone review needs a tone profile; create or learn one.",
     destination: "semantic-style",
-    control: "Semantic Style → Create empty profile",
+    control: "Tone profile → Create empty profile",
   },
   {
     id: "llmProvider",
     label: "AI provider",
     ready: false,
-    blocked:
-      "The consistency check and semantic review are unavailable until a provider is connected.",
+    blocked: "Tone and Substance reviews are unavailable until an AI provider is connected.",
     destination: "llm-settings",
-    control: "LLM Settings → Connect a provider",
+    control: "LLM Settings → General LLM → Connect OpenRouter",
   },
 ];
 
-function setup(complete: boolean): SetupStatus {
-  const items = ITEMS.map((item) => ({
-    ...item,
-    ready: complete,
-    blocked: complete ? null : item.blocked,
-  }));
-  return { items, complete, blocksScanning: !complete };
+function setup(readyIds: readonly SetupItem["id"][] = []): SetupStatus {
+  const items = ITEMS.map((item) => {
+    const ready = readyIds.includes(item.id);
+    return { ...item, ready, blocked: ready ? null : item.blocked };
+  });
+  return { items, complete: items.every((item) => item.ready), blocksScanning: !items[0]?.ready };
 }
 
 function state(overrides: Partial<HomeState> = {}): HomeState {
   return {
-    setup: setup(false),
+    setup: setup(),
     deterministic: null,
     semantic: null,
     consistency: null,
@@ -55,97 +53,110 @@ function state(overrides: Partial<HomeState> = {}): HomeState {
 }
 
 describe("Home", () => {
-  it("names the page and the control on every blocking row", () => {
+  it("leads with Review document and offers Review selection as the secondary action", async () => {
+    const user = userEvent.setup();
+    const onNavigate = vi.fn();
+    render(<Home state={state()} onNavigate={onNavigate} />);
+
+    await user.click(screen.getByRole("button", { name: "Review document" }));
+    await user.click(screen.getByRole("button", { name: "Review selection" }));
+    expect(onNavigate.mock.calls.map(([destination]) => destination)).toEqual([
+      "review",
+      "semantic-review",
+    ]);
+  });
+
+  it("renders the three lens lines with descriptions, status, guidance and one action", () => {
     render(<Home state={state()} onNavigate={vi.fn()} />);
 
-    expect(screen.getByRole("button", { name: "Save draft: Deterministic Style" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Style" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Tone" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Substance" })).toBeInTheDocument();
+    expect(screen.getByText("How it is written")).toBeInTheDocument();
+    expect(screen.getByText("How it sounds")).toBeInTheDocument();
+    expect(screen.getByText("What it says")).toBeInTheDocument();
+
+    const style = within(screen.getByLabelText("Style"));
+    expect(style.getByText("Unavailable")).toBeInTheDocument();
+    expect(style.getByText("No style profile yet")).toBeInTheDocument();
+    expect(style.getByRole("button", { name: "Choose style" })).toBeEnabled();
+
+    const tone = within(screen.getByLabelText("Tone"));
+    expect(tone.getByText("Unavailable")).toBeInTheDocument();
+    expect(tone.getByText("No tone profile yet")).toBeInTheDocument();
+    expect(tone.getByRole("button", { name: "Create tone profile" })).toBeEnabled();
+
+    const substance = within(screen.getByLabelText("Substance"));
+    expect(substance.getByText("Not checked")).toBeInTheDocument();
+    expect(substance.getByText("No substance review yet")).toBeInTheDocument();
+    expect(substance.getByRole("button", { name: "Run Substance check" })).toBeEnabled();
+  });
+
+  it("lists only the blockers for the chosen action, not every optional feature", () => {
+    render(<Home state={state()} onNavigate={vi.fn()} />);
+
+    expect(screen.getByRole("heading", { level: 2, name: "Complete setup" })).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Create empty profile: Semantic Style" }),
-    ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Connect a provider: LLM Settings" })).toBeTruthy();
-    // "Set up ..." named an act, not the control the user had to press.
-    expect(screen.queryByRole("button", { name: /^Set up / })).toBeNull();
+      screen.getByText("Style review is unavailable until a style profile exists."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save draft: Style profile" })).toBeInTheDocument();
+    expect(screen.queryByText("Tone review needs a tone profile; create or learn one.")).toBeNull();
+    expect(
+      screen.queryByText(
+        "Tone and Substance reviews are unavailable until an AI provider is connected.",
+      ),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Create empty profile: Tone profile" })).toBeNull();
   });
 
-  it("sends each row to its own destination rather than to a fixed page", async () => {
-    const user = userEvent.setup();
-    const onNavigate = vi.fn();
-    render(<Home state={state()} onNavigate={onNavigate} />);
+  it("hides the setup card when the chosen action is not blocked", () => {
+    render(<Home state={state({ setup: setup(["deterministicProfile"]) })} onNavigate={vi.fn()} />);
 
-    await user.click(screen.getByRole("button", { name: "Save draft: Deterministic Style" }));
-    await user.click(screen.getByRole("button", { name: "Create empty profile: Semantic Style" }));
-    await user.click(screen.getByRole("button", { name: "Connect a provider: LLM Settings" }));
-
-    expect(onNavigate.mock.calls.map(([destination]) => destination)).toEqual([
-      "profile",
-      "semantic-style",
-      "llm-settings",
-    ]);
-  });
-
-  it("states a configured page with the cards only, and no second status pill", () => {
-    /*
-     * The header marker strip is the pane's one status signal (PaneHeader). A
-     * pill here stated the same fact a second time, lower down the page, where it
-     * read as a separate opinion rather than the same one.
-     */
-    render(<Home state={state({ setup: setup(true) })} onNavigate={vi.fn()} />);
-
-    expect(screen.queryByText("Ready")).toBeNull();
     expect(screen.queryByRole("heading", { name: "Complete setup" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Save draft/ })).toBeNull();
   });
 
-  it("shows the setup card, and nothing that claims the page is configured", () => {
-    render(<Home state={state()} onNavigate={vi.fn()} />);
-
-    expect(screen.getByRole("heading", { name: "Complete setup" })).toBeTruthy();
-    expect(screen.queryByText("Ready")).toBeNull();
-  });
-
-  it("offers the same Choose style action on both empty review cards", async () => {
+  it("sends the blocking row to the page it names", async () => {
     const user = userEvent.setup();
     const onNavigate = vi.fn();
     render(<Home state={state()} onNavigate={onNavigate} />);
 
-    // The same label, the same enabled state, and each card's own destination.
-    const choose = screen.getAllByRole("button", { name: "Choose style" });
-    expect(choose).toHaveLength(2);
-    choose.forEach((button) => expect(button).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: "Save draft: Style profile" }));
+    expect(onNavigate).toHaveBeenCalledWith("profile");
+  });
 
-    await user.click(choose[0] as HTMLElement);
-    await user.click(choose[1] as HTMLElement);
+  it("names each lens action's own destination", async () => {
+    const user = userEvent.setup();
+    const onNavigate = vi.fn();
+    render(<Home state={state()} onNavigate={onNavigate} />);
+
+    await user.click(screen.getByRole("button", { name: "Choose style" }));
+    await user.click(screen.getByRole("button", { name: "Create tone profile" }));
+    await user.click(screen.getByRole("button", { name: "Run Substance check" }));
     expect(onNavigate.mock.calls.map(([destination]) => destination)).toEqual([
       "profile",
       "semantic-style",
+      "consistency",
     ]);
   });
 
-  it("gives both empty cards the same status and guidance shape", () => {
-    render(<Home state={state()} onNavigate={vi.fn()} />);
-
-    const deterministic = within(screen.getByLabelText("deterministic"));
-    const semantic = within(screen.getByLabelText("semantic"));
-    // One status word, one line naming the style that is missing — on both cards.
-    expect(deterministic.getByText("Unavailable")).toBeTruthy();
-    expect(semantic.getByText("Unavailable")).toBeTruthy();
-    expect(deterministic.getByText("No active Deterministic Style")).toBeTruthy();
-    expect(semantic.getByText("No active Semantic Style")).toBeTruthy();
-  });
-
-  it("holds both metadata lines open, so every card has the same rhythm", () => {
-    render(<Home state={state()} onNavigate={vi.fn()} />);
-
-    /*
-     * The consistency card has neither a profile line nor a metadata line, so
-     * both render as placeholders. Keeping the two line boxes open is what puts
-     * its footer at the same offset as the two cards above it — the equal-height
-     * rule, expressed as line count rather than a pixel minimum.
-     */
-    const placeholders = within(screen.getByLabelText("consistency")).getAllByText(
-      (_content, element) => element?.textContent === "\u00A0",
+  it("shows the profile labels and enabled review actions once profiles and a report exist", () => {
+    render(
+      <Home
+        state={state({
+          setup: setup(["deterministicProfile", "semanticProfile", "llmProvider"]),
+          activeDeterministicProfile: { name: "House Style", revision: 3 },
+          activeSemanticProfile: { name: "Tone Profile", revision: 1 },
+          semantic: { heldChars: 42, preservationRefused: false },
+          consistency: { issues: [], finishedAt: "2026-10-09T10:01:00Z" },
+        } as unknown as Partial<HomeState>)}
+        onNavigate={vi.fn()}
+      />,
     );
-    expect(placeholders).toHaveLength(2);
+
+    expect(screen.getByText("House Style r3")).toBeInTheDocument();
+    expect(screen.getByText("Tone Profile r1")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "View Substance" })).toBeEnabled();
+    expect(screen.queryByRole("heading", { name: "Complete setup" })).toBeNull();
   });
 
   it("pairs the attention line with the review it is about", async () => {
@@ -154,19 +165,19 @@ describe("Home", () => {
     render(
       <Home
         state={state({
-          setup: setup(true),
+          setup: setup(["deterministicProfile", "semanticProfile", "llmProvider"]),
           deterministic: {
             phase: "stale",
             stale: true,
             findings: [],
           } as unknown as HomeState["deterministic"],
-          activeDeterministicProfile: { name: "House", revision: 3 },
+          activeDeterministicProfile: { name: "House Style", revision: 3 },
         })}
         onNavigate={onNavigate}
       />,
     );
 
-    expect(screen.getByText("Report changed since last deterministic review")).toBeTruthy();
+    expect(screen.getByText("Report changed since last review")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Run review again" }));
     expect(onNavigate).toHaveBeenCalledWith("review");
   });

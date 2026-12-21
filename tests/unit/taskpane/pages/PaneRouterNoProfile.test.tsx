@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { expectNoHome, findHome } from "../../../helpers/homePage";
@@ -110,6 +110,11 @@ const SUITE_TIMEOUT = 15000;
 describe(
   "Dashboard first-run state",
   () => {
+    async function openDestination(label: string): Promise<void> {
+      await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+      const navigation = screen.getByRole("navigation", { name: "Task pane navigation" });
+      await userEvent.click(within(navigation).getByRole("button", { name: label }));
+    }
     beforeEach(() => {
       window.localStorage.clear();
       consumeTaskpaneTarget();
@@ -120,13 +125,13 @@ describe(
 
       // The Home command centre, not a wall.
       await findHome();
-      expect(screen.getByText("Deterministic style profile")).toBeInTheDocument();
-      expect(screen.getByText("Semantic style profile")).toBeInTheDocument();
-      expect(screen.getByText("AI provider")).toBeInTheDocument();
+      // The label repeats in the row: once as its name, once as the page it
+      // names, beside the control button.
+      expect(screen.getAllByText("Style profile").length).toBeGreaterThan(0);
+      expect(screen.queryByText("Tone profile")).toBeNull();
+      expect(screen.queryByText("AI provider")).toBeNull();
       // The remedy names the control it lands on, not the act of setting up.
-      expect(
-        screen.getByRole("button", { name: "Save draft: Deterministic Style" }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save draft: Style profile" })).toBeInTheDocument();
     });
 
     it("keeps navigation available before a profile exists", async () => {
@@ -141,10 +146,10 @@ describe(
       await findHome();
 
       await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
-      await userEvent.click(screen.getByRole("button", { name: "LLM Settings" }));
+      await userEvent.click(screen.getByRole("button", { name: "AI providers and features" }));
 
       expect(
-        await screen.findByRole("heading", { name: "LLM Settings" }, LAZY_PAGE),
+        await screen.findByRole("heading", { name: "AI providers and features" }, LAZY_PAGE),
       ).toBeInTheDocument();
     });
 
@@ -184,8 +189,7 @@ describe(
       render(<PaneRouter />);
       await findHome();
 
-      await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
-      await userEvent.click(screen.getByRole("button", { name: "Deterministic Style" }));
+      await openDestination("Style profile");
 
       expect(await screen.findByText("Profile setup editor")).toBeInTheDocument();
     });
@@ -217,21 +221,19 @@ describe(
       render(<PaneRouter />);
       await findHome();
 
-      await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
-      await userEvent.click(screen.getByRole("button", { name: label }));
+      await openDestination(label);
 
       await waitFor(() => expectNoHome(), LAZY_PAGE);
     });
 
-    it("reaches Semantic Review, which needs no deterministic profile at all", async () => {
+    it("reaches Review selection, which needs no deterministic profile at all", async () => {
       render(<PaneRouter />);
       await findHome();
 
-      await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
-      await userEvent.click(screen.getByRole("button", { name: "Semantic Review" }));
+      await openDestination("Review selection");
 
       expect(
-        await screen.findByRole("heading", { name: "Semantic Review" }, LAZY_PAGE),
+        await screen.findByRole("heading", { name: "Review selection" }, LAZY_PAGE),
       ).toBeInTheDocument();
     });
 
@@ -245,11 +247,9 @@ describe(
       await findHome();
 
       await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
-      await userEvent.click(screen.getByRole("button", { name: "Deterministic Review" }));
+      await userEvent.click(screen.getByRole("button", { name: "Style" }));
 
-      expect(
-        await screen.findByRole("heading", { name: "Deterministic Review" }, LAZY_PAGE),
-      ).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Style" }, LAZY_PAGE)).toBeInTheDocument();
       expect(screen.getByText(/No deterministic style profile is active/)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Deterministic Style" })).toBeInTheDocument();
     });
@@ -269,43 +269,39 @@ describe(
       expect(await screen.findByText("Profile setup editor")).toBeInTheDocument();
     });
 
-    it("returns from Semantic Review to Home", async () => {
+    it("returns from Review selection to Home", async () => {
       /*
-       * The parent map (ADR-0137). The breadcrumb on the semantic page reads
-       * "Back to Home" and lands on Home; it used to read "Back to Deterministic
-       * Review" and land on Home, which is the lie the map removes.
+       * The parent map (ADR-0137). The breadcrumb on the selection page reads
+       * "Back to Home" and lands on Home.
        */
       render(<PaneRouter />);
       await findHome();
 
-      await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
-      await userEvent.click(screen.getByRole("button", { name: "Semantic Review" }));
+      await openDestination("Review selection");
       await userEvent.click(await screen.findByRole("button", { name: "Back to Home" }, LAZY_PAGE));
 
       await findHome();
     });
 
-    it("returns from Semantic Style to Semantic Review, not to Home", async () => {
+    it("returns from Tone profile to Review selection, not to Home", async () => {
       /*
        * The one page whose parent is not Home. Its breadcrumb reads "Back to
-       * Semantic Review" and must land there; it used to read the same and land
-       * wherever the shared `back` closure sent it.
+       * Review selection" and must land there.
        */
       render(<PaneRouter />);
       await findHome();
 
-      await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
-      await userEvent.click(screen.getByRole("button", { name: "Semantic Style" }));
+      await openDestination("Tone profile");
       await userEvent.click(
-        await screen.findByRole("button", { name: "Back to Semantic Review" }, LAZY_PAGE),
+        await screen.findByRole("button", { name: "Back to Review selection" }, LAZY_PAGE),
       );
 
       expect(
-        await screen.findByRole("heading", { name: "Semantic Review" }, LAZY_PAGE),
+        await screen.findByRole("heading", { name: "Review selection" }, LAZY_PAGE),
       ).toBeInTheDocument();
     });
 
-    it("returns from LLM Settings to the page it was opened from", async () => {
+    it("returns from AI providers and features to the page it was opened from", async () => {
       /*
        * A settings page has no single parent, so its breadcrumb returns to the
        * page the user was on when they opened it — Governance, here.
@@ -313,14 +309,12 @@ describe(
       render(<PaneRouter />);
       await findHome();
 
-      await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
-      await userEvent.click(screen.getByRole("button", { name: "Governance" }));
+      await openDestination("Governance");
       expect(
         await screen.findByRole("heading", { name: "Governance" }, LAZY_PAGE),
       ).toBeInTheDocument();
 
-      await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
-      await userEvent.click(await screen.findByRole("button", { name: "LLM Settings" }, LAZY_PAGE));
+      await openDestination("AI providers and features");
       await userEvent.click(
         await screen.findByRole("button", { name: "Back to Governance" }, LAZY_PAGE),
       );
@@ -333,20 +327,20 @@ describe(
       ).toBeInTheDocument();
     });
 
-    it("does not claim deterministic review is ready when its profile is missing", async () => {
+    it("does not claim style review is ready when its profile is missing", async () => {
       render(<PaneRouter />);
       await findHome();
 
       expect(
-        screen.getByText(/Scanning this document and applying corrections are unavailable/),
+        screen.getByText("Style review is unavailable until a style profile exists."),
       ).toBeInTheDocument();
-      expect(screen.queryByText(/Deterministic Review is ready/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Style review is ready/)).not.toBeInTheDocument();
     });
 
     it.each([
-      { target: "review" as TaskpaneTarget, heading: "Deterministic Review" },
-      { target: "findings" as TaskpaneTarget, heading: "Deterministic Review" },
-      { target: "semantic-review" as TaskpaneTarget, heading: "Semantic Review" },
+      { target: "review" as TaskpaneTarget, heading: "Style" },
+      { target: "findings" as TaskpaneTarget, heading: "Style" },
+      { target: "semantic-review" as TaskpaneTarget, heading: "Review selection" },
       { target: "debugging" as TaskpaneTarget, heading: "Troubleshooting" },
     ])("honours a $target arrival instruction with no profile", async ({ target, heading }) => {
       setTaskpaneTarget(target);
@@ -386,8 +380,7 @@ describe(
       render(<PaneRouter />);
       await findHome();
 
-      await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
-      await userEvent.click(screen.getByRole("button", { name: "Consistency Review" }));
+      await openDestination("Substance");
       expect(await screen.findByText("No report", {}, LAZY_PAGE)).toBeInTheDocument();
 
       await userEvent.click(screen.getByRole("button", { name: "Complete consistency" }));
@@ -398,21 +391,19 @@ describe(
       expect(screen.getByText("Complete")).toBeInTheDocument();
       expect(screen.queryByText("Not run yet")).not.toBeInTheDocument();
 
-      await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
-      await userEvent.click(screen.getByRole("button", { name: "Troubleshooting" }));
+      await openDestination("Troubleshooting");
       expect(
         await screen.findByText(/consistency review carried a limit/i, {}, LAZY_PAGE),
       ).toBeInTheDocument();
 
-      await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
-      await userEvent.click(screen.getByRole("button", { name: "Home" }));
+      await openDestination("Home");
       await findHome();
       // Home reads the retained report too, not a hardcoded "Not checked".
-      expect(screen.getByText(/No presented inconsistencies/)).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Run consistency check" })).toBeNull();
+      expect(screen.getByText(/No inconsistencies/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Run Substance check" })).toBeNull();
+      expect(screen.getByRole("button", { name: "View Substance" })).toBeInTheDocument();
 
-      await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
-      await userEvent.click(screen.getByRole("button", { name: "Consistency Review" }));
+      await openDestination("Substance");
 
       expect(await screen.findByText("Report r1", {}, LAZY_PAGE)).toBeInTheDocument();
     });

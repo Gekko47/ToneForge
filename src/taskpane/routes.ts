@@ -16,18 +16,19 @@ import type { ToneForgeIconName } from "./theme/icons";
 export type TaskPaneDestination =
   /** The landing page: the command centre. Reachable with no profile at all. */
   | "landing"
-  /** Deterministic Review: findings, coverage, and review evidence. */
+  /** Style: the whole-document style review and its findings. */
   | "review"
+  /** Substance: the whole-document conflict review. */
   | "consistency"
   | "profile"
   /**
-   * Semantic Review: the review of a selection against a style.
+   * Review selection: the review of a selected passage against a tone profile.
    *
-   * And `semantic-style` beside it, for the style itself. Two destinations, one
-   * ribbon command (D10): the button opens Review, and Style is reached from
-   * Review's own control or from this drawer. A second ribbon button would have
-   * needed a second command claiming a navigation target, and
-   * `duplicateNavigationTargets()` fails the build on exactly that.
+   * And `semantic-style` beside it, for the tone profile itself. Two
+   * destinations, one ribbon command (D10): the button opens Review selection,
+   * and Tone profile is reached from that page or from this drawer. A second
+   * ribbon button would have needed a second command claiming a navigation
+   * target, and `duplicateNavigationTargets()` fails the build on exactly that.
    */
   | "semantic-review"
   | "semantic-style"
@@ -71,16 +72,23 @@ export const ROUTE_GROUPS: readonly { key: Exclude<RouteGroup, "home">; label: s
   { key: "settings", label: "Settings" },
 ];
 
+/**
+ * Route labels use the plain-language product vocabulary (v2 §3.8).
+ *
+ * Keys stay stable so ribbon arrival and persisted pages keep working; only
+ * labels and the order within Review change. Review selection stays last in
+ * the Review group, and Style and Substance stay permanently in the drawer.
+ */
 export const ROUTES: readonly Route[] = [
   { key: "landing", label: "Home", group: "home", icon: "home" },
-  { key: "review", label: "Deterministic Review", group: "review", icon: "deterministicReview" },
-  { key: "semantic-review", label: "Semantic Review", group: "review", icon: "semanticReview" },
-  { key: "consistency", label: "Consistency Review", group: "review", icon: "consistencyReview" },
-  { key: "profile", label: "Deterministic Style", group: "styles", icon: "styles" },
-  { key: "semantic-style", label: "Semantic Style", group: "styles", icon: "styles" },
+  { key: "review", label: "Style", group: "review", icon: "deterministicReview" },
+  { key: "consistency", label: "Substance", group: "review", icon: "consistencyReview" },
+  { key: "semantic-review", label: "Review selection", group: "review", icon: "semanticReview" },
+  { key: "profile", label: "Style profile", group: "styles", icon: "styles" },
+  { key: "semantic-style", label: "Tone profile", group: "styles", icon: "styles" },
   { key: "governance-policy", label: "Governance", group: "more", icon: "governance" },
   { key: "troubleshooting", label: "Troubleshooting", group: "more", icon: "troubleshooting" },
-  { key: "llm-settings", label: "LLM Settings", group: "settings", icon: "settings" },
+  { key: "llm-settings", label: "AI providers and features", group: "settings", icon: "settings" },
   { key: "general-settings", label: "General Settings", group: "settings", icon: "settings" },
 ];
 

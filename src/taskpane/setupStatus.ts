@@ -89,25 +89,21 @@ export function setupStatus(state: PersistedState, providerUsable: boolean): Set
   const items: SetupItem[] = [
     {
       id: "deterministicProfile",
-      label: "Deterministic style profile",
+      label: "Style profile",
       ready: deterministicReady,
       blocked: deterministicReady
         ? null
-        : "Scanning this document and applying corrections are unavailable until a deterministic " +
-          "style profile exists.",
+        : "Style review is unavailable until a style profile exists.",
       destination: "profile",
-      control: "Deterministic Style → Save draft",
+      control: "Style profile → Save draft",
     },
     {
       id: "semanticProfile",
-      label: "Semantic style profile",
+      label: "Tone profile",
       ready: semanticReady,
-      blocked: semanticReady
-        ? null
-        : "Semantic review and measured-style comparison need a semantic style profile; " +
-          "create or learn one.",
+      blocked: semanticReady ? null : "Tone review needs a tone profile; create or learn one.",
       destination: "semantic-style",
-      control: "Semantic Style → Semantic profiles → Create empty profile",
+      control: "Tone profile → Create empty profile",
     },
     {
       id: "llmProvider",
@@ -115,7 +111,7 @@ export function setupStatus(state: PersistedState, providerUsable: boolean): Set
       ready: providerUsable,
       blocked: providerUsable
         ? null
-        : "The consistency check and semantic review are unavailable until a provider is connected.",
+        : "Tone and Substance reviews are unavailable until an AI provider is connected.",
       destination: "llm-settings",
       control: REMEDY_PATH.generalProvider,
     },
@@ -213,4 +209,11 @@ export function capabilityAvailable(
     .find((item) => item !== undefined && !item.ready);
   if (unmet === undefined || unmet.ready) return { available: true, reason: null };
   return { available: false, reason: unmet.blocked };
+}
+
+/** The unready setup items that block one action, in prerequisite order. */
+export function setupBlockers(status: SetupStatus, capability: Capability): readonly SetupItem[] {
+  return CAPABILITY_ITEMS[capability]
+    .map((id) => status.items.find((item) => item.id === id))
+    .filter((item): item is SetupItem => item !== undefined && !item.ready);
 }
