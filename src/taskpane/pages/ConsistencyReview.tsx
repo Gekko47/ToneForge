@@ -22,11 +22,14 @@ import {
   CONSISTENCY_DEFAULT_MAX_ADJUDICATIONS,
   CONSISTENCY_DEFAULT_MAX_PER_SUBJECT,
   buildPreflight,
+  createExtractionCache,
   runConsistencyReview,
   type ConsistencyPreflight,
   type ConsistencyProgress,
   type ConsistencyReport,
+  type ExtractionCache,
 } from "../../analysis/consistency";
+import { buildConsistencyDocument } from "../../analysis/structure";
 import { hashText } from "../../shared/utils/text";
 
 export interface ConsistencyReviewProps {
@@ -63,22 +66,6 @@ interface RunDocument {
   revision: string;
 }
 
-function buildRunDocument(snapshot: Awaited<ReturnType<typeof getStructuredSnapshot>>): {
-  text: string;
-  sections: string[];
-} {
-  const sections: string[] = [];
-  const blocks = snapshot.nodes.map((node) => {
-    const body = node.text ?? "";
-    if (node.type !== "heading") return body;
-    const title = body.trim();
-    if (title.length === 0) return "";
-    sections.push(title);
-    return `## ${title}`;
-  });
-  return { text: blocks.join("\n\n"), sections };
-}
-
 /**
  * The Substance page.
  *
@@ -101,6 +88,8 @@ export default function ConsistencyReview({
   const [message, setMessage] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
   const abortRef = React.useRef<AbortController | null>(null);
+  const [extractionCache] = React.useState<ExtractionCache>(() => createExtractionCache());
+  const documentIdentityRef = React.useRef<string | null>(null);
   /*
    * Monotonic run identity. A run that finishes after a newer run started is
    * superseded: its report must not overwrite the newer result, and its
@@ -128,6 +117,7 @@ export default function ConsistencyReview({
     runIdRef.current += 1;
     abortRef.current?.abort();
     abortRef.current = null;
+    extractionCache.clear();
     setProgress(null);
     setRunDocument(null);
     setCancelled(false);
@@ -142,8 +132,9 @@ export default function ConsistencyReview({
     return () => {
       dispose();
       abortRef.current?.abort();
+      extractionCache.clear();
     };
-  }, []);
+  }, [extractionCache]);
 
   /*
    * Measure the document locally as soon as the run panel is actually ready to
@@ -157,14 +148,19 @@ export default function ConsistencyReview({
       try {
         const snapshot = await getStructuredSnapshot();
         if (!active) return;
-        const { text, sections } = buildRunDocument(snapshot);
+        const identity = snapshot.documentId ?? snapshot.contentHash;
+        if (documentIdentityRef.current !== null && documentIdentityRef.current !== identity) {
+          extractionCache.clear();
+        }
+        documentIdentityRef.current = identity;
+        const { text, sections, revision } = buildConsistencyDocument(snapshot);
         const disclosure = buildPreflight({
           text,
           maxPerSubject: CONSISTENCY_DEFAULT_MAX_PER_SUBJECT,
           maxAdjudications: CONSISTENCY_DEFAULT_MAX_ADJUDICATIONS,
           allowUnredacted: true,
         });
-        setRunDocument({ disclosure, text, sections, revision: snapshot.contentHash });
+        setRunDocument({ disclosure, text, sections, revision });
       } catch (error: unknown) {
         if (active) setMessage(error instanceof Error ? error.message : String(error));
       }
@@ -172,7 +168,7 @@ export default function ConsistencyReview({
     return () => {
       active = false;
     };
-  }, [consentGranted, providerConfigured, runDocument, progress]);
+  }, [consentGranted, providerConfigured, extractionCache, runDocument, progress]);
 
   function allow(): void {
     const next = grantFeatureConsent("consistencyReview", "run-panel");
@@ -247,6 +243,7 @@ export default function ConsistencyReview({
           decisionFallbackPolicy: state.settings.decisionFallbackPolicy,
           ...(generalModel === undefined ? {} : { generalModel }),
           ...(decisionModel === undefined ? {} : { decisionModel }),
+          cache: extractionCache,
           signal: controller.signal,
           onProgress: (next) => {
             if (runIdRef.current === runId) setProgress(next);

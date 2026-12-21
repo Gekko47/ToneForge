@@ -1,0 +1,170 @@
+/**
+ * One extraction batch: cache lookup, provider call with timeout/retry and
+ * strict response parsing.
+ *
+ * Kept apart from `batchExtractor.ts` so the batch pass can wire bounded
+ * concurrency and batch-order merging without pushing that file over its line
+ * cap. Every call is cache-aware: only a validated response is cached, keyed
+ * by batch-text hash, prompt/schema versions, provider and model; nothing is
+ * persisted or logged with document text.
+ */
+
+import { LlmError, type LlmProvider, type LlmRequest } from "../../../ai/providers/LlmProvider";
+import { parseModelJson } from "../../../ai/providers/modelJson";
+import { withRetry } from "../../../ai/providers/retry";
+import { extractionCacheKey, type ExtractionCache } from "../constants";
+import { consistencyDebugLog } from "../debugLog";
+import type { ExtractionBatch } from "./batch";
+import { buildExtractionPrompt, ExtractionResponseSchema, type ExtractionResponse } from "./prompt";
+
+export type BatchOutcome =
+  { kind: "rejected"; reason: string } | { kind: "parsed"; response: ExtractionResponse };
+
+export interface BatchExtractionSettings {
+  cache?: ExtractionCache | undefined;
+  model: string;
+  timeoutMs: number;
+  maxRetries?: number | undefined;
+  baseDelayMs?: number | undefined;
+  maxDelayMs?: number | undefined;
+}
+
+const DEFAULT_MAX_RETRIES = 3;
+const DEFAULT_BASE_DELAY_MS = 250;
+const DEFAULT_MAX_DELAY_MS = 4000;
+
+/** Only transient provider failures are retryable. */
+function isRetryable(err: unknown): boolean {
+  return err instanceof LlmError && err.retryable;
+}
+
+type ParsedResponse = { ok: true; response: ExtractionResponse } | { ok: false; reason: string };
+
+/**
+ * Parse one provider response, or say why it was rejected.
+ *
+ * The response is untrusted model output: it must be valid JSON and it must
+ * match the strict extraction schema. Anything else is rejected with a reason
+ * that names the first offending field, so the quarantine record is
+ * diagnosable on its own.
+ */
+function parseExtractionResponse(text: string): ParsedResponse {
+  // The shared parser tolerates fences and surrounding prose, so a valid
+  // response wrapped in ```json is accepted rather than quarantined.
+  const tolerant = parseModelJson(text, ExtractionResponseSchema);
+  if (tolerant !== null) {
+    return { ok: true, response: tolerant };
+  }
+  // It did not parse. Re-run the strict path to name the first offending
+  // field, so the quarantine record stays diagnosable on its own.
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch (err) {
+    return {
+      ok: false,
+      reason: `the response was not valid JSON: ${(err as Error).message}`,
+    };
+  }
+  const parsed = ExtractionResponseSchema.safeParse(json);
+  const firstIssue = parsed.success ? undefined : parsed.error.issues.at(0);
+  const detail =
+    firstIssue === undefined
+      ? "no issues were reported"
+      : `${firstIssue.path.join(".")}: ${firstIssue.message}`;
+  return {
+    ok: false,
+    reason: `the response did not match the extraction schema: ${detail}`,
+  };
+}
+
+/** The batch's own section identity and paragraph text, never the whole doc. */
+function batchCacheText(batch: ExtractionBatch): string {
+  return [
+    batch.sectionTitle,
+    batch.sectionPath.join(" > "),
+    ...batch.paragraphs.map((paragraph) => `${paragraph.paragraphId}\t${paragraph.text}`),
+  ].join("\n");
+}
+
+export function extractionCancellationError(provider: LlmProvider): LlmError {
+  return new LlmError("Extraction cancelled by caller", provider.name, false);
+}
+
+export async function extractOneBatch(
+  provider: LlmProvider,
+  batch: ExtractionBatch,
+  settings: BatchExtractionSettings,
+  signal: AbortSignal,
+): Promise<BatchOutcome> {
+  if (signal.aborted) throw extractionCancellationError(provider);
+  const cacheKey =
+    settings.cache === undefined
+      ? undefined
+      : extractionCacheKey({
+          batchText: batchCacheText(batch),
+          provider: provider.name,
+          model: settings.model,
+        });
+  if (settings.cache !== undefined && cacheKey !== undefined) {
+    const cached = settings.cache.get(cacheKey);
+    if (cached !== undefined) {
+      consistencyDebugLog("extraction-cache-hit", {
+        batchId: batch.batchId,
+        provider: provider.name,
+        model: settings.model,
+      });
+      return { kind: "parsed", response: cached };
+    }
+  }
+  const prompt = buildExtractionPrompt(batch, { includeRawText: true });
+  const request: LlmRequest = { prompt, temperature: 0, signal };
+  const timeoutMs = settings.timeoutMs;
+  consistencyDebugLog("extraction-request", {
+    batchId: batch.batchId,
+    provider: provider.name,
+    promptChars: prompt.length,
+    timeoutMs,
+    signalAborted: signal.aborted,
+  });
+  // Race the provider call against a timeout: a hung provider must not block
+  // the run indefinitely. The timeout is non-retryable — retrying a call that
+  // timed out would double the wait.
+  const response = await withRetry(
+    () => {
+      let timeoutId: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<never>((_, reject) => {
+        timeoutId = setTimeout(
+          () =>
+            reject(new LlmError(`Provider timed out after ${timeoutMs}ms`, provider.name, false)),
+          timeoutMs,
+        );
+      });
+      // Clear the timer whether the provider won the race or the timeout
+      // fired, so a fast provider does not leave a pending timer behind.
+      return Promise.race([provider.complete(request), timeout]).finally(() => {
+        if (timeoutId !== undefined) clearTimeout(timeoutId);
+      });
+    },
+    {
+      maxRetries: settings.maxRetries ?? DEFAULT_MAX_RETRIES,
+      baseDelayMs: settings.baseDelayMs ?? DEFAULT_BASE_DELAY_MS,
+      maxDelayMs: settings.maxDelayMs ?? DEFAULT_MAX_DELAY_MS,
+      isRetryable,
+    },
+  );
+  consistencyDebugLog("extraction-response", {
+    batchId: batch.batchId,
+    provider: provider.name,
+    responseChars: response.text.length,
+    model: response.model,
+    usage: response.usage,
+    retryCount: settings.maxRetries ?? DEFAULT_MAX_RETRIES,
+  });
+  const parsed = parseExtractionResponse(response.text);
+  if (!parsed.ok) return { kind: "rejected", reason: parsed.reason };
+  if (settings.cache !== undefined && cacheKey !== undefined) {
+    settings.cache.set(cacheKey, parsed.response);
+  }
+  return { kind: "parsed", response: parsed.response };
+}

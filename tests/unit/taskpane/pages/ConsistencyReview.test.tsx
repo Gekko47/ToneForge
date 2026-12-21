@@ -269,4 +269,39 @@ describe("ConsistencyReview page — run panel and inline consent", () => {
     unmount();
     expect(request()?.signal?.aborted).toBe(true);
   });
+
+  it("reuses the session extraction cache for an unchanged document", async () => {
+    installState({ consent: true });
+    const complete = installProvider();
+    const { onResult } = renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: SEND_LABEL }));
+    await waitFor(() => expect(onResult).toHaveBeenCalledTimes(1));
+    expect(complete).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(await screen.findByRole("button", { name: SEND_LABEL }));
+    await waitFor(() => expect(onResult).toHaveBeenCalledTimes(2));
+    expect(complete).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears the extraction cache when consent is revoked", async () => {
+    installState({ consent: true });
+    const complete = installProvider();
+    const { onResult } = renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: SEND_LABEL }));
+    await waitFor(() => expect(onResult).toHaveBeenCalledTimes(1));
+    expect(complete).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      revokeFeatureConsent("consistencyReview", "settings");
+      await Promise.resolve();
+    });
+    await userEvent.click(await screen.findByRole("switch", { name: "Allow" }));
+    await userEvent.click(await screen.findByRole("button", { name: SEND_LABEL }));
+    await waitFor(() =>
+      expect(onResult.mock.calls.filter((call) => call[0] !== null)).toHaveLength(2),
+    );
+    expect(complete).toHaveBeenCalledTimes(2);
+  });
 });

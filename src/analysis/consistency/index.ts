@@ -208,3 +208,12 @@ export {
   type ProvenanceInput,
 } from "./persistence";
 export { consistencyDebugLog } from "./debugLog";
+export {
+  CONSISTENCY_EXTRACTION_CACHE_MAX_ENTRIES,
+  CONSISTENCY_EXTRACTION_CONCURRENCY,
+  CONSISTENCY_EXTRACTION_PROMPT_VERSION,
+  CONSISTENCY_EXTRACTION_SCHEMA_VERSION,
+  createExtractionCache,
+  extractionCacheKey,
+  type ExtractionCache,
+} from "./constants";

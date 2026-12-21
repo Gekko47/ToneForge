@@ -21,6 +21,7 @@
 
 import type { LlmProvider } from "../../ai/providers/LlmProvider";
 import type { DecisionFallbackPolicy } from "../../core/domain/LlmRole";
+import { CONSISTENCY_EXTRACTION_PROMPT_VERSION, type ExtractionCache } from "./constants";
 import {
   CONSISTENCY_ACTIONABLE_CONFIDENCE,
   CONSISTENCY_DEFAULT_MAX_ADJUDICATIONS,
@@ -87,6 +88,12 @@ export interface ConsistencyRunOptions {
    */
   provider?: LlmProvider;
   /**
+   * In-memory session cache for validated extraction batches. Cleared on a
+   * cancelled run or a moved document here; the page also clears it on
+   * consent revoke, document switch and disposal.
+   */
+  cache?: ExtractionCache;
+  /**
    * The decision role's provider: bounded-ambiguity adjudication only.
    *
    * When omitted, `decisionFallbackPolicy` decides what happens to the
@@ -133,6 +140,7 @@ export interface ConsistencyRunOptions {
 
 function assertNotCancelled(options: ConsistencyRunOptions): void {
   if (options.signal?.aborted === true) {
+    options.cache?.clear();
     throw new ConsistencyRunCancelled("cancelled");
   }
 }
@@ -140,11 +148,13 @@ function assertNotCancelled(options: ConsistencyRunOptions): void {
 async function assertCurrent(options: ConsistencyRunOptions, revision: string): Promise<void> {
   assertNotCancelled(options);
   if (options.isCurrent !== undefined && !options.isCurrent()) {
+    options.cache?.clear();
     throw new ConsistencyRunCancelled("stale", "A newer consistency run replaced this one.");
   }
   if (options.currentRevision === undefined) return;
   const current = await options.currentRevision();
   if (current !== revision) {
+    options.cache?.clear();
     throw new ConsistencyRunCancelled("stale", "The document changed during the run.");
   }
 }
@@ -453,10 +463,13 @@ export async function runConsistencyReview(
         {
           now,
           ...(options.signal === undefined ? {} : { signal: options.signal }),
+          ...(options.cache === undefined ? {} : { cache: options.cache }),
+          model: options.generalModel ?? request.model,
         },
       );
     } catch (err) {
       if (options.signal?.aborted === true) {
+        options.cache?.clear();
         throw new ConsistencyRunCancelled("cancelled");
       }
       throw err;
@@ -936,7 +949,7 @@ export async function runConsistencyReview(
     const provenance = buildProvenance({
       documentFingerprint: request.document.revision,
       claimGraphSchemaVersion: String(CONSISTENCY_STORE_VERSION),
-      extractionPromptVersion: "extraction-v1",
+      extractionPromptVersion: CONSISTENCY_EXTRACTION_PROMPT_VERSION,
       // Provenance keeps the two roles separate: which model extracted, and
       // which provider/model adjudicated. A run that fell back to the general
       // model records the general provider's name here, so the audit trail
