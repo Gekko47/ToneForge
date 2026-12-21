@@ -3,9 +3,26 @@
  *
  * Family batches append their rules here and declare their `variants.*`
  * profile paths; `ruleRegistry.ts` spreads this list into `DETERMINISTIC_RULES`
- * so the existing registry audit covers them without a second registry. No
- * family rule is implemented in Batch 19, so the list is empty until Batch 20.
+ * so the existing registry audit covers them without a second registry.
  */
 import type { DeterministicRule } from "../ruleRegistry";
+import type { DeterministicFinding } from "../contracts";
+import { VARIANT_SCANNERS } from "../../../rules/variants";
+import { findUnitVariantIssues } from "../../../rules/variants/unitVariants";
 
-export const VARIANT_RULES: readonly DeterministicRule[] = [];
+export const VARIANT_RULES: readonly DeterministicRule[] = [
+  {
+    id: "language/variantUnits",
+    group: "language",
+    scope: "text",
+    category: "language.variant.units",
+    emits: ["language.variant.units"],
+    filterCategories: ["language.variant.units"],
+    profilePaths: ["variants.units.internalConsistency", "variants.units.systemMix"],
+    requiresProfile: false,
+    classification: "internal_inconsistency",
+    correctable: false,
+    analyze: (ruleContext) =>
+      findUnitVariantIssues(ruleContext, VARIANT_SCANNERS) as unknown as DeterministicFinding[],
+  },
+];

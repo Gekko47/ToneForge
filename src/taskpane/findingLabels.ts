@@ -188,6 +188,11 @@ export const FINDING_LABELS: Readonly<Record<string, FindingLabel>> = {
     parent: "Language",
     categories: { "language.listPunctuation": "List item consistency" },
   },
+  "language/variantUnits": {
+    name: "Unit consistency",
+    parent: "Language",
+    categories: { "language.variant.units": "Unit presentation" },
+  },
 
   // ── Document formatting, structure and integrity ────────────────────
   // These findings carry their category as their ruleId, so the category is

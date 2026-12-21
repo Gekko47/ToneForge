@@ -11,12 +11,33 @@
 import { z } from "zod";
 import type { StyleProfile } from "./StyleProfile";
 
+/** Sparse `variants.units` section (Batch 20). Defaults live in `resolveVariants`. */
+export const UnitsVariantsSchema = z
+  .object({
+    internalConsistency: z.boolean().optional(),
+    systemMix: z.boolean().optional(),
+  })
+  .strict();
+export type UnitsVariants = z.infer<typeof UnitsVariantsSchema>;
+
 /** The sparse persisted root. Family sections are added by later batches. */
-export const StyleProfileVariantsSchema = z.object({}).strict();
+export const StyleProfileVariantsSchema = z
+  .object({
+    units: UnitsVariantsSchema.optional(),
+  })
+  .strict();
 export type StyleProfileVariants = z.infer<typeof StyleProfileVariantsSchema>;
 
+/** The resolved/default units settings rules and the editor read. */
+export interface ResolvedUnitsVariants {
+  readonly internalConsistency: boolean;
+  readonly systemMix: boolean;
+}
+
 /** The resolved/default view rules and the editor read. */
-export type ResolvedStyleVariants = StyleProfileVariants;
+export interface ResolvedStyleVariants {
+  readonly units: ResolvedUnitsVariants;
+}
 
 export interface VariantsSource {
   readonly variants?: StyleProfileVariants | undefined;
@@ -51,8 +72,18 @@ export function pruneStyleProfileVariants(
 
 /** The default view for rules, `profilePaths` resolution and the editor. */
 export function resolveVariants(profile: VariantsSource): ResolvedStyleVariants {
-  const sparse = isPlainRecord(profile.variants) ? { ...profile.variants } : {};
-  return sparse as ResolvedStyleVariants;
+  const root: Record<string, unknown> = isPlainRecord(profile.variants)
+    ? { ...profile.variants }
+    : {};
+  const units = isPlainRecord(root.units) ? root.units : undefined;
+  return {
+    ...root,
+    units: {
+      internalConsistency:
+        typeof units?.internalConsistency === "boolean" ? units.internalConsistency : true,
+      systemMix: typeof units?.systemMix === "boolean" ? units.systemMix : false,
+    },
+  } as unknown as ResolvedStyleVariants;
 }
 
 /**
@@ -86,7 +117,9 @@ export function readVariantValue(
   variants: StyleProfileVariants | undefined,
   setting: VariantSettingShape,
 ): VariantSettingValue {
-  const root = isPlainRecord(variants) ? variants : undefined;
+  const root: Record<string, unknown> | undefined = isPlainRecord(variants)
+    ? { ...variants }
+    : undefined;
   const section = root === undefined ? undefined : root[setting.section];
   const fieldValue = isPlainRecord(section) ? section[setting.field] : undefined;
   if (typeof fieldValue === "boolean" || typeof fieldValue === "string") return fieldValue;

@@ -497,6 +497,10 @@ export const PROFILE_FIELD_PATHS: readonly string[] = [
   "structure.maxHeadingLevel",
   "structure.reportEmptyHeadings",
   "structure.reportUnknownStyles",
+
+  // Style variant families (Batches 20+; sparse optional sections).
+  "variants.units.internalConsistency",
+  "variants.units.systemMix",
 ];
 
 /**

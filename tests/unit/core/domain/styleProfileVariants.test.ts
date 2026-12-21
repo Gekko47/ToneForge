@@ -12,7 +12,6 @@ import {
   createEmptyProfile,
   deterministicProfileOf,
   StyleProfileSchema,
-  type StyleProfile,
 } from "../../../../src/core/domain/StyleProfile";
 import { createGovernanceProfile } from "../../../../src/core/domain/GovernanceProfile";
 import { resolveResolvedPolicy } from "../../../../src/core/domain/ResolvedPolicy";
@@ -22,10 +21,15 @@ function castVariants(value: unknown): StyleProfileVariants {
 }
 
 describe("StyleProfileVariants sparse root", () => {
-  it("accepts an empty root and rejects unimplemented family sections", () => {
+  it("accepts the empty root and the implemented units section only", () => {
     expect(StyleProfileVariantsSchema.parse({})).toEqual({});
+    expect(StyleProfileVariantsSchema.parse({ units: {} })).toEqual({ units: {} });
+    expect(StyleProfileVariantsSchema.parse({ units: { systemMix: true } })).toEqual({
+      units: { systemMix: true },
+    });
+    expect(StyleProfileVariantsSchema.safeParse({ units: { bogus: true } }).success).toBe(false);
     expect(StyleProfileVariantsSchema.safeParse({ spelling: {} }).success).toBe(false);
-    expect(StyleProfileVariantsSchema.safeParse({ units: {} }).success).toBe(false);
+    expect(StyleProfileVariantsSchema.safeParse({ numbers: {} }).success).toBe(false);
     expect(StyleProfileVariantsSchema.safeParse({ unknown: true }).success).toBe(false);
   });
 
@@ -51,23 +55,27 @@ describe("StyleProfileVariants sparse root", () => {
     expect(resolved.profile.variants).toEqual({});
     expect(deterministicProfileOf(profile).variants).toEqual({});
 
-    const synthetic = {
+    const withUnits = StyleProfileSchema.parse({
       ...base,
-      variants: castVariants({ demo: { enabled: true } }),
-    } as StyleProfile;
-    const projected = deterministicProfileOf(synthetic);
-    expect(projected.variants).toEqual(castVariants({ demo: { enabled: true } }));
+      variants: { units: { systemMix: true } },
+    });
+    const projected = deterministicProfileOf(withUnits);
+    expect(projected.variants).toEqual({ units: { systemMix: true } });
   });
 
   it("resolveVariants supplies the default view without mutating the profile", () => {
     const profile = createEmptyProfile("Resolve");
     const resolved = resolveVariants(profile);
-    expect(resolved).toEqual({});
-    const sparse = { ...profile, variants: castVariants({ demo: { enabled: true } }) };
-    const view = resolveVariants(sparse) as unknown as Record<string, unknown>;
-    expect(view).toEqual({ demo: { enabled: true } });
-    view.injected = true;
-    expect((sparse.variants as unknown as Record<string, unknown>).injected).toBeUndefined();
+    expect(resolved).toEqual({ units: { internalConsistency: true, systemMix: false } });
+
+    const sparse = StyleProfileSchema.parse({
+      ...profile,
+      variants: { units: { internalConsistency: false } },
+    });
+    const view = resolveVariants(sparse);
+    expect(view).toEqual({ units: { internalConsistency: false, systemMix: false } });
+    expect(view).not.toBe(sparse.variants);
+    expect(JSON.stringify(sparse.variants)).toBe('{"units":{"internalConsistency":false}}');
   });
 
   it("withStyleProfileVariants omits defaults and removes the root when cleared", () => {
@@ -91,19 +99,25 @@ describe("StyleProfileVariants sparse root", () => {
     expect(pruneStyleProfileVariants(castVariants({ demo: { list: [], flag: true } }))).toEqual(
       castVariants({ demo: { flag: true } }),
     );
+    expect(pruneStyleProfileVariants({ units: {} })).toBeUndefined();
+    expect(pruneStyleProfileVariants({ units: { systemMix: true } })).toEqual({
+      units: { systemMix: true },
+    });
   });
 
   it("reads defaults and writes sparse settings, deleting fields at default", () => {
-    const setting = { section: "demo", field: "enabled", defaultValue: false };
+    const setting = { section: "units", field: "systemMix", defaultValue: false };
     expect(readVariantValue(undefined, setting)).toBe(false);
-    const enabled = writeVariantValue(undefined, setting, true);
-    expect(enabled).toEqual(castVariants({ demo: { enabled: true } }));
-    expect(readVariantValue(enabled, setting)).toBe(true);
-    expect(writeVariantValue(enabled, setting, false)).toBeUndefined();
+    expect(writeVariantValue(undefined, setting, false)).toBeUndefined();
+    const mixed = writeVariantValue(undefined, setting, true);
+    expect(mixed).toEqual({ units: { systemMix: true } });
+    expect(readVariantValue(mixed, setting)).toBe(true);
+    expect(writeVariantValue(mixed, setting, false)).toBeUndefined();
 
-    const selected = { section: "demo", field: "mode", defaultValue: "unspecified" };
-    const strict = writeVariantValue(enabled, selected, "strict");
-    expect(strict).toEqual(castVariants({ demo: { enabled: true, mode: "strict" } }));
-    expect(writeVariantValue(strict, selected, "unspecified")).toEqual(enabled);
+    const consistency = { section: "units", field: "internalConsistency", defaultValue: true };
+    expect(writeVariantValue(mixed, consistency, true)).toEqual(mixed);
+    expect(writeVariantValue(mixed, consistency, false)).toEqual({
+      units: { internalConsistency: false, systemMix: true },
+    });
   });
 });

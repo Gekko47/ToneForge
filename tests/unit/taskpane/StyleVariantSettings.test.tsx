@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import StyleVariantSettings, {
+  VARIANT_SETTING_DESCRIPTORS,
   type VariantSettingDescriptor,
 } from "../../../src/taskpane/components/StyleVariantSettings";
 import type { StyleProfileVariants } from "../../../src/core/domain/StyleProfileVariants";
@@ -55,9 +56,39 @@ function Harness({
 }
 
 describe("StyleVariantSettings", () => {
-  it("renders nothing until a family registers a descriptor", () => {
-    const { container } = render(<StyleVariantSettings value={undefined} onChange={vi.fn()} />);
+  it("renders nothing when no descriptor is supplied", () => {
+    const { container } = render(
+      <StyleVariantSettings value={undefined} onChange={vi.fn()} descriptors={[]} />,
+    );
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("registers the units descriptors and writes the schema-valid sparse section", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<Harness descriptors={VARIANT_SETTING_DESCRIPTORS} />);
+    expect(
+      screen.getByRole("switch", { name: "Check unit consistency across the document" }),
+    ).toBeChecked();
+    const mix = screen.getByRole("switch", {
+      name: "Flag metric and imperial units mixed in one document",
+    });
+    expect(mix).not.toBeChecked();
+
+    await user.click(mix);
+    expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent(
+      '{"units":{"systemMix":true}}',
+    );
+
+    const consistency = screen.getByRole("switch", {
+      name: "Check unit consistency across the document",
+    });
+    await user.click(consistency);
+    expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent(
+      '{"units":{"systemMix":true,"internalConsistency":false}}',
+    );
+    await user.click(consistency);
+    await user.click(mix);
+    expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent("null");
   });
 
   it("renders descriptor labels and help text", () => {

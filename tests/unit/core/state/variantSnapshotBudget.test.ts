@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createEmptyProfile, StyleProfileSchema } from "../../../../src/core/domain/StyleProfile";
 import {
+  pruneStyleProfileVariants,
+  resolveVariants,
+  writeVariantValue,
+  withStyleProfileVariants,
+} from "../../../../src/core/domain/StyleProfileVariants";
+import {
   createRecord,
   newProfileId,
   REVISION_RETENTION_CAP,
@@ -14,6 +20,19 @@ const ROAMING_SETTINGS_BUDGET_BYTES = 512 * 1024;
 
 function recordWithSaves(name: string, saves: number): ProfileRecord {
   let rec = createRecord(newProfileId(), name, NOW, createEmptyProfile(name, 1));
+  Array.from({ length: saves }, (_unused, index) => index).forEach((index) => {
+    const draft = rec.draft;
+    if (!draft) throw new Error("expected the record to have a draft");
+    rec = updateDraft(rec, { ...draft, name: `${name} save ${index}` }, NOW).record;
+  });
+  return rec;
+}
+
+function unitsRecordWithSaves(name: string, saves: number): ProfileRecord {
+  const profile = withStyleProfileVariants(createEmptyProfile(name, 1), {
+    units: { systemMix: true },
+  });
+  let rec = createRecord(newProfileId(), name, NOW, profile);
   Array.from({ length: saves }, (_unused, index) => index).forEach((index) => {
     const draft = rec.draft;
     if (!draft) throw new Error("expected the record to have a draft");
@@ -67,6 +86,37 @@ describe("variant snapshot budget", () => {
     const payload = JSON.stringify(loadState());
     const bytes = new TextEncoder().encode(payload).length;
     expect(payload).not.toContain('"variants"');
+    expect(bytes).toBeLessThan(ROAMING_SETTINGS_BUDGET_BYTES / 2);
+  });
+
+  it("omits a default units section and keeps a non-default systemMix under half budget", () => {
+    expect(pruneStyleProfileVariants({ units: {} })).toBeUndefined();
+    expect(resolveVariants({ variants: {} }).units).toEqual({
+      internalConsistency: true,
+      systemMix: false,
+    });
+    expect(
+      writeVariantValue(
+        undefined,
+        { section: "units", field: "internalConsistency", defaultValue: true },
+        true,
+      ),
+    ).toBeUndefined();
+
+    const profile = withStyleProfileVariants(createEmptyProfile("Units variant", 1), {
+      units: { systemMix: true },
+    });
+    const parsed = StyleProfileSchema.parse(profile);
+    expect(parsed.variants).toEqual({ units: { systemMix: true } });
+    expect(JSON.stringify(parsed)).toContain('"systemMix":true');
+
+    const records = ["House", "Legal", "Marketing"].map((name) =>
+      unitsRecordWithSaves(name, REVISION_RETENTION_CAP + 10),
+    );
+    records.forEach(saveProfileRecord);
+    const payload = JSON.stringify(loadState());
+    expect(payload).toContain('"systemMix":true');
+    const bytes = new TextEncoder().encode(payload).length;
     expect(bytes).toBeLessThan(ROAMING_SETTINGS_BUDGET_BYTES / 2);
   });
 });

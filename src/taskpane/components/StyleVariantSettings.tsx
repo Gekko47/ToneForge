@@ -40,7 +40,26 @@ export type VariantSettingDescriptor =
     });
 
 /** Registered descriptors; family batches append theirs beside the schema field. */
-export const VARIANT_SETTING_DESCRIPTORS: readonly VariantSettingDescriptor[] = [];
+export const VARIANT_SETTING_DESCRIPTORS: readonly VariantSettingDescriptor[] = [
+  {
+    id: "units.internalConsistency",
+    section: "units",
+    field: "internalConsistency",
+    label: "Check unit consistency across the document",
+    help: "Reports measurements that mix symbols, spellings, spacing or symbol case.",
+    control: "toggle",
+    defaultValue: true,
+  },
+  {
+    id: "units.systemMix",
+    section: "units",
+    field: "systemMix",
+    label: "Flag metric and imperial units mixed in one document",
+    help: "Reports a document using both unit systems as a possible inconsistency.",
+    control: "toggle",
+    defaultValue: false,
+  },
+];
 
 const useStyles = makeStyles({
   root: {

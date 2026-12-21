@@ -8,6 +8,7 @@
 import { z } from "zod";
 import { VARIANT_FAMILIES, type VariantFamily } from "../../shared/utils/variantKey";
 import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
+import type { StyleProfileVariants } from "../../core/domain/StyleProfileVariants";
 
 export type { VariantFamily };
 export { VARIANT_FAMILIES };
@@ -101,6 +102,15 @@ export interface VariantTallyContext {
     };
   };
   readonly examinedNodes: readonly DocumentNode[];
+}
+
+/** The minimal rule-context shape a variant rule body reads (structurally compatible). */
+export interface VariantRuleContext extends VariantTallyContext {
+  readonly policy: {
+    readonly profile: {
+      readonly variants?: StyleProfileVariants | undefined;
+    };
+  };
 }
 
 /** A deterministic profile patch proposed by `update_profile` (Batch 26). */

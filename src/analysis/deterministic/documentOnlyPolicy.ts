@@ -23,6 +23,7 @@ import { ruleById } from "./ruleRegistry";
 export const DOCUMENT_ONLY_RULE_IDS = [
   "language/delimiterPairing",
   "language/dateAmbiguous",
+  "language/variantUnits",
   "integrity/emptyHeading",
   "integrity/unknownStyle",
 ] as const;
