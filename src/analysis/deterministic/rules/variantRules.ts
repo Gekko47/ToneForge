@@ -9,6 +9,7 @@ import type { DeterministicRule } from "../ruleRegistry";
 import type { DeterministicFinding } from "../contracts";
 import { VARIANT_SCANNERS } from "../../../rules/variants";
 import { findUnitVariantIssues } from "../../../rules/variants/unitVariants";
+import { findNumberVariantIssues } from "../../../rules/variants/numberDateVariants";
 
 export const VARIANT_RULES: readonly DeterministicRule[] = [
   {
@@ -24,5 +25,19 @@ export const VARIANT_RULES: readonly DeterministicRule[] = [
     correctable: false,
     analyze: (ruleContext) =>
       findUnitVariantIssues(ruleContext, VARIANT_SCANNERS) as unknown as DeterministicFinding[],
+  },
+  {
+    id: "language/variantNumbers",
+    group: "language",
+    scope: "text",
+    category: "language.variant.numbers",
+    emits: ["language.variant.numbers"],
+    filterCategories: ["language.variant.numbers"],
+    profilePaths: ["variants.numbers.internalConsistency"],
+    requiresProfile: false,
+    classification: "internal_inconsistency",
+    correctable: false,
+    analyze: (ruleContext) =>
+      findNumberVariantIssues(ruleContext, VARIANT_SCANNERS) as unknown as DeterministicFinding[],
   },
 ];

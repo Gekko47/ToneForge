@@ -141,11 +141,12 @@ export const DETERMINISTIC_REPORTED_ONLY_CATEGORIES: ReadonlySet<string> = new S
    */
   "language.listPunctuation",
   /*
-   * S6 units and internal-consistency variant families. The variant layer
-   * reports minority occurrences and possible inconsistencies; turning a
-   * chosen group form into an exact correction belongs to the decision card.
+   * Variant families (units, numbers and dates). The variant layer reports
+   * minority occurrences and possible inconsistencies; turning a chosen group
+   * form into an exact correction belongs to the decision card.
    */
   "language.variant.units",
+  "language.variant.numbers",
   /*
    * A4: the clock convention. `9 pm` and `21:00` are not two spellings of one
    * string — converting between them decides which half of the day the time is

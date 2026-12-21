@@ -20,10 +20,19 @@ export const UnitsVariantsSchema = z
   .strict();
 export type UnitsVariants = z.infer<typeof UnitsVariantsSchema>;
 
+/** Sparse `variants.numbers` section (Batch 21). Defaults live in `resolveVariants`. */
+export const NumbersVariantsSchema = z
+  .object({
+    internalConsistency: z.boolean().optional(),
+  })
+  .strict();
+export type NumbersVariants = z.infer<typeof NumbersVariantsSchema>;
+
 /** The sparse persisted root. Family sections are added by later batches. */
 export const StyleProfileVariantsSchema = z
   .object({
     units: UnitsVariantsSchema.optional(),
+    numbers: NumbersVariantsSchema.optional(),
   })
   .strict();
 export type StyleProfileVariants = z.infer<typeof StyleProfileVariantsSchema>;
@@ -34,9 +43,15 @@ export interface ResolvedUnitsVariants {
   readonly systemMix: boolean;
 }
 
+/** The resolved/default numbers settings rules and the editor read. */
+export interface ResolvedNumbersVariants {
+  readonly internalConsistency: boolean;
+}
+
 /** The resolved/default view rules and the editor read. */
 export interface ResolvedStyleVariants {
   readonly units: ResolvedUnitsVariants;
+  readonly numbers: ResolvedNumbersVariants;
 }
 
 export interface VariantsSource {
@@ -76,12 +91,17 @@ export function resolveVariants(profile: VariantsSource): ResolvedStyleVariants 
     ? { ...profile.variants }
     : {};
   const units = isPlainRecord(root.units) ? root.units : undefined;
+  const numbers = isPlainRecord(root.numbers) ? root.numbers : undefined;
   return {
     ...root,
     units: {
       internalConsistency:
         typeof units?.internalConsistency === "boolean" ? units.internalConsistency : true,
       systemMix: typeof units?.systemMix === "boolean" ? units.systemMix : false,
+    },
+    numbers: {
+      internalConsistency:
+        typeof numbers?.internalConsistency === "boolean" ? numbers.internalConsistency : true,
     },
   } as unknown as ResolvedStyleVariants;
 }

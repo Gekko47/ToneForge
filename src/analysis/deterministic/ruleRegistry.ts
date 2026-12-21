@@ -501,6 +501,7 @@ export const PROFILE_FIELD_PATHS: readonly string[] = [
   // Style variant families (Batches 20+; sparse optional sections).
   "variants.units.internalConsistency",
   "variants.units.systemMix",
+  "variants.numbers.internalConsistency",
 ];
 
 /**

@@ -270,6 +270,7 @@ export function collectVariantTally(
         index,
         configuredExceptions: exceptionSet,
         protectedNode: node.includedInGovernance === false,
+        skipProperNameCheck: mapped.family === "numbers",
       });
       if (reason === undefined) {
         const fresh: VariantOccurrence = mapped;

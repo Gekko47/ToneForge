@@ -59,6 +59,15 @@ export const VARIANT_SETTING_DESCRIPTORS: readonly VariantSettingDescriptor[] = 
     control: "toggle",
     defaultValue: false,
   },
+  {
+    id: "numbers.internalConsistency",
+    section: "numbers",
+    field: "internalConsistency",
+    label: "Check number and date consistency across the document",
+    help: "Reports mixed separators, date shapes, times, ranges, percentages, currency and ordinals.",
+    control: "toggle",
+    defaultValue: true,
+  },
 ];
 
 const useStyles = makeStyles({

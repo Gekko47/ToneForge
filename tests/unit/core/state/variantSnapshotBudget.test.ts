@@ -5,6 +5,7 @@ import {
   resolveVariants,
   writeVariantValue,
   withStyleProfileVariants,
+  type StyleProfileVariants,
 } from "../../../../src/core/domain/StyleProfileVariants";
 import {
   createRecord,
@@ -28,10 +29,12 @@ function recordWithSaves(name: string, saves: number): ProfileRecord {
   return rec;
 }
 
-function unitsRecordWithSaves(name: string, saves: number): ProfileRecord {
-  const profile = withStyleProfileVariants(createEmptyProfile(name, 1), {
-    units: { systemMix: true },
-  });
+function variantRecordWithSaves(
+  name: string,
+  saves: number,
+  variants: StyleProfileVariants,
+): ProfileRecord {
+  const profile = withStyleProfileVariants(createEmptyProfile(name, 1), variants);
   let rec = createRecord(newProfileId(), name, NOW, profile);
   Array.from({ length: saves }, (_unused, index) => index).forEach((index) => {
     const draft = rec.draft;
@@ -111,11 +114,43 @@ describe("variant snapshot budget", () => {
     expect(JSON.stringify(parsed)).toContain('"systemMix":true');
 
     const records = ["House", "Legal", "Marketing"].map((name) =>
-      unitsRecordWithSaves(name, REVISION_RETENTION_CAP + 10),
+      variantRecordWithSaves(name, REVISION_RETENTION_CAP + 10, {
+        units: { systemMix: true },
+      }),
     );
     records.forEach(saveProfileRecord);
     const payload = JSON.stringify(loadState());
     expect(payload).toContain('"systemMix":true');
+    const bytes = new TextEncoder().encode(payload).length;
+    expect(bytes).toBeLessThan(ROAMING_SETTINGS_BUDGET_BYTES / 2);
+  });
+
+  it("omits a default numbers section and keeps a non-default toggle under half budget", () => {
+    expect(pruneStyleProfileVariants({ numbers: {} })).toBeUndefined();
+    expect(resolveVariants({ variants: {} }).numbers).toEqual({ internalConsistency: true });
+    expect(
+      writeVariantValue(
+        undefined,
+        { section: "numbers", field: "internalConsistency", defaultValue: true },
+        true,
+      ),
+    ).toBeUndefined();
+
+    const profile = withStyleProfileVariants(createEmptyProfile("Numbers variant", 1), {
+      numbers: { internalConsistency: false },
+    });
+    const parsed = StyleProfileSchema.parse(profile);
+    expect(parsed.variants).toEqual({ numbers: { internalConsistency: false } });
+    expect(JSON.stringify(parsed)).toContain('"internalConsistency":false');
+
+    const records = ["House", "Legal", "Marketing"].map((name) =>
+      variantRecordWithSaves(name, REVISION_RETENTION_CAP + 10, {
+        numbers: { internalConsistency: false },
+      }),
+    );
+    records.forEach(saveProfileRecord);
+    const payload = JSON.stringify(loadState());
+    expect(payload).toContain('"internalConsistency":false');
     const bytes = new TextEncoder().encode(payload).length;
     expect(bytes).toBeLessThan(ROAMING_SETTINGS_BUDGET_BYTES / 2);
   });

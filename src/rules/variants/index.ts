@@ -61,12 +61,17 @@ export {
 export { roundTripCheck, type VariantFamilyAdapter, type VariantRoundTripSample } from "./adapter";
 export { VARIANT_KEY_ENTRIES, variantKey, type VariantKeyEntry } from "./variantKey";
 export { UNIT_VARIANTS_ADAPTER, findUnitVariantIssues } from "./unitVariants";
+export { NUMBER_DATE_ADAPTER, findNumberVariantIssues } from "./numberDateVariants";
 import type { VariantFamilyAdapter } from "./adapter";
+import { NUMBER_DATE_ADAPTER } from "./numberDateVariants";
 import { UNIT_VARIANTS_ADAPTER } from "./unitVariants";
 import type { VariantScanner } from "./types";
 
 /** Registered family adapters; family batches append their own here. */
-export const VARIANT_ADAPTERS: readonly VariantFamilyAdapter[] = [UNIT_VARIANTS_ADAPTER];
+export const VARIANT_ADAPTERS: readonly VariantFamilyAdapter[] = [
+  UNIT_VARIANTS_ADAPTER,
+  NUMBER_DATE_ADAPTER,
+];
 
 /** Stable scanner registry identity, derived from the registered adapters. */
 export const VARIANT_SCANNERS: readonly VariantScanner[] = VARIANT_ADAPTERS.map(

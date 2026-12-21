@@ -91,6 +91,22 @@ describe("StyleVariantSettings", () => {
     expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent("null");
   });
 
+  it("registers the numbers descriptor and writes the schema-valid sparse section", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<Harness descriptors={VARIANT_SETTING_DESCRIPTORS} />);
+    const consistency = screen.getByRole("switch", {
+      name: "Check number and date consistency across the document",
+    });
+    expect(consistency).toBeChecked();
+
+    await user.click(consistency);
+    expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent(
+      '{"numbers":{"internalConsistency":false}}',
+    );
+    await user.click(consistency);
+    expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent("null");
+  });
+
   it("renders descriptor labels and help text", () => {
     render(<Harness descriptors={[TOGGLE, SELECT]} />);
     expect(screen.getByRole("heading", { name: "Variants" })).toBeInTheDocument();

@@ -151,6 +151,11 @@ export interface ExemptionQuery {
   readonly index: NodeExemptionIndex;
   readonly configuredExceptions?: ReadonlySet<string>;
   readonly protectedNode?: boolean;
+  /**
+   * Number, date and currency forms are never proper names; their family skips
+   * the capitalised-mid-sentence heuristic (quotes, code and URLs still apply).
+   */
+  readonly skipProperNameCheck?: boolean;
 }
 
 /** The exemption reason for one occurrence, or `undefined` when it counts. */
@@ -161,6 +166,7 @@ export function findExemptionReason(query: ExemptionQuery): ExemptionReason | un
   }
   const masked = overlappingReason(query.index.ranges, query.start, query.end);
   if (masked !== undefined) return masked;
+  if (query.skipProperNameCheck === true) return undefined;
   return isProperNameMidSentence(query.text, query.start, query.end) ? "properName" : undefined;
 }
 

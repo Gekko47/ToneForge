@@ -21,15 +21,19 @@ function castVariants(value: unknown): StyleProfileVariants {
 }
 
 describe("StyleProfileVariants sparse root", () => {
-  it("accepts the empty root and the implemented units section only", () => {
+  it("accepts the empty root and the implemented units and numbers sections only", () => {
     expect(StyleProfileVariantsSchema.parse({})).toEqual({});
     expect(StyleProfileVariantsSchema.parse({ units: {} })).toEqual({ units: {} });
     expect(StyleProfileVariantsSchema.parse({ units: { systemMix: true } })).toEqual({
       units: { systemMix: true },
     });
+    expect(StyleProfileVariantsSchema.parse({ numbers: {} })).toEqual({ numbers: {} });
+    expect(StyleProfileVariantsSchema.parse({ numbers: { internalConsistency: false } })).toEqual({
+      numbers: { internalConsistency: false },
+    });
     expect(StyleProfileVariantsSchema.safeParse({ units: { bogus: true } }).success).toBe(false);
+    expect(StyleProfileVariantsSchema.safeParse({ numbers: { bogus: true } }).success).toBe(false);
     expect(StyleProfileVariantsSchema.safeParse({ spelling: {} }).success).toBe(false);
-    expect(StyleProfileVariantsSchema.safeParse({ numbers: {} }).success).toBe(false);
     expect(StyleProfileVariantsSchema.safeParse({ unknown: true }).success).toBe(false);
   });
 
@@ -66,16 +70,24 @@ describe("StyleProfileVariants sparse root", () => {
   it("resolveVariants supplies the default view without mutating the profile", () => {
     const profile = createEmptyProfile("Resolve");
     const resolved = resolveVariants(profile);
-    expect(resolved).toEqual({ units: { internalConsistency: true, systemMix: false } });
+    expect(resolved).toEqual({
+      units: { internalConsistency: true, systemMix: false },
+      numbers: { internalConsistency: true },
+    });
 
     const sparse = StyleProfileSchema.parse({
       ...profile,
-      variants: { units: { internalConsistency: false } },
+      variants: { units: { internalConsistency: false }, numbers: { internalConsistency: false } },
     });
     const view = resolveVariants(sparse);
-    expect(view).toEqual({ units: { internalConsistency: false, systemMix: false } });
+    expect(view).toEqual({
+      units: { internalConsistency: false, systemMix: false },
+      numbers: { internalConsistency: false },
+    });
     expect(view).not.toBe(sparse.variants);
-    expect(JSON.stringify(sparse.variants)).toBe('{"units":{"internalConsistency":false}}');
+    expect(JSON.stringify(sparse.variants)).toBe(
+      '{"units":{"internalConsistency":false},"numbers":{"internalConsistency":false}}',
+    );
   });
 
   it("withStyleProfileVariants omits defaults and removes the root when cleared", () => {
@@ -100,6 +112,7 @@ describe("StyleProfileVariants sparse root", () => {
       castVariants({ demo: { flag: true } }),
     );
     expect(pruneStyleProfileVariants({ units: {} })).toBeUndefined();
+    expect(pruneStyleProfileVariants({ numbers: {} })).toBeUndefined();
     expect(pruneStyleProfileVariants({ units: { systemMix: true } })).toEqual({
       units: { systemMix: true },
     });
