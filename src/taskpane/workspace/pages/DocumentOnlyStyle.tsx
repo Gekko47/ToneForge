@@ -11,10 +11,22 @@ import { Breadcrumb } from "../../shell";
 import { parentRoute } from "../../routes";
 import { LoadingState } from "../../components/common/LoadingState";
 import { occurrenceKey } from "../../occurrenceIdentity";
+import { isTrackedEditingEnabled } from "../../../reformat";
+import { goToFinding } from "../../findingNavigation";
+import { useToaster } from "../../components/common/useToast";
 import CoverageNotice from "../components/CoverageNotice";
 import ReviewItemCard from "../components/ReviewItemCard";
+import StyleDocumentSummary from "../components/StyleDocumentSummary";
 import { useDocumentOnlyReview } from "../useDocumentOnlyReview";
 import { buildStyleItems } from "../presenters/styleItems";
+import { groupRecheckStatus } from "../presenters/styleGroupItems";
+import {
+  buildStyleSummaryRows,
+  styleGroupToast,
+  trackedOffConfirmation,
+} from "../presenters/styleGroupSummary";
+import { occurrenceTargetFinding } from "../styleGroupTargets";
+import { useStyleGroupApply } from "../useStyleGroupApply";
 import type { ItemStatus } from "../statuses";
 
 const useStyles = makeStyles({
@@ -79,9 +91,28 @@ export default function DocumentOnlyStyle({
   onOpenProfile,
 }: DocumentOnlyStyleProps): React.ReactNode {
   const styles = useStyles();
-  const { status, report, error, retry } = useDocumentOnlyReview();
+  const { toaster, notify } = useToaster();
+  const { status, report, error, retry, rescan } = useDocumentOnlyReview();
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [statuses, setStatuses] = useState<Record<string, ItemStatus>>({});
+  const oneClickConfirmation = trackedOffConfirmation(isTrackedEditingEnabled());
+  const styleGroupApply = useStyleGroupApply({
+    report,
+    onApplied: async (outcome, groupKey) => {
+      if (!outcome.verified) {
+        notify(outcome.refusal ?? "Apply failed. Try again or skip this group.", "error");
+        return;
+      }
+      notify(styleGroupToast(outcome.changedCount), "success");
+      const next = await rescan();
+      if (next === null) return;
+      const checked = groupRecheckStatus(next, groupKey);
+      setStatuses((current) => ({
+        ...current,
+        [groupKey]: checked.status,
+      }));
+    },
+  });
 
   const presenter = useMemo(() => {
     if (report === null) return null;
@@ -97,10 +128,28 @@ export default function DocumentOnlyStyle({
         const next = report.findings[(index + 1) % report.findings.length];
         if (next !== undefined) setExpandedKey(occurrenceKey(next));
       },
+      applyChoice: (group, optionId) => {
+        void styleGroupApply.apply(group.groupKey, optionId);
+      },
+      goToOccurrence: (_group, occurrence) => {
+        void goToFinding(occurrenceTargetFinding(occurrence));
+      },
+      skipGroup: (group) => {
+        setStatuses((current) => ({ ...current, [group.groupKey]: "acknowledged" }));
+      },
+      ignoreGroup: (group) => {
+        setStatuses((current) => ({ ...current, [group.groupKey]: "notAnIssue" }));
+      },
+      nextGroup: (group) => {
+        const index = report.variantGroups.findIndex((entry) => entry.groupKey === group.groupKey);
+        const next = report.variantGroups[(index + 1) % report.variantGroups.length];
+        if (next !== undefined) setExpandedKey(next.groupKey);
+      },
     });
-  }, [report]);
+  }, [report, styleGroupApply.apply]);
 
   const items = presenter?.items ?? [];
+  const summaryRows = report === null ? [] : buildStyleSummaryRows(report);
   const requestedKey =
     expandedKey === null ? (items[0]?.key ?? null) : expandedKey === "" ? null : expandedKey;
   const activeKey =
@@ -156,6 +205,13 @@ export default function DocumentOnlyStyle({
                   .join(", ")}): requires a style profile.`}
               </p>
             ) : null}
+            {summaryRows.length > 0 ? (
+              <StyleDocumentSummary
+                rows={summaryRows}
+                selectedKey={expandedKey}
+                onSelect={(groupKey) => setExpandedKey(groupKey)}
+              />
+            ) : null}
             {items.length === 0 ? (
               <p className={styles.note}>No consistency issues found.</p>
             ) : (
@@ -170,6 +226,7 @@ export default function DocumentOnlyStyle({
                     onResolution={(reviewItem, resolution) => {
                       presenter?.onResolution(reviewItem, resolution);
                     }}
+                    oneClickConfirmation={oneClickConfirmation}
                   />
                 ))}
               </div>
@@ -177,6 +234,7 @@ export default function DocumentOnlyStyle({
           </div>
         ) : null}
       </section>
+      {toaster}
     </div>
   );
 }

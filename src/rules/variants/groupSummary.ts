@@ -75,7 +75,7 @@ type ResolutionOptionId = ResolutionOption["id"];
 
 function changeLabel(total: number, target: "profile" | "document"): string {
   const noun = total === 1 ? "occurrence" : "occurrences";
-  return `Change ${total} ${noun} to match your ${target}`;
+  return `Change ${total} ${noun} to match ${target === "profile" ? "your profile" : "the document"}`;
 }
 
 function resolution(
@@ -201,7 +201,13 @@ function adoptFormOptions(
       );
     }
     const counts = renderCounts(targets, form.formId, adapter);
-    return resolution(id, `Use "${label}" throughout`, counts.changeCount, counts.manualCount);
+    const noun = targets.length === 1 ? "occurrence" : "occurrences";
+    return resolution(
+      id,
+      `Change ${targets.length} ${noun} to use "${label}" throughout`,
+      counts.changeCount,
+      counts.manualCount,
+    );
   });
 }
 

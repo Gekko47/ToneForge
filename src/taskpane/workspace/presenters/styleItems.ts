@@ -7,6 +7,11 @@ import type {
 import { occurrenceKey } from "../../occurrenceIdentity";
 import type { ReviewItem, ReviewPassage } from "../reviewItem";
 import type { ResolutionOption } from "../resolutions";
+import {
+  buildStyleGroupItems,
+  STYLE_GROUP_ITEM_CLASS,
+  type StyleGroupItemActions,
+} from "./styleGroupItems";
 
 export const STYLE_RESOLUTION_IDS = {
   accept: "style-accept",
@@ -17,7 +22,7 @@ export const STYLE_RESOLUTION_IDS = {
   next: "style-next",
 } as const;
 
-export interface StyleItemActions {
+export interface StyleItemActions extends StyleGroupItemActions {
   accept?: (finding: DeterministicFinding) => void;
   acceptAllOfType?: (group: DeterministicFindingGroup) => void;
   goTo?: (finding: DeterministicFinding) => void;
@@ -255,17 +260,29 @@ export function buildStyleItems(
   report: DeterministicReviewReport,
   actions: StyleItemActions = {},
 ): StyleItemsResult {
+  const groupPresenter = buildStyleGroupItems(report, actions);
+  const groupKeys = new Set(groupPresenter.items.map((item) => item.key));
   const findings = new Map<string, DeterministicFinding>();
   const groups = new Map<string, DeterministicFindingGroup>();
-  const items = report.findings.map((finding) => {
-    const key = occurrenceKey(finding);
-    findings.set(key, finding);
-    const group = groupFor(finding, report);
-    if (group !== undefined) groups.set(key, group);
-    return itemFor(finding, report, actions);
-  });
+  const findingItems = report.findings
+    .filter((finding) => {
+      const groupKey = finding.deterministic?.groupKey;
+      return groupKey === undefined || !groupKeys.has(groupKey);
+    })
+    .map((finding) => {
+      const key = occurrenceKey(finding);
+      findings.set(key, finding);
+      const group = groupFor(finding, report);
+      if (group !== undefined) groups.set(key, group);
+      return itemFor(finding, report, actions);
+    });
+  const items = [...groupPresenter.items, ...findingItems];
 
   function onResolution(item: ReviewItem, resolution: ResolutionOption): void {
+    if (item.itemClass === STYLE_GROUP_ITEM_CLASS) {
+      groupPresenter.onResolution(item, resolution);
+      return;
+    }
     const finding = findings.get(item.key);
     if (finding === undefined) return;
     switch (resolution.id) {

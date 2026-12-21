@@ -87,8 +87,9 @@ without Office mocks; `vitest.config.ts` coverage thresholds.
 
 `src/taskpane/workspace/presenters` and `components` never import runtime
 `analysis/` or `reformat/`; presenters may import analysis report **types**
-only (`import type`, enforced by an architecture source scan) and actions arrive
-as injected callbacks. `recheck` may import `core/domain`, `shared/utils`, pure
+only (`import type`, enforced by an architecture source scan), pure
+`rules/variants` resolution helpers and reach actions as injected callbacks.
+`recheck` may import `core/domain`, `shared/utils`, pure
 `analysis/structure` and read-only `word/documentReader`; it never reaches `ai`,
 `reformat`, `changes`, the revision adapter, the Word barrel or the store.
 

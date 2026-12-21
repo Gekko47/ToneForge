@@ -15,6 +15,7 @@ import {
   type VariantFamily,
   type VariantFamilyAdapter,
   type VariantGroupSummary,
+  type VariantOccurrence,
 } from "../../rules/variants";
 
 export interface VariantReportCoverage {
@@ -26,6 +27,7 @@ export interface VariantReportCoverage {
 
 export interface VariantReport {
   readonly variantGroups: readonly VariantGroupSummary[];
+  readonly variantOccurrences: readonly VariantOccurrence[];
   readonly coverage: VariantReportCoverage;
 }
 
@@ -50,6 +52,7 @@ export function buildVariantReport(
   if (adapters.length === 0) {
     return {
       variantGroups: [],
+      variantOccurrences: [],
       coverage: {
         nonExemptCount: 0,
         exemptCount: 0,
@@ -66,6 +69,7 @@ export function buildVariantReport(
   });
   return {
     variantGroups: summariseGroups(tally, adapters, ruleContext.policy, existingFindings),
+    variantOccurrences: tally.occurrences,
     coverage: {
       nonExemptCount: tally.nonExemptCount,
       exemptCount: tally.exemptCount,

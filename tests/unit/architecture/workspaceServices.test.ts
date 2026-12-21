@@ -15,6 +15,7 @@ const SERVICES = [
   "semanticService.ts",
   "recheckService.ts",
   "valueAlignmentService.ts",
+  "styleResolutionService.ts",
 ] as const;
 
 const COMMON_READERS = [
@@ -29,6 +30,7 @@ const SERVICE_ALLOWLISTS: Record<(typeof SERVICES)[number], readonly string[]> =
     "analysis/deterministic/documentOnlyPolicy",
     "analysis/deterministic/deterministicReviewEngine",
   ],
+  "styleResolutionService.ts": ["reformat/styleResolutionApply"],
   "semanticService.ts": [
     "analysis/semantic/semanticReviewEngine",
     "analysis/semantic/preservationValidator",

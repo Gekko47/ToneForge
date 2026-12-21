@@ -14,9 +14,11 @@ import { RecheckSpecSchema, ResolutionOptionSchema } from "./resolutions";
 export { EngineIdSchema, STANDARD_DECISIONS, ITEM_STATUSES } from "./statuses";
 export {
   ChangePreviewSchema,
+  ManualEditSchema,
   RecheckSpecSchema,
   ResolutionOptionSchema,
   type ChangePreview,
+  type ManualEdit,
   type RecheckOutcome,
   type RecheckSpec,
   type ResolutionKind,

@@ -135,6 +135,8 @@ export interface ReviewItemCardProps {
   onResolution: (item: ReviewItem, resolution: ResolutionOption) => void;
   /** Related-finding chips, supplied by a later batch's presenter. */
   related?: React.ReactNode;
+  /** Shown instead of applying immediately when tracked editing is off. */
+  oneClickConfirmation?: string | null | undefined;
 }
 
 export default function ReviewItemCard({
@@ -145,6 +147,7 @@ export default function ReviewItemCard({
   onToggle,
   onResolution,
   related,
+  oneClickConfirmation = null,
 }: ReviewItemCardProps): React.ReactNode {
   const styles = useStyles();
   const baseId = useId().replace(/:/g, "");
@@ -208,6 +211,7 @@ export default function ReviewItemCard({
             itemKey={item.key}
             resolutions={item.resolutions}
             onSelect={(resolution) => onResolution(item, resolution)}
+            oneClickConfirmation={oneClickConfirmation}
           />
           {related !== undefined && related !== null ? (
             <div className={styles.related}>{related}</div>

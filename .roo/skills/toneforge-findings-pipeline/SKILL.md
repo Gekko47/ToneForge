@@ -48,7 +48,7 @@ Findings (deterministic, formatting, semantic, consistency)
 6. **Preview is not Apply.** Preview renders the plan. Only explicit approval reaches the adapter, and the plan-level Apply is the single commit action.
 7. **A name comes from a declaration.** Finding groups take their names from [`findingLabels.ts`](../../../src/taskpane/findingLabels.ts:1), keyed by the key the projection groups by. Do not fall back to a category string or camelCase leaf (ADR-0155).
 8. **Applied is verified, not assumed.** [`applyReviewedPlan`](../../../src/reformat/orchestrator.ts:1332) reports mutation and verification separately; readback confirms every change rather than stopping at the first mismatch.
-9. **Report-only variants stay report-only.** `language/variant*` categories have no planner entry and carry `correctionAvailable: false`; serial comma (`language.variant.punctuation.serialComma`) is report-only under the ADR-0154 R4 amendment — `unspecified` is a `possible_inconsistency`, an explicit `serial`/`nonSerial` preference is a `policy_violation`, and neither gets a correction.
+9. **Rule variants stay report-only; resolution findings are the only variant changes.** `language/variant*` rule findings carry `correctionAvailable: false` and produce no change. A decision-card resolution built by [`buildResolution`](../../../src/rules/variants/resolutions.ts:1) emits ordinary `Finding`s with `correctionAvailable: true`, `deterministic.groupKey` and a `language/variant*` rule id; `planDeterministicChange` admits only those through a guarded branch and still refuses rule findings. Serial comma (`language.variant.punctuation.serialComma`) has no planner or resolution path — `unspecified` is a `possible_inconsistency`, an explicit `serial`/`nonSerial` preference is a `policy_violation`, and neither gets a correction.
 
 ## Gate map
 
@@ -90,6 +90,7 @@ Run the mirrored tests for the changed module plus `npx tsc --noEmit`; then
 - [`deterministicChanges.ts`](../../../src/changes/deterministicChanges.ts:1) — correctable vs report-only categories
 - [`staleGuard.ts`](../../../src/changes/staleGuard.ts:1), [`preconditions.ts`](../../../src/changes/preconditions.ts:1), [`conflictDetector.ts`](../../../src/changes/conflictDetector.ts:1)
 - [`orchestrator.ts`](../../../src/reformat/orchestrator.ts:1) — reviewed apply and readback
+- [`resolutions.ts`](../../../src/rules/variants/resolutions.ts:1) and [`styleResolutionApply.ts`](../../../src/reformat/styleResolutionApply.ts:1) — variant group decisions to findings to a reviewed plan
 - [`findingLabels.ts`](../../../src/taskpane/findingLabels.ts:1), [`coverageVerdict.ts`](../../../src/taskpane/coverageVerdict.ts:1), [`reviewGate.ts`](../../../src/taskpane/reviewGate.ts:1)
 - [`docs/ux-state-matrix.md`](../../../docs/ux-state-matrix.md:1) — review states and consequences
 - [`docs/decision-log.md`](../../../docs/decision-log.md:1) — ADR-0097, ADR-0155, ADR-0156

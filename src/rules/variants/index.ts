@@ -26,6 +26,7 @@ export {
   VARIANT_GROUP_STATUSES,
   VariantFamilySchema,
   VariantGroupStatusSchema,
+  VariantOccurrenceSchema,
   VariantProfileExpectationSchema,
 } from "./types";
 export {
@@ -70,20 +71,12 @@ export {
   findTypographyVariantIssues,
 } from "./typographyVariants";
 export { SERIAL_COMMA_GROUP, SERIAL_COMMA_SCANNER, scanSerialComma } from "./serialComma";
-import type { VariantFamilyAdapter } from "./adapter";
-import { NUMBER_DATE_ADAPTER } from "./numberDateVariants";
-import { TYPOGRAPHY_ADAPTER } from "./typographyVariants";
-import { UNIT_VARIANTS_ADAPTER } from "./unitVariants";
-import type { VariantScanner } from "./types";
-
-/** Registered family adapters; family batches append their own here. */
-export const VARIANT_ADAPTERS: readonly VariantFamilyAdapter[] = [
-  UNIT_VARIANTS_ADAPTER,
-  NUMBER_DATE_ADAPTER,
-  TYPOGRAPHY_ADAPTER,
-];
-
-/** Stable scanner registry identity, derived from the registered adapters. */
-export const VARIANT_SCANNERS: readonly VariantScanner[] = VARIANT_ADAPTERS.map(
-  (adapter) => adapter.scanner,
-);
+export { VARIANT_ADAPTERS, VARIANT_SCANNERS } from "./registry";
+export {
+  buildResolution,
+  mergeResolutionFindings,
+  type BuildResolutionOptions,
+  type VariantManualEdit,
+  type VariantResolution,
+} from "./resolutions";
+export { ruleInfoFor, type RuleInfo } from "./resolutionRules";

@@ -56,6 +56,11 @@ export interface ToFixTrayProps {
   notes?: Readonly<Record<string, string>> | undefined;
   onResolution: (item: ReviewItem, resolution: ResolutionOption) => void;
   onCopyLog: (text: string) => void;
+  /** Shown instead of applying immediately when tracked editing is off. */
+  oneClickConfirmation?: string | null | undefined;
+  /** Controlled expansion (the style summary opens a group card). */
+  expandedKey?: string | null | undefined;
+  onExpandedKeyChange?: ((key: string | null) => void) | undefined;
 }
 
 export default function ToFixTray({
@@ -64,9 +69,14 @@ export default function ToFixTray({
   notes,
   onResolution,
   onCopyLog,
+  oneClickConfirmation = null,
+  expandedKey: controlledExpandedKey,
+  onExpandedKeyChange,
 }: ToFixTrayProps): React.ReactNode {
   const styles = useStyles();
-  const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  const [internalExpandedKey, setInternalExpandedKey] = useState<string | null>(null);
+  const expandedKey =
+    controlledExpandedKey === undefined ? internalExpandedKey : controlledExpandedKey;
 
   let resolved = 0;
   items.forEach((item) => {
@@ -75,7 +85,9 @@ export default function ToFixTray({
   const open = items.length - resolved;
 
   function toggle(key: string): void {
-    setExpandedKey((current) => (current === key ? null : key));
+    const next = expandedKey === key ? null : key;
+    if (onExpandedKeyChange === undefined) setInternalExpandedKey(next);
+    else onExpandedKeyChange(next);
   }
 
   return (
@@ -104,6 +116,7 @@ export default function ToFixTray({
                 expanded={expandedKey === item.key}
                 onToggle={toggle}
                 onResolution={onResolution}
+                oneClickConfirmation={oneClickConfirmation}
               />
             </li>
           ))}

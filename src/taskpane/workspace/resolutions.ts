@@ -35,6 +35,16 @@ export const ChangePreviewSchema = z
   .strict();
 export type ChangePreview = z.infer<typeof ChangePreviewSchema>;
 
+/** One occurrence a style resolution can only describe, not change automatically. */
+export const ManualEditSchema = z
+  .object({
+    before: z.string(),
+    location: z.string().trim().min(1),
+    reason: z.string().trim().min(1),
+  })
+  .strict();
+export type ManualEdit = z.infer<typeof ManualEditSchema>;
+
 export interface RecheckOutcome {
   status: z.infer<typeof ItemStatusSchema>;
   note?: string;
@@ -69,6 +79,14 @@ export const ResolutionOptionSchema = z
     disabledReason: z.string().trim().min(1).optional(),
     preview: PreviewSchema.optional(),
     needs: z.array(ResolutionNeedSchema).optional(),
+    /** True for a Style group choice that selects before Apply. */
+    choice: z.boolean().optional(),
+    /** True when this option is the group's preselected primary action. */
+    preselected: z.boolean().optional(),
+    /** True when pressing this preselected option applies in one press. */
+    oneClick: z.boolean().optional(),
+    /** Occurrences this option can only describe for manual editing. */
+    manual: z.array(ManualEditSchema).optional(),
   })
   .strict()
   .superRefine((resolution, context) => {

@@ -430,6 +430,21 @@ export function planDeterministicChange(finding: Finding): Change[] {
   if (finding.status === "ignored" || finding.status === "deferred") return [];
   if (finding.deterministic?.correctionAvailable === false) return [];
 
+  /*
+   * Variant group resolutions carry the exact replacement the user chose in the
+   * decision card. The rule itself remains report-only (its findings have
+   * `correctionAvailable: false`); only a resolution finding crosses this gate.
+   */
+  if (
+    finding.ruleId?.startsWith("language/variant") &&
+    finding.deterministic?.groupKey !== undefined &&
+    finding.deterministic.correctionAvailable === true
+  ) {
+    return typeof finding.expected === "string"
+      ? single(textChange(finding, finding.expected))
+      : [];
+  }
+
   switch (finding.category) {
     case "typography.emDash":
     case "typography.enDashSpacing":

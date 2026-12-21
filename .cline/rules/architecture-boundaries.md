@@ -92,8 +92,8 @@ barrel re-exports no mutation functions.
 
 - `taskpane/workspace/presenters` and `components` never import runtime
   `analysis/` or `reformat/`. Presenters take analysis report **types** only
-  (`import type`, enforced by an architecture source scan) and injected
-  callbacks; components take injected callbacks.
+  (`import type`, enforced by an architecture source scan), pure `rules/variants`
+  resolution helpers and injected callbacks; components take injected callbacks.
 - `taskpane/workspace/recheck` may import `core/domain`, `shared/utils`, pure
   `analysis/structure` and read-only `word/documentReader`; it never reaches
   `ai`, `reformat`, `changes`, `word/revisionAdapter`, `word/index`, bare

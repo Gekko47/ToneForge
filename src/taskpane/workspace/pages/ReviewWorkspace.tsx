@@ -6,7 +6,7 @@
  * it never removes Style items. One store and the lifted report live above the
  * page, so lens, route and shell switches keep them.
  */
-import React, { useEffect, useRef, useSyncExternalStore } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   Button,
   MessageBar,
@@ -25,12 +25,23 @@ import type { ConsistencyReport } from "../../../analysis/consistency/contracts/
 import type { DocumentStructure } from "../../../analysis/structure";
 import { goToFinding } from "../../findingNavigation";
 import { occurrenceKey } from "../../occurrenceIdentity";
+import { isTrackedEditingEnabled } from "../../../reformat";
+import { useToaster } from "../../components/common/useToast";
 import CoverageNotice from "../components/CoverageNotice";
 import RunPanel from "../components/RunPanel";
+import StyleDocumentSummary from "../components/StyleDocumentSummary";
 import ToFixTray from "../components/ToFixTray";
 import { useDocumentOnlyReview } from "../useDocumentOnlyReview";
 import { buildStyleItems } from "../presenters/styleItems";
+import { groupRecheckStatus } from "../presenters/styleGroupItems";
+import {
+  buildStyleSummaryRows,
+  styleGroupToast,
+  trackedOffConfirmation,
+} from "../presenters/styleGroupSummary";
 import { buildSubstanceItems } from "../presenters/substanceItems";
+import { occurrenceTargetFinding } from "../styleGroupTargets";
+import { useStyleGroupApply } from "../useStyleGroupApply";
 import { useWorkspaceStale } from "../useWorkspaceStale";
 import { useWorkspaceSubstanceRun } from "../useWorkspaceSubstanceRun";
 import type { WorkspaceStore } from "../queueStore";
@@ -102,6 +113,8 @@ export default function ReviewWorkspace({
     store.getSnapshot,
     store.getServerSnapshot,
   );
+  const { toaster, notify } = useToaster();
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const style = useDocumentOnlyReview();
   const substance = useWorkspaceSubstanceRun({ onResult: onConsistencyResult });
   const { staleCount, recheck } = useWorkspaceStale({
@@ -109,6 +122,25 @@ export default function ReviewWorkspace({
     styleReport: style.report,
     retryStyle: style.retry,
     ...(readStructure === undefined ? {} : { readStructure }),
+  });
+  const oneClickConfirmation = trackedOffConfirmation(isTrackedEditingEnabled());
+  const styleGroupApply = useStyleGroupApply({
+    report: style.report,
+    onApplied: async (outcome, groupKey) => {
+      if (!outcome.verified) {
+        notify(outcome.refusal ?? "Apply failed. Try again or skip this group.", "error");
+        return;
+      }
+      notify(styleGroupToast(outcome.changedCount), "success");
+      const next = await style.rescan();
+      if (next === null) return;
+      const checked = groupRecheckStatus(next, groupKey);
+      if (checked.status === "fixed") {
+        store.setStatus(groupKey, "fixed", `Changed ${outcome.changedCount} occurrences.`);
+      } else {
+        store.setStatus(groupKey, "open", "Changes were applied; the group is still mixed.");
+      }
+    },
   });
   const styleDispatchRef = useRef<(item: ReviewItem, resolution: ResolutionOption) => void>(
     () => undefined,
@@ -129,10 +161,26 @@ export default function ReviewWorkspace({
       ignore: (finding) => {
         store.setStatus(occurrenceKey(finding), "notAnIssue");
       },
+      applyChoice: (group, optionId) => {
+        void styleGroupApply.apply(group.groupKey, optionId);
+      },
+      goToOccurrence: (_group, occurrence) => {
+        void goToFinding(occurrenceTargetFinding(occurrence));
+      },
+      skipGroup: (group) => {
+        store.setStatus(group.groupKey, "acknowledged");
+      },
+      ignoreGroup: (group) => {
+        store.setStatus(group.groupKey, "notAnIssue");
+      },
+      nextGroup: (group) => {
+        const next = store.nextOpen(group.groupKey);
+        if (next !== null) setExpandedKey(next);
+      },
     });
     styleDispatchRef.current = presenter.onResolution;
     store.setItems("style", presenter.items);
-  }, [style.report, store]);
+  }, [style.report, store, styleGroupApply.apply]);
 
   useEffect(() => {
     if (consistencyResult === null) {
@@ -180,6 +228,7 @@ export default function ReviewWorkspace({
 
   const items =
     lens === "all" ? snapshot.items : snapshot.items.filter((item) => item.engine === lens);
+  const styleRows = style.report === null ? [] : buildStyleSummaryRows(style.report);
   const coverage = consistencyResult?.coverage;
   const substanceSkipped =
     coverage === undefined
@@ -282,6 +331,14 @@ export default function ReviewWorkspace({
         />
       ) : null}
 
+      {lens !== "substance" && styleRows.length > 0 ? (
+        <StyleDocumentSummary
+          rows={styleRows}
+          selectedKey={expandedKey}
+          onSelect={(groupKey) => setExpandedKey(groupKey)}
+        />
+      ) : null}
+
       <ToFixTray
         items={items}
         statuses={snapshot.statuses}
@@ -290,7 +347,11 @@ export default function ReviewWorkspace({
         onCopyLog={(text) => {
           void copyText(text);
         }}
+        oneClickConfirmation={oneClickConfirmation}
+        expandedKey={expandedKey}
+        onExpandedKeyChange={setExpandedKey}
       />
+      {toaster}
     </div>
   );
 }

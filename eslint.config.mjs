@@ -321,6 +321,10 @@ const WORKSPACE_SERVICE_ALLOWLISTS = [
     ],
   },
   {
+    file: "styleResolutionService.ts",
+    modules: ["reformat/styleResolutionApply"],
+  },
+  {
     file: "semanticService.ts",
     modules: [
       "analysis/semantic/semanticReviewEngine",

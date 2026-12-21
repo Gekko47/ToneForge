@@ -89,14 +89,31 @@ export interface VariantOccurrence {
   readonly formId: string;
   readonly groupKey: string;
   readonly family: VariantFamily;
-  readonly exempt?: ExemptionReason;
+  readonly exempt?: ExemptionReason | undefined;
   /**
    * The node character immediately before the occurrence, when one exists.
    * Scanners never have to widen the emit signature for it and the tally
    * derives it from the node text; adapters use it for quote orientation.
    */
-  readonly prevChar?: string;
+  readonly prevChar?: string | undefined;
 }
+
+/** Runtime shape of a reported occurrence; additive on the deterministic report. */
+export const VariantOccurrenceSchema = z
+  .object({
+    nodeId: z.string().trim().min(1),
+    nodeStart: z.number().int().nonnegative(),
+    nodeEnd: z.number().int().nonnegative(),
+    documentStart: z.number().int().nonnegative(),
+    documentEnd: z.number().int().nonnegative(),
+    text: z.string(),
+    formId: z.string().trim().min(1),
+    groupKey: z.string().trim().min(1),
+    family: VariantFamilySchema,
+    exempt: z.enum(VARIANT_EXEMPTION_REASONS).optional(),
+    prevChar: z.string().optional(),
+  })
+  .strict();
 
 /** The minimal rule-context shape the tally needs (structurally compatible). */
 export interface VariantTallyContext {

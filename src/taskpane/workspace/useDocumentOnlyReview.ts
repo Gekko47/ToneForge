@@ -15,6 +15,8 @@ export interface DocumentOnlyReviewController {
   report: DeterministicReviewReport | null;
   error: string | null;
   retry: () => void;
+  /** Re-run the live scan now and return the fresh report (used after Apply). */
+  rescan: () => Promise<DeterministicReviewReport | null>;
 }
 
 function messageOf(cause: unknown): string {
@@ -55,5 +57,20 @@ export function useDocumentOnlyReview(): DocumentOnlyReviewController {
     setAttempt((value) => value + 1);
   }, []);
 
-  return { status, report, error, retry };
+  const rescan = useCallback(async (): Promise<DeterministicReviewReport | null> => {
+    setStatus("scanning");
+    setError(null);
+    try {
+      const next = await runDocumentOnlyScan({});
+      setReport(next);
+      setStatus("ready");
+      return next;
+    } catch (cause: unknown) {
+      setError(messageOf(cause));
+      setStatus("error");
+      return null;
+    }
+  }, []);
+
+  return { status, report, error, retry, rescan };
 }

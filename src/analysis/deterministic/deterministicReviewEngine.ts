@@ -582,6 +582,8 @@ function buildReport(input: {
     input.context.nodes.filter((node) => !node.includedInGovernance).map((node) => node.nodeId),
   );
   const identity = input.context.identity;
+  const variantReport =
+    input.ruleContext === undefined ? null : buildVariantReport(input.ruleContext, input.findings);
   return DeterministicReviewReportSchema.parse({
     reviewType: "deterministic",
     documentIdentity: {
@@ -594,20 +596,12 @@ function buildReport(input: {
     profileRevision: input.profile.revision,
     findings: input.findings,
     groups: groupFindings(input.findings, protectedNodeIds),
-    variantGroups:
-      input.ruleContext === undefined
-        ? []
-        : buildVariantReport(input.ruleContext, input.findings).variantGroups,
+    variantGroups: variantReport?.variantGroups ?? [],
+    variantOccurrences: variantReport?.variantOccurrences ?? [],
     coverage: input.coverage,
     summary: summarize(input.findings),
   });
 }
 
-/**
- * Re-exported so a caller needs one import rather than two.
- *
- * The type lives in `contracts.ts` because that is where the report is defined;
- * re-exporting it here is convenience, not a second definition. A caller that
- * imported it from here and from contracts would get the same type either way.
- */
+/** Re-exported so a caller needs one import rather than two; defined in `contracts.ts`. */
 export type { DeterministicReviewReport } from "./contracts";
