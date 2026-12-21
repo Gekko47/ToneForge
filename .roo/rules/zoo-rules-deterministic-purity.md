@@ -31,6 +31,9 @@ is a restricted global in their ESLint scopes.
   duplicate it in a rule module.
 - If a deterministic function needs a Word DTO, it must accept the DTO as a
   parameter — it must not import `word/documentReader`.
+- `src/rules/variants/` is pure deterministic code, including the report-only
+  `language/variantSerialComma` variant under the ADR-0154 R4 amendment. It
+  has no planner entry and never mutates Word.
 
 **Evidence:** `docs/architecture.md` module boundary table;
 `eslint.config.mjs` `no-restricted-imports` scopes.

@@ -67,6 +67,10 @@ Word selection or .txt import
    writers delete a field/section that returns to default. Defaults add zero
    bytes per snapshot; `tests/unit/core/state/variantSnapshotBudget.test.ts`
    guards the half-budget bound (D18). Never raise the 256 KB bound.
+   `variants.punctuation.serialComma` is an optional
+   `unspecified | serial | nonSerial` field whose absent default is
+   `unspecified`; it is report-only with no planner entry or correction
+   (ADR-0154 R4).
 
 ## Where it lives
 

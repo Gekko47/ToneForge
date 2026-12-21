@@ -41,6 +41,9 @@ not import a Word reader to obtain one.
   [`src/shared/utils/text.ts`](../../src/shared/utils/text.ts). Do not duplicate one
   inside a rule module.
 - If a purity test needs the Office mock, the function is not pure.
+- `src/rules/variants/` is pure deterministic code, including the report-only
+  `language/variantSerialComma` variant under the ADR-0154 R4 amendment. It
+  has no planner entry and never mutates Word.
 
 ### 2. Deterministic engines never call the LLM
 

@@ -58,7 +58,10 @@ inline.
 `StyleProfile.variants` add zero bytes per retained snapshot and the
 three-profile retention-cap payload stays under half the roaming budget. Every
 variants family batch adds its non-default section case; never raise the bound
-(D18).
+(D18). `tests/unit/rules/variants/serialComma.test.ts` covers the report-only
+classification split (`unspecified` → `possible_inconsistency`; explicit
+`serial`/`nonSerial` → `policy_violation`) and the absent planner/correction
+entry.
 
 ### 6. Tests do not close the host gate
 

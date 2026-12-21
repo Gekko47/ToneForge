@@ -68,6 +68,20 @@ export const VARIANT_SETTING_DESCRIPTORS: readonly VariantSettingDescriptor[] = 
     control: "toggle",
     defaultValue: true,
   },
+  {
+    id: "punctuation.serialComma",
+    section: "punctuation",
+    field: "serialComma",
+    label: "Serial comma preference",
+    help: "Sets whether lists take a serial comma, or leaves it unspecified.",
+    control: "select",
+    defaultValue: "unspecified",
+    options: [
+      { value: "unspecified", label: "Unspecified" },
+      { value: "serial", label: "Serial comma (a, b, and c)" },
+      { value: "nonSerial", label: "No serial comma (a, b and c)" },
+    ],
+  },
 ];
 
 const useStyles = makeStyles({

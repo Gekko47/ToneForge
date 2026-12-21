@@ -107,6 +107,22 @@ describe("StyleVariantSettings", () => {
     expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent("null");
   });
 
+  it("writes the sparse serial-comma preference and deletes it at unspecified", async () => {
+    const { container } = render(<Harness descriptors={VARIANT_SETTING_DESCRIPTORS} />);
+    const serial = screen.getByRole("combobox", { name: "Serial comma preference" });
+    expect(serial).toBeInTheDocument();
+
+    fireEvent.click(serial);
+    fireEvent.click(await screen.findByRole("option", { name: "Serial comma (a, b, and c)" }));
+    expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent(
+      '{"punctuation":{"serialComma":"serial"}}',
+    );
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Serial comma preference" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Unspecified" }));
+    expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent("null");
+  });
+
   it("renders descriptor labels and help text", () => {
     render(<Harness descriptors={[TOGGLE, SELECT]} />);
     expect(screen.getByRole("heading", { name: "Variants" })).toBeInTheDocument();

@@ -154,4 +154,34 @@ describe("variant snapshot budget", () => {
     const bytes = new TextEncoder().encode(payload).length;
     expect(bytes).toBeLessThan(ROAMING_SETTINGS_BUDGET_BYTES / 2);
   });
+
+  it("omits a default punctuation section and keeps a non-default serialComma under half budget", () => {
+    expect(pruneStyleProfileVariants({ punctuation: {} })).toBeUndefined();
+    expect(resolveVariants({ variants: {} }).punctuation).toEqual({ serialComma: "unspecified" });
+    expect(
+      writeVariantValue(
+        undefined,
+        { section: "punctuation", field: "serialComma", defaultValue: "unspecified" },
+        "unspecified",
+      ),
+    ).toBeUndefined();
+
+    const profile = withStyleProfileVariants(createEmptyProfile("Punctuation variant", 1), {
+      punctuation: { serialComma: "serial" },
+    });
+    const parsed = StyleProfileSchema.parse(profile);
+    expect(parsed.variants).toEqual({ punctuation: { serialComma: "serial" } });
+    expect(JSON.stringify(parsed)).toContain('"serialComma":"serial"');
+
+    const records = ["House", "Legal", "Marketing"].map((name) =>
+      variantRecordWithSaves(name, REVISION_RETENTION_CAP + 10, {
+        punctuation: { serialComma: "serial" },
+      }),
+    );
+    records.forEach(saveProfileRecord);
+    const payload = JSON.stringify(loadState());
+    expect(payload).toContain('"serialComma":"serial"');
+    const bytes = new TextEncoder().encode(payload).length;
+    expect(bytes).toBeLessThan(ROAMING_SETTINGS_BUDGET_BYTES / 2);
+  });
 });

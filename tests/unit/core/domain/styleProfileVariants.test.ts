@@ -21,7 +21,7 @@ function castVariants(value: unknown): StyleProfileVariants {
 }
 
 describe("StyleProfileVariants sparse root", () => {
-  it("accepts the empty root and the implemented units and numbers sections only", () => {
+  it("accepts the empty root and the implemented units, numbers and punctuation sections only", () => {
     expect(StyleProfileVariantsSchema.parse({})).toEqual({});
     expect(StyleProfileVariantsSchema.parse({ units: {} })).toEqual({ units: {} });
     expect(StyleProfileVariantsSchema.parse({ units: { systemMix: true } })).toEqual({
@@ -31,8 +31,21 @@ describe("StyleProfileVariants sparse root", () => {
     expect(StyleProfileVariantsSchema.parse({ numbers: { internalConsistency: false } })).toEqual({
       numbers: { internalConsistency: false },
     });
+    expect(StyleProfileVariantsSchema.parse({ punctuation: {} })).toEqual({ punctuation: {} });
+    expect(StyleProfileVariantsSchema.parse({ punctuation: { serialComma: "serial" } })).toEqual({
+      punctuation: { serialComma: "serial" },
+    });
+    expect(StyleProfileVariantsSchema.parse({ punctuation: { serialComma: "nonSerial" } })).toEqual(
+      { punctuation: { serialComma: "nonSerial" } },
+    );
     expect(StyleProfileVariantsSchema.safeParse({ units: { bogus: true } }).success).toBe(false);
     expect(StyleProfileVariantsSchema.safeParse({ numbers: { bogus: true } }).success).toBe(false);
+    expect(StyleProfileVariantsSchema.safeParse({ punctuation: { bogus: true } }).success).toBe(
+      false,
+    );
+    expect(
+      StyleProfileVariantsSchema.safeParse({ punctuation: { serialComma: "always" } }).success,
+    ).toBe(false);
     expect(StyleProfileVariantsSchema.safeParse({ spelling: {} }).success).toBe(false);
     expect(StyleProfileVariantsSchema.safeParse({ unknown: true }).success).toBe(false);
   });
@@ -73,6 +86,7 @@ describe("StyleProfileVariants sparse root", () => {
     expect(resolved).toEqual({
       units: { internalConsistency: true, systemMix: false },
       numbers: { internalConsistency: true },
+      punctuation: { serialComma: "unspecified" },
     });
 
     const sparse = StyleProfileSchema.parse({
@@ -83,11 +97,24 @@ describe("StyleProfileVariants sparse root", () => {
     expect(view).toEqual({
       units: { internalConsistency: false, systemMix: false },
       numbers: { internalConsistency: false },
+      punctuation: { serialComma: "unspecified" },
     });
     expect(view).not.toBe(sparse.variants);
     expect(JSON.stringify(sparse.variants)).toBe(
       '{"units":{"internalConsistency":false},"numbers":{"internalConsistency":false}}',
     );
+
+    const punctuation = StyleProfileSchema.parse({
+      ...profile,
+      variants: { punctuation: { serialComma: "serial" } },
+    });
+    expect(resolveVariants(punctuation).punctuation).toEqual({ serialComma: "serial" });
+    expect(
+      resolveVariants({ variants: { punctuation: { serialComma: "nonSerial" } } }).punctuation,
+    ).toEqual({ serialComma: "nonSerial" });
+    expect(resolveVariants({ variants: { punctuation: {} } }).punctuation).toEqual({
+      serialComma: "unspecified",
+    });
   });
 
   it("withStyleProfileVariants omits defaults and removes the root when cleared", () => {
@@ -113,8 +140,12 @@ describe("StyleProfileVariants sparse root", () => {
     );
     expect(pruneStyleProfileVariants({ units: {} })).toBeUndefined();
     expect(pruneStyleProfileVariants({ numbers: {} })).toBeUndefined();
+    expect(pruneStyleProfileVariants({ punctuation: {} })).toBeUndefined();
     expect(pruneStyleProfileVariants({ units: { systemMix: true } })).toEqual({
       units: { systemMix: true },
+    });
+    expect(pruneStyleProfileVariants({ punctuation: { serialComma: "serial" } })).toEqual({
+      punctuation: { serialComma: "serial" },
     });
   });
 
@@ -132,5 +163,13 @@ describe("StyleProfileVariants sparse root", () => {
     expect(writeVariantValue(mixed, consistency, false)).toEqual({
       units: { internalConsistency: false, systemMix: true },
     });
+
+    const serial = { section: "punctuation", field: "serialComma", defaultValue: "unspecified" };
+    expect(readVariantValue(undefined, serial)).toBe("unspecified");
+    expect(writeVariantValue(undefined, serial, "unspecified")).toBeUndefined();
+    const chosen = writeVariantValue(undefined, serial, "serial");
+    expect(chosen).toEqual({ punctuation: { serialComma: "serial" } });
+    expect(readVariantValue(chosen, serial)).toBe("serial");
+    expect(writeVariantValue(chosen, serial, "unspecified")).toBeUndefined();
   });
 });

@@ -87,8 +87,13 @@ default profile serializes no `variants` key and the three-profile
 retention-cap payload stays under `ROAMING_SETTINGS_BUDGET_BYTES / 2`; every
 variants family batch adds its non-default section case (D18). Never raise the
 256 KB bound — if it fails, implement the designed snapshot-storage reduction.
+`tests/unit/rules/variants/serialComma.test.ts` covers the report-only
+classification split (`unspecified` → `possible_inconsistency`; explicit
+`serial`/`nonSerial` → `policy_violation`) and the absent planner/correction
+entry.
 
 **Evidence:** `tests/unit/core/state/variantSnapshotBudget.test.ts`;
+`tests/unit/rules/variants/serialComma.test.ts`;
 `src/core/domain/StyleProfileVariants.ts`.
 
 ## Referenced resources

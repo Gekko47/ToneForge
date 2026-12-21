@@ -48,6 +48,7 @@ Findings (deterministic, formatting, semantic, consistency)
 6. **Preview is not Apply.** Preview renders the plan. Only explicit approval reaches the adapter, and the plan-level Apply is the single commit action.
 7. **A name comes from a declaration.** Finding groups take their names from [`findingLabels.ts`](../../../src/taskpane/findingLabels.ts:1), keyed by the key the projection groups by. Do not fall back to a category string or camelCase leaf (ADR-0155).
 8. **Applied is verified, not assumed.** [`applyReviewedPlan`](../../../src/reformat/orchestrator.ts:1332) reports mutation and verification separately; readback confirms every change rather than stopping at the first mismatch.
+9. **Report-only variants stay report-only.** `language/variant*` categories have no planner entry and carry `correctionAvailable: false`; serial comma (`language.variant.punctuation.serialComma`) is report-only under the ADR-0154 R4 amendment — `unspecified` is a `possible_inconsistency`, an explicit `serial`/`nonSerial` preference is a `policy_violation`, and neither gets a correction.
 
 ## Gate map
 

@@ -156,6 +156,11 @@ export interface ExemptionQuery {
    * the capitalised-mid-sentence heuristic (quotes, code and URLs still apply).
    */
   readonly skipProperNameCheck?: boolean;
+  /**
+   * Quote glyphs are the occurrence a quote family counts, so the quoted-text
+   * range that starts or ends with them must not exempt the glyph itself.
+   */
+  readonly skipQuotedExemption?: boolean;
 }
 
 /** The exemption reason for one occurrence, or `undefined` when it counts. */
@@ -165,7 +170,9 @@ export function findExemptionReason(query: ExemptionQuery): ExemptionReason | un
     return "configuredException";
   }
   const masked = overlappingReason(query.index.ranges, query.start, query.end);
-  if (masked !== undefined) return masked;
+  if (masked !== undefined) {
+    if (!(query.skipQuotedExemption === true && masked === "quoted")) return masked;
+  }
   if (query.skipProperNameCheck === true) return undefined;
   return isProperNameMidSentence(query.text, query.start, query.end) ? "properName" : undefined;
 }

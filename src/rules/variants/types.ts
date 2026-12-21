@@ -90,6 +90,12 @@ export interface VariantOccurrence {
   readonly groupKey: string;
   readonly family: VariantFamily;
   readonly exempt?: ExemptionReason;
+  /**
+   * The node character immediately before the occurrence, when one exists.
+   * Scanners never have to widen the emit signature for it and the tally
+   * derives it from the node text; adapters use it for quote orientation.
+   */
+  readonly prevChar?: string;
 }
 
 /** The minimal rule-context shape the tally needs (structurally compatible). */
@@ -104,13 +110,21 @@ export interface VariantTallyContext {
   readonly examinedNodes: readonly DocumentNode[];
 }
 
+/** The minimal resolved-policy view a variant rule body or adapter reads. */
+export interface VariantRulePolicyView {
+  readonly profile: {
+    readonly variants?: StyleProfileVariants | undefined;
+  };
+  readonly typography: {
+    readonly doubleQuotes: "curly" | "straight";
+    readonly apostrophes: "curly" | "straight";
+    readonly ellipsis: "ellipsis" | "three-dots" | "spaced-dots";
+  };
+}
+
 /** The minimal rule-context shape a variant rule body reads (structurally compatible). */
 export interface VariantRuleContext extends VariantTallyContext {
-  readonly policy: {
-    readonly profile: {
-      readonly variants?: StyleProfileVariants | undefined;
-    };
-  };
+  readonly policy: VariantRulePolicyView;
 }
 
 /** A deterministic profile patch proposed by `update_profile` (Batch 26). */

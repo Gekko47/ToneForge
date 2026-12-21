@@ -18,7 +18,12 @@ import type {
 export interface VariantFamilyAdapter {
   readonly family: VariantFamily;
   readonly scanner: VariantScanner;
-  profileExpectation(policy: ResolvedPolicy): VariantProfileExpectation;
+  /**
+   * The explicit profile expectation for one group. `groupKey` lets a family
+   * whose groups have different policy fields (typography) answer per group;
+   * older families ignore it.
+   */
+  profileExpectation(policy: ResolvedPolicy, groupKey?: string): VariantProfileExpectation;
   render(
     occurrence: VariantOccurrence,
     targetFormId: string,

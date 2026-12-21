@@ -250,7 +250,10 @@ function summariseOneGroup(
   policy: ResolvedPolicy,
   findings: readonly Pick<Finding, "deterministic">[],
 ): VariantGroupSummary {
-  const expectation: VariantProfileExpectation = adapter?.profileExpectation(policy) ?? {
+  const expectation: VariantProfileExpectation = adapter?.profileExpectation(
+    policy,
+    group.groupKey,
+  ) ?? {
     mode: "silent",
   };
   const decision = decideGroup({ forms: group.forms, profileExpectation: expectation });

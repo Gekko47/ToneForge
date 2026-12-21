@@ -140,13 +140,11 @@ export const DETERMINISTIC_REPORTED_ONLY_CATEGORIES: ReadonlySet<string> = new S
    * minority — is the author's decision, so nothing is rewritten.
    */
   "language.listPunctuation",
-  /*
-   * Variant families (units, numbers and dates). The variant layer reports
-   * minority occurrences and possible inconsistencies; turning a chosen group
-   * form into an exact correction belongs to the decision card.
-   */
+  /* Variant families are report-only; serial comma stays so under ADR-0154 R4. */
   "language.variant.units",
   "language.variant.numbers",
+  "language.variant.typography",
+  "language.variant.punctuation.serialComma",
   /*
    * A4: the clock convention. `9 pm` and `21:00` are not two spellings of one
    * string — converting between them decides which half of the day the time is

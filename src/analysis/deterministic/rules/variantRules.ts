@@ -10,6 +10,10 @@ import type { DeterministicFinding } from "../contracts";
 import { VARIANT_SCANNERS } from "../../../rules/variants";
 import { findUnitVariantIssues } from "../../../rules/variants/unitVariants";
 import { findNumberVariantIssues } from "../../../rules/variants/numberDateVariants";
+import {
+  findSerialCommaVariantIssues,
+  findTypographyVariantIssues,
+} from "../../../rules/variants/typographyVariants";
 
 export const VARIANT_RULES: readonly DeterministicRule[] = [
   {
@@ -39,5 +43,39 @@ export const VARIANT_RULES: readonly DeterministicRule[] = [
     correctable: false,
     analyze: (ruleContext) =>
       findNumberVariantIssues(ruleContext, VARIANT_SCANNERS) as unknown as DeterministicFinding[],
+  },
+  {
+    id: "language/variantTypography",
+    group: "language",
+    scope: "text",
+    category: "language.variant.typography",
+    emits: ["language.variant.typography"],
+    filterCategories: ["language.variant.typography"],
+    profilePaths: ["typography.doubleQuotes", "typography.apostrophes", "typography.ellipsis"],
+    requiresProfile: false,
+    classification: "internal_inconsistency",
+    correctable: false,
+    analyze: (ruleContext) =>
+      findTypographyVariantIssues(
+        ruleContext,
+        VARIANT_SCANNERS,
+      ) as unknown as DeterministicFinding[],
+  },
+  {
+    id: "language/variantSerialComma",
+    group: "language",
+    scope: "text",
+    category: "language.variant.punctuation.serialComma",
+    emits: ["language.variant.punctuation.serialComma"],
+    filterCategories: ["language.variant.punctuation.serialComma"],
+    profilePaths: ["variants.punctuation.serialComma"],
+    requiresProfile: false,
+    classification: "possible_inconsistency",
+    correctable: false,
+    analyze: (ruleContext) =>
+      findSerialCommaVariantIssues(
+        ruleContext,
+        VARIANT_SCANNERS,
+      ) as unknown as DeterministicFinding[],
   },
 ];

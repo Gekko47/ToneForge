@@ -28,11 +28,25 @@ export const NumbersVariantsSchema = z
   .strict();
 export type NumbersVariants = z.infer<typeof NumbersVariantsSchema>;
 
+/** The closed serial-comma preference (D11); absence means `unspecified`. */
+export const SERIAL_COMMA_PREFERENCES = ["unspecified", "serial", "nonSerial"] as const;
+export type SerialCommaPreference = (typeof SERIAL_COMMA_PREFERENCES)[number];
+export const SerialCommaPreferenceSchema = z.enum(SERIAL_COMMA_PREFERENCES);
+
+/** Sparse `variants.punctuation` section (Batch 22). Defaults live in `resolveVariants`. */
+export const PunctuationVariantsSchema = z
+  .object({
+    serialComma: SerialCommaPreferenceSchema.optional(),
+  })
+  .strict();
+export type PunctuationVariants = z.infer<typeof PunctuationVariantsSchema>;
+
 /** The sparse persisted root. Family sections are added by later batches. */
 export const StyleProfileVariantsSchema = z
   .object({
     units: UnitsVariantsSchema.optional(),
     numbers: NumbersVariantsSchema.optional(),
+    punctuation: PunctuationVariantsSchema.optional(),
   })
   .strict();
 export type StyleProfileVariants = z.infer<typeof StyleProfileVariantsSchema>;
@@ -48,10 +62,16 @@ export interface ResolvedNumbersVariants {
   readonly internalConsistency: boolean;
 }
 
+/** The resolved/default punctuation settings rules and the editor read. */
+export interface ResolvedPunctuationVariants {
+  readonly serialComma: SerialCommaPreference;
+}
+
 /** The resolved/default view rules and the editor read. */
 export interface ResolvedStyleVariants {
   readonly units: ResolvedUnitsVariants;
   readonly numbers: ResolvedNumbersVariants;
+  readonly punctuation: ResolvedPunctuationVariants;
 }
 
 export interface VariantsSource {
@@ -92,6 +112,8 @@ export function resolveVariants(profile: VariantsSource): ResolvedStyleVariants 
     : {};
   const units = isPlainRecord(root.units) ? root.units : undefined;
   const numbers = isPlainRecord(root.numbers) ? root.numbers : undefined;
+  const punctuation = isPlainRecord(root.punctuation) ? root.punctuation : undefined;
+  const serialComma = punctuation?.serialComma;
   return {
     ...root,
     units: {
@@ -102,6 +124,10 @@ export function resolveVariants(profile: VariantsSource): ResolvedStyleVariants 
     numbers: {
       internalConsistency:
         typeof numbers?.internalConsistency === "boolean" ? numbers.internalConsistency : true,
+    },
+    punctuation: {
+      serialComma:
+        serialComma === "serial" || serialComma === "nonSerial" ? serialComma : "unspecified",
     },
   } as unknown as ResolvedStyleVariants;
 }

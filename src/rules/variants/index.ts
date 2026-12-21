@@ -14,6 +14,7 @@ export type {
   VariantGroupStatus,
   VariantOccurrence,
   VariantProfileExpectation,
+  VariantRulePolicyView,
   VariantScanner,
   VariantScannerHit,
   VariantTallyContext,
@@ -62,8 +63,16 @@ export { roundTripCheck, type VariantFamilyAdapter, type VariantRoundTripSample 
 export { VARIANT_KEY_ENTRIES, variantKey, type VariantKeyEntry } from "./variantKey";
 export { UNIT_VARIANTS_ADAPTER, findUnitVariantIssues } from "./unitVariants";
 export { NUMBER_DATE_ADAPTER, findNumberVariantIssues } from "./numberDateVariants";
+export { TYPOGRAPHY_SCANNER } from "./typographyScanner";
+export {
+  TYPOGRAPHY_ADAPTER,
+  findSerialCommaVariantIssues,
+  findTypographyVariantIssues,
+} from "./typographyVariants";
+export { SERIAL_COMMA_GROUP, SERIAL_COMMA_SCANNER, scanSerialComma } from "./serialComma";
 import type { VariantFamilyAdapter } from "./adapter";
 import { NUMBER_DATE_ADAPTER } from "./numberDateVariants";
+import { TYPOGRAPHY_ADAPTER } from "./typographyVariants";
 import { UNIT_VARIANTS_ADAPTER } from "./unitVariants";
 import type { VariantScanner } from "./types";
 
@@ -71,6 +80,7 @@ import type { VariantScanner } from "./types";
 export const VARIANT_ADAPTERS: readonly VariantFamilyAdapter[] = [
   UNIT_VARIANTS_ADAPTER,
   NUMBER_DATE_ADAPTER,
+  TYPOGRAPHY_ADAPTER,
 ];
 
 /** Stable scanner registry identity, derived from the registered adapters. */

@@ -155,6 +155,7 @@ function mapHit(
     formId: hit.formId,
     groupKey: hit.groupKey,
     family: scanner.family,
+    ...(hit.start > 0 ? { prevChar: nodeText.charAt(hit.start - 1) } : {}),
   };
 }
 
@@ -262,6 +263,9 @@ export function collectVariantTally(
         index = buildNodeExemptionIndex(node.text ?? "");
         exemptionIndexes.set(record.index, index);
       }
+      const quoteGlyph =
+        mapped.groupKey === "typography:double-quotes" ||
+        mapped.groupKey === "typography:outer-quotes";
       const reason = findExemptionReason({
         text: node.text ?? "",
         start: mapped.nodeStart,
@@ -271,6 +275,7 @@ export function collectVariantTally(
         configuredExceptions: exceptionSet,
         protectedNode: node.includedInGovernance === false,
         skipProperNameCheck: mapped.family === "numbers",
+        skipQuotedExemption: quoteGlyph,
       });
       if (reason === undefined) {
         const fresh: VariantOccurrence = mapped;

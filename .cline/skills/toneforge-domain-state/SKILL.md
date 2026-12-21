@@ -77,6 +77,8 @@ Writers delete a field or section that returns to default, so defaults add zero
 bytes per retained snapshot. [`variantSnapshotBudget.test.ts`](../../../tests/unit/core/state/variantSnapshotBudget.test.ts:1)
 guards the zero-byte default and the half-budget bound; never raise the 256 KB
 bound. `StyleVariantSettings.tsx` is the metadata-driven editor surface.
+`variants.punctuation.serialComma` (`unspecified | serial | nonSerial`) is
+optional and omitted at its `unspecified` default.
 
 ## `ProfileRecord` is the profile store
 

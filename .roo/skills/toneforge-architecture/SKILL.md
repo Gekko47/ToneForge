@@ -113,6 +113,9 @@ only `core/domain` and `shared/utils`. No Office, no LLM, no UI.
 - If a deterministic function needs document data, pass the DTO in as a
   parameter. Do not import a Word reader to obtain it.
 - If you want to call a model from inside a rule, stop. That is not a rule.
+- `src/rules/variants/` is pure deterministic code, including the report-only
+  `language/variantSerialComma` variant under the ADR-0154 R4 amendment; it has
+  no planner entry and never mutates Word.
 
 A purity test needs no Office mock. If a "pure" test needs the Office mock, the
 function is not pure.
