@@ -10,6 +10,7 @@ import { Button, Card, makeStyles, tokens } from "@fluentui/react-components";
 import { Breadcrumb } from "../../shell";
 import { parentRoute } from "../../routes";
 import { LoadingState } from "../../components/common/LoadingState";
+import { occurrenceKey } from "../../occurrenceIdentity";
 import CoverageNotice from "../components/CoverageNotice";
 import ReviewItemCard from "../components/ReviewItemCard";
 import { useDocumentOnlyReview } from "../useDocumentOnlyReview";
@@ -86,15 +87,15 @@ export default function DocumentOnlyStyle({
     if (report === null) return null;
     return buildStyleItems(report, {
       skip: (finding) => {
-        setStatuses((current) => ({ ...current, [finding.id]: "acknowledged" }));
+        setStatuses((current) => ({ ...current, [occurrenceKey(finding)]: "acknowledged" }));
       },
       ignore: (finding) => {
-        setStatuses((current) => ({ ...current, [finding.id]: "notAnIssue" }));
+        setStatuses((current) => ({ ...current, [occurrenceKey(finding)]: "notAnIssue" }));
       },
       next: (finding) => {
         const index = report.findings.findIndex((candidate) => candidate.id === finding.id);
         const next = report.findings[(index + 1) % report.findings.length];
-        if (next !== undefined) setExpandedKey(next.id);
+        if (next !== undefined) setExpandedKey(occurrenceKey(next));
       },
     });
   }, [report]);

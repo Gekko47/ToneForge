@@ -19,6 +19,8 @@ export interface CoverageNoticeProps {
   examined: number;
   total: number;
   counts?: CoverageCounts | undefined;
+  /** Region label; defaults to "Coverage" for the single-lens page. */
+  ariaLabel?: string | undefined;
 }
 
 interface CountLine {
@@ -56,12 +58,13 @@ export default function CoverageNotice({
   examined,
   total,
   counts,
+  ariaLabel = "Coverage",
 }: CoverageNoticeProps): React.ReactNode {
   const styles = useStyles();
   const lines = COUNT_LINES.filter((entry) => (counts?.[entry.key] ?? 0) > 0);
   const clean = lines.length === 0;
   return (
-    <section className={styles.root} aria-label="Coverage">
+    <section className={styles.root} aria-label={ariaLabel}>
       <p className={styles.heading}>Coverage</p>
       <p className={styles.line}>{`Examined ${examined} of ${total} parts.`}</p>
       {lines.map((entry) => (

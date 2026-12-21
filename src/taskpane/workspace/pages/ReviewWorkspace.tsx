@@ -1,0 +1,296 @@
+/**
+ * The Review workspace v1 (Batch 17 / W2.7b): Style and Substance lenses.
+ *
+ * Style runs on this computer and its results appear immediately. Substance is
+ * optional and joins the same one-card queue when its run finishes; cancelling
+ * it never removes Style items. One store and the lifted report live above the
+ * page, so lens, route and shell switches keep them.
+ */
+import React, { useEffect, useRef, useSyncExternalStore } from "react";
+import {
+  Button,
+  MessageBar,
+  MessageBarActions,
+  MessageBarBody,
+  MessageBarTitle,
+  makeStyles,
+  tokens,
+} from "@fluentui/react-components";
+import { Breadcrumb } from "../../shell";
+import { parentRoute } from "../../routes";
+import { LoadingState } from "../../components/common/LoadingState";
+import ConsistencyReviewProgress from "../../components/ConsistencyReviewProgress";
+import { groupConsistencyIssues, toFinding } from "../../../analysis/consistency";
+import type { ConsistencyReport } from "../../../analysis/consistency/contracts/report";
+import type { DocumentStructure } from "../../../analysis/structure";
+import { goToFinding } from "../../findingNavigation";
+import { occurrenceKey } from "../../occurrenceIdentity";
+import CoverageNotice from "../components/CoverageNotice";
+import RunPanel from "../components/RunPanel";
+import ToFixTray from "../components/ToFixTray";
+import { useDocumentOnlyReview } from "../useDocumentOnlyReview";
+import { buildStyleItems } from "../presenters/styleItems";
+import { buildSubstanceItems } from "../presenters/substanceItems";
+import { useWorkspaceStale } from "../useWorkspaceStale";
+import { useWorkspaceSubstanceRun } from "../useWorkspaceSubstanceRun";
+import type { WorkspaceStore } from "../queueStore";
+import type { ReviewItem } from "../reviewItem";
+import type { ResolutionOption } from "../resolutions";
+
+export type WorkspaceLens = "all" | "style" | "substance";
+
+export interface ReviewWorkspaceProps {
+  store: WorkspaceStore;
+  consistencyResult: ConsistencyReport | null;
+  onConsistencyResult: (report: ConsistencyReport | null) => void;
+  lens?: WorkspaceLens | undefined;
+  hasProfile: boolean;
+  onBack: () => void;
+  onOpenProfile: () => void;
+  onOpenSettings: () => void;
+  /** Test seam: the stale check reads the document structure through this. */
+  readStructure?: (() => Promise<DocumentStructure>) | undefined;
+}
+
+const useStyles = makeStyles({
+  root: {
+    display: "flex",
+    flexDirection: "column",
+    gap: tokens.spacingVerticalM,
+  },
+  section: {
+    display: "flex",
+    flexDirection: "column",
+    gap: tokens.spacingVerticalS,
+  },
+  note: {
+    margin: 0,
+    color: tokens.colorNeutralForeground2,
+    fontSize: tokens.fontSizeBase200,
+    overflowWrap: "anywhere",
+  },
+  error: {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "flex-start",
+    gap: tokens.spacingVerticalS,
+  },
+});
+
+async function copyText(text: string): Promise<void> {
+  try {
+    if (navigator.clipboard !== undefined) await navigator.clipboard.writeText(text);
+  } catch {
+    // A host without clipboard access still keeps the visible summary.
+  }
+}
+
+export default function ReviewWorkspace({
+  store,
+  consistencyResult,
+  onConsistencyResult,
+  lens = "all",
+  hasProfile,
+  onBack,
+  onOpenProfile,
+  onOpenSettings,
+  readStructure,
+}: ReviewWorkspaceProps): React.ReactNode {
+  const styles = useStyles();
+  const snapshot = useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+    store.getServerSnapshot,
+  );
+  const style = useDocumentOnlyReview();
+  const substance = useWorkspaceSubstanceRun({ onResult: onConsistencyResult });
+  const { staleCount, recheck } = useWorkspaceStale({
+    store,
+    styleReport: style.report,
+    retryStyle: style.retry,
+    ...(readStructure === undefined ? {} : { readStructure }),
+  });
+  const styleDispatchRef = useRef<(item: ReviewItem, resolution: ResolutionOption) => void>(
+    () => undefined,
+  );
+  const substanceDispatchRef = useRef<(item: ReviewItem, resolution: ResolutionOption) => void>(
+    () => undefined,
+  );
+
+  useEffect(() => {
+    if (style.report === null) return;
+    const presenter = buildStyleItems(style.report, {
+      goTo: (finding) => {
+        void goToFinding(finding);
+      },
+      skip: (finding) => {
+        store.setStatus(occurrenceKey(finding), "acknowledged");
+      },
+      ignore: (finding) => {
+        store.setStatus(occurrenceKey(finding), "notAnIssue");
+      },
+    });
+    styleDispatchRef.current = presenter.onResolution;
+    store.setItems("style", presenter.items);
+  }, [style.report, store]);
+
+  useEffect(() => {
+    if (consistencyResult === null) {
+      store.setItems("substance", []);
+      return;
+    }
+    const groups = groupConsistencyIssues(consistencyResult.issues);
+    const presenter = buildSubstanceItems(groups, {
+      chooseStatement: (group, side) => {
+        const correct = side === "left" ? "A" : "B";
+        const toFix = side === "left" ? "B" : "A";
+        store.setStatus(
+          group.key,
+          "open",
+          `Statement ${correct} is correct; fix Statement ${toFix}.`,
+        );
+      },
+      investigate: (group) => {
+        store.setStatus(group.key, "open", "Investigate the source before deciding.");
+      },
+      notConflict: (group) => {
+        store.setStatus(group.key, "notAnIssue", "Not a conflict.");
+      },
+      goTo: (group) => {
+        const lead = group.issues[0];
+        if (lead !== undefined) {
+          void goToFinding(toFinding(lead, () => crypto.randomUUID()));
+        }
+      },
+      skip: (group) => {
+        store.setStatus(group.key, "acknowledged");
+      },
+      copySummary: (_group, summary) => {
+        void copyText(summary);
+      },
+    });
+    substanceDispatchRef.current = presenter.onResolution;
+    store.setItems("substance", presenter.items);
+  }, [consistencyResult, store]);
+
+  function handleResolution(item: ReviewItem, resolution: ResolutionOption): void {
+    if (item.engine === "style") styleDispatchRef.current(item, resolution);
+    else if (item.engine === "substance") substanceDispatchRef.current(item, resolution);
+  }
+
+  const items =
+    lens === "all" ? snapshot.items : snapshot.items.filter((item) => item.engine === lens);
+  const coverage = consistencyResult?.coverage;
+  const substanceSkipped =
+    coverage === undefined
+      ? 0
+      : coverage.blockOverflowSkipped + coverage.unresolved + coverage.budgetExceeded;
+
+  return (
+    <div data-page="workspace" className={styles.root}>
+      <Breadcrumb parent={parentRoute("workspace")} onBack={onBack} />
+
+      {!hasProfile ? (
+        <section className={styles.section} aria-label="Style profile reminder">
+          <p className={styles.note}>
+            Showing consistency checks only. Create a style profile to also check against your house
+            style.
+          </p>
+          <Button appearance="primary" onClick={onOpenProfile}>
+            Style profile
+          </Button>
+        </section>
+      ) : null}
+
+      <section className={styles.section} aria-label="Run panel">
+        <p className={styles.note}>
+          <strong>Style</strong> — how it is written · Stays on this computer.
+        </p>
+        <RunPanel
+          feature="consistencyReview"
+          model={substance.runPanel}
+          onAllow={substance.allow}
+          onSend={substance.send}
+          onConnect={onOpenSettings}
+          onManage={onOpenSettings}
+          onCancel={substance.cancel}
+          progress={
+            substance.progress === null ? undefined : (
+              <ConsistencyReviewProgress
+                progress={substance.progress}
+                cancelled={substance.cancelled}
+                onCancel={substance.cancel}
+              />
+            )
+          }
+        />
+      </section>
+
+      {substance.message !== null ? (
+        <p role="alert" className={styles.note}>
+          {substance.message}
+        </p>
+      ) : null}
+      {substance.notice !== null ? <p className={styles.note}>{substance.notice}</p> : null}
+
+      {staleCount > 0 ? (
+        <MessageBar intent="warning">
+          <MessageBarBody>
+            <MessageBarTitle>
+              {`${staleCount} item${staleCount === 1 ? "" : "s"} may have changed`}
+            </MessageBarTitle>
+          </MessageBarBody>
+          <MessageBarActions>
+            <Button onClick={recheck}>Re-check</Button>
+          </MessageBarActions>
+        </MessageBar>
+      ) : null}
+
+      {style.status === "idle" || style.status === "scanning" ? (
+        <LoadingState label="Checking the document…" />
+      ) : null}
+      {style.status === "error" ? (
+        <div className={styles.error}>
+          <p className={styles.note}>{style.error ?? "The document could not be read."}</p>
+          <Button appearance="primary" onClick={style.retry}>
+            Try again
+          </Button>
+        </div>
+      ) : null}
+
+      {style.report !== null ? (
+        <CoverageNotice
+          ariaLabel="Style coverage"
+          examined={style.report.coverage.examinedScopes.length}
+          total={style.report.coverage.requestedScopes.length}
+          counts={{
+            failed: style.report.coverage.unsupportedScopes.length,
+            excluded: style.report.coverage.excludedScopes.length,
+            skipped: style.report.coverage.skippedRuleGroups.length,
+          }}
+        />
+      ) : null}
+      {coverage !== undefined ? (
+        <CoverageNotice
+          ariaLabel="Substance coverage"
+          examined={coverage.statementsConsidered}
+          total={coverage.statementsTotal}
+          counts={{
+            skipped: substanceSkipped,
+            failed: coverage.decisionParseFailed ? 1 : 0,
+          }}
+        />
+      ) : null}
+
+      <ToFixTray
+        items={items}
+        statuses={snapshot.statuses}
+        notes={snapshot.notes}
+        onResolution={handleResolution}
+        onCopyLog={(text) => {
+          void copyText(text);
+        }}
+      />
+    </div>
+  );
+}

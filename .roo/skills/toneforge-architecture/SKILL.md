@@ -209,6 +209,11 @@ render.
   `word/revisionAdapter`, `word/index`, bare `word`, another `word/*` subpath,
   `shared/office`, `changes`, `core/state`, `ai`, `rules`, `formatting`, `style`
   or `commands`. Provider and session dependencies are injected as arguments.
+- `taskpane/workspace` store/provider/route: `WorkspaceStoreProvider` owns one
+  `createWorkspaceStore()` and one `useWorkspaceShellState()` context mounted
+  once above the pane shell conditional; both shells render the lazy
+  `WorkspaceRoute`. The provider and route import no engine module, and
+  activating a profile must not reset the store or lifted consistency state.
 - `analysis/combined` imports only type-only explicit pure contract files (D17);
   the source scan in
   [`combinedImports.test.ts`](../../../tests/unit/architecture/combinedImports.test.ts)

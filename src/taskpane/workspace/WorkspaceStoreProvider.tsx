@@ -1,0 +1,43 @@
+/**
+ * One workspace store and the lifted shell state for one mounted router (D9).
+ *
+ * The provider is mounted once above the no-profile/profile shell conditional,
+ * so activating a profile swaps the shell without resetting the store or the
+ * lifted consistency report. It imports no engine module: the store is the
+ * workspace's own view-model store and the shell state is React state only.
+ */
+import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createWorkspaceStore, type WorkspaceStore } from "./queueStore";
+import { useWorkspaceShellState, type WorkspaceShellState } from "./useWorkspaceShellState";
+
+export interface WorkspaceContextValue extends WorkspaceShellState {
+  store: WorkspaceStore;
+}
+
+const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
+
+export interface WorkspaceStoreProviderProps {
+  children: React.ReactNode;
+}
+
+export function WorkspaceStoreProvider({ children }: WorkspaceStoreProviderProps): React.ReactNode {
+  // Lazy initialiser: exactly one store per mounted provider, never a module
+  // singleton, so two panes (or two tests) cannot share queue state.
+  const [store] = useState<WorkspaceStore>(() => createWorkspaceStore());
+  const shell = useWorkspaceShellState();
+
+  useEffect(() => () => store.dispose(), [store]);
+
+  const value = useMemo<WorkspaceContextValue>(() => ({ store, ...shell }), [store, shell]);
+
+  return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
+}
+
+/** The one context both pane shells and the workspace route read. */
+export function useWorkspaceContext(): WorkspaceContextValue {
+  const value = useContext(WorkspaceContext);
+  if (value === null) {
+    throw new Error("useWorkspaceContext must be used inside WorkspaceStoreProvider");
+  }
+  return value;
+}

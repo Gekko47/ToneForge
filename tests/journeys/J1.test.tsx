@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as CapabilityProbeModule from "../../src/word/capabilityProbe";
 import Home from "../../src/taskpane/pages/Home";
 import type { HomeState } from "../../src/taskpane/pages/homeState";
-import DocumentOnlyStyle from "../../src/taskpane/workspace/pages/DocumentOnlyStyle";
+import WorkspaceRoute from "../../src/taskpane/workspace/WorkspaceRoute";
+import { WorkspaceStoreProvider } from "../../src/taskpane/workspace/WorkspaceStoreProvider";
 import { AnnouncementProvider } from "../../src/taskpane/shell/announcementContext";
 import { countUserEvents } from "../helpers/journey";
 import {
@@ -54,19 +55,27 @@ function noProfileHomeState(): HomeState {
 }
 
 function JourneyHost(): React.ReactNode {
-  const [page, setPage] = React.useState<"home" | "review">("home");
+  const [page, setPage] = React.useState<"home" | "workspace">("home");
   return (
     <AnnouncementProvider>
-      {page === "home" ? (
-        <Home
-          state={noProfileHomeState()}
-          onNavigate={(destination) => {
-            if (destination === "review") setPage("review");
-          }}
-        />
-      ) : (
-        <DocumentOnlyStyle onBack={() => setPage("home")} onOpenProfile={vi.fn()} />
-      )}
+      <WorkspaceStoreProvider>
+        {page === "home" ? (
+          <Home
+            state={noProfileHomeState()}
+            onNavigate={(destination) => {
+              if (destination === "workspace") setPage("workspace");
+            }}
+          />
+        ) : (
+          <WorkspaceRoute
+            page="workspace"
+            hasProfile={false}
+            onBack={() => setPage("home")}
+            onOpenProfile={vi.fn()}
+            onOpenSettings={vi.fn()}
+          />
+        )}
+      </WorkspaceStoreProvider>
     </AnnouncementProvider>
   );
 }
@@ -87,19 +96,29 @@ describe("J1 — first useful Style result", () => {
 
     expect(await screen.findByText(/This date is ambiguous/)).toBeInTheDocument();
     expect(screen.getByText(/Showing consistency checks only/)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Style coverage" })).toBeInTheDocument();
     expect(screen.getAllByRole("article").length).toBeGreaterThanOrEqual(1);
     expect(counter.count).toBeLessThanOrEqual(1);
   });
 
-  it("shows a document-only finding when the review route opens directly", async () => {
+  it("shows DocumentOnlyStyle inside the shared route shell for the review route", async () => {
     const counter = countUserEvents();
     render(
       <AnnouncementProvider>
-        <DocumentOnlyStyle onBack={vi.fn()} onOpenProfile={vi.fn()} />
+        <WorkspaceStoreProvider>
+          <WorkspaceRoute
+            page="review"
+            hasProfile={false}
+            onBack={vi.fn()}
+            onOpenProfile={vi.fn()}
+            onOpenSettings={vi.fn()}
+          />
+        </WorkspaceStoreProvider>
       </AnnouncementProvider>,
     );
 
     expect(await screen.findByText(/This date is ambiguous/)).toBeInTheDocument();
+    expect(screen.getByText(/Showing consistency checks only/)).toBeInTheDocument();
     expect(counter.count).toBe(0);
   });
 });

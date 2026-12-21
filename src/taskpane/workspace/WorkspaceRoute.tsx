@@ -1,0 +1,51 @@
+/**
+ * The route/lens selection shell shared by both pane branches (Batch 17).
+ *
+ * It reads the one workspace context, so the store and the lifted consistency
+ * report are the same objects whichever shell is mounted. It imports no engine
+ * module: the page and the document-only view own their own controllers.
+ */
+import React from "react";
+import type { TaskPaneDestination } from "../routes";
+import { useWorkspaceContext } from "./WorkspaceStoreProvider";
+import DocumentOnlyStyle from "./pages/DocumentOnlyStyle";
+import ReviewWorkspace, { type WorkspaceLens } from "./pages/ReviewWorkspace";
+
+export interface WorkspaceRouteProps {
+  page: TaskPaneDestination;
+  hasProfile: boolean;
+  onBack: () => void;
+  onOpenProfile: () => void;
+  onOpenSettings: () => void;
+}
+
+function lensFor(page: TaskPaneDestination): WorkspaceLens {
+  if (page === "review") return "style";
+  if (page === "consistency") return "substance";
+  return "all";
+}
+
+export default function WorkspaceRoute({
+  page,
+  hasProfile,
+  onBack,
+  onOpenProfile,
+  onOpenSettings,
+}: WorkspaceRouteProps): React.ReactNode {
+  const { store, consistencyResult, setConsistencyResult } = useWorkspaceContext();
+  if (page === "review" && !hasProfile) {
+    return <DocumentOnlyStyle onBack={onBack} onOpenProfile={onOpenProfile} />;
+  }
+  return (
+    <ReviewWorkspace
+      store={store}
+      consistencyResult={consistencyResult}
+      onConsistencyResult={setConsistencyResult}
+      lens={lensFor(page)}
+      hasProfile={hasProfile}
+      onBack={onBack}
+      onOpenProfile={onOpenProfile}
+      onOpenSettings={onOpenSettings}
+    />
+  );
+}

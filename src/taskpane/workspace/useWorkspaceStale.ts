@@ -1,0 +1,118 @@
+/**
+ * Local stale check for the review workspace (Batch 17 / W2.7b).
+ *
+ * When the pane regains focus, the document is re-read and diffed with
+ * `diffBlocks`; open items whose passages point at changed blocks are counted
+ * and the banner offers Re-check. The local re-check runs automatically: Style
+ * re-scans and Substance items are marked `needsRecheck` without a provider
+ * call (Batch 52 specialises the per-statement re-check).
+ */
+import { useEffect, useRef, useState } from "react";
+import { buildStructure, diffBlocks, type DocumentStructure } from "../../analysis/structure";
+import { FormattingSnapshotSchema } from "../../formatting/formattingSnapshot";
+import { getStructuredSnapshot } from "../../word/documentReader";
+import type { WorkspaceStore } from "./queueStore";
+import { isResolvedStatus } from "./statuses";
+
+/** Default reader: build the shared structure from one fresh snapshot. */
+export async function readDocumentStructure(): Promise<DocumentStructure> {
+  const snapshot = await getStructuredSnapshot();
+  const fullText = snapshot.fullText ?? "";
+  const formatting = FormattingSnapshotSchema.parse({
+    id: snapshot.documentId,
+    text: fullText,
+    fullText,
+    capturedAt: snapshot.capturedAt,
+  });
+  return buildStructure({
+    snapshot,
+    formatting,
+    fullText,
+    analysisStart: snapshot.analysisStart ?? 0,
+    analysisEnd: snapshot.analysisEnd ?? fullText.length,
+  });
+}
+
+export interface WorkspaceStaleOptions {
+  store: WorkspaceStore;
+  /** Changes when a Style scan completes; a new scan resets the baseline. */
+  styleReport: unknown;
+  retryStyle: () => void;
+  readStructure?: () => Promise<DocumentStructure>;
+}
+
+export interface WorkspaceStale {
+  staleCount: number;
+  recheck: () => void;
+}
+
+/** Track changed blocks and offer the local automatic Re-check. */
+export function useWorkspaceStale({
+  store,
+  styleReport,
+  retryStyle,
+  readStructure = readDocumentStructure,
+}: WorkspaceStaleOptions): WorkspaceStale {
+  const [staleCount, setStaleCount] = useState(0);
+  const baselineRef = useRef<DocumentStructure | null>(null);
+  const checkRef = useRef<() => Promise<void>>(async () => undefined);
+
+  useEffect(() => {
+    if (styleReport === null || styleReport === undefined) return;
+    let active = true;
+    void readStructure()
+      .then((structure) => {
+        if (!active) return;
+        baselineRef.current = structure;
+        setStaleCount(0);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [styleReport, readStructure]);
+
+  checkRef.current = async () => {
+    const baseline = baselineRef.current;
+    if (baseline === null) return;
+    try {
+      const next = await readStructure();
+      const diff = diffBlocks(baseline.blocks, next.blocks);
+      const changed = new Set(
+        [...diff.changed, ...diff.added, ...diff.removed].map((block) => block.nodeId),
+      );
+      const affected = store
+        .getSnapshot()
+        .items.filter((item) =>
+          item.passages.some(
+            (passage) =>
+              passage.locator.nodeId !== undefined && changed.has(passage.locator.nodeId),
+          ),
+        );
+      setStaleCount(affected.length);
+    } catch {
+      // The document is not readable right now; keep the last known state.
+    }
+  };
+
+  useEffect(() => {
+    const onFocus = (): void => {
+      void checkRef.current();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
+
+  function recheck(): void {
+    const snapshot = store.getSnapshot();
+    snapshot.items.forEach((item) => {
+      if (item.engine === "substance" && !isResolvedStatus(snapshot.statuses[item.key] ?? "open")) {
+        store.setStatus(item.key, "needsRecheck", "The document changed; re-check this item.");
+      }
+    });
+    setStaleCount(0);
+    retryStyle();
+  }
+
+  return { staleCount, recheck };
+}

@@ -148,11 +148,11 @@ export interface HomeProps {
 /**
  * The Home command centre: one start, three lens lines and the chosen action's blockers.
  *
- * One primary **Review document** button targets `review` until the workspace
- * route arrives; **Review selection** is the secondary action. The three lens
- * lines name Style, Tone and Substance with their one-line descriptions and the
- * next action for each. The setup card lists only what blocks the action the
- * page leads with (Style's whole-document review), not every optional feature.
+ * One primary **Review document** button targets the workspace route;
+ * **Review selection** is the secondary action. The three lens lines name
+ * Style, Tone and Substance with their one-line descriptions and the next
+ * action for each. The setup card lists only what blocks the action the page
+ * leads with (Style's whole-document review), not every optional feature.
  * The state mapping lives in [`homeState.ts`](./homeState.ts).
  */
 export default function Home({ state, onNavigate }: HomeProps): React.ReactNode {
@@ -187,7 +187,7 @@ export default function Home({ state, onNavigate }: HomeProps): React.ReactNode 
   return (
     <div className={styles.root} data-page="home">
       <div className={styles.actions}>
-        <Button as="button" appearance="primary" onClick={() => onNavigate("review")}>
+        <Button as="button" appearance="primary" onClick={() => onNavigate("workspace")}>
           Review document
         </Button>
         <Button as="button" appearance="secondary" onClick={() => onNavigate("semantic-review")}>

@@ -88,6 +88,7 @@ describe("resolveParentDestination", () => {
 describe("routeLabel", () => {
   it("returns the plain-language label a breadcrumb is derived from", () => {
     expect(routeLabel("landing")).toBe("Home");
+    expect(routeLabel("workspace")).toBe("Review document");
     expect(routeLabel("review")).toBe("Style");
     expect(routeLabel("consistency")).toBe("Substance");
     expect(routeLabel("semantic-review")).toBe("Review selection");
@@ -110,10 +111,12 @@ describe("routeLabel", () => {
   it("keeps Review selection last in the Review group", () => {
     const reviewGroup = ROUTES.filter((route) => route.group === "review");
     expect(reviewGroup.map((route) => route.key)).toEqual([
+      "workspace",
       "review",
       "consistency",
       "semantic-review",
     ]);
+    expect(reviewGroup[0]?.label).toBe("Review document");
     expect(reviewGroup.at(-1)?.label).toBe("Review selection");
   });
 });

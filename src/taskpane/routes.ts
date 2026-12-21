@@ -16,6 +16,8 @@ import type { ToneForgeIconName } from "./theme/icons";
 export type TaskPaneDestination =
   /** The landing page: the command centre. Reachable with no profile at all. */
   | "landing"
+  /** Review document: the workspace hosting the Style and Substance lenses. */
+  | "workspace"
   /** Style: the whole-document style review and its findings. */
   | "review"
   /** Substance: the whole-document conflict review. */
@@ -81,6 +83,7 @@ export const ROUTE_GROUPS: readonly { key: Exclude<RouteGroup, "home">; label: s
  */
 export const ROUTES: readonly Route[] = [
   { key: "landing", label: "Home", group: "home", icon: "home" },
+  { key: "workspace", label: "Review document", group: "review", icon: "deterministicReview" },
   { key: "review", label: "Style", group: "review", icon: "deterministicReview" },
   { key: "consistency", label: "Substance", group: "review", icon: "consistencyReview" },
   { key: "semantic-review", label: "Review selection", group: "review", icon: "semanticReview" },
@@ -136,6 +139,7 @@ export const TASKPANE_DESTINATIONS: readonly {
  */
 export const PARENT_ROUTE: Readonly<Record<TaskPaneDestination, TaskPaneDestination | null>> = {
   landing: null,
+  workspace: "landing",
   review: "landing",
   "semantic-review": "landing",
   consistency: "landing",

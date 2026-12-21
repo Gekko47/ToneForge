@@ -18,7 +18,6 @@ import {
   subscribeToTaskpaneTarget,
   type TaskpaneNavigation,
 } from "../../shared/office/taskpaneNavigation";
-import type { SemanticFailureCode } from "../../analysis/semantic/failures";
 import DebuggingPanel from "../components/DebuggingPanel";
 import AppHeader from "./AppHeader";
 import {
@@ -73,18 +72,18 @@ import type { Finding } from "../../core/domain/Finding";
 import type { Change } from "../../core/domain/Change";
 import type { ChangePlan } from "../../core/domain/ChangePlan";
 import type { PersistedState } from "../../core/state/persistence";
-import type { SemanticReviewSession } from "../../core/domain/SemanticReviewSession";
 
 const LlmSettings = lazy(() => import("../pages/LlmSettings"));
 const GeneralSettings = lazy(() => import("../pages/GeneralSettings"));
 const DeterministicStyle = lazy(() => import("../pages/DeterministicStyle"));
-const DocumentOnlyStyle = lazy(() => import("../workspace/pages/DocumentOnlyStyle"));
 const GovernancePolicy = lazy(() => import("../pages/GovernancePolicy"));
 const ConsistencyReview = lazy(() => import("../pages/ConsistencyReview"));
 const SemanticReview = lazy(() => import("../pages/SemanticReview"));
 const SemanticStyle = lazy(() => import("../pages/SemanticStyle"));
 const Home = lazy(() => import("../pages/Home"));
+const WorkspaceRoute = lazy(() => import("../workspace/WorkspaceRoute"));
 import type { HomeState } from "../pages/homeState";
+import { WorkspaceStoreProvider, useWorkspaceContext } from "../workspace/WorkspaceStoreProvider";
 
 /**
  * What the pane knows about the host before the probe has answered.
@@ -302,6 +301,7 @@ function buildPaneHeader(data: PaneHeaderData): React.ReactNode {
           })}
         />
       );
+    case "workspace":
     case "consistency":
       return (
         <PaneHeader
@@ -537,15 +537,17 @@ export default function PaneRouter({ initialPage = "landing" }: PaneRouterProps)
 
   return (
     <AnnouncementProvider>
-      {!activeProfile ? (
-        <PaneShellWithoutProfile activeProfile={activeProfile} initialPage={initialPage} />
-      ) : (
-        <PaneShellWithProfile
-          key={activeProfile.id}
-          activeProfile={activeProfile}
-          initialPage={initialPage}
-        />
-      )}
+      <WorkspaceStoreProvider>
+        {!activeProfile ? (
+          <PaneShellWithoutProfile activeProfile={activeProfile} initialPage={initialPage} />
+        ) : (
+          <PaneShellWithProfile
+            key={activeProfile.id}
+            activeProfile={activeProfile}
+            initialPage={initialPage}
+          />
+        )}
+      </WorkspaceStoreProvider>
     </AnnouncementProvider>
   );
 }
@@ -571,7 +573,7 @@ function PaneShellWithoutProfile({
   const { page, navigate, parent, goToParent } = usePageNavigation(initialPage);
   const arrival = useTaskpaneArrival(navigate);
   const persisted = usePersistedState();
-  const [consistencyResult, setConsistencyResult] = useState<ConsistencyReport | null>(null);
+  const { consistencyResult, setConsistencyResult } = useWorkspaceContext();
   useRouteStatusAnnouncement(routeLabel(page));
   useEffect(() => () => resetFindingNavigation(), [page]);
   const status = setupStatusFromState(persisted);
@@ -706,17 +708,22 @@ function PaneShellWithoutProfile({
   }
 
   /*
-   * Style with no deterministic profile.
+   * Review document and the no-profile Style route share the one route shell.
    *
    * The document-only page runs the verified profile-free checks so a first
-   * Style result needs no setup, and names the Style profile control that adds
-   * house-style checks. Semantic Review is not gated on a profile at all.
+   * Style result needs no setup; the workspace route hosts Style and Substance.
    */
-  if (page === "review") {
+  if (page === "workspace" || page === "review") {
     return (
       <AppShell header={header}>
         <Suspense fallback={<LoadingState label="Loading" />}>
-          <DocumentOnlyStyle onBack={goToParent} onOpenProfile={() => navigate("profile")} />
+          <WorkspaceRoute
+            page={page}
+            hasProfile={false}
+            onBack={goToParent}
+            onOpenProfile={() => navigate("profile")}
+            onOpenSettings={() => navigate("llm-settings")}
+          />
         </Suspense>
       </AppShell>
     );
@@ -782,6 +789,14 @@ function PaneShellWithProfile({
   // toggle or provider connection saved in Settings is visible here in the same
   // render pass rather than after the user navigates away and back.
   const persisted = usePersistedState();
+  const {
+    consistencyResult,
+    setConsistencyResult,
+    semanticReviewStatus,
+    setSemanticReviewStatus,
+    semanticSession,
+    setSemanticSession,
+  } = useWorkspaceContext();
   /**
    * Whether the pane watches the document on its own.
    *
@@ -924,55 +939,7 @@ function PaneShellWithProfile({
     overlayPositionRef.current = pos;
     setOverlayPosition(pos);
   };
-  /*
-   * The finished consistency report, and nothing else about the review.
-   *
-   * The run itself â€” preflight, progress, cancellation, the abort handle â€” lives
-   * on the Consistency Review page. This copy of the report stays here because
-   * Deterministic Review's findings list shows it too, and that list is on a
-   * different tab. Keeping the report with the run would drop the findings the
-   * moment the user navigated across to read them, which is the one thing
-   * "Review in Findings" must not do.
-   */
-  const [consistencyResult, setConsistencyResult] = useState<ConsistencyReport | null>(null);
   const [applyMessage, setApplyMessage] = useState<string | null>(null);
-  /*
-   * What Semantic Review is currently holding, for the Troubleshooting panel.
-   *
-   * Held here rather than on the page because the surface that needs it is a
-   * different one: by the time anyone reads Troubleshooting, the review page has
-   * been unmounted, and a greyed-out Apply or Review has no explanation left on
-   * screen. `null` is distinct from `false` — the page not having been opened is
-   * not a fault, and reporting it as one would put a blocker on a panel that has
-   * none.
-   *
-   * One state, not two. The characters and the refusal both come from a single
-   * `onReviewStatus` call, so splitting them would create two copies of one
-   * event and a way for them to disagree about whether a review is on screen.
-   */
-  const [semanticReviewStatus, setSemanticReviewStatus] = useState<{
-    heldChars: number | null;
-    preservationRefused: boolean;
-    /**
-     * The code the run ended on, when it failed.
-     *
-     * Carried here for the same reason the refusal is: the troubleshooting panel
-     * is reached after the page has been navigated away from, which is exactly
-     * when a failure needs explaining and the page that knows is gone.
-     */
-    failureCode: SemanticFailureCode | null;
-  } | null>(null);
-  /*
-   * The semantic review session, held above the page.
-   *
-   * A review costs a provider call and takes as long as the model takes, so
-   * discarding it because the user visited Settings — the page whose whole purpose
-   * is consent and provider configuration — would make the one page that most
-   * often needs a fix the one that throws the work away. Held here for the same
-   * reason `consistencyResult` is: the run lives on its page, the report lives
-   * above it.
-   */
-  const [semanticSession, setSemanticSession] = useState<SemanticReviewSession | null>(null);
   /*
    * Back to "not established" when the tab is left — but not for Troubleshooting.
    *
@@ -1656,6 +1623,7 @@ function PaneShellWithProfile({
     page === "general-settings" ||
     page === "profile" ||
     page === "governance-policy" ||
+    page === "workspace" ||
     page === "consistency" ||
     page === "semantic-review" ||
     page === "semantic-style" ||
@@ -1699,6 +1667,14 @@ function PaneShellWithProfile({
             <DeterministicStyle onBack={goToParent} capabilities={caps} />
           ) : page === "governance-policy" ? (
             <GovernancePolicy onBack={goToParent} onOpenProfile={() => navigate("profile")} />
+          ) : page === "workspace" ? (
+            <WorkspaceRoute
+              page="workspace"
+              hasProfile
+              onBack={goToParent}
+              onOpenProfile={() => navigate("profile")}
+              onOpenSettings={() => navigate("llm-settings")}
+            />
           ) : page === "consistency" ? (
             <ConsistencyReview
               onBack={goToParent}

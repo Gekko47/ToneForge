@@ -61,7 +61,7 @@ describe("Home", () => {
     await user.click(screen.getByRole("button", { name: "Review document" }));
     await user.click(screen.getByRole("button", { name: "Review selection" }));
     expect(onNavigate.mock.calls.map(([destination]) => destination)).toEqual([
-      "review",
+      "workspace",
       "semantic-review",
     ]);
   });

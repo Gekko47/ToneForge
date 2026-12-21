@@ -1,0 +1,269 @@
+/**
+ * The Substance run controller for the review workspace (Batch 17 / W2.7b).
+ *
+ * It keeps the Batch 11 run-panel contract: the local size read sends nothing,
+ * the persisted feature flag is granted inline through the single consent
+ * writer, and only Send mints the transient run confirmation that lets the
+ * engine extract claims. The finished report is handed to the caller, which
+ * owns it above the page; the in-memory extraction cache is cleared on revoke,
+ * document switch and unmount.
+ */
+import { useEffect, useRef, useState } from "react";
+import {
+  CONSISTENCY_DEFAULT_MAX_ADJUDICATIONS,
+  CONSISTENCY_DEFAULT_MAX_PER_SUBJECT,
+  buildPreflight,
+  createExtractionCache,
+  runConsistencyReview,
+  type ConsistencyPreflight,
+  type ConsistencyProgress,
+  type ConsistencyReport,
+  type ExtractionCache,
+} from "../../analysis/consistency";
+import { buildConsistencyDocument } from "../../analysis/structure";
+import { getStructuredSnapshot } from "../../word/documentReader";
+import { hashText } from "../../shared/utils/text";
+import { loadState } from "../../core/state/persistence";
+import { grantFeatureConsent, registerFeatureWork } from "../settings/aiConsentActions";
+import {
+  decisionModelFromState,
+  decisionProviderFromState,
+  generalModelFromState,
+  generalProviderFromState,
+  generalProviderNameFromState,
+  isGeneralRoleConfigured,
+} from "../settings/providerComposition";
+import { usePersistedState } from "../state/usePersistedState";
+import { deriveRunPanelState, type RunPanelModel } from "./runPanelModel";
+import { mintRunConfirmation } from "./runConfirmation";
+
+const CANCELLED_RUN_NOTICE =
+  "Consistency run cancelled. Any results from it are partial and do not complete a review of the document.";
+const CONSENT_REVOKED_NOTICE =
+  "Substance consent was revoked in AI providers and features. The run was stopped and its cached document text was cleared.";
+
+interface RunDocument {
+  disclosure: ConsistencyPreflight;
+  text: string;
+  sections: string[];
+  revision: string;
+}
+
+export interface WorkspaceSubstanceRun {
+  runPanel: RunPanelModel;
+  progress: ConsistencyProgress | null;
+  cancelled: boolean;
+  message: string | null;
+  notice: string | null;
+  allow: () => void;
+  send: () => void;
+  cancel: () => void;
+}
+
+export interface WorkspaceSubstanceRunOptions {
+  onResult: (report: ConsistencyReport | null) => void;
+}
+
+/** Own one Substance run for the workspace page. */
+export function useWorkspaceSubstanceRun({
+  onResult,
+}: WorkspaceSubstanceRunOptions): WorkspaceSubstanceRun {
+  const persisted = usePersistedState();
+  const [runDocument, setRunDocument] = useState<RunDocument | null>(null);
+  const [progress, setProgress] = useState<ConsistencyProgress | null>(null);
+  const [cancelled, setCancelled] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [extractionCache] = useState<ExtractionCache>(() => createExtractionCache());
+  const abortRef = useRef<AbortController | null>(null);
+  const documentIdentityRef = useRef<string | null>(null);
+  const runIdRef = useRef(0);
+  const revokedRef = useRef(false);
+  const onResultRef = useRef(onResult);
+  onResultRef.current = onResult;
+
+  const consentGranted = persisted.settings.consistencyReviewConsent === true;
+  const providerConfigured = isGeneralRoleConfigured(persisted);
+  const providerName = generalProviderNameFromState(persisted);
+  const modelName = generalModelFromState(persisted) ?? "";
+  const consentEntry = persisted.settings.aiConsentRecord?.consistencyReview;
+  const allowedAt = consentEntry?.action === "granted" ? consentEntry.at : undefined;
+
+  const handleRevokedRef = useRef<() => void>(() => undefined);
+  handleRevokedRef.current = () => {
+    revokedRef.current = true;
+    runIdRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    extractionCache.clear();
+    setProgress(null);
+    setRunDocument(null);
+    setCancelled(false);
+    setMessage(null);
+    setNotice(CONSENT_REVOKED_NOTICE);
+    onResultRef.current(null);
+  };
+
+  useEffect(() => {
+    const dispose = registerFeatureWork("consistencyReview", () => handleRevokedRef.current());
+    return () => {
+      dispose();
+      abortRef.current?.abort();
+      extractionCache.clear();
+    };
+  }, [extractionCache]);
+
+  /*
+   * Measure the document locally only once the panel is ready to send (consent
+   * on and a provider configured). This sends nothing and makes no provider call.
+   */
+  useEffect(() => {
+    if (!consentGranted || !providerConfigured || runDocument !== null || progress !== null) return;
+    let active = true;
+    void (async () => {
+      try {
+        const snapshot = await getStructuredSnapshot();
+        if (!active) return;
+        const identity = snapshot.documentId ?? snapshot.contentHash;
+        if (documentIdentityRef.current !== null && documentIdentityRef.current !== identity) {
+          extractionCache.clear();
+        }
+        documentIdentityRef.current = identity;
+        const { text, sections, revision } = buildConsistencyDocument(snapshot);
+        const disclosure = buildPreflight({
+          text,
+          maxPerSubject: CONSISTENCY_DEFAULT_MAX_PER_SUBJECT,
+          maxAdjudications: CONSISTENCY_DEFAULT_MAX_ADJUDICATIONS,
+          allowUnredacted: true,
+        });
+        setRunDocument({ disclosure, text, sections, revision });
+      } catch (error: unknown) {
+        if (active) setMessage(error instanceof Error ? error.message : String(error));
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [consentGranted, providerConfigured, extractionCache, runDocument, progress]);
+
+  function allow(): void {
+    grantFeatureConsent("consistencyReview", "run-panel");
+    revokedRef.current = false;
+    setMessage(null);
+    setNotice(null);
+  }
+
+  function cancel(): void {
+    abortRef.current?.abort();
+    setCancelled(true);
+  }
+
+  async function send(): Promise<void> {
+    const ready = runDocument;
+    if (ready === null) return;
+    const current = loadState();
+    if (current.settings.consistencyReviewConsent !== true) {
+      setMessage("Substance review needs its own consent in AI providers and features.");
+      return;
+    }
+    if (!isGeneralRoleConfigured(current)) {
+      setMessage("No AI provider is configured, so there is nothing to run the review.");
+      return;
+    }
+
+    const runId = runIdRef.current + 1;
+    runIdRef.current = runId;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    revokedRef.current = false;
+    setCancelled(false);
+    setMessage(null);
+    setNotice(null);
+    setProgress({ phase: "segmenting", fraction: 0, message: "Reading the document…" });
+
+    try {
+      const state = loadState();
+      if (state.settings.consistencyReviewConsent !== true) {
+        throw new Error("Substance review consent is required in AI providers and features.");
+      }
+      const providerName = generalProviderNameFromState(state);
+      const modelName = generalModelFromState(state) ?? "";
+      const confirmation = mintRunConfirmation({
+        runId,
+        revision: ready.revision,
+        provider: providerName,
+        model: modelName,
+        scopeHash: hashText(ready.text),
+      });
+      const generalProvider = generalProviderFromState(state);
+      const decisionProvider = decisionProviderFromState(state);
+      const generalModel = generalModelFromState(state);
+      const decisionModel = decisionModelFromState(state);
+      const report = await runConsistencyReview(
+        {
+          consistencyConsent: true,
+          document: { revision: ready.revision, text: ready.text, sections: ready.sections },
+          model: generalModel ?? "",
+          allowUnredacted: confirmation !== null,
+        },
+        {
+          ...(generalProvider === undefined ? {} : { provider: generalProvider }),
+          ...(decisionProvider === undefined ? {} : { decisionProvider }),
+          decisionFallbackPolicy: state.settings.decisionFallbackPolicy,
+          ...(generalModel === undefined ? {} : { generalModel }),
+          ...(decisionModel === undefined ? {} : { decisionModel }),
+          cache: extractionCache,
+          signal: controller.signal,
+          onProgress: (next) => {
+            if (runIdRef.current === runId) setProgress(next);
+          },
+          currentRevision: async () => (await getStructuredSnapshot()).contentHash,
+          isCurrent: () => runIdRef.current === runId,
+        },
+      );
+      if (runIdRef.current !== runId) return;
+      if (controller.signal.aborted) {
+        setNotice(CANCELLED_RUN_NOTICE);
+        return;
+      }
+      onResultRef.current(report);
+      setRunDocument(null);
+    } catch (error: unknown) {
+      if (runIdRef.current !== runId) return;
+      if (controller.signal.aborted) {
+        setNotice(CANCELLED_RUN_NOTICE);
+      } else {
+        setMessage(error instanceof Error ? error.message : String(error));
+      }
+    } finally {
+      if (runIdRef.current === runId) {
+        setProgress(null);
+        abortRef.current = null;
+      }
+    }
+  }
+
+  const runPanel = deriveRunPanelState({
+    consentGranted,
+    providerConfigured,
+    running: progress !== null,
+    providerName,
+    modelName,
+    wordCount: runDocument?.disclosure.approximateWords ?? null,
+    ...(allowedAt === undefined ? {} : { allowedAt }),
+  });
+
+  return {
+    runPanel,
+    progress,
+    cancelled,
+    message,
+    notice,
+    allow,
+    send: () => {
+      void send();
+    },
+    cancel,
+  };
+}

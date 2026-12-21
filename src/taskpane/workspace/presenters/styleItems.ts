@@ -4,6 +4,7 @@ import type {
   DeterministicFindingGroup,
   DeterministicReviewReport,
 } from "../../../analysis/deterministic/contracts";
+import { occurrenceKey } from "../../occurrenceIdentity";
 import type { ReviewItem, ReviewPassage } from "../reviewItem";
 import type { ResolutionOption } from "../resolutions";
 
@@ -233,7 +234,7 @@ function itemFor(
       : [{ label: "Correction", value: finding.deterministic.correctionReason }]),
   ];
   return {
-    key: finding.id,
+    key: occurrenceKey(finding),
     engine: "style",
     itemClass: finding.category,
     priority: SEVERITY_PRIORITY[finding.severity],
@@ -257,9 +258,10 @@ export function buildStyleItems(
   const findings = new Map<string, DeterministicFinding>();
   const groups = new Map<string, DeterministicFindingGroup>();
   const items = report.findings.map((finding) => {
-    findings.set(finding.id, finding);
+    const key = occurrenceKey(finding);
+    findings.set(key, finding);
     const group = groupFor(finding, report);
-    if (group !== undefined) groups.set(finding.id, group);
+    if (group !== undefined) groups.set(key, group);
     return itemFor(finding, report, actions);
   });
 
