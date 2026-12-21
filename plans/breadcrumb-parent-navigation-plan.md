@@ -89,7 +89,7 @@ say one thing and go somewhere else.
 
 3. **Static pages — read their parent from the map.**
    One line each, `onBack` unchanged:
-   - [`Profile.tsx`](src/taskpane/pages/DeterministicStyle.tsx:54), [`ReviewWithoutProfile.tsx`](src/taskpane/pages/ReviewWithoutProfile.tsx:52),
+   - [`Profile.tsx`](src/taskpane/pages/DeterministicStyle.tsx:54), `ReviewWithoutProfile.tsx` (removed in Batch 13),
      [`SemanticReview.tsx`](src/taskpane/pages/SemanticReview.tsx:486), [`ConsistencyReview.tsx`](src/taskpane/pages/ConsistencyReview.tsx:225),
      [`GovernancePolicy.tsx`](src/taskpane/pages/GovernancePolicy.tsx:45), [`DebuggingPanel.tsx`](src/taskpane/components/DebuggingPanel.tsx:277),
      [`SemanticStyle.tsx`](src/taskpane/pages/SemanticStyle.tsx:265):

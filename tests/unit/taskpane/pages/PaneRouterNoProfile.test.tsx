@@ -237,11 +237,11 @@ describe(
       ).toBeInTheDocument();
     });
 
-    it("reaches Deterministic Review and names the control that resolves the gap", async () => {
+    it("reaches Style and runs document-only checks with no profile", async () => {
       /*
-       * ADR-0069: a refusal names the control that resolves it. With no profile there
-       * are no rules and no findings, so the honest page says that rather than
-       * presenting an empty list as a clean document.
+       * Zero-setup Style (Batch 13): the no-profile review branch renders
+       * DocumentOnlyStyle, which runs the profile-free checks and names the
+       * control that adds house-style checks.
        */
       render(<PaneRouter />);
       await findHome();
@@ -250,8 +250,10 @@ describe(
       await userEvent.click(screen.getByRole("button", { name: "Style" }));
 
       expect(await screen.findByRole("heading", { name: "Style" }, LAZY_PAGE)).toBeInTheDocument();
-      expect(screen.getByText(/No deterministic style profile is active/)).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Deterministic Style" })).toBeInTheDocument();
+      expect(
+        await screen.findByText(/Showing consistency checks only/, {}, LAZY_PAGE),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Style profile" })).toBeInTheDocument();
     });
 
     it("offers a direct profile remedy from Governance", async () => {

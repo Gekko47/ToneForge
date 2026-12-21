@@ -11,6 +11,7 @@ import {
   ruleById,
   rulesInGroup,
   unwiredProfilePaths,
+  validateRuleMetadata,
 } from "../../../../src/analysis/deterministic/ruleRegistry";
 
 /**
@@ -102,9 +103,12 @@ describe("deterministic rule registry", () => {
     expect(new Set(categories).size).toBe(categories.length);
   });
 
-  it("gives every rule at least one profile path and a known group", () => {
+  it("gives every profile-requiring rule a profile path and a known group", () => {
     allRules().forEach((rule) => {
-      expect(rule.profilePaths.length).toBeGreaterThan(0);
+      expect(validateRuleMetadata(rule)).toEqual([]);
+      if (rule.requiresProfile !== false) {
+        expect(rule.profilePaths.length).toBeGreaterThan(0);
+      }
       expect(RULE_GROUPS).toContain(rule.group);
       rule.profilePaths.forEach((path) => {
         expect(
@@ -114,6 +118,26 @@ describe("deterministic rule registry", () => {
         ).toBe(true);
       });
     });
+  });
+
+  it("rejects an empty profile path list unless the rule declares it needs no profile", () => {
+    const profileRequiring = {
+      id: "synthetic/profileRequiring",
+      profilePaths: [],
+    };
+    const explicitlyProfileRequiring = {
+      ...profileRequiring,
+      requiresProfile: true,
+    };
+    const profileFree = {
+      id: "synthetic/profileFree",
+      profilePaths: [],
+      requiresProfile: false,
+    };
+
+    expect(validateRuleMetadata(profileRequiring)).not.toEqual([]);
+    expect(validateRuleMetadata(explicitlyProfileRequiring)).not.toEqual([]);
+    expect(validateRuleMetadata(profileFree)).toEqual([]);
   });
 
   it("looks a rule up by id and by the category its findings carry", () => {
@@ -145,7 +169,10 @@ describe("deterministic rule registry", () => {
     summary.forEach((entry) => {
       expect(entry.id).toBeTruthy();
       expect(entry.category).toBeTruthy();
-      expect(entry.reads).toBeGreaterThan(0);
+      expect(typeof entry.requiresProfile).toBe("boolean");
+      if (entry.requiresProfile) {
+        expect(entry.reads).toBeGreaterThan(0);
+      }
       expect(typeof entry.correctable).toBe("boolean");
     });
   });

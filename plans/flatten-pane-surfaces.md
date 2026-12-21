@@ -51,7 +51,7 @@ Call sites: [`Dashboard.tsx`](../src/taskpane/shell/PaneRouter.tsx:112) Findings
 [`SemanticProfileEditor.tsx`](../src/taskpane/components/SemanticProfileEditor.tsx:216),
 [`LearnSemanticStyle.tsx`](../src/taskpane/components/semantic/LearnSemanticStyle.tsx:43),
 [`OpenRouterConnectionSettings.tsx`](../src/taskpane/components/OpenRouterConnectionSettings.tsx:64),
-[`ReviewWithoutProfile.tsx`](../src/taskpane/pages/ReviewWithoutProfile.tsx:38).
+`ReviewWithoutProfile.tsx` (removed in Batch 13).
 
 A **recurring regression**: [`AppShell.tsx`](../src/taskpane/shell/AppShell.tsx:31)
 and [`CoverageBanner.tsx`](../src/taskpane/components/CoverageBanner.tsx:122) both

@@ -39,7 +39,7 @@ import {
   type LanguageCheckOptions,
 } from "../../rules/language";
 import { findFormattingIssues } from "../../formatting/analyzer";
-import type { Finding } from "../../core/domain/Finding";
+import type { DeterministicClassification, Finding } from "../../core/domain/Finding";
 
 /*
  * The categories `typography/dashes` is responsible for.
@@ -323,6 +323,9 @@ export interface DeterministicRule {
    * a rule that is wired and one that happens to work.
    */
   profilePaths: readonly string[];
+  /** Profile-free rules opt out; findings may declare a classification (Batch 13). */
+  requiresProfile?: boolean;
+  classification?: DeterministicClassification;
   /**
    * Whether a finding from this rule can be corrected by the planner.
    *
@@ -755,6 +758,8 @@ export const DETERMINISTIC_RULES: readonly DeterministicRule[] = [
       "language.dates.formats",
       "language.locale",
     ],
+    requiresProfile: false,
+    classification: "possible_inconsistency",
     // Reported, never corrected: `05/03/2026` is the same string whether it names
     // 5 March or 5 May, so guessing the order would change which day it names.
     correctable: false,
@@ -839,6 +844,8 @@ export const DETERMINISTIC_RULES: readonly DeterministicRule[] = [
     filterCategories: [...DELIMITER_CATEGORIES],
     // Its own switch, and the quote style that decides which glyph it counts.
     profilePaths: ["language.delimiterPairing", "typography.doubleQuotes"],
+    requiresProfile: false,
+    classification: "internal_inconsistency",
     correctable: false,
     analyze: (ruleContext) => delimiters(ruleContext, DELIMITER_CATEGORIES),
   },
@@ -965,6 +972,8 @@ export const DETERMINISTIC_RULES: readonly DeterministicRule[] = [
     category: "formatting.emptyHeading",
     filterCategories: ["formatting.emptyHeading"],
     profilePaths: ["structure.reportEmptyHeadings"],
+    requiresProfile: false,
+    classification: "internal_inconsistency",
     // Reported, never corrected. The only change that would "resolve" an empty
     // heading is a deletion, and a deletion is a structural edit the user may
     // have staged deliberately; restyling it to `Normal` produces a blank body
@@ -980,6 +989,8 @@ export const DETERMINISTIC_RULES: readonly DeterministicRule[] = [
     category: "formatting.unknownStyle",
     filterCategories: ["formatting.unknownStyle"],
     profilePaths: ["structure.reportUnknownStyles"],
+    requiresProfile: false,
+    classification: "internal_inconsistency",
     // Reported, never corrected. A custom style is the author's own document
     // structure; replacing it with a built-in would discard it. The finding says
     // the name is one ToneForge has no table entry for, which is a statement
@@ -1083,6 +1094,7 @@ export function registrySummary(): readonly {
   category: string;
   correctable: boolean;
   reads: number;
+  requiresProfile: boolean;
   implemented: boolean;
 }[] {
   return DETERMINISTIC_RULES.map((rule) => ({
@@ -1092,9 +1104,12 @@ export function registrySummary(): readonly {
     category: rule.category,
     correctable: rule.correctable,
     reads: rule.profilePaths.length,
+    requiresProfile: rule.requiresProfile ?? true,
     implemented: rule.analyze !== undefined,
   }));
 }
+
+export { validateRuleMetadata } from "./ruleMetadata";
 
 /*
  * `profileOf` is deleted. It was exported, documented as "read the four

@@ -89,7 +89,6 @@ export const SECTION_COPY = {
   "debuggingPanel.why": {
     thesis: "Current blockers only, with the setting behind each.",
   },
-  "review.noProfile": { thesis: "No scan has run, so there is nothing to report." },
   "review.ignoredFindings": {
     thesis: "Ignored findings are not fixed, leave the count, remain detectable.",
   },

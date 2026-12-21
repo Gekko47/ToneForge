@@ -40,6 +40,7 @@ import {
 } from "./contracts";
 import { buildDeterministicCoverage } from "./coverage";
 import { allRules, ruleByCategory, type DeterministicRule, type RuleGroup } from "./ruleRegistry";
+import * as ruleMetadata from "./ruleMetadata";
 
 /**
  * The scope kinds each rule group applies to.
@@ -224,6 +225,7 @@ export async function runDeterministicReview(
       "runDeterministicReview received a resolvedPolicy resolved from a different StyleProfile",
     );
   }
+  const skippedRuleGroups = ruleMetadata.summariseSkippedRuleGroups(allRules(), options.ruleFilter);
 
   if (context.text.trim().length === 0) {
     const examinedNodeIds = resolveExaminedNodeIds(context.nodes, options.examinedNodeIds);
@@ -241,14 +243,17 @@ export async function runDeterministicReview(
        * run saw a fraction of the document. Dropping it here is how an
        * incremental scan was able to claim whole-document coverage.
        */
-      coverage: buildDeterministicCoverage({
-        context,
-        examinedNodeIds,
-        ...(options.incremental === undefined ? {} : { incremental: options.incremental }),
-        ...(options.incrementalReason === undefined
-          ? {}
-          : { incrementalReason: options.incrementalReason }),
-      }),
+      coverage: ruleMetadata.withSkippedRuleGroups(
+        buildDeterministicCoverage({
+          context,
+          examinedNodeIds,
+          ...(options.incremental === undefined ? {} : { incremental: options.incremental }),
+          ...(options.incrementalReason === undefined
+            ? {}
+            : { incrementalReason: options.incrementalReason }),
+        }),
+        skippedRuleGroups,
+      ),
       context,
       ...(options.examinedNodeIds === undefined
         ? {}
@@ -266,14 +271,17 @@ export async function runDeterministicReview(
    * better blocker text: coverage would otherwise have to invent a sentence
    * about a scan it never saw.
    */
-  const coverage = buildDeterministicCoverage({
-    context,
-    examinedNodeIds,
-    ...(options.incremental === undefined ? {} : { incremental: options.incremental }),
-    ...(options.incrementalReason === undefined
-      ? {}
-      : { incrementalReason: options.incrementalReason }),
-  });
+  const coverage = ruleMetadata.withSkippedRuleGroups(
+    buildDeterministicCoverage({
+      context,
+      examinedNodeIds,
+      ...(options.incremental === undefined ? {} : { incremental: options.incremental }),
+      ...(options.incrementalReason === undefined
+        ? {}
+        : { incrementalReason: options.incrementalReason }),
+    }),
+    skippedRuleGroups,
+  );
   const profile = deterministicProfileOf(policy.profile);
   const examinedNodeIdSet = new Set(examinedNodeIds);
   const examinedNodes = context.nodes.filter((node) => examinedNodeIdSet.has(node.nodeId));
@@ -307,10 +315,16 @@ export async function runDeterministicReview(
    */
   const protectedNodes = context.nodes.filter((node) => !node.includedInGovernance);
   const scopedFindings = narrowAll(
-    allRules().flatMap((rule) => {
-      if (!ruleRuns(rule, coverage, context.text)) return [];
-      return rule.analyze === undefined ? [] : rule.analyze(ruleContext);
-    }),
+    allRules()
+      .filter((rule) => ruleRuns(rule, coverage, context.text))
+      .filter((rule) => options.ruleFilter?.(rule) ?? true)
+      .flatMap((rule) =>
+        rule.analyze === undefined
+          ? []
+          : rule
+              .analyze(ruleContext)
+              .map((finding) => ruleMetadata.attachRuleClassification(finding, rule)),
+      ),
   )
     .filter((finding) => findingWithinExaminedScope(finding, examinedNodes, allNodesExamined))
     .filter((finding) => !findingTouchesProtectedSpan(finding, protectedNodes));

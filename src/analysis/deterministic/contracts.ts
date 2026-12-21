@@ -121,6 +121,22 @@ export const DeterministicCoverageSchema = z.object({
   blockers: z.array(CoverageBlockerSchema).default([]),
 
   /**
+   * Rule groups the run skipped, with the reason in the user's terms.
+   *
+   * Document-only mode skips every group whose rules require a style profile.
+   * Additive and defaulted so coverage records written before it existed parse
+   * to an empty list rather than failing.
+   */
+  skippedRuleGroups: z
+    .array(
+      z.object({
+        group: z.string().trim().min(1),
+        reason: z.string().trim().min(1),
+      }),
+    )
+    .default([]),
+
+  /**
    * A stable digest of the examined scope.
    *
    * Part of the review-session fingerprint (spec §16): a session whose coverage
@@ -233,6 +249,14 @@ export const DeterministicReviewReportSchema = z.object({
 });
 export type DeterministicReviewReport = z.infer<typeof DeterministicReviewReportSchema>;
 
+/**
+ * An additive rule filter applied before dispatch (Batch 13 / D5).
+ *
+ * Document-only mode passes `profileFreeRuleFilter`, so only rules that
+ * declared `requiresProfile: false` execute.
+ */
+export type DeterministicRuleFilter = (rule: { id: string; requiresProfile?: boolean }) => boolean;
+
 /** What a caller hands the engine. */
 export interface DeterministicReviewOptions {
   /**
@@ -256,6 +280,8 @@ export interface DeterministicReviewOptions {
   incremental?: boolean;
   /** Why the run was partial, in the user's terms. */
   incrementalReason?: string;
+  /** Optional rule filter; skipped groups are recorded in coverage. */
+  ruleFilter?: DeterministicRuleFilter;
 }
 
 /**

@@ -34,7 +34,6 @@ import {
   type PaneMarker,
 } from "../shell";
 import { LoadingState } from "../components/common/LoadingState";
-import ReviewWithoutProfile from "../pages/ReviewWithoutProfile";
 import DeterministicReview from "../pages/DeterministicReview";
 import { projectFindingsByType, type FindingTypeGroup } from "../findingsByType";
 import type { ConsistencyReport } from "../../analysis/consistency";
@@ -79,6 +78,7 @@ import type { SemanticReviewSession } from "../../core/domain/SemanticReviewSess
 const LlmSettings = lazy(() => import("../pages/LlmSettings"));
 const GeneralSettings = lazy(() => import("../pages/GeneralSettings"));
 const DeterministicStyle = lazy(() => import("../pages/DeterministicStyle"));
+const DocumentOnlyStyle = lazy(() => import("../workspace/pages/DocumentOnlyStyle"));
 const GovernancePolicy = lazy(() => import("../pages/GovernancePolicy"));
 const ConsistencyReview = lazy(() => import("../pages/ConsistencyReview"));
 const SemanticReview = lazy(() => import("../pages/SemanticReview"));
@@ -706,23 +706,17 @@ function PaneShellWithoutProfile({
   }
 
   /*
-   * Deterministic Review, reached with no deterministic profile.
+   * Style with no deterministic profile.
    *
-   * These two branches and the page behind them exist because `review` and
-   * `semantic-review` had none, and everything without one fell through to Home.
-   * Choosing either destination, or arriving on Semantic Review and pressing Back,
-   * landed on the setup checklist, which is indistinguishable from the press doing
-   * nothing. Reported from a real Word as the two pages being stuck on Home.
-   *
-   * Semantic Review is not gated on a deterministic profile at all, so it renders
-   * the real page. Deterministic Review has nothing to render without one, so it
-   * states that and names the control that resolves it.
+   * The document-only page runs the verified profile-free checks so a first
+   * Style result needs no setup, and names the Style profile control that adds
+   * house-style checks. Semantic Review is not gated on a profile at all.
    */
   if (page === "review") {
     return (
       <AppShell header={header}>
         <Suspense fallback={<LoadingState label="Loading" />}>
-          <ReviewWithoutProfile onBack={goToParent} onOpenProfile={() => navigate("profile")} />
+          <DocumentOnlyStyle onBack={goToParent} onOpenProfile={() => navigate("profile")} />
         </Suspense>
       </AppShell>
     );

@@ -1,0 +1,296 @@
+/** The Style presenter (Batch 13 / W2.4): deterministic findings -> `ReviewItem`s. */
+import type {
+  DeterministicFinding,
+  DeterministicFindingGroup,
+  DeterministicReviewReport,
+} from "../../../analysis/deterministic/contracts";
+import type { ReviewItem, ReviewPassage } from "../reviewItem";
+import type { ResolutionOption } from "../resolutions";
+
+export const STYLE_RESOLUTION_IDS = {
+  accept: "style-accept",
+  acceptAll: "style-accept-all",
+  goTo: "style-go-to",
+  skip: "style-skip",
+  ignore: "style-ignore",
+  next: "style-next",
+} as const;
+
+export interface StyleItemActions {
+  accept?: (finding: DeterministicFinding) => void;
+  acceptAllOfType?: (group: DeterministicFindingGroup) => void;
+  goTo?: (finding: DeterministicFinding) => void;
+  skip?: (finding: DeterministicFinding) => void;
+  ignore?: (finding: DeterministicFinding) => void;
+  next?: (finding: DeterministicFinding) => void;
+}
+
+export interface StyleItemsResult {
+  items: ReviewItem[];
+  onResolution: (item: ReviewItem, resolution: ResolutionOption) => void;
+}
+
+type Classification = "policy_violation" | "internal_inconsistency" | "possible_inconsistency";
+
+const MAX_EXCERPT = 240;
+
+const CLASSIFICATION_SUMMARY: Readonly<Record<Classification, string>> = {
+  policy_violation: "This passage differs from the active style profile.",
+  internal_inconsistency: "This passage is inconsistent with the rest of the document.",
+  possible_inconsistency: "This passage may be inconsistent; check which reading is intended.",
+};
+
+const CLASSIFICATION_LABEL: Readonly<Record<Classification, string>> = {
+  policy_violation: "Style profile difference",
+  internal_inconsistency: "Internal inconsistency",
+  possible_inconsistency: "Possible inconsistency",
+};
+
+const SEVERITY_PRIORITY: Readonly<
+  Record<DeterministicFinding["severity"], ReviewItem["priority"]>
+> = {
+  error: "high",
+  warning: "medium",
+  info: "low",
+};
+
+function classificationOf(finding: DeterministicFinding): Classification {
+  return finding.deterministic?.classification ?? "policy_violation";
+}
+function locationLabel(finding: DeterministicFinding): string {
+  const range = finding.range;
+  if (range.unit === "character") {
+    return range.start === range.end
+      ? `Character ${range.start + 1}`
+      : `Characters ${range.start + 1}–${range.end}`;
+  }
+  if (range.unit === "paragraph") return `Paragraph ${range.start + 1}`;
+  return `${range.unit} ${range.start + 1}`;
+}
+function excerptOf(finding: DeterministicFinding): string {
+  const evidence = finding.evidence.trim();
+  if (evidence.length > 0) return evidence.slice(0, MAX_EXCERPT);
+  const actual = typeof finding.actual === "string" ? finding.actual.trim() : "";
+  if (actual.length > 0) return actual.slice(0, MAX_EXCERPT);
+  return finding.message.slice(0, MAX_EXCERPT);
+}
+function locatorOf(finding: DeterministicFinding): ReviewPassage["locator"] {
+  const locator: ReviewPassage["locator"] = { label: locationLabel(finding) };
+  if (finding.range.unit === "paragraph") {
+    locator.paragraphIndex = finding.range.start;
+  }
+  if (finding.range.unit === "character") {
+    locator.startOffset = finding.range.start;
+    locator.endOffset = finding.range.end;
+  }
+  const targetNodeId =
+    finding.target !== undefined && "nodeId" in finding.target ? finding.target.nodeId : undefined;
+  const nodeId = finding.nodeIds[0] ?? targetNodeId;
+  if (nodeId !== undefined) locator.nodeId = nodeId;
+  return locator;
+}
+function passageOf(finding: DeterministicFinding): ReviewPassage {
+  return {
+    role: "this",
+    label: locationLabel(finding),
+    excerpt: excerptOf(finding),
+    locator: locatorOf(finding),
+  };
+}
+function isCorrectable(finding: DeterministicFinding): boolean {
+  const metadata = finding.deterministic;
+  if (metadata?.correctionAvailable !== undefined) return metadata.correctionAvailable;
+  return finding.actionable !== false;
+}
+function previewFor(finding: DeterministicFinding): () => Promise<{
+  before: string;
+  after: string;
+  note?: string;
+}> {
+  return async () => {
+    const before = finding.actual ?? stringValue(finding.deterministic?.actual);
+    const after = finding.expected ?? stringValue(finding.deterministic?.expected);
+    return {
+      before,
+      after,
+      ...(finding.deterministic?.correctionReason === undefined
+        ? {}
+        : { note: finding.deterministic.correctionReason }),
+    };
+  };
+}
+function stringValue(value: unknown): string {
+  if (value === undefined || value === null) return "";
+  return typeof value === "string" ? value : String(value);
+}
+
+function groupFor(
+  finding: DeterministicFinding,
+  report: DeterministicReviewReport,
+): DeterministicFindingGroup | undefined {
+  return report.groups.find(
+    (group) =>
+      group.safeBatchApproval &&
+      group.occurrenceIds.length > 1 &&
+      group.occurrenceIds.includes(finding.id),
+  );
+}
+
+function disabled(reason: string): Pick<ResolutionOption, "enabled" | "disabledReason"> {
+  return { enabled: false, disabledReason: reason };
+}
+
+function resolutionsFor(
+  finding: DeterministicFinding,
+  report: DeterministicReviewReport,
+  actions: StyleItemActions,
+): ResolutionOption[] {
+  const correctable = isCorrectable(finding);
+  const canAccept = correctable && actions.accept !== undefined;
+  const fixDisabledReason = correctable
+    ? "Fixing is not available in this view."
+    : (finding.deterministic?.correctionReason ??
+      "This check is report-only and has no automatic correction.");
+  const fix: ResolutionOption = {
+    id: STYLE_RESOLUTION_IDS.accept,
+    kind: "apply",
+    label: "Fix",
+    description: canAccept
+      ? "Apply the suggested correction."
+      : "No automatic correction is offered for this check.",
+    preview: previewFor(finding),
+    ...(canAccept ? { enabled: true } : disabled(fixDisabledReason)),
+  };
+  const group = groupFor(finding, report);
+  const fixAll: ResolutionOption[] =
+    group === undefined
+      ? []
+      : [
+          {
+            id: STYLE_RESOLUTION_IDS.acceptAll,
+            kind: "apply",
+            label: `Fix all ${group.occurrenceIds.length} of this type`,
+            description: "Apply the same correction to every occurrence in this group.",
+            preview: previewFor(finding),
+            ...(actions.acceptAllOfType === undefined
+              ? disabled("Batch fixing is not available in this view.")
+              : { enabled: true }),
+          },
+        ];
+  const goTo: ResolutionOption = {
+    id: STYLE_RESOLUTION_IDS.goTo,
+    kind: "edit",
+    label: "Go to",
+    description: "Move to this passage in the document.",
+    ...(actions.goTo === undefined
+      ? disabled("Going to the passage is not available in this view.")
+      : { enabled: true }),
+  };
+  const skip: ResolutionOption = {
+    id: STYLE_RESOLUTION_IDS.skip,
+    kind: "acknowledge",
+    label: "Acknowledge and skip",
+    description: "Mark this as seen and leave it unchanged.",
+    ...(actions.skip === undefined
+      ? disabled("Acknowledging is not available in this view.")
+      : { enabled: true }),
+  };
+  const ignore: ResolutionOption = {
+    id: STYLE_RESOLUTION_IDS.ignore,
+    kind: "notIssue",
+    label: "Not an issue",
+    description: "Dismiss this finding for this document.",
+    ...(actions.ignore === undefined
+      ? disabled("Dismissing is not available in this view.")
+      : { enabled: true }),
+  };
+  const next: ResolutionOption = {
+    id: STYLE_RESOLUTION_IDS.next,
+    kind: "decide",
+    label: "Next",
+    description: "Move to the next finding.",
+    ...(actions.next === undefined
+      ? disabled("Moving to the next finding is not available in this view.")
+      : { enabled: true }),
+  };
+  return [fix, ...fixAll, goTo, skip, ignore, next];
+}
+
+function itemFor(
+  finding: DeterministicFinding,
+  report: DeterministicReviewReport,
+  actions: StyleItemActions,
+): ReviewItem {
+  const classification = classificationOf(finding);
+  const label = locationLabel(finding);
+  const rows = [
+    { label: "Rule", value: finding.ruleId ?? finding.category },
+    { label: "Category", value: finding.category },
+    { label: "Classification", value: CLASSIFICATION_LABEL[classification] },
+    { label: "Location", value: label },
+    ...(finding.deterministic?.correctionReason === undefined
+      ? []
+      : [{ label: "Correction", value: finding.deterministic.correctionReason }]),
+  ];
+  return {
+    key: finding.id,
+    engine: "style",
+    itemClass: finding.category,
+    priority: SEVERITY_PRIORITY[finding.severity],
+    confidence: classification === "possible_inconsistency" ? "moderate" : "high",
+    headline: finding.message,
+    summary: CLASSIFICATION_SUMMARY[classification],
+    whyItMatters: "Consistent wording helps readers trust the document.",
+    passages: [passageOf(finding)],
+    resolutions: resolutionsFor(finding, report, actions),
+    recheck: { mode: "live" },
+    related: [],
+    details: { title: "Technical details", rows },
+  };
+}
+
+/** Build Style review items and the resolution dispatcher for one report. */
+export function buildStyleItems(
+  report: DeterministicReviewReport,
+  actions: StyleItemActions = {},
+): StyleItemsResult {
+  const findings = new Map<string, DeterministicFinding>();
+  const groups = new Map<string, DeterministicFindingGroup>();
+  const items = report.findings.map((finding) => {
+    findings.set(finding.id, finding);
+    const group = groupFor(finding, report);
+    if (group !== undefined) groups.set(finding.id, group);
+    return itemFor(finding, report, actions);
+  });
+
+  function onResolution(item: ReviewItem, resolution: ResolutionOption): void {
+    const finding = findings.get(item.key);
+    if (finding === undefined) return;
+    switch (resolution.id) {
+      case STYLE_RESOLUTION_IDS.accept:
+        actions.accept?.(finding);
+        return;
+      case STYLE_RESOLUTION_IDS.acceptAll: {
+        const group = groups.get(item.key);
+        if (group !== undefined) actions.acceptAllOfType?.(group);
+        return;
+      }
+      case STYLE_RESOLUTION_IDS.goTo:
+        actions.goTo?.(finding);
+        return;
+      case STYLE_RESOLUTION_IDS.skip:
+        actions.skip?.(finding);
+        return;
+      case STYLE_RESOLUTION_IDS.ignore:
+        actions.ignore?.(finding);
+        return;
+      case STYLE_RESOLUTION_IDS.next:
+        actions.next?.(finding);
+        return;
+      default:
+        return;
+    }
+  }
+
+  return { items, onResolution };
+}
