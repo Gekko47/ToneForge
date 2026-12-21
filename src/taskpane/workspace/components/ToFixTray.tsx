@@ -1,0 +1,114 @@
+/**
+ * The to-fix tray: queue header, one-expanded-at-a-time cards and copy log
+ * (v2 §3.1/§3.2).
+ *
+ * Which card is expanded is local to the tray, so opening a second card closes
+ * the first and invoking the same toggle closes it. Resolution clicks and log
+ * copies leave through injected callbacks; no engine or store is reached here.
+ */
+import React, { useState } from "react";
+import { Button, makeStyles, tokens } from "@fluentui/react-components";
+import type { ReviewItem } from "../reviewItem";
+import type { ResolutionOption } from "../resolutions";
+import { isResolvedStatus, type ItemStatus } from "../statuses";
+import ReviewItemCard from "./ReviewItemCard";
+import { buildReviewLog } from "./ReviewLog";
+
+const useStyles = makeStyles({
+  root: {
+    display: "flex",
+    flexDirection: "column",
+    gap: tokens.spacingVerticalS,
+  },
+  header: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: tokens.spacingHorizontalXS,
+  },
+  title: {
+    margin: 0,
+    fontWeight: tokens.fontWeightSemibold,
+  },
+  counts: {
+    margin: 0,
+    color: tokens.colorNeutralForeground2,
+    fontSize: tokens.fontSizeBase200,
+  },
+  list: {
+    listStyleType: "none",
+    margin: 0,
+    padding: 0,
+    display: "flex",
+    flexDirection: "column",
+    gap: tokens.spacingVerticalXS,
+  },
+  empty: {
+    margin: 0,
+    color: tokens.colorNeutralForeground2,
+  },
+});
+
+export interface ToFixTrayProps {
+  items: readonly ReviewItem[];
+  statuses: Readonly<Record<string, ItemStatus>>;
+  notes?: Readonly<Record<string, string>> | undefined;
+  onResolution: (item: ReviewItem, resolution: ResolutionOption) => void;
+  onCopyLog: (text: string) => void;
+}
+
+export default function ToFixTray({
+  items,
+  statuses,
+  notes,
+  onResolution,
+  onCopyLog,
+}: ToFixTrayProps): React.ReactNode {
+  const styles = useStyles();
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
+
+  let resolved = 0;
+  items.forEach((item) => {
+    if (isResolvedStatus(statuses[item.key] ?? "open")) resolved += 1;
+  });
+  const open = items.length - resolved;
+
+  function toggle(key: string): void {
+    setExpandedKey((current) => (current === key ? null : key));
+  }
+
+  return (
+    <section className={styles.root} aria-label="To fix">
+      <div className={styles.header}>
+        <p className={styles.title}>To fix</p>
+        <p className={styles.counts}>{`${open} open · ${resolved} resolved`}</p>
+        <Button
+          appearance="secondary"
+          size="small"
+          onClick={() => onCopyLog(buildReviewLog({ items, statuses, notes }))}
+        >
+          Copy log
+        </Button>
+      </div>
+      {items.length === 0 ? (
+        <p className={styles.empty}>Nothing to fix.</p>
+      ) : (
+        <ul className={styles.list}>
+          {items.map((item) => (
+            <li key={item.key}>
+              <ReviewItemCard
+                item={item}
+                status={statuses[item.key] ?? "open"}
+                note={notes?.[item.key]}
+                expanded={expandedKey === item.key}
+                onToggle={toggle}
+                onResolution={onResolution}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

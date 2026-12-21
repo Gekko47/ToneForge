@@ -1,0 +1,300 @@
+/**
+ * The workspace store: one external store per mounted workspace.
+ *
+ * There is deliberately no module singleton. `createWorkspaceStore()` returns
+ * an independent store suitable for React's `useSyncExternalStore`:
+ * `setItems(engine, items)` replaces one engine's queue while preserving the
+ * status and note of every item whose key persists; `setStatus`, `nextOpen`,
+ * `filterItems` and `counts` act on that snapshot. Per-engine progress updates
+ * are throttled to at most one write per 100 ms, and `dispose()` stops timers
+ * and listeners. Nothing is persisted or logged.
+ */
+import { ENGINE_IDS, type EngineId } from "./statuses";
+import { ItemStatusSchema, type ItemStatus, isResolvedStatus } from "./statuses";
+import type { ReviewItem } from "./reviewItem";
+
+export interface WorkspaceCounts {
+  /** Items that are not fixed, acknowledged or marked not an issue. */
+  readonly open: number;
+  /** fixed + acknowledged + notAnIssue. */
+  readonly resolved: number;
+}
+
+export interface EngineProgress {
+  fraction?: number | undefined;
+  message?: string | undefined;
+  phase?: string | undefined;
+}
+
+export type WorkspaceStatusFilter = ItemStatus | "open" | "resolved" | "all";
+
+export interface WorkspaceFilters {
+  engine?: EngineId | undefined;
+  section?: string | undefined;
+  priority?: ReviewItem["priority"] | undefined;
+  status?: WorkspaceStatusFilter | undefined;
+}
+
+export interface WorkspaceSnapshot {
+  readonly items: readonly ReviewItem[];
+  readonly itemsByEngine: Readonly<Record<EngineId, readonly ReviewItem[]>>;
+  readonly statuses: Readonly<Record<string, ItemStatus>>;
+  readonly notes: Readonly<Record<string, string>>;
+  readonly progress: Readonly<Partial<Record<EngineId, EngineProgress>>>;
+  readonly counts: WorkspaceCounts;
+}
+
+export interface WorkspaceStore {
+  subscribe(listener: () => void): () => void;
+  getSnapshot(): WorkspaceSnapshot;
+  getServerSnapshot(): WorkspaceSnapshot;
+  setItems(engine: EngineId, items: readonly ReviewItem[]): void;
+  setStatus(key: string, status: ItemStatus, note?: string): void;
+  getStatus(key: string): ItemStatus | undefined;
+  getNote(key: string): string | undefined;
+  nextOpen(afterKey?: string | null): string | null;
+  filterItems(filters?: WorkspaceFilters): ReviewItem[];
+  counts(): WorkspaceCounts;
+  setProgress(progress: EngineProgress & { engine: EngineId }): void;
+  setProgress(engine: EngineId, progress: EngineProgress): void;
+  dispose(): void;
+}
+
+const PROGRESS_THROTTLE_MS = 100;
+
+function emptyByEngine(): Record<EngineId, ReviewItem[]> {
+  return { style: [], tone: [], substance: [] };
+}
+
+function sectionMatches(item: ReviewItem, section: string): boolean {
+  return item.passages.some(
+    (passage) =>
+      passage.locator.section === section ||
+      passage.locator.sectionPath?.includes(section) === true,
+  );
+}
+
+function matchesFilters(
+  item: ReviewItem,
+  status: ItemStatus,
+  filters: WorkspaceFilters | undefined,
+): boolean {
+  if (filters === undefined) return true;
+  if (filters.engine !== undefined && item.engine !== filters.engine) return false;
+  if (filters.priority !== undefined && item.priority !== filters.priority) return false;
+  if (filters.section !== undefined && !sectionMatches(item, filters.section)) return false;
+  if (filters.status !== undefined && filters.status !== "all") {
+    if (filters.status === "open") {
+      if (isResolvedStatus(status)) return false;
+    } else if (filters.status === "resolved") {
+      if (!isResolvedStatus(status)) return false;
+    } else if (status !== filters.status) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Create one independent workspace store. Never a module singleton. */
+export function createWorkspaceStore(): WorkspaceStore {
+  let itemsByEngine: Record<EngineId, ReviewItem[]> = emptyByEngine();
+  let statuses: Record<string, ItemStatus> = {};
+  let notes: Record<string, string> = {};
+  let progressByEngine: Partial<Record<EngineId, EngineProgress>> = {};
+  const listeners = new Set<() => void>();
+  let disposed = false;
+  let progressTimer: ReturnType<typeof setTimeout> | null = null;
+  let pendingProgress: Partial<Record<EngineId, EngineProgress>> = {};
+  let lastProgressWrite = Number.NEGATIVE_INFINITY;
+
+  function allItems(): ReviewItem[] {
+    return ENGINE_IDS.flatMap((engine) => itemsByEngine[engine]);
+  }
+
+  function computeCounts(items: readonly ReviewItem[]): WorkspaceCounts {
+    let resolved = 0;
+    items.forEach((item) => {
+      const status = statuses[item.key] ?? "open";
+      if (isResolvedStatus(status)) resolved += 1;
+    });
+    return { open: items.length - resolved, resolved };
+  }
+
+  function buildSnapshot(): WorkspaceSnapshot {
+    const items = allItems();
+    return {
+      items,
+      itemsByEngine: {
+        style: [...itemsByEngine.style],
+        tone: [...itemsByEngine.tone],
+        substance: [...itemsByEngine.substance],
+      },
+      statuses: { ...statuses },
+      notes: { ...notes },
+      progress: { ...progressByEngine },
+      counts: computeCounts(items),
+    };
+  }
+
+  let snapshot: WorkspaceSnapshot = buildSnapshot();
+
+  function publish(): void {
+    snapshot = buildSnapshot();
+    listeners.forEach((listener) => {
+      listener();
+    });
+  }
+
+  function flushProgress(now: number): void {
+    const pending = pendingProgress;
+    pendingProgress = {};
+    const entries = ENGINE_IDS.filter((engine) => pending[engine] !== undefined);
+    if (entries.length === 0) return;
+    const next = { ...progressByEngine };
+    entries.forEach((engine) => {
+      const progress = pending[engine];
+      if (progress !== undefined) next[engine] = progress;
+    });
+    lastProgressWrite = now;
+    progressByEngine = next;
+    publish();
+  }
+
+  function scheduleProgress(engine: EngineId, progress: EngineProgress): void {
+    if (disposed) return;
+    pendingProgress = { ...pendingProgress, [engine]: progress };
+    const now = Date.now();
+    const remaining = PROGRESS_THROTTLE_MS - (now - lastProgressWrite);
+    if (remaining <= 0) {
+      if (progressTimer !== null) {
+        clearTimeout(progressTimer);
+        progressTimer = null;
+      }
+      flushProgress(now);
+      return;
+    }
+    if (progressTimer !== null) return;
+    progressTimer = setTimeout(() => {
+      progressTimer = null;
+      if (disposed) return;
+      flushProgress(Date.now());
+    }, remaining);
+  }
+
+  function setProgress(
+    first: (EngineProgress & { engine: EngineId }) | EngineId,
+    second?: EngineProgress,
+  ): void {
+    if (disposed) return;
+    if (typeof first === "string") {
+      if (second === undefined) return;
+      scheduleProgress(first, second);
+      return;
+    }
+    const { engine, ...progress } = first;
+    scheduleProgress(engine, progress);
+  }
+
+  function setItems(engine: EngineId, items: readonly ReviewItem[]): void {
+    if (disposed) return;
+    itemsByEngine = { ...itemsByEngine, [engine]: [...items] };
+    const currentItems = allItems();
+    const currentKeys = new Set(currentItems.map((item) => item.key));
+    const nextStatuses: Record<string, ItemStatus> = {};
+    const nextNotes: Record<string, string> = {};
+    currentItems.forEach((item) => {
+      const status = statuses[item.key];
+      nextStatuses[item.key] = status ?? "open";
+      const note = notes[item.key];
+      if (note !== undefined && currentKeys.has(item.key)) nextNotes[item.key] = note;
+    });
+    statuses = nextStatuses;
+    notes = nextNotes;
+    publish();
+  }
+
+  function setStatus(key: string, statusInput: ItemStatus, note?: string): void {
+    if (disposed) return;
+    const status = ItemStatusSchema.parse(statusInput);
+    if (!snapshot.items.some((item) => item.key === key)) return;
+    const sameStatus = (statuses[key] ?? "open") === status;
+    const nextNote = note?.trim();
+    const hasNote = nextNote !== undefined && nextNote.length > 0;
+    const sameNote = hasNote ? notes[key] === nextNote : notes[key] === undefined;
+    if (sameStatus && sameNote) return;
+    statuses = { ...statuses, [key]: status };
+    const nextNotes = { ...notes };
+    if (hasNote) nextNotes[key] = nextNote;
+    else delete nextNotes[key];
+    notes = nextNotes;
+    publish();
+  }
+
+  function getStatus(key: string): ItemStatus | undefined {
+    return statuses[key];
+  }
+
+  function getNote(key: string): string | undefined {
+    return notes[key];
+  }
+
+  function nextOpen(afterKey?: string | null): string | null {
+    const candidates = snapshot.items.filter(
+      (item) => !isResolvedStatus(statuses[item.key] ?? "open"),
+    );
+    if (candidates.length === 0) return null;
+    if (afterKey === undefined || afterKey === null) return candidates[0]?.key ?? null;
+    const currentIndex = snapshot.items.findIndex((item) => item.key === afterKey);
+    if (currentIndex < 0) return candidates[0]?.key ?? null;
+    const ordered = [
+      ...snapshot.items.slice(currentIndex + 1),
+      ...snapshot.items.slice(0, currentIndex + 1),
+    ];
+    const found = ordered.find((item) => !isResolvedStatus(statuses[item.key] ?? "open"));
+    return found?.key ?? candidates[0]?.key ?? null;
+  }
+
+  function filterItems(filters?: WorkspaceFilters): ReviewItem[] {
+    return snapshot.items.filter((item) =>
+      matchesFilters(item, statuses[item.key] ?? "open", filters),
+    );
+  }
+
+  function counts(): WorkspaceCounts {
+    return snapshot.counts;
+  }
+
+  function subscribe(listener: () => void): () => void {
+    if (disposed) return () => undefined;
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }
+
+  function dispose(): void {
+    if (disposed) return;
+    disposed = true;
+    if (progressTimer !== null) {
+      clearTimeout(progressTimer);
+      progressTimer = null;
+    }
+    pendingProgress = {};
+    listeners.clear();
+  }
+
+  return {
+    subscribe,
+    getSnapshot: () => snapshot,
+    getServerSnapshot: () => snapshot,
+    setItems,
+    setStatus,
+    getStatus,
+    getNote,
+    nextOpen,
+    filterItems,
+    counts,
+    setProgress,
+    dispose,
+  };
+}
