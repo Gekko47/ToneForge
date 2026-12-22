@@ -145,6 +145,11 @@ export const DETERMINISTIC_REPORTED_ONLY_CATEGORIES: ReadonlySet<string> = new S
   "language.variant.punctuation.serialComma",
   "language.variant.capitalisation",
   "language.variant.abbreviation",
+  /* Formatting peer consistency is a uniformity signal, never rewritten. */
+  "formatting.variant.paragraph",
+  "formatting.variant.heading",
+  "formatting.variant.caption",
+  "formatting.variant.table",
   /*
    * A4: the clock convention. `9 pm` and `21:00` are not two spellings of one
    * string — converting between them decides which half of the day the time is

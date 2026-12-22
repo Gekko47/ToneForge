@@ -41,6 +41,7 @@ import {
 import { findFormattingIssues } from "../../formatting/analyzer";
 import type { DeterministicClassification, Finding } from "../../core/domain/Finding";
 import { VARIANT_RULES } from "./rules/variantRules";
+import { FORMATTING_RULES } from "./rules/formattingRules";
 
 /*
  * The categories `typography/dashes` is responsible for.
@@ -1012,6 +1013,7 @@ export const DETERMINISTIC_RULES: readonly DeterministicRule[] = [
     analyze: (ruleContext) => formatting(ruleContext, ["formatting.unknownStyle"]),
   },
   ...VARIANT_RULES,
+  ...FORMATTING_RULES,
 ];
 
 /** Every rule, in declaration order. */

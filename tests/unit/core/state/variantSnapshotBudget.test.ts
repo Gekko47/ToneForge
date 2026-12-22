@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createEmptyProfile, StyleProfileSchema } from "../../../../src/core/domain/StyleProfile";
+import { ruleById } from "../../../../src/analysis/deterministic/ruleRegistry";
 import {
   applyProfilePatch,
   pruneStyleProfileVariants,
@@ -79,6 +80,16 @@ describe("variant snapshot budget", () => {
     expect(parsed.map((item) => JSON.stringify(item))).toEqual(
       record.revisions.map((revision) => JSON.stringify(revision.profile)),
     );
+  });
+
+  it("adds no profile field for the formatting peer consistency rule", () => {
+    const rule = ruleById("formatting/peerConsistency");
+    expect(rule).toBeDefined();
+    expect(rule?.requiresProfile).toBe(false);
+    expect(rule?.profilePaths).toEqual([]);
+    const profile = createEmptyProfile("Formatting peer");
+    expect(Object.prototype.hasOwnProperty.call(profile, "variants")).toBe(false);
+    expect(JSON.stringify(StyleProfileSchema.parse(profile))).toBe(JSON.stringify(profile));
   });
 
   it("keeps three profiles at the retention cap under the half-budget bound", () => {
