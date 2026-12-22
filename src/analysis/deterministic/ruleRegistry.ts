@@ -39,6 +39,7 @@ import {
   type LanguageCheckOptions,
 } from "../../rules/language";
 import { findFormattingIssues } from "../../formatting/analyzer";
+import { findInternalReferenceIssues } from "../../rules/integrity/internalReferences";
 import type { DeterministicClassification, Finding } from "../../core/domain/Finding";
 import { VARIANT_RULES } from "./rules/variantRules";
 import { FORMATTING_RULES } from "./rules/formattingRules";
@@ -1017,6 +1018,19 @@ export const DETERMINISTIC_RULES: readonly DeterministicRule[] = [
     // about the recogniser rather than a defect.
     correctable: false,
     analyze: (ruleContext) => formatting(ruleContext, ["formatting.unknownStyle"]),
+  },
+  {
+    id: "integrity/internalReferences",
+    group: "integrity",
+    scope: "paragraph",
+    category: "integrity.reference",
+    emits: ["integrity.reference"],
+    filterCategories: [],
+    profilePaths: [],
+    requiresProfile: false,
+    classification: "possible_inconsistency",
+    correctable: false,
+    analyze: (ruleContext) => findInternalReferenceIssues(ruleContext),
   },
   ...VARIANT_RULES,
   ...FORMATTING_RULES,

@@ -251,6 +251,11 @@ export const FINDING_LABELS: Readonly<Record<string, FindingLabel>> = {
   "formatting.pageSetup": { name: "Page setup", parent: "Document formatting" },
   "formatting.emptyHeading": { name: "Empty headings", parent: "Document structure" },
   "formatting.unknownStyle": { name: "Unrecognised styles", parent: "Document structure" },
+  "integrity/internalReferences": {
+    name: "Internal references",
+    parent: "Document structure",
+    categories: { "integrity.reference": "Internal reference" },
+  },
   "formatting.variant.paragraph": { name: "Paragraph consistency", parent: "Document formatting" },
   "formatting.variant.heading": { name: "Heading consistency", parent: "Document formatting" },
   "formatting.variant.caption": { name: "Caption consistency", parent: "Document formatting" },

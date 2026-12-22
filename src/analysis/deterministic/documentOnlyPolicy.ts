@@ -34,6 +34,7 @@ export const DOCUMENT_ONLY_RULE_IDS = [
   "language/usageConventions",
   "formatting/peerConsistency",
   "integrity/emptyHeading",
+  "integrity/internalReferences",
   "integrity/unknownStyle",
 ] as const;
 

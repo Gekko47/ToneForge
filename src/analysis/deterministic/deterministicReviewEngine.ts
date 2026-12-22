@@ -66,6 +66,7 @@ const GROUP_SCOPES: Readonly<Record<RuleGroup, readonly ScopeKind[]>> = {
  * gives the header a number they cannot place.
  */
 function groupOf(finding: DeterministicFinding): "language" | "formatting" | "structure" {
+  if (finding.category.startsWith("integrity.")) return "structure";
   if (finding.kind === "formatting") {
     /*
      * Heading hierarchy moved to the `structure.` namespace (E8). The empty- and

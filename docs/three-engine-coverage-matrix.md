@@ -104,6 +104,8 @@ plan's initial mapping.
 - Resolver/derivation questions: `questionRegistry.ts`,
   `deterministicEvaluationResolver.ts`, `comparison/evaluationProfiles.ts`,
   and `dDerivation.ts`.
-- `src/analysis/structure/` exists from Batch 14 and `src/rules/variants/`
-  exists from Batch 18 (kit plus units, numbers, typography, capitalisation, abbreviations, spelling and citation families from Batches 20–25, 27 and 29); no
+- `src/analysis/structure/` exists from Batch 14, `src/rules/variants/` exists
+  from Batch 18 (kit plus units, numbers, typography, capitalisation,
+  abbreviations, spelling, citation and usage families from Batches 20–25, 27
+  and 29–30) and `src/rules/integrity/` exists from Batch 31; no
   `src/analysis/tone/` or `src/analysis/combined/` module exists yet.

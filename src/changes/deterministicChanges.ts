@@ -131,6 +131,8 @@ export const DETERMINISTIC_REPORTED_ONLY_CATEGORIES: ReadonlySet<string> = new S
   "language.currency.representation",
   // A8: an unclosed delimiter has no one right place to close it; report only.
   "language.delimiterPairing",
+  /* Internal reference integrity is report-only: renumbering or editing is the author's call. */
+  "integrity.reference",
   /*
    * A10: a list item that deviates from the list's own majority convention.
    * Which item is the standard — or whether to bring the majority down to the
