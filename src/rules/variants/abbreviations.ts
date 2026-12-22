@@ -23,7 +23,7 @@ import {
 import { normaliseExpansion } from "./abbreviationLexicon";
 import { collectAbbreviationDrift } from "./abbreviationDrift";
 import { makeVariantFinding } from "./findingWriter";
-import { collectVariantTally, type VariantGroupTally } from "./tally";
+import { collectVariantTally, scannersForFamily, type VariantGroupTally } from "./tally";
 import type { VariantOccurrence, VariantRuleContext, VariantScanner } from "./types";
 
 const RULE_ID = "language/variantAbbreviations";
@@ -228,7 +228,7 @@ export function findAbbreviationVariantIssues(
 ): Finding[] {
   const settings = resolveVariants(ruleContext.policy.profile).abbreviations;
   if (!settings.internalConsistency) return [];
-  const tally = collectVariantTally(ruleContext, scanners);
+  const tally = collectVariantTally(ruleContext, scannersForFamily(scanners, "abbreviations"));
   return tally.groups
     .filter((group) => group.family === "abbreviations")
     .flatMap((group) => findingsForGroup(group))

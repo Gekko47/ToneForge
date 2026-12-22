@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createEmptyProfile } from "../../../../src/core/domain/StyleProfile";
 import { createGovernanceProfile } from "../../../../src/core/domain/GovernanceProfile";
+import { materialiseProfile } from "../../../../src/core/domain/ProfileRecord";
 import { migrate, CURRENT_STATE_VERSION } from "../../../../src/core/state/migration";
 
 describe("migration", () => {
@@ -108,9 +109,10 @@ describe("migration", () => {
     };
     const result = migrate(v1);
     const record = result.profileRecords[profile.id];
+    if (!record) throw new Error("expected a migrated record");
     // Only the one valid snapshot survives; the malformed entry is dropped.
-    expect(record?.revisions).toHaveLength(1);
-    expect(record?.revisions[0]?.profile.name).toBe("Snapshot 1");
+    expect(record.revisions).toHaveLength(1);
+    expect(materialiseProfile(record, record.revisions[0]!.profile).name).toBe("Snapshot 1");
   });
 
   it("discards a corrupt record without discarding the others", () => {

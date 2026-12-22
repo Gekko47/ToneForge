@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { VARIANT_RULES } from "../../../src/analysis/deterministic/rules/variantRules";
 import type { VariantFamilyAdapter } from "../../../src/rules/variants/adapter";
 import { summariseGroups } from "../../../src/rules/variants/groupSummary";
 import { collectVariantTally } from "../../../src/rules/variants/tally";
@@ -96,5 +97,25 @@ describe("variant tally performance on 50,000 words", () => {
       `[variant-summary-perf] summaries median of 5 on 50,000 words: ${medianMs.toFixed(1)} ms`,
     );
     expectWithinBudget(medianMs, 50, 2, "variant summaries");
+  }, 60_000);
+
+  it("runs all style variant rules together within 150 ms", async () => {
+    if (perfGuardsSkipped()) {
+      console.warn("[variant-rules-perf] skipped (TF_PERF=skip): no measurement was recorded");
+      return;
+    }
+    const rules = VARIANT_RULES.filter((rule) => rule.analyze !== undefined);
+    rules.forEach((rule) => {
+      rule.analyze?.(ruleContext);
+    });
+    const medianMs = await measureMedian(() => {
+      rules.forEach((rule) => {
+        rule.analyze?.(ruleContext);
+      });
+    });
+    console.warn(
+      `[variant-rules-perf] all variant rules median of 5 on 50,000 words: ${medianMs.toFixed(1)} ms`,
+    );
+    expectWithinBudget(medianMs, 150, 2, "all variant rules");
   }, 60_000);
 });

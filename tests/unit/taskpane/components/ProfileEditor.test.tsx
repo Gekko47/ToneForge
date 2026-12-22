@@ -6,6 +6,7 @@ import { createEmptySemanticStyleProfile } from "../../../../src/core/domain/Sem
 import {
   createRecord,
   effectiveProfile,
+  materialiseProfile,
   updateDraft,
   type ProfileRecord,
 } from "../../../../src/core/domain/ProfileRecord";
@@ -39,6 +40,10 @@ vi.mock("../../../../src/core/state/profileSelectors", () => ({
   selectRecordList: () => [],
   selectRecordSummary: () => null,
   selectRevisions: () => [],
+  revisionProfiles: (record: ProfileRecord | null | undefined) =>
+    record === null || record === undefined
+      ? []
+      : record.revisions.map((entry) => materialiseProfile(record, entry.profile)),
 }));
 
 function makeProfile(): StyleProfile {

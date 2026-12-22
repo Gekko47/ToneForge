@@ -471,3 +471,31 @@ permission to grow except a declared wiring edit.
   `createGovernanceProfile(style)` for the minimal envelope.
 - The Word-host evidence gate remains pending (ADR-0051). Nothing in this
   baseline is a release or host-verification claim.
+
+## 8. Batch 32 (W3.12) Style phase close record
+
+Recorded 2026-12-22 on Windows 11 Pro with Node v26.12.1. This section records
+the Style phase close measured against the baseline above; it is not a release
+claim and `word-host-evidence` remains pending (ADR-0051).
+
+- **D18 snapshot budget and v17 fallback**: the all-sections worst-case fixture
+  (three `ProfileRecord`s at the 20-revision retention cap plus a published
+  version, every landed variants section non-default, 200 spelling exceptions,
+  nine preferred keys) measured **513,688 bytes** with whole-snapshot records
+  against the 262,144-byte (256 KB) half-budget bound. That triggered the
+  designed state-v17 snapshot-delta fallback (ADR-0169). The same fixture
+  measures **109,547 bytes** at v17, below the unchanged bound.
+- **Style budgets on the synthetic 50,000-word fixture (median of 5)**: tally
+  **1.9–3.2 ms** (budget 300 ms), summaries **0.1–0.2 ms** (budget 50 ms), all
+  variant rules together **5.5–9.9 ms** (budget 150 ms), internal-reference scan
+  **4.2 ms** (budget 50 ms). The shared formatting scan cache brought whole
+  deterministic review to **142.8 ms wall / 156.0 ms CPU**, within the recorded
+  132.9 ms + 25% = **166.1 ms** allowance. `tests/unit/perf/deterministicBaseline.test.ts`
+  records both wall and process-CPU medians and asserts on CPU time with the
+  shared ×2 tolerance; the coverage-instrumented stage records the measurement
+  and the non-instrumented `npm run test` stage enforces the guard. No budget
+  was widened.
+- **Coverage and journeys**: final S1–S9 statuses and per-family render support
+  are recorded in [`three-engine-coverage-matrix.md`](three-engine-coverage-matrix.md);
+  `tests/journeys/J4.test.tsx` covers one-action safe-group apply and the
+  at-most-three-action decision path.

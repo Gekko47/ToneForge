@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createEmptyProfile, type StyleProfile } from "../../../../src/core/domain/StyleProfile";
+import { materialiseProfile } from "../../../../src/core/domain/ProfileRecord";
 import { migrate, CURRENT_STATE_VERSION } from "../../../../src/core/state/migration";
 
 /**
@@ -22,17 +23,17 @@ describe("v6 to v7 profile consolidation", () => {
     });
 
     const record = result.profileRecords[first.id];
-    expect(record).toBeDefined();
+    if (!record) throw new Error("expected the migrated record");
     // The approval trail becomes `published` and owns revisions 1..N.
-    expect(record?.published).toHaveLength(1);
-    expect(record?.published[0]?.profile.name).toBe("House approved");
-    expect(record?.published[0]?.revision).toBe(1);
+    expect(record.published).toHaveLength(1);
+    expect(materialiseProfile(record, record.published[0]!.profile).name).toBe("House approved");
+    expect(record.published[0]?.revision).toBe(1);
     // The edit trail continues from N+1 so no number is ever reused.
-    expect(record?.revisions.map((r) => r.revision)).toEqual([2, 3]);
-    expect(record?.revisions[0]?.profile.name).toBe("House");
-    expect(record?.revisions[1]?.profile.name).toBe("House edited");
-    expect(record?.revisions[0]?.action).toBe("created");
-    expect(record?.revisions[1]?.action).toBe("draft-updated");
+    expect(record.revisions.map((r) => r.revision)).toEqual([2, 3]);
+    expect(materialiseProfile(record, record.revisions[0]!.profile).name).toBe("House");
+    expect(materialiseProfile(record, record.revisions[1]!.profile).name).toBe("House edited");
+    expect(record.revisions[0]?.action).toBe("created");
+    expect(record.revisions[1]?.action).toBe("draft-updated");
     // The draft is the latest edit, not the approved snapshot.
     expect(record?.draft?.name).toBe("House edited");
   });
@@ -133,7 +134,9 @@ describe("v6 to v7 profile consolidation", () => {
     });
 
     // A snapshot carrying someone else's id is not part of this profile.
-    expect(result.profileRecords[mine.id]?.published[0]?.profile.id).toBe(mine.id);
+    const record = result.profileRecords[mine.id];
+    if (!record) throw new Error("expected a migrated record");
+    expect(materialiseProfile(record, record.published[0]!.profile).id).toBe(mine.id);
   });
 
   it("seeds a normative governance policy for every migrated record", () => {

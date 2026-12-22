@@ -214,8 +214,9 @@ const StateSchema = z.object({
 
 export type PersistedState = z.infer<typeof StateSchema>;
 
-const STORAGE_KEY = "ToneForge.State.v16";
+const STORAGE_KEY = "ToneForge.State.v17";
 const LEGACY_STORAGE_KEYS = [
+  "ToneForge.State.v16",
   "ToneForge.State.v15",
   "ToneForge.State.v14",
   "ToneForge.State.v13",

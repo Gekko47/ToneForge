@@ -15,10 +15,8 @@
  * It never calls `Word.run` and never mutates the document.
  */
 
-import { deterministicProfileOf } from "../../core/domain/StyleProfile";
-import type { StyleProfile } from "../../core/domain/StyleProfile";
-import { resolveResolvedPolicy } from "../../core/domain/ResolvedPolicy";
-import type { ResolvedPolicy } from "../../core/domain/ResolvedPolicy";
+import { deterministicProfileOf, type StyleProfile } from "../../core/domain/StyleProfile";
+import { resolveResolvedPolicy, type ResolvedPolicy } from "../../core/domain/ResolvedPolicy";
 import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
 import type { Finding } from "../../core/domain/Finding";
 import type { AnalysisContext } from "../analysisContext";
@@ -286,9 +284,10 @@ export async function runDeterministicReview(
   );
   const profile = deterministicProfileOf(policy.profile);
   const examinedNodeIdSet = new Set(examinedNodeIds);
-  const examinedNodes = context.nodes.filter((node) => examinedNodeIdSet.has(node.nodeId));
-  const allNodesExamined =
-    examinedNodeIds.length >= new Set(context.nodes.map((node) => node.nodeId)).size;
+  const allNodesExamined = context.nodes.every((node) => examinedNodeIdSet.has(node.nodeId));
+  const examinedNodes = allNodesExamined
+    ? context.nodes
+    : context.nodes.filter((node) => examinedNodeIdSet.has(node.nodeId));
   const ruleContext: DeterministicRuleContext = {
     /*
      * Rules see only what this run examined. A narrowed review that still handed

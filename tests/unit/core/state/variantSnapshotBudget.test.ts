@@ -10,41 +10,19 @@ import {
   type StyleProfileVariants,
 } from "../../../../src/core/domain/StyleProfileVariants";
 import {
-  createRecord,
-  newProfileId,
+  materialiseProfile,
+  publishDraft,
   REVISION_RETENTION_CAP,
-  updateDraft,
-  type ProfileRecord,
 } from "../../../../src/core/domain/ProfileRecord";
+import {
+  allSectionsWorstCaseVariants,
+  recordWithSaves,
+  variantRecordWithSaves,
+} from "../../../fixtures/variantBudgetFixtures";
 import { loadState, saveProfileRecord } from "../../../../src/core/state/persistence";
 
 const NOW = "2026-01-01T00:00:00.000Z";
 const ROAMING_SETTINGS_BUDGET_BYTES = 512 * 1024;
-
-function recordWithSaves(name: string, saves: number): ProfileRecord {
-  let rec = createRecord(newProfileId(), name, NOW, createEmptyProfile(name, 1));
-  Array.from({ length: saves }, (_unused, index) => index).forEach((index) => {
-    const draft = rec.draft;
-    if (!draft) throw new Error("expected the record to have a draft");
-    rec = updateDraft(rec, { ...draft, name: `${name} save ${index}` }, NOW).record;
-  });
-  return rec;
-}
-
-function variantRecordWithSaves(
-  name: string,
-  saves: number,
-  variants: StyleProfileVariants,
-): ProfileRecord {
-  const profile = withStyleProfileVariants(createEmptyProfile(name, 1), variants);
-  let rec = createRecord(newProfileId(), name, NOW, profile);
-  Array.from({ length: saves }, (_unused, index) => index).forEach((index) => {
-    const draft = rec.draft;
-    if (!draft) throw new Error("expected the record to have a draft");
-    rec = updateDraft(rec, { ...draft, name: `${name} save ${index}` }, NOW).record;
-  });
-  return rec;
-}
 
 /**
  * D18 budget guard: default variants add zero bytes to a retained snapshot and
@@ -73,13 +51,17 @@ describe("variant snapshot budget", () => {
 
     const record = recordWithSaves("House", REVISION_RETENTION_CAP);
     record.revisions.forEach((revision) => {
-      expect(Object.prototype.hasOwnProperty.call(revision.profile, "variants")).toBe(false);
-      expect(JSON.stringify(revision.profile)).not.toContain('"variants"');
+      const materialised = materialiseProfile(record, revision.profile);
+      expect(Object.prototype.hasOwnProperty.call(materialised, "variants")).toBe(false);
+      expect(JSON.stringify(materialised)).not.toContain('"variants"');
     });
-    const parsed = record.revisions.map((revision) => StyleProfileSchema.parse(revision.profile));
-    expect(parsed.map((item) => JSON.stringify(item))).toEqual(
-      record.revisions.map((revision) => JSON.stringify(revision.profile)),
-    );
+    record.revisions.forEach((revision) => {
+      const materialised = materialiseProfile(record, revision.profile);
+      expect(JSON.stringify(StyleProfileSchema.parse(materialised))).toBe(
+        JSON.stringify(materialised),
+      );
+    });
+    expect(record.baseProfile && JSON.stringify(record.baseProfile)).not.toContain('"variants"');
   });
 
   it("adds no profile field for the formatting peer consistency rule", () => {
@@ -439,6 +421,37 @@ describe("variant snapshot budget", () => {
       value: "unspecified",
     });
     expect(Object.prototype.hasOwnProperty.call(reset, "variants")).toBe(false);
+  });
+
+  it("keeps the all-sections worst case under the half-budget bound", () => {
+    const worstCase = allSectionsWorstCaseVariants();
+    expect(worstCase.spelling?.exceptions).toHaveLength(200);
+    expect(Object.keys(worstCase.spelling?.preferred ?? {})).toHaveLength(9);
+    const records = ["House", "Legal", "Marketing"].map(
+      (name) =>
+        publishDraft(variantRecordWithSaves(name, REVISION_RETENTION_CAP + 10, worstCase), NOW)
+          .record,
+    );
+    records.forEach(saveProfileRecord);
+
+    const loaded = loadState();
+    const payload = JSON.stringify(loaded);
+    const bytes = new TextEncoder().encode(payload).length;
+    const halfBudget = ROAMING_SETTINGS_BUDGET_BYTES / 2;
+    console.warn(
+      `[variant-budget] all-sections worst case: ${bytes} bytes (half-budget bound ${halfBudget} bytes)`,
+    );
+    expect(bytes).toBeLessThan(halfBudget);
+
+    const stored = records.map((record) => loaded.profileRecords[record.id]);
+    stored.forEach((record) => {
+      if (!record) throw new Error("expected the worst-case record to survive");
+      expect(record.revisions).toHaveLength(REVISION_RETENTION_CAP);
+      expect(record.published).toHaveLength(1);
+      record.revisions.forEach((entry) => {
+        expect(materialiseProfile(record, entry.profile).variants).toEqual(worstCase);
+      });
+    });
   });
 
   it("adds no default bytes when an already-patched field is patched again", () => {

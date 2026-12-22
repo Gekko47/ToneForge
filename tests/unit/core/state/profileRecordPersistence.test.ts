@@ -3,6 +3,7 @@ import { createEmptyProfile } from "../../../../src/core/domain/StyleProfile";
 import {
   activatePublished,
   createRecord,
+  materialiseProfile,
   newProfileId,
   publishDraft,
   updateDraft,
@@ -136,9 +137,10 @@ describe("profile record persistence", () => {
     });
 
     const record = migrated.profileRecords[first.id];
-    expect(record?.published).toHaveLength(1);
-    expect(record?.published[0]?.profile.name).toBe("House approved");
-    expect(record?.published[0]?.revision).toBe(1);
+    if (!record) throw new Error("expected a migrated record");
+    expect(record.published).toHaveLength(1);
+    expect(materialiseProfile(record, record.published[0]!.profile).name).toBe("House approved");
+    expect(record.published[0]?.revision).toBe(1);
     // Published owns revision 1, so the edit trail continues from 2.
     expect(record?.revisions.map((r) => r.revision)).toEqual([2, 3]);
   });

@@ -5,6 +5,7 @@ import {
   createRecord,
   discardDraft,
   effectiveProfile,
+  materialiseProfile,
   newProfileId,
   publishDraft,
   REVISION_RETENTION_CAP,
@@ -69,8 +70,12 @@ describe("ProfileRecord", () => {
 
     expect(activated.activePublishedRevision).toBe(firstRevision);
     expect(activated.published).toHaveLength(2);
-    expect(activated.published[0]?.profile.name).toBe("First publish");
-    expect(activated.published[1]?.profile.name).toBe("Second publish");
+    expect(materialiseProfile(activated, activated.published[0]!.profile).name).toBe(
+      "First publish",
+    );
+    expect(materialiseProfile(activated, activated.published[1]!.profile).name).toBe(
+      "Second publish",
+    );
     expect(effectiveProfile(activated)?.name).toBe("First publish");
   });
 

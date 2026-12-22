@@ -1,7 +1,8 @@
 import {
   effectiveProfile,
+  materialiseProfile,
   type ProfileRecord,
-  type ProfileRevision,
+  type ProfileRevisionView,
 } from "../domain/ProfileRecord";
 import type { GovernanceProfile } from "../domain/GovernanceProfile";
 import type { ProfileKind, StyleProfile } from "../domain/StyleProfile";
@@ -117,8 +118,22 @@ export function selectRecordList(state: PersistedState): ProfileSummary[] {
 }
 
 /** The full audit trail for one deterministic profile, oldest revision first. */
-export function selectRevisions(state: PersistedState, profileId: string): ProfileRevision[] {
-  return state.profileRecords[profileId]?.revisions ?? [];
+export function selectRevisions(state: PersistedState, profileId: string): ProfileRevisionView[] {
+  const record = state.profileRecords[profileId];
+  if (record === undefined) return [];
+  return record.revisions.map((entry) => ({
+    revision: entry.revision,
+    at: entry.at,
+    action: entry.action,
+    detail: entry.detail,
+    profile: materialiseProfile(record, entry.profile),
+  }));
+}
+
+/** Materialised revision snapshots for one record, for editor history views. */
+export function revisionProfiles(record: ProfileRecord | null | undefined): StyleProfile[] {
+  if (record === null || record === undefined) return [];
+  return record.revisions.map((entry) => materialiseProfile(record, entry.profile));
 }
 
 /**

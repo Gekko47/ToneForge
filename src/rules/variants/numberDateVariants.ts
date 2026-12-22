@@ -15,7 +15,7 @@ import {
 } from "../../core/domain/StyleProfileVariants";
 import type { VariantFamilyAdapter } from "./adapter";
 import { makeVariantFinding, minorityOccurrences } from "./findingWriter";
-import { collectVariantTally, type VariantTally } from "./tally";
+import { collectVariantTally, scannersForFamily, type VariantTally } from "./tally";
 import type { ProfilePatch, VariantOccurrence, VariantRuleContext, VariantScanner } from "./types";
 import {
   formatClockText,
@@ -371,6 +371,6 @@ export function findNumberVariantIssues(
 ): Finding[] {
   const settings: ResolvedNumbersVariants = resolveVariants(ruleContext.policy.profile).numbers;
   if (!settings.internalConsistency) return [];
-  const tally = collectVariantTally(ruleContext, scanners);
+  const tally = collectVariantTally(ruleContext, scannersForFamily(scanners, "numbers"));
   return internalFindings(tally).sort((left, right) => left.range.start - right.range.start);
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createEmptyProfile, type StyleProfile } from "../../../../src/core/domain/StyleProfile";
+import { createProfileSnapshotRef } from "../../../../src/core/domain/profileSnapshot";
 import { ProfileRecordSchema, type ProfileRecord } from "../../../../src/core/domain/ProfileRecord";
 import {
   PROFILE_STAGE_LABELS,
@@ -13,11 +14,14 @@ function profile(revision: number): StyleProfile {
   return createEmptyProfile("House", revision);
 }
 
+const BASE = profile(1);
+
 function record(overrides: Partial<ProfileRecord> = {}): ProfileRecord {
   return ProfileRecordSchema.parse({
     id: "3f1e6c1c-3f0a-4b0e-9c1e-000000000001",
     name: "House",
     draft: null,
+    baseProfile: BASE,
     published: [],
     revisions: [],
     activePublishedRevision: null,
@@ -29,7 +33,7 @@ function record(overrides: Partial<ProfileRecord> = {}): ProfileRecord {
 }
 
 function published(revision: number) {
-  return { revision, at: NOW, profile: profile(revision) };
+  return { revision, at: NOW, profile: createProfileSnapshotRef(BASE, profile(revision)) };
 }
 
 /** The label each stage reports as current, or null when none is. */

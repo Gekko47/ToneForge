@@ -7874,3 +7874,58 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   document lineage starts clean.
 - **Affected batches**: 9, 11, 15, 43, 44, 52, 57, 58, 61 (W1.6, W2.2, W2.6,
   W4.11, W5.7, W6.3–W6.4, W7.3).
+
+## ADR-0169 — Retained profile snapshots are deltas against one base profile (state v17)
+
+- **Status**: Accepted (2026-12-22) (implements plan decision D18's designed v17
+  fallback)
+- **Context**: D18's Batch 32 all-sections worst-case fixture — three
+  `ProfileRecord`s each holding `REVISION_RETENTION_CAP` (20) revisions plus a
+  published version, with every landed variants section non-default and
+  `variants.spelling.exceptions`/`preferred` at their schema caps — measured
+  **513,688 bytes** when each retained snapshot stored a whole `StyleProfile`.
+  That exceeds the `ROAMING_SETTINGS_BUDGET_BYTES / 2` bound of **262,144 bytes
+  (256 KB)**, which must not be raised. The same fixture measures 109,547 bytes
+  after this decision.
+- **Decision**: Store retained profile snapshots as compact deltas against one
+  base profile per record (state version **17**):
+  - `src/core/domain/profileSnapshot.ts` defines `ProfileSnapshotRefSchema`
+    (`baseHash`, `profileHash`, ordered add/replace/remove `delta` operations
+    over the canonicalised JSON value) and `createProfileSnapshotRef` /
+    `materialiseSnapshotProfile`. The base and materialised profile hashes are
+    verified before a snapshot is returned.
+  - `src/core/domain/profileRecordSchema.ts` makes `published[].profile` and
+    `revisions[].profile` a `ProfileSnapshotRef`, keeps one full
+    `baseProfile: StyleProfile | null` per record, and retains the whole-snapshot
+    `ProfileRecordV16Schema` plus `convertProfileRecordToV17` for pre-v17 input.
+  - `src/core/domain/ProfileRecord.ts` exports `materialiseProfile(record, ref)`
+    and encodes every writer snapshot through the codec; `effectiveProfile`,
+    `findRevision`, `publishDraft`, `activatePublished`, `restoreAsDraft` and
+    `recallRevisionAsDraft` materialise through it. `VersionDiff` and
+    `ProfileHistoryCompare` keep whole-profile props; `ProfileRecordSection`,
+    `ProfileEditor` history and `selectRevisions` materialise before passing
+    snapshots on.
+  - `src/core/state/profileRecordMigration.ts` converts both shapes in the
+    shared normalisers; `migrateV16ToV17`/`case 16` runs the dual-shape reader,
+    `CURRENT_STATE_VERSION` becomes **17**, `STORAGE_KEY` becomes
+    `ToneForge.State.v17`, and `ToneForge.State.v16` joins
+    `LEGACY_STORAGE_KEYS`. Legacy v0–v6 builders construct a v16-shaped record
+    and convert it through the same codec.
+  - No consent, setting or credential field changes; the same three consent
+    flags and metadata-only `aiConsentRecord` are preserved, and no field can
+    hold a secret.
+- **Consequences**: The all-sections worst case fits the 256 KB half-budget with
+  wide margin (109,547 bytes measured), while a v16 store migrates losslessly
+  on load and reload is idempotent. Readers pay a delta materialisation cost;
+  snapshots that are unchanged encode an empty delta. The bound is unchanged and
+  no state v18 field is introduced.
+- **Affected batches**: 32 (W3.12) closes D18; later batches that read or write
+  retained snapshots go through `materialiseProfile` and the record codec.
+- **Evidence**: [`profileSnapshot.ts`](../src/core/domain/profileSnapshot.ts),
+  [`profileRecordSchema.ts`](../src/core/domain/profileRecordSchema.ts),
+  [`ProfileRecord.ts`](../src/core/domain/ProfileRecord.ts),
+  [`profileRecordMigration.ts`](../src/core/state/profileRecordMigration.ts),
+  [`persistence.ts`](../src/core/state/persistence.ts),
+  [`variantSnapshotBudget.test.ts`](../tests/unit/core/state/variantSnapshotBudget.test.ts),
+  [`profileSnapshot.test.ts`](../tests/unit/core/domain/profileSnapshot.test.ts),
+  [`profileSnapshotMigration.test.ts`](../tests/unit/core/state/profileSnapshotMigration.test.ts).

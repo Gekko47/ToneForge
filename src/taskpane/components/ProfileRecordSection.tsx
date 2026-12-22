@@ -5,6 +5,7 @@ import {
   activatePublished,
   discardDraft,
   effectiveProfile,
+  materialiseProfile,
   publishDraft,
   recallRevisionAsDraft,
   restoreAsDraft,
@@ -274,8 +275,8 @@ export default function ProfileRecordSection({
 
         {total > 1 && firstPublished && lastPublished ? (
           <ProfileHistoryCompare
-            left={firstPublished.profile}
-            right={lastPublished.profile}
+            left={materialiseProfile(record, firstPublished.profile)}
+            right={materialiseProfile(record, lastPublished.profile)}
             leftLabel={`First published (r${firstPublished.revision})`}
             rightLabel={`Latest published (r${lastPublished.revision})`}
           />

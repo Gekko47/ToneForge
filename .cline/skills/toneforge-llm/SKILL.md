@@ -40,7 +40,7 @@ longer exist. Do not reintroduce them; the review path replaced them.
 
 ## Roles, not one active provider
 
-The layer is role-bound, and the bindings are persisted in state v16.
+The layer is role-bound, and the bindings are persisted in state v17.
 
 - [`LlmRoleSchema`](../../../src/core/domain/LlmRole.ts:32) is `general` or `consistency_decision`.
 - [`LlmPurposeSchema`](../../../src/core/domain/LlmRole.ts:39) is `semantic_review`, `consistency_extraction`, or `consistency_decision`. Purpose is diagnostic; it never switches behaviour.
@@ -85,7 +85,7 @@ a host result.
 ## Rules
 
 - Deterministic engines never call the LLM.
-- Three independent consent flags gate model egress: `semanticOptIn` (Selected-text review), `consistencyReviewConsent` (Substance) and `toneReviewConsent` (Tone), all persisted in state v16, default `false`, never derived. None implies another. The consent record (`aiConsentRecord`, latest `{ action, at, via }` per feature) is metadata only, holds no document text, and is never a gate; `grantFeatureConsent` / `revokeFeatureConsent` in `src/taskpane/settings/aiConsentActions.ts` are the single writers and revoke clears registered feature work. The spot and full-document consents are retired.
+- Three independent consent flags gate model egress: `semanticOptIn` (Selected-text review), `consistencyReviewConsent` (Substance) and `toneReviewConsent` (Tone), all persisted in state v17 (introduced in v16), default `false`, never derived. None implies another. The consent record (`aiConsentRecord`, latest `{ action, at, via }` per feature) is metadata only, holds no document text, and is never a gate; `grantFeatureConsent` / `revokeFeatureConsent` in `src/taskpane/settings/aiConsentActions.ts` are the single writers and revoke clears registered feature work. The spot and full-document consents are retired.
 - Tone is advisory and is reached only through both its persisted flag and a transient per-run confirmation (`allowUnredacted: true` from Send or Ask); every prompt builder throws unless `includeRawText === true`; its session caches are in memory only, keyed by text hash plus prompt/schema/registry versions, provider and model, cleared on consent revoke, document switch and disposal, and never persisted or logged (ADR-0168).
 - Author replacement through Tone's last rungs goes through the existing `semanticApply` crossing and preservation validation with optional `source: "user"` provenance; it never adds a write path or a `ChangePlan` from Tone.
 - Validate every model response with Zod. Never trust raw output.

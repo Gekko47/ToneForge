@@ -15,7 +15,12 @@ import { CITATION_GROUP, CITATION_SCANNER } from "./citationScanner";
 export { CITATION_GROUP, CITATION_SCANNER } from "./citationScanner";
 import type { VariantFamilyAdapter } from "./adapter";
 import { makeVariantFinding, minorityOccurrences } from "./findingWriter";
-import { collectVariantTally, type VariantGroupTally, type VariantTally } from "./tally";
+import {
+  collectVariantTally,
+  scannersForFamily,
+  type VariantGroupTally,
+  type VariantTally,
+} from "./tally";
 import type {
   ProfilePatch,
   VariantOccurrence,
@@ -269,7 +274,7 @@ export function findCitationVariantIssues(
 ): Finding[] {
   const settings = citationSettings(ruleContext.policy);
   if (!settings.internalConsistency && settings.style === "none") return [];
-  const tally = collectVariantTally(ruleContext, scanners);
+  const tally = collectVariantTally(ruleContext, scannersForFamily(scanners, "citation"));
   const findings = [
     ...(settings.internalConsistency ? internalFindings(tally, settings.style) : []),
     ...policyFindings(tally, settings.style),

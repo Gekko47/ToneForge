@@ -16,7 +16,12 @@ import {
 } from "../../core/domain/StyleProfileVariants";
 import type { VariantFamilyAdapter } from "./adapter";
 import { makeVariantFinding, minorityOccurrences } from "./findingWriter";
-import { collectVariantTally, type VariantGroupTally, type VariantTally } from "./tally";
+import {
+  collectVariantTally,
+  scannersForFamily,
+  type VariantGroupTally,
+  type VariantTally,
+} from "./tally";
 import type {
   ProfilePatch,
   VariantOccurrence,
@@ -260,7 +265,7 @@ export function findTypographyVariantIssues(
   ruleContext: VariantRuleContext,
   scanners: readonly VariantScanner[],
 ): Finding[] {
-  const tally = collectVariantTally(ruleContext, scanners);
+  const tally = collectVariantTally(ruleContext, scannersForFamily(scanners, "typography"));
   return internalFindings(tally, ruleContext.policy).sort(
     (left, right) => left.range.start - right.range.start,
   );
@@ -309,7 +314,7 @@ export function findSerialCommaVariantIssues(
   scanners: readonly VariantScanner[],
 ): Finding[] {
   const preference = resolveVariants(ruleContext.policy.profile).punctuation.serialComma;
-  const tally = collectVariantTally(ruleContext, scanners);
+  const tally = collectVariantTally(ruleContext, scannersForFamily(scanners, "typography"));
   return serialFindings(tally, preference).sort(
     (left, right) => left.range.start - right.range.start,
   );

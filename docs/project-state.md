@@ -108,13 +108,15 @@ supersede the canonical status table in [`ROADMAP.md`](../ROADMAP.md).
 - `manifest.xml` is present and validated; the earlier audit claim that it was
   missing was stale.
 - `loadState()` invokes migration before schema parsing; the current state schema
-  and storage key are version 15 (`ToneForge.State.v15`), migrated from v0-v14,
-  removing legacy API-key fields, preserving consent, seeding governance
-  profiles/history for new profiles, folding the pre-v7 profile structures into
-  one record per profile, purging the superseded storage records, and dropping
-  the settings that gated nothing (ADR-0059, ADR-0060). `normalizeSettings`
-  rebuilds from an explicit field list rather than spreading the stored object,
-  so a schema change actually takes effect.
+  and storage key are version 17 (`ToneForge.State.v17`, ADR-0169), migrated
+  from v0-v16, removing legacy API-key fields, preserving consent, seeding
+  governance profiles/history for new profiles, folding the pre-v7 profile
+  structures into one record per profile, purging the superseded storage
+  records, and dropping the settings that gated nothing (ADR-0059, ADR-0060).
+  Retained profile snapshots are deltas against one base profile per record and
+  materialise through the hash-verified codec. `normalizeSettings` rebuilds from
+  an explicit field list rather than spreading the stored object, so a schema
+  change actually takes effect.
 - The Stage 01 probe is non-destructive and no longer mutates the document.
 - Fluent UI is v9 ([`@fluentui/react-components`](../package.json), ADR-0130);
   the older v8 references in historical plans are superseded by the implementation.

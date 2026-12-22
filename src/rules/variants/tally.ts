@@ -6,7 +6,6 @@
  * window validation and exemption masks are recomputed for every run so a
  * changed view can never reuse stale offsets.
  */
-import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
 import {
   buildNodeExemptionIndex,
   configuredExceptionSet,
@@ -21,6 +20,8 @@ import type {
   VariantScannerHit,
   VariantTallyContext,
 } from "./types";
+import { scanNodes, type NodeHitRecord } from "./scanCache";
+export { scannersForFamily } from "./scanCache";
 
 export interface VariantFormCount {
   readonly formId: string;
@@ -51,18 +52,6 @@ export interface VariantTally {
   readonly exemptionCounts: Readonly<Partial<Record<ExemptionReason, number>>>;
 }
 
-interface ScannedHit {
-  readonly scanner: VariantScanner;
-  readonly hit: VariantScannerHit;
-}
-
-interface NodeHitRecord {
-  readonly index: number;
-  readonly hits: readonly ScannedHit[];
-}
-
-const EMPTY_FORMATTING: object = Object.freeze({});
-
 /**
  * Exemptions that would hide the family's whole signal: number/date forms are
  * never proper names, and capitalisation/abbreviation families exist to measure
@@ -90,79 +79,6 @@ interface MutableFormCount {
   count: number;
   firstOrder: number;
   example: string;
-}
-
-const SCAN_CACHE = new WeakMap<
-  readonly DocumentNode[],
-  WeakMap<readonly VariantScanner[], WeakMap<object, readonly NodeHitRecord[]>>
->();
-
-function scanNodes(
-  ruleContext: VariantTallyContext,
-  scanners: readonly VariantScanner[],
-): readonly NodeHitRecord[] {
-  const nodes = ruleContext.examinedNodes;
-  const formattingKey = (ruleContext.context.formatting ?? EMPTY_FORMATTING) as object;
-  const cached = SCAN_CACHE.get(nodes)?.get(scanners)?.get(formattingKey);
-  if (cached !== undefined) return cached;
-
-  const hitsByNode: ScannedHit[][] = nodes.map(() => []);
-  scanners.forEach((scanner) => {
-    if (scanner.scanDocument !== undefined) {
-      scanner.scanDocument(ruleContext, (nodeIndex, groupKey, formId, start, end, options) => {
-        const bucket = hitsByNode[nodeIndex];
-        if (bucket === undefined) return;
-        bucket.push({
-          scanner,
-          hit: {
-            groupKey,
-            formId,
-            start,
-            end,
-            ...(options === undefined ? {} : { options }),
-          },
-        });
-      });
-      return;
-    }
-    nodes.forEach((node, index) => {
-      const text = node.text ?? "";
-      if (text.length === 0) return;
-      const bucket = hitsByNode[index];
-      if (bucket === undefined) return;
-      scanner.scan(text, (groupKey, formId, start, end, options) => {
-        bucket.push({
-          scanner,
-          hit: {
-            groupKey,
-            formId,
-            start,
-            end,
-            ...(options === undefined ? {} : { options }),
-          },
-        });
-      });
-    });
-  });
-
-  const records: NodeHitRecord[] = [];
-  hitsByNode.forEach((hits, index) => {
-    if (hits.length > 0) records.push({ index, hits: Object.freeze(hits) });
-  });
-
-  const frozen = Object.freeze(records);
-  let byScanner = SCAN_CACHE.get(nodes);
-  if (byScanner === undefined) {
-    byScanner = new WeakMap();
-    SCAN_CACHE.set(nodes, byScanner);
-  }
-  let byFormatting = byScanner.get(scanners);
-  if (byFormatting === undefined) {
-    byFormatting = new WeakMap();
-    byScanner.set(scanners, byFormatting);
-  }
-  byFormatting.set(formattingKey, frozen);
-  return frozen;
 }
 
 function mapHit(

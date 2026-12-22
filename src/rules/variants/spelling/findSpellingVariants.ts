@@ -16,7 +16,7 @@ import {
 } from "../../../core/domain/StyleProfileVariants";
 import type { VariantFamilyAdapter } from "../adapter";
 import { makeVariantFinding, minorityOccurrences } from "../findingWriter";
-import { collectVariantTally, type VariantGroupTally } from "../tally";
+import { collectVariantTally, scannersForFamily, type VariantGroupTally } from "../tally";
 import type {
   ProfilePatch,
   VariantOccurrence,
@@ -259,7 +259,7 @@ export function findSpellingVariantIssues(
   if (!settings.internalConsistency && !hasPolicy) return [];
   const tally = collectVariantTally(
     ruleContext,
-    scanners,
+    scannersForFamily(scanners, "spelling"),
     settings.exceptions.length === 0 ? {} : { exceptions: { spelling: settings.exceptions } },
   );
   const findings: Finding[] = [];

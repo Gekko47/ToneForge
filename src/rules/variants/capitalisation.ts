@@ -24,7 +24,12 @@ import {
   type FormattingParagraphView,
 } from "./capitalisationHeadings";
 import { makeVariantFinding, minorityOccurrences } from "./findingWriter";
-import { collectVariantTally, type VariantGroupTally, type VariantTally } from "./tally";
+import {
+  collectVariantTally,
+  scannersForFamily,
+  type VariantGroupTally,
+  type VariantTally,
+} from "./tally";
 import type { ProfilePatch, VariantOccurrence, VariantRuleContext, VariantScanner } from "./types";
 
 const RULE_ID = "language/variantCapitalisation";
@@ -287,6 +292,6 @@ export function findCapitalisationVariantIssues(
 ): Finding[] {
   const settings = resolveVariants(ruleContext.policy.profile).capitalisation;
   if (!settings.internalConsistency) return [];
-  const tally = collectVariantTally(ruleContext, scanners);
+  const tally = collectVariantTally(ruleContext, scannersForFamily(scanners, "capitalisation"));
   return buildFindings(tally, ruleContext);
 }

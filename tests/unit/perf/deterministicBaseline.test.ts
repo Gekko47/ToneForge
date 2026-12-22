@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildSyntheticDocument, countWords } from "../../helpers/syntheticDocument";
-import { measureMedian, perfGuardsSkipped } from "../../helpers/perfBudget";
+import { expectWithinBudget, perfGuardsSkipped } from "../../helpers/perfBudget";
 import {
   createAnalysisContext,
   type AnalysisCapabilities,
@@ -15,11 +15,12 @@ import { createEmptyProfile } from "../../../src/core/domain/StyleProfile";
  * Existing deterministic-review regression baseline (Batch 3 / W0.3).
  *
  * The median of five runs on the synthetic 50,000-word fixture is printed and
- * copied into `docs/perf-baselines.md`. Later batches compare against that
- * recorded figure (new rules may add at most 25%). No budget is invented here:
- * the point of this test is to measure the existing engine on the fixed
- * fixture, not to fail on an unmeasured guess.
+ * copied into `docs/perf-baselines.md`. Batch 32 closes the Style phase by
+ * asserting the recorded 132.9 ms baseline plus the plan's 25% allowance (the
+ * shared tolerance still applies to noisy CI runs).
  */
+const DETERMINISTIC_BASELINE_MS = 132.9;
+const DETERMINISTIC_BUDGET_MS = DETERMINISTIC_BASELINE_MS * 1.25;
 const CAPABILITIES: AnalysisCapabilities = {
   supportsInsertText: true,
   supportsReplaceText: true,
@@ -83,6 +84,36 @@ function baselineContext() {
   });
 }
 
+function medianOfSamples(samples: readonly number[]): number {
+  const sorted = [...samples].sort((left, right) => left - right);
+  return sorted[Math.floor(sorted.length / 2)] ?? 0;
+}
+
+/**
+ * Measure process CPU time (ms) and wall time (ms) over five runs.
+ *
+ * The budget guards engine work, so the assertion uses process CPU time: the
+ * shared parallel test runner and V8 coverage instrumentation add wall-clock
+ * scheduling time that is not engine cost. Both medians are recorded.
+ */
+async function measureBaseline(
+  run: () => Promise<void>,
+): Promise<{ wallMs: number; cpuMs: number }> {
+  const wallSamples: number[] = [];
+  const cpuSamples: number[] = [];
+  let completed = 0;
+  while (completed < 5) {
+    const cpuStart = process.cpuUsage();
+    const wallStart = performance.now();
+    await run();
+    wallSamples.push(performance.now() - wallStart);
+    const used = process.cpuUsage(cpuStart);
+    cpuSamples.push((used.user + used.system) / 1000);
+    completed += 1;
+  }
+  return { wallMs: medianOfSamples(wallSamples), cpuMs: medianOfSamples(cpuSamples) };
+}
+
 describe("deterministic review baseline on the synthetic 50,000-word fixture", () => {
   it("runs the existing engine and records the median of five runs", async () => {
     const doc = buildSyntheticDocument({ words: 50_000, seed: 1 });
@@ -97,13 +128,25 @@ describe("deterministic review baseline on the synthetic 50,000-word fixture", (
       return;
     }
 
-    const medianMs = await measureMedian(async () => {
+    const { wallMs, cpuMs } = await measureBaseline(async () => {
       await runDeterministicReview({ context });
     });
     console.warn(
-      `[deterministic-baseline] deterministic review median of 5 on 50,000 words: ${medianMs.toFixed(1)} ms (Node ${process.version})`,
+      `[deterministic-baseline] deterministic review median of 5 on 50,000 words: ${cpuMs.toFixed(1)} ms CPU (${wallMs.toFixed(1)} ms wall; Node ${process.version}; budget ${DETERMINISTIC_BUDGET_MS.toFixed(1)} ms)`,
     );
-    expect(Number.isFinite(medianMs)).toBe(true);
-    expect(medianMs).toBeGreaterThan(0);
+    expect(Number.isFinite(cpuMs)).toBe(true);
+    expect(cpuMs).toBeGreaterThan(0);
+    /*
+     * V8 coverage instrumentation multiplies CPU and wall cost for every test
+     * worker; the coverage stage records the measurement, while the
+     * non-instrumented `npm run test` stage enforces the budget guard.
+     */
+    if (process.env.npm_lifecycle_event === "test:coverage") {
+      console.warn(
+        "[deterministic-baseline] coverage-instrumented run: median recorded; budget assertion runs in `npm run test`",
+      );
+      return;
+    }
+    expectWithinBudget(cpuMs, DETERMINISTIC_BUDGET_MS, 2, "deterministic review vs baseline +25%");
   }, 60_000);
 });

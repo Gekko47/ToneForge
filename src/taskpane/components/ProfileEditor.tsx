@@ -24,7 +24,7 @@ import {
   setActiveProfile,
 } from "../../core/state/index";
 import { effectiveProfile, updateDraft, type ProfileRecord } from "../../core/domain/ProfileRecord";
-import { selectAllProfiles } from "../../core/state/profileSelectors";
+import { revisionProfiles, selectAllProfiles } from "../../core/state/profileSelectors";
 import VersionDiff from "./VersionDiff";
 import DeterministicStyleSections from "./DeterministicStyleSections";
 import StyleVariantSettings from "./StyleVariantSettings";
@@ -102,7 +102,7 @@ function initialContext(): ProfileEditorState {
     recordId: record?.id ?? null,
     profiles: selectAllProfiles(state),
     // The audit trail is owned by the record; the editor only reads snapshots.
-    history: record?.revisions.map((entry) => entry.profile) ?? [],
+    history: revisionProfiles(record),
     values: profileToValues(profile),
     dirty: false,
     savedAt: null,
@@ -316,7 +316,7 @@ export default function ProfileEditor({
       draftBaseProfile: selected,
       savedProfile: selected,
       recordId: record?.id ?? null,
-      history: record?.revisions.map((entry) => entry.profile) ?? [],
+      history: revisionProfiles(record),
       values: profileToValues(selected),
       dirty: false,
       savedAt: null,
@@ -391,7 +391,7 @@ export default function ProfileEditor({
       savedProfile: profile,
       recordId: record?.id ?? null,
       profiles: selectAllProfiles(loadState()),
-      history: record?.revisions.map((entry) => entry.profile) ?? [],
+      history: revisionProfiles(record),
       values: profileToValues(profile),
       dirty: false,
       savedAt: updatedAt,

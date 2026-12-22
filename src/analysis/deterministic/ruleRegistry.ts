@@ -38,7 +38,7 @@ import {
   findUnitIssues,
   type LanguageCheckOptions,
 } from "../../rules/language";
-import { findFormattingIssues } from "../../formatting/analyzer";
+import { scanFormattingIssues } from "./formattingScan";
 import { findInternalReferenceIssues } from "../../rules/integrity/internalReferences";
 import type { DeterministicClassification, Finding } from "../../core/domain/Finding";
 import { VARIANT_RULES } from "./rules/variantRules";
@@ -210,15 +210,7 @@ function formatting(
   ruleContext: DeterministicRuleContext,
   categories: readonly string[],
 ): DeterministicFinding[] {
-  return selectCategories(
-    findFormattingIssues({
-      snapshot: ruleContext.context.formatting,
-      profile: ruleContext.policy.formatting,
-      structure: ruleContext.policy.structure,
-      capabilities: ruleContext.context.capabilities,
-    }),
-    categories,
-  ) as DeterministicFinding[];
+  return selectCategories(scanFormattingIssues(ruleContext), categories) as DeterministicFinding[];
 }
 
 /**

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createEmptyProfile } from "../../../../src/core/domain/StyleProfile";
 import {
   createRecord,
+  materialiseProfile,
   newProfileId,
   publishDraft,
   REVISION_RETENTION_CAP,
@@ -79,15 +80,17 @@ describe("persisted state budget", () => {
     saveProfileRecord(withPublished);
 
     const stored = loadState().profileRecords[withPublished.id];
-    expect(stored?.published).toHaveLength(1);
-    expect(stored?.published[0]?.profile.name).toBe(base.name);
+    if (!stored) throw new Error("expected the stored record");
+    expect(stored.published).toHaveLength(1);
+    expect(materialiseProfile(stored, stored.published[0]!.profile).name).toBe(base.name);
   });
 
   it("serializes no variants key in retained snapshots", () => {
     const record = recordWithSaves("House", REVISION_RETENTION_CAP);
     saveProfileRecord(record);
     record.revisions.forEach((revision) => {
-      expect(Object.prototype.hasOwnProperty.call(revision.profile, "variants")).toBe(false);
+      const profile = materialiseProfile(record, revision.profile);
+      expect(Object.prototype.hasOwnProperty.call(profile, "variants")).toBe(false);
     });
     expect(JSON.stringify(loadState())).not.toContain('"variants"');
   });

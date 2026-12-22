@@ -33,7 +33,11 @@ import StyleDocumentSummary from "../components/StyleDocumentSummary";
 import ToFixTray from "../components/ToFixTray";
 import { useDocumentOnlyReview } from "../useDocumentOnlyReview";
 import { buildStyleItems } from "../presenters/styleItems";
-import { groupRecheckStatus, profilePatchForGroup } from "../presenters/styleGroupItems";
+import {
+  groupRecheckStatus,
+  preselectedOptionId,
+  profilePatchForGroup,
+} from "../presenters/styleGroupItems";
 import type { ProfileAdoptionPatch } from "../presenters/styleGroupOptions";
 import {
   buildStyleSummaryRows,
@@ -121,6 +125,16 @@ export default function ReviewWorkspace({
   const { toaster, notify } = useToaster();
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const style = useDocumentOnlyReview();
+  const autoExpandedReport = useRef<object | null>(null);
+  useEffect(() => {
+    const report = style.report;
+    if (report === null || autoExpandedReport.current === report) return;
+    autoExpandedReport.current = report;
+    const safeGroup = report.variantGroups.find(
+      (group) => group.safeOneClick && preselectedOptionId(group) !== null,
+    );
+    if (safeGroup !== undefined) setExpandedKey(safeGroup.groupKey);
+  }, [style.report]);
   const substance = useWorkspaceSubstanceRun({ onResult: onConsistencyResult });
   const { staleCount, recheck } = useWorkspaceStale({
     store,

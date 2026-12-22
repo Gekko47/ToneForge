@@ -55,13 +55,17 @@ inline.
 ### 5. Guard the variant snapshot budget
 
 `tests/unit/core/state/variantSnapshotBudget.test.ts` asserts default
-`StyleProfile.variants` add zero bytes per retained snapshot and the
-three-profile retention-cap payload stays under half the roaming budget. Every
-variants family batch adds its non-default section case; never raise the bound
-(D18). `tests/unit/rules/variants/serialComma.test.ts` covers the report-only
-classification split (`unspecified` → `possible_inconsistency`; explicit
-`serial`/`nonSerial` → `policy_violation`) and the absent planner/correction
-entry.
+`StyleProfile.variants` add zero bytes per retained snapshot, the three-profile
+retention-cap payload stays under half the roaming budget, and the all-sections
+worst case (200 exceptions, nine preferred keys) fits the same bound (109,547
+bytes measured at Batch 32; state v17 snapshot deltas, ADR-0169). Every variants
+family batch adds its non-default section case; never raise the bound (D18).
+`tests/unit/core/domain/profileSnapshot.test.ts` and
+`tests/unit/core/state/profileSnapshotMigration.test.ts` cover the codec and
+migrations. `tests/unit/rules/variants/serialComma.test.ts` covers the
+report-only classification split (`unspecified` → `possible_inconsistency`;
+explicit `serial`/`nonSerial` → `policy_violation`) and the absent
+planner/correction entry.
 
 ### 6. Tests do not close the host gate
 

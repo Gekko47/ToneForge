@@ -8,10 +8,12 @@ security posture and known limitations.
 
 - **Credentials**: API keys are not ordinary settings, the Settings form never
   persists one (no field in `LlmSettingsDraft` or `ProviderConnection` can hold
-  a key), and keys are not compiled into Webpack browser assets. State v16
-  removes legacy `openAiApiKey` values and purges v1-v15 storage records while
-  preserving user consent. Settings includes a clear-legacy-credential action
-  that selects the offline mock provider.
+  a key), and keys are not compiled into Webpack browser assets. State v17 (the
+  v16 migration and later) removes legacy `openAiApiKey` values and purges older
+  storage records while preserving user consent; retained profile snapshots are
+  hash-verified deltas against one base profile per record and still contain no
+  credential field. Settings includes a clear-legacy-credential action that
+  selects the offline mock provider.
 - **Development gateway**: the local Webpack HTTPS server exposes
   `/__toneforge/gateway/v1/*` routes only during `npm run dev`. The Node
   process reads `.env`; the browser bundle receives no key or full environment
@@ -48,8 +50,8 @@ security posture and known limitations.
   `semanticOptIn` for Selected-text review, `consistencyReviewConsent` for
   Substance (cross-report consistency), and `toneReviewConsent` for Tone. All
   default to `false`, none is derived from another, and disabling one never
-  enables another (state v16). The retired spot and full-document consent flags
-  are migration-only (ADR-0055).
+  enables another (introduced in state v16, preserved in state v17). The retired
+  spot and full-document consent flags are migration-only (ADR-0055).
 - **Consent record**: every grant and revoke writes the latest
   `{ action, at, via }` for that feature into `aiConsentRecord` (`via` is
   `"settings"` or `"run-panel"`). It is metadata only, holds no document text,

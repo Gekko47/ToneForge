@@ -82,19 +82,26 @@ Reusable test data (sample documents, sample profiles) lives in
 ### 5. Guard the variant snapshot budget
 
 `StyleProfile.variants` is sparse: a default adds zero bytes per retained
-snapshot. `tests/unit/core/state/variantSnapshotBudget.test.ts` asserts a
-default profile serializes no `variants` key and the three-profile
-retention-cap payload stays under `ROAMING_SETTINGS_BUDGET_BYTES / 2`; every
-variants family batch adds its non-default section case (D18). Never raise the
-256 KB bound — if it fails, implement the designed snapshot-storage reduction.
+snapshot; state v17 stores snapshots as deltas against one base profile per
+record (ADR-0169). `tests/unit/core/state/variantSnapshotBudget.test.ts` asserts
+a default profile serializes no `variants` key, the three-profile
+retention-cap payload stays under `ROAMING_SETTINGS_BUDGET_BYTES / 2`, and the
+all-sections worst case (200 exceptions, nine preferred keys) stays under that
+bound (109,547 bytes measured at Batch 32); every variants family batch adds
+its non-default section case (D18). Never raise the 256 KB bound — if it fails,
+improve the snapshot-storage encoding instead. `tests/unit/core/domain/profileSnapshot.test.ts`
+and `tests/unit/core/state/profileSnapshotMigration.test.ts` cover the codec,
+hash checks and v16/v15/v13/legacy migrations.
 `tests/unit/rules/variants/serialComma.test.ts` covers the report-only
 classification split (`unspecified` → `possible_inconsistency`; explicit
 `serial`/`nonSerial` → `policy_violation`) and the absent planner/correction
 entry.
 
 **Evidence:** `tests/unit/core/state/variantSnapshotBudget.test.ts`;
+`tests/unit/core/domain/profileSnapshot.test.ts`;
+`tests/unit/core/state/profileSnapshotMigration.test.ts`;
 `tests/unit/rules/variants/serialComma.test.ts`;
-`src/core/domain/StyleProfileVariants.ts`.
+`src/core/domain/profileSnapshot.ts`; `src/core/domain/StyleProfileVariants.ts`.
 
 ## Referenced resources
 

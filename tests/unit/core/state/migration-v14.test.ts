@@ -13,7 +13,11 @@ import { describe, expect, it } from "vitest";
 
 import { CURRENT_STATE_VERSION, migrate } from "../../../../src/core/state/migration";
 import { createEmptyProfile } from "../../../../src/core/domain/StyleProfile";
-import { createRecord, newProfileId } from "../../../../src/core/domain/ProfileRecord";
+import {
+  createRecord,
+  materialiseProfile,
+  newProfileId,
+} from "../../../../src/core/domain/ProfileRecord";
 import {
   SemanticReviewOutcomeSchema,
   type SemanticReviewOutcome,
@@ -109,7 +113,7 @@ function outcome(
 describe("migration v13 to v14", () => {
   it("lands on the current version", () => {
     expect(migrate(v13()).version).toBe(CURRENT_STATE_VERSION);
-    expect(CURRENT_STATE_VERSION).toBe(16);
+    expect(CURRENT_STATE_VERSION).toBe(17);
   });
 
   it("upgrades a V1 semantic block on a semantic record", () => {
@@ -127,10 +131,15 @@ describe("migration v13 to v14", () => {
     // restore-as-draft into a profile the engine cannot reason about.
     const result = migrate(v13({ semanticProfileRecords: { [PROFILE_ID]: semanticRecord() } }));
     const record = result.semanticProfileRecords[PROFILE_ID];
+    if (!record) throw new Error("expected the semantic record to migrate");
 
-    expect(record?.draft?.semantic.formality.score).toBe(72);
-    expect(record?.published[0]?.profile.semantic.formality.score).toBe(72);
-    expect(record?.revisions[0]?.profile.semantic.formality.score).toBe(72);
+    expect(record.draft?.semantic.formality.score).toBe(72);
+    expect(materialiseProfile(record, record.published[0]!.profile).semantic.formality.score).toBe(
+      72,
+    );
+    expect(materialiseProfile(record, record.revisions[0]!.profile).semantic.formality.score).toBe(
+      72,
+    );
   });
 
   it("leaves a deterministic record's block on the default V2 shape", () => {

@@ -57,8 +57,8 @@ in the local development gateway's memory (ADR-0050). Keep it in
 independent; the spot and full-document consents are retired and kept only for
 migration. None implies another, each defaults to `false`, and migration sets it
 to `false` rather than deriving it. A change letting one consent enable another
-contradicts ADR-0052/ADR-0163. State v16 persists all three flags;
-`grantFeatureConsent` and `revokeFeatureConsent` in
+contradicts ADR-0052/ADR-0163. State v17 persists all three flags (introduced in
+v16); `grantFeatureConsent` and `revokeFeatureConsent` in
 `src/taskpane/settings/aiConsentActions.ts` are the single writers, and revoking
 clears registered in-memory feature work. The consent record
 (`aiConsentRecord`: latest `{action, at, via}` per feature key

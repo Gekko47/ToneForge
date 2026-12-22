@@ -80,9 +80,9 @@ independent; the spot and full-document consents are retired and kept only for
 migration. None implies another. Each defaults to `false`, migration sets it to
 `false` rather than deriving it, and `normalizeSettings` re-derives every
 consent flag from a strict boolean so a stored `"yes"` cannot read as permission.
-State v16 persists all three flags; `grantFeatureConsent` and
-`revokeFeatureConsent` in `src/taskpane/settings/aiConsentActions.ts` are the
-single writers, and revoking clears registered in-memory feature work.
+State v17 persists all three flags (introduced in v16); `grantFeatureConsent`
+and `revokeFeatureConsent` in `src/taskpane/settings/aiConsentActions.ts` are
+the single writers, and revoking clears registered in-memory feature work.
 
 The consent record (`aiConsentRecord`: latest `{action, at, via}` per feature
 key `semanticReview`/`consistencyReview`/`toneReview`) is **metadata only** and

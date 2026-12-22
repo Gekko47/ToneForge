@@ -13,24 +13,32 @@ credential.
 
 ## Current facts
 
-- `CURRENT_STATE_VERSION` is **16**; `STORAGE_KEY` is `ToneForge.State.v16`, with
-  v15 and earlier in `LEGACY_STORAGE_KEYS`.
+- `CURRENT_STATE_VERSION` is **17**; `STORAGE_KEY` is `ToneForge.State.v17`, with
+  v16 and earlier in `LEGACY_STORAGE_KEYS`.
 - `ProfileRecord` is the single persisted store for a profile: one mutable draft,
-  immutable published versions with explicit activation and restore-as-draft, and
-  an append-only revision audit trail capped at the newest 20 plus every published
-  revision. A `ChangePlan` cites the exact integer revision it was built from.
-- `StyleProfile.variants` is an optional sparse root (state stays v16). Family
-  sections and fields are optional with no `.default(...)`; `resolveVariants`
+  one full `baseProfile`, immutable published versions with explicit activation
+  and restore-as-draft, and an append-only revision audit trail capped at the
+  newest 20 plus every published revision. Published and revision snapshots are
+  `ProfileSnapshotRef` deltas materialised through `materialiseProfile`; a
+  `ChangePlan` cites the exact integer revision it was built from.
+- State v17 (`ADR-0169`) keeps the snapshot-delta codec in
+  `src/core/domain/profileSnapshot.ts` and dual-shape record schemas in
+  `profileRecordSchema.ts`; `src/core/state/profileRecordMigration.ts` converts
+  whole-snapshot v16 records in the shared normalisers and legacy builders.
+- `StyleProfile.variants` is an optional sparse root (state stays v17 here).
+  Family sections and fields are optional with no `.default(...)`; `resolveVariants`
   supplies defaults, writers delete fields/sections at default, and
-  `tests/unit/core/state/variantSnapshotBudget.test.ts` guards zero default bytes
-  plus the half-budget bound (D18). Never raise the 256 KB bound.
+  `tests/unit/core/state/variantSnapshotBudget.test.ts` guards zero default bytes,
+  the retention-cap payload and the all-sections worst case (109,547 bytes
+  measured at v17) under the half-budget bound (D18). Never raise the 256 KB
+  bound.
 - Ordinary state holds provider, model, broker configuration, and consent —
-  **never a key**. State v16 stores three independent consent flags
-  (`semanticOptIn`, `consistencyReviewConsent`, `toneReviewConsent`, each default
-  `false`) and `aiConsentRecord`, metadata-only latest `{ action, at, via }` per
-  feature. The record is never a gate and holds no document text;
-  `src/taskpane/settings/aiConsentActions.ts` is the single writer, and revoking
-  clears registered feature work.
+  **never a key**. State v16 introduced and state v17 preserves three independent
+  consent flags (`semanticOptIn`, `consistencyReviewConsent`, `toneReviewConsent`,
+  each default `false`) and `aiConsentRecord`, metadata-only latest
+  `{ action, at, via }` per feature. The record is never a gate and holds no
+  document text; `src/taskpane/settings/aiConsentActions.ts` is the single writer,
+  and revoking clears registered feature work.
 
 ## Rules
 
@@ -72,4 +80,7 @@ saved as `""`.
 - [src/core/state/persistence.ts](../../src/core/state/persistence.ts) — load, save, schema
 - [src/core/state/migration.ts](../../src/core/state/migration.ts) — versioned migrations
 - [src/core/state/profileSelectors.ts](../../src/core/state/profileSelectors.ts) — pure projections
-- [docs/decision-log.md](../../docs/decision-log.md) — ADR-0007, ADR-0010, ADR-0015
+- [src/core/domain/profileSnapshot.ts](../../src/core/domain/profileSnapshot.ts) — snapshot delta codec
+- [src/core/domain/profileRecordSchema.ts](../../src/core/domain/profileRecordSchema.ts) — v17 and v16 record schemas
+- [src/core/state/profileRecordMigration.ts](../../src/core/state/profileRecordMigration.ts) — dual-shape conversion
+- [docs/decision-log.md](../../docs/decision-log.md) — ADR-0007, ADR-0010, ADR-0015, ADR-0169

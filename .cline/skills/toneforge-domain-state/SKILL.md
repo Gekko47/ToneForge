@@ -27,19 +27,22 @@ Trigger phrases: "add a setting", "bump the state version", "migration", "lost s
 
 ## Where it lives
 
-| Concern                     | Location                                                                      |
-| --------------------------- | ----------------------------------------------------------------------------- |
-| Domain schemas (Zod)        | `src/core/domain/`                                                            |
-| Persisted shape, load/save  | [`persistence.ts`](../../../src/core/state/persistence.ts:408)                |
-| Version and migrations      | [`migration.ts`](../../../src/core/state/migration.ts:38)                     |
-| AI consent record schema    | [`aiConsentRecord.ts`](../../../src/core/state/aiConsentRecord.ts:1)          |
-| AI consent writer           | [`aiConsentActions.ts`](../../../src/taskpane/settings/aiConsentActions.ts:1) |
-| Pure profile projections    | [`profileSelectors.ts`](../../../src/core/state/profileSelectors.ts:1)        |
-| Profile draft/publish/audit | [`ProfileRecord.ts`](../../../src/core/domain/ProfileRecord.ts:55)            |
+| Concern                     | Location                                                                           |
+| --------------------------- | ---------------------------------------------------------------------------------- |
+| Domain schemas (Zod)        | `src/core/domain/`                                                                 |
+| Persisted shape, load/save  | [`persistence.ts`](../../../src/core/state/persistence.ts:408)                     |
+| Version and migrations      | [`migration.ts`](../../../src/core/state/migration.ts:38)                          |
+| AI consent record schema    | [`aiConsentRecord.ts`](../../../src/core/state/aiConsentRecord.ts:1)               |
+| AI consent writer           | [`aiConsentActions.ts`](../../../src/taskpane/settings/aiConsentActions.ts:1)      |
+| Pure profile projections    | [`profileSelectors.ts`](../../../src/core/state/profileSelectors.ts:1)             |
+| Profile draft/publish/audit | [`ProfileRecord.ts`](../../../src/core/domain/ProfileRecord.ts:51)                 |
+| Snapshot delta codec        | [`profileSnapshot.ts`](../../../src/core/domain/profileSnapshot.ts:1)              |
+| Record schemas (v17 + v16)  | [`profileRecordSchema.ts`](../../../src/core/domain/profileRecordSchema.ts:1)      |
+| Dual-shape record converter | [`profileRecordMigration.ts`](../../../src/core/state/profileRecordMigration.ts:1) |
 
 ## Non-negotiables
 
-1. **One version constant.** [`CURRENT_STATE_VERSION`](../../../src/core/state/migration.ts:38) and `STORAGE_KEY` in [`persistence.ts`](../../../src/core/state/persistence.ts:212) move together. Never copy the number into a document, a comment, or a second constant; a stale copy is how the governance rules drifted. Verify the current values in code before editing.
+1. **One version constant.** [`CURRENT_STATE_VERSION`](../../../src/core/state/migration.ts:38) and `STORAGE_KEY` in [`persistence.ts`](../../../src/core/state/persistence.ts:217) move together. Never copy the number into a document, a comment, or a second constant; a stale copy is how the governance rules drifted. Verify the current values in code before editing.
 2. **Migrations are append-only.** Add a new `case`; never edit an earlier one. An older version may still be in a user's storage, and a rewritten step re-runs against data it was not written for.
 3. **Bump the key, keep the old one.** Add the previous `ToneForge.State.vN` key to the legacy list so it is read, migrated, and then purged.
 4. **Consent is never derived.** A new consent flag defaults to `false` and is set explicitly. `semanticOptIn`, `consistencyReviewConsent` and `toneReviewConsent` are independent; none implies another. A stored non-boolean must not read as permission.
@@ -47,13 +50,14 @@ Trigger phrases: "add a setting", "bump the state version", "migration", "lost s
 6. **Corrupt state returns defaults.** `loadState()` catches parse and migration failures, warns, and returns a usable default state. It must never throw at startup.
 7. **Omit cleared optional values.** Do not persist `""` for an unset optional field; omit the property.
 
-## AI consent flags and record (state v16)
+## AI consent flags and record (state v16, persisted in v17)
 
-`CURRENT_STATE_VERSION` is **16** and `STORAGE_KEY` is `ToneForge.State.v16`, with
-v15 and earlier read through `LEGACY_STORAGE_KEYS` and purged. `migrateV15ToV16`
-adds `toneReviewConsent: false` and `aiConsentRecord: {}` while preserving every
-other setting; `normalizeSettings` re-derives each flag from a strict boolean
-and parses the record strictly.
+`CURRENT_STATE_VERSION` is **17** and `STORAGE_KEY` is `ToneForge.State.v17`,
+with v16 and earlier read through `LEGACY_STORAGE_KEYS` and purged.
+`migrateV15ToV16` added `toneReviewConsent: false` and `aiConsentRecord: {}` while
+preserving every other setting; `migrateV16ToV17` keeps those values and converts
+whole-snapshot records to the v17 delta shape. `normalizeSettings` re-derives
+each flag from a strict boolean and parses the record strictly.
 
 - `semanticOptIn` (Selected-text review), `consistencyReviewConsent`
   (Substance) and `toneReviewConsent` (Tone) each default to `false` and are
@@ -69,27 +73,34 @@ and parses the record strictly.
 ## Sparse StyleProfile variants (D18)
 
 `StyleProfile.variants` is an optional sparse root on the canonical profile; state
-stays **v16** (no migration). Family sections and fields are optional and carry no
+stays **v17** here. Family sections and fields are optional and carry no
 `.default(...)`. [`resolveVariants`](../../../src/core/domain/StyleProfileVariants.ts:1)
 supplies the default view for rules and the editor, while
 `resolveResolvedPolicy` / `deterministicProfileOf` preserve the sparse key.
 Writers delete a field or section that returns to default, so defaults add zero
-bytes per retained snapshot. [`variantSnapshotBudget.test.ts`](../../../tests/unit/core/state/variantSnapshotBudget.test.ts:1)
-guards the zero-byte default and the half-budget bound; never raise the 256 KB
-bound. `StyleVariantSettings.tsx` is the metadata-driven editor surface.
+bytes per retained snapshot. State v17 also stores every retained snapshot as a
+hash-verified delta against one `baseProfile` per record (ADR-0169), so the
+all-sections worst case measured 109,547 bytes. [`variantSnapshotBudget.test.ts`](../../../tests/unit/core/state/variantSnapshotBudget.test.ts:1)
+guards the zero-byte default, the retention-cap payload and the all-sections
+worst case under the half-budget bound; never raise the 256 KB bound.
+`StyleVariantSettings.tsx` is the metadata-driven editor surface.
 `variants.punctuation.serialComma` (`unspecified | serial | nonSerial`) is
 optional and omitted at its `unspecified` default.
 
 ## `ProfileRecord` is the profile store
 
-One record per profile: a mutable `draft`, immutable published versions, and an
-append-only revision trail capped at [`REVISION_RETENTION_CAP`](../../../src/core/domain/ProfileRecord.ts:71) (20) plus every
-published revision.
+One record per profile: a mutable `draft`, one full `baseProfile`, immutable
+published versions, and an append-only revision trail capped at
+[`REVISION_RETENTION_CAP`](../../../src/core/domain/ProfileRecord.ts:51) (20) plus
+every published revision. Published and revision snapshots are
+`ProfileSnapshotRef` deltas materialised through
+[`materialiseProfile`](../../../src/core/domain/ProfileRecord.ts:334).
 
-- Transitions are pure functions: [`updateDraft`](../../../src/core/domain/ProfileRecord.ts:152), [`publishDraft`](../../../src/core/domain/ProfileRecord.ts:193), [`activatePublished`](../../../src/core/domain/ProfileRecord.ts:226), [`restoreAsDraft`](../../../src/core/domain/ProfileRecord.ts:248), [`discardDraft`](../../../src/core/domain/ProfileRecord.ts:309).
+- Transitions are pure functions: [`updateDraft`](../../../src/core/domain/ProfileRecord.ts:146), [`publishDraft`](../../../src/core/domain/ProfileRecord.ts:192), [`activatePublished`](../../../src/core/domain/ProfileRecord.ts:228), [`restoreAsDraft`](../../../src/core/domain/ProfileRecord.ts:252), [`discardDraft`](../../../src/core/domain/ProfileRecord.ts:316).
 - A published version never mutates. "Restore" clones it into a new draft.
-- [`effectiveProfile`](../../../src/core/domain/ProfileRecord.ts:324) is what analysis consumes: the active published version, else the draft.
+- [`effectiveProfile`](../../../src/core/domain/ProfileRecord.ts:344) is what analysis consumes: the active published version, else the draft; it materialises its snapshot first.
 - Revisions are plain integers, so a `ChangePlan` can cite the exact revision it was built from.
+- `ProfileRecordV16Schema` plus `convertProfileRecordToV17` convert whole-snapshot v16 records in the shared normalisers and legacy builders.
 
 ## Adding a persisted field
 
@@ -128,6 +139,9 @@ Run `npx vitest run tests/unit/core/` and `npx tsc --noEmit` first; then
 - [`aiConsentRecord.ts`](../../../src/core/state/aiConsentRecord.ts:1) — consent record schema
 - [`aiConsentActions.ts`](../../../src/taskpane/settings/aiConsentActions.ts:1) — single consent writer and feature cleanup
 - [`ProfileRecord.ts`](../../../src/core/domain/ProfileRecord.ts:1) — draft/publish/audit contract
+- [`profileSnapshot.ts`](../../../src/core/domain/profileSnapshot.ts:1) — snapshot delta codec
+- [`profileRecordSchema.ts`](../../../src/core/domain/profileRecordSchema.ts:1) — v17 and v16 record schemas
+- [`profileRecordMigration.ts`](../../../src/core/state/profileRecordMigration.ts:1) — dual-shape record conversion
 - [`ProviderConnection.ts`](../../../src/core/domain/ProviderConnection.ts:1) — non-secret connection contract
 - [`docs/privacy-security.md`](../../../docs/privacy-security.md:1) — storage and privacy posture
-- [`docs/decision-log.md`](../../../docs/decision-log.md:1) — ADR-0007, ADR-0010, ADR-0015, ADR-0049
+- [`docs/decision-log.md`](../../../docs/decision-log.md:1) — ADR-0007, ADR-0010, ADR-0015, ADR-0049, ADR-0169

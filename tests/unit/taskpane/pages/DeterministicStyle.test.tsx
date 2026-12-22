@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { createEmptyProfile } from "../../../../src/core/domain/StyleProfile";
+import { createProfileSnapshotRef } from "../../../../src/core/domain/profileSnapshot";
 import { ProfileRecordSchema, type ProfileRecord } from "../../../../src/core/domain/ProfileRecord";
 
 const mocks = vi.hoisted(() => ({ record: null as ProfileRecord | null }));
@@ -23,8 +24,11 @@ import DeterministicStyle from "../../../../src/taskpane/pages/DeterministicStyl
 
 const NOW = "2026-10-20T09:00:00.000Z";
 
+const BASE = createEmptyProfile("House", 1);
+
 function published(revision: number) {
-  return { revision, at: NOW, profile: createEmptyProfile("House", revision) };
+  const profile = createEmptyProfile("House", revision);
+  return { revision, at: NOW, profile: createProfileSnapshotRef(BASE, profile) };
 }
 
 function record(overrides: Partial<ProfileRecord> = {}): ProfileRecord {
@@ -32,6 +36,7 @@ function record(overrides: Partial<ProfileRecord> = {}): ProfileRecord {
     id: "3f1e6c1c-3f0a-4b0e-9c1e-000000000001",
     name: "House",
     draft: null,
+    baseProfile: BASE,
     published: [],
     revisions: [],
     activePublishedRevision: null,

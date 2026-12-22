@@ -32,9 +32,9 @@ logging a warning. Users must never see a startup crash from bad state.
 ### 2. Migrations run before schema parse
 
 `loadState()` calls `migrate(raw)` before `StateSchema.parse`. Migration is
-versioned (`CURRENT_STATE_VERSION`, currently 16). Legacy state is upgraded
+versioned (`CURRENT_STATE_VERSION`, currently 17). Legacy state is upgraded
 on load, not discarded. Read the constant rather than trusting this sentence;
-it moved from 13 to 16 without the rule being updated.
+it moved from 13 to 16 and then 17 without the rule being updated.
 
 - When adding a new state version, **add** a migration step — do not edit an
   existing one, since earlier versions may still be in a user's storage.
@@ -54,14 +54,16 @@ back to `localStorage` when the Office runtime is unavailable (e.g. unit
 tests). Always call `saveAsync()` on roamingSettings so changes survive
 add-in close.
 
-- The storage key is versioned. `CURRENT_STATE_VERSION` is **16** and
-  `STORAGE_KEY` is `ToneForge.State.v16`; v15 and earlier are in
+- The storage key is versioned. `CURRENT_STATE_VERSION` is **17** and
+  `STORAGE_KEY` is `ToneForge.State.v17`; v16 and earlier are in
   `LEGACY_STORAGE_KEYS`.
 - `ProfileRecord` is the single persisted store for a profile: one mutable
-  draft, immutable published versions with explicit activation and
-  restore-as-draft, and an append-only revision audit trail capped at the
-  newest 20 plus every published revision. A `ChangePlan` cites the exact
-  integer revision it was built from.
+  draft, one full `baseProfile`, immutable published versions with explicit
+  activation and restore-as-draft, and an append-only revision audit trail
+  capped at the newest 20 plus every published revision. Published and revision
+  snapshots are `ProfileSnapshotRef` deltas materialised through
+  `materialiseProfile`; a `ChangePlan` cites the exact integer revision it was
+  built from.
 - **Persisted state never holds a credential.** It carries provider, model,
   broker configuration, and consent only. Legacy `openAiApiKey` values are
   stripped and legacy keys purged while consent is preserved.
@@ -74,18 +76,27 @@ add-in close.
 - The single consent writer is `src/taskpane/settings/aiConsentActions.ts`;
   `revokeFeatureConsent` also clears registered in-memory work for that feature
   and the record line is shown in Settings (`aiFeatureDisclosure.ts`).
-- `StyleProfile.variants` is an optional sparse key; state stays **v16** (no
-  migration). Family sections and fields are optional with no `.default(...)`;
+- State v17 (ADR-0169) keeps one full `baseProfile` per record and stores every
+  published/revision snapshot as a hash-verified delta (`ProfileSnapshotRef`).
+  `ProfileRecordV16Schema` plus `convertProfileRecordToV17` in
+  `src/core/state/profileRecordMigration.ts` convert whole-snapshot v16 records
+  inside the shared normalisers, so cases 0–16 all reach v17 without a second
+  chaining assumption. Readers materialise through `materialiseProfile`.
+- `StyleProfile.variants` is an optional sparse key; state stays **v17** here.
+  Family sections and fields are optional with no `.default(...)`;
   `resolveVariants(profile)` supplies the default view, `resolveResolvedPolicy`
   and `deterministicProfileOf` preserve the sparse key, and writers delete a
   field/section that returns to default, so defaults add zero bytes per snapshot.
   `tests/unit/core/state/variantSnapshotBudget.test.ts` guards zero default
-  bytes and the three-profile retention-cap half-budget bound (D18); never raise
-  the 256 KB bound.
+  bytes, the three-profile retention-cap bound and the all-sections worst case
+  (109,547 bytes measured at v17) under the 256 KB half-budget bound (D18);
+  never raise that bound.
 
 **Evidence:** `src/core/state/persistence.ts`; `src/core/domain/ProfileRecord.ts`;
-`src/core/domain/StyleProfileVariants.ts`; ADRs 0007, 0163;
-`tests/unit/core/state/variantSnapshotBudget.test.ts`.
+`src/core/domain/profileSnapshot.ts`; `src/core/domain/profileRecordSchema.ts`;
+`src/core/domain/StyleProfileVariants.ts`; ADRs 0007, 0163, 0169;
+`tests/unit/core/state/variantSnapshotBudget.test.ts`;
+`tests/unit/core/state/profileSnapshotMigration.test.ts`.
 
 ### 4. State schema is Zod-validated
 
@@ -98,5 +109,5 @@ All fields have `.default()` values so partial/legacy data parses safely.
 
 - `src/core/state/persistence.ts` — load/save with fallback and migration
 - `src/core/state/migration.ts` — versioned migrations
-- `docs/decision-log.md` — ADR-0007, ADR-0010, ADR-0015
+- `docs/decision-log.md` — ADR-0007, ADR-0010, ADR-0015, ADR-0169
 - `docs/privacy-security.md` — storage encryption notes

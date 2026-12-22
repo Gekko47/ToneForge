@@ -6,13 +6,12 @@
 import { z } from "zod";
 import { StyleProfileSchema, type StyleProfile } from "../domain/StyleProfile";
 import { GovernanceProfileSchema, type GovernanceProfile } from "../domain/GovernanceProfile";
+import { effectiveProfile, type ProfileRecord } from "../domain/ProfileRecord";
 import {
-  effectiveProfile,
-  ProfileRecordSchema,
-  type ProfileRecord,
-  type ProfileRevision,
-  type PublishedVersion,
-} from "../domain/ProfileRecord";
+  convertLegacyProfileRecord,
+  normalizeRecords,
+  normalizeSemanticRecords,
+} from "./profileRecordMigration";
 import { ProviderConnectionSchema } from "../domain/ProviderConnection";
 import {
   IgnoredFindingSchema,
@@ -36,7 +35,7 @@ import {
 import { type PersistedState } from "./persistence";
 import { parseAiConsentRecord } from "./aiConsentRecord";
 
-export const CURRENT_STATE_VERSION = 16;
+export const CURRENT_STATE_VERSION = 17;
 
 const DEFAULT_SETTINGS: PersistedState["settings"] = {
   llmProvider: "mock",
@@ -115,6 +114,8 @@ export function migrate(raw: unknown): PersistedState {
       return migrateV14ToV15(obj);
     case 15:
       return migrateV15ToV16(obj);
+    case 16:
+      return migrateV16ToV17(obj);
     case CURRENT_STATE_VERSION:
       return readCurrentState(obj);
     default:
@@ -208,6 +209,17 @@ function migrateV15ToV16(obj: Record<string, unknown>): PersistedState {
   const current = readCurrentState(obj);
   const settings = { ...current.settings, toneReviewConsent: false, aiConsentRecord: {} };
   return { ...current, version: CURRENT_STATE_VERSION, settings };
+}
+
+/**
+ * v16 -> v17: retained snapshots become compact deltas against one base profile.
+ *
+ * `readCurrentState` normalises both v17 and whole-snapshot v16 records, so the
+ * conversion runs for this version and for every earlier case that lands in the
+ * shared reader. No consent or setting changes in this step.
+ */
+function migrateV16ToV17(obj: Record<string, unknown>): PersistedState {
+  return readCurrentState(obj);
 }
 
 /**
@@ -612,7 +624,7 @@ function buildRecordsFromLegacy(obj: Record<string, unknown>): Record<string, Pr
       publishedSource.findIndex((entry) => entry.id === lifecycle?.activePublishedId),
     );
 
-    const published: PublishedVersion[] = publishedSource.map((snapshot, index) => ({
+    const published = publishedSource.map((snapshot, index) => ({
       revision: index + 1,
       at: snapshot.updatedAt,
       profile: withRevision(snapshot, index + 1),
@@ -620,7 +632,7 @@ function buildRecordsFromLegacy(obj: Record<string, unknown>): Record<string, Pr
 
     // The edit trail becomes the audit trail, renumbered to avoid colliding with
     // published numbers: published owns 1..N, the edit trail continues after.
-    const revisions: ProfileRevision[] = trail.map((snapshot, index) => ({
+    const revisions = trail.map((snapshot, index) => ({
       revision: published.length + index + 1,
       at: snapshot.updatedAt,
       action: index === 0 ? "created" : "draft-updated",
@@ -629,7 +641,7 @@ function buildRecordsFromLegacy(obj: Record<string, unknown>): Record<string, Pr
     }));
 
     const latest = revisions[revisions.length - 1];
-    records[profile.id] = ProfileRecordSchema.parse({
+    records[profile.id] = convertLegacyProfileRecord({
       id: profile.id,
       name: profile.name,
       draft: latest ? latest.profile : null,
@@ -647,41 +659,6 @@ function buildRecordsFromLegacy(obj: Record<string, unknown>): Record<string, Pr
 
 function withRevision(profile: StyleProfile, revision: number): StyleProfile {
   return StyleProfileSchema.parse({ ...profile, revision });
-}
-
-function normalizeRecords(raw: unknown): Record<string, ProfileRecord> {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-  const result: Record<string, ProfileRecord> = {};
-  Object.entries(raw as Record<string, unknown>).forEach(([id, record]) => {
-    if (!z.string().uuid().safeParse(id).success) return;
-    const parsed = ProfileRecordSchema.safeParse(record);
-    if (parsed.success && parsed.data.id === id) {
-      result[id] = parsed.data;
-    }
-  });
-  return result;
-}
-
-/**
- * The semantic namespace, read the same way as the deterministic one.
- *
- * Same rule, same reason: a record that fails to parse is dropped individually so
- * one malformed profile cannot cost the rest, and it stops being reachable
- * through the active id. The namespace is separate because semantic review is a
- * separate product — but a namespace the user can write to and never read back
- * is not a namespace.
- */
-function normalizeSemanticRecords(raw: unknown): Record<string, ProfileRecord> {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-  const result: Record<string, ProfileRecord> = {};
-  Object.entries(raw as Record<string, unknown>).forEach(([id, record]) => {
-    if (!z.string().uuid().safeParse(id).success) return;
-    const parsed = ProfileRecordSchema.safeParse(record);
-    if (parsed.success && parsed.data.id === id && parsed.data.kind === "semantic") {
-      result[id] = parsed.data;
-    }
-  });
-  return result;
 }
 
 /**

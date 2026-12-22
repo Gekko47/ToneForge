@@ -65,8 +65,11 @@ Word selection or .txt import
    sections and fields carry no `.default(...)`, defaults come from
    [`resolveVariants`](../../../src/core/domain/StyleProfileVariants.ts:1), and
    writers delete a field/section that returns to default. Defaults add zero
-   bytes per snapshot; `tests/unit/core/state/variantSnapshotBudget.test.ts`
-   guards the half-budget bound (D18). Never raise the 256 KB bound.
+   bytes per snapshot; state v17 stores retained snapshots as deltas against one
+   base profile per record (ADR-0169), and
+   `tests/unit/core/state/variantSnapshotBudget.test.ts` guards the half-budget
+   bound (D18), including the all-sections worst case (109,547 bytes measured at
+   Batch 32). Never raise the 256 KB bound.
    `variants.punctuation.serialComma` is an optional
    `unspecified | serial | nonSerial` field whose absent default is
    `unspecified`; it is report-only with no planner entry or correction

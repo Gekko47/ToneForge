@@ -15,7 +15,12 @@ import {
 } from "../../core/domain/StyleProfileVariants";
 import type { VariantFamilyAdapter } from "./adapter";
 import { makeVariantFinding, minorityOccurrences } from "./findingWriter";
-import { collectVariantTally, type VariantGroupTally, type VariantTally } from "./tally";
+import {
+  collectVariantTally,
+  scannersForFamily,
+  type VariantGroupTally,
+  type VariantTally,
+} from "./tally";
 import type { ProfilePatch, VariantOccurrence, VariantRuleContext, VariantScanner } from "./types";
 import {
   casePattern,
@@ -219,7 +224,7 @@ export function findUnitVariantIssues(
 ): Finding[] {
   const settings = resolveVariants(ruleContext.policy.profile).units;
   if (!settings.internalConsistency && !settings.systemMix) return [];
-  const tally = collectVariantTally(ruleContext, scanners);
+  const tally = collectVariantTally(ruleContext, scannersForFamily(scanners, "units"));
   return [...internalFindings(tally, settings), ...systemFindings(tally, settings)].sort(
     (left, right) => left.range.start - right.range.start,
   );
