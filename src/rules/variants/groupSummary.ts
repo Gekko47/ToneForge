@@ -214,12 +214,13 @@ function adoptFormOptions(
 function updateProfileOption(
   adapter: VariantFamilyAdapter | undefined,
   dominant: string | null,
+  groupKey: string,
 ): ResolutionOption {
   const label = "Update your profile to match the document";
   if (dominant === null) {
     return resolution("update_profile", label, 0, 0, "The document has no single dominant form");
   }
-  if (adapter?.profilePatch === undefined || adapter.profilePatch(dominant) === null) {
+  if (adapter?.profilePatch === undefined || adapter.profilePatch(dominant, groupKey) === null) {
     return resolution(
       "update_profile",
       label,
@@ -276,7 +277,7 @@ function summariseOneGroup(
     followProfileOption(group, adapter, expectation),
     followDocumentOption(group, adapter, decision.dominant),
     ...adoptFormOptions(group, adapter, expectation, decision.dominant),
-    updateProfileOption(adapter, decision.dominant),
+    updateProfileOption(adapter, decision.dominant, group.groupKey),
   ];
   return {
     groupKey: group.groupKey,

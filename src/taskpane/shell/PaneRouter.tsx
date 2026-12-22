@@ -55,6 +55,7 @@ import {
   loadState,
   restoreFinding,
 } from "../../core/state/persistence";
+import { applyProfileAdoptionPatch } from "../../core/state/profileAdoption";
 import { selectActiveProfile } from "../../core/state/profileSelectors";
 import { usePersistedState } from "../state/usePersistedState";
 import { usePageNavigation } from "../usePageNavigation";
@@ -1674,6 +1675,9 @@ function PaneShellWithProfile({
               onBack={goToParent}
               onOpenProfile={() => navigate("profile")}
               onOpenSettings={() => navigate("llm-settings")}
+              onUpdateProfile={(patch) => {
+                applyProfileAdoptionPatch(patch, new Date().toISOString());
+              }}
             />
           ) : page === "consistency" ? (
             <ConsistencyReview

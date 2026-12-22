@@ -11,7 +11,13 @@ import {
   type VariantOccurrence,
 } from "../../../rules/variants";
 import type { ChangePreview, ManualEdit, ResolutionOption } from "../resolutions";
-import { locationLabel } from "./styleGroupSummary";
+import { locationLabel, UPDATE_PROFILE_VIEW_UNAVAILABLE } from "./styleGroupSummary";
+
+/** A canonical profile patch proposed by `update_profile`. */
+export interface ProfileAdoptionPatch {
+  readonly path: readonly string[];
+  readonly value: unknown;
+}
 
 export const STYLE_GROUP_RESOLUTION_IDS = {
   optionPrefix: "style-group-option:",
@@ -23,7 +29,7 @@ export const STYLE_GROUP_RESOLUTION_IDS = {
 
 export interface StyleGroupItemActions {
   applyChoice?: (group: VariantGroupSummary, optionId: string) => void | Promise<void>;
-  updateProfile?: (group: VariantGroupSummary, patch: unknown) => void | Promise<void>;
+  updateProfile?: (group: VariantGroupSummary, patch: ProfileAdoptionPatch) => void | Promise<void>;
   goToOccurrence?: (group: VariantGroupSummary, occurrence: VariantOccurrence) => void;
   skipGroup?: (group: VariantGroupSummary) => void;
   ignoreGroup?: (group: VariantGroupSummary) => void;
@@ -111,7 +117,7 @@ export function resolutionsFor(
     const disabledReason = !option.available
       ? (option.unavailableReason ?? "This choice is unavailable.")
       : profileUnavailable
-        ? "Updating your profile is not available in this view."
+        ? UPDATE_PROFILE_VIEW_UNAVAILABLE
         : undefined;
     return {
       id: `${STYLE_GROUP_RESOLUTION_IDS.optionPrefix}${option.id}`,

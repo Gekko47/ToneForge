@@ -17,6 +17,15 @@ import type {
 export const TRACKED_OFF_CONFIRMATION =
   "Tracked editing is off, so Word's undo is not guaranteed. Apply these changes anyway?";
 
+export const UPDATE_PROFILE_LABEL = "Update your profile to match the document";
+export const UPDATE_PROFILE_VIEW_UNAVAILABLE =
+  "Updating your profile is not available in this view.";
+export const UPDATE_PROFILE_CONFIRMATION_TITLE = "Update your profile?";
+export const UPDATE_PROFILE_CONFIRMATION_MESSAGE =
+  "Your profile will adopt this document's convention. No document text will change.";
+export const UPDATE_PROFILE_SUCCESS = "Profile updated to match the document.";
+export const UPDATE_PROFILE_FAILURE = "The profile could not be updated.";
+
 export const trackedOffConfirmation = (trackedEditingEnabled: boolean): string | null =>
   trackedEditingEnabled ? null : TRACKED_OFF_CONFIRMATION;
 
@@ -50,6 +59,12 @@ export interface StyleSummaryRow {
   readonly documentSummary: string;
   readonly profileSummary: string;
   readonly consistent: boolean;
+  readonly updateProfile?:
+    | {
+        readonly available: boolean;
+        readonly unavailableReason?: string;
+      }
+    | undefined;
 }
 
 export function locationLabel(start: number, end: number): string {
@@ -134,14 +149,27 @@ export function buildStyleSummaryRows(
   report: Pick<DeterministicReviewReport, "variantGroups">,
 ): StyleSummaryRow[] {
   return orderSummaryRows(
-    report.variantGroups.map((summary) => ({
-      groupKey: summary.groupKey,
-      label: summary.label,
-      status: summary.status,
-      statusLabel: VARIANT_STATUS_LABELS[summary.status],
-      documentSummary: documentSentence(summary),
-      profileSummary: profileExpectationSentence(summary),
-      consistent: summary.status === "consistent",
-    })),
+    report.variantGroups.map((summary) => {
+      const update = summary.resolutions.find((option) => option.id === "update_profile");
+      return {
+        groupKey: summary.groupKey,
+        label: summary.label,
+        status: summary.status,
+        statusLabel: VARIANT_STATUS_LABELS[summary.status],
+        documentSummary: documentSentence(summary),
+        profileSummary: profileExpectationSentence(summary),
+        consistent: summary.status === "consistent",
+        ...(update === undefined
+          ? {}
+          : {
+              updateProfile: {
+                available: update.available,
+                ...(update.unavailableReason === undefined
+                  ? {}
+                  : { unavailableReason: update.unavailableReason }),
+              },
+            }),
+      };
+    }),
   );
 }

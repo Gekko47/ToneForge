@@ -135,4 +135,61 @@ describe("StyleDocumentSummary", () => {
     const { container } = render(<StyleDocumentSummary rows={[]} onSelect={vi.fn()} />);
     expect(container).toBeEmptyDOMElement();
   });
+
+  it("offers update_profile from a summary row and explains an unavailable preference", async () => {
+    const onUpdateProfile = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <StyleDocumentSummary
+        rows={[
+          row({
+            groupKey: "mixed-group",
+            label: "Mixed group",
+            updateProfile: { available: true },
+          }),
+          row({
+            groupKey: "unavailable-group",
+            label: "Unavailable group",
+            updateProfile: {
+              available: false,
+              unavailableReason: "The profile cannot express this preference yet",
+            },
+          }),
+        ]}
+        onSelect={vi.fn()}
+        onUpdateProfile={onUpdateProfile}
+      />,
+    );
+    const updateButtons = screen.getAllByRole("button", {
+      name: "Update your profile to match the document",
+    });
+    expect(updateButtons).toHaveLength(2);
+    expect(updateButtons[0]).toBeEnabled();
+    expect(updateButtons[1]).toBeDisabled();
+    expect(screen.getByText("The profile cannot express this preference yet")).toBeInTheDocument();
+    await user.click(updateButtons[0]!);
+    expect(onUpdateProfile).toHaveBeenCalledWith("mixed-group");
+  });
+
+  it("disables update_profile with the view reason when no profile callback is wired", () => {
+    render(
+      <StyleDocumentSummary
+        rows={[
+          row({
+            groupKey: "mixed-group",
+            label: "Mixed group",
+            updateProfile: { available: true },
+          }),
+        ]}
+        onSelect={vi.fn()}
+      />,
+    );
+    const update = screen.getByRole("button", {
+      name: "Update your profile to match the document",
+    });
+    expect(update).toBeDisabled();
+    expect(
+      screen.getByText("Updating your profile is not available in this view."),
+    ).toBeInTheDocument();
+  });
 });

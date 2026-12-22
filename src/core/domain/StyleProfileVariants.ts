@@ -236,3 +236,78 @@ export function writeVariantValue(
     ? undefined
     : pruneStyleProfileVariants(root as unknown as StyleProfileVariants);
 }
+
+/** A deterministic profile patch shape, compatible with `rules/variants` `ProfilePatch`. */
+export interface SparseProfilePatch {
+  readonly path: readonly string[];
+  readonly value: unknown;
+}
+
+/** Normative defaults for sparse variant patch paths (D18). */
+const VARIANT_PATCH_DEFAULTS: Readonly<Record<string, unknown>> = {
+  "punctuation.serialComma": "unspecified",
+};
+
+function clonePlain(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(clonePlain);
+  if (isPlainRecord(value)) {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, clonePlain(item)]));
+  }
+  return value;
+}
+
+function setNested(root: Record<string, unknown>, path: readonly string[], value: unknown): void {
+  const [head, ...rest] = path;
+  if (head === undefined) return;
+  if (rest.length === 0) {
+    if (value === undefined || value === null) delete root[head];
+    else root[head] = value;
+    return;
+  }
+  const existing = root[head];
+  const child: Record<string, unknown> = isPlainRecord(existing)
+    ? (clonePlain(existing) as Record<string, unknown>)
+    : {};
+  root[head] = child;
+  setNested(child, rest, value);
+}
+
+/**
+ * Apply one `update_profile` patch without mutating the input profile.
+ *
+ * Variant paths honour D18: a value equal to the field's normative default, or
+ * an explicit `null`/`undefined`, deletes the field and prunes an empty section
+ * so no default is serialized. Non-variant fields are written into a cloned
+ * `typography` or `language` section.
+ */
+export function applyProfilePatch(profile: StyleProfile, patch: SparseProfilePatch): StyleProfile {
+  const [rootKey, ...rest] = patch.path;
+  if (rootKey === undefined || rest.length === 0) {
+    throw new Error(`Unsupported profile patch path "${patch.path.join(".")}"`);
+  }
+  if (rootKey === "variants") {
+    const currentRoot: Record<string, unknown> = isPlainRecord(profile.variants)
+      ? (clonePlain(profile.variants) as Record<string, unknown>)
+      : {};
+    const dotted = rest.join(".");
+    const isDefault =
+      patch.value === undefined ||
+      patch.value === null ||
+      (Object.prototype.hasOwnProperty.call(VARIANT_PATCH_DEFAULTS, dotted) &&
+        patch.value === VARIANT_PATCH_DEFAULTS[dotted]);
+    setNested(currentRoot, rest, isDefault ? undefined : patch.value);
+    return withStyleProfileVariants(
+      profile,
+      pruneStyleProfileVariants(currentRoot as unknown as StyleProfileVariants),
+    );
+  }
+  if (rootKey !== "typography" && rootKey !== "language") {
+    throw new Error(`Unsupported profile patch path "${patch.path.join(".")}"`);
+  }
+  const existing = (profile as unknown as Record<string, unknown>)[rootKey];
+  const section: Record<string, unknown> = isPlainRecord(existing)
+    ? (clonePlain(existing) as Record<string, unknown>)
+    : {};
+  setNested(section, rest, patch.value);
+  return { ...profile, [rootKey]: section } as unknown as StyleProfile;
+}

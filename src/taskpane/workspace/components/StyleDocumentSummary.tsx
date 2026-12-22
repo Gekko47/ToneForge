@@ -8,7 +8,11 @@
 import React from "react";
 import { Button, makeStyles, tokens } from "@fluentui/react-components";
 import type { StyleSummaryRow } from "../presenters/styleGroupSummary";
-import { orderSummaryRows } from "../presenters/styleGroupSummary";
+import {
+  orderSummaryRows,
+  UPDATE_PROFILE_LABEL,
+  UPDATE_PROFILE_VIEW_UNAVAILABLE,
+} from "../presenters/styleGroupSummary";
 
 const useStyles = makeStyles({
   root: {
@@ -59,6 +63,12 @@ const useStyles = makeStyles({
   rowStatic: {
     cursor: "default",
   },
+  rowActions: {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "flex-start",
+    gap: tokens.spacingVerticalXXS,
+  },
   titleLine: {
     display: "flex",
     flexWrap: "wrap",
@@ -86,12 +96,14 @@ export interface StyleDocumentSummaryProps {
   rows: readonly StyleSummaryRow[];
   selectedKey?: string | null | undefined;
   onSelect: (groupKey: string) => void;
+  onUpdateProfile?: (groupKey: string) => void | Promise<void>;
 }
 
 export default function StyleDocumentSummary({
   rows,
   selectedKey = null,
   onSelect,
+  onUpdateProfile,
 }: StyleDocumentSummaryProps): React.ReactNode {
   const styles = useStyles();
   if (rows.length === 0) return null;
@@ -112,19 +124,47 @@ export default function StyleDocumentSummary({
               <p className={styles.text}>{row.profileSummary}</p>
             </>
           );
+          const rowContent = row.consistent ? (
+            <div className={`${styles.row} ${styles.rowStatic}`}>{content}</div>
+          ) : (
+            <Button
+              appearance="secondary"
+              className={styles.rowButton}
+              aria-pressed={selected}
+              onClick={() => onSelect(row.groupKey)}
+            >
+              {content}
+            </Button>
+          );
+          const update = row.updateProfile;
+          const updateEnabled = update?.available === true && onUpdateProfile !== undefined;
+          const updateReason = updateEnabled
+            ? undefined
+            : update?.available === true
+              ? UPDATE_PROFILE_VIEW_UNAVAILABLE
+              : (update?.unavailableReason ?? UPDATE_PROFILE_VIEW_UNAVAILABLE);
+          const reasonId = `update-profile-reason-${row.groupKey}`;
           return (
-            <li key={row.groupKey}>
-              {row.consistent ? (
-                <div className={`${styles.row} ${styles.rowStatic}`}>{content}</div>
-              ) : (
-                <Button
-                  appearance="secondary"
-                  className={styles.rowButton}
-                  aria-pressed={selected}
-                  onClick={() => onSelect(row.groupKey)}
-                >
-                  {content}
-                </Button>
+            <li key={row.groupKey} className={update === undefined ? undefined : styles.rowActions}>
+              {rowContent}
+              {update === undefined ? null : (
+                <>
+                  <Button
+                    appearance="secondary"
+                    disabled={!updateEnabled}
+                    {...(updateEnabled ? {} : { "aria-describedby": reasonId })}
+                    onClick={() => {
+                      void onUpdateProfile?.(row.groupKey);
+                    }}
+                  >
+                    {UPDATE_PROFILE_LABEL}
+                  </Button>
+                  {updateEnabled ? null : (
+                    <p id={reasonId} className={styles.text}>
+                      {updateReason}
+                    </p>
+                  )}
+                </>
               )}
             </li>
           );

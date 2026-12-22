@@ -33,7 +33,8 @@ import StyleDocumentSummary from "../components/StyleDocumentSummary";
 import ToFixTray from "../components/ToFixTray";
 import { useDocumentOnlyReview } from "../useDocumentOnlyReview";
 import { buildStyleItems } from "../presenters/styleItems";
-import { groupRecheckStatus } from "../presenters/styleGroupItems";
+import { groupRecheckStatus, profilePatchForGroup } from "../presenters/styleGroupItems";
+import type { ProfileAdoptionPatch } from "../presenters/styleGroupOptions";
 import {
   buildStyleSummaryRows,
   styleGroupToast,
@@ -41,6 +42,7 @@ import {
 } from "../presenters/styleGroupSummary";
 import { buildSubstanceItems } from "../presenters/substanceItems";
 import { occurrenceTargetFinding } from "../styleGroupTargets";
+import { useProfileAdoption } from "../useProfileAdoption";
 import { useStyleGroupApply } from "../useStyleGroupApply";
 import { useWorkspaceStale } from "../useWorkspaceStale";
 import { useWorkspaceSubstanceRun } from "../useWorkspaceSubstanceRun";
@@ -61,6 +63,8 @@ export interface ReviewWorkspaceProps {
   onOpenSettings: () => void;
   /** Test seam: the stale check reads the document structure through this. */
   readStructure?: (() => Promise<DocumentStructure>) | undefined;
+  /** Adopts a style-group profile patch through the active profile record. */
+  onUpdateProfile?: (patch: ProfileAdoptionPatch) => void | Promise<void>;
 }
 
 const useStyles = makeStyles({
@@ -106,6 +110,7 @@ export default function ReviewWorkspace({
   onOpenProfile,
   onOpenSettings,
   readStructure,
+  onUpdateProfile,
 }: ReviewWorkspaceProps): React.ReactNode {
   const styles = useStyles();
   const snapshot = useSyncExternalStore(
@@ -145,6 +150,24 @@ export default function ReviewWorkspace({
   const styleDispatchRef = useRef<(item: ReviewItem, resolution: ResolutionOption) => void>(
     () => undefined,
   );
+  const { adopt: adoptProfile, dialog: profileDialog } = useProfileAdoption({
+    onUpdateProfile,
+    rescan: style.rescan,
+    store,
+    notify,
+  });
+
+  function updateProfileFromSummary(groupKey: string): void {
+    const report = style.report;
+    if (report === null) return;
+    const summary = report.variantGroups.find((group) => group.groupKey === groupKey);
+    if (summary === undefined) return;
+    const patch: ProfileAdoptionPatch | undefined = profilePatchForGroup(
+      summary,
+      report.variantOccurrences ?? [],
+    );
+    if (patch !== undefined) adoptProfile(groupKey, patch);
+  }
   const substanceDispatchRef = useRef<(item: ReviewItem, resolution: ResolutionOption) => void>(
     () => undefined,
   );
@@ -164,6 +187,9 @@ export default function ReviewWorkspace({
       applyChoice: (group, optionId) => {
         void styleGroupApply.apply(group.groupKey, optionId);
       },
+      updateProfile: (group, patch) => {
+        adoptProfile(group.groupKey, patch);
+      },
       goToOccurrence: (_group, occurrence) => {
         void goToFinding(occurrenceTargetFinding(occurrence));
       },
@@ -180,7 +206,7 @@ export default function ReviewWorkspace({
     });
     styleDispatchRef.current = presenter.onResolution;
     store.setItems("style", presenter.items);
-  }, [style.report, store, styleGroupApply.apply]);
+  }, [style.report, store, styleGroupApply.apply, adoptProfile]);
 
   useEffect(() => {
     if (consistencyResult === null) {
@@ -336,6 +362,7 @@ export default function ReviewWorkspace({
           rows={styleRows}
           selectedKey={expandedKey}
           onSelect={(groupKey) => setExpandedKey(groupKey)}
+          {...(onUpdateProfile === undefined ? {} : { onUpdateProfile: updateProfileFromSummary })}
         />
       ) : null}
 
@@ -352,6 +379,7 @@ export default function ReviewWorkspace({
         onExpandedKeyChange={setExpandedKey}
       />
       {toaster}
+      {profileDialog}
     </div>
   );
 }

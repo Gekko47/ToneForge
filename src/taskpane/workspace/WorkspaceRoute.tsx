@@ -10,6 +10,7 @@ import type { TaskPaneDestination } from "../routes";
 import { useWorkspaceContext } from "./WorkspaceStoreProvider";
 import DocumentOnlyStyle from "./pages/DocumentOnlyStyle";
 import ReviewWorkspace, { type WorkspaceLens } from "./pages/ReviewWorkspace";
+import type { ProfileAdoptionPatch } from "./presenters/styleGroupOptions";
 
 export interface WorkspaceRouteProps {
   page: TaskPaneDestination;
@@ -17,6 +18,7 @@ export interface WorkspaceRouteProps {
   onBack: () => void;
   onOpenProfile: () => void;
   onOpenSettings: () => void;
+  onUpdateProfile?: (patch: ProfileAdoptionPatch) => void | Promise<void>;
 }
 
 function lensFor(page: TaskPaneDestination): WorkspaceLens {
@@ -31,6 +33,7 @@ export default function WorkspaceRoute({
   onBack,
   onOpenProfile,
   onOpenSettings,
+  onUpdateProfile,
 }: WorkspaceRouteProps): React.ReactNode {
   const { store, consistencyResult, setConsistencyResult } = useWorkspaceContext();
   if (page === "review" && !hasProfile) {
@@ -46,6 +49,7 @@ export default function WorkspaceRoute({
       onBack={onBack}
       onOpenProfile={onOpenProfile}
       onOpenSettings={onOpenSettings}
+      {...(onUpdateProfile === undefined ? {} : { onUpdateProfile })}
     />
   );
 }

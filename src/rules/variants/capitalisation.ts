@@ -25,7 +25,7 @@ import {
 } from "./capitalisationHeadings";
 import { makeVariantFinding, minorityOccurrences } from "./findingWriter";
 import { collectVariantTally, type VariantGroupTally, type VariantTally } from "./tally";
-import type { VariantOccurrence, VariantRuleContext, VariantScanner } from "./types";
+import type { ProfilePatch, VariantOccurrence, VariantRuleContext, VariantScanner } from "./types";
 
 const RULE_ID = "language/variantCapitalisation";
 const CATEGORY = "language.variant.capitalisation";
@@ -79,6 +79,14 @@ export const CAPITALISATION_SCANNER: VariantScanner = {
   },
 };
 
+function capitalisationProfilePatch(formId: string, groupKey?: string): ProfilePatch | null {
+  if (groupKey === undefined || !groupKey.startsWith(HEADING_GROUP_PREFIX)) return null;
+  if (formId === "sentence" || formId === "title" || formId === "upper") {
+    return { path: ["language", "capitalisation", "headingCase"], value: formId };
+  }
+  return null;
+}
+
 /** The registered capitalisation family adapter. */
 export const CAPITALISATION_ADAPTER: VariantFamilyAdapter = {
   family: "capitalisation",
@@ -96,6 +104,7 @@ export const CAPITALISATION_ADAPTER: VariantFamilyAdapter = {
     if (groupKey.startsWith(HEADING_GROUP_PREFIX)) return "Heading capitalisation";
     return "Capitalisation";
   },
+  profilePatch: capitalisationProfilePatch,
 };
 
 interface CapitalisationPolicy {

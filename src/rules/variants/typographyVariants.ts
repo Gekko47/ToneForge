@@ -18,6 +18,7 @@ import type { VariantFamilyAdapter } from "./adapter";
 import { makeVariantFinding, minorityOccurrences } from "./findingWriter";
 import { collectVariantTally, type VariantGroupTally, type VariantTally } from "./tally";
 import type {
+  ProfilePatch,
   VariantOccurrence,
   VariantProfileExpectation,
   VariantRuleContext,
@@ -171,6 +172,31 @@ function typographyExpectation(
   return { mode: "silent" };
 }
 
+const TYPOGRAPHY_PATCHES: Readonly<Record<string, Readonly<Record<string, ProfilePatch>>>> = {
+  [DOUBLE_QUOTES]: {
+    straight: { path: ["typography", "doubleQuotes"], value: "straight" },
+    curly: { path: ["typography", "doubleQuotes"], value: "curly" },
+  },
+  [APOSTROPHES]: {
+    straight: { path: ["typography", "apostrophes"], value: "straight" },
+    curly: { path: ["typography", "apostrophes"], value: "curly" },
+  },
+  [ELLIPSIS]: {
+    ellipsis: { path: ["typography", "ellipsis"], value: "ellipsis" },
+    "three-dots": { path: ["typography", "ellipsis"], value: "three-dots" },
+    "spaced-dots": { path: ["typography", "ellipsis"], value: "spaced-dots" },
+  },
+  [SERIAL_COMMA_GROUP]: {
+    serial: { path: ["variants", "punctuation", "serialComma"], value: "serial" },
+    nonSerial: { path: ["variants", "punctuation", "serialComma"], value: "nonSerial" },
+  },
+};
+
+function typographyProfilePatch(formId: string, groupKey?: string): ProfilePatch | null {
+  if (groupKey === undefined) return null;
+  return TYPOGRAPHY_PATCHES[groupKey]?.[formId] ?? null;
+}
+
 /** The registered typography family adapter (including serial comma). */
 export const TYPOGRAPHY_ADAPTER: VariantFamilyAdapter = {
   family: "typography",
@@ -180,6 +206,7 @@ export const TYPOGRAPHY_ADAPTER: VariantFamilyAdapter = {
   exactRender: false,
   formLabel: (formId) => FORM_LABELS[formId] ?? formId,
   groupLabel: (groupKey) => GROUP_LABELS[groupKey] ?? groupKey,
+  profilePatch: typographyProfilePatch,
 };
 
 function expectedFor(occurrence: VariantOccurrence, dominant: string): string | undefined {

@@ -16,7 +16,7 @@ import {
 import type { VariantFamilyAdapter } from "./adapter";
 import { makeVariantFinding, minorityOccurrences } from "./findingWriter";
 import { collectVariantTally, type VariantGroupTally, type VariantTally } from "./tally";
-import type { VariantOccurrence, VariantRuleContext, VariantScanner } from "./types";
+import type { ProfilePatch, VariantOccurrence, VariantRuleContext, VariantScanner } from "./types";
 import {
   casePattern,
   isPluralSurface,
@@ -125,6 +125,17 @@ function groupLabel(groupKey: string): string {
   return `Unit form (${unit})`;
 }
 
+function unitProfilePatch(formId: string, groupKey?: string): ProfilePatch | null {
+  if (groupKey === undefined || !groupKey.endsWith(":spacing")) return null;
+  if (formId === "spaced") {
+    return { path: ["language", "units", "valueSpacing"], value: "space" };
+  }
+  if (formId === "unspaced") {
+    return { path: ["language", "units", "valueSpacing"], value: "tight" };
+  }
+  return null;
+}
+
 /** The registered units family adapter. */
 export const UNIT_VARIANTS_ADAPTER: VariantFamilyAdapter = {
   family: "units",
@@ -134,6 +145,7 @@ export const UNIT_VARIANTS_ADAPTER: VariantFamilyAdapter = {
   exactRender: false,
   formLabel: (formId) => FORM_LABELS[formId] ?? formId,
   groupLabel,
+  profilePatch: unitProfilePatch,
 };
 
 function expectedFor(occurrence: VariantOccurrence, dominant: string): string | undefined {

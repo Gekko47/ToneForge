@@ -11,6 +11,7 @@ import type { DeterministicReviewReport } from "../../../analysis/deterministic/
 import {
   buildResolution,
   ruleInfoFor,
+  type ProfilePatch,
   type VariantGroupSummary,
   type VariantOccurrence,
 } from "../../../rules/variants";
@@ -122,6 +123,14 @@ function itemFor(
   };
 }
 
+/** The canonical profile patch for a group's dominant form, when expressible. */
+export function profilePatchForGroup(
+  summary: VariantGroupSummary,
+  occurrences: readonly VariantOccurrence[],
+): ProfilePatch | undefined {
+  return buildResolution(summary, "update_profile", occurrences).profilePatch;
+}
+
 /** Status after a live re-scan: fixed only when the group is consistent (or gone). */
 export function groupRecheckStatus(
   report: Pick<DeterministicReviewReport, "variantGroups"> | null,
@@ -169,7 +178,7 @@ export function buildStyleGroupItems(
     if (!resolution.id.startsWith(STYLE_GROUP_RESOLUTION_IDS.optionPrefix)) return;
     const optionId = resolution.id.slice(STYLE_GROUP_RESOLUTION_IDS.optionPrefix.length);
     if (optionId === "update_profile") {
-      const patch = buildResolution(summary, optionId, occurrences).profilePatch;
+      const patch = profilePatchForGroup(summary, occurrences);
       if (patch !== undefined) actions.updateProfile?.(summary, patch);
       return;
     }

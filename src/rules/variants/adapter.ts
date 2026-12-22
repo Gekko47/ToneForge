@@ -37,7 +37,7 @@ export interface VariantFamilyAdapter {
   /** Optional configured exception surfaces for this family. */
   configuredExceptions?(policy: ResolvedPolicy): readonly string[];
   /** Optional canonical StyleProfile patch for profile adoption (Batch 26). */
-  profilePatch?(formId: string): ProfilePatch | null;
+  profilePatch?(formId: string, groupKey?: string): ProfilePatch | null;
 }
 
 export interface VariantRoundTripSample {

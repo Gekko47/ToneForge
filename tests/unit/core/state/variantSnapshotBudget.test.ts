@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createEmptyProfile, StyleProfileSchema } from "../../../../src/core/domain/StyleProfile";
 import {
+  applyProfilePatch,
   pruneStyleProfileVariants,
   resolveVariants,
   writeVariantValue,
@@ -247,5 +248,22 @@ describe("variant snapshot budget", () => {
     expect(payload).toContain('"internalConsistency":false');
     const bytes = new TextEncoder().encode(payload).length;
     expect(bytes).toBeLessThan(ROAMING_SETTINGS_BUDGET_BYTES / 2);
+  });
+
+  it("adds no default bytes when an already-patched field is patched again", () => {
+    const base = createEmptyProfile("Adoption budget", 1);
+    const patch = { path: ["variants", "punctuation", "serialComma"], value: "serial" } as const;
+    const patched = applyProfilePatch(base, patch);
+    const repeated = applyProfilePatch(patched, patch);
+    expect(JSON.stringify(repeated)).toBe(JSON.stringify(patched));
+    expect(JSON.stringify(patched)).toContain('"serialComma":"serial"');
+    expect(JSON.stringify(patched)).not.toContain('"internalConsistency"');
+
+    const reset = applyProfilePatch(patched, {
+      path: ["variants", "punctuation", "serialComma"],
+      value: "unspecified",
+    });
+    expect(Object.prototype.hasOwnProperty.call(reset, "variants")).toBe(false);
+    expect(JSON.stringify(reset)).not.toContain('"variants"');
   });
 });

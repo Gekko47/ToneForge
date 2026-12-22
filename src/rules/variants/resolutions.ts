@@ -218,7 +218,7 @@ export function buildResolution(
 
   if (optionId === "update_profile") {
     if (summary.dominant === null) return { findings: [], manual: [] };
-    const patch = adapter?.profilePatch?.(summary.dominant) ?? null;
+    const patch = adapter?.profilePatch?.(summary.dominant, summary.groupKey) ?? null;
     if (patch === null) return { findings: [], manual: [] };
     return { findings: [], manual: [], profilePatch: patch };
   }

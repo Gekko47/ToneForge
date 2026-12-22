@@ -273,6 +273,59 @@ describe("styleGroupItems presenter", () => {
     );
     expect(callbacks.skipGroup).toHaveBeenCalledWith(group);
   });
+
+  it("dispatches an expressible update_profile as a profile patch with no document change", () => {
+    const group = summary({
+      resolutions: [
+        option("follow_profile", "Match your profile", 0, false, 0),
+        option("follow_document", "Change 1 occurrence to match the document", 1),
+        option("update_profile", "Update your profile to match the document", 0, true, 0),
+      ],
+    });
+    const callbacks = actions();
+    const { items, onResolution } = buildStyleGroupItems(
+      reportWith(
+        [group],
+        occurrencesFor(group, [
+          ["straight", 2],
+          ["curly", 1],
+        ]),
+      ),
+      callbacks,
+    );
+    const item = items[0]!;
+    const update = choice(item, "update_profile");
+    expect(update.enabled).toBe(true);
+    onResolution(item, update);
+    expect(callbacks.updateProfile).toHaveBeenCalledWith(group, {
+      path: ["typography", "doubleQuotes"],
+      value: "straight",
+    });
+    expect(callbacks.applyChoice).not.toHaveBeenCalled();
+  });
+
+  it("disables an expressible update_profile when the view injects no profile callback", () => {
+    const group = summary({
+      resolutions: [
+        option("follow_profile", "Match your profile", 0, false, 0),
+        option("follow_document", "Change 1 occurrence to match the document", 1),
+        option("update_profile", "Update your profile to match the document", 0, true, 0),
+      ],
+    });
+    const { items } = buildStyleGroupItems(
+      reportWith(
+        [group],
+        occurrencesFor(group, [
+          ["straight", 2],
+          ["curly", 1],
+        ]),
+      ),
+      {},
+    );
+    const update = choice(items[0]!, "update_profile");
+    expect(update.enabled).toBe(false);
+    expect(update.disabledReason).toBe("Updating your profile is not available in this view.");
+  });
 });
 
 describe("styleGroupItems integration and copy", () => {
@@ -340,5 +393,9 @@ describe("styleGroupItems integration and copy", () => {
     );
     expect(rows.map((row) => row.label)).toEqual(["Double quotation marks", "Consistent group"]);
     expect(rows[1]?.statusLabel).toBe("Consistent");
+    expect(rows[0]?.updateProfile).toEqual({
+      available: false,
+      unavailableReason: "The profile cannot express this preference yet",
+    });
   });
 });

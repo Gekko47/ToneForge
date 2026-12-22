@@ -16,7 +16,7 @@ import {
 import type { VariantFamilyAdapter } from "./adapter";
 import { makeVariantFinding, minorityOccurrences } from "./findingWriter";
 import { collectVariantTally, type VariantTally } from "./tally";
-import type { VariantOccurrence, VariantRuleContext, VariantScanner } from "./types";
+import type { ProfilePatch, VariantOccurrence, VariantRuleContext, VariantScanner } from "./types";
 import {
   formatClockText,
   formatDateText,
@@ -243,6 +243,50 @@ const GROUP_LABELS: Readonly<Record<string, string>> = {
   "numbers:ordinal": "Ordinal form",
 };
 
+function numberProfilePatch(formId: string, groupKey?: string): ProfilePatch | null {
+  switch (groupKey) {
+    case "numbers:separator-thousands":
+      return formId === "none" || formId === "space" || formId === "comma"
+        ? { path: ["typography", "thousandsSeparator"], value: formId }
+        : null;
+    case "numbers:separator-decimal":
+      return formId === "dot" || formId === "comma"
+        ? { path: ["typography", "decimalSeparator"], value: formId }
+        : null;
+    case "numbers:time":
+      return formId === "12h" || formId === "24h"
+        ? { path: ["language", "time", "format"], value: formId === "12h" ? "12" : "24" }
+        : null;
+    case "numbers:range": {
+      const value =
+        formId === "en-dash"
+          ? "enDash"
+          : formId === "hyphen"
+            ? "hyphen"
+            : formId === "to"
+              ? "to"
+              : null;
+      return value === null ? null : { path: ["language", "numbers", "rangeStyle"], value };
+    }
+    case "numbers:percent-spacing":
+      return formId === "spaced" || formId === "unspaced"
+        ? {
+            path: ["language", "numbers", "percentageSpacing"],
+            value: formId === "spaced" ? "space" : "tight",
+          }
+        : null;
+    case "numbers:currency":
+      return formId === "currency-symbol" || formId === "iso-code"
+        ? {
+            path: ["language", "currency", "representation"],
+            value: formId === "currency-symbol" ? "symbol" : "code",
+          }
+        : null;
+    default:
+      return null;
+  }
+}
+
 /** The registered numbers family adapter. */
 export const NUMBER_DATE_ADAPTER: VariantFamilyAdapter = {
   family: "numbers",
@@ -252,6 +296,7 @@ export const NUMBER_DATE_ADAPTER: VariantFamilyAdapter = {
   exactRender: false,
   formLabel: (formId) => FORM_LABELS[formId] ?? formId,
   groupLabel: (groupKey) => GROUP_LABELS[groupKey] ?? groupKey,
+  profilePatch: numberProfilePatch,
 };
 
 function expectedFor(occurrence: VariantOccurrence, dominant: string): string | undefined {
