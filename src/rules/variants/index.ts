@@ -63,6 +63,13 @@ export {
 export { roundTripCheck, type VariantFamilyAdapter, type VariantRoundTripSample } from "./adapter";
 export { VARIANT_KEY_ENTRIES, variantKey, type VariantKeyEntry } from "./variantKey";
 export { UNIT_VARIANTS_ADAPTER, findUnitVariantIssues } from "./unitVariants";
+export {
+  CAPITALISATION_ADAPTER,
+  CAPITALISATION_GROUP_CAP,
+  CAPITALISATION_SCANNER,
+  findCapitalisationVariantIssues,
+} from "./capitalisation";
+export { classifyHeading, emitHeadingGroups, HEADING_GROUP_PREFIX } from "./capitalisationHeadings";
 export { NUMBER_DATE_ADAPTER, findNumberVariantIssues } from "./numberDateVariants";
 export { TYPOGRAPHY_SCANNER } from "./typographyScanner";
 export {

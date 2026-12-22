@@ -27,6 +27,7 @@ export const DOCUMENT_ONLY_RULE_IDS = [
   "language/variantNumbers",
   "language/variantTypography",
   "language/variantSerialComma",
+  "language/variantCapitalisation",
   "integrity/emptyHeading",
   "integrity/unknownStyle",
 ] as const;

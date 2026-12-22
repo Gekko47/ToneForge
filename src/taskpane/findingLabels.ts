@@ -210,6 +210,11 @@ export const FINDING_LABELS: Readonly<Record<string, FindingLabel>> = {
       "language.variant.punctuation.serialComma": "Serial comma presentation",
     },
   },
+  "language/variantCapitalisation": {
+    name: "Capitalisation consistency",
+    parent: "Language",
+    categories: { "language.variant.capitalisation": "Capitalisation presentation" },
+  },
 
   // ── Document formatting, structure and integrity ────────────────────
   // These findings carry their category as their ruleId, so the category is

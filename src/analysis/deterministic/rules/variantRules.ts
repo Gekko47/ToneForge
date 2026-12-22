@@ -10,6 +10,7 @@ import type { DeterministicFinding } from "../contracts";
 import { VARIANT_SCANNERS } from "../../../rules/variants";
 import { findUnitVariantIssues } from "../../../rules/variants/unitVariants";
 import { findNumberVariantIssues } from "../../../rules/variants/numberDateVariants";
+import { findCapitalisationVariantIssues } from "../../../rules/variants/capitalisation";
 import {
   findSerialCommaVariantIssues,
   findTypographyVariantIssues,
@@ -74,6 +75,28 @@ export const VARIANT_RULES: readonly DeterministicRule[] = [
     correctable: false,
     analyze: (ruleContext) =>
       findSerialCommaVariantIssues(
+        ruleContext,
+        VARIANT_SCANNERS,
+      ) as unknown as DeterministicFinding[],
+  },
+  {
+    id: "language/variantCapitalisation",
+    group: "language",
+    scope: "text",
+    category: "language.variant.capitalisation",
+    emits: ["language.variant.capitalisation"],
+    filterCategories: ["language.variant.capitalisation"],
+    profilePaths: [
+      "variants.capitalisation.internalConsistency",
+      "language.capitalisation.properNouns",
+      "language.capitalisation.prohibitedCapitalised",
+      "language.capitalisation.headingCase",
+    ],
+    requiresProfile: false,
+    classification: "internal_inconsistency",
+    correctable: false,
+    analyze: (ruleContext) =>
+      findCapitalisationVariantIssues(
         ruleContext,
         VARIANT_SCANNERS,
       ) as unknown as DeterministicFinding[],

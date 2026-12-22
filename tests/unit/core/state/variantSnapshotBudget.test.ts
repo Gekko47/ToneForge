@@ -184,4 +184,36 @@ describe("variant snapshot budget", () => {
     const bytes = new TextEncoder().encode(payload).length;
     expect(bytes).toBeLessThan(ROAMING_SETTINGS_BUDGET_BYTES / 2);
   });
+
+  it("omits a default capitalisation section and keeps a non-default toggle under half budget", () => {
+    expect(pruneStyleProfileVariants({ capitalisation: {} })).toBeUndefined();
+    expect(resolveVariants({ variants: {} }).capitalisation).toEqual({
+      internalConsistency: true,
+    });
+    expect(
+      writeVariantValue(
+        undefined,
+        { section: "capitalisation", field: "internalConsistency", defaultValue: true },
+        true,
+      ),
+    ).toBeUndefined();
+
+    const profile = withStyleProfileVariants(createEmptyProfile("Capitalisation variant", 1), {
+      capitalisation: { internalConsistency: false },
+    });
+    const parsed = StyleProfileSchema.parse(profile);
+    expect(parsed.variants).toEqual({ capitalisation: { internalConsistency: false } });
+    expect(JSON.stringify(parsed)).toContain('"internalConsistency":false');
+
+    const records = ["House", "Legal", "Marketing"].map((name) =>
+      variantRecordWithSaves(name, REVISION_RETENTION_CAP + 10, {
+        capitalisation: { internalConsistency: false },
+      }),
+    );
+    records.forEach(saveProfileRecord);
+    const payload = JSON.stringify(loadState());
+    expect(payload).toContain('"internalConsistency":false');
+    const bytes = new TextEncoder().encode(payload).length;
+    expect(bytes).toBeLessThan(ROAMING_SETTINGS_BUDGET_BYTES / 2);
+  });
 });

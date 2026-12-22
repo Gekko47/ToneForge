@@ -28,6 +28,14 @@ export const NumbersVariantsSchema = z
   .strict();
 export type NumbersVariants = z.infer<typeof NumbersVariantsSchema>;
 
+/** Sparse `variants.capitalisation` section (Batch 24). Defaults live in `resolveVariants`. */
+export const CapitalisationVariantsSchema = z
+  .object({
+    internalConsistency: z.boolean().optional(),
+  })
+  .strict();
+export type CapitalisationVariants = z.infer<typeof CapitalisationVariantsSchema>;
+
 /** The closed serial-comma preference (D11); absence means `unspecified`. */
 export const SERIAL_COMMA_PREFERENCES = ["unspecified", "serial", "nonSerial"] as const;
 export type SerialCommaPreference = (typeof SERIAL_COMMA_PREFERENCES)[number];
@@ -47,6 +55,7 @@ export const StyleProfileVariantsSchema = z
     units: UnitsVariantsSchema.optional(),
     numbers: NumbersVariantsSchema.optional(),
     punctuation: PunctuationVariantsSchema.optional(),
+    capitalisation: CapitalisationVariantsSchema.optional(),
   })
   .strict();
 export type StyleProfileVariants = z.infer<typeof StyleProfileVariantsSchema>;
@@ -67,11 +76,17 @@ export interface ResolvedPunctuationVariants {
   readonly serialComma: SerialCommaPreference;
 }
 
+/** The resolved/default capitalisation settings rules and the editor read. */
+export interface ResolvedCapitalisationVariants {
+  readonly internalConsistency: boolean;
+}
+
 /** The resolved/default view rules and the editor read. */
 export interface ResolvedStyleVariants {
   readonly units: ResolvedUnitsVariants;
   readonly numbers: ResolvedNumbersVariants;
   readonly punctuation: ResolvedPunctuationVariants;
+  readonly capitalisation: ResolvedCapitalisationVariants;
 }
 
 export interface VariantsSource {
@@ -113,6 +128,7 @@ export function resolveVariants(profile: VariantsSource): ResolvedStyleVariants 
   const units = isPlainRecord(root.units) ? root.units : undefined;
   const numbers = isPlainRecord(root.numbers) ? root.numbers : undefined;
   const punctuation = isPlainRecord(root.punctuation) ? root.punctuation : undefined;
+  const capitalisation = isPlainRecord(root.capitalisation) ? root.capitalisation : undefined;
   const serialComma = punctuation?.serialComma;
   return {
     ...root,
@@ -128,6 +144,12 @@ export function resolveVariants(profile: VariantsSource): ResolvedStyleVariants 
     punctuation: {
       serialComma:
         serialComma === "serial" || serialComma === "nonSerial" ? serialComma : "unspecified",
+    },
+    capitalisation: {
+      internalConsistency:
+        typeof capitalisation?.internalConsistency === "boolean"
+          ? capitalisation.internalConsistency
+          : true,
     },
   } as unknown as ResolvedStyleVariants;
 }

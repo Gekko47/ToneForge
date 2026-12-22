@@ -53,6 +53,7 @@ export interface MakeNodeOptions {
   readonly includedInGovernance?: boolean;
   readonly editable?: boolean;
   readonly omitSourceRange?: boolean;
+  readonly type?: DocumentNode["type"];
 }
 
 export function makeNode(
@@ -63,7 +64,7 @@ export function makeNode(
   const nodeId = options.nodeId ?? `node-${startOffset}`;
   return DocumentNodeSchema.parse({
     nodeId,
-    type: "paragraph",
+    type: options.type ?? "paragraph",
     text,
     sourcePath: `body/paragraph/${startOffset}`,
     ...(options.omitSourceRange === true
@@ -88,6 +89,7 @@ export function makeRuleContext(input: {
   readonly analysisText?: string;
   readonly analysisStart?: number;
   readonly profile?: StyleProfile;
+  readonly paragraphs?: readonly { readonly nodeId: string; readonly styleName: string }[];
 }): DeterministicRuleContext {
   const profile = input.profile ?? createEmptyProfile("Variant test");
   const fullText = input.fullText ?? input.nodes.map((node) => node.text ?? "").join("\n");
@@ -114,7 +116,12 @@ export function makeRuleContext(input: {
       id: "variant-test",
       text: analysisText,
       fullText: analysisText,
-      paragraphs: [],
+      paragraphs: (input.paragraphs ?? []).map((paragraph, index) => ({
+        index,
+        nodeId: paragraph.nodeId,
+        text: "",
+        styleName: paragraph.styleName,
+      })),
       capturedAt: "2026-01-01T00:00:00.000Z",
     },
     profile,

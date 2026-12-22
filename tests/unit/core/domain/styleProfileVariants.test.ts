@@ -21,7 +21,7 @@ function castVariants(value: unknown): StyleProfileVariants {
 }
 
 describe("StyleProfileVariants sparse root", () => {
-  it("accepts the empty root and the implemented units, numbers and punctuation sections only", () => {
+  it("accepts the empty root and the implemented units, numbers, punctuation and capitalisation sections only", () => {
     expect(StyleProfileVariantsSchema.parse({})).toEqual({});
     expect(StyleProfileVariantsSchema.parse({ units: {} })).toEqual({ units: {} });
     expect(StyleProfileVariantsSchema.parse({ units: { systemMix: true } })).toEqual({
@@ -38,9 +38,18 @@ describe("StyleProfileVariants sparse root", () => {
     expect(StyleProfileVariantsSchema.parse({ punctuation: { serialComma: "nonSerial" } })).toEqual(
       { punctuation: { serialComma: "nonSerial" } },
     );
+    expect(StyleProfileVariantsSchema.parse({ capitalisation: {} })).toEqual({
+      capitalisation: {},
+    });
+    expect(
+      StyleProfileVariantsSchema.parse({ capitalisation: { internalConsistency: false } }),
+    ).toEqual({ capitalisation: { internalConsistency: false } });
     expect(StyleProfileVariantsSchema.safeParse({ units: { bogus: true } }).success).toBe(false);
     expect(StyleProfileVariantsSchema.safeParse({ numbers: { bogus: true } }).success).toBe(false);
     expect(StyleProfileVariantsSchema.safeParse({ punctuation: { bogus: true } }).success).toBe(
+      false,
+    );
+    expect(StyleProfileVariantsSchema.safeParse({ capitalisation: { bogus: true } }).success).toBe(
       false,
     );
     expect(
@@ -87,6 +96,7 @@ describe("StyleProfileVariants sparse root", () => {
       units: { internalConsistency: true, systemMix: false },
       numbers: { internalConsistency: true },
       punctuation: { serialComma: "unspecified" },
+      capitalisation: { internalConsistency: true },
     });
 
     const sparse = StyleProfileSchema.parse({
@@ -98,6 +108,7 @@ describe("StyleProfileVariants sparse root", () => {
       units: { internalConsistency: false, systemMix: false },
       numbers: { internalConsistency: false },
       punctuation: { serialComma: "unspecified" },
+      capitalisation: { internalConsistency: true },
     });
     expect(view).not.toBe(sparse.variants);
     expect(JSON.stringify(sparse.variants)).toBe(
@@ -114,6 +125,15 @@ describe("StyleProfileVariants sparse root", () => {
     ).toEqual({ serialComma: "nonSerial" });
     expect(resolveVariants({ variants: { punctuation: {} } }).punctuation).toEqual({
       serialComma: "unspecified",
+    });
+
+    const capitalisation = StyleProfileSchema.parse({
+      ...profile,
+      variants: { capitalisation: { internalConsistency: false } },
+    });
+    expect(resolveVariants(capitalisation).capitalisation).toEqual({ internalConsistency: false });
+    expect(resolveVariants({ variants: { capitalisation: {} } }).capitalisation).toEqual({
+      internalConsistency: true,
     });
   });
 
@@ -141,6 +161,7 @@ describe("StyleProfileVariants sparse root", () => {
     expect(pruneStyleProfileVariants({ units: {} })).toBeUndefined();
     expect(pruneStyleProfileVariants({ numbers: {} })).toBeUndefined();
     expect(pruneStyleProfileVariants({ punctuation: {} })).toBeUndefined();
+    expect(pruneStyleProfileVariants({ capitalisation: {} })).toBeUndefined();
     expect(pruneStyleProfileVariants({ units: { systemMix: true } })).toEqual({
       units: { systemMix: true },
     });
@@ -171,5 +192,13 @@ describe("StyleProfileVariants sparse root", () => {
     expect(chosen).toEqual({ punctuation: { serialComma: "serial" } });
     expect(readVariantValue(chosen, serial)).toBe("serial");
     expect(writeVariantValue(chosen, serial, "unspecified")).toBeUndefined();
+
+    const casing = { section: "capitalisation", field: "internalConsistency", defaultValue: true };
+    expect(readVariantValue(undefined, casing)).toBe(true);
+    expect(writeVariantValue(undefined, casing, true)).toBeUndefined();
+    const off = writeVariantValue(undefined, casing, false);
+    expect(off).toEqual({ capitalisation: { internalConsistency: false } });
+    expect(readVariantValue(off, casing)).toBe(false);
+    expect(writeVariantValue(off, casing, true)).toBeUndefined();
   });
 });

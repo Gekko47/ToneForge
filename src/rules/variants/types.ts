@@ -56,6 +56,12 @@ export interface VariantForm {
   readonly label: string;
 }
 
+/** Per-hit exemption overrides for contexts such as a quoted term definition. */
+export interface VariantScannerHitOptions {
+  /** The hit is itself inside a quotation (a definition) and still counts. */
+  readonly skipQuotedExemption?: boolean;
+}
+
 /**
  * One scanner hit before mapping into document offsets.
  *
@@ -67,6 +73,7 @@ export interface VariantScannerHit {
   readonly formId: string;
   readonly start: number;
   readonly end: number;
+  readonly options?: VariantScannerHitOptions | undefined;
 }
 
 /** A scanner emits node-local offsets for one family. */
@@ -74,7 +81,29 @@ export interface VariantScanner {
   readonly family: VariantFamily;
   scan(
     text: string,
-    emit: (groupKey: string, formId: string, start: number, end: number) => void,
+    emit: (
+      groupKey: string,
+      formId: string,
+      start: number,
+      end: number,
+      options?: VariantScannerHitOptions,
+    ) => void,
+  ): void;
+  /**
+   * Optional one-pass document scanner for families whose occurrences depend on
+   * document context (definitions, heading level, sentence position). When
+   * present the tally calls it once instead of `scan` per node.
+   */
+  scanDocument?(
+    ruleContext: VariantTallyContext,
+    emit: (
+      nodeIndex: number,
+      groupKey: string,
+      formId: string,
+      start: number,
+      end: number,
+      options?: VariantScannerHitOptions,
+    ) => void,
   ): void;
 }
 
@@ -123,6 +152,15 @@ export interface VariantTallyContext {
       readonly analysisText: string;
       readonly analysisStart: number;
     };
+    /** Present when the host supplied paragraph styles (heading levels). */
+    readonly formatting?:
+      | {
+          readonly paragraphs: readonly {
+            readonly nodeId?: string | undefined;
+            readonly styleName?: string | undefined;
+          }[];
+        }
+      | undefined;
   };
   readonly examinedNodes: readonly DocumentNode[];
 }
@@ -131,6 +169,26 @@ export interface VariantTallyContext {
 export interface VariantRulePolicyView {
   readonly profile: {
     readonly variants?: StyleProfileVariants | undefined;
+    readonly language?:
+      | {
+          readonly capitalisation?:
+            | {
+                readonly properNouns?: readonly string[] | undefined;
+                readonly prohibitedCapitalised?: readonly string[] | undefined;
+                readonly headingCase?: "sentence" | "title" | "upper" | undefined;
+              }
+            | undefined;
+          readonly abbreviations?:
+            | {
+                readonly approved?: Readonly<Record<string, string>> | undefined;
+                readonly preferredExpanded?: Readonly<Record<string, string>> | undefined;
+                readonly requireFirstUseExpansion?: boolean | undefined;
+                readonly prohibitedVariants?: readonly string[] | undefined;
+                readonly punctuation?: "dotted" | "undotted" | undefined;
+              }
+            | undefined;
+        }
+      | undefined;
   };
   readonly typography: {
     readonly doubleQuotes: "curly" | "straight";

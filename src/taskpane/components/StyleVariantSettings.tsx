@@ -82,6 +82,15 @@ export const VARIANT_SETTING_DESCRIPTORS: readonly VariantSettingDescriptor[] = 
       { value: "nonSerial", label: "No serial comma (a, b and c)" },
     ],
   },
+  {
+    id: "capitalisation.internalConsistency",
+    section: "capitalisation",
+    field: "internalConsistency",
+    label: "Check capitalisation consistency across the document",
+    help: "Reports defined terms, recurring terms, acronyms and headings that use different capitalisation.",
+    control: "toggle",
+    defaultValue: true,
+  },
 ];
 
 const useStyles = makeStyles({

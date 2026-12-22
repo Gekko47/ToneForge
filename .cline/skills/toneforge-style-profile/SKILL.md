@@ -70,7 +70,9 @@ Word selection or .txt import
    `variants.punctuation.serialComma` is an optional
    `unspecified | serial | nonSerial` field whose absent default is
    `unspecified`; it is report-only with no planner entry or correction
-   (ADR-0154 R4).
+   (ADR-0154 R4). `variants.capitalisation` is a sparse toggle section
+   (`internalConsistency`, effective default `true`) exposed once implemented;
+   the internal-consistency variant rules are report-only.
 
 ## Where it lives
 

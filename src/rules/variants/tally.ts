@@ -61,6 +61,20 @@ interface NodeHitRecord {
   readonly hits: readonly ScannedHit[];
 }
 
+const EMPTY_FORMATTING: object = Object.freeze({});
+
+/**
+ * Exemptions that would hide the family's whole signal: number/date forms are
+ * never proper names, and capitalisation/abbreviation families exist to measure
+ * casing itself, so the capitalised-mid-sentence proper-name heuristic cannot
+ * apply to them.
+ */
+const SKIP_PROPER_NAME_FAMILIES: ReadonlySet<VariantFamily> = new Set([
+  "numbers",
+  "capitalisation",
+  "abbreviations",
+]);
+
 interface MutableGroup {
   readonly groupKey: string;
   readonly family: VariantFamily;
@@ -78,27 +92,60 @@ interface MutableFormCount {
 
 const SCAN_CACHE = new WeakMap<
   readonly DocumentNode[],
-  WeakMap<readonly VariantScanner[], readonly NodeHitRecord[]>
+  WeakMap<readonly VariantScanner[], WeakMap<object, readonly NodeHitRecord[]>>
 >();
 
 function scanNodes(
-  nodes: readonly DocumentNode[],
+  ruleContext: VariantTallyContext,
   scanners: readonly VariantScanner[],
 ): readonly NodeHitRecord[] {
-  const cached = SCAN_CACHE.get(nodes)?.get(scanners);
+  const nodes = ruleContext.examinedNodes;
+  const formattingKey = (ruleContext.context.formatting ?? EMPTY_FORMATTING) as object;
+  const cached = SCAN_CACHE.get(nodes)?.get(scanners)?.get(formattingKey);
   if (cached !== undefined) return cached;
 
-  const records: NodeHitRecord[] = [];
-  nodes.forEach((node, index) => {
-    const text = node.text ?? "";
-    if (text.length === 0) return;
-    const hits: ScannedHit[] = [];
-    scanners.forEach((scanner) => {
-      scanner.scan(text, (groupKey, formId, start, end) => {
-        hits.push({ scanner, hit: { groupKey, formId, start, end } });
+  const hitsByNode: ScannedHit[][] = nodes.map(() => []);
+  scanners.forEach((scanner) => {
+    if (scanner.scanDocument !== undefined) {
+      scanner.scanDocument(ruleContext, (nodeIndex, groupKey, formId, start, end, options) => {
+        const bucket = hitsByNode[nodeIndex];
+        if (bucket === undefined) return;
+        bucket.push({
+          scanner,
+          hit: {
+            groupKey,
+            formId,
+            start,
+            end,
+            ...(options === undefined ? {} : { options }),
+          },
+        });
+      });
+      return;
+    }
+    nodes.forEach((node, index) => {
+      const text = node.text ?? "";
+      if (text.length === 0) return;
+      const bucket = hitsByNode[index];
+      if (bucket === undefined) return;
+      scanner.scan(text, (groupKey, formId, start, end, options) => {
+        bucket.push({
+          scanner,
+          hit: {
+            groupKey,
+            formId,
+            start,
+            end,
+            ...(options === undefined ? {} : { options }),
+          },
+        });
       });
     });
-    if (hits.length > 0) records.push({ index, hits });
+  });
+
+  const records: NodeHitRecord[] = [];
+  hitsByNode.forEach((hits, index) => {
+    if (hits.length > 0) records.push({ index, hits: Object.freeze(hits) });
   });
 
   const frozen = Object.freeze(records);
@@ -107,7 +154,12 @@ function scanNodes(
     byScanner = new WeakMap();
     SCAN_CACHE.set(nodes, byScanner);
   }
-  byScanner.set(scanners, frozen);
+  let byFormatting = byScanner.get(scanners);
+  if (byFormatting === undefined) {
+    byFormatting = new WeakMap();
+    byScanner.set(scanners, byFormatting);
+  }
+  byFormatting.set(formattingKey, frozen);
   return frozen;
 }
 
@@ -233,7 +285,7 @@ export function collectVariantTally(
   scanners: readonly VariantScanner[],
   options: VariantTallyOptions = {},
 ): VariantTally {
-  const records = scanNodes(ruleContext.examinedNodes, scanners);
+  const records = scanNodes(ruleContext, scanners);
   const exceptionSets = new Map<VariantFamily, ReadonlySet<string>>();
   const exemptionIndexes = new Map<number, NodeExemptionIndex>();
 
@@ -274,8 +326,8 @@ export function collectVariantTally(
         index,
         configuredExceptions: exceptionSet,
         protectedNode: node.includedInGovernance === false,
-        skipProperNameCheck: mapped.family === "numbers",
-        skipQuotedExemption: quoteGlyph,
+        skipProperNameCheck: SKIP_PROPER_NAME_FAMILIES.has(mapped.family),
+        skipQuotedExemption: quoteGlyph || hit.options?.skipQuotedExemption === true,
       });
       if (reason === undefined) {
         const fresh: VariantOccurrence = mapped;

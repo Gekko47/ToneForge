@@ -17,7 +17,7 @@
   "src/analysis/consistency/indexedEngine.ts": 975,
   "src/analysis/deterministic/coverage.ts": 534,
   "src/analysis/deterministic/deterministicReviewEngine.ts": 607,
-  "src/analysis/deterministic/ruleRegistry.ts": 1133,
+  "src/analysis/deterministic/ruleRegistry.ts": 1134,
   "src/analysis/semantic/protectedFacts.ts": 585,
   "src/analysis/semantic/semanticReviewEngine.ts": 831,
   "src/changes/deterministicChanges.ts": 582,
