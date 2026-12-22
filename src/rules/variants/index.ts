@@ -64,6 +64,17 @@ export { roundTripCheck, type VariantFamilyAdapter, type VariantRoundTripSample 
 export { VARIANT_KEY_ENTRIES, variantKey, type VariantKeyEntry } from "./variantKey";
 export { UNIT_VARIANTS_ADAPTER, findUnitVariantIssues } from "./unitVariants";
 export {
+  ABBREVIATIONS_ADAPTER,
+  ABBREVIATIONS_SCANNER,
+  findAbbreviationVariantIssues,
+} from "./abbreviations";
+export {
+  ABBREVIATION_DRIFT_PREFIX,
+  ABBREVIATION_EXPANSION_PREFIX,
+  ABBREVIATION_SHORT_PREFIX,
+  DEFINED_FORM_ID,
+} from "./abbreviationDefinitions";
+export {
   CAPITALISATION_ADAPTER,
   CAPITALISATION_GROUP_CAP,
   CAPITALISATION_SCANNER,

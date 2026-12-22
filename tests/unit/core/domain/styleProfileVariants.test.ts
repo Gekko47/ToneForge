@@ -21,7 +21,7 @@ function castVariants(value: unknown): StyleProfileVariants {
 }
 
 describe("StyleProfileVariants sparse root", () => {
-  it("accepts the empty root and the implemented units, numbers, punctuation and capitalisation sections only", () => {
+  it("accepts the empty root and the implemented units, numbers, punctuation, capitalisation and abbreviation sections only", () => {
     expect(StyleProfileVariantsSchema.parse({})).toEqual({});
     expect(StyleProfileVariantsSchema.parse({ units: {} })).toEqual({ units: {} });
     expect(StyleProfileVariantsSchema.parse({ units: { systemMix: true } })).toEqual({
@@ -44,12 +44,19 @@ describe("StyleProfileVariants sparse root", () => {
     expect(
       StyleProfileVariantsSchema.parse({ capitalisation: { internalConsistency: false } }),
     ).toEqual({ capitalisation: { internalConsistency: false } });
+    expect(StyleProfileVariantsSchema.parse({ abbreviations: {} })).toEqual({ abbreviations: {} });
+    expect(
+      StyleProfileVariantsSchema.parse({ abbreviations: { internalConsistency: false } }),
+    ).toEqual({ abbreviations: { internalConsistency: false } });
     expect(StyleProfileVariantsSchema.safeParse({ units: { bogus: true } }).success).toBe(false);
     expect(StyleProfileVariantsSchema.safeParse({ numbers: { bogus: true } }).success).toBe(false);
     expect(StyleProfileVariantsSchema.safeParse({ punctuation: { bogus: true } }).success).toBe(
       false,
     );
     expect(StyleProfileVariantsSchema.safeParse({ capitalisation: { bogus: true } }).success).toBe(
+      false,
+    );
+    expect(StyleProfileVariantsSchema.safeParse({ abbreviations: { bogus: true } }).success).toBe(
       false,
     );
     expect(
@@ -97,6 +104,7 @@ describe("StyleProfileVariants sparse root", () => {
       numbers: { internalConsistency: true },
       punctuation: { serialComma: "unspecified" },
       capitalisation: { internalConsistency: true },
+      abbreviations: { internalConsistency: true },
     });
 
     const sparse = StyleProfileSchema.parse({
@@ -109,6 +117,7 @@ describe("StyleProfileVariants sparse root", () => {
       numbers: { internalConsistency: false },
       punctuation: { serialComma: "unspecified" },
       capitalisation: { internalConsistency: true },
+      abbreviations: { internalConsistency: true },
     });
     expect(view).not.toBe(sparse.variants);
     expect(JSON.stringify(sparse.variants)).toBe(
@@ -133,6 +142,15 @@ describe("StyleProfileVariants sparse root", () => {
     });
     expect(resolveVariants(capitalisation).capitalisation).toEqual({ internalConsistency: false });
     expect(resolveVariants({ variants: { capitalisation: {} } }).capitalisation).toEqual({
+      internalConsistency: true,
+    });
+
+    const abbreviations = StyleProfileSchema.parse({
+      ...profile,
+      variants: { abbreviations: { internalConsistency: false } },
+    });
+    expect(resolveVariants(abbreviations).abbreviations).toEqual({ internalConsistency: false });
+    expect(resolveVariants({ variants: { abbreviations: {} } }).abbreviations).toEqual({
       internalConsistency: true,
     });
   });
@@ -162,6 +180,7 @@ describe("StyleProfileVariants sparse root", () => {
     expect(pruneStyleProfileVariants({ numbers: {} })).toBeUndefined();
     expect(pruneStyleProfileVariants({ punctuation: {} })).toBeUndefined();
     expect(pruneStyleProfileVariants({ capitalisation: {} })).toBeUndefined();
+    expect(pruneStyleProfileVariants({ abbreviations: {} })).toBeUndefined();
     expect(pruneStyleProfileVariants({ units: { systemMix: true } })).toEqual({
       units: { systemMix: true },
     });
@@ -200,5 +219,17 @@ describe("StyleProfileVariants sparse root", () => {
     expect(off).toEqual({ capitalisation: { internalConsistency: false } });
     expect(readVariantValue(off, casing)).toBe(false);
     expect(writeVariantValue(off, casing, true)).toBeUndefined();
+
+    const abbreviations = {
+      section: "abbreviations",
+      field: "internalConsistency",
+      defaultValue: true,
+    };
+    expect(readVariantValue(undefined, abbreviations)).toBe(true);
+    expect(writeVariantValue(undefined, abbreviations, true)).toBeUndefined();
+    const abbreviationsOff = writeVariantValue(undefined, abbreviations, false);
+    expect(abbreviationsOff).toEqual({ abbreviations: { internalConsistency: false } });
+    expect(readVariantValue(abbreviationsOff, abbreviations)).toBe(false);
+    expect(writeVariantValue(abbreviationsOff, abbreviations, true)).toBeUndefined();
   });
 });

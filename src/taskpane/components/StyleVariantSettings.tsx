@@ -91,6 +91,15 @@ export const VARIANT_SETTING_DESCRIPTORS: readonly VariantSettingDescriptor[] = 
     control: "toggle",
     defaultValue: true,
   },
+  {
+    id: "abbreviations.internalConsistency",
+    section: "abbreviations",
+    field: "internalConsistency",
+    label: "Check abbreviation consistency across the document",
+    help: "Reports abbreviations defined two ways, defined terms abbreviated two ways, and defined terms written later with a different plural, hyphenation or possessive.",
+    control: "toggle",
+    defaultValue: true,
+  },
 ];
 
 const useStyles = makeStyles({

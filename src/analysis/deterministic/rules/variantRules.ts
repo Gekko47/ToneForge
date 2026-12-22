@@ -11,6 +11,7 @@ import { VARIANT_SCANNERS } from "../../../rules/variants";
 import { findUnitVariantIssues } from "../../../rules/variants/unitVariants";
 import { findNumberVariantIssues } from "../../../rules/variants/numberDateVariants";
 import { findCapitalisationVariantIssues } from "../../../rules/variants/capitalisation";
+import { findAbbreviationVariantIssues } from "../../../rules/variants/abbreviations";
 import {
   findSerialCommaVariantIssues,
   findTypographyVariantIssues,
@@ -97,6 +98,23 @@ export const VARIANT_RULES: readonly DeterministicRule[] = [
     correctable: false,
     analyze: (ruleContext) =>
       findCapitalisationVariantIssues(
+        ruleContext,
+        VARIANT_SCANNERS,
+      ) as unknown as DeterministicFinding[],
+  },
+  {
+    id: "language/variantAbbreviations",
+    group: "language",
+    scope: "text",
+    category: "language.variant.abbreviation",
+    emits: ["language.variant.abbreviation"],
+    filterCategories: ["language.variant.abbreviation"],
+    profilePaths: ["variants.abbreviations.internalConsistency"],
+    requiresProfile: false,
+    classification: "internal_inconsistency",
+    correctable: false,
+    analyze: (ruleContext) =>
+      findAbbreviationVariantIssues(
         ruleContext,
         VARIANT_SCANNERS,
       ) as unknown as DeterministicFinding[],

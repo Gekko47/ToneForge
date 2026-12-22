@@ -129,9 +129,7 @@ export const DETERMINISTIC_REPORTED_ONLY_CATEGORIES: ReadonlySet<string> = new S
   "language.date.ambiguous",
   "language.number.spelling",
   "language.currency.representation",
-  /*
-   * A8: an unclosed delimiter has no one right place to close it; report only.
-   */
+  // A8: an unclosed delimiter has no one right place to close it; report only.
   "language.delimiterPairing",
   /*
    * A10: a list item that deviates from the list's own majority convention.
@@ -145,6 +143,7 @@ export const DETERMINISTIC_REPORTED_ONLY_CATEGORIES: ReadonlySet<string> = new S
   "language.variant.typography",
   "language.variant.punctuation.serialComma",
   "language.variant.capitalisation",
+  "language.variant.abbreviation",
   /*
    * A4: the clock convention. `9 pm` and `21:00` are not two spellings of one
    * string — converting between them decides which half of the day the time is

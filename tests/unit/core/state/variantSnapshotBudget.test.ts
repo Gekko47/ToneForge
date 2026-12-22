@@ -216,4 +216,36 @@ describe("variant snapshot budget", () => {
     const bytes = new TextEncoder().encode(payload).length;
     expect(bytes).toBeLessThan(ROAMING_SETTINGS_BUDGET_BYTES / 2);
   });
+
+  it("omits a default abbreviations section and keeps a non-default toggle under half budget", () => {
+    expect(pruneStyleProfileVariants({ abbreviations: {} })).toBeUndefined();
+    expect(resolveVariants({ variants: {} }).abbreviations).toEqual({
+      internalConsistency: true,
+    });
+    expect(
+      writeVariantValue(
+        undefined,
+        { section: "abbreviations", field: "internalConsistency", defaultValue: true },
+        true,
+      ),
+    ).toBeUndefined();
+
+    const profile = withStyleProfileVariants(createEmptyProfile("Abbreviations variant", 1), {
+      abbreviations: { internalConsistency: false },
+    });
+    const parsed = StyleProfileSchema.parse(profile);
+    expect(parsed.variants).toEqual({ abbreviations: { internalConsistency: false } });
+    expect(JSON.stringify(parsed)).toContain('"internalConsistency":false');
+
+    const records = ["House", "Legal", "Marketing"].map((name) =>
+      variantRecordWithSaves(name, REVISION_RETENTION_CAP + 10, {
+        abbreviations: { internalConsistency: false },
+      }),
+    );
+    records.forEach(saveProfileRecord);
+    const payload = JSON.stringify(loadState());
+    expect(payload).toContain('"internalConsistency":false');
+    const bytes = new TextEncoder().encode(payload).length;
+    expect(bytes).toBeLessThan(ROAMING_SETTINGS_BUDGET_BYTES / 2);
+  });
 });

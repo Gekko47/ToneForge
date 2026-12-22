@@ -504,6 +504,7 @@ export const PROFILE_FIELD_PATHS: readonly string[] = [
   "variants.numbers.internalConsistency",
   "variants.punctuation.serialComma",
   "variants.capitalisation.internalConsistency",
+  "variants.abbreviations.internalConsistency",
 ];
 
 /**

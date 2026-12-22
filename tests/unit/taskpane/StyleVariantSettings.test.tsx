@@ -139,6 +139,22 @@ describe("StyleVariantSettings", () => {
     expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent("null");
   });
 
+  it("registers the abbreviations descriptor and writes the sparse section", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<Harness descriptors={VARIANT_SETTING_DESCRIPTORS} />);
+    const consistency = screen.getByRole("switch", {
+      name: "Check abbreviation consistency across the document",
+    });
+    expect(consistency).toBeChecked();
+
+    await user.click(consistency);
+    expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent(
+      '{"abbreviations":{"internalConsistency":false}}',
+    );
+    await user.click(consistency);
+    expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent("null");
+  });
+
   it("renders descriptor labels and help text", () => {
     render(<Harness descriptors={[TOGGLE, SELECT]} />);
     expect(screen.getByRole("heading", { name: "Variants" })).toBeInTheDocument();

@@ -19,6 +19,8 @@ export interface VariantFindingSpec {
   readonly profilePath: string;
   readonly classification: DeterministicClassification;
   readonly message: string;
+  /** Evidence text; defaults to the occurrence's own slice. */
+  readonly evidence?: string;
   /** A proposed replacement when the family adapter renders one exactly. */
   readonly expected?: string;
   readonly correctionReason: string;
@@ -41,7 +43,7 @@ export function makeVariantFinding(
     range,
     message: spec.message,
     severity: "warning",
-    evidence: occurrence.text,
+    evidence: spec.evidence ?? occurrence.text,
     confidence: 1,
     ruleId: spec.ruleId,
     nodeIds: [occurrence.nodeId],
