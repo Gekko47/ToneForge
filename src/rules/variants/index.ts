@@ -95,6 +95,7 @@ export {
   SPELLING_SURFACES,
   findSpellingVariantIssues,
 } from "./spelling/findSpellingVariants";
+export { USAGE_GROUP, USAGE_SCANNER, findUsageConventionIssues } from "./usageConventions";
 export { TYPOGRAPHY_SCANNER } from "./typographyScanner";
 export {
   TYPOGRAPHY_ADAPTER,

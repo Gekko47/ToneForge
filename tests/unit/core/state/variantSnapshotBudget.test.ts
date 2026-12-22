@@ -390,6 +390,57 @@ describe("variant snapshot budget", () => {
     expect(Object.prototype.hasOwnProperty.call(reset, "variants")).toBe(false);
   });
 
+  it("omits a default usage section and keeps the widest non-default toggle set under half budget", () => {
+    expect(pruneStyleProfileVariants({ usage: {} })).toBeUndefined();
+    expect(resolveVariants({ variants: {} }).usage).toEqual({
+      contractions: "unspecified",
+      firstPerson: "unspecified",
+      fragmentsInLists: "unspecified",
+      passive: "unspecified",
+    });
+    expect(
+      writeVariantValue(
+        undefined,
+        { section: "usage", field: "contractions", defaultValue: "unspecified" },
+        "unspecified",
+      ),
+    ).toBeUndefined();
+
+    const widest: StyleProfileVariants = {
+      usage: {
+        contractions: "avoid",
+        firstPerson: "avoid",
+        fragmentsInLists: "avoid",
+        passive: "avoid",
+      },
+    };
+    const profile = withStyleProfileVariants(createEmptyProfile("Usage variant", 1), widest);
+    const parsed = StyleProfileSchema.parse(profile);
+    expect(parsed.variants).toEqual(widest);
+    expect(JSON.stringify(parsed)).toContain('"contractions":"avoid"');
+    expect(JSON.stringify(parsed)).toContain('"passive":"avoid"');
+
+    const records = ["House", "Legal", "Marketing"].map((name) =>
+      variantRecordWithSaves(name, REVISION_RETENTION_CAP + 10, widest),
+    );
+    records.forEach(saveProfileRecord);
+    const payload = JSON.stringify(loadState());
+    expect(payload).toContain('"fragmentsInLists":"avoid"');
+    const bytes = new TextEncoder().encode(payload).length;
+    expect(bytes).toBeLessThan(ROAMING_SETTINGS_BUDGET_BYTES / 2);
+
+    const patched = applyProfilePatch(createEmptyProfile("Usage patch", 1), {
+      path: ["variants", "usage", "passive"],
+      value: "avoid",
+    });
+    expect(JSON.stringify(patched)).toContain('"passive":"avoid"');
+    const reset = applyProfilePatch(patched, {
+      path: ["variants", "usage", "passive"],
+      value: "unspecified",
+    });
+    expect(Object.prototype.hasOwnProperty.call(reset, "variants")).toBe(false);
+  });
+
   it("adds no default bytes when an already-patched field is patched again", () => {
     const base = createEmptyProfile("Adoption budget", 1);
     const patch = { path: ["variants", "punctuation", "serialComma"], value: "serial" } as const;

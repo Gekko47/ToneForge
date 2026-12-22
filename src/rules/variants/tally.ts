@@ -74,6 +74,7 @@ const SKIP_PROPER_NAME_FAMILIES: ReadonlySet<VariantFamily> = new Set([
   "capitalisation",
   "abbreviations",
   "citation",
+  "usage",
 ]);
 
 interface MutableGroup {

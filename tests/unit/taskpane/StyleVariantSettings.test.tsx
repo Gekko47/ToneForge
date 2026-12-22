@@ -250,6 +250,40 @@ describe("StyleVariantSettings", () => {
     expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent("null");
   });
 
+  it("registers the usage controls and writes sparse toggles", async () => {
+    const { container } = render(<Harness descriptors={VARIANT_SETTING_DESCRIPTORS} />);
+    const contractions = screen.getByRole("combobox", { name: "Contractions" });
+    expect(contractions).toBeInTheDocument();
+    ["First-person pronouns", "Fragments in lists", "Passive voice"].forEach((name) => {
+      expect(screen.getByRole("combobox", { name })).toBeInTheDocument();
+    });
+
+    fireEvent.click(contractions);
+    fireEvent.click(await screen.findByRole("option", { name: "Avoid" }));
+    expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent(
+      '{"usage":{"contractions":"avoid"}}',
+    );
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Passive voice" }));
+    expect(screen.queryByRole("option", { name: "Allowed" })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("option", { name: "Avoid" }));
+    expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent(
+      '{"usage":{"contractions":"avoid","passive":"avoid"}}',
+    );
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Contractions" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Allowed" }));
+    expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent(
+      '{"usage":{"contractions":"allow","passive":"avoid"}}',
+    );
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Contractions" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Unspecified" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Passive voice" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Unspecified" }));
+    expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent("null");
+  });
+
   it("renders descriptor labels and help text", () => {
     render(<Harness descriptors={[TOGGLE, SELECT]} />);
     expect(screen.getByRole("heading", { name: "Variants" })).toBeInTheDocument();

@@ -146,6 +146,7 @@ export const DETERMINISTIC_REPORTED_ONLY_CATEGORIES: ReadonlySet<string> = new S
   "language.variant.capitalisation",
   "language.variant.abbreviation",
   "language.variant.citation",
+  "language.variant.usage",
   /* Formatting peer consistency is a uniformity signal, never rewritten. */
   "formatting.variant.paragraph",
   "formatting.variant.heading",

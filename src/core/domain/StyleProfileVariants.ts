@@ -106,6 +106,27 @@ export const CitationVariantsSchema = z
   .strict();
 export type CitationVariants = z.infer<typeof CitationVariantsSchema>;
 
+/** Closed configured usage toggles (Batch 30, R:B2.11); absence means `unspecified`. */
+export const USAGE_TOGGLE_VALUES = ["unspecified", "allow", "avoid"] as const;
+export type UsageToggle = (typeof USAGE_TOGGLE_VALUES)[number];
+export const UsageToggleSchema = z.enum(USAGE_TOGGLE_VALUES);
+
+/** Passive voice keeps the narrower closed pair (R:B2.11). */
+export const PASSIVE_USAGE_VALUES = ["unspecified", "avoid"] as const;
+export type PassiveUsage = (typeof PASSIVE_USAGE_VALUES)[number];
+export const PassiveUsageSchema = z.enum(PASSIVE_USAGE_VALUES);
+
+/** Sparse `variants.usage` section (Batch 30). Defaults live in `resolveVariants`. */
+export const UsageVariantsSchema = z
+  .object({
+    contractions: UsageToggleSchema.optional(),
+    firstPerson: UsageToggleSchema.optional(),
+    fragmentsInLists: UsageToggleSchema.optional(),
+    passive: PassiveUsageSchema.optional(),
+  })
+  .strict();
+export type UsageVariants = z.infer<typeof UsageVariantsSchema>;
+
 /** The sparse persisted root. Family sections are added by later batches. */
 export const StyleProfileVariantsSchema = z
   .object({
@@ -116,6 +137,7 @@ export const StyleProfileVariantsSchema = z
     abbreviations: AbbreviationsVariantsSchema.optional(),
     spelling: SpellingVariantsSchema.optional(),
     citation: CitationVariantsSchema.optional(),
+    usage: UsageVariantsSchema.optional(),
   })
   .strict();
 export type StyleProfileVariants = z.infer<typeof StyleProfileVariantsSchema>;
@@ -160,6 +182,14 @@ export interface ResolvedCitationVariants {
   readonly internalConsistency: boolean;
 }
 
+/** The resolved/default configured usage settings rules and the editor read. */
+export interface ResolvedUsageVariants {
+  readonly contractions: UsageToggle;
+  readonly firstPerson: UsageToggle;
+  readonly fragmentsInLists: UsageToggle;
+  readonly passive: PassiveUsage;
+}
+
 /** The resolved/default view rules and the editor read. */
 export interface ResolvedStyleVariants {
   readonly units: ResolvedUnitsVariants;
@@ -169,6 +199,7 @@ export interface ResolvedStyleVariants {
   readonly abbreviations: ResolvedAbbreviationsVariants;
   readonly spelling: ResolvedSpellingVariants;
   readonly citation: ResolvedCitationVariants;
+  readonly usage: ResolvedUsageVariants;
 }
 
 export interface VariantsSource {
@@ -177,6 +208,14 @@ export interface VariantsSource {
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function usageToggle(value: unknown): UsageToggle {
+  return value === "allow" || value === "avoid" ? value : "unspecified";
+}
+
+function usagePassive(value: unknown): PassiveUsage {
+  return value === "avoid" ? "avoid" : "unspecified";
 }
 
 /** The default view for rules, `profilePaths` resolution and the editor. */
@@ -191,6 +230,7 @@ export function resolveVariants(profile: VariantsSource): ResolvedStyleVariants 
   const abbreviations = isPlainRecord(root.abbreviations) ? root.abbreviations : undefined;
   const spelling = isPlainRecord(root.spelling) ? root.spelling : undefined;
   const citation = isPlainRecord(root.citation) ? root.citation : undefined;
+  const usage = isPlainRecord(root.usage) ? root.usage : undefined;
   const citationStyle = citation?.style;
   const serialComma = punctuation?.serialComma;
   const spellingPreferred: Partial<Record<SpellingFamily, SpellingPreference>> = {};
@@ -250,6 +290,12 @@ export function resolveVariants(profile: VariantsSource): ResolvedStyleVariants 
           : "none",
       internalConsistency:
         typeof citation?.internalConsistency === "boolean" ? citation.internalConsistency : true,
+    },
+    usage: {
+      contractions: usageToggle(usage?.contractions),
+      firstPerson: usageToggle(usage?.firstPerson),
+      fragmentsInLists: usageToggle(usage?.fragmentsInLists),
+      passive: usagePassive(usage?.passive),
     },
   } as unknown as ResolvedStyleVariants;
 }

@@ -51,10 +51,17 @@ const FAMILY_RULES: Readonly<Record<VariantFamily, RuleInfo>> = {
     profilePath: "variants.citation.internalConsistency",
   },
   usage: {
-    ruleId: "language/variantUsage",
+    ruleId: "language/usageConventions",
     category: "language.variant.usage",
-    profilePath: "variants.usage.internalConsistency",
+    profilePath: "variants.usage.contractions",
   },
+};
+
+const USAGE_PROFILE_PATHS: Readonly<Record<string, string>> = {
+  "usage:contractions": "variants.usage.contractions",
+  "usage:first-person": "variants.usage.firstPerson",
+  "usage:fragments-in-lists": "variants.usage.fragmentsInLists",
+  "usage:passive": "variants.usage.passive",
 };
 
 const SERIAL_COMMA_GROUP = "typography:serial-comma";
@@ -69,6 +76,12 @@ export function ruleInfoFor(summary: VariantGroupSummary): RuleInfo {
   }
   if (summary.family === "units" && summary.groupKey === "units:system") {
     return { ...FAMILY_RULES.units, profilePath: "variants.units.systemMix" };
+  }
+  if (summary.family === "usage") {
+    return {
+      ...FAMILY_RULES.usage,
+      profilePath: USAGE_PROFILE_PATHS[summary.groupKey] ?? "variants.usage.contractions",
+    };
   }
   return FAMILY_RULES[summary.family];
 }

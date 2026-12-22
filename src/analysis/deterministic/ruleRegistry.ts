@@ -512,6 +512,10 @@ export const PROFILE_FIELD_PATHS: readonly string[] = [
   "variants.spelling.preferred",
   "variants.citation.style",
   "variants.citation.internalConsistency",
+  "variants.usage.contractions",
+  "variants.usage.firstPerson",
+  "variants.usage.fragmentsInLists",
+  "variants.usage.passive",
 ];
 
 /**

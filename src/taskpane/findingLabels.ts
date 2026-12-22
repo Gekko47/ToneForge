@@ -225,6 +225,11 @@ export const FINDING_LABELS: Readonly<Record<string, FindingLabel>> = {
     parent: "Language",
     categories: { "language.variant.citation": "Citation presentation" },
   },
+  "language/usageConventions": {
+    name: "Usage conventions",
+    parent: "Language",
+    categories: { "language.variant.usage": "Usage convention" },
+  },
   "language/variantSpelling": {
     name: "Spelling consistency",
     parent: "Language",

@@ -31,6 +31,7 @@ export const DOCUMENT_ONLY_RULE_IDS = [
   "language/variantCapitalisation",
   "language/variantAbbreviations",
   "language/variantCitations",
+  "language/usageConventions",
   "formatting/peerConsistency",
   "integrity/emptyHeading",
   "integrity/unknownStyle",

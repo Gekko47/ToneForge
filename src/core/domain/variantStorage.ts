@@ -192,6 +192,10 @@ const VARIANT_PATCH_DEFAULTS: Readonly<Record<string, unknown>> = {
   "spelling.enforceLocale": false,
   "citation.style": "none",
   "citation.internalConsistency": true,
+  "usage.contractions": "unspecified",
+  "usage.firstPerson": "unspecified",
+  "usage.fragmentsInLists": "unspecified",
+  "usage.passive": "unspecified",
 };
 
 function clonePlain(value: unknown): unknown {

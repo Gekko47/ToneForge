@@ -13,6 +13,7 @@ import { findNumberVariantIssues } from "../../../rules/variants/numberDateVaria
 import { findCapitalisationVariantIssues } from "../../../rules/variants/capitalisation";
 import { findAbbreviationVariantIssues } from "../../../rules/variants/abbreviations";
 import { findCitationVariantIssues } from "../../../rules/variants/citationVariants";
+import { findUsageConventionIssues } from "../../../rules/variants/usageConventions";
 import { findSpellingVariantIssues } from "../../../rules/variants/spelling/findSpellingVariants";
 import {
   findSerialCommaVariantIssues,
@@ -154,5 +155,24 @@ export const VARIANT_RULES: readonly DeterministicRule[] = [
     correctable: false,
     analyze: (ruleContext) =>
       findCitationVariantIssues(ruleContext, VARIANT_SCANNERS) as unknown as DeterministicFinding[],
+  },
+  {
+    id: "language/usageConventions",
+    group: "language",
+    scope: "text",
+    category: "language.variant.usage",
+    emits: ["language.variant.usage"],
+    filterCategories: ["language.variant.usage"],
+    profilePaths: [
+      "variants.usage.contractions",
+      "variants.usage.firstPerson",
+      "variants.usage.fragmentsInLists",
+      "variants.usage.passive",
+    ],
+    requiresProfile: false,
+    classification: "possible_inconsistency",
+    correctable: false,
+    analyze: (ruleContext) =>
+      findUsageConventionIssues(ruleContext) as unknown as DeterministicFinding[],
   },
 ];
