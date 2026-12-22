@@ -220,6 +220,11 @@ export const FINDING_LABELS: Readonly<Record<string, FindingLabel>> = {
     parent: "Language",
     categories: { "language.variant.abbreviation": "Abbreviation presentation" },
   },
+  "language/variantSpelling": {
+    name: "Spelling consistency",
+    parent: "Language",
+    categories: { "language.variant.spelling": "Spelling presentation" },
+  },
 
   // ── Document formatting, structure and integrity ────────────────────
   // These findings carry their category as their ruleId, so the category is

@@ -1,5 +1,5 @@
 /**
- * Metadata-driven variant settings controls (Batch 19 / W3.2).
+ * Metadata-driven variant settings controls (Batch 19 / W3.2; spelling Batch 27).
  *
  * Renders only descriptors a family batch has added alongside its schema
  * field in `StyleProfileVariants.ts`; with no implemented families the
@@ -8,9 +8,21 @@
  * to default deletes the field and an empty section (D18).
  */
 import React from "react";
-import { Dropdown, Field, Option, Switch, makeStyles, tokens } from "@fluentui/react-components";
 import {
+  Dropdown,
+  Field,
+  Option,
+  Switch,
+  Textarea,
+  makeStyles,
+  tokens,
+} from "@fluentui/react-components";
+import {
+  readVariantPreferenceMap,
+  readVariantStringList,
   readVariantValue,
+  writeVariantPreference,
+  writeVariantStringList,
   writeVariantValue,
   type StyleProfileVariants,
 } from "../../core/domain/StyleProfileVariants";
@@ -37,7 +49,29 @@ export type VariantSettingDescriptor =
       readonly control: "select";
       readonly defaultValue: string;
       readonly options: readonly VariantSettingOption[];
+    })
+  | (VariantSettingBase & {
+      readonly control: "list";
+      readonly defaultValue: readonly string[];
+      readonly maxItems: number;
+    })
+  | (VariantSettingBase & {
+      readonly control: "preferenceMap";
+      readonly defaultValue: string;
+      readonly families: readonly VariantSettingOption[];
     });
+
+const SPELLING_FAMILIES_FOR_UI: readonly VariantSettingOption[] = [
+  { value: "our", label: "-our / -or" },
+  { value: "re", label: "-re / -er" },
+  { value: "ise", label: "-ise / -ize" },
+  { value: "yse", label: "-yse / -yze" },
+  { value: "ll", label: "doubled -l" },
+  { value: "ogue", label: "-ogue / -og" },
+  { value: "ence", label: "-ence / -ense" },
+  { value: "aeoe", label: "ae/oe / e" },
+  { value: "compound", label: "hyphenation" },
+];
 
 /** Registered descriptors; family batches append theirs beside the schema field. */
 export const VARIANT_SETTING_DESCRIPTORS: readonly VariantSettingDescriptor[] = [
@@ -99,6 +133,44 @@ export const VARIANT_SETTING_DESCRIPTORS: readonly VariantSettingDescriptor[] = 
     help: "Reports abbreviations defined two ways, defined terms abbreviated two ways, and defined terms written later with a different plural, hyphenation or possessive.",
     control: "toggle",
     defaultValue: true,
+  },
+  {
+    id: "spelling.internalConsistency",
+    section: "spelling",
+    field: "internalConsistency",
+    label: "Check spelling consistency across the document",
+    help: "Reports a minority spelling against the document's dominant form.",
+    control: "toggle",
+    defaultValue: true,
+  },
+  {
+    id: "spelling.enforceLocale",
+    section: "spelling",
+    field: "enforceLocale",
+    label: "Use my profile locale for spelling preferences",
+    help: "Applies limited regional spelling policy when the locale qualifies.",
+    control: "toggle",
+    defaultValue: false,
+  },
+  {
+    id: "spelling.exceptions",
+    section: "spelling",
+    field: "exceptions",
+    label: "Spelling exceptions",
+    help: "Words and compounds this check never reports, one per line.",
+    control: "list",
+    defaultValue: [],
+    maxItems: 200,
+  },
+  {
+    id: "spelling.preferred",
+    section: "spelling",
+    field: "preferred",
+    label: "Preferred spelling families",
+    help: "Choose a preferred form for any spelling family.",
+    control: "preferenceMap",
+    defaultValue: "",
+    families: SPELLING_FAMILIES_FOR_UI,
   },
 ];
 
@@ -176,6 +248,75 @@ function SelectSetting({
   );
 }
 
+function ListSetting({
+  descriptor,
+  value,
+  onChange,
+}: {
+  descriptor: Extract<VariantSettingDescriptor, { control: "list" }>;
+  value: StyleProfileVariants | undefined;
+  onChange: (next: StyleProfileVariants | undefined) => void;
+}): React.ReactNode {
+  const current = readVariantStringList(value, descriptor);
+  return (
+    <Field label={descriptor.label} hint={descriptor.help}>
+      <Textarea
+        aria-label={descriptor.label}
+        value={current.join("\n")}
+        onChange={(_event, data) => {
+          const entries = data.value
+            .split(/\r?\n/u)
+            .map((line) => line.trim())
+            .filter((line) => line.length > 0)
+            .slice(0, descriptor.maxItems);
+          onChange(writeVariantStringList(value, descriptor, entries));
+        }}
+      />
+    </Field>
+  );
+}
+
+function PreferenceMapSetting({
+  descriptor,
+  value,
+  onChange,
+}: {
+  descriptor: Extract<VariantSettingDescriptor, { control: "preferenceMap" }>;
+  value: StyleProfileVariants | undefined;
+  onChange: (next: StyleProfileVariants | undefined) => void;
+}): React.ReactNode {
+  const current = readVariantPreferenceMap(value, descriptor);
+  return (
+    <Field label={descriptor.label} hint={descriptor.help}>
+      <div>
+        {descriptor.families.map((family) => {
+          const selected = current[family.value] ?? descriptor.defaultValue;
+          const selectedLabel =
+            selected === "a" ? "First form" : selected === "b" ? "Second form" : "Unspecified";
+          return (
+            <Dropdown
+              key={family.value}
+              aria-label={`Preferred spelling: ${family.label}`}
+              value={selectedLabel}
+              selectedOptions={[selected]}
+              onOptionSelect={(_event, data) => {
+                const next = data.optionValue;
+                if (next !== undefined) {
+                  onChange(writeVariantPreference(value, descriptor, family.value, next));
+                }
+              }}
+            >
+              <Option value="">Unspecified</Option>
+              <Option value="a">First form</Option>
+              <Option value="b">Second form</Option>
+            </Dropdown>
+          );
+        })}
+      </div>
+    </Field>
+  );
+}
+
 export default function StyleVariantSettings({
   value,
   onChange,
@@ -188,23 +329,46 @@ export default function StyleVariantSettings({
       <h2 id="style-variant-settings-heading" className={styles.heading}>
         Variants
       </h2>
-      {descriptors.map((descriptor) =>
-        descriptor.control === "toggle" ? (
-          <ToggleSetting
+      {descriptors.map((descriptor) => {
+        if (descriptor.control === "toggle") {
+          return (
+            <ToggleSetting
+              key={descriptor.id}
+              descriptor={descriptor}
+              value={value}
+              onChange={onChange}
+            />
+          );
+        }
+        if (descriptor.control === "select") {
+          return (
+            <SelectSetting
+              key={descriptor.id}
+              descriptor={descriptor}
+              value={value}
+              onChange={onChange}
+            />
+          );
+        }
+        if (descriptor.control === "list") {
+          return (
+            <ListSetting
+              key={descriptor.id}
+              descriptor={descriptor}
+              value={value}
+              onChange={onChange}
+            />
+          );
+        }
+        return (
+          <PreferenceMapSetting
             key={descriptor.id}
             descriptor={descriptor}
             value={value}
             onChange={onChange}
           />
-        ) : (
-          <SelectSetting
-            key={descriptor.id}
-            descriptor={descriptor}
-            value={value}
-            onChange={onChange}
-          />
-        ),
-      )}
+        );
+      })}
     </section>
   );
 }

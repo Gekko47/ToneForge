@@ -12,12 +12,33 @@ import { findUnitVariantIssues } from "../../../rules/variants/unitVariants";
 import { findNumberVariantIssues } from "../../../rules/variants/numberDateVariants";
 import { findCapitalisationVariantIssues } from "../../../rules/variants/capitalisation";
 import { findAbbreviationVariantIssues } from "../../../rules/variants/abbreviations";
+import { findSpellingVariantIssues } from "../../../rules/variants/spelling/findSpellingVariants";
 import {
   findSerialCommaVariantIssues,
   findTypographyVariantIssues,
 } from "../../../rules/variants/typographyVariants";
 
 export const VARIANT_RULES: readonly DeterministicRule[] = [
+  {
+    id: "language/variantSpelling",
+    group: "language",
+    scope: "text",
+    category: "language.variant.spelling",
+    emits: ["language.variant.spelling"],
+    filterCategories: ["language.variant.spelling"],
+    profilePaths: [
+      "variants.spelling.internalConsistency",
+      "variants.spelling.enforceLocale",
+      "variants.spelling.exceptions",
+      "variants.spelling.preferred",
+      "language.locale",
+    ],
+    requiresProfile: false,
+    classification: "internal_inconsistency",
+    correctable: false,
+    analyze: (ruleContext) =>
+      findSpellingVariantIssues(ruleContext, VARIANT_SCANNERS) as unknown as DeterministicFinding[],
+  },
   {
     id: "language/variantUnits",
     group: "language",

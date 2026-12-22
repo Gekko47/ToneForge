@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   pruneStyleProfileVariants,
+  readVariantPreferenceMap,
+  readVariantStringList,
   readVariantValue,
   resolveVariants,
   StyleProfileVariantsSchema,
   withStyleProfileVariants,
+  writeVariantPreference,
+  writeVariantStringList,
   writeVariantValue,
   type StyleProfileVariants,
 } from "../../../../src/core/domain/StyleProfileVariants";
@@ -21,7 +25,7 @@ function castVariants(value: unknown): StyleProfileVariants {
 }
 
 describe("StyleProfileVariants sparse root", () => {
-  it("accepts the empty root and the implemented units, numbers, punctuation, capitalisation and abbreviation sections only", () => {
+  it("accepts the empty root and the implemented units, numbers, punctuation, capitalisation, abbreviation and spelling sections only", () => {
     expect(StyleProfileVariantsSchema.parse({})).toEqual({});
     expect(StyleProfileVariantsSchema.parse({ units: {} })).toEqual({ units: {} });
     expect(StyleProfileVariantsSchema.parse({ units: { systemMix: true } })).toEqual({
@@ -48,6 +52,52 @@ describe("StyleProfileVariants sparse root", () => {
     expect(
       StyleProfileVariantsSchema.parse({ abbreviations: { internalConsistency: false } }),
     ).toEqual({ abbreviations: { internalConsistency: false } });
+    expect(StyleProfileVariantsSchema.parse({ spelling: {} })).toEqual({ spelling: {} });
+    expect(StyleProfileVariantsSchema.parse({ spelling: { internalConsistency: false } })).toEqual({
+      spelling: { internalConsistency: false },
+    });
+    expect(StyleProfileVariantsSchema.parse({ spelling: { enforceLocale: true } })).toEqual({
+      spelling: { enforceLocale: true },
+    });
+    expect(StyleProfileVariantsSchema.parse({ spelling: { exceptions: ["Colour"] } })).toEqual({
+      spelling: { exceptions: ["Colour"] },
+    });
+    expect(
+      StyleProfileVariantsSchema.parse({
+        spelling: { preferred: { our: "a", ise: "b", compound: "b" } },
+      }),
+    ).toEqual({ spelling: { preferred: { our: "a", ise: "b", compound: "b" } } });
+    expect(
+      StyleProfileVariantsSchema.parse({
+        spelling: {
+          preferred: {
+            our: "a",
+            re: "a",
+            ise: "a",
+            yse: "a",
+            ll: "a",
+            ogue: "a",
+            ence: "a",
+            aeoe: "a",
+            compound: "a",
+          },
+        },
+      }),
+    ).toEqual({
+      spelling: {
+        preferred: {
+          our: "a",
+          re: "a",
+          ise: "a",
+          yse: "a",
+          ll: "a",
+          ogue: "a",
+          ence: "a",
+          aeoe: "a",
+          compound: "a",
+        },
+      },
+    });
     expect(StyleProfileVariantsSchema.safeParse({ units: { bogus: true } }).success).toBe(false);
     expect(StyleProfileVariantsSchema.safeParse({ numbers: { bogus: true } }).success).toBe(false);
     expect(StyleProfileVariantsSchema.safeParse({ punctuation: { bogus: true } }).success).toBe(
@@ -62,7 +112,24 @@ describe("StyleProfileVariants sparse root", () => {
     expect(
       StyleProfileVariantsSchema.safeParse({ punctuation: { serialComma: "always" } }).success,
     ).toBe(false);
-    expect(StyleProfileVariantsSchema.safeParse({ spelling: {} }).success).toBe(false);
+    expect(StyleProfileVariantsSchema.safeParse({ spelling: { bogus: true } }).success).toBe(false);
+    expect(
+      StyleProfileVariantsSchema.safeParse({ spelling: { preferred: { irregular: "a" } } }).success,
+    ).toBe(false);
+    expect(
+      StyleProfileVariantsSchema.safeParse({ spelling: { preferred: { unknown: "a" } } }).success,
+    ).toBe(false);
+    expect(
+      StyleProfileVariantsSchema.safeParse({ spelling: { preferred: { our: "c" } } }).success,
+    ).toBe(false);
+    expect(
+      StyleProfileVariantsSchema.safeParse({ spelling: { exceptions: ["   "] } }).success,
+    ).toBe(false);
+    expect(
+      StyleProfileVariantsSchema.safeParse({
+        spelling: { exceptions: Array.from({ length: 201 }, (_unused, index) => `word${index}`) },
+      }).success,
+    ).toBe(false);
     expect(StyleProfileVariantsSchema.safeParse({ unknown: true }).success).toBe(false);
   });
 
@@ -105,6 +172,7 @@ describe("StyleProfileVariants sparse root", () => {
       punctuation: { serialComma: "unspecified" },
       capitalisation: { internalConsistency: true },
       abbreviations: { internalConsistency: true },
+      spelling: { internalConsistency: true, enforceLocale: false, exceptions: [], preferred: {} },
     });
 
     const sparse = StyleProfileSchema.parse({
@@ -118,6 +186,7 @@ describe("StyleProfileVariants sparse root", () => {
       punctuation: { serialComma: "unspecified" },
       capitalisation: { internalConsistency: true },
       abbreviations: { internalConsistency: true },
+      spelling: { internalConsistency: true, enforceLocale: false, exceptions: [], preferred: {} },
     });
     expect(view).not.toBe(sparse.variants);
     expect(JSON.stringify(sparse.variants)).toBe(
@@ -153,6 +222,30 @@ describe("StyleProfileVariants sparse root", () => {
     expect(resolveVariants({ variants: { abbreviations: {} } }).abbreviations).toEqual({
       internalConsistency: true,
     });
+
+    const spelling = StyleProfileSchema.parse({
+      ...profile,
+      variants: {
+        spelling: {
+          internalConsistency: false,
+          enforceLocale: true,
+          exceptions: ["Colour"],
+          preferred: { our: "a" },
+        },
+      },
+    });
+    expect(resolveVariants(spelling).spelling).toEqual({
+      internalConsistency: false,
+      enforceLocale: true,
+      exceptions: ["Colour"],
+      preferred: { our: "a" },
+    });
+    expect(resolveVariants({ variants: { spelling: {} } }).spelling).toEqual({
+      internalConsistency: true,
+      enforceLocale: false,
+      exceptions: [],
+      preferred: {},
+    });
   });
 
   it("withStyleProfileVariants omits defaults and removes the root when cleared", () => {
@@ -181,11 +274,18 @@ describe("StyleProfileVariants sparse root", () => {
     expect(pruneStyleProfileVariants({ punctuation: {} })).toBeUndefined();
     expect(pruneStyleProfileVariants({ capitalisation: {} })).toBeUndefined();
     expect(pruneStyleProfileVariants({ abbreviations: {} })).toBeUndefined();
+    expect(pruneStyleProfileVariants({ spelling: {} })).toBeUndefined();
+    expect(
+      pruneStyleProfileVariants({ spelling: { exceptions: [], preferred: {} } }),
+    ).toBeUndefined();
     expect(pruneStyleProfileVariants({ units: { systemMix: true } })).toEqual({
       units: { systemMix: true },
     });
     expect(pruneStyleProfileVariants({ punctuation: { serialComma: "serial" } })).toEqual({
       punctuation: { serialComma: "serial" },
+    });
+    expect(pruneStyleProfileVariants({ spelling: { preferred: { our: "a" } } })).toEqual({
+      spelling: { preferred: { our: "a" } },
     });
   });
 
@@ -231,5 +331,41 @@ describe("StyleProfileVariants sparse root", () => {
     expect(abbreviationsOff).toEqual({ abbreviations: { internalConsistency: false } });
     expect(readVariantValue(abbreviationsOff, abbreviations)).toBe(false);
     expect(writeVariantValue(abbreviationsOff, abbreviations, true)).toBeUndefined();
+
+    const spellingToggle = {
+      section: "spelling",
+      field: "internalConsistency",
+      defaultValue: true,
+    };
+    expect(readVariantValue(undefined, spellingToggle)).toBe(true);
+    expect(writeVariantValue(undefined, spellingToggle, true)).toBeUndefined();
+    const spellingOff = writeVariantValue(undefined, spellingToggle, false);
+    expect(spellingOff).toEqual({ spelling: { internalConsistency: false } });
+    expect(writeVariantValue(spellingOff, spellingToggle, true)).toBeUndefined();
+
+    const spellingList = { section: "spelling", field: "exceptions" };
+    expect(readVariantStringList(undefined, spellingList)).toEqual([]);
+    expect(
+      readVariantStringList(
+        castVariants({ spelling: { exceptions: ["Colour", 7] } }),
+        spellingList,
+      ),
+    ).toEqual(["Colour"]);
+    expect(writeVariantStringList(undefined, spellingList, [])).toBeUndefined();
+    const listed = writeVariantStringList(undefined, spellingList, [" Colour ", ""]);
+    expect(listed).toEqual({ spelling: { exceptions: ["Colour"] } });
+    expect(readVariantStringList(listed, spellingList)).toEqual(["Colour"]);
+    expect(writeVariantStringList(listed, spellingList, [])).toBeUndefined();
+
+    const spellingPreferred = { section: "spelling", field: "preferred" };
+    expect(readVariantPreferenceMap(undefined, spellingPreferred)).toEqual({});
+    expect(
+      readVariantPreferenceMap({ spelling: { preferred: { our: "a" } } }, spellingPreferred),
+    ).toEqual({ our: "a" });
+    expect(writeVariantPreference(undefined, spellingPreferred, "our", "")).toBeUndefined();
+    const preferred = writeVariantPreference(undefined, spellingPreferred, "our", "a");
+    expect(preferred).toEqual({ spelling: { preferred: { our: "a" } } });
+    expect(readVariantPreferenceMap(preferred, spellingPreferred)).toEqual({ our: "a" });
+    expect(writeVariantPreference(preferred, spellingPreferred, "our", "")).toBeUndefined();
   });
 });

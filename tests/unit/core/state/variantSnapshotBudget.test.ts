@@ -250,6 +250,85 @@ describe("variant snapshot budget", () => {
     expect(bytes).toBeLessThan(ROAMING_SETTINGS_BUDGET_BYTES / 2);
   });
 
+  it("omits a default spelling section and keeps the widest non-default spelling fields under half budget", () => {
+    expect(pruneStyleProfileVariants({ spelling: {} })).toBeUndefined();
+    expect(
+      pruneStyleProfileVariants({ spelling: { exceptions: [], preferred: {} } }),
+    ).toBeUndefined();
+    expect(resolveVariants({ variants: {} }).spelling).toEqual({
+      internalConsistency: true,
+      enforceLocale: false,
+      exceptions: [],
+      preferred: {},
+    });
+    expect(
+      writeVariantValue(
+        undefined,
+        { section: "spelling", field: "internalConsistency", defaultValue: true },
+        true,
+      ),
+    ).toBeUndefined();
+
+    // Every spelling field is non-default; the schema-max 200-exception and
+    // all-sections D18 worst case is closed in Batch 32 per the plan.
+    const widest: StyleProfileVariants = {
+      spelling: {
+        internalConsistency: false,
+        enforceLocale: true,
+        exceptions: [
+          "colour",
+          "colourful",
+          "favour",
+          "honour",
+          "behaviour",
+          "centre",
+          "theatre",
+          "organise",
+          "analyse",
+          "defence",
+          "catalogue",
+          "email",
+        ],
+        preferred: {
+          our: "a",
+          re: "b",
+          ise: "a",
+          yse: "b",
+          ll: "a",
+          ogue: "b",
+          ence: "a",
+          aeoe: "b",
+          compound: "a",
+        },
+      },
+    };
+    const profile = withStyleProfileVariants(createEmptyProfile("Spelling variant", 1), widest);
+    const parsed = StyleProfileSchema.parse(profile);
+    expect(parsed.variants).toEqual(widest);
+    expect(JSON.stringify(parsed)).toContain('"enforceLocale":true');
+    expect(JSON.stringify(parsed)).toContain('"exceptions":[');
+
+    const records = ["House", "Legal", "Marketing"].map((name) =>
+      variantRecordWithSaves(name, REVISION_RETENTION_CAP + 10, widest),
+    );
+    records.forEach(saveProfileRecord);
+    const payload = JSON.stringify(loadState());
+    expect(payload).toContain('"preferred":{"our":"a"');
+    const bytes = new TextEncoder().encode(payload).length;
+    expect(bytes).toBeLessThan(ROAMING_SETTINGS_BUDGET_BYTES / 2);
+
+    const patched = applyProfilePatch(createEmptyProfile("Spelling patch", 1), {
+      path: ["variants", "spelling", "preferred", "our"],
+      value: "a",
+    });
+    expect(JSON.stringify(patched)).toContain('"preferred":{"our":"a"}');
+    const cleared = applyProfilePatch(patched, {
+      path: ["variants", "spelling", "preferred", "our"],
+      value: undefined,
+    });
+    expect(Object.prototype.hasOwnProperty.call(cleared, "variants")).toBe(false);
+  });
+
   it("adds no default bytes when an already-patched field is patched again", () => {
     const base = createEmptyProfile("Adoption budget", 1);
     const patch = { path: ["variants", "punctuation", "serialComma"], value: "serial" } as const;

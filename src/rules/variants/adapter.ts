@@ -31,7 +31,7 @@ export interface VariantFamilyAdapter {
   /** True only when render is a lossless token substitution for the family. */
   readonly exactRender: boolean;
   /** Optional human-facing form label; defaults to the form id. */
-  formLabel?(formId: string): string;
+  formLabel?(formId: string, groupKey?: string): string;
   /** Optional human-facing group label; defaults to the group key. */
   groupLabel?(groupKey: string): string;
   /** Optional configured exception surfaces for this family. */

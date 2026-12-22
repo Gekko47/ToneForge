@@ -138,6 +138,7 @@ export const DETERMINISTIC_REPORTED_ONLY_CATEGORIES: ReadonlySet<string> = new S
    */
   "language.listPunctuation",
   /* Variant families are report-only; serial comma stays so under ADR-0154 R4. */
+  "language.variant.spelling",
   "language.variant.units",
   "language.variant.numbers",
   "language.variant.typography",

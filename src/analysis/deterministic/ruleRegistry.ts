@@ -505,6 +505,10 @@ export const PROFILE_FIELD_PATHS: readonly string[] = [
   "variants.punctuation.serialComma",
   "variants.capitalisation.internalConsistency",
   "variants.abbreviations.internalConsistency",
+  "variants.spelling.internalConsistency",
+  "variants.spelling.enforceLocale",
+  "variants.spelling.exceptions",
+  "variants.spelling.preferred",
 ];
 
 /**

@@ -171,6 +171,7 @@ export interface VariantRulePolicyView {
     readonly variants?: StyleProfileVariants | undefined;
     readonly language?:
       | {
+          readonly locale?: string | undefined;
           readonly capitalisation?:
             | {
                 readonly properNouns?: readonly string[] | undefined;

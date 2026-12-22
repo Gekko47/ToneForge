@@ -155,6 +155,76 @@ describe("StyleVariantSettings", () => {
     expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent("null");
   });
 
+  it("registers the spelling toggles and list and writes the sparse section", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<Harness descriptors={VARIANT_SETTING_DESCRIPTORS} />);
+    const consistency = screen.getByRole("switch", {
+      name: "Check spelling consistency across the document",
+    });
+    const enforceLocale = screen.getByRole("switch", {
+      name: "Use my profile locale for spelling preferences",
+    });
+    expect(consistency).toBeChecked();
+    expect(enforceLocale).not.toBeChecked();
+
+    await user.click(consistency);
+    expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent(
+      '{"spelling":{"internalConsistency":false}}',
+    );
+    await user.click(enforceLocale);
+    expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent(
+      '{"spelling":{"internalConsistency":false,"enforceLocale":true}}',
+    );
+
+    const exceptions = screen.getByRole("textbox", { name: "Spelling exceptions" });
+    fireEvent.change(exceptions, { target: { value: "Colour\n\n favour " } });
+    expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent(
+      '{"spelling":{"internalConsistency":false,"enforceLocale":true,"exceptions":["Colour","favour"]}}',
+    );
+    fireEvent.change(exceptions, { target: { value: "" } });
+    await user.click(enforceLocale);
+    await user.click(consistency);
+    expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent("null");
+  });
+
+  it("registers nine spelling preference dropdowns and writes sparse preferences", async () => {
+    const { container } = render(<Harness descriptors={VARIANT_SETTING_DESCRIPTORS} />);
+    const labels = [
+      "-our / -or",
+      "-re / -er",
+      "-ise / -ize",
+      "-yse / -yze",
+      "doubled -l",
+      "-ogue / -og",
+      "-ence / -ense",
+      "ae/oe / e",
+      "hyphenation",
+    ];
+    labels.forEach((label) => {
+      expect(
+        screen.getByRole("combobox", { name: `Preferred spelling: ${label}` }),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Preferred spelling: -our / -or" }));
+    fireEvent.click(await screen.findByRole("option", { name: "First form" }));
+    expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent(
+      '{"spelling":{"preferred":{"our":"a"}}}',
+    );
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Preferred spelling: hyphenation" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Second form" }));
+    expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent(
+      '{"spelling":{"preferred":{"our":"a","compound":"b"}}}',
+    );
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Preferred spelling: -our / -or" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Unspecified" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Preferred spelling: hyphenation" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Unspecified" }));
+    expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent("null");
+  });
+
   it("renders descriptor labels and help text", () => {
     render(<Harness descriptors={[TOGGLE, SELECT]} />);
     expect(screen.getByRole("heading", { name: "Variants" })).toBeInTheDocument();

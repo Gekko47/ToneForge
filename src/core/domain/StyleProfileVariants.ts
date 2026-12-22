@@ -1,15 +1,15 @@
 /**
- * Sparse optional StyleProfile variants root (Batch 19 / D18).
+ * Sparse optional StyleProfile variants root (Batch 19 / D18; spelling Batch 27).
  *
  * No section or field carries `.default(...)`: a default is supplied by
  * `resolveVariants`, never serialized, so a profile that uses no variant adds
  * zero bytes to every retained snapshot. Family batches add their optional
  * section to `StyleProfileVariantsSchema` and their defaults to
  * `resolveVariants`. The state version stays 16 — the root is additive and old
- * records parse without it.
+ * records parse without it. Sparse writers and patch application live in
+ * `variantStorage.ts` and are re-exported here.
  */
 import { z } from "zod";
-import type { StyleProfile } from "./StyleProfile";
 
 /** Sparse `variants.units` section (Batch 20). Defaults live in `resolveVariants`. */
 export const UnitsVariantsSchema = z
@@ -44,6 +44,41 @@ export const AbbreviationsVariantsSchema = z
   .strict();
 export type AbbreviationsVariants = z.infer<typeof AbbreviationsVariantsSchema>;
 
+/** The closed spelling preference family set (Batch 27, D18). */
+export const SPELLING_PREFERENCE_FAMILIES = [
+  "our",
+  "re",
+  "ise",
+  "yse",
+  "ll",
+  "ogue",
+  "ence",
+  "aeoe",
+  "compound",
+] as const;
+export type SpellingFamily = (typeof SPELLING_PREFERENCE_FAMILIES)[number];
+export const SpellingFamilySchema = z.enum(SPELLING_PREFERENCE_FAMILIES);
+export const SpellingPreferenceSchema = z.enum(["a", "b"]);
+export type SpellingPreference = z.infer<typeof SpellingPreferenceSchema>;
+export const SPELLING_EXCEPTIONS_MAX = 200;
+export const SPELLING_PREFERRED_MAX_KEYS = 9;
+
+/** Sparse `variants.spelling` section (Batch 27). Defaults live in `resolveVariants`. */
+export const SpellingVariantsSchema = z
+  .object({
+    internalConsistency: z.boolean().optional(),
+    enforceLocale: z.boolean().optional(),
+    exceptions: z.array(z.string().trim().min(1)).max(SPELLING_EXCEPTIONS_MAX).optional(),
+    preferred: z
+      .record(SpellingFamilySchema, SpellingPreferenceSchema)
+      .refine((value) => Object.keys(value).length <= SPELLING_PREFERRED_MAX_KEYS, {
+        message: `At most ${SPELLING_PREFERRED_MAX_KEYS} spelling preference families`,
+      })
+      .optional(),
+  })
+  .strict();
+export type SpellingVariants = z.infer<typeof SpellingVariantsSchema>;
+
 /** The closed serial-comma preference (D11); absence means `unspecified`. */
 export const SERIAL_COMMA_PREFERENCES = ["unspecified", "serial", "nonSerial"] as const;
 export type SerialCommaPreference = (typeof SERIAL_COMMA_PREFERENCES)[number];
@@ -65,6 +100,7 @@ export const StyleProfileVariantsSchema = z
     punctuation: PunctuationVariantsSchema.optional(),
     capitalisation: CapitalisationVariantsSchema.optional(),
     abbreviations: AbbreviationsVariantsSchema.optional(),
+    spelling: SpellingVariantsSchema.optional(),
   })
   .strict();
 export type StyleProfileVariants = z.infer<typeof StyleProfileVariantsSchema>;
@@ -95,6 +131,14 @@ export interface ResolvedAbbreviationsVariants {
   readonly internalConsistency: boolean;
 }
 
+/** The resolved/default spelling settings rules and the editor read. */
+export interface ResolvedSpellingVariants {
+  readonly internalConsistency: boolean;
+  readonly enforceLocale: boolean;
+  readonly exceptions: readonly string[];
+  readonly preferred: Readonly<Partial<Record<SpellingFamily, SpellingPreference>>>;
+}
+
 /** The resolved/default view rules and the editor read. */
 export interface ResolvedStyleVariants {
   readonly units: ResolvedUnitsVariants;
@@ -102,6 +146,7 @@ export interface ResolvedStyleVariants {
   readonly punctuation: ResolvedPunctuationVariants;
   readonly capitalisation: ResolvedCapitalisationVariants;
   readonly abbreviations: ResolvedAbbreviationsVariants;
+  readonly spelling: ResolvedSpellingVariants;
 }
 
 export interface VariantsSource {
@@ -110,29 +155,6 @@ export interface VariantsSource {
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function pruneValue(value: unknown): unknown {
-  if (Array.isArray(value)) return value.length === 0 ? undefined : [...value];
-  if (isPlainRecord(value)) {
-    const entries = Object.entries(value)
-      .map(([key, item]) => [key, pruneValue(item)] as const)
-      .filter(([, item]) => item !== undefined);
-    return entries.length === 0 ? undefined : Object.fromEntries(entries);
-  }
-  return value;
-}
-
-/**
- * Drop undefined values and empty sections/arrays so default values never
- * serialize. Returns `undefined` when nothing non-default remains.
- */
-export function pruneStyleProfileVariants(
-  variants: StyleProfileVariants | undefined,
-): StyleProfileVariants | undefined {
-  if (variants === undefined) return undefined;
-  const pruned = pruneValue(variants);
-  return isPlainRecord(pruned) ? (pruned as unknown as StyleProfileVariants) : undefined;
 }
 
 /** The default view for rules, `profilePaths` resolution and the editor. */
@@ -145,7 +167,22 @@ export function resolveVariants(profile: VariantsSource): ResolvedStyleVariants 
   const punctuation = isPlainRecord(root.punctuation) ? root.punctuation : undefined;
   const capitalisation = isPlainRecord(root.capitalisation) ? root.capitalisation : undefined;
   const abbreviations = isPlainRecord(root.abbreviations) ? root.abbreviations : undefined;
+  const spelling = isPlainRecord(root.spelling) ? root.spelling : undefined;
   const serialComma = punctuation?.serialComma;
+  const spellingPreferred: Partial<Record<SpellingFamily, SpellingPreference>> = {};
+  if (isPlainRecord(spelling?.preferred)) {
+    Object.entries(spelling.preferred).forEach(([key, value]) => {
+      if (
+        (SPELLING_PREFERENCE_FAMILIES as readonly string[]).includes(key) &&
+        (value === "a" || value === "b")
+      ) {
+        spellingPreferred[key as SpellingFamily] = value;
+      }
+    });
+  }
+  const spellingExceptions = Array.isArray(spelling?.exceptions)
+    ? spelling.exceptions.filter((value): value is string => typeof value === "string")
+    : [];
   return {
     ...root,
     units: {
@@ -173,141 +210,27 @@ export function resolveVariants(profile: VariantsSource): ResolvedStyleVariants 
           ? abbreviations.internalConsistency
           : true,
     },
+    spelling: {
+      internalConsistency:
+        typeof spelling?.internalConsistency === "boolean" ? spelling.internalConsistency : true,
+      enforceLocale: typeof spelling?.enforceLocale === "boolean" ? spelling.enforceLocale : false,
+      exceptions: spellingExceptions,
+      preferred: spellingPreferred,
+    },
   } as unknown as ResolvedStyleVariants;
 }
 
-/**
- * Set or remove the sparse root on a profile without assigning `undefined`.
- * An empty/default sparse object removes the key entirely.
- */
-export function withStyleProfileVariants(
-  profile: StyleProfile,
-  variants: StyleProfileVariants | undefined,
-): StyleProfile {
-  const pruned = pruneStyleProfileVariants(variants);
-  if (pruned === undefined) {
-    if (profile.variants === undefined) return profile;
-    const withoutVariants: StyleProfile = { ...profile };
-    delete withoutVariants.variants;
-    return withoutVariants;
-  }
-  return { ...profile, variants: pruned };
-}
-
-export interface VariantSettingShape {
-  readonly section: string;
-  readonly field: string;
-  readonly defaultValue: string | boolean;
-}
-
-export type VariantSettingValue = string | boolean;
-
-/** Read one sparse setting, falling back to its normative default. */
-export function readVariantValue(
-  variants: StyleProfileVariants | undefined,
-  setting: VariantSettingShape,
-): VariantSettingValue {
-  const root: Record<string, unknown> | undefined = isPlainRecord(variants)
-    ? { ...variants }
-    : undefined;
-  const section = root === undefined ? undefined : root[setting.section];
-  const fieldValue = isPlainRecord(section) ? section[setting.field] : undefined;
-  if (typeof fieldValue === "boolean" || typeof fieldValue === "string") return fieldValue;
-  return setting.defaultValue;
-}
-
-/**
- * Write one sparse setting, deleting the field and its section when the value
- * returns to default. Returns `undefined` when the root becomes empty.
- */
-export function writeVariantValue(
-  variants: StyleProfileVariants | undefined,
-  setting: VariantSettingShape,
-  value: VariantSettingValue,
-): StyleProfileVariants | undefined {
-  const root: Record<string, unknown> = isPlainRecord(variants) ? { ...variants } : {};
-  const existing = root[setting.section];
-  const section: Record<string, unknown> = isPlainRecord(existing) ? { ...existing } : {};
-  if (value === setting.defaultValue) delete section[setting.field];
-  else section[setting.field] = value;
-  if (Object.keys(section).length === 0) delete root[setting.section];
-  else root[setting.section] = section;
-  return Object.keys(root).length === 0
-    ? undefined
-    : pruneStyleProfileVariants(root as unknown as StyleProfileVariants);
-}
-
-/** A deterministic profile patch shape, compatible with `rules/variants` `ProfilePatch`. */
-export interface SparseProfilePatch {
-  readonly path: readonly string[];
-  readonly value: unknown;
-}
-
-/** Normative defaults for sparse variant patch paths (D18). */
-const VARIANT_PATCH_DEFAULTS: Readonly<Record<string, unknown>> = {
-  "punctuation.serialComma": "unspecified",
-};
-
-function clonePlain(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(clonePlain);
-  if (isPlainRecord(value)) {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, clonePlain(item)]));
-  }
-  return value;
-}
-
-function setNested(root: Record<string, unknown>, path: readonly string[], value: unknown): void {
-  const [head, ...rest] = path;
-  if (head === undefined) return;
-  if (rest.length === 0) {
-    if (value === undefined || value === null) delete root[head];
-    else root[head] = value;
-    return;
-  }
-  const existing = root[head];
-  const child: Record<string, unknown> = isPlainRecord(existing)
-    ? (clonePlain(existing) as Record<string, unknown>)
-    : {};
-  root[head] = child;
-  setNested(child, rest, value);
-}
-
-/**
- * Apply one `update_profile` patch without mutating the input profile.
- *
- * Variant paths honour D18: a value equal to the field's normative default, or
- * an explicit `null`/`undefined`, deletes the field and prunes an empty section
- * so no default is serialized. Non-variant fields are written into a cloned
- * `typography` or `language` section.
- */
-export function applyProfilePatch(profile: StyleProfile, patch: SparseProfilePatch): StyleProfile {
-  const [rootKey, ...rest] = patch.path;
-  if (rootKey === undefined || rest.length === 0) {
-    throw new Error(`Unsupported profile patch path "${patch.path.join(".")}"`);
-  }
-  if (rootKey === "variants") {
-    const currentRoot: Record<string, unknown> = isPlainRecord(profile.variants)
-      ? (clonePlain(profile.variants) as Record<string, unknown>)
-      : {};
-    const dotted = rest.join(".");
-    const isDefault =
-      patch.value === undefined ||
-      patch.value === null ||
-      (Object.prototype.hasOwnProperty.call(VARIANT_PATCH_DEFAULTS, dotted) &&
-        patch.value === VARIANT_PATCH_DEFAULTS[dotted]);
-    setNested(currentRoot, rest, isDefault ? undefined : patch.value);
-    return withStyleProfileVariants(
-      profile,
-      pruneStyleProfileVariants(currentRoot as unknown as StyleProfileVariants),
-    );
-  }
-  if (rootKey !== "typography" && rootKey !== "language") {
-    throw new Error(`Unsupported profile patch path "${patch.path.join(".")}"`);
-  }
-  const existing = (profile as unknown as Record<string, unknown>)[rootKey];
-  const section: Record<string, unknown> = isPlainRecord(existing)
-    ? (clonePlain(existing) as Record<string, unknown>)
-    : {};
-  setNested(section, rest, patch.value);
-  return { ...profile, [rootKey]: section } as unknown as StyleProfile;
-}
+export {
+  applyProfilePatch,
+  pruneStyleProfileVariants,
+  readVariantPreferenceMap,
+  readVariantStringList,
+  readVariantValue,
+  withStyleProfileVariants,
+  writeVariantPreference,
+  writeVariantStringList,
+  writeVariantValue,
+  type SparseProfilePatch,
+  type VariantSettingShape,
+  type VariantSettingValue,
+} from "./variantStorage";

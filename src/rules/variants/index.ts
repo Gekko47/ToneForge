@@ -82,6 +82,12 @@ export {
 } from "./capitalisation";
 export { classifyHeading, emitHeadingGroups, HEADING_GROUP_PREFIX } from "./capitalisationHeadings";
 export { NUMBER_DATE_ADAPTER, findNumberVariantIssues } from "./numberDateVariants";
+export {
+  SPELLING_ADAPTER,
+  SPELLING_SCANNER,
+  SPELLING_SURFACES,
+  findSpellingVariantIssues,
+} from "./spelling/findSpellingVariants";
 export { TYPOGRAPHY_SCANNER } from "./typographyScanner";
 export {
   TYPOGRAPHY_ADAPTER,

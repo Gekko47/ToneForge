@@ -9,11 +9,13 @@ import type { VariantScanner } from "./types";
 import { ABBREVIATIONS_ADAPTER } from "./abbreviations";
 import { CAPITALISATION_ADAPTER } from "./capitalisation";
 import { NUMBER_DATE_ADAPTER } from "./numberDateVariants";
+import { SPELLING_ADAPTER } from "./spelling/findSpellingVariants";
 import { TYPOGRAPHY_ADAPTER } from "./typographyVariants";
 import { UNIT_VARIANTS_ADAPTER } from "./unitVariants";
 
 /** Registered family adapters; family batches append their own here. */
 export const VARIANT_ADAPTERS: readonly VariantFamilyAdapter[] = [
+  SPELLING_ADAPTER,
   UNIT_VARIANTS_ADAPTER,
   NUMBER_DATE_ADAPTER,
   TYPOGRAPHY_ADAPTER,

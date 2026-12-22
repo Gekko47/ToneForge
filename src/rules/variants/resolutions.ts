@@ -118,7 +118,7 @@ function resolutionFinding(input: {
     adapter?.exactRender === true && VARIANT_LOW_RISK_FAMILIES.includes(summary.family)
       ? `variant:${summary.groupKey}:${targetFormId}`
       : undefined;
-  const targetLabel = adapter?.formLabel?.(targetFormId) ?? targetFormId;
+  const targetLabel = adapter?.formLabel?.(targetFormId, summary.groupKey) ?? targetFormId;
   return {
     id: uuidv4(),
     kind: "deterministic",

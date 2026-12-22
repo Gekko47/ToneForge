@@ -189,7 +189,7 @@ function adoptFormOptions(
   if (expectation.mode !== "one_of" && dominant !== null) return [];
   return group.forms.slice(0, 4).map((form) => {
     const id: ResolutionOptionId = `adopt_form:${form.formId}`;
-    const label = adapter?.formLabel?.(form.formId) ?? form.formId;
+    const label = adapter?.formLabel?.(form.formId, group.groupKey) ?? form.formId;
     const targets = group.occurrences.filter((item) => item.formId !== form.formId);
     if (targets.length === 0) {
       return resolution(
@@ -267,7 +267,7 @@ function summariseOneGroup(
   const displayed = group.forms.slice(0, 4);
   const forms: VariantFormSummary[] = displayed.map((form) => ({
     formId: form.formId,
-    label: adapter?.formLabel?.(form.formId) ?? form.formId,
+    label: adapter?.formLabel?.(form.formId, group.groupKey) ?? form.formId,
     count: form.count,
     share: decision.nonExemptCount === 0 ? 0 : form.count / decision.nonExemptCount,
     example: form.example,
