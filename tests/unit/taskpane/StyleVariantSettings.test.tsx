@@ -225,6 +225,31 @@ describe("StyleVariantSettings", () => {
     expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent("null");
   });
 
+  it("registers the citation controls and writes the sparse section", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<Harness descriptors={VARIANT_SETTING_DESCRIPTORS} />);
+    const consistency = screen.getByRole("switch", {
+      name: "Check citation consistency across the document",
+    });
+    expect(consistency).toBeChecked();
+
+    await user.click(consistency);
+    expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent(
+      '{"citation":{"internalConsistency":false}}',
+    );
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Citation style" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Numeric [1]" }));
+    expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent(
+      '{"citation":{"internalConsistency":false,"style":"numeric"}}',
+    );
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Citation style" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Undeclared" }));
+    await user.click(consistency);
+    expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent("null");
+  });
+
   it("renders descriptor labels and help text", () => {
     render(<Harness descriptors={[TOGGLE, SELECT]} />);
     expect(screen.getByRole("heading", { name: "Variants" })).toBeInTheDocument();

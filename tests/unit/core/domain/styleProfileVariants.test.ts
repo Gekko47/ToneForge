@@ -98,6 +98,17 @@ describe("StyleProfileVariants sparse root", () => {
         },
       },
     });
+    expect(StyleProfileVariantsSchema.parse({ citation: {} })).toEqual({ citation: {} });
+    expect(StyleProfileVariantsSchema.parse({ citation: { style: "numeric" } })).toEqual({
+      citation: { style: "numeric" },
+    });
+    expect(StyleProfileVariantsSchema.parse({ citation: { internalConsistency: false } })).toEqual({
+      citation: { internalConsistency: false },
+    });
+    expect(StyleProfileVariantsSchema.safeParse({ citation: { style: "apa" } }).success).toBe(
+      false,
+    );
+    expect(StyleProfileVariantsSchema.safeParse({ citation: { bogus: true } }).success).toBe(false);
     expect(StyleProfileVariantsSchema.safeParse({ units: { bogus: true } }).success).toBe(false);
     expect(StyleProfileVariantsSchema.safeParse({ numbers: { bogus: true } }).success).toBe(false);
     expect(StyleProfileVariantsSchema.safeParse({ punctuation: { bogus: true } }).success).toBe(
@@ -173,6 +184,7 @@ describe("StyleProfileVariants sparse root", () => {
       capitalisation: { internalConsistency: true },
       abbreviations: { internalConsistency: true },
       spelling: { internalConsistency: true, enforceLocale: false, exceptions: [], preferred: {} },
+      citation: { style: "none", internalConsistency: true },
     });
 
     const sparse = StyleProfileSchema.parse({
@@ -187,6 +199,7 @@ describe("StyleProfileVariants sparse root", () => {
       capitalisation: { internalConsistency: true },
       abbreviations: { internalConsistency: true },
       spelling: { internalConsistency: true, enforceLocale: false, exceptions: [], preferred: {} },
+      citation: { style: "none", internalConsistency: true },
     });
     expect(view).not.toBe(sparse.variants);
     expect(JSON.stringify(sparse.variants)).toBe(
@@ -246,6 +259,19 @@ describe("StyleProfileVariants sparse root", () => {
       exceptions: [],
       preferred: {},
     });
+
+    const citation = StyleProfileSchema.parse({
+      ...profile,
+      variants: { citation: { style: "numeric", internalConsistency: false } },
+    });
+    expect(resolveVariants(citation).citation).toEqual({
+      style: "numeric",
+      internalConsistency: false,
+    });
+    expect(resolveVariants({ variants: { citation: {} } }).citation).toEqual({
+      style: "none",
+      internalConsistency: true,
+    });
   });
 
   it("withStyleProfileVariants omits defaults and removes the root when cleared", () => {
@@ -275,6 +301,10 @@ describe("StyleProfileVariants sparse root", () => {
     expect(pruneStyleProfileVariants({ capitalisation: {} })).toBeUndefined();
     expect(pruneStyleProfileVariants({ abbreviations: {} })).toBeUndefined();
     expect(pruneStyleProfileVariants({ spelling: {} })).toBeUndefined();
+    expect(pruneStyleProfileVariants({ citation: {} })).toBeUndefined();
+    expect(pruneStyleProfileVariants({ citation: { style: "numeric" } })).toEqual({
+      citation: { style: "numeric" },
+    });
     expect(
       pruneStyleProfileVariants({ spelling: { exceptions: [], preferred: {} } }),
     ).toBeUndefined();
@@ -367,5 +397,13 @@ describe("StyleProfileVariants sparse root", () => {
     expect(preferred).toEqual({ spelling: { preferred: { our: "a" } } });
     expect(readVariantPreferenceMap(preferred, spellingPreferred)).toEqual({ our: "a" });
     expect(writeVariantPreference(preferred, spellingPreferred, "our", "")).toBeUndefined();
+
+    const citationStyle = { section: "citation", field: "style", defaultValue: "none" };
+    expect(readVariantValue(undefined, citationStyle)).toBe("none");
+    expect(writeVariantValue(undefined, citationStyle, "none")).toBeUndefined();
+    const citationChosen = writeVariantValue(undefined, citationStyle, "author-date");
+    expect(citationChosen).toEqual({ citation: { style: "author-date" } });
+    expect(readVariantValue(citationChosen, citationStyle)).toBe("author-date");
+    expect(writeVariantValue(citationChosen, citationStyle, "none")).toBeUndefined();
   });
 });

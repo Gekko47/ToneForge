@@ -30,6 +30,7 @@ export const DOCUMENT_ONLY_RULE_IDS = [
   "language/variantSerialComma",
   "language/variantCapitalisation",
   "language/variantAbbreviations",
+  "language/variantCitations",
   "formatting/peerConsistency",
   "integrity/emptyHeading",
   "integrity/unknownStyle",

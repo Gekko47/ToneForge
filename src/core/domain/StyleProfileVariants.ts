@@ -92,6 +92,20 @@ export const PunctuationVariantsSchema = z
   .strict();
 export type PunctuationVariants = z.infer<typeof PunctuationVariantsSchema>;
 
+/** The closed citation style preference (Batch 29); absence means `none`. */
+export const CITATION_STYLES = ["none", "author-date", "numeric", "footnote"] as const;
+export type CitationStyle = (typeof CITATION_STYLES)[number];
+export const CitationStyleSchema = z.enum(CITATION_STYLES);
+
+/** Sparse `variants.citation` section (Batch 29). Defaults live in `resolveVariants`. */
+export const CitationVariantsSchema = z
+  .object({
+    style: CitationStyleSchema.optional(),
+    internalConsistency: z.boolean().optional(),
+  })
+  .strict();
+export type CitationVariants = z.infer<typeof CitationVariantsSchema>;
+
 /** The sparse persisted root. Family sections are added by later batches. */
 export const StyleProfileVariantsSchema = z
   .object({
@@ -101,6 +115,7 @@ export const StyleProfileVariantsSchema = z
     capitalisation: CapitalisationVariantsSchema.optional(),
     abbreviations: AbbreviationsVariantsSchema.optional(),
     spelling: SpellingVariantsSchema.optional(),
+    citation: CitationVariantsSchema.optional(),
   })
   .strict();
 export type StyleProfileVariants = z.infer<typeof StyleProfileVariantsSchema>;
@@ -139,6 +154,12 @@ export interface ResolvedSpellingVariants {
   readonly preferred: Readonly<Partial<Record<SpellingFamily, SpellingPreference>>>;
 }
 
+/** The resolved/default citation settings rules and the editor read. */
+export interface ResolvedCitationVariants {
+  readonly style: CitationStyle;
+  readonly internalConsistency: boolean;
+}
+
 /** The resolved/default view rules and the editor read. */
 export interface ResolvedStyleVariants {
   readonly units: ResolvedUnitsVariants;
@@ -147,6 +168,7 @@ export interface ResolvedStyleVariants {
   readonly capitalisation: ResolvedCapitalisationVariants;
   readonly abbreviations: ResolvedAbbreviationsVariants;
   readonly spelling: ResolvedSpellingVariants;
+  readonly citation: ResolvedCitationVariants;
 }
 
 export interface VariantsSource {
@@ -168,6 +190,8 @@ export function resolveVariants(profile: VariantsSource): ResolvedStyleVariants 
   const capitalisation = isPlainRecord(root.capitalisation) ? root.capitalisation : undefined;
   const abbreviations = isPlainRecord(root.abbreviations) ? root.abbreviations : undefined;
   const spelling = isPlainRecord(root.spelling) ? root.spelling : undefined;
+  const citation = isPlainRecord(root.citation) ? root.citation : undefined;
+  const citationStyle = citation?.style;
   const serialComma = punctuation?.serialComma;
   const spellingPreferred: Partial<Record<SpellingFamily, SpellingPreference>> = {};
   if (isPlainRecord(spelling?.preferred)) {
@@ -216,6 +240,16 @@ export function resolveVariants(profile: VariantsSource): ResolvedStyleVariants 
       enforceLocale: typeof spelling?.enforceLocale === "boolean" ? spelling.enforceLocale : false,
       exceptions: spellingExceptions,
       preferred: spellingPreferred,
+    },
+    citation: {
+      style:
+        citationStyle === "author-date" ||
+        citationStyle === "numeric" ||
+        citationStyle === "footnote"
+          ? citationStyle
+          : "none",
+      internalConsistency:
+        typeof citation?.internalConsistency === "boolean" ? citation.internalConsistency : true,
     },
   } as unknown as ResolvedStyleVariants;
 }

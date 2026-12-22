@@ -80,6 +80,13 @@ export {
   CAPITALISATION_SCANNER,
   findCapitalisationVariantIssues,
 } from "./capitalisation";
+export {
+  CITATION_ADAPTER,
+  CITATION_EXCLUDED_REASON,
+  CITATION_GROUP,
+  CITATION_SCANNER,
+  findCitationVariantIssues,
+} from "./citationVariants";
 export { classifyHeading, emitHeadingGroups, HEADING_GROUP_PREFIX } from "./capitalisationHeadings";
 export { NUMBER_DATE_ADAPTER, findNumberVariantIssues } from "./numberDateVariants";
 export {

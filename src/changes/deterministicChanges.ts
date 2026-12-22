@@ -145,6 +145,7 @@ export const DETERMINISTIC_REPORTED_ONLY_CATEGORIES: ReadonlySet<string> = new S
   "language.variant.punctuation.serialComma",
   "language.variant.capitalisation",
   "language.variant.abbreviation",
+  "language.variant.citation",
   /* Formatting peer consistency is a uniformity signal, never rewritten. */
   "formatting.variant.paragraph",
   "formatting.variant.heading",

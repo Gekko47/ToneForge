@@ -46,7 +46,7 @@ const FAMILY_RULES: Readonly<Record<VariantFamily, RuleInfo>> = {
     profilePath: "variants.units.internalConsistency",
   },
   citation: {
-    ruleId: "language/variantCitation",
+    ruleId: "language/variantCitations",
     category: "language.variant.citation",
     profilePath: "variants.citation.internalConsistency",
   },

@@ -12,6 +12,7 @@ import { findUnitVariantIssues } from "../../../rules/variants/unitVariants";
 import { findNumberVariantIssues } from "../../../rules/variants/numberDateVariants";
 import { findCapitalisationVariantIssues } from "../../../rules/variants/capitalisation";
 import { findAbbreviationVariantIssues } from "../../../rules/variants/abbreviations";
+import { findCitationVariantIssues } from "../../../rules/variants/citationVariants";
 import { findSpellingVariantIssues } from "../../../rules/variants/spelling/findSpellingVariants";
 import {
   findSerialCommaVariantIssues,
@@ -139,5 +140,19 @@ export const VARIANT_RULES: readonly DeterministicRule[] = [
         ruleContext,
         VARIANT_SCANNERS,
       ) as unknown as DeterministicFinding[],
+  },
+  {
+    id: "language/variantCitations",
+    group: "language",
+    scope: "text",
+    category: "language.variant.citation",
+    emits: ["language.variant.citation"],
+    filterCategories: ["language.variant.citation"],
+    profilePaths: ["variants.citation.internalConsistency", "variants.citation.style"],
+    requiresProfile: false,
+    classification: "internal_inconsistency",
+    correctable: false,
+    analyze: (ruleContext) =>
+      findCitationVariantIssues(ruleContext, VARIANT_SCANNERS) as unknown as DeterministicFinding[],
   },
 ];

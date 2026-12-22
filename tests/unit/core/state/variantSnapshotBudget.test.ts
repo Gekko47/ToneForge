@@ -340,6 +340,56 @@ describe("variant snapshot budget", () => {
     expect(Object.prototype.hasOwnProperty.call(cleared, "variants")).toBe(false);
   });
 
+  it("omits a default citation section and keeps a non-default style under half budget", () => {
+    expect(pruneStyleProfileVariants({ citation: {} })).toBeUndefined();
+    expect(resolveVariants({ variants: {} }).citation).toEqual({
+      style: "none",
+      internalConsistency: true,
+    });
+    expect(
+      writeVariantValue(
+        undefined,
+        { section: "citation", field: "style", defaultValue: "none" },
+        "none",
+      ),
+    ).toBeUndefined();
+    expect(
+      writeVariantValue(
+        undefined,
+        { section: "citation", field: "internalConsistency", defaultValue: true },
+        true,
+      ),
+    ).toBeUndefined();
+
+    const citation: StyleProfileVariants = {
+      citation: { style: "author-date", internalConsistency: false },
+    };
+    const profile = withStyleProfileVariants(createEmptyProfile("Citation variant", 1), citation);
+    const parsed = StyleProfileSchema.parse(profile);
+    expect(parsed.variants).toEqual(citation);
+    expect(JSON.stringify(parsed)).toContain('"style":"author-date"');
+
+    const records = ["House", "Legal", "Marketing"].map((name) =>
+      variantRecordWithSaves(name, REVISION_RETENTION_CAP + 10, citation),
+    );
+    records.forEach(saveProfileRecord);
+    const payload = JSON.stringify(loadState());
+    expect(payload).toContain('"style":"author-date"');
+    const bytes = new TextEncoder().encode(payload).length;
+    expect(bytes).toBeLessThan(ROAMING_SETTINGS_BUDGET_BYTES / 2);
+
+    const patched = applyProfilePatch(createEmptyProfile("Citation patch", 1), {
+      path: ["variants", "citation", "style"],
+      value: "numeric",
+    });
+    expect(JSON.stringify(patched)).toContain('"style":"numeric"');
+    const reset = applyProfilePatch(patched, {
+      path: ["variants", "citation", "style"],
+      value: "none",
+    });
+    expect(Object.prototype.hasOwnProperty.call(reset, "variants")).toBe(false);
+  });
+
   it("adds no default bytes when an already-patched field is patched again", () => {
     const base = createEmptyProfile("Adoption budget", 1);
     const patch = { path: ["variants", "punctuation", "serialComma"], value: "serial" } as const;

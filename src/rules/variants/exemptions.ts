@@ -161,6 +161,11 @@ export interface ExemptionQuery {
    * range that starts or ends with them must not exempt the glyph itself.
    */
   readonly skipQuotedExemption?: boolean;
+  /**
+   * URL/DOI presentation families compare a URL form itself, so the URL mask
+   * that covers the occurrence must not exempt it (Batch 29).
+   */
+  readonly skipUrlExemption?: boolean;
 }
 
 /** The exemption reason for one occurrence, or `undefined` when it counts. */
@@ -171,7 +176,10 @@ export function findExemptionReason(query: ExemptionQuery): ExemptionReason | un
   }
   const masked = overlappingReason(query.index.ranges, query.start, query.end);
   if (masked !== undefined) {
-    if (!(query.skipQuotedExemption === true && masked === "quoted")) return masked;
+    const waived =
+      (query.skipQuotedExemption === true && masked === "quoted") ||
+      (query.skipUrlExemption === true && masked === "url");
+    if (!waived) return masked;
   }
   if (query.skipProperNameCheck === true) return undefined;
   return isProperNameMidSentence(query.text, query.start, query.end) ? "properName" : undefined;

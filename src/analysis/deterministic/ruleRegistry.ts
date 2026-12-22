@@ -510,6 +510,8 @@ export const PROFILE_FIELD_PATHS: readonly string[] = [
   "variants.spelling.enforceLocale",
   "variants.spelling.exceptions",
   "variants.spelling.preferred",
+  "variants.citation.style",
+  "variants.citation.internalConsistency",
 ];
 
 /**

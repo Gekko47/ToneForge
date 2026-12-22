@@ -190,6 +190,8 @@ const VARIANT_PATCH_DEFAULTS: Readonly<Record<string, unknown>> = {
   "punctuation.serialComma": "unspecified",
   "spelling.internalConsistency": true,
   "spelling.enforceLocale": false,
+  "citation.style": "none",
+  "citation.internalConsistency": true,
 };
 
 function clonePlain(value: unknown): unknown {

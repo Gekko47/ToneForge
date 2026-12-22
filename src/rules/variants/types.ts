@@ -60,6 +60,8 @@ export interface VariantForm {
 export interface VariantScannerHitOptions {
   /** The hit is itself inside a quotation (a definition) and still counts. */
   readonly skipQuotedExemption?: boolean;
+  /** The hit is itself a URL/DOI form this family compares (Batch 29). */
+  readonly skipUrlExemption?: boolean;
 }
 
 /**

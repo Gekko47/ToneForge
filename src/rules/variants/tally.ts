@@ -73,6 +73,7 @@ const SKIP_PROPER_NAME_FAMILIES: ReadonlySet<VariantFamily> = new Set([
   "numbers",
   "capitalisation",
   "abbreviations",
+  "citation",
 ]);
 
 interface MutableGroup {
@@ -328,6 +329,7 @@ export function collectVariantTally(
         protectedNode: node.includedInGovernance === false,
         skipProperNameCheck: SKIP_PROPER_NAME_FAMILIES.has(mapped.family),
         skipQuotedExemption: quoteGlyph || hit.options?.skipQuotedExemption === true,
+        skipUrlExemption: hit.options?.skipUrlExemption === true,
       });
       if (reason === undefined) {
         const fresh: VariantOccurrence = mapped;

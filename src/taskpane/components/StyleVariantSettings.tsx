@@ -172,6 +172,30 @@ export const VARIANT_SETTING_DESCRIPTORS: readonly VariantSettingDescriptor[] = 
     defaultValue: "",
     families: SPELLING_FAMILIES_FOR_UI,
   },
+  {
+    id: "citation.internalConsistency",
+    section: "citation",
+    field: "internalConsistency",
+    label: "Check citation consistency across the document",
+    help: "Reports citations, labels and DOI or URL forms that mix presentation styles.",
+    control: "toggle",
+    defaultValue: true,
+  },
+  {
+    id: "citation.style",
+    section: "citation",
+    field: "style",
+    label: "Citation style",
+    help: "Sets the citation style your profile expects, or leaves it undeclared.",
+    control: "select",
+    defaultValue: "none",
+    options: [
+      { value: "none", label: "Undeclared" },
+      { value: "author-date", label: "Author-date (Smith, 2020)" },
+      { value: "numeric", label: "Numeric [1]" },
+      { value: "footnote", label: "Footnote" },
+    ],
+  },
 ];
 
 const useStyles = makeStyles({
