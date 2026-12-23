@@ -16,6 +16,8 @@ export const MARKER_CLASS_IDS = [
   "modalMedium",
   "modalWeak",
   "probabilityPhrases",
+  "confidencePhrases",
+  "limitationMarkers",
   "conditionals",
   "contractions",
   "colloquialisms",
@@ -44,6 +46,24 @@ export type MarkerRates = Readonly<Record<MarkerClassId, number>>;
 
 export type TokenPhrase = readonly string[];
 export type PhraseIndex = ReadonlyMap<string, readonly TokenPhrase[]>;
+
+export interface MarkerHitSpan {
+  readonly start: number;
+  readonly end: number;
+}
+
+export interface MarkerHit extends MarkerHitSpan {
+  readonly classId: MarkerClassId;
+  readonly sentenceIndex: number;
+  readonly sentenceInitial: boolean;
+  /** Lower-cased first word of the match. */
+  readonly word: string;
+}
+
+export interface MarkerScan {
+  readonly counts: MarkerCounts;
+  readonly hits: readonly MarkerHit[];
+}
 
 export interface MarkerClassDefinition {
   readonly id: MarkerClassId;
@@ -84,6 +104,8 @@ export const MARKER_CLASSES: Readonly<Record<MarkerClassId, MarkerClassDefinitio
   modalMedium: compileClass("modalMedium"),
   modalWeak: compileClass("modalWeak"),
   probabilityPhrases: compileClass("probabilityPhrases"),
+  confidencePhrases: compileClass("confidencePhrases"),
+  limitationMarkers: compileClass("limitationMarkers"),
   conditionals: compileClass("conditionals"),
   contractions: compileClass("contractions"),
   colloquialisms: compileClass("colloquialisms"),
@@ -177,9 +199,21 @@ function emptyCounts(): Record<MarkerClassId, number> {
   return counts;
 }
 
-/** Count every marker class over the token stream in one linear pass. */
-export function countMarkers(tokens: readonly WordToken[]): MarkerCounts {
+function isCriticalPath(tokens: readonly WordToken[], index: number): boolean {
+  const token = tokens[index];
+  const next = tokens[index + 1];
+  return (
+    token !== undefined &&
+    next !== undefined &&
+    next.lower === "path" &&
+    next.sentenceIndex === token.sentenceIndex
+  );
+}
+
+/** Scan every marker class once, exposing full counts and hit spans. */
+export function scanMarkers(tokens: readonly WordToken[]): MarkerScan {
   const counts = emptyCounts();
+  const hits: MarkerHit[] = [];
   let index = 0;
   while (index < tokens.length) {
     const token = tokens[index];
@@ -187,6 +221,10 @@ export function countMarkers(tokens: readonly WordToken[]): MarkerCounts {
       index += 1;
       continue;
     }
+    const previous = tokens[index - 1];
+    const sentenceInitial =
+      token.sentenceIndex >= 0 &&
+      (previous === undefined || previous.sentenceIndex !== token.sentenceIndex);
     let matchedBits = 0;
     const rules = PHRASE_INDEX.get(token.lower);
     if (rules !== undefined) {
@@ -194,17 +232,47 @@ export function countMarkers(tokens: readonly WordToken[]): MarkerCounts {
         if ((matchedBits & rule.bit) !== 0) return;
         if (!matchesTokenPhrase(tokens, index, rule.words)) return;
         matchedBits |= rule.bit;
+        const last = tokens[index + rule.words.length - 1];
+        if (last === undefined) return;
         counts[rule.classId] += 1;
+        hits.push({
+          classId: rule.classId,
+          start: token.start,
+          end: last.end,
+          sentenceIndex: token.sentenceIndex,
+          sentenceInitial,
+          word: token.lower,
+        });
       });
     }
     const classes = WORD_INDEX.get(token.lower);
     if (classes !== undefined) {
       classes.forEach((classId) => {
         if ((matchedBits & (CLASS_BITS.get(classId) ?? 0)) !== 0) return;
+        if (
+          classId === "evaluative" &&
+          token.lower === "critical" &&
+          isCriticalPath(tokens, index)
+        ) {
+          return;
+        }
         counts[classId] += 1;
+        hits.push({
+          classId,
+          start: token.start,
+          end: token.end,
+          sentenceIndex: token.sentenceIndex,
+          sentenceInitial,
+          word: token.lower,
+        });
       });
     }
     index += 1;
   }
-  return counts;
+  return { counts, hits };
+}
+
+/** Count every marker class over the token stream in one linear pass. */
+export function countMarkers(tokens: readonly WordToken[]): MarkerCounts {
+  return scanMarkers(tokens).counts;
 }

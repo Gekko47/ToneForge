@@ -59,7 +59,7 @@ describe("TONE_DIMENSIONS registry", () => {
 
   it("assigns the measured and model flags from the registry table", () => {
     const expected: Record<ToneDimensionId, readonly [boolean, boolean]> = {
-      T1: [true, true],
+      T1: [false, true],
       T2: [true, false],
       T3: [true, false],
       T4: [false, true],
@@ -67,7 +67,7 @@ describe("TONE_DIMENSIONS registry", () => {
       T6: [true, true],
       T7: [false, true],
       T8: [true, true],
-      T9: [true, true],
+      T9: [false, true],
       T10: [true, true],
       T11: [true, false],
       T12: [true, true],

@@ -16,6 +16,12 @@ export const RATE_PER_100_WORDS = 100;
 /** UNCALIBRATED: minimum observed words before a measured dimension applies. */
 export const MIN_WORDS_FOR_OBSERVATION = 40;
 
+/** UNCALIBRATED: words at which measured confidence becomes moderate. */
+export const MODERATE_CONFIDENCE_MIN_WORDS = 80;
+
+/** UNCALIBRATED: words at which measured confidence becomes high. */
+export const HIGH_CONFIDENCE_MIN_WORDS = 180;
+
 /** UNCALIBRATED: minimum observed words before a section profile is sufficient. */
 export const MIN_WORDS_FOR_PROFILE = 150;
 
@@ -60,6 +66,12 @@ export const TONE_MAX_ADJUDICATIONS = 24;
 
 /** UNCALIBRATED: maximum evidence spans carried by one tone issue. */
 export const TONE_MAX_EVIDENCE_SPANS = 4;
+
+/** UNCALIBRATED: maximum hit spans kept per class in the measured hit view. */
+export const TONE_HIT_SPAN_CAP = 3;
+
+/** UNCALIBRATED: maximum measured evidence spans kept per dimension. */
+export const TONE_MAX_MEASURED_EVIDENCE = 3;
 
 /** UNCALIBRATED: maximum compared-with spans carried by one tone issue. */
 export const TONE_MAX_COMPARED_WITH_SPANS = 2;

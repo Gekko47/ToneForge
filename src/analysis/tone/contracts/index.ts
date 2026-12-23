@@ -1,4 +1,5 @@
 export * from "./dimensions";
+export * from "./observedFields";
 export * from "./observation";
 export * from "./baseline";
 export * from "./issue";

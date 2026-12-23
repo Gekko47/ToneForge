@@ -25,6 +25,15 @@ describe("computeFeatures on empty and tiny inputs", () => {
     expect(features.paragraphCount).toBe(0);
     expect(features.averageParagraphWords).toBe(0);
     expect(features.maxParagraphWords).toBe(0);
+    expect(features.sentenceLengths).toEqual([]);
+    expect(features.passiveSentences).toBe(0);
+    expect(features.conditionalSentences).toBe(0);
+    expect(features.hedgeSignalCount).toBe(0);
+    expect(features.hedgeSentences).toBe(0);
+    expect(features.qualifiedSentences).toBe(0);
+    expect(features.questionSentences).toBe(0);
+    expect(features.connectiveOpeningSentences).toBe(0);
+    expect(features.hits).toEqual({});
     expect(features.toneAvoidHits).toEqual([]);
     expect(MARKER_CLASS_IDS.every((id) => features.markers[id] === 0)).toBe(true);
     expect(MARKER_CLASS_IDS.every((id) => features.markerRates[id] === 0)).toBe(true);
@@ -201,6 +210,113 @@ describe("acronyms, paragraphs, toneAvoid, rates and masks", () => {
     expect(computeFeatures(text, [], { ...options, sentences: scanSentences(text) })).toEqual(
       first,
     );
+  });
+
+  it("records sentence features, hit spans and capped hits in document order", () => {
+    const text =
+      "The review asks a question? If the schedule slips, the review may pause. " +
+      "The report notes a limitation. However, the review is complete.";
+    const features = computeFeatures(text, []);
+    expect(features.sentenceLengths).toEqual([5, 8, 5, 5]);
+    expect(features.questionSentences).toBe(1);
+    expect(features.conditionalSentences).toBe(1);
+    expect(features.hedgeSentences).toBe(1);
+    expect(features.hedgeSignalCount).toBe(1);
+    expect(features.qualifiedSentences).toBe(2);
+    expect(features.connectiveOpeningSentences).toBe(1);
+    expect(features.passiveSentences).toBe(0);
+    expect(features.hits.hedgeSignal?.map((span) => text.slice(span.start, span.end))).toEqual([
+      "may",
+    ]);
+    expect(features.hits.conditionals?.map((span) => text.slice(span.start, span.end))).toEqual([
+      "If",
+    ]);
+    expect(
+      features.hits.limitationMarkers?.map((span) => text.slice(span.start, span.end)),
+    ).toEqual(["limitation"]);
+    expect(
+      features.hits.connectiveOpening?.map((span) => text.slice(span.start, span.end)),
+    ).toEqual(["However"]);
+  });
+
+  it("exposes passive spans from auxiliary through participle", () => {
+    const text = "The report was clearly reviewed by the panel.";
+    const features = computeFeatures(text, []);
+    expect(features.hits.passive?.map((span) => text.slice(span.start, span.end))).toEqual([
+      "was clearly reviewed",
+    ]);
+    expect(features.passiveSentences).toBe(1);
+    const active = computeFeatures("The panel reviewed the report.", []);
+    expect(active.hits.passive).toBeUndefined();
+    expect(active.passiveSentences).toBe(0);
+  });
+
+  it("excludes about/above, critical path and adds can't in the token pass", () => {
+    const hedged = computeFeatures("The section above is about the report.", []);
+    expect(hedged.markers.hedges).toBe(2);
+    expect(hedged.hedgeSignalCount).toBe(0);
+    expect(hedged.hits.hedgeSignal).toBeUndefined();
+
+    const evaluativeText = "The critical path is critical.";
+    const evaluative = computeFeatures(evaluativeText, []);
+    expect(evaluative.markers.evaluative).toBe(1);
+    expect(
+      evaluative.hits.evaluative?.map((span) => evaluativeText.slice(span.start, span.end)),
+    ).toEqual(["critical"]);
+    expect(
+      evaluativeText.slice(
+        evaluative.hits.evaluative?.[0]?.start ?? 0,
+        evaluative.hits.evaluative?.[0]?.end ?? 0,
+      ),
+    ).toBe("critical");
+
+    expect(computeFeatures("The panel can't agree.", []).markers.contractions).toBe(1);
+  });
+
+  it("counts may/might/could once as hedge signal and never can", () => {
+    const text = "The panel may decide, might revise, could wait and can proceed.";
+    const features = computeFeatures(text, []);
+    expect(features.hedgeSignalCount).toBe(3);
+    expect(features.hedgeSentences).toBe(1);
+    expect(features.markers.modalWeak).toBe(4);
+    expect(features.hits.hedgeSignal?.map((span) => text.slice(span.start, span.end))).toEqual([
+      "may",
+      "might",
+      "could",
+    ]);
+  });
+
+  it("filters excluded hedges before the hit-span cap", () => {
+    const text =
+      "The section above and the table above and the note above and the figure above may apply.";
+    const features = computeFeatures(text, []);
+    expect(features.markers.hedges).toBe(4);
+    expect(features.hedgeSignalCount).toBe(1);
+    expect(features.hits.hedgeSignal?.map((span) => text.slice(span.start, span.end))).toEqual([
+      "may",
+    ]);
+  });
+
+  it("filters sentence-initial connectives before the hit-span cap", () => {
+    const text =
+      "The report notes one point however the record is clear. " +
+      "The report notes two points however the record is clear. " +
+      "The report notes three points however the record is clear. " +
+      "The report notes four points however the record is clear. " +
+      "However the fifth point is clear.";
+    const features = computeFeatures(text, []);
+    expect(features.markers.connectiveContrastive).toBe(5);
+    expect(features.hits.connectiveContrastive).toHaveLength(3);
+    expect(features.connectiveOpeningSentences).toBe(1);
+    const opening = features.hits.connectiveOpening ?? [];
+    expect(opening.map((span) => text.slice(span.start, span.end))).toEqual(["However"]);
+  });
+
+  it("caps marker hit spans per class in document order", () => {
+    const text = "The panel clearly clearly clearly clearly agrees.";
+    const features = computeFeatures(text, []);
+    expect(features.markers.boosters).toBe(4);
+    expect(features.hits.boosters).toHaveLength(3);
   });
 
   it("constructs no regex inside token or sentence helpers", () => {

@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { SectionFunctionSchema } from "../../structure/types";
 import { ToneDimensionIdSchema } from "./dimensions";
+import { ObservedValueSchema, type ObservedValue } from "./observedFields";
 
 export const ConfidenceLabelSchema = z.enum(["low", "moderate", "high"]);
 export type ConfidenceLabel = z.infer<typeof ConfidenceLabelSchema>;
@@ -49,7 +50,7 @@ export const ModelEvidenceSpanSchema = z
   });
 export type ModelEvidenceSpan = z.infer<typeof ModelEvidenceSpanSchema>;
 
-export interface ObservedDimension<V = unknown> {
+export interface ObservedDimension<V = ObservedValue> {
   readonly dimension: z.infer<typeof ToneDimensionIdSchema>;
   readonly values: readonly V[];
   readonly applicable: boolean;
@@ -71,7 +72,7 @@ export function createObservedDimensionSchema<V extends z.ZodTypeAny>(valueSchem
     .strict();
 }
 
-export const ObservedDimensionSchema = createObservedDimensionSchema(z.unknown());
+export const ObservedDimensionSchema = createObservedDimensionSchema(ObservedValueSchema);
 
 export const SegmentObservationSchema = z
   .object({

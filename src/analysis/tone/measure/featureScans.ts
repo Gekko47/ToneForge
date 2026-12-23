@@ -6,6 +6,7 @@
  * new module within the repository's 300-line target. Every helper is linear
  * and builds no regex per token or sentence.
  */
+import type { SentenceSpan } from "../../structure/sentences";
 import { LONG_SENTENCE_WORDS } from "../constants";
 import { SUBORDINATION_MARKERS } from "./featureLexicons";
 import { matchesTokenPhrase } from "./markers";
@@ -22,8 +23,14 @@ export interface RepeatedOpener {
   readonly count: number;
 }
 
+export interface TokenSpan {
+  readonly start: number;
+  readonly end: number;
+}
+
 export interface SentenceSummary {
   readonly count: number;
+  readonly lengthOrder: readonly number[];
   readonly medianWords: number;
   readonly p90Words: number;
   readonly longSentenceCount: number;
@@ -63,9 +70,10 @@ export function summariseSentences(tokens: readonly WordToken[]): SentenceSummar
       firstWordBySentence.set(token.sentenceIndex, token.lower);
     }
   });
-  const sortedCounts = wordsBySentence
-    .filter((count): count is number => typeof count === "number" && count > 0)
-    .sort((left, right) => left - right);
+  const lengthOrder = wordsBySentence.filter(
+    (count): count is number => typeof count === "number" && count > 0,
+  );
+  const sortedCounts = [...lengthOrder].sort((left, right) => left - right);
   const openerCounts = new Map<string, number>();
   firstWordBySentence.forEach((opener) => {
     openerCounts.set(opener, (openerCounts.get(opener) ?? 0) + 1);
@@ -82,6 +90,7 @@ export function summariseSentences(tokens: readonly WordToken[]): SentenceSummar
   );
   return {
     count: sortedCounts.length,
+    lengthOrder,
     medianWords: medianOf(sortedCounts),
     p90Words: p90Of(sortedCounts),
     longSentenceCount: sortedCounts.filter((count) => count > LONG_SENTENCE_WORDS).length,
@@ -135,12 +144,17 @@ function isAcronymSurface(text: string): boolean {
   return true;
 }
 
-export function countAcronyms(tokens: readonly WordToken[]): number {
-  let count = 0;
+/** Acronym token spans, in document order. */
+export function acronymSpans(tokens: readonly WordToken[]): TokenSpan[] {
+  const spans: TokenSpan[] = [];
   tokens.forEach((token) => {
-    if (isAcronymSurface(token.text)) count += 1;
+    if (isAcronymSurface(token.text)) spans.push({ start: token.start, end: token.end });
   });
-  return count;
+  return spans;
+}
+
+export function countAcronyms(tokens: readonly WordToken[]): number {
+  return acronymSpans(tokens).length;
 }
 
 interface ParagraphRange {
@@ -237,4 +251,46 @@ export function detectToneAvoidHits(
       left.start - right.start || left.end - right.end || compareStrings(left.term, right.term),
   );
   return hits;
+}
+
+const QUESTION_CLOSING = new Set(["'", '"', "\u2019", "\u201d", ")", "]", "}", "\u00bb"]);
+
+function isWhitespaceCode(code: number): boolean {
+  return code <= 32 || code === 160 || code === 8239;
+}
+
+function questionTerminatorPosition(text: string, start: number, end: number): number {
+  let index = end - 1;
+  while (index >= start) {
+    const code = text.charCodeAt(index);
+    if (isWhitespaceCode(code) || QUESTION_CLOSING.has(text.charAt(index))) {
+      index -= 1;
+      continue;
+    }
+    break;
+  }
+  return index >= start && text.charAt(index) === "?" ? index : -1;
+}
+
+/** Count sentences ending with an unmasked question mark. */
+export function countQuestionSentences(
+  text: string,
+  sentences: readonly SentenceSpan[],
+  masks: readonly NormalizedOffsetRange[],
+  presentSentences: ReadonlySet<number>,
+): number {
+  let count = 0;
+  let maskCursor = 0;
+  sentences.forEach((span) => {
+    if (!presentSentences.has(span.index)) return;
+    const position = questionTerminatorPosition(text, span.start, span.end);
+    if (position < 0) return;
+    while (maskCursor < masks.length && (masks[maskCursor]?.end ?? 0) <= position) {
+      maskCursor += 1;
+    }
+    const mask = masks[maskCursor];
+    if (mask !== undefined && mask.start <= position && position < mask.end) return;
+    count += 1;
+  });
+  return count;
 }

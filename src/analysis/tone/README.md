@@ -2,17 +2,23 @@
 
 Tone review is the bounded model-assisted engine that compares how a document
 communicates against the document's own dominant behaviour and, when populated,
-the resolved style profile. This module currently contains contracts only; the
-measurement, segmentation, baseline, model and presentation stages arrive in
-later batches.
+the resolved style profile. Batches 6–7 established the contracts, registry and
+consent; Batches 33–35 added section classification, the measured feature pass
+and measured dimensions. Segmentation, model profiling, baseline resolution,
+comparison, adjudication and presentation arrive in later batches.
 
 ## Purpose
 
 - Define the closed T1–T16 dimension registry, subcategory vocabulary and the
   issue, report, baseline, observation and request contracts.
+- Classify section function from headings and measure local tone features and
+  dimensions: T2, T3, T5, T6, T8, T10, T11, T12, T13 and T15 emit measured
+  observations (T5/T6/T8/T10/T12 are hybrid); T1, T4, T7, T9, T14 and T16 are
+  model-only.
 - Keep the engine's qualitative vocabulary separate from the persisted semantic
   profile: `ObservedStance` maps to canonical `ToneTrait` values through a
-  compatibility table.
+  compatibility table, and observed values use the closed `ObservedFieldId`
+  vocabulary in [`contracts/observedFields.ts`](contracts/observedFields.ts).
 - Make the document the default baseline and the populated profile an explicit
   overlay, with no per-run baseline-mode choice.
 
@@ -25,7 +31,13 @@ later batches.
 - Issue explanations reject replacement-quote phrasing; Tone never presents a
   model sentence as an executable replacement.
 - `analysis/structure/types.ts` holds the shared section-function vocabulary;
-  `buildStructure` arrives in Batch 14.
+  the shared structure module and sentence scanner exist from Batch 14.
+- The measured layer is pure and synchronous: `measure/bands.ts` owns the
+  uncalibrated mapping thresholds plus `HEDGE_MODALS`/`HEDGE_EXCLUDED`,
+  `measure/features.ts` runs the single token pass, `measure/measuredFields.ts`,
+  `measure/measuredEvidence.ts` and `measure/measuredDimensions.ts` map features
+  to `ObservedDimension`s and exact-slice evidence windows. No provider, Word,
+  store or UI module is imported by this layer.
 
 ## Data flow
 

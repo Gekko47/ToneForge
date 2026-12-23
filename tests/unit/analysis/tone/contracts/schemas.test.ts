@@ -135,6 +135,11 @@ describe("ToneIssueSchema", () => {
     ).toBe(false);
   });
 
+  it("rejects expected and correctionAvailable fields", () => {
+    expect(ToneIssueSchema.safeParse({ ...ISSUE, expected: "replacement" }).success).toBe(false);
+    expect(ToneIssueSchema.safeParse({ ...ISSUE, correctionAvailable: true }).success).toBe(false);
+  });
+
   it("defaults empty optional arrays and preserves comparison provenance", () => {
     const parsed = ToneIssueSchema.parse({
       ...ISSUE,
@@ -160,7 +165,7 @@ describe("Observation and report contracts", () => {
       dimensions: [
         {
           dimension: "T6",
-          values: ["cautious qualification"],
+          values: [{ field: "qualificationStyle.frequency", value: "occasional" }],
           applicable: true,
           origin: "hybrid",
           confidence: "moderate",

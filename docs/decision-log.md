@@ -7579,10 +7579,12 @@ run start:desktop:json -- --app Word` exited **1** with the actionable
     `ResolvedPolicy.governance.editorial.explicitFields` remain authoritative
     as whole dimensions; the run resolves policy once and binds provenance
     (document revision, profile ID/revision, governance ID/version). Measured
-    local stages cover T2, T3, T11, T13 and measurable parts of T5, T8, T9, T10,
-    T12 and T15; the model only interprets T1, T4, T6, T7, T14, T16 and the
-    interpretive parts of T5/T8/T9/T10/T12 plus section function when the
-    lexicon returns `unknown` (D13). R's D12 per-run three-mode baseline choice
+    local stages emit T2, T3, T5, T6, T8, T10, T11, T12, T13 and T15; T5, T6,
+    T8, T10 and T12 are hybrid, combining measured observations with model
+    context. T1, T4, T7, T9, T14 and T16 are model-only; the model also
+    interprets the hybrid context and section function when the lexicon returns
+    `unknown` (D13, amended by Batch 35 decision A1). R's D12 per-run
+    three-mode baseline choice
     is superseded by ADR-0167 (document-first baseline, selected tiers,
     Quick/Full).
   - **Non-goals.** No automatic rewrite, no external fact-checking or source

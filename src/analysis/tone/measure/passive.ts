@@ -14,9 +14,18 @@ import {
 } from "./featureLexicons";
 import type { WordToken } from "./tokenise";
 
+export interface PassiveSpan {
+  readonly start: number;
+  readonly end: number;
+}
+
 export interface PassiveSummary {
   readonly candidateCount: number;
   readonly agentlessCount: number;
+  /** Span from the auxiliary start through the participle end per candidate. */
+  readonly spans: readonly PassiveSpan[];
+  /** Sentences with at least one passive candidate, counted from tokens. */
+  readonly candidateSentenceCount: number;
 }
 
 function isParticiple(word: string): boolean {
@@ -71,6 +80,8 @@ function buildNextBy(tokens: readonly WordToken[]): number[] {
 
 export function summarisePassive(tokens: readonly WordToken[]): PassiveSummary {
   const nextBy = buildNextBy(tokens);
+  const spans: PassiveSpan[] = [];
+  const candidateSentences = new Set<number>();
   let candidateCount = 0;
   let agentlessCount = 0;
   let index = 0;
@@ -81,9 +92,17 @@ export function summarisePassive(tokens: readonly WordToken[]): PassiveSummary {
       if (participleIndex >= 0) {
         candidateCount += 1;
         if ((nextBy[participleIndex] ?? -1) === -1) agentlessCount += 1;
+        const participle = tokens[participleIndex];
+        if (participle !== undefined) spans.push({ start: token.start, end: participle.end });
+        if (token.sentenceIndex >= 0) candidateSentences.add(token.sentenceIndex);
       }
     }
     index += 1;
   }
-  return { candidateCount, agentlessCount };
+  return {
+    candidateCount,
+    agentlessCount,
+    spans,
+    candidateSentenceCount: candidateSentences.size,
+  };
 }

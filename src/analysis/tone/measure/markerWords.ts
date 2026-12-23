@@ -32,10 +32,12 @@ export const MARKER_WORDS: Readonly<Record<MarkerClassId, readonly string[]>> = 
   modalMedium: words("should would ought"),
   modalWeak: words("may might could can"),
   probabilityPhrases: words("probably likely unlikely possibly perhaps maybe presumably probable"),
+  confidencePhrases: words(""),
+  limitationMarkers: words("limitation limitations"),
   conditionals: words("if unless otherwise whenever"),
   contractions: words(`
     don't doesn't didn't isn't aren't wasn't weren't won't wouldn't couldn't
-    shouldn't mustn't hasn't haven't hadn't it's that's there's here's what's
+    shouldn't mustn't hasn't haven't hadn't can't it's that's there's here's what's
     who's let's i'm i've i'll i'd you're you've you'll you'd we're we've we'll
     we'd they're they've they'll they'd he's she's he'd she'd he'll she'll
   `),

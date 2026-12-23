@@ -16,6 +16,8 @@ const CLASS_SAMPLES: readonly (readonly [MarkerClassId, string])[] = [
   ["modalMedium", "The panel should decide."],
   ["modalWeak", "The panel might decide."],
   ["probabilityPhrases", "The change is likely."],
+  ["confidencePhrases", "High confidence was reported."],
+  ["limitationMarkers", "The report notes a limitation."],
   ["conditionals", "If the schedule slips, the review follows."],
   ["contractions", "The panel doesn't agree."],
   ["colloquialisms", "The report is basically finished."],

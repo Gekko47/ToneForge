@@ -49,6 +49,49 @@ export const MARKER_PHRASES: Readonly<Record<MarkerClassId, readonly string[]>> 
     the likelihood of
     a chance of
   `),
+  confidencePhrases: phrases(`
+    high confidence
+    medium confidence
+    moderate confidence
+    low confidence
+    degree of confidence
+    level of confidence
+    confidence level
+    i am confident
+    we are confident
+    i am satisfied
+    we are satisfied
+    i am certain
+    we are certain
+    balance of probabilities
+    beyond reasonable doubt
+    with certainty
+    reasonable certainty
+    cannot be certain
+    not certain
+  `),
+  limitationMarkers: phrases(`
+    limited information
+    limited evidence
+    limited data
+    insufficient information
+    insufficient evidence
+    insufficient data
+    cannot confirm
+    unable to confirm
+    cannot determine
+    unable to determine
+    not been verified
+    have not verified
+    not independently verified
+    outside the scope
+    beyond the scope
+    in the absence of
+    has not been provided
+    have not been provided
+    relied upon
+    relying on
+  `),
   conditionals: phrases(`
     provided that
     subject to
