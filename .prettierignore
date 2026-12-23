@@ -44,7 +44,7 @@ plans/deterministic-language-linguistic-audit.md
 # These are specification and execution-plan documents authored outside the
 # repository's Prettier settings. Batch 1 archives the reviewed and v2 plans
 # verbatim and keeps their originals in `plans/`; reformatting them would edit
-# the approved input rather than the code. Exclude the three plan documents so
+# the approved input rather than the code. Exclude these plan inputs so
 # the format gate checks the implementation and the formatted docs this plan
 # writes, and verbatim archival stays possible. Remove these entries when the
 # plans are superseded and archived as historical text.
@@ -53,3 +53,5 @@ plans/toneforge-three-engine-implementation-plan-reviewed.md
 plans/toneforge-three-engine-implementation-plan-v2.md
 plans/archive/toneforge-three-engine-implementation-plan-reviewed.md
 plans/archive/toneforge-three-engine-implementation-plan-v2.md
+plans/toneforge-batch35-decisions-and-blockers.md
+plans/toneforge-findings-ux-spec.md
