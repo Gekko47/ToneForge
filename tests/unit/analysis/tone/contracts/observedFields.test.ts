@@ -43,6 +43,20 @@ describe("ObservedValue vocabulary", () => {
     ).toEqual(["lexicalPreferences.toneAvoidHits"]);
   });
 
+  it("rejects a missing or undefined value for every field id", () => {
+    OBSERVED_FIELD_IDS.forEach((field) => {
+      expect(ObservedValueSchema.safeParse({ field }).success, `${field} absent`).toBe(false);
+      expect(
+        ObservedValueSchema.safeParse({ field, value: undefined }).success,
+        `${field} undefined`,
+      ).toBe(false);
+      expect(
+        ObservedValueSchema.safeParse({ field, value: VALID_VALUES[field] }).success,
+        `${field} valid`,
+      ).toBe(true);
+    });
+  });
+
   it("validates every profile field against its semantic-profile values", () => {
     OBSERVED_FIELD_IDS.filter((field) => OBSERVED_FIELD_KINDS[field] === "profile").forEach(
       (field) => {

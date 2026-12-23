@@ -77,7 +77,10 @@ export interface ObservedValue {
 }
 
 function fieldOption<S extends z.ZodTypeAny>(field: ObservedFieldId, value: S) {
-  return z.object({ field: z.literal(field), value }).strict();
+  // Semantic-profile fields default in the persisted profile shape; an observed
+  // value is required, so strip the default before validating the branch.
+  const required = value instanceof z.ZodDefault ? value.removeDefault() : value;
+  return z.object({ field: z.literal(field), value: required }).strict();
 }
 
 export const ObservedValueSchema = z.union([
