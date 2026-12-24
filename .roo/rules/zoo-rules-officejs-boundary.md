@@ -102,6 +102,10 @@ Mutations still flow only through `ChangePlan` → `revisionAdapter`.
 `tests/unit/architecture/workspaceServices.test.ts`;
 `src/taskpane/workspace/services/**`; `src/taskpane/workspace/recheck/**`.
 
+**Changing a figure.** Only `valueAlignmentApply.ts` sets `Change.replacesValue`.
+It lets the preservation check accept a changed number when the author chose it
+(`src/word/authorisedValueChange.ts`); never widen it or set it from model output.
+
 ## Referenced resources
 
 - `src/shared/office/officeHelpers.ts` — `runInWord`, `isOfficeReady`, `context`

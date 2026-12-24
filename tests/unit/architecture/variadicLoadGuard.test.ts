@@ -147,6 +147,8 @@ function bareLoadDoubleFiles(): string[] {
 const PERMISSIVE_DOUBLE_ALLOWLIST: readonly string[] = [
   "tests/integration/reformatOrchestrator.test.ts",
   "tests/integration/semanticReviewApply.test.ts",
+  // Same host shape as semanticReviewApply, with a ranged write.
+  "tests/integration/valueAlignmentApply.test.ts",
   "tests/unit/analysis/analysisContext.test.ts",
   "tests/unit/word/analysisAcquisitionCoordinates.test.ts",
   "tests/unit/word/capabilityProbe.test.ts",

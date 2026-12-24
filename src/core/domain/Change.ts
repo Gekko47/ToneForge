@@ -194,6 +194,8 @@ export const ChangeSchema = z
     approvalState: z.enum(["notRequired", "pending", "approved", "rejected"]).optional(),
     dependsOn: z.array(z.string().uuid()).optional(),
     precondition: ChangePreconditionSchema.optional(),
+    /** The author chose to replace a stated value; see `mayReplaceNumber`. */
+    replacesValue: z.boolean().optional(),
   })
   .superRefine((change, ctx) => {
     const result = ChangePayloadSchema.safeParse({ type: change.type, payload: change.payload });

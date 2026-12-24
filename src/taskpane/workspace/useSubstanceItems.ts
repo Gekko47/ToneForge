@@ -12,6 +12,7 @@ import type { WorkspaceStore } from "./queueStore";
 import type { ReviewItem } from "./reviewItem";
 import type { ResolutionOption } from "./resolutions";
 import { useSubstanceReplacement } from "./useSubstanceReplacement";
+import { useValueAlignment } from "./useValueAlignment";
 
 /** Move to one statement; the engine names no side, so the author's click does. */
 async function goToStatement(issue: ConsistencyIssue, side: StatementSide): Promise<void> {
@@ -30,6 +31,8 @@ export function useSubstanceItems(
   store: WorkspaceStore,
 ): SubstanceQueue {
   const replacement = useSubstanceReplacement(store);
+  const alignment = useValueAlignment(store);
+  const openAlignment = alignment.open;
   const [chosen, setChosen] = useState<Readonly<Record<string, StatementSide>>>({});
   const dispatchRef = useRef<SubstanceQueue["dispatch"]>(() => undefined);
   const openReplacement = replacement.open;
@@ -56,6 +59,10 @@ export function useSubstanceItems(
       },
       notConflict: (group) => {
         store.setStatus(group.key, "notAnIssue", "Not a conflict.");
+      },
+      makeMatch: (group, keep) => {
+        const lead = group.issues[0];
+        if (lead !== undefined) openAlignment(group.key, lead, keep);
       },
       goTo: (group, side) => {
         const lead = group.issues[0];
@@ -87,11 +94,14 @@ export function useSubstanceItems(
     });
     dispatchRef.current = presenter.onResolution;
     store.setItems("substance", presenter.items);
-  }, [report, store, chosen, openReplacement]);
+  }, [report, store, chosen, openReplacement, openAlignment]);
 
   const dispatch = useCallback<SubstanceQueue["dispatch"]>((item, resolution) => {
     dispatchRef.current(item, resolution);
   }, []);
 
-  return { dispatch, panelFor: replacement.panelFor };
+  const panelFor = (key: string): React.ReactNode =>
+    alignment.panelFor(key) ?? replacement.panelFor(key);
+
+  return { dispatch, panelFor };
 }

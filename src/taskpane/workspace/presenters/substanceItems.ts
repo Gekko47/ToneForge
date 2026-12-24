@@ -11,6 +11,7 @@ export const SUBSTANCE_RESOLUTION_IDS = {
   notConflict: "substance-not-conflict",
   goTo: "substance-go-to",
   goToB: "substance-go-to-b",
+  makeMatch: "substance-make-match",
   replace: "substance-replace",
   skip: "substance-skip",
   copySummary: "substance-copy-summary",
@@ -25,6 +26,8 @@ export interface SubstanceItemActions {
   goTo?: (group: ConsistencyIssueGroup, side: StatementSide) => void;
   /** Write new wording for one statement, after the other was chosen. */
   replace?: (group: ConsistencyIssueGroup, side: StatementSide) => void;
+  /** Propose changing the value of the statement that was not kept. */
+  makeMatch?: (group: ConsistencyIssueGroup, keep: StatementSide) => void;
   /** The statement the author has decided to keep, if any. */
   chosen?: (group: ConsistencyIssueGroup) => StatementSide | null;
   skip?: (group: ConsistencyIssueGroup) => void;
@@ -171,6 +174,27 @@ function replaceOption(
   };
 }
 
+function makeMatchOption(
+  group: ConsistencyIssueGroup,
+  actions: SubstanceItemActions,
+): ResolutionOption {
+  const chosen = actions.chosen?.(group) ?? null;
+  const verified = (leadOf(group).verification?.tier ?? "possible") !== "possible";
+  const reason = !verified
+    ? "This difference is not confirmed, so there is nothing to copy across."
+    : chosen === null
+      ? CHOOSE_FIRST
+      : "Changing the value is not available in this view.";
+  return decisionOption(
+    SUBSTANCE_RESOLUTION_IDS.makeMatch,
+    "edit",
+    "Make this match",
+    "Preview changing only the value in the other statement.",
+    reason,
+    verified && chosen !== null && actions.makeMatch !== undefined,
+  );
+}
+
 function resolutionsFor(
   group: ConsistencyIssueGroup,
   actions: SubstanceItemActions,
@@ -211,6 +235,7 @@ function resolutionsFor(
     ),
     goToOption(SUBSTANCE_RESOLUTION_IDS.goTo, "Go to statement A", ranges !== undefined, actions),
     goToOption(SUBSTANCE_RESOLUTION_IDS.goToB, "Go to statement B", ranges !== undefined, actions),
+    makeMatchOption(group, actions),
     replaceOption(group, actions),
     decisionOption(
       SUBSTANCE_RESOLUTION_IDS.skip,
@@ -342,6 +367,11 @@ export function buildSubstanceItems(
       case SUBSTANCE_RESOLUTION_IDS.goToB:
         actions.goTo?.(group, "right");
         return;
+      case SUBSTANCE_RESOLUTION_IDS.makeMatch: {
+        const kept = actions.chosen?.(group) ?? null;
+        if (kept !== null) actions.makeMatch?.(group, kept);
+        return;
+      }
       case SUBSTANCE_RESOLUTION_IDS.replace: {
         const chosen = actions.chosen?.(group) ?? null;
         if (chosen !== null) actions.replace?.(group, chosen === "left" ? "right" : "left");

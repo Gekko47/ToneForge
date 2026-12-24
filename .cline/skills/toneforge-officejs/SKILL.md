@@ -76,6 +76,10 @@ includes it.
 - Always call `context.sync()` after loading properties.
 - Wrap host calls in try/catch and record failures as capability flags (see `src/word/capabilityProbe.ts` — non-destructive).
 
+**Changing a figure.** Only `valueAlignmentApply.ts` sets `Change.replacesValue`.
+It lets the preservation check accept a changed number when the author chose it
+(`src/word/authorisedValueChange.ts`); never widen it or set it from model output.
+
 ## Reading
 
 - `src/word/analysisAcquisition.ts` — the production single-pass analysis read, producing identity, structured nodes, formatting provenance, and explicit unsupported scope.

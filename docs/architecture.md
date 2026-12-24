@@ -165,6 +165,10 @@ identity, engine ownership, lens vocabulary and resolution-path contract.
   workspace service layer); Tone's author replacement uses the existing
   semantic apply crossing with the additive optional `source: "user"`
   provenance and preservation gates. None adds a `FindingKind` or a write path.
+- **Author-decided figures:** the apply-time preservation check refuses any
+  write that drops a number. `src/word/authorisedValueChange.ts` excuses digits
+  only, for a `replacesValue` change that is user-sourced, approved,
+  character-ranged and no longer than one value. Links and acronyms still refuse.
 
 ### Troubleshooting registry boundary
 

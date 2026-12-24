@@ -38,6 +38,10 @@ re-checks freshness by hash, refuses conflicts and protected ranges, establishes
 managed Track Changes, applies in reverse offset order, then reads back — and
 reports mutation and verification outcomes separately.
 
+**Changing a figure.** Only `valueAlignmentApply.ts` sets `Change.replacesValue`.
+It lets the preservation check accept a changed number when the author chose it
+(`src/word/authorisedValueChange.ts`); never widen it or set it from model output.
+
 ### 3. Do not reintroduce a mutation bypass
 
 The Stage 18 smoke helpers were deleted because they made the user-facing claim

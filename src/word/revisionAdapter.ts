@@ -8,6 +8,7 @@
  * for every change. This prevents silent success on unproven revision behavior.
  */
 
+import { mayReplaceNumber } from "./authorisedValueChange";
 import { runInWord, toWordRangeBounds } from "../shared/office/officeHelpers";
 import { ChangePlanSchema, type ChangePlan } from "../core/domain/ChangePlan";
 import { type Change, type ChangeRange } from "../core/domain/Change";
@@ -1577,7 +1578,9 @@ export function validatePlanBeforeApply(
           : undefined;
     const proposed = change.type === "deleteRange" ? "" : change.payload["text"];
     if (typeof original !== "string" || typeof proposed !== "string") return;
-    const missing = preservationLiterals(original).filter((literal) => !proposed.includes(literal));
+    const missing = preservationLiterals(original).filter(
+      (literal) => !proposed.includes(literal) && !mayReplaceNumber(change, literal),
+    );
     if (missing.length > 0) {
       problems.push(`Change ${change.id} would remove preserved content: ${missing.join(", ")}`);
     }

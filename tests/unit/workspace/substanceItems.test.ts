@@ -85,6 +85,7 @@ describe("substanceItems presenter", () => {
       "Not a conflict",
       "Go to statement A",
       "Go to statement B",
+      "Make this match",
       "Write a replacement",
       "Acknowledge and skip",
       "Copy summary",
@@ -92,7 +93,34 @@ describe("substanceItems presenter", () => {
     // Rewording waits for the decision about which statement to keep.
     expect(
       first?.resolutions.filter((resolution) => !resolution.enabled).map((r) => r.disabledReason),
-    ).toEqual([CHOOSE_FIRST]);
+    ).toEqual([
+      "This difference is not confirmed, so there is nothing to copy across.",
+      CHOOSE_FIRST,
+    ]);
+  });
+
+  it("offers to match a confirmed value only after the author chooses, and names the kept side", () => {
+    const issue = locatableIssue({
+      verification: { tier: "direct", confidence: "high", label: "found by direct comparison" },
+    });
+    const makeMatch = vi.fn();
+    let chosen: "left" | "right" | null = null;
+    const build = () =>
+      buildSubstanceItems(groupConsistencyIssues([issue]), {
+        ...actions(),
+        makeMatch,
+        chosen: () => chosen,
+      });
+    const option = (result: ReturnType<typeof build>) =>
+      result.items[0]!.resolutions.find((r) => r.id === SUBSTANCE_RESOLUTION_IDS.makeMatch)!;
+
+    expect(option(build()).disabledReason).toBe(CHOOSE_FIRST);
+
+    chosen = "right";
+    const result = build();
+    expect(option(result).enabled).toBe(true);
+    result.onResolution(result.items[0]!, option(result));
+    expect(makeMatch).toHaveBeenCalledWith(expect.anything(), "right");
   });
 
   it("explains the check, statements and repeated reports in the details rows", () => {

@@ -71,6 +71,13 @@ Findings (deterministic, formatting, semantic, consistency)
 4. Add a test that fails if the gate is removed. The defect this protects against is fail-open by omission, so assert the refusal, not just the happy path.
 5. If the change alters what "reviewed" means, update the wording in [`docs/ux-state-matrix.md`](../../../docs/ux-state-matrix.md:1) and the review gate.
 
+## Value alignment (no finding)
+
+"Make this match" in the Substance lens builds one approved character change in
+[`valueAlignmentApply.ts`](../../../src/reformat/valueAlignmentApply.ts:1) and
+sends it through `applyReviewedPlan`. It creates no finding, and proposals are
+pure (`src/analysis/consistency/alignment/`).
+
 ## Testing
 
 Deterministic planning and gates are pure: test directly under `tests/unit/changes/`

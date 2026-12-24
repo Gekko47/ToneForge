@@ -9,7 +9,9 @@ import type { ConsistencyCheckId } from "../contracts";
 /** Only the checks that compare stated values. */
 const VALUE_CHECKS: readonly ConsistencyCheckId[] = ["C2", "C3", "C6"];
 
-interface Quoted {
+export interface Quoted {
+  /** The exact stretch of the quote that states the value. */
+  readonly raw: string;
   readonly kind: "date" | "number";
   readonly value: number;
   /** Unit or currency word, lowercased; empty when bare. */
@@ -26,11 +28,17 @@ const ISO_DATE = /\b(\d{4})-(\d{2})-(\d{2})\b/g;
 const LONG_DATE = new RegExp(`\\b(\\d{1,2}) (${MONTHS.join("|")}) (\\d{4})\\b`, "gi");
 const NUMBER = /([£$€])?\s?(\d[\d,]*(?:\.\d+)?)\s?(%|[a-z]{1,12}\b)?/gi;
 const APPROXIMATE = /\b(about|approximately|approx\.?|around|roughly|some|circa)\s*[£$€]?$/i;
+const MULTIPLIERS: Readonly<Record<string, number>> = {
+  thousand: 1e3,
+  million: 1e6,
+  billion: 1e9,
+};
 /** Words that follow a number without being its unit. */
 const NOT_UNITS = new Set(["and", "or", "of", "in", "on", "the", "to", "for", "by", "was", "is"]);
 
 function dates(text: string): Quoted[] {
-  const found = (year: number, month: number, day: number): Quoted => ({
+  const found = (raw: string, year: number, month: number, day: number): Quoted => ({
+    raw,
     kind: "date",
     value: Date.UTC(year, month, day),
     unit: "",
@@ -38,9 +46,11 @@ function dates(text: string): Quoted[] {
     approximate: false,
   });
   return [
-    ...[...text.matchAll(ISO_DATE)].map((m) => found(Number(m[1]), Number(m[2]) - 1, Number(m[3]))),
+    ...[...text.matchAll(ISO_DATE)].map((m) =>
+      found(m[0], Number(m[1]), Number(m[2]) - 1, Number(m[3])),
+    ),
     ...[...text.matchAll(LONG_DATE)].map((m) =>
-      found(Number(m[3]), MONTHS.indexOf((m[2] ?? "").toLowerCase()), Number(m[1])),
+      found(m[0], Number(m[3]), MONTHS.indexOf((m[2] ?? "").toLowerCase()), Number(m[1])),
     ),
   ];
 }
@@ -52,10 +62,13 @@ export function quotedValues(text: string): Quoted[] {
   return [...text.matchAll(NUMBER)].map((match) => {
     const digits = (match[2] ?? "").replace(/,/g, "");
     const word = (match[3] ?? "").toLowerCase();
+    const scale = MULTIPLIERS[word];
+    const stated = match[0].trim();
     return {
+      raw: NOT_UNITS.has(word) ? stated.slice(0, -word.length).trim() : stated,
       kind: "number" as const,
-      value: Number(digits),
-      unit: match[1] ?? (NOT_UNITS.has(word) ? "" : word),
+      value: Number(digits) * (scale ?? 1),
+      unit: match[1] ?? (NOT_UNITS.has(word) || scale !== undefined ? "" : word),
       decimals: digits.split(".")[1]?.length ?? 0,
       approximate: APPROXIMATE.test(text.slice(0, match.index).trimEnd()),
     };

@@ -47,7 +47,7 @@
   "src/word/capabilityProbe.ts": 648,
   "src/word/documentObserver.ts": 566,
   "src/word/documentReader.ts": 597,
-  "src/word/revisionAdapter.ts": 1742,
+  "src/word/revisionAdapter.ts": 1745,
   "src/word/selectionScope.ts": 542,
   "tests/fixtures/expertProse.ts": 610,
   "tests/integration/reformatOrchestrator.test.ts": 2297,
