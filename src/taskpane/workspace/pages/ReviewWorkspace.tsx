@@ -45,6 +45,7 @@ import {
 import { occurrenceTargetFinding } from "../styleGroupTargets";
 import { useProfileAdoption } from "../useProfileAdoption";
 import { useStyleGroupApply } from "../useStyleGroupApply";
+import { useRelatedItems } from "../useRelatedItems";
 import { useSubstanceItems } from "../useSubstanceItems";
 import { useWorkspaceStale } from "../useWorkspaceStale";
 import { useWorkspaceSubstanceRun } from "../useWorkspaceSubstanceRun";
@@ -224,7 +225,8 @@ export default function ReviewWorkspace({
     else if (item.engine === "substance") substanceItems.dispatch(item, resolution);
   }
 
-  const items = snapshot.items.filter((item) => inLens(item.engine, lens));
+  const linked = useRelatedItems(snapshot.items, consistencyResult);
+  const items = linked.filter((item) => inLens(item.engine, lens));
   const styleRows = style.report === null ? [] : buildStyleSummaryRows(style.report);
   const coverage = consistencyResult?.coverage;
   const substanceSkipped =

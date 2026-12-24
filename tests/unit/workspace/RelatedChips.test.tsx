@@ -1,0 +1,48 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ConsistencyIssue } from "../../../src/analysis/consistency/contracts/report";
+import ToFixTray from "../../../src/taskpane/workspace/components/ToFixTray";
+import { evidenceFor, withRelated } from "../../../src/taskpane/workspace/relatedEvidence";
+import { sampleReviewItem } from "../../fixtures/reviewItems";
+
+afterEach(cleanup);
+
+const tone = { ...sampleReviewItem(), key: "t1", engine: "tone" as const, itemClass: "T6" };
+const substance = {
+  ...sampleReviewItem(),
+  key: "s1",
+  engine: "substance" as const,
+  itemClass: "C10",
+  headline: "Two statements differ",
+};
+
+describe("related findings on cards", () => {
+  it("tags a finding from its coverage category, and not without one", () => {
+    const tagged = { coverageCategories: ["X6"] } as ConsistencyIssue;
+    expect(evidenceFor([substance], () => tagged)[0]?.tags).toEqual(["C10", "X6", "qualified"]);
+    expect(evidenceFor([substance], () => undefined)[0]?.tags).toEqual(["C10"]);
+  });
+
+  it("names the other finding on both cards and opens it", () => {
+    const items = withRelated(
+      [tone, substance],
+      [{ from: { engine: "tone", itemId: "t1" }, to: { engine: "substance", itemId: "s1" } }],
+    );
+    const onExpanded = vi.fn();
+    render(
+      <ToFixTray
+        items={items}
+        statuses={{}}
+        onResolution={vi.fn()}
+        onCopyLog={vi.fn()}
+        expandedKey="t1"
+        onExpandedKeyChange={onExpanded}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Also flagged by Substance ▸" }));
+    expect(onExpanded).toHaveBeenCalledWith("s1");
+    expect(items[1]?.related[0]?.label).toBe("Also flagged by Tone");
+  });
+});

@@ -11,6 +11,7 @@ import { Button, makeStyles, tokens } from "@fluentui/react-components";
 import type { ReviewItem } from "../reviewItem";
 import type { ResolutionOption } from "../resolutions";
 import { isResolvedStatus, type ItemStatus } from "../statuses";
+import RelatedChips from "./RelatedChips";
 import ReviewItemCard from "./ReviewItemCard";
 import { DisclosurePanel } from "../../components/common";
 import { buildReviewLog } from "./ReviewLog";
@@ -147,6 +148,11 @@ export default function ToFixTray({
                   onResolution={onResolution}
                   oneClickConfirmation={oneClickConfirmation}
                   panel={renderPanel?.(item)}
+                  related={
+                    item.related.length === 0 ? null : (
+                      <RelatedChips refs={item.related} onOpen={toggle} />
+                    )
+                  }
                   onRestore={onRestore}
                 />
               </li>
