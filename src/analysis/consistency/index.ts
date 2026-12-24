@@ -218,3 +218,8 @@ export {
   type CachedExtractionBatch,
   type ExtractionCache,
 } from "./constants";
+export {
+  X_COVERAGE_CATEGORIES,
+  XCoverageCategorySchema,
+  type XCoverageCategory,
+} from "./contracts";

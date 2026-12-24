@@ -59,6 +59,8 @@ import {
 } from "./comparison";
 import { buildIssue } from "./issues";
 import { verifyIssues, type AdjudicatorIdentity } from "./verification";
+import { attachComparisons, explainedDifference } from "./presentation/comparisonView";
+import type { ExplainedDifference } from "./contracts/comparison";
 import { compileDecisionPlanWithCandidates } from "./decision/DecisionPlanCompiler";
 import { SystemOneDecisionProvider } from "./decision/systemOne/SystemOneDecisionProvider";
 import { consistencyDebugLog } from "./debugLog";
@@ -406,6 +408,8 @@ export async function runConsistencyReview(
   // Genuine limitations that make the run incomplete.
   const blockers: string[] = [];
   const issues: ConsistencyIssue[] = [];
+  let claimsSeen: ReturnType<typeof normaliseClaims> = [];
+  const explained: ExplainedDifference[] = [];
   let adjudicator: AdjudicatorIdentity | undefined;
   const evidenceHashes = new Set<string>();
   let quarantinedClaims = 0;
@@ -495,6 +499,7 @@ export async function runConsistencyReview(
     });
     await assertCurrent(options, request.document.revision);
     const normalised = normaliseClaims(resolved.claims);
+    claimsSeen = normalised;
     const aliases = buildAliasIndex(collectAliasEntries(resolved.claims));
 
     options.onProgress?.({
@@ -870,7 +875,10 @@ export async function runConsistencyReview(
 
           // Only a contradiction becomes an issue. Consistent, not-comparable,
           // and D-DIFFERENT-* outcomes are legitimate results, not findings.
-          if (dOutcome !== "D-CONFLICT") continue;
+          if (dOutcome !== "D-CONFLICT") {
+            explained.push(...explainedDifference(dOutcome, claimsForCandidate));
+            continue;
+          }
 
           // Compute confidence for a contradiction, then apply the same
           // presentation and review bands as the deterministic branch.
@@ -934,7 +942,8 @@ export async function runConsistencyReview(
 
   const report = ConsistencyReportSchema.parse({
     revision: request.document.revision,
-    issues: verified.issues,
+    issues: attachComparisons(verified.issues, claimsSeen),
+    explained,
     coverage: {
       ...coverage(
         statements.length,

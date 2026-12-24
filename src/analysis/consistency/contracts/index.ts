@@ -133,3 +133,18 @@ export {
   type ConsistencyStoreRecord,
   type ConsistencyStore,
 } from "./store";
+export {
+  X_COVERAGE_CATEGORIES,
+  XCoverageCategorySchema,
+  type XCoverageCategory,
+} from "./coverageCategories";
+export {
+  ComparisonViewSchema,
+  ExplainedDifferenceSchema,
+  VerdictClassSchema,
+  type ComparisonLocation,
+  type ComparisonPosition,
+  type ComparisonView,
+  type ExplainedDifference,
+  type VerdictClass,
+} from "./comparison";

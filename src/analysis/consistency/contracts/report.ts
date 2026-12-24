@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { ComparisonViewSchema, ExplainedDifferenceSchema } from "./comparison";
+import { XCoverageCategorySchema } from "./coverageCategories";
 import { ConsistencyCheckIdSchema } from "./checkIds";
 import { ConsistencyVerdictSchema } from "./verdict";
 import { DOutcomeSchema } from "./evaluation";
@@ -61,6 +63,9 @@ export const ConsistencyIssueSchema = z.object({
    */
   /** How the gates graded this issue (Batch 48); absent in older reports. */
   verification: ConsistencyVerificationSchema.optional(),
+  /** The reader's comparison (Batch 49). */
+  comparison: ComparisonViewSchema.optional(),
+  coverageCategories: z.array(XCoverageCategorySchema).optional(),
   whyConfidence: z
     .array(
       z.object({
@@ -161,6 +166,8 @@ export const ConsistencyReportSchema = z.object({
   issues: z.array(ConsistencyIssueSchema),
   coverage: ConsistencyCoverageSchema,
   usedModel: z.boolean(),
+  /** Differences considered and not raised (Batch 49). */
+  explained: z.array(ExplainedDifferenceSchema).optional(),
   startedAt: z.string(),
   finishedAt: z.string(),
 });

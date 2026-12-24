@@ -22,6 +22,7 @@ import {
 import type { ConfidenceProfile } from "./contracts";
 import type { ConsistencyCandidate } from "./contracts";
 import type { NormalisedClaim } from "./normalisation";
+import { coverageCategoriesForIssue } from "./presentation/coverageCategories";
 
 /** One E-answer, from either the resolver or the decision model. */
 export interface IssueAnswer {
@@ -167,7 +168,16 @@ export function buildIssue(input: IssueInput): ConsistencyIssue | null {
   const descriptor = consistencyCheck(input.checkId);
   const whyConfidence = buildWhyConfidence(input.deterministicAnswers, input.modelAnswers);
 
+  const coverageCategories = coverageCategoriesForIssue({
+    checkId: input.checkId,
+    outcome: input.dOutcome,
+    reason: input.reasonCodes.join(", "),
+    deterministicAnswers: input.deterministicAnswers,
+    modelAnswers: input.modelAnswers,
+  });
+
   return {
+    ...(coverageCategories.length === 0 ? {} : { coverageCategories }),
     checkId: input.checkId,
     fingerprint: input.candidate.fingerprint,
     title: descriptor.title,
