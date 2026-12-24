@@ -125,6 +125,10 @@ live-model accuracy.
 | X7  | findings and conclusions: body findings · summary findings · conclusions · answers · recommendations · limitations · conclusion contradicting a finding                                         | `gap`     | Measured: C7 and C1 retrieve a complete/incomplete conflict and prove it, but both fall below the presentation threshold (closing: Batch 48; finding/conclusion links: Batch 53). Questions: `E-STATUS-MUTUALLY-EXCLUSIVE`.                                                                                                                                          | `tests/unit/analysis/consistency/expertCoverage.test.ts` |
 | X8  | scenarios and sensitivity: scenario definitions · inputs/assumptions/results per scenario · scenario result presented as universal                                                              | `partial` | Measured: two results for one scenario are raised by C2 and C4. A scenario result restated as universal is not (left open). Questions: `E-VALUE-INCOMPATIBLE`, `E-SCENARIO-SAME`.                                                                                                                                                                                    | `tests/unit/analysis/consistency/expertCoverage.test.ts` |
 
+Batch 47: C1 and C6 skip a group whose claims differ only by spelling, closed
+capitalisation or unit symbol-versus-name forms with equal values
+(`candidates/styleVariantGuard.ts`); Style owns those differences.
+
 ## Legend and source anchors
 
 - Style rule ids and categories: `src/analysis/deterministic/ruleRegistry.ts`

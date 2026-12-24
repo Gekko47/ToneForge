@@ -18,6 +18,7 @@
 import type { ConsistencyCandidate, DecisionSubject } from "../contracts";
 import type { CheckRetrieval, RetrievalContext } from "./kit";
 import { capSubjectClaims, evidenceIdsFor, makeCandidate } from "./kit";
+import { allStyleVariants } from "./styleVariantGuard";
 
 export function retrieveC1(ctx: RetrievalContext): CheckRetrieval {
   const candidates: ConsistencyCandidate[] = [];
@@ -35,7 +36,9 @@ export function retrieveC1(ctx: RetrievalContext): CheckRetrieval {
       (id) => ctx.indices.claims.byId(id)?.claim.predicate.text ?? "",
     );
     const first = predicates[0] ?? "";
-    if (!hasMultipleLabels && predicates.every((text) => text === first)) return;
+    const claims = claimIds.map((id) => ctx.indices.claims.byId(id)?.claim);
+    const oneUsage = predicates.every((text) => text === first) || allStyleVariants(claims);
+    if (!hasMultipleLabels && oneUsage) return;
     const { kept, skipped } = capSubjectClaims(claimIds, ctx.maxPerSubject);
     blockOverflowSkipped += skipped;
     ordinal += 1;

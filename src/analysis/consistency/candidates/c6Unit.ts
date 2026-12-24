@@ -23,6 +23,7 @@ import { baseUnit, compatibleUnits } from "../normalisation/quantities";
 import type { ConsistencyCandidate, DecisionSubject } from "../contracts";
 import type { CheckRetrieval, RetrievalContext } from "./kit";
 import { capSubjectClaims, evidenceIdsFor, makeCandidate } from "./kit";
+import { allStyleVariants } from "./styleVariantGuard";
 
 /**
  * Whether a group of claims asserts values in
@@ -63,6 +64,7 @@ export function retrieveC6(ctx: RetrievalContext): CheckRetrieval {
     if (claimIds.length < 2) return;
     const base = convertibleUnits(claimIds, ctx);
     if (base === null) return;
+    if (allStyleVariants(claimIds.map((id) => ctx.indices.claims.byId(id)?.claim))) return;
     const { kept, skipped } = capSubjectClaims(claimIds, ctx.maxPerSubject);
     blockOverflowSkipped += skipped;
     ordinal += 1;
