@@ -11,7 +11,6 @@ import { analysisImports } from "../../helpers/moduleImports";
  * authoritative; the lint probes prove the engine/barrel paths are rejected.
  */
 const COMBINED_DIR = resolve(process.cwd(), "src/analysis/combined");
-const COMBINED_PENDING_BATCH = 55;
 
 const ALLOWED_CONTRACT_FILES = new Set([
   "src/analysis/structure/types.ts",
@@ -58,27 +57,18 @@ async function boundaryMessages(filePath: string, source: string) {
 }
 
 describe("analysis/combined contract-only imports (D17)", () => {
-  it("records the source scan as explicitly pending until Batch 55 while absent", () => {
-    if (!existsSync(COMBINED_DIR)) {
-      expect({ status: "pending", batch: COMBINED_PENDING_BATCH }).toEqual({
-        status: "pending",
-        batch: 55,
-      });
-      return;
-    }
-    const files = combinedSourceFiles(COMBINED_DIR);
-    expect(files.length).toBeGreaterThan(0);
+  it("has a combined directory for the scan to read", () => {
+    expect(existsSync(COMBINED_DIR)).toBe(true);
+    expect(combinedSourceFiles(COMBINED_DIR).length).toBeGreaterThan(0);
   });
 
   it("allows only type-only imports from the explicit contract-file allowlist", () => {
-    if (!existsSync(COMBINED_DIR)) {
-      expect(COMBINED_PENDING_BATCH).toBe(55);
-      return;
-    }
     for (const file of combinedSourceFiles(COMBINED_DIR)) {
       const relativePath = file.replace(/\\/g, "/").slice(process.cwd().length + 1);
       const source = readFileSync(file, "utf8");
       for (const entry of analysisImports(relativePath, source)) {
+        // The rule is about reaching out of the coordinator, not within it.
+        if (entry.resolved?.startsWith("src/analysis/combined/") === true) continue;
         expect(entry.dynamic, `${relativePath}: dynamic ${entry.specifier}`).toBe(false);
         expect(entry.typeOnly, `${relativePath}: non-type import ${entry.specifier}`).toBe(true);
         expect(

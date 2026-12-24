@@ -143,6 +143,11 @@ export function createProviderCallScheduler(maxConcurrent: number): ProviderCall
   };
 }
 
+/** Whether this provider already takes a permit for every call. */
+export function isScheduledProvider(provider: object): boolean {
+  return scheduledProviders.has(provider);
+}
+
 export function withScheduledProvider<P extends SchedulableProvider>(
   provider: P,
   scheduler: ProviderCallScheduler,

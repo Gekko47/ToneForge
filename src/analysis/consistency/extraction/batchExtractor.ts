@@ -19,6 +19,7 @@
 import { runPool } from "../../../shared/utils/boundedPool";
 import {
   createProviderCallScheduler,
+  isScheduledProvider,
   withScheduledProvider,
 } from "../../../shared/utils/providerCallScheduler";
 import { hashText } from "../../../shared/utils/text";
@@ -150,10 +151,10 @@ export async function extractClaims(
   const signalAborted = (): boolean => opts.signal?.aborted === true;
   if (signalAborted()) throw extractionCancellationError(provider);
 
-  const scheduledProvider = withScheduledProvider(
-    provider,
-    createProviderCallScheduler(concurrency),
-  );
+  // A caller that shares a scheduler across engines has already wrapped it.
+  const scheduledProvider = isScheduledProvider(provider)
+    ? provider
+    : withScheduledProvider(provider, createProviderCallScheduler(concurrency));
   const settings: BatchExtractionSettings = {
     cache: opts.cache,
     model,
