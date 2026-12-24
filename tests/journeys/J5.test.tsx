@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { loadState, saveState } from "../../src/core/state/persistence";
 import { __resetPersistedStore } from "../../src/taskpane/state/usePersistedState";
 import { countUserEvents } from "../helpers/journey";
 import {
@@ -14,6 +15,11 @@ const mocks = vi.hoisted(() => ({
   provider: undefined as unknown,
   goTo: vi.fn(async () => undefined),
   apply: vi.fn(),
+  suggest: vi.fn(),
+}));
+vi.mock("../../src/taskpane/workspace/services/semanticService", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  requestSuggestedRewrite: () => mocks.suggest(),
 }));
 
 vi.mock("../../src/word/documentReader", () => ({
@@ -34,6 +40,7 @@ vi.mock("../../src/reformat/semanticApply", () => ({
 vi.mock("../../src/taskpane/settings/providerComposition", () => ({
   generalProviderFromState: () => mocks.provider,
   generalModelFromState: () => "m",
+  generalRegistryFromState: () => undefined,
   generalProviderNameFromState: () => "openrouter",
   isGeneralRoleConfigured: () => true,
 }));
@@ -82,6 +89,23 @@ describe("J5 — acting on a tone difference", () => {
     await vi.waitFor(() => expect(mocks.apply).toHaveBeenCalledTimes(1));
     expect(counter.count).toBeLessThanOrEqual(2);
     expect(provider.requests).toHaveLength(sentSoFar);
+  });
+
+  it("takes a suggested rewrite in three actions, after the one-time Allow", async () => {
+    const current = loadState();
+    saveState({ ...current, settings: { ...current.settings, semanticOptIn: true } });
+    mocks.suggest.mockResolvedValue({
+      text: "The delay was caused by the contractor alone.",
+      message: null,
+    });
+    const { counter } = await openCard();
+    await counter.user.click(screen.getByRole("button", { name: "Write a replacement" }));
+    await counter.user.click(
+      await screen.findByRole("button", { name: "Ask for a suggested rewrite" }),
+    );
+    await counter.user.click(screen.getByRole("button", { name: "Apply my replacement" }));
+    await vi.waitFor(() => expect(mocks.apply).toHaveBeenCalledTimes(1));
+    expect(counter.count).toBeLessThanOrEqual(3);
   });
 
   it("skips and restores", async () => {

@@ -25,6 +25,8 @@ export interface CombinedRunInput {
   readonly context: CombinedContext;
   readonly runners: readonly AnyEngineRunner[];
   readonly currentRevision: () => Promise<string>;
+  /** The policy now; an edited profile or governance also makes reports stale. */
+  readonly currentPolicy?: () => CombinedContext["policy"];
   readonly signal?: AbortSignal;
   readonly onUpdate?: (outcome: EngineOutcome) => void;
 }
@@ -39,6 +41,15 @@ function provenanceOf({ revision, policy }: CombinedContext): RunProvenance {
     governanceVersion,
     profileFree: policy.profileFree === true,
   };
+}
+
+/** The governance id is left out: an unsaved default envelope gets a new one. */
+function samePolicy(captured: RunProvenance, now: RunProvenance): boolean {
+  return (
+    captured.profileId === now.profileId &&
+    captured.profileRevision === now.profileRevision &&
+    captured.governanceVersion === now.governanceVersion
+  );
 }
 
 /** One wrapper per raw provider, shared by every role and engine that uses it. */
@@ -86,7 +97,10 @@ export async function runCombined(input: CombinedRunInput): Promise<CombinedResu
         providers: rolesFor(runner.providers),
       });
       if (signal.aborted) return done({ status: "cancelled", report });
-      const moved = (await currentRevision()) !== context.revision;
+      const policy = input.currentPolicy?.() ?? context.policy;
+      const moved =
+        (await currentRevision()) !== context.revision ||
+        !samePolicy(provenanceOf(context), provenanceOf({ ...context, policy }));
       return done({ status: moved ? "stale" : "complete", report });
     } catch (error: unknown) {
       if (signal.aborted) return done({ status: "cancelled" });

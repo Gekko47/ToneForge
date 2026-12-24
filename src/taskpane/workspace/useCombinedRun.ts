@@ -101,15 +101,17 @@ async function runEngines(
             reportOf(await controllers.substance.run(execution(at.signal, at.providers))),
         };
   });
+  const currentPolicy = () => activeTonePolicy() ?? documentOnlyPolicy();
   await runCombined({
     context: {
       revision: snapshot.contentHash,
-      policy: activeTonePolicy() ?? documentOnlyPolicy(),
+      policy: currentPolicy(),
       structure: buildStructure(document),
     },
     runners,
     signal,
     currentRevision: async () => (await getStructuredSnapshot()).contentHash,
+    currentPolicy,
     onUpdate,
   });
 }

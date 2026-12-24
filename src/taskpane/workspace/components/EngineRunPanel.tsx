@@ -15,6 +15,8 @@ export interface EngineRow {
   included: boolean;
   /** Why the last run of this engine did not finish. */
   problem?: string | undefined;
+  /** The document or profile moved while this engine was running. */
+  stale?: boolean | undefined;
   onInclude: (on: boolean) => void;
   onAllow: () => void;
   onRetry: () => void;
@@ -71,6 +73,11 @@ function Row({ row, onManage }: { row: EngineRow; onManage: () => void }): React
           <Button appearance="transparent" size="small" onClick={onManage}>
             Manage in Settings
           </Button>
+        </p>
+      ) : null}
+      {row.stale === true ? (
+        <p role="status" className={styles.note}>
+          {`The document or profile changed while ${row.label} was running. Send again for current results.`}
         </p>
       ) : null}
       {row.problem !== undefined ? (

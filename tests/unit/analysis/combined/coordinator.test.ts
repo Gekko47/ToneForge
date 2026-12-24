@@ -133,4 +133,17 @@ describe("runCombined", () => {
     expect(statusOf(result.outcomes)).toEqual(["tone:complete", "substance:complete"]);
     expect(peak.max).toBe(3);
   });
+
+  it("marks a report stale when the profile or governance changed", async () => {
+    const edited = {
+      provenance: { ...context.policy.provenance, profileRevision: 4 },
+    } as unknown as CombinedContext["policy"];
+    const result = await runCombined({
+      context,
+      currentRevision: unchanged,
+      currentPolicy: () => edited,
+      runners: [runner("tone", report("t"))],
+    });
+    expect(statusOf(result.outcomes)).toEqual(["tone:stale"]);
+  });
 });

@@ -5,6 +5,8 @@ import type { ReviewItem } from "./reviewItem";
 import { ENGINE_LABELS } from "./statuses";
 
 const STYLE_TAGS = ["spelling", "abbreviation", "units", "terminology"] as const;
+/** A whole segment of a category or group key, so "community" is not a unit. */
+const STYLE_SEGMENT = /(?:^| |\.)(spelling|abbreviation|units?|terminology)(?=[.: ]|$)/g;
 const QUALIFIED = /qualifier|assertion/i;
 
 function substanceTags(item: ReviewItem, issue: ConsistencyIssue | undefined): string[] {
@@ -17,7 +19,8 @@ function tagsOf(item: ReviewItem, issue: ConsistencyIssue | undefined): string[]
   if (item.engine === "substance") return substanceTags(item, issue);
   if (item.engine === "tone") return [item.itemClass];
   const named = `${item.itemClass} ${item.key}`.toLowerCase();
-  return STYLE_TAGS.filter((tag) => named.includes(tag.replace(/s$/, "")));
+  const found = new Set([...named.matchAll(STYLE_SEGMENT)].map((match) => match[1] ?? ""));
+  return STYLE_TAGS.filter((tag) => found.has(tag) || found.has(tag.replace(/s$/, "")));
 }
 
 export function evidenceFor(

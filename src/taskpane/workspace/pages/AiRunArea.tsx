@@ -49,6 +49,7 @@ function rowsFor(props: AiRunAreaProps): EngineRow[] {
       words: controller.words,
       included: combined.selected[id],
       problem: outcome?.status === "failed" ? outcome.reason : undefined,
+      stale: outcome?.status === "stale",
       onInclude: (on) => combined.select(id, on),
       onAllow: controller.allow,
       onRetry: () => combined.send(id),
