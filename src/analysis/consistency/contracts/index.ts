@@ -30,10 +30,12 @@ export {
 export {
   ConsistencyCoverageSchema,
   ConsistencyIssueSchema,
+  ConsistencyVerificationSchema,
   ConsistencyReportSchema,
   ConsistencyProgressSchema,
   type ConsistencyCoverage,
   type ConsistencyIssue,
+  type ConsistencyVerification,
   type ConsistencyReport,
   type ConsistencyProgress,
 } from "./report";

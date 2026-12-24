@@ -3,6 +3,12 @@ import { ConsistencyCheckIdSchema } from "./checkIds";
 import { ConsistencyVerdictSchema } from "./verdict";
 import { DOutcomeSchema } from "./evaluation";
 
+export const ConsistencyVerificationSchema = z.object({
+  tier: z.enum(["direct", "second_model", "possible"]),
+  confidence: z.enum(["high", "low"]),
+  label: z.string().trim().min(1),
+});
+
 /**
  * One issue in the finished report.
  *
@@ -53,6 +59,8 @@ export const ConsistencyIssueSchema = z.object({
    * "Why N%?" so a reader can see which facets were proven deterministically
    * and which a model judged. Absent when the engine has nothing to show.
    */
+  /** How the gates graded this issue (Batch 48); absent in older reports. */
+  verification: ConsistencyVerificationSchema.optional(),
   whyConfidence: z
     .array(
       z.object({
@@ -68,6 +76,8 @@ export const ConsistencyIssueSchema = z.object({
 });
 
 export type ConsistencyIssue = z.infer<typeof ConsistencyIssueSchema>;
+
+export type ConsistencyVerification = z.infer<typeof ConsistencyVerificationSchema>;
 
 /**
  * What the run covered, and what it did not.
@@ -128,6 +138,13 @@ export const ConsistencyCoverageSchema = z.object({
    * the user can act on (a different model, or a retry).
    */
   decisionParseFailed: z.boolean().default(false),
+  /** Batch 48 gates: issues withheld or demoted, and confirmations. */
+  unverifiedEvidence: z.number().int().min(0).optional(),
+  valueReparseOverrides: z.number().int().min(0).optional(),
+  confirmationUnavailable: z.number().int().min(0).optional(),
+  confirmationDisagreed: z.number().int().min(0).optional(),
+  confirmationCapped: z.number().int().min(0).optional(),
+  confirmationCorroborated: z.number().int().min(0).optional(),
 });
 
 export type ConsistencyCoverage = z.infer<typeof ConsistencyCoverageSchema>;

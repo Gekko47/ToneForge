@@ -1,0 +1,102 @@
+/**
+ * G2 (Batch 48): read the values in the two quotes again. It can only demote:
+ * when both quotes state one comparable value and those values agree, the
+ * claimed conflict is not borne out. No comparable value changes nothing.
+ */
+import { compatibleUnits, toBaseUnit } from "../normalisation/quantities";
+import type { ConsistencyCheckId } from "../contracts";
+
+/** Only the checks that compare stated values. */
+const VALUE_CHECKS: readonly ConsistencyCheckId[] = ["C2", "C3", "C6"];
+
+interface Quoted {
+  readonly kind: "date" | "number";
+  readonly value: number;
+  /** Unit or currency word, lowercased; empty when bare. */
+  readonly unit: string;
+  readonly decimals: number;
+  readonly approximate: boolean;
+}
+
+const MONTHS =
+  "january february march april may june july august september october november december".split(
+    " ",
+  );
+const ISO_DATE = /\b(\d{4})-(\d{2})-(\d{2})\b/g;
+const LONG_DATE = new RegExp(`\\b(\\d{1,2}) (${MONTHS.join("|")}) (\\d{4})\\b`, "gi");
+const NUMBER = /([£$€])?\s?(\d[\d,]*(?:\.\d+)?)\s?(%|[a-z]{1,12}\b)?/gi;
+const APPROXIMATE = /\b(about|approximately|approx\.?|around|roughly|some|circa)\s*[£$€]?$/i;
+/** Words that follow a number without being its unit. */
+const NOT_UNITS = new Set(["and", "or", "of", "in", "on", "the", "to", "for", "by", "was", "is"]);
+
+function dates(text: string): Quoted[] {
+  const found = (year: number, month: number, day: number): Quoted => ({
+    kind: "date",
+    value: Date.UTC(year, month, day),
+    unit: "",
+    decimals: 0,
+    approximate: false,
+  });
+  return [
+    ...[...text.matchAll(ISO_DATE)].map((m) => found(Number(m[1]), Number(m[2]) - 1, Number(m[3]))),
+    ...[...text.matchAll(LONG_DATE)].map((m) =>
+      found(Number(m[3]), MONTHS.indexOf((m[2] ?? "").toLowerCase()), Number(m[1])),
+    ),
+  ];
+}
+
+/** Every value a quote states: dates, else numbers with their adjacent unit. */
+export function quotedValues(text: string): Quoted[] {
+  const dated = dates(text);
+  if (dated.length > 0) return dated;
+  return [...text.matchAll(NUMBER)].map((match) => {
+    const digits = (match[2] ?? "").replace(/,/g, "");
+    const word = (match[3] ?? "").toLowerCase();
+    return {
+      kind: "number" as const,
+      value: Number(digits),
+      unit: match[1] ?? (NOT_UNITS.has(word) ? "" : word),
+      decimals: digits.split(".")[1]?.length ?? 0,
+      approximate: APPROXIMATE.test(text.slice(0, match.index).trimEnd()),
+    };
+  });
+}
+
+function singular(unit: string): string {
+  return unit.length > 2 && unit.endsWith("s") ? unit.slice(0, -1) : unit;
+}
+
+function agree(left: Quoted, right: Quoted): boolean {
+  if (left.kind !== right.kind) return false;
+  let other = right.value;
+  if (singular(left.unit) !== singular(right.unit)) {
+    if (!compatibleUnits(left.unit, right.unit)) return false;
+    const base = toBaseUnit(right.value, right.unit);
+    const scale = toBaseUnit(1, left.unit);
+    if (base === null || scale === null || scale === 0) return false;
+    other = base / scale;
+  }
+  if (Math.abs(left.value - other) <= Math.abs(left.value) * 1e-9) return true;
+  if (!left.approximate && !right.approximate) return false;
+  const rough = left.approximate ? left : right;
+  const factor = 10 ** rough.decimals;
+  const rounded = (value: number): number => {
+    if (rough.decimals > 0) return Math.round(value * factor) / factor;
+    const zeros = /0*$/.exec(String(Math.trunc(rough.value)))?.[0].length ?? 0;
+    return Math.round(value / 10 ** zeros) * 10 ** zeros;
+  };
+  return rounded(left.value) === rounded(other);
+}
+
+/** True when the quotes' own values agree, so the conflict is not borne out. */
+export function valuesAgreeOnReparse(
+  checkId: ConsistencyCheckId,
+  left: string,
+  right: string,
+): boolean {
+  if (!VALUE_CHECKS.includes(checkId)) return false;
+  const [a, ...moreA] = quotedValues(left);
+  const [b, ...moreB] = quotedValues(right);
+  if (a === undefined || b === undefined || moreA.length > 0 || moreB.length > 0) return false;
+  return agree(a, b);
+}

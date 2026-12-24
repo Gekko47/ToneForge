@@ -1,0 +1,180 @@
+import { describe, expect, it } from "vitest";
+import type { LlmProvider } from "../../../../../src/ai/providers/LlmProvider";
+import { CONSISTENCY_CONFIRMATION_CAP } from "../../../../../src/analysis/consistency/constants";
+import type { ConsistencyIssue } from "../../../../../src/analysis/consistency/contracts";
+import {
+  confirmationPrompt,
+  evidenceGate,
+  quotedValues,
+  valuesAgreeOnReparse,
+  verifyIssues,
+} from "../../../../../src/analysis/consistency/verification";
+
+const LEFT = "The delay was ten days.";
+const RIGHT = "The delay was twenty days.";
+const DOCUMENT = `${LEFT}\n\n${RIGHT}`;
+
+function issue(overrides: Partial<ConsistencyIssue> = {}): ConsistencyIssue {
+  return {
+    checkId: "C7",
+    fingerprint: "f",
+    title: "t",
+    detail: "d",
+    severity: "warning",
+    confidence: 0.9,
+    actionable: true,
+    nodeIds: ["a", "b"],
+    ranges: {
+      left: { start: 0, end: LEFT.length },
+      right: { start: LEFT.length + 2, end: DOCUMENT.length },
+    },
+    evidence: { left: LEFT, right: RIGHT, sectionLeft: "A", sectionRight: "B" },
+    ...overrides,
+  };
+}
+
+const judged = issue({
+  whyConfidence: [{ label: "x", strength: "y", provenance: "system_one" }],
+});
+
+function second(answer = "yes", model = "other-model"): LlmProvider & { calls: string[] } {
+  const calls: string[] = [];
+  return {
+    name: "general",
+    calls,
+    complete: async (request) => {
+      calls.push(request.prompt);
+      return { text: `{"contradiction":"${answer}"}`, model };
+    },
+  };
+}
+
+const adjudicator = { provider: "decider", model: "decider-model" };
+
+async function grade(
+  subject: ConsistencyIssue,
+  provider?: LlmProvider,
+  identity: typeof adjudicator | undefined = adjudicator,
+) {
+  return verifyIssues([subject], { document: DOCUMENT, provider, adjudicator: identity });
+}
+
+describe("G1 evidence gate", () => {
+  it("accepts quotes found apart from whitespace", () => {
+    expect(evidenceGate(issue(), DOCUMENT)).toBe("verified");
+    expect(evidenceGate(issue(), DOCUMENT.replace(/ /g, "  "))).toBe("verified");
+  });
+
+  it("withholds and counts a quote the document does not contain", async () => {
+    const result = await verifyIssues(
+      [issue({ evidence: { ...issue().evidence, right: "Never written." } })],
+      { document: DOCUMENT, provider: undefined, adjudicator: undefined },
+    );
+    expect(result.issues).toEqual([]);
+    expect(result.counters.unverifiedEvidence).toBe(1);
+  });
+
+  it("demotes a repeated quote whose recorded place is wrong", async () => {
+    const document = `${DOCUMENT}\n\n${LEFT}`;
+    const moved = issue({
+      ranges: { left: { start: 3, end: 9 }, right: issue().ranges!.right },
+    });
+    expect(evidenceGate(moved, document)).toBe("ambiguous");
+    const result = await verifyIssues([moved], {
+      document,
+      provider: undefined,
+      adjudicator: undefined,
+    });
+    expect(result.issues[0]?.verification?.tier).toBe("possible");
+  });
+});
+
+describe("G2 value re-parse", () => {
+  it.each([
+    ["It runs 10 km.", "It runs 10,000 m.", true],
+    ["It runs 10 km.", "It runs 10 kilometres.", true],
+    ["It cost about £1.2 million.", "It cost £1.4 million.", false],
+    ["It took about 100 days.", "It took 98 days.", true],
+    ["It took 100 days.", "It took 98 days.", false],
+    ["Dated 2026-03-05.", "Dated 5 March 2026.", true],
+    ["Dated 2026-03-05.", "Dated 6 March 2026.", false],
+    ["It was late.", "It took 98 days.", false],
+    ["It took 3 to 5 days.", "It took 5 days.", false],
+  ])("%s / %s agree: %s", (left, right, agrees) => {
+    expect(valuesAgreeOnReparse("C2", left, right)).toBe(agrees);
+  });
+
+  it("leaves checks that do not compare values alone", () => {
+    expect(valuesAgreeOnReparse("C7", "10 km", "10,000 m")).toBe(false);
+    expect(quotedValues("no figures")).toEqual([]);
+  });
+
+  it("demotes, never removes, and counts", async () => {
+    const left = "It runs 10 km.";
+    const right = "It runs 10,000 m.";
+    const result = await verifyIssues(
+      [issue({ checkId: "C6", evidence: { ...issue().evidence, left, right } })],
+      { document: `${left} ${right}`, provider: undefined, adjudicator: undefined },
+    );
+    expect(result.issues[0]?.verification?.tier).toBe("possible");
+    expect(result.counters.valueReparseOverrides).toBe(1);
+  });
+});
+
+describe("G3 confirmation", () => {
+  it("grades a proven conflict as direct without any call", async () => {
+    const provider = second();
+    const result = await grade(issue(), provider);
+    expect(result.issues[0]?.verification).toEqual({
+      tier: "direct",
+      confidence: "high",
+      label: "found by direct comparison",
+    });
+    expect(provider.calls).toEqual([]);
+  });
+
+  it("confirms with a different provider and model, sending the quotes alone", async () => {
+    const provider = second();
+    const result = await grade(judged, provider);
+    expect(result.issues[0]?.verification?.label).toBe("confirmed by a second model");
+    expect(result.counters.confirmationCorroborated).toBe(1);
+    expect(provider.calls).toEqual([confirmationPrompt(judged)]);
+    expect(provider.calls[0]).not.toContain("Reason");
+  });
+
+  it.each([
+    ["no provider", undefined, adjudicator],
+    ["no adjudicator identity", second(), undefined],
+    ["the same provider", second(), { provider: "general", model: "decider-model" }],
+    ["the same model", second("yes", "decider-model"), adjudicator],
+    ["an unnamed model", second("yes", "unknown"), adjudicator],
+    [
+      "a failing call",
+      { name: "general", complete: () => Promise.reject(new Error("down")) },
+      adjudicator,
+    ],
+  ])("never says second model or independent with %s", async (_name, provider, identity) => {
+    const result = await verifyIssues([judged], {
+      document: DOCUMENT,
+      provider,
+      adjudicator: identity,
+    });
+    expect(result.issues[0]?.verification?.tier).toBe("possible");
+    expect(result.counters.confirmationUnavailable).toBe(1);
+    expect(result.issues[0]?.verification?.label).not.toMatch(/second model|independent/);
+  });
+
+  it.each(["no", "unclear"])("demotes when the second model says %s", async (answer) => {
+    const result = await grade(judged, second(answer));
+    expect(result.counters.confirmationDisagreed).toBe(1);
+    expect(result.issues[0]?.verification?.tier).toBe("possible");
+  });
+
+  it("stops calling at the cap", async () => {
+    const provider = second();
+    const many = Array.from({ length: CONSISTENCY_CONFIRMATION_CAP + 2 }, () => judged);
+    const result = await verifyIssues(many, { document: DOCUMENT, provider, adjudicator });
+    expect(provider.calls).toHaveLength(CONSISTENCY_CONFIRMATION_CAP);
+    expect(result.counters.confirmationCapped).toBe(2);
+  });
+});

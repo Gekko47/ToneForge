@@ -53,3 +53,6 @@ export function extractionCacheKey(input: {
     input.model,
   ].join("|");
 }
+
+/** Most confirmation calls one run may make (Batch 48). */
+export const CONSISTENCY_CONFIRMATION_CAP = 30;

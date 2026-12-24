@@ -58,6 +58,7 @@ import {
   type DeterministicResolution,
 } from "./comparison";
 import { buildIssue } from "./issues";
+import { verifyIssues, type AdjudicatorIdentity } from "./verification";
 import { compileDecisionPlanWithCandidates } from "./decision/DecisionPlanCompiler";
 import { SystemOneDecisionProvider } from "./decision/systemOne/SystemOneDecisionProvider";
 import { consistencyDebugLog } from "./debugLog";
@@ -405,6 +406,7 @@ export async function runConsistencyReview(
   // Genuine limitations that make the run incomplete.
   const blockers: string[] = [];
   const issues: ConsistencyIssue[] = [];
+  let adjudicator: AdjudicatorIdentity | undefined;
   const evidenceHashes = new Set<string>();
   let quarantinedClaims = 0;
   let usedModel = false;
@@ -739,6 +741,8 @@ export async function runConsistencyReview(
           work.decisionParseFailed = firstPassParseFailed && !resolvedByRerun;
         }
 
+        adjudicator = evaluation === null ? undefined : evaluation.providerMetadata;
+
         // R6: D-derivation, post-model gates, and confidence with intervals
         options.onProgress?.({
           phase: "consolidating",
@@ -920,19 +924,28 @@ export async function runConsistencyReview(
     work.unresolved = unresolvedCount;
   }
 
+  const verified = await verifyIssues(issues, {
+    document: request.document.text,
+    provider: request.allowUnredacted ? options.provider : undefined,
+    adjudicator,
+    ...(options.signal === undefined ? {} : { signal: options.signal }),
+  });
   options.onProgress?.({ phase: "done", fraction: 1, message: "Done." });
 
   const report = ConsistencyReportSchema.parse({
     revision: request.document.revision,
-    issues,
-    coverage: coverage(
-      statements.length,
-      maxAdjudications,
-      blockers,
-      quarantinedClaims,
-      retrieval,
-      work,
-    ),
+    issues: verified.issues,
+    coverage: {
+      ...coverage(
+        statements.length,
+        maxAdjudications,
+        blockers,
+        quarantinedClaims,
+        retrieval,
+        work,
+      ),
+      ...verified.counters,
+    },
     usedModel,
     startedAt,
     finishedAt: now(),
