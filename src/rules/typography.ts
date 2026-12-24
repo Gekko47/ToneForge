@@ -23,6 +23,7 @@ import {
   NON_BREAKING_SPACE,
   isThousandsGroupMark,
 } from "../shared/utils/text";
+import { isNumericRangeDash } from "../shared/utils/rangeContext";
 
 export interface TypographyCheckOptions {
   text: string;
@@ -230,19 +231,18 @@ function checkEmDash(text: string, rules: TypographyRules): Finding[] {
 
 /**
  * En-dash spacing, with one range semantics for both branches (C2).
- *
  * A tight correction is only reachable if its range *covers the spaces the
  * correction is meant to remove*: reporting the dash alone and replacing it with
- * a dash changed nothing. So under a tight profile the range spans ` – ` (one
- * space either side, which is exactly what the detection requires), and under a
- * spaced profile the range spans the bare `–` (there are no spaces to include).
- * Both branches report the dash together with its surrounding spaces.
+ * a dash changed nothing. Under a tight profile the range spans ` – ` (one space
+ * either side, as detection requires); under a spaced profile it spans the bare
+ * `–`. Both branches report the dash together with its surrounding spaces.
  */
 function checkEnDashSpacing(text: string, rules: TypographyRules): Finding[] {
   const findings: Finding[] = [];
   const enDashMatches = findMatches(text, new RegExp(EN_DASH, "g"));
 
   enDashMatches.forEach((m) => {
+    if (isNumericRangeDash(text, m.start, m.end)) return;
     const before = m.start > 0 ? (text[m.start - 1] ?? "") : "";
     const after = m.end < text.length ? (text[m.end] ?? "") : "";
     const hasSpaceBefore = before.length > 0 && /\s/.test(before);

@@ -129,7 +129,7 @@ describe("findTypographyIssues", () => {
 
   it("flags spaced en dash when tight spacing is preferred", () => {
     const findings = findTypographyIssues({
-      text: "1 – 5",
+      text: "a – b",
       rules: { ...defaultRules, enDashSpacing: "tight" },
     });
 
@@ -146,7 +146,7 @@ describe("findTypographyIssues", () => {
 
   it("flags tight en dash when spaced spacing is preferred", () => {
     const findings = findTypographyIssues({
-      text: "1–5",
+      text: "a–b",
       rules: defaultRules,
     });
 
@@ -527,12 +527,12 @@ describe("every typography finding carries the correction it wants (C1)", () => 
 
   it("sets the en-dash correction, spanning the spaces a tight fix removes (C2)", () => {
     const tight = findTypographyIssues({
-      text: "1 – 5",
+      text: "a – b",
       rules: { ...defaultRules, enDashSpacing: "tight" },
     });
     expect(tight[0]?.expected).toBe(EN_DASH);
 
-    const spaced = findTypographyIssues({ text: "1–5", rules: defaultRules });
+    const spaced = findTypographyIssues({ text: "a–b", rules: defaultRules });
     expect(spaced[0]?.expected).toBe(` ${EN_DASH} `);
   });
 

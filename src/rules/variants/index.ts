@@ -60,7 +60,12 @@ export {
   type VariantFormSummary,
   type VariantGroupSummary,
 } from "./groupSummary";
-export { roundTripCheck, type VariantFamilyAdapter, type VariantRoundTripSample } from "./adapter";
+export {
+  roundTripCheck,
+  type VariantFamilyAdapter,
+  type VariantRenderContext,
+  type VariantRoundTripSample,
+} from "./adapter";
 export { VARIANT_KEY_ENTRIES, variantKey, type VariantKeyEntry } from "./variantKey";
 export { UNIT_VARIANTS_ADAPTER, findUnitVariantIssues } from "./unitVariants";
 export {

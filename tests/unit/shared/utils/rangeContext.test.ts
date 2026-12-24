@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { isIdentifierRangeContext } from "../../../../src/shared/utils/rangeContext";
+import {
+  isIdentifierRangeContext,
+  isNumericRangeDash,
+} from "../../../../src/shared/utils/rangeContext";
 
 function guardIn(text: string, span: string) {
   const start = text.indexOf(span);
@@ -32,5 +35,13 @@ describe("isIdentifierRangeContext", () => {
   it("does not swallow sentence punctuation or decimal ranges", () => {
     expect(guardIn("Ranges 1.5-2.5 apply.", "1.5-2.5")).toBe(false);
     expect(guardIn("History 1990-2024.", "1990-2024")).toBe(false);
+  });
+});
+
+describe("isNumericRangeDash", () => {
+  it("matches an en dash between digits with optional horizontal spaces", () => {
+    expect(isNumericRangeDash("10–20", 2, 3)).toBe(true);
+    expect(isNumericRangeDash("10 – 20", 3, 4)).toBe(true);
+    expect(isNumericRangeDash("a – b", 2, 3)).toBe(false);
   });
 });

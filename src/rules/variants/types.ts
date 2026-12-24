@@ -175,6 +175,16 @@ export interface VariantRulePolicyView {
    * schema defaults off the synthetic profile as explicit preferences.
    */
   readonly profileFree?: boolean | undefined;
+  /** The resolved language section, when the policy carries one. */
+  readonly language?:
+    | {
+        readonly numbers?:
+          | {
+              readonly rangeStyle?: "enDash" | "hyphen" | "to" | undefined;
+            }
+          | undefined;
+      }
+    | undefined;
   readonly profile: {
     readonly variants?: StyleProfileVariants | undefined;
     readonly language?:

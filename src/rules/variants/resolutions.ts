@@ -11,7 +11,11 @@
 import { v4 as uuidv4 } from "uuid";
 import type { DeterministicClassification, Finding } from "../../core/domain/Finding";
 import type { ProfilePatch, VariantFamily, VariantOccurrence } from "./types";
-import { rendersGroupExactly, type VariantFamilyAdapter } from "./adapter";
+import {
+  rendersGroupExactly,
+  type VariantFamilyAdapter,
+  type VariantRenderContext,
+} from "./adapter";
 import { variantSafeBatchKey, type VariantGroupSummary } from "./groupSummary";
 import { VARIANT_ADAPTERS } from "./registry";
 import { ruleInfoFor } from "./resolutionRules";
@@ -164,8 +168,9 @@ function buildForTarget(input: {
   targetFormId: string;
   occurrences: readonly VariantOccurrence[];
   adapter: VariantFamilyAdapter | undefined;
+  context?: VariantRenderContext;
 }): VariantResolution {
-  const { summary, optionId, targetFormId, occurrences, adapter } = input;
+  const { summary, optionId, targetFormId, occurrences, adapter, context } = input;
   const findings: Finding[] = [];
   const manual: VariantManualEdit[] = [];
   occurrences.forEach((occurrence) => {
@@ -173,7 +178,7 @@ function buildForTarget(input: {
     const rendered =
       adapter === undefined
         ? { manual: "No renderer is available for this style family." }
-        : adapter.render(occurrence, targetFormId);
+        : adapter.render(occurrence, targetFormId, context);
     if ("exact" in rendered) {
       findings.push(
         resolutionFinding({
@@ -228,12 +233,14 @@ export function buildResolution(
 
   const target = targetForm(summary, optionId);
   if (target === null) return { findings: [], manual: [] };
+  const context = adapter?.renderContext?.(occurrences);
   return buildForTarget({
     summary,
     optionId,
     targetFormId: target,
     occurrences: scoped,
     adapter,
+    ...(context === undefined ? {} : { context }),
   });
 }
 

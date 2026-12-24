@@ -15,6 +15,12 @@ import type {
   VariantScanner,
 } from "./types";
 
+/** Document-derived rendering conventions a family may need beyond one occurrence. */
+export interface VariantRenderContext {
+  /** Spacing observed on the document's dominant percentage-symbol form. */
+  readonly percentSpacing?: "spaced" | "unspaced" | undefined;
+}
+
 export interface VariantFamilyAdapter {
   readonly family: VariantFamily;
   readonly scanner: VariantScanner;
@@ -27,7 +33,14 @@ export interface VariantFamilyAdapter {
   render(
     occurrence: VariantOccurrence,
     targetFormId: string,
+    context?: VariantRenderContext,
   ): { text: string; exact: true } | { manual: string };
+  /**
+   * Optional document-derived render context for this family. Resolutions use
+   * it so a rendered target follows the document convention it cannot infer
+   * from one occurrence (e.g. percentage-symbol spacing).
+   */
+  renderContext?(occurrences: readonly VariantOccurrence[]): VariantRenderContext | undefined;
   /** True only when render is a lossless token substitution for the family. */
   readonly exactRender: boolean;
   /**

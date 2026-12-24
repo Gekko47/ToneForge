@@ -97,6 +97,15 @@ function isYearPartIdentifier(token: string): boolean {
   return value < 1900 || value > 2099;
 }
 
+/** True when an en dash sits between digits (horizontal spaces allowed). */
+export function isNumericRangeDash(text: string, start: number, end: number): boolean {
+  let left = start - 1;
+  while (left >= 0 && /[ \t\u00a0\u202f]/.test(text[left] ?? "")) left -= 1;
+  let right = end;
+  while (right < text.length && /[ \t\u00a0\u202f]/.test(text[right] ?? "")) right += 1;
+  return /\d/.test(text[left] ?? "") && /\d/.test(text[right] ?? "");
+}
+
 /** True when a range-shaped span is a standard, phone or part identifier. */
 export function isIdentifierRangeContext(text: string, start: number, end: number): boolean {
   const token = numericToken(text, start, end);

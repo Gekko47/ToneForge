@@ -1,32 +1,56 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildResolution,
   collectVariantTally,
   NUMBER_DATE_ADAPTER,
   roundTripCheck,
+  summariseGroups,
   VARIANT_ADAPTERS,
   VARIANT_KEY_ENTRIES,
   VARIANT_SCANNERS,
 } from "../../../../src/rules/variants";
 import { findNumberVariantIssues } from "../../../../src/rules/variants/numberDateVariants";
+import { runDeterministicReview } from "../../../../src/analysis/deterministic/deterministicReviewEngine";
 import { VARIANT_RULES } from "../../../../src/analysis/deterministic/rules/variantRules";
 import { ruleByCategory } from "../../../../src/analysis/deterministic/ruleRegistry";
 import { DOCUMENT_ONLY_RULE_IDS } from "../../../../src/analysis/deterministic/documentOnlyPolicy";
 import { DETERMINISTIC_REPORTED_ONLY_CATEGORIES } from "../../../../src/changes/deterministicChanges";
+import { planChanges } from "../../../../src/changes/planner";
 import { FINDING_LABELS } from "../../../../src/taskpane/findingLabels";
 import { createEmptyProfile, StyleProfileSchema } from "../../../../src/core/domain/StyleProfile";
 import { expectWithinBudget, measureMedian, perfGuardsSkipped } from "../../../helpers/perfBudget";
 import { buildSyntheticDocument } from "../../../helpers/syntheticDocument";
 import { makeNode, makeRuleContext } from "./fixtures";
 
-function profileWithNumbers(numbers: { internalConsistency?: boolean }) {
+function profileWithNumbers(
+  numbers: { internalConsistency?: boolean },
+  numbersPolicy: { rangeStyle?: "enDash" | "hyphen" | "to" } = {},
+) {
   const base = createEmptyProfile("Number variants");
-  return StyleProfileSchema.parse({ ...base, variants: { numbers } });
+  return StyleProfileSchema.parse({
+    ...base,
+    language: { ...base.language, numbers: { ...base.language.numbers, ...numbersPolicy } },
+    variants: { numbers },
+  });
 }
 
-function run(text: string, numbers: { internalConsistency?: boolean } = {}) {
-  const profile = profileWithNumbers(numbers);
+function run(
+  text: string,
+  numbers: { internalConsistency?: boolean } = {},
+  options: { profileFree?: boolean; rangeStyle?: "enDash" | "hyphen" | "to" } = {},
+) {
+  const profile = profileWithNumbers(numbers, {
+    ...(options.rangeStyle === undefined ? {} : { rangeStyle: options.rangeStyle }),
+  });
   const ruleContext = makeRuleContext({ nodes: [makeNode(text, 0)], profile });
-  return findNumberVariantIssues(ruleContext, [NUMBER_DATE_ADAPTER.scanner]);
+  const context =
+    options.profileFree === true
+      ? {
+          ...ruleContext,
+          policy: { ...ruleContext.policy, profileFree: true as const },
+        }
+      : ruleContext;
+  return findNumberVariantIssues(context, [NUMBER_DATE_ADAPTER.scanner]);
 }
 
 describe("number, date, time and range mixing", () => {
@@ -123,19 +147,84 @@ describe("number, date, time and range mixing", () => {
     expect(run("Times are 9 am and 10 am.")).toEqual([]);
   });
 
-  it("reports minority range notation", () => {
-    const hyphen = run("Ranges are 10–20, 30–40 and 50-60.");
+  it("reports minority range notation when the document is the only owner", () => {
+    const hyphen = run("Ranges are 10–20, 30–40 and 50-60.", {}, { profileFree: true });
     expect(hyphen).toHaveLength(1);
     expect(hyphen[0]?.actual).toBe("50-60");
     expect(hyphen[0]?.expected).toBe("50–60");
     expect(hyphen[0]?.deterministic?.groupKey).toBe("numbers:range");
 
-    const worded = run("Ranges are 10–20, 30–40 and 50 to 60.");
+    const worded = run("Ranges are 10–20, 30–40 and 50 to 60.", {}, { profileFree: true });
     expect(worded).toHaveLength(1);
     expect(worded[0]?.actual).toBe("50 to 60");
     expect(worded[0]?.expected).toBe("50 – 60");
 
-    expect(run("Ranges are 10–20 and 30–40.")).toEqual([]);
+    expect(run("Ranges are 10–20 and 30–40.", {}, { profileFree: true })).toEqual([]);
+  });
+
+  it("exposes the profile's range form as a single expectation and stays silent for documents", () => {
+    const contextFor = (rangeStyle: "enDash" | "hyphen" | "to") =>
+      makeRuleContext({
+        nodes: [makeNode("10-20", 0)],
+        profile: profileWithNumbers({}, { rangeStyle }),
+      });
+    expect(
+      NUMBER_DATE_ADAPTER.profileExpectation(contextFor("enDash").policy, "numbers:range"),
+    ).toEqual({ mode: "single", formId: "en-dash" });
+    expect(
+      NUMBER_DATE_ADAPTER.profileExpectation(contextFor("hyphen").policy, "numbers:range"),
+    ).toEqual({ mode: "single", formId: "hyphen" });
+    expect(
+      NUMBER_DATE_ADAPTER.profileExpectation(contextFor("to").policy, "numbers:range"),
+    ).toEqual({ mode: "single", formId: "to" });
+    expect(
+      NUMBER_DATE_ADAPTER.profileExpectation(contextFor("enDash").policy, "numbers:percent"),
+    ).toEqual({ mode: "silent" });
+    expect(
+      NUMBER_DATE_ADAPTER.profileExpectation(
+        { ...contextFor("enDash").policy, profileFree: true },
+        "numbers:range",
+      ),
+    ).toEqual({ mode: "silent" });
+  });
+
+  it("groups hyphen-dominant ranges as profile_conflict and leaves range findings to policy", async () => {
+    const profile = createEmptyProfile("Range policy");
+    const text = "Ranges: 10-12, 20-30 and 40–50.";
+    const ruleContext = makeRuleContext({ nodes: [makeNode(text, 0)], profile });
+    const tally = collectVariantTally(ruleContext, [NUMBER_DATE_ADAPTER.scanner]);
+    const group = summariseGroups(tally, [NUMBER_DATE_ADAPTER], ruleContext.policy).find(
+      (entry) => entry.groupKey === "numbers:range",
+    );
+    expect(group).toMatchObject({
+      status: "profile_conflict",
+      profileExpectation: { mode: "single", formId: "en-dash" },
+    });
+
+    const report = await runDeterministicReview({ context: ruleContext.context });
+    expect(report.findings.some((finding) => finding.ruleId === "language/variantNumbers")).toBe(
+      false,
+    );
+    const policyRanges = report.findings.filter(
+      (finding) => finding.category === "language.number.range",
+    );
+    expect(policyRanges).toHaveLength(2);
+    expect(
+      report.findings.filter((finding) => finding.category === "typography.enDashSpacing"),
+    ).toEqual([]);
+    const plan = planChanges({
+      findings: report.findings,
+      docHash: "hash",
+      baseDocId: "doc",
+    });
+    expect(plan.conflicts).toEqual([]);
+    const policyIds = new Set(policyRanges.map((finding) => finding.id));
+    expect(plan.changes).toHaveLength(2);
+    expect(
+      plan.changes.every(
+        (change) => change.findingId !== undefined && policyIds.has(change.findingId),
+      ),
+    ).toBe(true);
   });
 
   it("skips standard part numbers, phone numbers and part identifiers as ranges", () => {
@@ -148,12 +237,24 @@ describe("number, date, time and range mixing", () => {
     const word = run("Rates are 50%, 60% and 70 percent.");
     expect(word).toHaveLength(1);
     expect(word[0]?.actual).toBe("70 percent");
-    expect(word[0]?.expected).toBe("70 %");
+    expect(word[0]?.expected).toBe("70%");
     expect(word[0]?.deterministic?.groupKey).toBe("numbers:percent");
 
     const twoWords = run("Rates are 50%, 60% and 70 per cent.");
     expect(twoWords).toHaveLength(1);
     expect(twoWords[0]?.actual).toBe("70 per cent");
+    expect(twoWords[0]?.expected).toBe("70%");
+
+    const regression = run("5%, 6% and 10 per cent.");
+    expect(regression).toHaveLength(1);
+    expect(regression[0]?.actual).toBe("10 per cent");
+    expect(regression[0]?.expected).toBe("10%");
+    expect(regression[0]?.deterministic?.groupKey).toBe("numbers:percent");
+
+    const spacedDominant = run("Rates are 5 %, 6 % and 10 percent.");
+    expect(spacedDominant).toHaveLength(1);
+    expect(spacedDominant[0]?.actual).toBe("10 percent");
+    expect(spacedDominant[0]?.expected).toBe("10 %");
 
     const spacing = run("Rates are 50%, 60% and 70 %.");
     expect(spacing).toHaveLength(1);
@@ -162,6 +263,22 @@ describe("number, date, time and range mixing", () => {
     expect(spacing[0]?.deterministic?.groupKey).toBe("numbers:percent-spacing");
 
     expect(run("Rates are 50% and 60%.")).toEqual([]);
+  });
+
+  it("renders a chosen percent symbol with the document's dominant spacing", () => {
+    const text = "Rates are 5 %, 6 % and 10 percent.";
+    const ruleContext = makeRuleContext({
+      nodes: [makeNode(text, 0)],
+      profile: profileWithNumbers({}),
+    });
+    const tally = collectVariantTally(ruleContext, [NUMBER_DATE_ADAPTER.scanner]);
+    const summary = summariseGroups(tally, [NUMBER_DATE_ADAPTER], ruleContext.policy).find(
+      (entry) => entry.groupKey === "numbers:percent",
+    );
+    if (summary === undefined) throw new Error("missing numbers:percent summary");
+    const resolution = buildResolution(summary, "follow_document", tally.occurrences);
+    expect(resolution.findings).toHaveLength(1);
+    expect(resolution.findings[0]?.expected).toBe("10 %");
   });
 
   it("recognises every shared variantKey percentage surface", () => {

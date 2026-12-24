@@ -13,10 +13,23 @@ import {
   resolveVariants,
   type ResolvedNumbersVariants,
 } from "../../core/domain/StyleProfileVariants";
-import type { VariantFamilyAdapter } from "./adapter";
+import type { VariantFamilyAdapter, VariantRenderContext } from "./adapter";
 import { makeVariantFinding, minorityOccurrences } from "./findingWriter";
+import {
+  numberRenderContext,
+  numbersExpectation,
+  renderPercent,
+  renderPercentSpacing,
+  type RenderResult,
+} from "./numberDatePolicy";
 import { collectVariantTally, scannersForFamily, type VariantTally } from "./tally";
-import type { ProfilePatch, VariantOccurrence, VariantRuleContext, VariantScanner } from "./types";
+import type {
+  ProfilePatch,
+  VariantOccurrence,
+  VariantRuleContext,
+  VariantRulePolicyView,
+  VariantScanner,
+} from "./types";
 import {
   formatClockText,
   formatDateText,
@@ -40,8 +53,6 @@ const INTERNAL_REASON =
   "The document's dominant form is a suggestion for review, not a correction this check applies.";
 const AMBIGUOUS_REASON =
   "An ambiguous date's field order cannot be determined without knowing which part is the day.";
-
-type RenderResult = { text: string; exact: true } | { manual: string };
 
 function isThousandsForm(value: string): value is ThousandsForm {
   return value === "none" || value === "comma" || value === "dot" || value === "space";
@@ -108,38 +119,6 @@ function renderRange(text: string, targetFormId: string): RenderResult {
   };
 }
 
-const PERCENT_TEXT =
-  /^(\d+(?:[.,]\d+)?)([ \t\u00a0\u202f]*)(%|percent|per[ \t\u00a0\u202f]+cent)$/iu;
-
-function renderPercent(text: string, targetFormId: string): RenderResult {
-  const match = PERCENT_TEXT.exec(text);
-  if (match === null) return { manual: "The percentage could not be read." };
-  const number = match[1] ?? "";
-  const gap = match[2] ?? "";
-  const token =
-    targetFormId === "percent-symbol"
-      ? "%"
-      : targetFormId === "percent-word"
-        ? "percent"
-        : targetFormId === "percent-two-words"
-          ? "per cent"
-          : null;
-  if (token === null) return { manual: "That percentage form cannot be rendered." };
-  if (token !== "%" && gap.length === 0) return { text: `${number} ${token}`, exact: true };
-  return { text: `${number}${gap}${token}`, exact: true };
-}
-
-const PERCENT_SPACING_TEXT = /^(\d+(?:[.,]\d+)?)([ \t\u00a0\u202f]*)(%)$/u;
-
-function renderPercentSpacing(text: string, targetFormId: string): RenderResult {
-  const match = PERCENT_SPACING_TEXT.exec(text);
-  if (match === null) return { manual: "The percentage could not be read." };
-  const number = match[1] ?? "";
-  if (targetFormId === "spaced") return { text: `${number} %`, exact: true };
-  if (targetFormId === "unspaced") return { text: `${number}%`, exact: true };
-  return { manual: "That percentage spacing cannot be rendered." };
-}
-
 function renderOrdinal(text: string, targetFormId: string): RenderResult {
   if (targetFormId === "word-ordinal") {
     if (!/^\d+(?:st|nd|rd|th)$/iu.test(text)) return { manual: "The ordinal could not be read." };
@@ -159,7 +138,11 @@ function renderOrdinal(text: string, targetFormId: string): RenderResult {
   return { manual: "That ordinal form cannot be rendered." };
 }
 
-function render(occurrence: VariantOccurrence, targetFormId: string): RenderResult {
+function render(
+  occurrence: VariantOccurrence,
+  targetFormId: string,
+  context?: VariantRenderContext,
+): RenderResult {
   const { groupKey, text } = occurrence;
   if (groupKey === "numbers:currency") {
     return { manual: "Converting between currency forms changes how the amount is written." };
@@ -192,7 +175,7 @@ function render(occurrence: VariantOccurrence, targetFormId: string): RenderResu
       : { text: `${match[1] ?? ""}${match[2] ?? ""}${formatted}`, exact: true };
   }
   if (groupKey === "numbers:range") return renderRange(text, targetFormId);
-  if (groupKey === "numbers:percent") return renderPercent(text, targetFormId);
+  if (groupKey === "numbers:percent") return renderPercent(text, targetFormId, context);
   if (groupKey === "numbers:percent-spacing") return renderPercentSpacing(text, targetFormId);
   if (groupKey === "numbers:ordinal") return renderOrdinal(text, targetFormId);
   return { manual: "That number form cannot be rendered from this occurrence." };
@@ -291,16 +274,21 @@ function numberProfilePatch(formId: string, groupKey?: string): ProfilePatch | n
 export const NUMBER_DATE_ADAPTER: VariantFamilyAdapter = {
   family: "numbers",
   scanner: NUMBER_DATE_SCANNER,
-  profileExpectation: () => ({ mode: "silent" }),
+  profileExpectation: numbersExpectation,
   render,
+  renderContext: numberRenderContext,
   exactRender: false,
   formLabel: (formId) => FORM_LABELS[formId] ?? formId,
   groupLabel: (groupKey) => GROUP_LABELS[groupKey] ?? groupKey,
   profilePatch: numberProfilePatch,
 };
 
-function expectedFor(occurrence: VariantOccurrence, dominant: string): string | undefined {
-  const rendered = render(occurrence, dominant);
+function expectedFor(
+  occurrence: VariantOccurrence,
+  dominant: string,
+  context?: VariantRenderContext,
+): string | undefined {
+  const rendered = render(occurrence, dominant, context);
   return "exact" in rendered ? rendered.text : undefined;
 }
 
@@ -333,11 +321,19 @@ function messageFor(groupKey: string, ambiguous: boolean): string {
   }
 }
 
-function internalFindings(tally: VariantTally): Finding[] {
+function internalFindings(tally: VariantTally, policy: VariantRulePolicyView): Finding[] {
   const findings: Finding[] = [];
   const reported = new Set<string>();
+  const context = numberRenderContext(tally.occurrences);
   tally.groups.forEach((group) => {
     if (group.family !== "numbers" || group.forms.length < 2) return;
+    /*
+     * With a single profile expectation the policy rule owns every off-profile
+     * occurrence. Emitting an internal-inconsistency finding here would oppose
+     * the policy and duplicate the range, so only silent / one_of groups emit
+     * internal findings (reviewed-plan D5).
+     */
+    if (numbersExpectation(policy, group.groupKey).mode === "single") return;
     const minority = minorityOccurrences(group);
     const dominant = minority.dominant;
     if (dominant === null) return;
@@ -347,7 +343,7 @@ function internalFindings(tally: VariantTally): Finding[] {
       if (reported.has(key)) return;
       reported.add(key);
       const ambiguous = group.groupKey === DATE_GROUP && occurrence.formId === "numeric-ambiguous";
-      const expected = expectedFor(occurrence, dominant);
+      const expected = expectedFor(occurrence, dominant, context);
       findings.push(
         makeVariantFinding(occurrence, {
           ruleId: RULE_ID,
@@ -372,5 +368,7 @@ export function findNumberVariantIssues(
   const settings: ResolvedNumbersVariants = resolveVariants(ruleContext.policy.profile).numbers;
   if (!settings.internalConsistency) return [];
   const tally = collectVariantTally(ruleContext, scannersForFamily(scanners, "numbers"));
-  return internalFindings(tally).sort((left, right) => left.range.start - right.range.start);
+  return internalFindings(tally, ruleContext.policy).sort(
+    (left, right) => left.range.start - right.range.start,
+  );
 }
