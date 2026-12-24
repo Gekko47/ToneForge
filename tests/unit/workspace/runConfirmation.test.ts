@@ -10,6 +10,7 @@ const INPUT: RunConfirmationInput = {
   provider: "openrouter",
   model: "gpt-test",
   scopeHash: "scope-hash",
+  engines: ["substance"],
 };
 
 describe("mintRunConfirmation", () => {
@@ -25,6 +26,7 @@ describe("mintRunConfirmation", () => {
     // The brand is non-enumerable, so spreading or serialising the object does
     // not carry a reusable confirmation.
     expect(Object.keys(confirmation).sort()).toEqual([
+      "engines",
       "model",
       "provider",
       "revision",

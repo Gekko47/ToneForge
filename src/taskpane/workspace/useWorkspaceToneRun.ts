@@ -9,6 +9,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { buildStructure } from "../../analysis/structure";
+import type { ToneReport } from "../../analysis/tone/contracts/report";
 import type { ToneReviewScope } from "../../analysis/tone/contracts/request";
 import { TONE_MAX_CONCURRENCY } from "../../analysis/tone/constants";
 import { createToneModelCache, type ToneModelCache } from "../../analysis/tone/model/cache";
@@ -42,6 +43,7 @@ import { changedBlockIds } from "./recheck/changedBlocks";
 import { coordinateRecheck } from "./recheck/recheckCoordinator";
 import type { SessionGrant } from "./recheck/sessionGrant";
 import { mintRunConfirmation } from "./runConfirmation";
+import { followAbort, type RunExecution, type RunOutcome } from "./runExecution";
 import { deriveRunPanelState, type RunPanelModel } from "./runPanelModel";
 import { recheckToneReport } from "./services/recheckService";
 import type { ToneResult } from "./useWorkspaceShellState";
@@ -67,6 +69,11 @@ export interface WorkspaceToneRun {
   allow: () => void;
   send: () => void;
   cancel: () => void;
+  /** Run as part of a combined Send; the outcome also reaches this hook's state. */
+  run: (execution: RunExecution) => Promise<RunOutcome<ToneReport>>;
+  words: number | null;
+  /** End the session grant: the next re-check asks for Send again. */
+  stopRechecks: () => void;
   /** Re-run over the edited document; only changed passages are sent. */
   recheck: (previous: ToneResult) => void;
 }
@@ -84,8 +91,8 @@ function measure(snapshot: Awaited<ReturnType<typeof getStructuredSnapshot>>): M
   };
 }
 
-/** The tone profile to compare against, when the user has one. */
-function profilePolicy() {
+/** The active tone profile resolved with its governance, when the user has one. */
+export function activeTonePolicy() {
   const state = loadState();
   const profile = selectActiveProfile(state, "semantic");
   if (profile === null) return undefined;
@@ -93,8 +100,14 @@ function profilePolicy() {
   const governance =
     (record === null ? null : selectGovernancePolicy(state, record.id)) ??
     createGovernanceProfile(profile);
-  const policy = resolveResolvedPolicy(profile, governance);
-  return { semantic: policy.semantic, editorial: policy.governance.editorial };
+  return resolveResolvedPolicy(profile, governance);
+}
+
+function profilePolicy() {
+  const policy = activeTonePolicy();
+  return policy === undefined
+    ? undefined
+    : { semantic: policy.semantic, editorial: policy.governance.editorial };
 }
 
 export function useWorkspaceToneRun(
@@ -192,54 +205,62 @@ export function useWorkspaceToneRun(
     };
   }, [shownRevision]);
 
-  async function send(previous?: ToneResult): Promise<void> {
+  async function send(
+    previous?: ToneResult,
+    execution?: RunExecution,
+  ): Promise<RunOutcome<ToneReport>> {
+    const refuse = (reason: string): RunOutcome<ToneReport> => {
+      setMessage(reason);
+      return { status: "failed", reason };
+    };
     const state = loadState();
     if (state.settings.toneReviewConsent !== true) {
-      setMessage("Tone review needs its own consent in AI providers and features.");
-      return;
+      return refuse("Tone review needs its own consent in AI providers and features.");
     }
     const provider = generalProviderFromState(state);
     if (provider === undefined) {
-      setMessage("No AI provider is configured, so there is nothing to run the review.");
-      return;
+      return refuse("No AI provider is configured, so there is nothing to run the review.");
     }
     const runId = runIdRef.current + 1;
     runIdRef.current = runId;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+    followAbort(execution?.signal, controller);
     setMessage(null);
     setNotice(null);
     setProgress({ stage: "structure", done: 0, total: 1 });
     try {
       // Read again at Send so the run matches the document as it is now.
-      const snapshot = await getStructuredSnapshot();
-      if (runIdRef.current !== runId) return;
+      const snapshot = execution?.snapshot ?? (await getStructuredSnapshot());
+      if (runIdRef.current !== runId) return { status: "cancelled" };
       forgetOtherDocument(snapshot.documentId ?? snapshot.contentHash);
       const document = structureInputFrom(snapshot);
       const revision = snapshot.contentHash;
       const model = generalModelFromState(state) ?? "";
-      const confirmation = mintRunConfirmation({
-        runId,
-        revision,
-        provider: generalProviderNameFromState(state),
-        model,
-        scopeHash: hashText(document.fullText),
-      });
+      const confirmation =
+        execution?.confirmation ??
+        mintRunConfirmation({
+          engines: ["tone"],
+          runId,
+          revision,
+          provider: generalProviderNameFromState(state),
+          model,
+          scopeHash: hashText(document.fullText),
+        });
       const policy = profilePolicy();
       const request = {
         toneReviewConsent: true,
-        allowUnredacted: confirmation !== null,
+        allowUnredacted: confirmation.engines.includes("tone"),
         scope,
         overlay: { profile: policy !== undefined },
       };
       const engine = {
         document,
         revision,
-        provider: withScheduledProvider(
-          provider,
-          createProviderCallScheduler(TONE_MAX_CONCURRENCY),
-        ),
+        provider:
+          execution?.providers.general ??
+          withScheduledProvider(provider, createProviderCallScheduler(TONE_MAX_CONCURRENCY)),
         model,
         stageTimeoutMs: env.SEMANTIC_STAGE_TIMEOUT_MS,
         ...(policy === undefined ? {} : { resolvedPolicy: policy }),
@@ -275,7 +296,7 @@ export function useWorkspaceToneRun(
         });
         if (outcome.status === "needs-send") {
           setNotice(outcome.reason);
-          return;
+          return { status: "failed", reason: outcome.reason };
         }
         report = outcome.result.report;
         const fixed = outcome.result.fixedIssueIds.length;
@@ -283,14 +304,18 @@ export function useWorkspaceToneRun(
           `${fixed} difference${fixed === 1 ? "" : "s"} no longer appear after your edits.`,
         );
       }
-      if (runIdRef.current !== runId) return;
+      if (runIdRef.current !== runId) return { status: "cancelled" };
       onResult({ report, fullText: document.fullText, blocks });
       if (controller.signal.aborted) setNotice(TONE_CANCELLED_NOTICE);
       else if (report.coverage.eligibleSegments === 0) setNotice(TONE_EMPTY_NOTICE);
+      return { status: "complete", report };
     } catch (error: unknown) {
-      if (runIdRef.current !== runId) return;
-      if (controller.signal.aborted) setNotice(TONE_CANCELLED_NOTICE);
-      else setMessage(error instanceof Error ? error.message : String(error));
+      if (runIdRef.current !== runId) return { status: "cancelled" };
+      if (controller.signal.aborted) {
+        setNotice(TONE_CANCELLED_NOTICE);
+        return { status: "cancelled" };
+      }
+      return refuse(error instanceof Error ? error.message : String(error));
     } finally {
       if (runIdRef.current === runId) {
         setProgress(null);
@@ -328,6 +353,11 @@ export function useWorkspaceToneRun(
     cancel: () => abortRef.current?.abort(),
     recheck: (previous) => {
       void send(previous);
+    },
+    run: (execution) => send(undefined, execution),
+    words: measured?.words ?? null,
+    stopRechecks: () => {
+      grantRef.current = null;
     },
   };
 }

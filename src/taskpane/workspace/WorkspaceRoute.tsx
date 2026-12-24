@@ -54,6 +54,7 @@ export default function WorkspaceRoute({
       consistencyResult={consistencyResult}
       onConsistencyResult={setConsistencyResult}
       lens={lensFor(page)}
+      {...(page === "workspace" ? { toneResult, onToneResult: setToneResult } : {})}
       hasProfile={hasProfile}
       onBack={onBack}
       onOpenProfile={onOpenProfile}

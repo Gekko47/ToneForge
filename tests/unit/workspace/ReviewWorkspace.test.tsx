@@ -83,9 +83,11 @@ import ReviewWorkspace, {
 
 const SNAPSHOT = {
   contentHash: "hash-workspace",
+  documentId: "doc-fixture",
+  capturedAt: "2026-01-01T00:00:00.000Z",
   nodes: [
-    { type: "heading", text: "Intro" },
-    { type: "paragraph", text: "The change completes in March." },
+    { nodeId: "node-0", type: "heading", text: "Intro" },
+    { nodeId: "node-1", type: "paragraph", text: "The change completes in March." },
   ],
 };
 
@@ -256,8 +258,8 @@ describe("ReviewWorkspace", () => {
     renderWorkspace({ store });
 
     await screen.findByText(/This date is ambiguous/);
-    expect(screen.getByRole("switch", { name: "Allow" })).toBeInTheDocument();
-    await user.click(screen.getByRole("switch", { name: "Allow" }));
+    expect(screen.getByRole("switch", { name: "Allow Substance" })).toBeInTheDocument();
+    await user.click(screen.getByRole("switch", { name: "Allow Substance" }));
     expect(loadState().settings.consistencyReviewConsent).toBe(true);
     await user.click(await screen.findByRole("button", { name: SEND_LABEL }));
 

@@ -49,9 +49,11 @@ vi.mock("../../src/taskpane/settings/providerComposition", () => ({
 
 const SNAPSHOT = {
   contentHash: "hash-j2",
+  documentId: "doc-fixture",
+  capturedAt: "2026-01-01T00:00:00.000Z",
   nodes: [
-    { type: "heading", text: "Programme" },
-    { type: "paragraph", text: "The works were delayed by six weeks." },
+    { nodeId: "node-0", type: "heading", text: "Programme" },
+    { nodeId: "node-1", type: "paragraph", text: "The works were delayed by six weeks." },
   ],
 };
 
@@ -133,9 +135,9 @@ describe("J2 — first Substance result", () => {
 
     await counter.user.click(screen.getByRole("button", { name: "Review document" }));
     expect(complete).not.toHaveBeenCalled();
-    expect(screen.getByRole("switch", { name: "Allow" })).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Allow Substance" })).toBeInTheDocument();
 
-    await counter.user.click(screen.getByRole("switch", { name: "Allow" }));
+    await counter.user.click(screen.getByRole("switch", { name: "Allow Substance" }));
     const send = await screen.findByRole("button", { name: /Send \d+ words and review/ });
     expect(complete).not.toHaveBeenCalled();
 

@@ -16,14 +16,16 @@ export interface ToneItemsState {
 }
 
 export function useToneItems(
-  result: ToneResult | null,
+  /** Undefined when this surface does not host Tone: the queue is left alone. */
+  result: ToneResult | null | undefined,
   store: WorkspaceStore,
   onReplace?: (issue: ToneIssue, goTo: () => Promise<void>) => void,
 ): ToneItemsState {
-  const view = useMemo(() => (result === null ? null : buildToneView(result.report)), [result]);
+  const view = useMemo(() => (result ? buildToneView(result.report) : null), [result]);
   const dispatchRef = useRef<ToneItemsState["onResolution"]>(() => undefined);
 
   useEffect(() => {
+    if (result === undefined) return;
     if (result === null || view === null) {
       store.setItems("tone", []);
       return;

@@ -15,6 +15,8 @@ const RunConfirmationInputSchema = z
     provider: z.string().trim().min(1),
     model: z.string().trim(),
     scopeHash: z.string().trim().min(1),
+    /** The engines this one Send covers. */
+    engines: z.array(z.enum(["tone", "substance"])).min(1),
   })
   .strict();
 
@@ -30,6 +32,7 @@ export interface RunConfirmation {
   readonly provider: string;
   readonly model: string;
   readonly scopeHash: string;
+  readonly engines: readonly ("tone" | "substance")[];
 }
 
 /** Mint the one-run confirmation. Call only from the Send handler. */
@@ -41,6 +44,7 @@ export function mintRunConfirmation(input: RunConfirmationInput): RunConfirmatio
     provider: parsed.provider,
     model: parsed.model,
     scopeHash: parsed.scopeHash,
+    engines: Object.freeze([...parsed.engines]),
   } as unknown as RunConfirmation;
   Object.defineProperty(confirmation, RUN_CONFIRMATION_BRAND, {
     value: true,

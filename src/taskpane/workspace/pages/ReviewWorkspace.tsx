@@ -1,5 +1,5 @@
 /**
- * The Review workspace v1 (Batch 17 / W2.7b): Style and Substance lenses.
+ * The Review workspace: Style, Tone and Substance in one queue (Batch 57).
  * Style runs locally; Substance joins the same queue without removing Style
  * items, and the store and lifted report live above the page.
  */
@@ -16,21 +16,16 @@ import {
 import { Breadcrumb } from "../../shell";
 import { parentRoute } from "../../routes";
 import { LoadingState } from "../../components/common/LoadingState";
-import ConsistencyReviewProgress from "../../components/ConsistencyReviewProgress";
 import type { ConsistencyReport } from "../../../analysis/consistency/contracts/report";
 import type { DocumentStructure } from "../../../analysis/structure";
-import { goToFinding } from "../../findingNavigation";
-import { occurrenceKey } from "../../occurrenceIdentity";
 import { isTrackedEditingEnabled } from "../../../reformat";
 import { useToaster } from "../../components/common/useToast";
 import CoverageNotice from "../components/CoverageNotice";
 import ExplainedDifferences from "../components/ExplainedDifferences";
-import RunPanel from "../components/RunPanel";
 import { copyText } from "../copyText";
 import StyleDocumentSummary from "../components/StyleDocumentSummary";
 import ToFixTray from "../components/ToFixTray";
 import { useWorkspaceStyleReview } from "../useDocumentOnlyReview";
-import { buildStyleItems } from "../presenters/styleItems";
 import {
   groupRecheckStatus,
   preselectedOptionId,
@@ -42,11 +37,17 @@ import {
   styleGroupToast,
   trackedOffConfirmation,
 } from "../presenters/styleGroupSummary";
-import { occurrenceTargetFinding } from "../styleGroupTargets";
 import { useProfileAdoption } from "../useProfileAdoption";
 import { useStyleGroupApply } from "../useStyleGroupApply";
 import { useRelatedItems } from "../useRelatedItems";
 import { useSubstanceItems } from "../useSubstanceItems";
+import { useCombinedRun } from "../useCombinedRun";
+import { useStyleQueue } from "../useStyleQueue";
+import { useToneItems } from "../useToneItems";
+import { useToneReplacement } from "../useToneReplacement";
+import type { ToneResult } from "../useWorkspaceShellState";
+import { useWorkspaceToneRun } from "../useWorkspaceToneRun";
+import AiRunArea from "./AiRunArea";
 import { useWorkspaceStale } from "../useWorkspaceStale";
 import { useWorkspaceSubstanceRun } from "../useWorkspaceSubstanceRun";
 import type { WorkspaceStore } from "../queueStore";
@@ -55,11 +56,16 @@ import type { ResolutionOption } from "../resolutions";
 
 export type WorkspaceLens = "all" | "style" | "substance";
 
+const ignoreToneResult = (): void => undefined;
+
 export interface ReviewWorkspaceProps {
   store: WorkspaceStore;
   consistencyResult: ConsistencyReport | null;
   onConsistencyResult: (report: ConsistencyReport | null) => void;
   lens?: WorkspaceLens | undefined;
+  /** The shared Tone result; omitted where this page does not host Tone. */
+  toneResult?: ToneResult | null | undefined;
+  onToneResult?: ((result: ToneResult | null) => void) | undefined;
   hasProfile: boolean;
   onBack: () => void;
   onOpenProfile: () => void;
@@ -95,15 +101,14 @@ const useStyles = makeStyles({
   },
 });
 
-/** Tone cards are dispatched by their own lens until the combined view. */
-function inLens(engine: string, lens: WorkspaceLens): boolean {
-  return lens === "all" ? engine !== "tone" : engine === lens;
-}
+const MINOR_TONE = { title: "Minor differences", collapsed: true };
 
 export default function ReviewWorkspace({
   store,
   consistencyResult,
   onConsistencyResult,
+  toneResult,
+  onToneResult = ignoreToneResult,
   lens = "all",
   hasProfile,
   onBack,
@@ -157,9 +162,6 @@ export default function ReviewWorkspace({
       }
     },
   });
-  const styleDispatchRef = useRef<(item: ReviewItem, resolution: ResolutionOption) => void>(
-    () => undefined,
-  );
   const { adopt: adoptProfile, dialog: profileDialog } = useProfileAdoption({
     onUpdateProfile,
     rescan: style.rescan,
@@ -179,62 +181,32 @@ export default function ReviewWorkspace({
     if (patch !== undefined) adoptProfile(groupKey, patch);
   }
   const substanceItems = useSubstanceItems(consistencyResult, store, substance.recheck);
+  const tone = useWorkspaceToneRun(onToneResult, toneResult?.report.revision ?? null);
+  const replacement = useToneReplacement(store);
+  const toneItems = useToneItems(toneResult, store, replacement.open);
+  const combined = useCombinedRun({ tone, substance });
 
-  useEffect(() => {
-    if (style.report === null) return;
-    const presenter = buildStyleItems(style.report, {
-      goTo: (finding) => {
-        void goToFinding(finding);
-      },
-      skip: (finding) => {
-        store.setStatus(occurrenceKey(finding), "acknowledged");
-      },
-      ignore: (finding) => {
-        store.setStatus(occurrenceKey(finding), "notAnIssue");
-      },
-      applyChoice: (group, optionId) => {
-        void styleGroupApply.apply(group.groupKey, optionId);
-      },
-      ...(onUpdateProfile === undefined
-        ? {}
-        : {
-            updateProfile: (group, patch) => {
-              adoptProfile(group.groupKey, patch);
-            },
-          }),
-      goToOccurrence: (_group, occurrence) => {
-        void goToFinding(occurrenceTargetFinding(occurrence));
-      },
-      skipGroup: (group) => {
-        store.setStatus(group.groupKey, "acknowledged");
-      },
-      ignoreGroup: (group) => {
-        store.setStatus(group.groupKey, "notAnIssue");
-      },
-      nextGroup: (group) => {
-        const next = store.nextOpen(group.groupKey);
-        if (next !== null) setExpandedKey(next);
-      },
-    });
-    styleDispatchRef.current = presenter.onResolution;
-    store.setItems("style", presenter.items);
-  }, [style.report, store, styleGroupApply.apply, adoptProfile, onUpdateProfile]);
+  const dispatchStyle = useStyleQueue({
+    report: style.report,
+    store,
+    apply: styleGroupApply.apply,
+    adoptProfile,
+    canUpdateProfile: onUpdateProfile !== undefined,
+    onNext: setExpandedKey,
+  });
 
   function handleResolution(item: ReviewItem, resolution: ResolutionOption): void {
-    if (item.engine === "style") styleDispatchRef.current(item, resolution);
+    if (item.engine === "style") dispatchStyle(item, resolution);
     else if (item.engine === "substance") substanceItems.dispatch(item, resolution);
+    else toneItems.onResolution(item, resolution);
   }
 
   const linked = useRelatedItems(snapshot.items, consistencyResult);
-  const items = linked.filter((item) => inLens(item.engine, lens));
+  const minor = new Set(toneItems.view?.minor.map((entry) => entry.issue.id) ?? []);
+  const items = linked
+    .filter((item) => lens === "all" || item.engine === lens)
+    .map((item) => (minor.has(item.key) ? { ...item, section: MINOR_TONE } : item));
   const styleRows = style.report === null ? [] : buildStyleSummaryRows(style.report);
-  const coverage = consistencyResult?.coverage;
-  const substanceSkipped =
-    coverage === undefined
-      ? 0
-      : coverage.blockOverflowSkipped + coverage.unresolved + coverage.budgetExceeded;
-
-  const withheld = coverage?.unverifiedEvidence ?? 0;
 
   return (
     <div data-page="workspace" className={styles.root}>
@@ -252,36 +224,16 @@ export default function ReviewWorkspace({
         </section>
       ) : null}
 
-      <section className={styles.section} aria-label="Run panel">
-        <p className={styles.note}>
-          <strong>Style</strong> — how it is written · Stays on this computer.
-        </p>
-        <RunPanel
-          feature="consistencyReview"
-          model={substance.runPanel}
-          onAllow={substance.allow}
-          onSend={substance.send}
-          onConnect={onOpenSettings}
-          onManage={onOpenSettings}
-          onCancel={substance.cancel}
-          progress={
-            substance.progress === null ? undefined : (
-              <ConsistencyReviewProgress
-                progress={substance.progress}
-                cancelled={substance.cancelled}
-                onCancel={substance.cancel}
-              />
-            )
-          }
-        />
-      </section>
-
-      {substance.message !== null ? (
-        <p role="alert" className={styles.note}>
-          {substance.message}
-        </p>
-      ) : null}
-      {substance.notice !== null ? <p className={styles.note}>{substance.notice}</p> : null}
+      <AiRunArea
+        combinedView={lens === "all"}
+        substance={substance}
+        tone={tone}
+        combined={combined}
+        toneResult={toneResult}
+        toneView={toneItems.view}
+        report={consistencyResult}
+        onOpenSettings={onOpenSettings}
+      />
 
       {staleCount > 0 ? (
         <MessageBar intent="warning">
@@ -320,23 +272,6 @@ export default function ReviewWorkspace({
           }}
         />
       ) : null}
-      {coverage !== undefined ? (
-        <CoverageNotice
-          ariaLabel="Substance coverage"
-          examined={coverage.statementsConsidered}
-          total={coverage.statementsTotal}
-          counts={{
-            skipped: substanceSkipped,
-            failed: coverage.decisionParseFailed ? 1 : 0,
-          }}
-        />
-      ) : null}
-      {withheld > 0 ? (
-        <p className={styles.note}>
-          {`${withheld} possible conflict${withheld === 1 ? "" : "s"} could not be verified and ${withheld === 1 ? "is" : "are"} not shown.`}
-        </p>
-      ) : null}
-
       {lens !== "substance" && styleRows.length > 0 ? (
         <StyleDocumentSummary
           rows={styleRows}
@@ -357,9 +292,10 @@ export default function ReviewWorkspace({
         oneClickConfirmation={oneClickConfirmation}
         expandedKey={expandedKey}
         onExpandedKeyChange={setExpandedKey}
-        renderPanel={(item) =>
-          item.engine === "substance" ? substanceItems.panelFor(item.key) : null
-        }
+        renderPanel={(item) => {
+          if (item.engine === "substance") return substanceItems.panelFor(item.key);
+          return item.engine === "tone" ? replacement.panelFor(item.key) : null;
+        }}
       />
       {lens !== "style" ? (
         <ExplainedDifferences entries={consistencyResult?.explained ?? []} />

@@ -37,6 +37,7 @@ import {
 import { usePersistedState } from "../state/usePersistedState";
 import { deriveRunPanelState, type RunPanelModel } from "./runPanelModel";
 import { mintRunConfirmation } from "./runConfirmation";
+import { followAbort, type RunExecution, type RunOutcome } from "./runExecution";
 import { coordinateRecheck } from "./recheck/recheckCoordinator";
 import type { SessionGrant } from "./recheck/sessionGrant";
 
@@ -80,6 +81,11 @@ export interface WorkspaceSubstanceRun {
   /** Send again within the grant the last Send gave; otherwise ask for Send. */
   recheck: () => void;
   cancel: () => void;
+  /** Run as part of a combined Send; the outcome also reaches this hook's state. */
+  run: (execution: RunExecution) => Promise<RunOutcome<ConsistencyReport>>;
+  words: number | null;
+  /** End the session grant: the next re-check asks for Send again. */
+  stopRechecks: () => void;
 }
 
 export interface WorkspaceSubstanceRunOptions {
@@ -182,15 +188,17 @@ export function useWorkspaceSubstanceRun({
     setCancelled(true);
   }
 
-  async function send(): Promise<void> {
+  async function send(execution?: RunExecution): Promise<RunOutcome<ConsistencyReport>> {
+    const refuse = (reason: string): RunOutcome<ConsistencyReport> => {
+      setMessage(reason);
+      return { status: "failed", reason };
+    };
     const current = loadState();
     if (current.settings.consistencyReviewConsent !== true) {
-      setMessage("Substance review needs its own consent in AI providers and features.");
-      return;
+      return refuse("Substance review needs its own consent in AI providers and features.");
     }
     if (!isGeneralRoleConfigured(current)) {
-      setMessage("No AI provider is configured, so there is nothing to run the review.");
-      return;
+      return refuse("No AI provider is configured, so there is nothing to run the review.");
     }
 
     const runId = runIdRef.current + 1;
@@ -198,6 +206,7 @@ export function useWorkspaceSubstanceRun({
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+    followAbort(execution?.signal, controller);
     revokedRef.current = false;
     setCancelled(false);
     setMessage(null);
@@ -217,8 +226,8 @@ export function useWorkspaceSubstanceRun({
        * every later Send would cancel as stale until the page remounted. The
        * fresh capture also keeps the visible size disclosure current.
        */
-      const snapshot = await getStructuredSnapshot();
-      if (runIdRef.current !== runId) return;
+      const snapshot = execution?.snapshot ?? (await getStructuredSnapshot());
+      if (runIdRef.current !== runId) return { status: "cancelled" };
       const identity = snapshot.documentId ?? snapshot.contentHash;
       if (documentIdentityRef.current !== null && documentIdentityRef.current !== identity) {
         clearCaches();
@@ -228,15 +237,18 @@ export function useWorkspaceSubstanceRun({
       setRunDocument(fresh);
       const providerName = generalProviderNameFromState(state);
       const modelName = generalModelFromState(state) ?? "";
-      const confirmation = mintRunConfirmation({
-        runId,
-        revision: fresh.revision,
-        provider: providerName,
-        model: modelName,
-        scopeHash: hashText(fresh.text),
-      });
-      const generalProvider = generalProviderFromState(state);
-      const decisionProvider = decisionProviderFromState(state);
+      const confirmation =
+        execution?.confirmation ??
+        mintRunConfirmation({
+          engines: ["substance"],
+          runId,
+          revision: fresh.revision,
+          provider: providerName,
+          model: modelName,
+          scopeHash: hashText(fresh.text),
+        });
+      const generalProvider = execution?.providers.general ?? generalProviderFromState(state);
+      const decisionProvider = execution?.providers.decision ?? decisionProviderFromState(state);
       const generalModel = generalModelFromState(state);
       const decisionModel = decisionModelFromState(state);
       const report = await runConsistencyReview(
@@ -244,7 +256,7 @@ export function useWorkspaceSubstanceRun({
           consistencyConsent: true,
           document: { revision: fresh.revision, text: fresh.text, sections: fresh.sections },
           model: generalModel ?? "",
-          allowUnredacted: confirmation !== null,
+          allowUnredacted: confirmation.engines.includes("substance"),
         },
         {
           ...(generalProvider === undefined ? {} : { provider: generalProvider }),
@@ -262,21 +274,23 @@ export function useWorkspaceSubstanceRun({
           isCurrent: () => runIdRef.current === runId,
         },
       );
-      if (runIdRef.current !== runId) return;
+      if (runIdRef.current !== runId) return { status: "cancelled" };
       if (controller.signal.aborted) {
         setNotice(CANCELLED_RUN_NOTICE);
         setRunDocument(null);
-        return;
+        return { status: "cancelled" };
       }
       grantRef.current = { documentId: identity, provider: providerName, model: modelName };
       onResultRef.current(report);
       setRunDocument(null);
+      return { status: "complete", report };
     } catch (error: unknown) {
-      if (runIdRef.current !== runId) return;
+      if (runIdRef.current !== runId) return { status: "cancelled" };
+      const reason = error instanceof Error ? error.message : String(error);
       if (controller.signal.aborted) {
         setNotice(CANCELLED_RUN_NOTICE);
       } else {
-        setMessage(error instanceof Error ? error.message : String(error));
+        setMessage(reason);
       }
       /*
        * Release the captured preflight on every failure so the measurement
@@ -285,6 +299,7 @@ export function useWorkspaceSubstanceRun({
        * revision forever.
        */
       setRunDocument(null);
+      return controller.signal.aborted ? { status: "cancelled" } : { status: "failed", reason };
     } finally {
       if (runIdRef.current === runId) {
         setProgress(null);
@@ -304,7 +319,9 @@ export function useWorkspaceSubstanceRun({
         model: generalModelFromState(state) ?? "",
       },
       consentGranted: state.settings.consistencyReviewConsent === true,
-      run: send,
+      run: async () => {
+        await send();
+      },
     });
     if (outcome.status === "needs-send") setMessage(outcome.reason);
   }
@@ -335,5 +352,10 @@ export function useWorkspaceSubstanceRun({
       });
     },
     cancel,
+    run: send,
+    words: runDocument?.disclosure.approximateWords ?? null,
+    stopRechecks: () => {
+      grantRef.current = null;
+    },
   };
 }
