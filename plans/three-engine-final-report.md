@@ -12,7 +12,7 @@ All 62 batches are committed on `main`. Commands and results per batch are in
 | 3 Style consistency        | 18–32   | Variant families, formatting peers, internal references                | All families `partial` by documented exclusions                         |
 | 4 Tone                     | 33–45   | Local measures, model stages, lens, wording ladder, re-check           | Live-model quality                                                      |
 | 5 Substance                | 46–54   | Gates, confidence tiers, decisions, value alignment, local re-check    | X1 gap; X5 and X7 shown only with scripted links; polarity not compared |
-| 6 Combined                 | 55–58   | Coordinator, related links, one Send, journey tests                    | Related links rarely apply to Tone without real-model tags              |
+| 6 Combined                 | 55–58   | Coordinator, related links, one Send, journey tests                    | Links appear only for the kind pairs in the relation table              |
 | 7 Release                  | 59–62   | Calibration harness, performance and privacy checks, user guide        | See below                                                               |
 
 ## Needs a person

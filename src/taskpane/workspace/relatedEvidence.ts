@@ -33,6 +33,7 @@ export function evidenceFor(
     tags: tagsOf(item, issueFor(item.key)),
     passages: item.passages.map((passage) => ({
       nodeId: passage.locator.nodeId,
+      start: passage.locator.startOffset,
       excerpt: passage.excerpt,
     })),
   }));

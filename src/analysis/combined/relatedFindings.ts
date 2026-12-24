@@ -11,7 +11,12 @@ export interface RelatedEvidence {
   readonly itemId: string;
   /** What kind of finding this is, in the words `RELATION_TABLE` uses. */
   readonly tags: readonly string[];
-  readonly passages: readonly { readonly nodeId?: string | undefined; readonly excerpt: string }[];
+  readonly passages: readonly {
+    readonly nodeId?: string | undefined;
+    /** Offset in the document, for findings that name no paragraph. */
+    readonly start?: number | undefined;
+    readonly excerpt: string;
+  }[];
 }
 
 export interface RelatedEndpoint {
@@ -38,6 +43,7 @@ export const RELATION_TABLE: readonly Relation[] = [
 interface SentenceIndex {
   readonly byNode: ReadonlyMap<string, readonly string[]>;
   readonly byText: ReadonlyMap<string, readonly string[]>;
+  readonly blocks: DocumentStructure["blocks"];
 }
 
 const normalise = (text: string): string => text.replace(/\s+/g, " ").trim().toLowerCase();
@@ -54,7 +60,21 @@ function indexSentences(structure: DocumentStructure): SentenceIndex {
       byText.set(sentence, keys);
     });
   });
-  return { byNode, byText };
+  return { byNode, byText, blocks: structure.blocks };
+}
+
+/** The paragraph holding an offset; blocks are in document order. */
+function blockAt(blocks: DocumentStructure["blocks"], offset: number): string | undefined {
+  let low = 0;
+  let high = blocks.length - 1;
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    const block = blocks[middle]!;
+    if (offset < block.documentStart) high = middle - 1;
+    else if (offset >= block.documentEnd) low = middle + 1;
+    else return block.nodeId;
+  }
+  return undefined;
 }
 
 /** The sentences a passage sits in: within its block when that is known. */
@@ -64,7 +84,9 @@ function sentenceKeys(
 ): readonly string[] {
   const excerpt = normalise(passage.excerpt);
   if (excerpt.length === 0) return [];
-  const nodeId = passage.nodeId;
+  const nodeId =
+    passage.nodeId ??
+    (passage.start === undefined ? undefined : blockAt(index.blocks, passage.start));
   const block = nodeId === undefined ? undefined : index.byNode.get(nodeId);
   if (block !== undefined) {
     return block.flatMap((sentence, position) =>

@@ -40,6 +40,25 @@ describe("relatedFindings", () => {
     ]);
   });
 
+  it("places a part-sentence quote by its offset when it names no paragraph", () => {
+    const placed = {
+      blocks: [
+        { nodeId: "n0", text: SENTENCE, documentStart: 0, documentEnd: SENTENCE.length },
+        { nodeId: "n1", text: "Another paragraph.", documentStart: 41, documentEnd: 59 },
+      ],
+    } as unknown as DocumentStructure;
+    const tone: RelatedEvidence = {
+      engine: "tone",
+      itemId: "a",
+      tags: ["T6"],
+      passages: [{ excerpt: "caused by the contractor", start: 14 }],
+    };
+
+    const links = relatedFindings([tone, item("substance", "b", ["qualified"])], placed);
+
+    expect(links).toHaveLength(1);
+  });
+
   it("links nothing for unrelated kinds, one engine, or different sentences", () => {
     const none = [
       [item("style", "a", ["spelling"]), item("substance", "b", ["C2"])],
