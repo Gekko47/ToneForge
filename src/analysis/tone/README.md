@@ -3,8 +3,8 @@
 Tone review is the bounded model-assisted engine that compares how a document
 communicates against the document's own dominant behaviour and, when populated,
 the resolved style profile. Batches 6–7 established the contracts, registry and
-consent; Batches 33–35 added section classification, the measured feature pass
-and measured dimensions. Segmentation, model profiling, baseline resolution,
+consent; Batches 33–36 added section classification, the measured feature pass,
+measured dimensions, segmentation, batching and preflight. Model profiling, baseline resolution,
 comparison, adjudication and presentation arrive in later batches.
 
 ## Purpose
@@ -19,6 +19,8 @@ comparison, adjudication and presentation arrive in later batches.
   profile: `ObservedStance` maps to canonical `ToneTrait` values through a
   compatibility table, and observed values use the closed `ObservedFieldId`
   vocabulary in [`contracts/observedFields.ts`](contracts/observedFields.ts).
+- Cut eligible section text into segments with provable document offsets,
+  batch them and estimate a run locally (`segment/` and `preflight.ts`).
 - Make the document the default baseline and the populated profile an explicit
   overlay, with no per-run baseline-mode choice.
 
