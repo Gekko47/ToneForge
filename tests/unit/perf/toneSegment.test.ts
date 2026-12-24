@@ -37,6 +37,8 @@ describe("tone segmentation performance on 50,000 words", () => {
     console.warn(
       `[tone-segment-perf] segment + preflight median of 5 on 50,000 words: ${medianMs.toFixed(1)} ms`,
     );
+    // Instrumentation makes this several times slower, so coverage only records it.
+    if (process.env.npm_lifecycle_event === "test:coverage") return;
     expectWithinBudget(medianMs, 50, 2, "tone segmentation");
   });
 });
