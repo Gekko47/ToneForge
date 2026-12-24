@@ -1,5 +1,6 @@
 import React from "react";
 import { Button, Text, makeStyles, tokens } from "@fluentui/react-components";
+import FirstRunTips from "../components/FirstRunTips";
 import { ToneBadge } from "../components/common/StatusBadge";
 import type { TaskPaneDestination } from "../routes";
 import { setupBlockers } from "../setupStatus";
@@ -199,6 +200,8 @@ export default function Home({ state, onNavigate }: HomeProps): React.ReactNode 
           Review selection
         </Button>
       </div>
+
+      <FirstRunTips />
 
       <div className={styles.lensList}>
         {lensLines.map((line) => (

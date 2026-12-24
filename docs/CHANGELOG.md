@@ -1,5 +1,18 @@
 # ToneForge — Changelog
 
+## Unreleased — Three engines in one review (2026-12-24)
+
+- **Review document** shows Style, Tone and Substance in one list, with one Send for the AI engines and a
+  separate permission for each. A failed engine can be retried without losing the others' results.
+- **Tone** review compares how passages are written with the rest of the document, and lets the author edit,
+  write a replacement or ask for a suggested rewrite.
+- **Substance** findings show what was compared, ask which statement is right, can align a value after a preview,
+  and re-check locally after an edit.
+- Findings from different engines on one sentence are linked; none is merged or hidden.
+- First-run tips on Home, a [user guide](user-guide.md), a [calibration protocol](calibration-protocol.md) and
+  recorded [performance figures](perf-baselines.md).
+- Not verified: Word host, live models, accuracy on real documents.
+
 ## Unreleased — Narrow-pane refactor: names, copy, stages, and sizing (2026-10-20)
 
 - **The review page is no longer called a Dashboard.** `Dashboard.tsx` was a

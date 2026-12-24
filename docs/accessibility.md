@@ -187,3 +187,13 @@ per-page focus-order sequence is claimed.
 **Still unverified.** Nothing in this section is screen-reader evidence. These are
 markup and wiring claims, checked by tests; the listening is in
 `manual-verification.md`, and it is open.
+
+## Combined run panel and first-run tips (Batches 57 and 62)
+
+- Each AI engine row is a named group; its permission switch and retry button carry the engine's name, so no two
+  controls read the same.
+- Related-finding chips are buttons in a group named "Related findings".
+- A failure is announced as an alert; a stale result is a status.
+- The Home tips are a named region with an ordered list and one button.
+
+These are markup claims checked by tests. No screen reader has been used on them.

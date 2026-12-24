@@ -19,7 +19,8 @@ document's truth. Current implementation and release gates are recorded in
 [`docs/three-engine-ownership.md`](docs/three-engine-ownership.md) and the
 baseline coverage audit in
 [`docs/three-engine-coverage-matrix.md`](docs/three-engine-coverage-matrix.md).
-Planned Tone and combined-review capabilities are not claimed as implemented.
+Tone and Combined review are built and covered by automated tests; neither has been verified in a Word host
+or against a live model. See the [user guide](docs/user-guide.md).
 
 ## Current status
 

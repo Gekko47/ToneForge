@@ -380,3 +380,16 @@ group's resolution options, preview, manual-edit list, and the standard decision
 | Passage not found     | The reason, shown on the card                                                   |
 | Withheld findings     | A plain count of possible conflicts that could not be verified                  |
 | Explained differences | "Checked and explained (N)", closed                                             |
+
+## Review document: combined run (Batches 57 and 62)
+
+| State              | What the pane shows                                                                     |
+| ------------------ | --------------------------------------------------------------------------------------- |
+| No provider        | Style results; **Connect an AI provider**                                               |
+| Nothing allowed    | An **Allow** switch per AI engine; no Send button                                       |
+| Ready              | Destination, what is excluded, **Send N words and review**; each engine can be unticked |
+| Running            | Progress and **Cancel review**                                                          |
+| Partial failure    | The failed engine's reason and **Try … again**; other results stay                      |
+| Stale              | A note that the document or profile changed during the run                              |
+| Grant held         | **Stop AI re-checks**                                                                   |
+| First run, on Home | Three tips with **Got it**; not shown again once dismissed                              |

@@ -184,3 +184,12 @@ its surface is marked PASS WITH DOCUMENTED LIMITATION rather than PASS.
   create an _inactive_ draft. The copy and the code agree, and the unit tests for
   the create-empty and publish paths pass; the import handler was not re-traced in
   this pass.
+
+## Combined run panel, related links and tips (Batches 56, 57 and 62)
+
+| Surface       | Primary action              | When it cannot run         | Feedback                    |
+| ------------- | --------------------------- | -------------------------- | --------------------------- |
+| Run panel     | **Send N words and review** | Allow switches, or connect | Progress; per-engine reason |
+| Failed engine | **Try … again**             | Unchanged reason stays     | Result replaces the reason  |
+| Related chip  | **Also flagged by …**       | Not shown                  | Opens the linked item       |
+| Home tips     | **Got it**                  | Not applicable             | Tips do not return          |

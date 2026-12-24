@@ -937,6 +937,7 @@ function normalizeSettings(raw: unknown): PersistedState["settings"] {
     semanticOptIn: stored.semanticOptIn === true,
     toneReviewConsent: stored.toneReviewConsent === true,
     aiConsentRecord: parseAiConsentRecord(stored.aiConsentRecord),
+    ...(stored.firstRunTipsDismissed === true ? { firstRunTipsDismissed: true } : {}),
     // A stored `false` is a real choice — the user turned auto-scanning off —
     // so this cannot be `stored.autoScan !== false`, which would turn it back
     // on. Anything other than a strict `false` keeps the default.

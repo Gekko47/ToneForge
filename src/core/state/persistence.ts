@@ -170,6 +170,7 @@ const StateSchema = z.object({
       toneReviewConsent: z.boolean().default(false),
       // v16: metadata-only latest grant/revoke per feature; never a gate.
       aiConsentRecord: AiConsentRecordSchema.default({}),
+      firstRunTipsDismissed: z.boolean().optional(),
       /**
        * v15. What happens when the consistency decision LLM is unavailable.
        *
