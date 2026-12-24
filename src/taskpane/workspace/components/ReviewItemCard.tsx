@@ -16,7 +16,7 @@ import { DisclosurePanel } from "../../components/common";
 import type { Confidence, ReviewItem, ReviewPriority } from "../reviewItem";
 import type { ResolutionOption } from "../resolutions";
 import { ENGINE_LABELS, ITEM_STATUS_LABELS, type ItemStatus } from "../statuses";
-import PassagePair from "./PassagePair";
+import WhyItDiffers from "./WhyItDiffers";
 import ResolutionBar from "./ResolutionBar";
 
 export const PRIORITY_META: Readonly<
@@ -137,6 +137,10 @@ export interface ReviewItemCardProps {
   related?: React.ReactNode;
   /** Shown instead of applying immediately when tracked editing is off. */
   oneClickConfirmation?: string | null | undefined;
+  /** The replacement box, when the author has asked for it. */
+  panel?: React.ReactNode;
+  /** Puts an acknowledged or dismissed item back in the queue. */
+  onRestore?: ((key: string) => void) | undefined;
 }
 
 export default function ReviewItemCard({
@@ -148,6 +152,8 @@ export default function ReviewItemCard({
   onResolution,
   related,
   oneClickConfirmation = null,
+  panel,
+  onRestore,
 }: ReviewItemCardProps): React.ReactNode {
   const styles = useStyles();
   const baseId = useId().replace(/:/g, "");
@@ -197,22 +203,24 @@ export default function ReviewItemCard({
 
       {expanded ? (
         <div id={panelId} className={styles.body}>
-          <p className={styles.text}>{item.summary}</p>
-          {item.whyItMatters !== undefined ? (
-            <p className={styles.text}>
-              <strong>Why it matters:</strong> {item.whyItMatters}
-            </p>
-          ) : null}
-          {note !== undefined && note.trim().length > 0 ? (
-            <p className={styles.note}>Note: {note}</p>
-          ) : null}
-          {item.passages.length > 0 ? <PassagePair passages={item.passages} /> : null}
+          <WhyItDiffers
+            summary={item.summary}
+            whyItMatters={item.whyItMatters}
+            note={note}
+            passages={item.passages}
+          />
           <ResolutionBar
             itemKey={item.key}
             resolutions={item.resolutions}
             onSelect={(resolution) => onResolution(item, resolution)}
             oneClickConfirmation={oneClickConfirmation}
           />
+          {panel}
+          {onRestore !== undefined && (status === "acknowledged" || status === "notAnIssue") ? (
+            <Button appearance="secondary" onClick={() => onRestore(item.key)}>
+              Restore
+            </Button>
+          ) : null}
           {related !== undefined && related !== null ? (
             <div className={styles.related}>{related}</div>
           ) : null}

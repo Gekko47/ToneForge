@@ -60,6 +60,8 @@ export interface ToFixTrayProps {
   onCopyLog: (text: string) => void;
   /** Shown instead of applying immediately when tracked editing is off. */
   oneClickConfirmation?: string | null | undefined;
+  renderPanel?: ((item: ReviewItem) => React.ReactNode) | undefined;
+  onRestore?: ((key: string) => void) | undefined;
   /** Controlled expansion (the style summary opens a group card). */
   expandedKey?: string | null | undefined;
   onExpandedKeyChange?: ((key: string | null) => void) | undefined;
@@ -73,6 +75,8 @@ export default function ToFixTray({
   onResolution,
   onCopyLog,
   oneClickConfirmation = null,
+  renderPanel,
+  onRestore,
   expandedKey: controlledExpandedKey,
   onExpandedKeyChange,
 }: ToFixTrayProps): React.ReactNode {
@@ -120,6 +124,8 @@ export default function ToFixTray({
                 onToggle={toggle}
                 onResolution={onResolution}
                 oneClickConfirmation={oneClickConfirmation}
+                panel={renderPanel?.(item)}
+                onRestore={onRestore}
               />
             </li>
           ))}

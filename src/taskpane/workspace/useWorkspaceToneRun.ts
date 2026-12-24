@@ -38,8 +38,12 @@ import {
   isGeneralRoleConfigured,
 } from "../settings/providerComposition";
 import { usePersistedState } from "../state/usePersistedState";
+import { changedBlockIds } from "./recheck/changedBlocks";
+import { coordinateRecheck } from "./recheck/recheckCoordinator";
+import type { SessionGrant } from "./recheck/sessionGrant";
 import { mintRunConfirmation } from "./runConfirmation";
 import { deriveRunPanelState, type RunPanelModel } from "./runPanelModel";
+import { recheckToneReport } from "./services/recheckService";
 import type { ToneResult } from "./useWorkspaceShellState";
 import { structureInputFrom } from "./useWorkspaceStale";
 
@@ -63,6 +67,8 @@ export interface WorkspaceToneRun {
   allow: () => void;
   send: () => void;
   cancel: () => void;
+  /** Re-run over the edited document; only changed passages are sent. */
+  recheck: (previous: ToneResult) => void;
 }
 
 interface Measured {
@@ -104,6 +110,7 @@ export function useWorkspaceToneRun(
   const [cache] = useState<ToneModelCache>(() => createToneModelCache());
   const abortRef = useRef<AbortController | null>(null);
   const [stale, setStale] = useState(false);
+  const grantRef = useRef<SessionGrant | null>(null);
   const identityRef = useRef<string | null>(null);
   const runIdRef = useRef(0);
 
@@ -121,6 +128,7 @@ export function useWorkspaceToneRun(
     abortRef.current?.abort();
     abortRef.current = null;
     cache.clear();
+    grantRef.current = null;
     setProgress(null);
     setMeasured(null);
     setMessage(null);
@@ -184,7 +192,7 @@ export function useWorkspaceToneRun(
     };
   }, [shownRevision]);
 
-  async function send(): Promise<void> {
+  async function send(previous?: ToneResult): Promise<void> {
     const state = loadState();
     if (state.settings.toneReviewConsent !== true) {
       setMessage("Tone review needs its own consent in AI providers and features.");
@@ -219,37 +227,64 @@ export function useWorkspaceToneRun(
         scopeHash: hashText(document.fullText),
       });
       const policy = profilePolicy();
-      const report = await runToneReview(
-        {
-          toneReviewConsent: true,
-          allowUnredacted: confirmation !== null,
-          scope,
-          overlay: { profile: policy !== undefined },
+      const request = {
+        toneReviewConsent: true,
+        allowUnredacted: confirmation !== null,
+        scope,
+        overlay: { profile: policy !== undefined },
+      };
+      const engine = {
+        document,
+        revision,
+        provider: withScheduledProvider(
+          provider,
+          createProviderCallScheduler(TONE_MAX_CONCURRENCY),
+        ),
+        model,
+        stageTimeoutMs: env.SEMANTIC_STAGE_TIMEOUT_MS,
+        ...(policy === undefined ? {} : { resolvedPolicy: policy }),
+        cache,
+        signal: controller.signal,
+        currentRevision: async () => (await getStructuredSnapshot()).contentHash,
+        onProgress: (next: ToneProgress) => {
+          if (runIdRef.current === runId) setProgress(next);
         },
-        {
-          document,
-          revision,
-          provider: withScheduledProvider(
-            provider,
-            createProviderCallScheduler(TONE_MAX_CONCURRENCY),
-          ),
-          model,
-          stageTimeoutMs: env.SEMANTIC_STAGE_TIMEOUT_MS,
-          ...(policy === undefined ? {} : { resolvedPolicy: policy }),
-          cache,
-          signal: controller.signal,
-          currentRevision: async () => (await getStructuredSnapshot()).contentHash,
-          onProgress: (next) => {
-            if (runIdRef.current === runId) setProgress(next);
-          },
-        },
-      );
+      };
+      const blocks = buildStructure(document).blocks;
+      const identity = snapshot.documentId ?? snapshot.contentHash;
+      const granted = {
+        documentId: identity,
+        provider: generalProviderNameFromState(state),
+        model,
+      };
+      let report;
+      if (previous === undefined) {
+        report = await runToneReview(request, engine);
+        grantRef.current = granted;
+      } else {
+        const outcome = await coordinateRecheck({
+          grant: grantRef.current,
+          request: granted,
+          consentGranted: true,
+          run: () =>
+            recheckToneReport(request, {
+              ...engine,
+              previous: previous.report,
+              changedNodeIds: changedBlockIds(previous.blocks, blocks),
+            }),
+        });
+        if (outcome.status === "needs-send") {
+          setNotice(outcome.reason);
+          return;
+        }
+        report = outcome.result.report;
+        const fixed = outcome.result.fixedIssueIds.length;
+        setNotice(
+          `${fixed} difference${fixed === 1 ? "" : "s"} no longer appear after your edits.`,
+        );
+      }
       if (runIdRef.current !== runId) return;
-      onResult({
-        report,
-        fullText: document.fullText,
-        blocks: buildStructure(document).blocks,
-      });
+      onResult({ report, fullText: document.fullText, blocks });
       if (controller.signal.aborted) setNotice(TONE_CANCELLED_NOTICE);
       else if (report.coverage.eligibleSegments === 0) setNotice(TONE_EMPTY_NOTICE);
     } catch (error: unknown) {
@@ -291,5 +326,8 @@ export function useWorkspaceToneRun(
       void send();
     },
     cancel: () => abortRef.current?.abort(),
+    recheck: (previous) => {
+      void send(previous);
+    },
   };
 }

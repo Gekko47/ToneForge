@@ -15,7 +15,11 @@ export interface ToneItemsState {
   onResolution: (item: ReviewItem, resolution: ResolutionOption) => void;
 }
 
-export function useToneItems(result: ToneResult | null, store: WorkspaceStore): ToneItemsState {
+export function useToneItems(
+  result: ToneResult | null,
+  store: WorkspaceStore,
+  onReplace?: (issue: ToneIssue, goTo: () => Promise<void>) => void,
+): ToneItemsState {
   const view = useMemo(() => (result === null ? null : buildToneView(result.report)), [result]);
   const dispatchRef = useRef<ToneItemsState["onResolution"]>(() => undefined);
 
@@ -24,22 +28,25 @@ export function useToneItems(result: ToneResult | null, store: WorkspaceStore): 
       store.setItems("tone", []);
       return;
     }
-    const goTo = (issue: ToneIssue): void => {
+    const goTo = async (issue: ToneIssue): Promise<void> => {
       const { findings } = toToneFindings(
         { ...result.report, issues: [issue] },
         { fullText: result.fullText, blocks: result.blocks, identity: () => crypto.randomUUID() },
       );
       const [finding] = findings;
-      if (finding !== undefined) void goToFinding(finding);
+      if (finding !== undefined) await goToFinding(finding);
     };
     const presenter = buildToneItems(view, {
-      goTo,
+      fixMyself: (issue) => void goTo(issue),
+      ...(onReplace === undefined
+        ? {}
+        : { replace: (issue: ToneIssue) => onReplace(issue, () => goTo(issue)) }),
       skip: (issue) => store.setStatus(issue.id, "acknowledged"),
       notIssue: (issue) => store.setStatus(issue.id, "notAnIssue", "Intended."),
     });
     dispatchRef.current = presenter.onResolution;
     store.setItems("tone", presenter.items);
-  }, [result, view, store]);
+  }, [result, view, store, onReplace]);
 
   return { view, onResolution: (item, resolution) => dispatchRef.current(item, resolution) };
 }

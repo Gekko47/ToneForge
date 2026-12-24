@@ -1,0 +1,93 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { __resetPersistedStore } from "../../src/taskpane/state/usePersistedState";
+import { countUserEvents } from "../helpers/journey";
+import {
+  ODD,
+  setToneConsent,
+  ToneHost,
+  toneProvider,
+  toneSnapshot,
+} from "../unit/workspace/toneLensHarness";
+
+const mocks = vi.hoisted(() => ({
+  provider: undefined as unknown,
+  goTo: vi.fn(async () => undefined),
+  apply: vi.fn(),
+}));
+
+vi.mock("../../src/word/documentReader", () => ({
+  getStructuredSnapshot: () => Promise.resolve(toneSnapshot()),
+}));
+vi.mock("../../src/taskpane/findingNavigation", () => ({
+  goToFinding: () => mocks.goTo(),
+}));
+vi.mock("../../src/word/selectionScope", () => ({
+  readSelectionScope: async () => ({
+    status: "ok",
+    scope: { anchor: { selectedText: ODD, selectionHash: "h" }, coversWholeParagraph: false },
+  }),
+}));
+vi.mock("../../src/reformat/semanticApply", () => ({
+  applyApprovedSemanticRevision: (options: unknown) => mocks.apply(options),
+}));
+vi.mock("../../src/taskpane/settings/providerComposition", () => ({
+  generalProviderFromState: () => mocks.provider,
+  generalModelFromState: () => "m",
+  generalProviderNameFromState: () => "openrouter",
+  isGeneralRoleConfigured: () => true,
+}));
+
+describe("J5 — acting on a tone difference", () => {
+  let provider: ReturnType<typeof toneProvider>;
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    __resetPersistedStore();
+    setToneConsent(true);
+    provider = toneProvider();
+    mocks.provider = provider;
+    mocks.goTo.mockClear();
+    mocks.apply.mockReset().mockResolvedValue({ verified: true, refusal: null });
+  });
+
+  async function openCard() {
+    const counter = countUserEvents();
+    render(<ToneHost />);
+    await counter.user.click(
+      await screen.findByRole("button", { name: /Send .+ words and review/ }),
+    );
+    await counter.user.click(await screen.findByRole("button", { name: /more firmly/ }));
+    const sentSoFar = provider.requests.length;
+    counter.reset();
+    return { counter, sentSoFar };
+  }
+
+  it("goes to the passage in one action, without asking a model", async () => {
+    const { counter, sentSoFar } = await openCard();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    await counter.user.click(screen.getByRole("button", { name: "I’ll fix it myself" }));
+    expect(mocks.goTo).toHaveBeenCalled();
+    expect(counter.count).toBe(1);
+    expect(provider.requests).toHaveLength(sentSoFar);
+  });
+
+  it("applies the author's own wording in two actions", async () => {
+    const { counter, sentSoFar } = await openCard();
+    await counter.user.click(screen.getByRole("button", { name: "Write a replacement" }));
+    fireEvent.change(await screen.findByRole("textbox", { name: "Replacement wording" }), {
+      target: { value: "The delay was caused by the contractor alone." },
+    });
+    await counter.user.click(screen.getByRole("button", { name: "Apply my replacement" }));
+    await vi.waitFor(() => expect(mocks.apply).toHaveBeenCalledTimes(1));
+    expect(counter.count).toBeLessThanOrEqual(2);
+    expect(provider.requests).toHaveLength(sentSoFar);
+  });
+
+  it("skips and restores", async () => {
+    const { counter } = await openCard();
+    await counter.user.click(screen.getByRole("button", { name: "Acknowledge and skip" }));
+    await counter.user.click(screen.getByRole("button", { name: "Restore" }));
+    expect(screen.queryByRole("button", { name: "Restore" })).not.toBeInTheDocument();
+  });
+});

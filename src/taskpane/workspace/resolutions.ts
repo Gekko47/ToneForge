@@ -70,6 +70,8 @@ const RecheckRunSchema = z.custom<() => Promise<RecheckOutcome>>(isFunction, {
 
 export const ResolutionOptionSchema = z
   .object({
+    /** Offered from the More menu, not as a button. */
+    overflow: z.boolean().optional(),
     id: z.string().trim().min(1),
     kind: ResolutionKindSchema,
     parent: z.literal("replace").optional(),

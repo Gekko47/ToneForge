@@ -5,14 +5,16 @@ import type { ReviewItem, ReviewPassage } from "../reviewItem";
 import type { RecheckOutcome, ResolutionOption } from "../resolutions";
 
 export const TONE_RESOLUTION_IDS = {
-  goTo: "tone-go-to",
+  fixMyself: "tone-fix-myself",
+  replace: "tone-replace",
   skip: "tone-skip",
   notIssue: "tone-not-issue",
   updateStandard: "tone-update-standard",
 } as const;
 
 export interface ToneItemActions {
-  goTo?: (issue: ToneIssue) => void;
+  fixMyself?: (issue: ToneIssue) => void;
+  replace?: (issue: ToneIssue) => void;
   skip?: (issue: ToneIssue) => void;
   notIssue?: (issue: ToneIssue) => void;
   updateStandard?: (issue: ToneIssue) => void;
@@ -48,15 +50,27 @@ function option(
   };
 }
 
+/** The wording ladder: the author's own routes first (v2 §3.9). */
 function resolutionsFor(issue: ToneIssue, actions: ToneItemActions): ResolutionOption[] {
-  const options = [
+  const excerpt = issue.evidence[0]?.excerpt ?? "";
+  const options: ResolutionOption[] = [
     option(
-      TONE_RESOLUTION_IDS.goTo,
+      TONE_RESOLUTION_IDS.fixMyself,
       "edit",
-      "Go to",
-      "Move to the passage in the document.",
-      actions.goTo !== undefined,
+      "I’ll fix it myself",
+      "Go to the passage and edit it in the document.",
+      actions.fixMyself !== undefined,
     ),
+    {
+      ...option(
+        TONE_RESOLUTION_IDS.replace,
+        "replace",
+        "Write a replacement",
+        "Type your own wording; it is checked here before it is applied.",
+        actions.replace !== undefined,
+      ),
+      preview: () => Promise.resolve({ before: excerpt, after: excerpt }),
+    },
     option(
       TONE_RESOLUTION_IDS.skip,
       "acknowledge",
@@ -64,24 +78,28 @@ function resolutionsFor(issue: ToneIssue, actions: ToneItemActions): ResolutionO
       "Mark this as seen and leave the document unchanged.",
       actions.skip !== undefined,
     ),
-    option(
-      TONE_RESOLUTION_IDS.notIssue,
-      "notIssue",
-      "Not an issue",
-      "Dismiss this difference as intended.",
-      actions.notIssue !== undefined,
-    ),
+    {
+      ...option(
+        TONE_RESOLUTION_IDS.notIssue,
+        "notIssue",
+        "Not an issue",
+        "Dismiss this difference as intended.",
+        actions.notIssue !== undefined,
+      ),
+      overflow: true,
+    },
   ];
   if (issue.comparedWith === "profile") {
-    options.push(
-      option(
+    options.push({
+      ...option(
         TONE_RESOLUTION_IDS.updateStandard,
         "updateStandard",
         "Update standard",
         "Change the expected tone in your profile.",
         actions.updateStandard !== undefined,
       ),
-    );
+      overflow: true,
+    });
   }
   return options;
 }
@@ -161,7 +179,8 @@ export function buildToneItems(view: ToneView, actions: ToneItemActions = {}): T
   const entries = [...view.priorities, ...view.minor];
   const byKey = new Map(entries.map((entry) => [entry.issue.id, entry.issue]));
   const handlers: Readonly<Record<string, ((issue: ToneIssue) => void) | undefined>> = {
-    [TONE_RESOLUTION_IDS.goTo]: actions.goTo,
+    [TONE_RESOLUTION_IDS.fixMyself]: actions.fixMyself,
+    [TONE_RESOLUTION_IDS.replace]: actions.replace,
     [TONE_RESOLUTION_IDS.skip]: actions.skip,
     [TONE_RESOLUTION_IDS.notIssue]: actions.notIssue,
     [TONE_RESOLUTION_IDS.updateStandard]: actions.updateStandard,

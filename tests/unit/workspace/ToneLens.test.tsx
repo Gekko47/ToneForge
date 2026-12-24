@@ -56,7 +56,7 @@ describe("ToneLens", () => {
     const card = screen.getByRole("button", { name: /states? things more firmly/ });
     await userEvent.click(card);
     expect(card).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("button", { name: "Go to" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "I’ll fix it myself" })).toBeEnabled();
     expect(screen.queryByRole("region", { name: "Tone coverage" })).not.toBeInTheDocument();
   });
 

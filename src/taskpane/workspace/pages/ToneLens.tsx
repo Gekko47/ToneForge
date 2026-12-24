@@ -11,6 +11,7 @@ import ToneOverview from "../components/ToneOverview";
 import { copyText } from "../copyText";
 import type { WorkspaceStore } from "../queueStore";
 import { useToneItems } from "../useToneItems";
+import { useToneReplacement } from "../useToneReplacement";
 import type { ToneResult } from "../useWorkspaceShellState";
 import { TONE_EMPTY_NOTICE, useWorkspaceToneRun } from "../useWorkspaceToneRun";
 
@@ -54,7 +55,8 @@ export default function ToneLens({
   );
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const run = useWorkspaceToneRun(onResult, result?.report.revision ?? null);
-  const { view, onResolution } = useToneItems(result, store);
+  const replacement = useToneReplacement(store);
+  const { view, onResolution } = useToneItems(result, store, replacement.open);
   const progressLine =
     run.progress === null
       ? null
@@ -71,6 +73,8 @@ export default function ToneLens({
         statuses={snapshot.statuses}
         notes={snapshot.notes}
         onResolution={onResolution}
+        renderPanel={(item) => replacement.panelFor(item.key)}
+        onRestore={(key) => store.setStatus(key, "open")}
         onCopyLog={(text) => {
           void copyText(text);
         }}
@@ -132,8 +136,11 @@ export default function ToneLens({
       ) : null}
       {run.stale ? (
         <p role="status" className={styles.note}>
-          The document has changed since this review. Run it again to check the new text.
+          The document has changed since this review. Re-check sends only the passages that changed.
         </p>
+      ) : null}
+      {result !== null && run.progress === null ? (
+        <Button onClick={() => run.recheck(result)}>Re-check</Button>
       ) : null}
 
       {coverage !== undefined && !coverage.complete ? (

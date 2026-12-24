@@ -8,7 +8,16 @@
  * in one press, and asks once when tracked editing is off.
  */
 import React, { useEffect, useState } from "react";
-import { Button, makeStyles, tokens } from "@fluentui/react-components";
+import {
+  Button,
+  Menu,
+  MenuItem,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
+  makeStyles,
+  tokens,
+} from "@fluentui/react-components";
 import type { ChangePreview, ResolutionOption } from "../resolutions";
 
 const useStyles = makeStyles({
@@ -102,6 +111,7 @@ export default function ResolutionBar({
   }, [itemKey]);
 
   const selected = resolutions.find((resolution) => resolution.id === selectedId) ?? null;
+  const overflow = resolutions.filter((resolution) => resolution.overflow === true);
 
   function showPreview(resolution: ResolutionOption): void {
     if (resolution.preview === undefined) {
@@ -140,43 +150,67 @@ export default function ResolutionBar({
   return (
     <div className={styles.root}>
       <div className={styles.options} role="group" aria-label="Resolutions">
-        {resolutions.map((resolution, index) => {
-          const helperId = `resolution-${itemKey}-${baseId}-${index}`;
-          const helper =
-            resolution.enabled || resolution.disabledReason === undefined
-              ? resolution.description
-              : resolution.disabledReason;
-          const helperClass = resolution.enabled ? styles.helper : styles.reason;
-          const isChoice = resolution.choice === true;
-          const isSelected = selectedId === resolution.id;
-          const appearance = decision
-            ? isSelected
-              ? "primary"
-              : "secondary"
-            : index === 0
-              ? "primary"
-              : "secondary";
-          return (
-            <div key={resolution.id} className={styles.option}>
-              <Button
-                appearance={appearance}
-                disabled={!resolution.enabled}
-                aria-describedby={helperId}
-                {...(isChoice ? { "aria-pressed": isSelected } : {})}
-                onClick={() => {
-                  if (!resolution.enabled) return;
-                  if (isChoice) choose(resolution);
-                  else onSelect(resolution);
-                }}
-              >
-                {resolution.label}
-              </Button>
-              <p id={helperId} className={helperClass}>
-                {helper}
-              </p>
-            </div>
-          );
-        })}
+        {resolutions
+          .filter((resolution) => resolution.overflow !== true)
+          .map((resolution, index) => {
+            const helperId = `resolution-${itemKey}-${baseId}-${index}`;
+            const helper =
+              resolution.enabled || resolution.disabledReason === undefined
+                ? resolution.description
+                : resolution.disabledReason;
+            const helperClass = resolution.enabled ? styles.helper : styles.reason;
+            const isChoice = resolution.choice === true;
+            const isSelected = selectedId === resolution.id;
+            const appearance = decision
+              ? isSelected
+                ? "primary"
+                : "secondary"
+              : index === 0
+                ? "primary"
+                : "secondary";
+            return (
+              <div key={resolution.id} className={styles.option}>
+                <Button
+                  appearance={appearance}
+                  disabled={!resolution.enabled}
+                  aria-describedby={helperId}
+                  {...(isChoice ? { "aria-pressed": isSelected } : {})}
+                  onClick={() => {
+                    if (!resolution.enabled) return;
+                    if (isChoice) choose(resolution);
+                    else onSelect(resolution);
+                  }}
+                >
+                  {resolution.label}
+                </Button>
+                <p id={helperId} className={helperClass}>
+                  {helper}
+                </p>
+              </div>
+            );
+          })}
+        {overflow.length > 0 ? (
+          <Menu>
+            <MenuTrigger disableButtonEnhancement>
+              <Button appearance="subtle">More</Button>
+            </MenuTrigger>
+            <MenuPopover>
+              <MenuList>
+                {overflow.map((resolution) => (
+                  <MenuItem
+                    key={resolution.id}
+                    disabled={!resolution.enabled}
+                    onClick={() => onSelect(resolution)}
+                  >
+                    {resolution.enabled
+                      ? resolution.label
+                      : `${resolution.label}: ${resolution.disabledReason ?? "not available"}`}
+                  </MenuItem>
+                ))}
+              </MenuList>
+            </MenuPopover>
+          </Menu>
+        ) : null}
       </div>
 
       {decision ? (

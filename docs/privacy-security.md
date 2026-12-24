@@ -367,3 +367,10 @@ publishes fixed lines or removes the required Agents Toolkit peer.
   [`ROADMAP.md`](../ROADMAP.md).
 - Address the `zod@3.25.76` high advisory (major `zod@4.6.7` migration) and the
   remaining dev-only audit findings before any Phase 6 work begins.
+
+## Tone session grant and cache (Batch 43)
+
+A Tone **Send** grants **Re-check** for the same document, provider and model. Re-check runs only when pressed,
+and sends only passages whose text changed; unchanged passages are answered from an in-memory cache. The grant,
+the cache and the results are cleared when Tone consent is withdrawn. The author's replacement wording is never
+sent, stored or logged.

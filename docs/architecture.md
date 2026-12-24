@@ -501,3 +501,10 @@ helpers are not rendered in the production taskpane.
 - The LLM role bindings (`llmRoleBindings`) contain only opaque connection
   identifiers and model names, never credentials. A reflection test
   (`assertRoleSchemasAreSecretFree`) enforces this at the schema level.
+
+## Author replacement and tone re-check (Batch 43)
+
+`taskpane/workspace/services/semanticService.ts` composes the local preservation validator, the local tone
+movement check and `applyApprovedSemanticRevision` (with `source: "user"`). It adds no write path: the only
+mutator is still `word/revisionAdapter.ts`, and Tone builds no `ChangePlan` of its own. `recheckService.ts`
+re-runs the tone engine under a session grant; the answer cache means only changed passages are sent.

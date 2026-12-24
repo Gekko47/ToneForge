@@ -283,6 +283,12 @@ The **Tone** destination runs one review from the shared AI run panel and lists 
 | Stale                    | Document hash differs on focus | "The document has changed since this review"                                     | Nothing                              |
 | Consent withdrawn        | Revoked anywhere               | Results and cached answers cleared                                               | Nothing                              |
 
+| Writing a replacement | **Write a replacement** | Box holding the selected passage; **Check my wording**; **Apply my replacement** | Nothing |
+| Passage moved | Selection no longer holds the passage | "Go to the passage again, then write your replacement." | Nothing |
+| Changed fact | Hard preservation failure | The warning sentence; Apply disabled | Nothing |
+| Possible change | Soft warning | A tick is required before Apply | Nothing |
+| Re-check | **Re-check** pressed | Surviving items keep their status; a count of differences that no longer appear | Changed passages only |
+
 ## Style decision cards (Batch 23)
 
 The Style lens adds a **Document style** summary above the queue. Each variant group

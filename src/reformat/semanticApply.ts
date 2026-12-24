@@ -87,6 +87,8 @@ export interface ApprovedSemanticRevision {
   coversWholeParagraph: boolean;
   /** Why the revision is worth making — the assessment's summary, not the model's. */
   rationale: string;
+  /** Who wrote `revised`. Defaults to the model. */
+  source?: "ai" | "user";
   /** False when a gate refused. The refusal is returned, not thrown. */
   actionable: boolean;
   /** The user's sentence for a non-actionable revision. */
@@ -148,7 +150,7 @@ export function buildSemanticRevisionChange(
     approvalRequired: true,
     // The user pressed Apply. The requirement stands; this is its satisfaction.
     approvalState: "approved",
-    source: "ai",
+    source: revision.source ?? "ai",
     reversible: true,
     risk: "medium",
   });

@@ -8,6 +8,7 @@
  * reason. Nothing here is persisted or logged.
  */
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import type { DocumentStructure } from "../../analysis/structure";
 import type { ToneReport } from "../../analysis/tone/contracts/report";
 import { registerFeatureWork } from "../settings/aiConsentActions";
 import type { ConsistencyReport } from "../../analysis/consistency/contracts/report";
@@ -31,7 +32,7 @@ export interface SemanticReviewStatus {
 export interface ToneResult {
   report: ToneReport;
   fullText: string;
-  blocks: readonly { nodeId: string; documentStart: number; documentEnd: number }[];
+  blocks: DocumentStructure["blocks"];
 }
 
 export interface WorkspaceShellState {

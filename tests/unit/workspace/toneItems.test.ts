@@ -21,13 +21,13 @@ describe("buildToneItems", () => {
 
   it("dispatches the chosen resolution to its issue", async () => {
     const view = buildToneView((await toneReportFixture()).report);
-    const goTo = vi.fn();
-    const { items, onResolution } = buildToneItems(view, { goTo });
+    const fixMyself = vi.fn();
+    const { items, onResolution } = buildToneItems(view, { fixMyself });
     const item = items[0]!;
     onResolution(
       item,
-      item.resolutions.find((entry) => entry.id === TONE_RESOLUTION_IDS.goTo)!,
+      item.resolutions.find((entry) => entry.id === TONE_RESOLUTION_IDS.fixMyself)!,
     );
-    expect(goTo).toHaveBeenCalledWith(view.priorities[0]!.issue);
+    expect(fixMyself).toHaveBeenCalledWith(view.priorities[0]!.issue);
   });
 });
