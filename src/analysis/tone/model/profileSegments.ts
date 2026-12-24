@@ -43,6 +43,9 @@ export interface ProfileCoverage {
   readonly segmentsProfiled: number;
   readonly segmentsCached: number;
   readonly segmentsFailed: number;
+  /** Segments left unsent or unanswered because the run was cancelled. */
+  readonly segmentsNotRun: number;
+  readonly cancelled: boolean;
   readonly segmentsUnparseable: number;
   readonly invalidExcerpts: number;
   readonly truncatedBatches: number;
@@ -73,6 +76,7 @@ async function runBatch(
   batch: ToneBatch,
   options: ProfileSegmentsOptions,
   contexts: ReadonlyMap<string, SegmentContext>,
+  keys: ReadonlyMap<string, string>,
   tally: Tally,
   signal: AbortSignal,
   maySplit: boolean,
@@ -108,14 +112,19 @@ async function runBatch(
       const middle = Math.ceil(batch.segments.length / 2);
       for (const segments of [batch.segments.slice(0, middle), batch.segments.slice(middle)]) {
         const half = { segments, characters: 0 };
-        await runBatch(half, options, contexts, tally, signal, false);
+        await runBatch(half, options, contexts, keys, tally, signal, false);
       }
       return;
     }
   }
   const parsed = parseProfileResponse(response.text, batch.segments);
   tally.invalidExcerpts += parsed.invalidExcerpts;
-  parsed.segments.forEach((entry, segmentId) => tally.answers.set(segmentId, entry));
+  parsed.segments.forEach((entry, segmentId) => {
+    tally.answers.set(segmentId, entry);
+    // Cached as answered, so a cancelled run keeps what it has already paid for.
+    const key = keys.get(segmentId);
+    if (key !== undefined) options.cache?.set(key, entry);
+  });
 }
 
 function observe(
@@ -181,24 +190,34 @@ export async function profileSegments(
   const cachedCount = segments.length - pending.length;
   const batches = batchSegments(pending);
   let done = 0;
-  await runPool(
-    batches.map((batch) => async (signal: AbortSignal) => {
-      await runBatch(batch, options, contexts, tally, signal, true);
-      done += 1;
-      options.onProgress?.(done, batches.length);
-    }),
-    {
-      concurrency: options.concurrency ?? TONE_MAX_CONCURRENCY,
-      ...(options.signal === undefined ? {} : { signal: options.signal }),
-    },
-  );
+  let cancelled = false;
+  try {
+    await runPool(
+      batches.map((batch) => async (signal: AbortSignal) => {
+        await runBatch(batch, options, contexts, keys, tally, signal, true);
+        done += 1;
+        options.onProgress?.(done, batches.length);
+      }),
+      {
+        concurrency: options.concurrency ?? TONE_MAX_CONCURRENCY,
+        ...(options.signal === undefined ? {} : { signal: options.signal }),
+      },
+    );
+  } catch (error) {
+    // Cancelling keeps the answered segments; the rest are reported as not run.
+    if (options.signal?.aborted !== true) throw error;
+    cancelled = true;
+  }
   // Every call failing is a provider problem, not an empty result.
-  if (pending.length > 0 && tally.failed.size === pending.length) throw tally.firstError;
-  pending.forEach((segment) => {
-    const answer = tally.answers.get(segment.segmentId);
-    const key = keys.get(segment.segmentId);
-    if (answer !== undefined && key !== undefined) options.cache?.set(key, answer);
-  });
+  if (!cancelled && pending.length > 0 && tally.failed.size === pending.length) {
+    throw tally.firstError;
+  }
+  const notRun = cancelled
+    ? pending.filter(
+        (segment) => !tally.answers.has(segment.segmentId) && !tally.failed.has(segment.segmentId),
+      )
+    : [];
+  notRun.forEach((segment) => tally.failed.add(segment.segmentId));
 
   const sectionFunctions = new Map<string, SectionFunction>();
   const observations = segments.map((segment) => {
@@ -221,7 +240,9 @@ export async function profileSegments(
     coverage: {
       segmentsProfiled: segments.length - unparseable - tally.failed.size,
       segmentsCached: cachedCount,
-      segmentsFailed: tally.failed.size,
+      segmentsFailed: tally.failed.size - notRun.length,
+      segmentsNotRun: notRun.length,
+      cancelled,
       segmentsUnparseable: unparseable,
       invalidExcerpts: tally.invalidExcerpts,
       truncatedBatches: tally.truncatedBatches,

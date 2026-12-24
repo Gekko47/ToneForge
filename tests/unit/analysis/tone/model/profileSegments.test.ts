@@ -139,9 +139,11 @@ describe("profileSegments", () => {
       controller.abort();
       return answerFor(sent(request), stance);
     });
-    await expect(
-      profileSegments(segments(20), options(slow, { signal: controller.signal, concurrency: 1 })),
-    ).rejects.toThrow("aborted");
+    const partial = await profileSegments(
+      segments(20),
+      options(slow, { signal: controller.signal, concurrency: 1 }),
+    );
+    expect(partial.coverage).toMatchObject({ cancelled: true, segmentsNotRun: 20 });
     expect(slow.requests).toHaveLength(1);
   });
 });

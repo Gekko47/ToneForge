@@ -18,6 +18,8 @@ export const ToneReportSectionSchema = z
     path: z.array(z.string()).default([]),
     function: SectionFunctionSchema,
     functionOrigin: SectionFunctionOriginSchema,
+    /** Descriptive-only differences: shown on the section strip, never as issues. */
+    differsIn: z.array(ToneDimensionIdSchema).default([]),
   })
   .strict();
 export type ToneReportSection = z.infer<typeof ToneReportSectionSchema>;
@@ -39,6 +41,7 @@ export const ToneCoverageSchema = z
     adjudicationsRun: z.number().int().nonnegative().default(0),
     adjudicationsSkipped: z.number().int().nonnegative().default(0),
     adjudicationsCapped: z.number().int().nonnegative().default(0),
+    adjudicationsDismissed: z.number().int().nonnegative().default(0),
     sectionsWithUnknownFunction: z.number().int().nonnegative().default(0),
     sectionsOmitted: z.number().int().nonnegative().default(0),
     edgePairCoverageLimited: z.boolean().default(false),
@@ -92,6 +95,7 @@ export const ToneReportSchema = z
     issues: z.array(ToneIssueSchema).default([]),
     summary: ToneReportSummarySchema.default({}),
     limits: ToneReportLimitsSchema.default({}),
+    timingsMs: z.record(z.string(), z.number().nonnegative()).default({}),
   })
   .strict();
 export type ToneReport = z.infer<typeof ToneReportSchema>;
