@@ -1,6 +1,8 @@
 /** Classify every section of the shared structure by purpose, parents first. */
 import type { DocumentStructure } from "../../structure/types";
+import type { ToneDimensionId } from "../contracts/dimensions";
 import type { ToneReport } from "../contracts/report";
+import { valueWords } from "../presentation/labels";
 import { classifySection, type SectionClassification } from "../sections/classifySection";
 
 export interface ClassifiedSections {
@@ -35,7 +37,26 @@ export function classifyStructure(structure: DocumentStructure): ClassifiedSecti
       function: result.function,
       functionOrigin: result.origin,
       differsIn: [],
+      assessed: false,
+      observedTone: [],
     };
   });
   return { sections, needsModel };
+}
+
+/** The dimensions a reader recognises as "tone": stance, formality and firmness. */
+const HEADLINE_DIMENSIONS: readonly ToneDimensionId[] = ["T1", "T3", "T5"];
+const MAX_TONE_WORDS = 3;
+
+export function describeTone(
+  entries: Iterable<{ readonly dimension: ToneDimensionId; readonly value: unknown }>,
+): string[] {
+  const list = [...entries];
+  const words = HEADLINE_DIMENSIONS.flatMap((dimension) => {
+    const entry = list.find(
+      (item) => item.dimension === dimension && typeof item.value === "string",
+    );
+    return entry === undefined ? [] : [valueWords(entry.value as string)];
+  });
+  return [...new Set(words)].slice(0, MAX_TONE_WORDS);
 }

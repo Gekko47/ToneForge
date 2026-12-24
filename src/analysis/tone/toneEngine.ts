@@ -9,7 +9,7 @@ import type { LlmProvider } from "../../ai/providers/LlmProvider";
 import { buildStructure, type BuildStructureInput } from "../structure/buildStructure";
 import type { SectionFunction } from "../structure/types";
 import { resolveBaseline, type BaselinePolicy } from "./baseline/resolveBaseline";
-import { aggregateObservations } from "./compare/aggregate";
+import { aggregateObservations, type DocumentAggregate } from "./compare/aggregate";
 import { detectDepartures } from "./compare/departures";
 import { ToneReviewRequestSchema } from "./contracts/request";
 import { ToneReportSchema, type ToneReport } from "./contracts/report";
@@ -17,7 +17,7 @@ import type { ToneIssue } from "./contracts/issue";
 import type { SegmentObservation } from "./contracts/observation";
 import { buildCoverage, summarise, TONE_LIMITS } from "./engine/coverage";
 import { buildIssue, type IssueContext } from "./engine/issues";
-import { classifyStructure } from "./engine/sections";
+import { classifyStructure, describeTone } from "./engine/sections";
 import { adjudicateCandidates, type Adjudication } from "./model/adjudicate";
 import type { ToneModelCache } from "./model/cache";
 import { toneAbortError } from "./model/callModel";
@@ -101,6 +101,17 @@ function reusedVerdicts(
     });
   });
   return verdicts;
+}
+
+function sectionTone(
+  aggregate: DocumentAggregate,
+  sectionId: string,
+): { assessed: boolean; observedTone: string[] } {
+  const section = aggregate.sections.find((entry) => entry.sectionId === sectionId);
+  return {
+    assessed: section !== undefined && section.fields.size > 0,
+    observedTone: describeTone(section?.fields.values() ?? []),
+  };
 }
 
 export async function runToneReview(
@@ -187,8 +198,9 @@ export async function runToneReview(
     observation,
     words: segments.get(observation.segmentId)?.wordCount ?? 0,
   }));
+  const aggregate = aggregateObservations(entries);
   const baselines = resolveBaseline({
-    aggregate: aggregateObservations(entries),
+    aggregate,
     resolvedPolicy: options.resolvedPolicy,
     presetId: parsed.presetId,
   });
@@ -237,6 +249,7 @@ export async function runToneReview(
     return {
       ...section,
       ...(fn === undefined ? {} : { function: fn }),
+      ...sectionTone(aggregate, section.id),
       differsIn: departures.descriptive
         .filter((entry) => entry.sectionId === section.id)
         .map((entry) => entry.dimension),
@@ -244,6 +257,12 @@ export async function runToneReview(
   });
   const pinned = (baselines.overlay?.entries ?? []).map(
     (entry) => [entry.dimension, entry.origin] as const,
+  );
+  const expected = new Map(
+    [...baselines.document.entries, ...(baselines.overlay?.entries ?? [])].map((entry) => [
+      entry.field,
+      entry,
+    ]),
   );
   return ToneReportSchema.parse({
     revision: options.revision,
@@ -253,6 +272,10 @@ export async function runToneReview(
       perDimension: parsed.overlay.profile ? Object.fromEntries(pinned) : {},
     },
     sections,
+    expectedTone: describeTone(
+      parsed.overlay.profile ? expected.values() : baselines.document.entries,
+    ),
+    observedTone: describeTone(aggregate.fields.values()),
     coverage: buildCoverage({
       segmentation,
       sampling,

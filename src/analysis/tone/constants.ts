@@ -104,3 +104,6 @@ export const TONE_MAX_ADJUDICATION_SEGMENT_CHARS = 1_200;
 
 /** UNCALIBRATED: maximum characters of each neighbouring context in an adjudication prompt. */
 export const TONE_MAX_ADJUDICATION_CONTEXT_CHARS = 300;
+
+/** Cards expanded by default in the Tone lens. */
+export const TONE_ISSUES_SHOWN_DEFAULT = 12;

@@ -200,6 +200,8 @@ function changesForFinding(finding: Finding): Change[] {
   // planner keeps its own guard, but this covers every finding kind centrally.
   if (finding.actionable === false) return [];
   if (finding.status === "ignored" || finding.status === "deferred") return [];
+  // Tone issues are review items only; never plan one, whatever the object claims.
+  if (finding.ruleId?.startsWith("tone:") === true) return [];
   if (finding.kind === "semantic") return semanticChanges(finding);
   return planDeterministicChange(finding);
 }

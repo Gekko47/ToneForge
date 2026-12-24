@@ -20,6 +20,9 @@ export const ToneReportSectionSchema = z
     functionOrigin: SectionFunctionOriginSchema,
     /** Descriptive-only differences: shown on the section strip, never as issues. */
     differsIn: z.array(ToneDimensionIdSchema).default([]),
+    /** False when the section held too little text to say how it reads. */
+    assessed: z.boolean().default(false),
+    observedTone: z.array(z.string().trim().min(1)).default([]),
   })
   .strict();
 export type ToneReportSection = z.infer<typeof ToneReportSectionSchema>;
@@ -90,6 +93,9 @@ export const ToneReportSchema = z
   .object({
     revision: z.string().trim().min(1),
     baseline: ToneBaselineSchema,
+    /** Plain words for the overview: what is expected and how the document reads. */
+    expectedTone: z.array(z.string().trim().min(1)).default([]),
+    observedTone: z.array(z.string().trim().min(1)).default([]),
     sections: z.array(ToneReportSectionSchema).default([]),
     coverage: ToneCoverageSchema.default({}),
     issues: z.array(ToneIssueSchema).default([]),

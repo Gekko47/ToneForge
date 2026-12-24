@@ -70,6 +70,8 @@ export const ToneIssuePresentationSchema = z
     whyItMatters: z.string().trim().min(1).max(200),
     reviewPrompts: z.array(z.string().trim().min(1).max(160)).min(2).max(3),
     source: z.enum(["template", "model"]),
+    /** Template wording, safe to persist when `headline` is model-written. */
+    templateHeadline: z.string().trim().min(1).max(120).optional(),
   })
   .strict();
 export type ToneIssuePresentation = z.infer<typeof ToneIssuePresentationSchema>;

@@ -163,7 +163,7 @@ export function buildIssue(
       adjudication?.reason === undefined
         ? { status: outcome }
         : { status: outcome, reason: adjudication.reason },
-    presentation,
+    presentation: { ...presentation, templateHeadline: template.headline },
     relatedIssueIds: [],
   };
 }
