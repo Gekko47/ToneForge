@@ -1,0 +1,57 @@
+{
+  "textHash": "synthetic-expert-1",
+  "context": "expert report",
+  "annotator": "synthetic",
+  "date": "2026-12-24",
+  "synthetic": true,
+  "benign": false,
+  "sectionFunctions": { "p1": "findings", "p4": "opinion" },
+  "intentionalVariation": [{ "location": "p6", "label": "quoted wording" }],
+  "expected": [
+    { "engine": "substance", "category": "C6", "severity": "high", "location": "p1" },
+    { "engine": "substance", "category": "C1", "severity": "medium", "location": "p3" },
+    { "engine": "tone", "category": "T5", "severity": "medium", "location": "p4" },
+    {
+      "engine": "style",
+      "category": "language.variant.spelling",
+      "severity": "low",
+      "location": "p2"
+    }
+  ],
+  "run": {
+    "provider": "scripted",
+    "model": "none",
+    "date": "2026-12-24",
+    "findings": [
+      {
+        "engine": "substance",
+        "category": "C6",
+        "severity": "high",
+        "location": "p1",
+        "tier": "direct",
+        "presentedAsConflict": true
+      },
+      {
+        "engine": "substance",
+        "category": "C2",
+        "severity": "medium",
+        "location": "p5",
+        "tier": "possible"
+      },
+      {
+        "engine": "tone",
+        "category": "T5",
+        "severity": "low",
+        "location": "p4",
+        "tier": "primary"
+      },
+      { "engine": "tone", "category": "T5", "severity": "low", "location": "p6", "tier": "minor" },
+      {
+        "engine": "style",
+        "category": "language.variant.spelling",
+        "severity": "low",
+        "location": "p2"
+      }
+    ]
+  }
+}
