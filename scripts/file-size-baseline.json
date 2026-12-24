@@ -14,7 +14,7 @@
   "src/analysis/consistency/decision/contextExpansion.ts": 464,
   "src/analysis/consistency/decision/DecisionPlanCompiler.ts": 413,
   "src/analysis/consistency/decision/systemOne/SystemOneCompiler.ts": 401,
-  "src/analysis/consistency/indexedEngine.ts": 997,
+  "src/analysis/consistency/indexedEngine.ts": 1005,
   "src/analysis/deterministic/coverage.ts": 534,
   "src/analysis/deterministic/deterministicReviewEngine.ts": 607,
   "src/analysis/deterministic/ruleRegistry.ts": 1153,

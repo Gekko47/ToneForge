@@ -22,6 +22,7 @@
 import type { LlmProvider } from "../../ai/providers/LlmProvider";
 import type { DecisionFallbackPolicy } from "../../core/domain/LlmRole";
 import { CONSISTENCY_EXTRACTION_PROMPT_VERSION, type ExtractionCache } from "./constants";
+import { cachedDecisions, type DecisionCache } from "./recheck/decisionCache";
 import {
   CONSISTENCY_ACTIONABLE_CONFIDENCE,
   CONSISTENCY_DEFAULT_MAX_ADJUDICATIONS,
@@ -96,6 +97,8 @@ export interface ConsistencyRunOptions {
    * consent revoke, document switch and disposal.
    */
   cache?: ExtractionCache;
+  /** Answers already given for unchanged statement pairs (Batch 52). */
+  decisionCache?: DecisionCache;
   /**
    * The decision role's provider: bounded-ambiguity adjudication only.
    *
@@ -631,7 +634,11 @@ export async function runConsistencyReview(
         decisionProvider: decisionProvider.name,
         pendingModelCount: pendingModel.length,
       });
-      const systemOne = new SystemOneDecisionProvider(decisionProvider);
+      const systemOne = cachedDecisions(
+        new SystemOneDecisionProvider(decisionProvider),
+        options.decisionCache,
+        { provider: decisionProvider.name, model: options.decisionModel ?? request.model },
+      );
       const plan = compileDecisionPlanWithCandidates(
         resolutions,
         retrieved.candidates,
@@ -936,6 +943,7 @@ export async function runConsistencyReview(
     document: request.document.text,
     provider: request.allowUnredacted ? options.provider : undefined,
     adjudicator,
+    cache: options.decisionCache,
     ...(options.signal === undefined ? {} : { signal: options.signal }),
   });
   options.onProgress?.({ phase: "done", fraction: 1, message: "Done." });

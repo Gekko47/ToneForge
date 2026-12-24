@@ -177,7 +177,7 @@ export default function ReviewWorkspace({
     );
     if (patch !== undefined) adoptProfile(groupKey, patch);
   }
-  const substanceItems = useSubstanceItems(consistencyResult, store);
+  const substanceItems = useSubstanceItems(consistencyResult, store, substance.recheck);
 
   useEffect(() => {
     if (style.report === null) return;

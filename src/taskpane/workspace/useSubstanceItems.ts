@@ -13,6 +13,7 @@ import type { ReviewItem } from "./reviewItem";
 import type { ResolutionOption } from "./resolutions";
 import { useSubstanceReplacement } from "./useSubstanceReplacement";
 import { useValueAlignment } from "./useValueAlignment";
+import { useSubstanceRecheck } from "./useSubstanceRecheck";
 
 /** Move to one statement; the engine names no side, so the author's click does. */
 async function goToStatement(issue: ConsistencyIssue, side: StatementSide): Promise<void> {
@@ -29,10 +30,16 @@ export interface SubstanceQueue {
 export function useSubstanceItems(
   report: ConsistencyReport | null,
   store: WorkspaceStore,
+  recheckWithAi?: () => void,
 ): SubstanceQueue {
+  const { edited, run: recheckNow } = useSubstanceRecheck(report, store);
   const replacement = useSubstanceReplacement(store);
   const alignment = useValueAlignment(store);
   const openAlignment = alignment.open;
+  // The caller's function is new on every render; the cards must not rebuild for it.
+  const recheckWithAiRef = useRef(recheckWithAi);
+  recheckWithAiRef.current = recheckWithAi;
+  const canRecheckWithAi = recheckWithAi !== undefined;
   const [chosen, setChosen] = useState<Readonly<Record<string, StatementSide>>>({});
   const dispatchRef = useRef<SubstanceQueue["dispatch"]>(() => undefined);
   const openReplacement = replacement.open;
@@ -60,6 +67,9 @@ export function useSubstanceItems(
       notConflict: (group) => {
         store.setStatus(group.key, "notAnIssue", "Not a conflict.");
       },
+      edited: (group) => edited.has(group.key),
+      ...(canRecheckWithAi ? { recheckWithAi: () => recheckWithAiRef.current?.() } : {}),
+      recheck: (group) => recheckNow(group.issues[0]!, group.key),
       makeMatch: (group, keep) => {
         const lead = group.issues[0];
         if (lead !== undefined) openAlignment(group.key, lead, keep);
@@ -94,7 +104,7 @@ export function useSubstanceItems(
     });
     dispatchRef.current = presenter.onResolution;
     store.setItems("substance", presenter.items);
-  }, [report, store, chosen, openReplacement, openAlignment]);
+  }, [report, store, chosen, edited, recheckNow, canRecheckWithAi, openReplacement, openAlignment]);
 
   const dispatch = useCallback<SubstanceQueue["dispatch"]>((item, resolution) => {
     dispatchRef.current(item, resolution);

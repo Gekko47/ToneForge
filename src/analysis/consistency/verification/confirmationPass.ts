@@ -5,7 +5,9 @@
  * same-model replay.
  */
 import type { LlmProvider } from "../../../ai/providers/LlmProvider";
+import { hashText } from "../../../shared/utils/text";
 import type { ConsistencyIssue } from "../contracts";
+import type { DecisionCache } from "../recheck/decisionCache";
 
 export type Confirmation = "corroborated" | "disagreed" | "unavailable";
 
@@ -51,6 +53,7 @@ export interface ConfirmationContext {
   readonly provider: LlmProvider | undefined;
   readonly adjudicator: AdjudicatorIdentity | undefined;
   readonly signal?: AbortSignal;
+  readonly cache?: DecisionCache | undefined;
 }
 
 const known = (model: string): boolean => model.trim().length > 0 && model !== "unknown";
@@ -62,16 +65,24 @@ export async function confirmationPass(
   const { provider, adjudicator, signal } = context;
   if (provider === undefined || adjudicator === undefined) return "unavailable";
   if (provider.name === adjudicator.provider || !known(adjudicator.model)) return "unavailable";
+  const prompt = confirmationPrompt(issue);
+  const key = hashText(
+    JSON.stringify([prompt, provider.name, adjudicator.provider, adjudicator.model]),
+  );
+  const earlier = context.cache?.confirmations.get(key);
+  if (earlier !== undefined) return earlier;
   try {
     const response = await provider.complete({
       systemPrompt: SYSTEM,
-      prompt: confirmationPrompt(issue),
+      prompt,
       temperature: 0,
       maxTokens: 200,
       ...(signal === undefined ? {} : { signal }),
     });
     if (!known(response.model) || response.model === adjudicator.model) return "unavailable";
-    return saysYes(response.text) ? "corroborated" : "disagreed";
+    const outcome = saysYes(response.text) ? "corroborated" : "disagreed";
+    context.cache?.confirmations.set(key, outcome);
+    return outcome;
   } catch {
     return "unavailable";
   }

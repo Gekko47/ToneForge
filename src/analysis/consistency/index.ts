@@ -208,6 +208,7 @@ export {
   type ProvenanceInput,
 } from "./persistence";
 export { consistencyDebugLog } from "./debugLog";
+export { createDecisionCache, type DecisionCache } from "./recheck/decisionCache";
 export {
   CONSISTENCY_EXTRACTION_CACHE_MAX_ENTRIES,
   CONSISTENCY_EXTRACTION_CONCURRENCY,

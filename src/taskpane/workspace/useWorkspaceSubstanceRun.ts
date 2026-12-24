@@ -13,6 +13,7 @@ import {
   CONSISTENCY_DEFAULT_MAX_ADJUDICATIONS,
   CONSISTENCY_DEFAULT_MAX_PER_SUBJECT,
   buildPreflight,
+  createDecisionCache,
   createExtractionCache,
   runConsistencyReview,
   type ConsistencyPreflight,
@@ -36,6 +37,8 @@ import {
 import { usePersistedState } from "../state/usePersistedState";
 import { deriveRunPanelState, type RunPanelModel } from "./runPanelModel";
 import { mintRunConfirmation } from "./runConfirmation";
+import { coordinateRecheck } from "./recheck/recheckCoordinator";
+import type { SessionGrant } from "./recheck/sessionGrant";
 
 const CANCELLED_RUN_NOTICE =
   "Consistency run cancelled. Any results from it are partial and do not complete a review of the document.";
@@ -74,6 +77,8 @@ export interface WorkspaceSubstanceRun {
   notice: string | null;
   allow: () => void;
   send: () => void;
+  /** Send again within the grant the last Send gave; otherwise ask for Send. */
+  recheck: () => void;
   cancel: () => void;
 }
 
@@ -92,6 +97,8 @@ export function useWorkspaceSubstanceRun({
   const [message, setMessage] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [extractionCache] = useState<ExtractionCache>(() => createExtractionCache());
+  const [decisionCache] = useState(() => createDecisionCache());
+  const grantRef = useRef<SessionGrant | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const documentIdentityRef = useRef<string | null>(null);
   const runIdRef = useRef(0);
@@ -106,13 +113,20 @@ export function useWorkspaceSubstanceRun({
   const consentEntry = persisted.settings.aiConsentRecord?.consistencyReview;
   const allowedAt = consentEntry?.action === "granted" ? consentEntry.at : undefined;
 
+  const clearCachesRef = useRef(() => {
+    extractionCache.clear();
+    decisionCache.clear();
+  });
+  const clearCaches = clearCachesRef.current;
+
   const handleRevokedRef = useRef<() => void>(() => undefined);
   handleRevokedRef.current = () => {
     revokedRef.current = true;
+    grantRef.current = null;
     runIdRef.current += 1;
     abortRef.current?.abort();
     abortRef.current = null;
-    extractionCache.clear();
+    clearCaches();
     setProgress(null);
     setRunDocument(null);
     setCancelled(false);
@@ -126,9 +140,9 @@ export function useWorkspaceSubstanceRun({
     return () => {
       dispose();
       abortRef.current?.abort();
-      extractionCache.clear();
+      clearCaches();
     };
-  }, [extractionCache]);
+  }, [clearCaches]);
 
   /*
    * Measure the document locally only once the panel is ready to send (consent
@@ -143,7 +157,7 @@ export function useWorkspaceSubstanceRun({
         if (!active) return;
         const identity = snapshot.documentId ?? snapshot.contentHash;
         if (documentIdentityRef.current !== null && documentIdentityRef.current !== identity) {
-          extractionCache.clear();
+          clearCaches();
         }
         documentIdentityRef.current = identity;
         setRunDocument(runDocumentFromCandidate(snapshot));
@@ -154,7 +168,7 @@ export function useWorkspaceSubstanceRun({
     return () => {
       active = false;
     };
-  }, [consentGranted, providerConfigured, extractionCache, runDocument, progress]);
+  }, [consentGranted, providerConfigured, clearCaches, runDocument, progress]);
 
   function allow(): void {
     grantFeatureConsent("consistencyReview", "run-panel");
@@ -169,8 +183,6 @@ export function useWorkspaceSubstanceRun({
   }
 
   async function send(): Promise<void> {
-    const ready = runDocument;
-    if (ready === null) return;
     const current = loadState();
     if (current.settings.consistencyReviewConsent !== true) {
       setMessage("Substance review needs its own consent in AI providers and features.");
@@ -209,7 +221,7 @@ export function useWorkspaceSubstanceRun({
       if (runIdRef.current !== runId) return;
       const identity = snapshot.documentId ?? snapshot.contentHash;
       if (documentIdentityRef.current !== null && documentIdentityRef.current !== identity) {
-        extractionCache.clear();
+        clearCaches();
       }
       documentIdentityRef.current = identity;
       const fresh = runDocumentFromCandidate(snapshot);
@@ -241,6 +253,7 @@ export function useWorkspaceSubstanceRun({
           ...(generalModel === undefined ? {} : { generalModel }),
           ...(decisionModel === undefined ? {} : { decisionModel }),
           cache: extractionCache,
+          decisionCache,
           signal: controller.signal,
           onProgress: (next) => {
             if (runIdRef.current === runId) setProgress(next);
@@ -255,6 +268,7 @@ export function useWorkspaceSubstanceRun({
         setRunDocument(null);
         return;
       }
+      grantRef.current = { documentId: identity, provider: providerName, model: modelName };
       onResultRef.current(report);
       setRunDocument(null);
     } catch (error: unknown) {
@@ -279,6 +293,22 @@ export function useWorkspaceSubstanceRun({
     }
   }
 
+  async function recheck(): Promise<void> {
+    const state = loadState();
+    const snapshot = await getStructuredSnapshot();
+    const outcome = await coordinateRecheck({
+      grant: grantRef.current,
+      request: {
+        documentId: snapshot.documentId ?? snapshot.contentHash,
+        provider: generalProviderNameFromState(state),
+        model: generalModelFromState(state) ?? "",
+      },
+      consentGranted: state.settings.consistencyReviewConsent === true,
+      run: send,
+    });
+    if (outcome.status === "needs-send") setMessage(outcome.reason);
+  }
+
   const runPanel = deriveRunPanelState({
     consentGranted,
     providerConfigured,
@@ -297,7 +327,12 @@ export function useWorkspaceSubstanceRun({
     notice,
     allow,
     send: () => {
-      void send();
+      if (runDocument !== null) void send();
+    },
+    recheck: () => {
+      void recheck().catch((error: unknown) => {
+        setMessage(error instanceof Error ? error.message : String(error));
+      });
     },
     cancel,
   };

@@ -374,3 +374,12 @@ A Tone **Send** grants **Re-check** for the same document, provider and model. R
 and sends only passages whose text changed; unchanged passages are answered from an in-memory cache. The grant,
 the cache and the results are cleared when Tone consent is withdrawn. The author's replacement wording is never
 sent, stored or logged.
+
+## Substance re-check and decision cache (Batch 52)
+
+After an edit, a Substance item is re-checked by comparing its two quoted statements with the live document. This
+is local and sends nothing. **Re-check with AI** appears only when a statement was edited or removed. It runs
+within the grant of the last **Send** for the same document, provider and model; otherwise it asks for Send.
+Model answers for unchanged statement pairs are reused from memory, keyed by a hash of the statements, questions,
+prompt version, provider and model. That cache is never persisted or logged, and is cleared on consent revoke,
+document switch and disposal.

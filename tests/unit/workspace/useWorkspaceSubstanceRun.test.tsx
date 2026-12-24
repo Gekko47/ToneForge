@@ -1,9 +1,10 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as ConsistencyModule from "../../../src/analysis/consistency";
 import { ConsistencyReportSchema, type ConsistencyReport } from "../../../src/analysis/consistency";
 import { loadState, saveState } from "../../../src/core/state/persistence";
+import { revokeFeatureConsent } from "../../../src/taskpane/settings/aiConsentActions";
 import { __resetPersistedStore } from "../../../src/taskpane/state/usePersistedState";
 import { useWorkspaceSubstanceRun } from "../../../src/taskpane/workspace/useWorkspaceSubstanceRun";
 
@@ -40,6 +41,7 @@ interface ReviewRequestShape {
 interface ReviewOptionsShape {
   currentRevision?: () => Promise<string>;
   signal?: AbortSignal;
+  decisionCache?: ConsistencyModule.DecisionCache;
 }
 
 function emptyReport(revision: string): ConsistencyReport {
@@ -93,6 +95,9 @@ function Harness({ onResult }: { onResult: (report: ConsistencyReport | null) =>
       <span data-testid="notice">{run.notice ?? ""}</span>
       <button type="button" onClick={run.send}>
         Send
+      </button>
+      <button type="button" onClick={run.recheck}>
+        Re-check
       </button>
       <button type="button" onClick={run.cancel}>
         Cancel
@@ -209,5 +214,32 @@ describe("useWorkspaceSubstanceRun preflight freshness", () => {
     await user.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => expect(onResult).toHaveBeenCalledTimes(1));
     expect(mocks.runConsistencyReview).toHaveBeenCalledTimes(2);
+  });
+
+  it("re-checks with AI only after a Send, and forgets cached answers on revoke", async () => {
+    installConsent(true);
+    mockMatchingEngine();
+    mocks.getStructuredSnapshot.mockResolvedValue(SNAPSHOT_ONE);
+    const user = userEvent.setup();
+    render(<Harness onResult={vi.fn()} />);
+    await waitForReady();
+
+    await user.click(screen.getByRole("button", { name: "Re-check" }));
+    await waitFor(() => expect(screen.getByTestId("message")).toHaveTextContent("Press Send"));
+    expect(mocks.runConsistencyReview).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(mocks.runConsistencyReview).toHaveBeenCalledTimes(1));
+    await waitForReady();
+    await user.click(screen.getByRole("button", { name: "Re-check" }));
+    await waitFor(() => expect(mocks.runConsistencyReview).toHaveBeenCalledTimes(2));
+
+    const [first, second] = mocks.runConsistencyReview.mock.calls.map(
+      (call) => (call[1] as ReviewOptionsShape).decisionCache,
+    );
+    expect(second).toBe(first);
+    first?.confirmations.set("k", "corroborated");
+    act(() => revokeFeatureConsent("consistencyReview", "settings"));
+    expect(first?.confirmations.size()).toBe(0);
   });
 });
