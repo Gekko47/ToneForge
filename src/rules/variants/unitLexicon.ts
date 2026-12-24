@@ -7,6 +7,7 @@
  * Compound units (`m/s`, `kg·m`) are skipped rather than guessed at.
  */
 import { VARIANT_KEY_ENTRIES } from "../../shared/utils/variantKey";
+import { CURRENCY_CODES, CURRENCY_SYMBOL_CHARS } from "./numberDateText";
 import type { VariantScanner } from "./types";
 
 export interface UnitSurface {
@@ -174,6 +175,33 @@ const UNIT_PATTERN = new RegExp(
 /** The number, gap and unit parts of one measurement span. */
 export const MEASUREMENT_SPAN = /^(\d+(?:[.,]\d+)?)([ \t\u00a0\u202f]*)(.+)$/u;
 
+const CURRENCY_PREFIX = new RegExp(
+  `(?:[${CURRENCY_SYMBOL_CHARS}]|(?<![\\p{L}\\p{N}])(?:${CURRENCY_CODES}))[ \\t\\u00a0\\u202f]*$`,
+  "u",
+);
+
+const LENGTH_BEFORE =
+  /(?<![\p{L}\p{N}])(?:length|width|height|depth|radius|diameter|distance|span|elevation|thickness|clearance|offset|setback|wall|beam|pipe|slab|column|screen|fence|path|route)[ \t\u00a0\u202f]*$/iu;
+const LENGTH_AFTER =
+  /^[ \t\u00a0\u202f]*(?:long|wide|high|tall|deep|thick|apart|away|across|length|width|height|depth|radius|diameter|span|wall|beam|pipe|slab|column|screen|fence|path|route)(?![\p{L}])/iu;
+const DIMENSION_BEFORE = /(?:\d[ \t\u00a0\u202f]*[x×][ \t\u00a0\u202f]*)$/u;
+const DIMENSION_AFTER = /^[ \t\u00a0\u202f]*[x×][ \t\u00a0\u202f]*\d/u;
+
+function isCurrencyPrefixed(text: string, numberStart: number): boolean {
+  return CURRENCY_PREFIX.test(text.slice(Math.max(0, numberStart - 32), numberStart));
+}
+
+function hasClearLengthContext(text: string, start: number, end: number): boolean {
+  const before = text.slice(Math.max(0, start - 32), start);
+  const after = text.slice(end, Math.min(text.length, end + 32));
+  return (
+    LENGTH_BEFORE.test(before) ||
+    LENGTH_AFTER.test(after) ||
+    DIMENSION_BEFORE.test(before) ||
+    DIMENSION_AFTER.test(after)
+  );
+}
+
 export function casePattern(surface: string): "lower" | "upper" | "mixed" {
   if (surface === surface.toLowerCase()) return "lower";
   if (surface === surface.toUpperCase()) return "upper";
@@ -208,6 +236,21 @@ export const UNIT_SCANNER: VariantScanner = {
       const unitStart = index + number.length + gap.length;
       const unitEnd = unitStart + unitText.length;
       const baseEnd = index + match[0].length;
+      if (isCurrencyPrefixed(text, index)) return;
+      /*
+       * ponytail: unspaced bare `m` also means months or millions (`6m float`,
+       * `£5m`). Without an adjacent length word or dimension it stays out of
+       * the metre family rather than being guessed at; upgrade with a context
+       * model only if unspaced metres in prose need reporting.
+       */
+      if (
+        gap.length === 0 &&
+        surface.isSymbol &&
+        definition.unitKey === "metre" &&
+        !hasClearLengthContext(text, index, baseEnd)
+      ) {
+        return;
+      }
       emit(`units:${definition.unitKey}`, surface.isSymbol ? "symbol" : "named", index, baseEnd);
       emit(
         `units:${definition.unitKey}:spacing`,

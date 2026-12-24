@@ -34,8 +34,8 @@ import type {
   TerminologyRule,
 } from "../core/domain/StyleProfile";
 import { DATE_SHAPE_LABELS, LOCALE_DATE_SHAPES } from "../core/domain/StyleProfile";
+import { isIdentifierRangeContext } from "../shared/utils/rangeContext";
 import { MONTH_NAMES, monthNumber } from "../shared/utils/text";
-
 /** A heading, used to resolve a rule scoped to one section. */
 export interface SectionMark {
   /** The offset the heading's own text starts at. */
@@ -1153,7 +1153,6 @@ export function findNumberIssues(options: LanguageCheckOptions): Finding[] {
       );
     });
   }
-
   /*
    * Range style.
    *
@@ -1207,6 +1206,7 @@ export function findNumberIssues(options: LanguageCheckOptions): Finding[] {
     const start = match.index;
     if (start === undefined) return;
     const found = match[0];
+    if (isIdentifierRangeContext(text, start, start + found.length)) return;
     const foundTo = /(^|\s)to(\s|$)/u.test(found);
     const foundDash = found.includes("-") ? "-" : found.includes("–") ? "–" : "—";
     /*

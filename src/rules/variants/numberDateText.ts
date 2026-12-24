@@ -42,14 +42,16 @@ const TWENTY_FOUR_HOUR =
 const NUMBER_PATTERN =
   /(?<![\p{L}\p{N}_-])(\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d+)*)(?![\p{L}\p{N}_])(?!-\p{L})/gu;
 
+import { isIdentifierRangeContext } from "../../shared/utils/rangeContext";
+
 const RANGE_PATTERN =
   /(?<![\p{L}\p{N}_-])(\d+(?:[.,]\d+)?)(?:[ \t\u00a0\u202f]*(–|-)[ \t\u00a0\u202f]*|[ \t\u00a0\u202f]+to[ \t\u00a0\u202f]+)(\d+(?:[.,]\d+)?)(?![\p{L}\p{N}_])/gu;
 
 const PERCENT_PATTERN =
   /(?<![\p{L}\p{N}_])(\d+(?:[.,]\d+)?)([ \t\u00a0\u202f]*)(%|percent|per[ \t\u00a0\u202f]+cent)(?![\p{L}\p{N}_])/giu;
 
-const CURRENCY_SYMBOL_CHARS = "$£€¥₹₩";
-const CURRENCY_CODES =
+export const CURRENCY_SYMBOL_CHARS = "$£€¥₹₩";
+export const CURRENCY_CODES =
   "USD|EUR|GBP|JPY|AUD|CAD|CHF|SEK|NOK|DKK|INR|CNY|BRL|ZAR|KRW|MXN|SGD|HKD|NZD|TRY|AED|SAR|PLN|THB|IDR|MYR|PHP|VND|CZK|HUF|ILS|CLP|COP|ARS|EGP|NGN|UAH|RON|BGN|ISK";
 const CURRENCY_NUMBER = "\\d+(?:[.,]\\d+)*";
 const CURRENCY_GAP = "[ \\t\\u00a0\\u202f]*";
@@ -231,6 +233,7 @@ export const NUMBER_DATE_SCANNER: VariantScanner = {
       if (start === undefined) return;
       const end = start + found[0].length;
       if (overlapsClaimed(start, end)) return;
+      if (isIdentifierRangeContext(text, start, end)) return;
       const dash = found[2];
       const formId = dash === "\u2013" ? "en-dash" : dash === "-" ? "hyphen" : "to";
       emit("numbers:range", formId, start, end);

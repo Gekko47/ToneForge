@@ -138,6 +138,12 @@ describe("number, date, time and range mixing", () => {
     expect(run("Ranges are 10–20 and 30–40.")).toEqual([]);
   });
 
+  it("skips standard part numbers, phone numbers and part identifiers as ranges", () => {
+    expect(run("The ranges are 10–20, 30–40 and BS 8110-2.")).toEqual([]);
+    expect(run("The refs are 10–20, 30–40 and 2024-117.")).toEqual([]);
+    expect(run("Call 0161 496-0000 about ranges 10–20 and 30–40.")).toEqual([]);
+  });
+
   it("reports minority percentage forms and spacing", () => {
     const word = run("Rates are 50%, 60% and 70 percent.");
     expect(word).toHaveLength(1);

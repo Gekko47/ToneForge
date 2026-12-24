@@ -45,6 +45,12 @@ describe("variant exemptions", () => {
     expect(reasonAt("He said, Organisation is next.", "Organisation")).toBe("properName");
   });
 
+  it("exempts a sentence-initial capitalised organisation run ending in a suffix", () => {
+    expect(reasonAt("Color Matters Ltd supplied the paint.", "Color")).toBe("properName");
+    expect(reasonAt("Colour Matters LLP is the author.", "Colour")).toBe("properName");
+    expect(reasonAt("Colour Matters is the topic.", "Colour")).toBeUndefined();
+  });
+
   it("exempts configured exceptions case-insensitively", () => {
     const text = "The organisation name is fixed.";
     expect(reasonAt(text, "organisation", { configured: ["ORGANISATION"] })).toBe(

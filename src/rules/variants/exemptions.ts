@@ -133,14 +133,40 @@ function overlappingReason(
   return undefined;
 }
 
-/** A capitalised token not at the start of a sentence is treated as a proper name. */
-function isProperNameMidSentence(text: string, start: number, end: number): boolean {
+const ORG_SUFFIX =
+  /^(?:ltd|limited|llp|llc|inc|incorporated|plc|corp|corporation|co|company|pty|pte|gmbh|ag|sa|sas|sarl|bv|nv|ab|oy|oyj|spa|srl|kk|lp|se)\.?$/iu;
+
+/**
+ * A capitalised run starting at `start` whose words are all capitalised and
+ * which reaches an organisation suffix before punctuation or lowercase text.
+ */
+function isOrganisationRun(text: string, start: number): boolean {
+  let index = start;
+  while (index < text.length) {
+    const word = /^[\p{L}\p{M}'’-]+\.?/u.exec(text.slice(index));
+    if (word === null) return false;
+    if (ORG_SUFFIX.test(word[0])) return true;
+    index += word[0].length;
+    const gap = /^[ \t\u00a0\u202f]+/u.exec(text.slice(index));
+    if (gap === null) return false;
+    index += gap[0].length;
+    if (!/^\p{Lu}/u.test(text.slice(index))) return false;
+  }
+  return false;
+}
+
+/**
+ * A capitalised token not at the start of a sentence is treated as a proper
+ * name; a sentence-initial capitalised organisation run (`Color Matters Ltd`)
+ * is exempt too.
+ */
+function isProperNameContext(text: string, start: number, end: number): boolean {
   const hit = text.slice(start, end);
   if (!/^\p{Lu}/u.test(hit)) return false;
   let index = start - 1;
   while (index >= 0 && /[ \t]/u.test(text[index] ?? "")) index -= 1;
-  if (index < 0) return false;
-  return !/[.!?\n\r]/u.test(text[index] ?? "");
+  if (index >= 0 && !/[.!?\n\r]/u.test(text[index] ?? "")) return true;
+  return isOrganisationRun(text, start);
 }
 
 export interface ExemptionQuery {
@@ -182,7 +208,7 @@ export function findExemptionReason(query: ExemptionQuery): ExemptionReason | un
     if (!waived) return masked;
   }
   if (query.skipProperNameCheck === true) return undefined;
-  return isProperNameMidSentence(query.text, query.start, query.end) ? "properName" : undefined;
+  return isProperNameContext(query.text, query.start, query.end) ? "properName" : undefined;
 }
 
 /** A case-insensitive configured exception set; empty input yields an empty set. */

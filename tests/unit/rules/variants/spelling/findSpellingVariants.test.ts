@@ -150,6 +150,14 @@ describe("spelling internal consistency", () => {
     expect(findings[0]?.actual).toBe("color");
   });
 
+  it("exempts sentence-initial organisation names ending in a company suffix", () => {
+    expect(run("Color Matters Ltd supplied the paint. The colour and colour match.")).toEqual([]);
+    const genuine = run("The color and colour and colour match.");
+    expect(genuine).toHaveLength(1);
+    expect(genuine[0]?.actual).toBe("color");
+    expect(genuine[0]?.deterministic?.safeBatchKey).toBeDefined();
+  });
+
   it("exempts quoted text, configured exceptions, proper names and protected nodes", () => {
     expect(run('The author wrote "e-mail" but email and email are standard.')).toEqual([]);
     expect(run("colour and colour and color.", { spelling: { exceptions: ["Color"] } })).toEqual(

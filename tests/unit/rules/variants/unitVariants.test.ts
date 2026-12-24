@@ -53,6 +53,25 @@ describe("unit family lexicon", () => {
   });
 });
 
+describe("unit context guards", () => {
+  it("does not read currency amounts with a trailing m as metre measurements", () => {
+    expect(run("The walls are 5 m, 6 m and 7 m; the costs are £5m and £2m.")).toEqual([]);
+    expect(run("The walls are 5 m, 6 m and 7 m; the costs are GBP 5m and USD 2m.")).toEqual([]);
+  });
+
+  it("leaves an ambiguous unspaced bare m out of spacing findings", () => {
+    expect(run("The walls are 5 m, 6 m and the job took 6m float.")).toEqual([]);
+  });
+
+  it("still reports an unspaced bare m when length context is explicit", () => {
+    const findings = run("The wall is 5 m high, the beam is 5 m long and the gap is 6m wide.");
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.actual).toBe("6m");
+    expect(findings[0]?.expected).toBe("6 m");
+    expect(findings[0]?.deterministic?.groupKey).toBe("units:metre:spacing");
+  });
+});
+
 describe("unit presentation mixing", () => {
   it("reports a minority spelled-out measurement when the symbol dominates", () => {
     const findings = run("The route is 5 km, 6 km and 7 kilometres.");
