@@ -14,8 +14,8 @@ import type { OffsetRange } from "../../structure/types";
 import { LONG_SENTENCE_WORDS, RATE_PER_100_WORDS, TONE_HIT_SPAN_CAP } from "../constants";
 import { HEDGE_EXCLUDED, HEDGE_MODALS } from "./bands";
 import { CONNECTIVE_CLASS_IDS } from "./featureLexicons";
+import { acronymSpans } from "./acronyms";
 import {
-  acronymSpans,
   countParentheticals,
   countQuestionSentences,
   countSubordination,
@@ -183,7 +183,7 @@ export function computeFeatures(
   const markerScan = scanMarkers(tokens);
   const markers = markerScan.counts;
   const passive = summarisePassive(tokens);
-  const acronymTokens = acronymSpans(tokens);
+  const acronymTokens = acronymSpans(text, tokens);
   const acronymCount = acronymTokens.length;
   const parentheticalCount = countParentheticals(text, masks);
   const subordinationCount = countSubordination(tokens);

@@ -1,7 +1,7 @@
 /**
  * Scan helpers for measured tone features (Batch 34 / W4.2).
  *
- * Sentence statistics, parentheticals, subordination, acronyms, paragraph word
+ * Sentence statistics, parentheticals, subordination, paragraph word
  * counts and `toneAvoid` hits are separated from `features.ts` to keep every
  * new module within the repository's 300-line target. Every helper is linear
  * and builds no regex per token or sentence.
@@ -10,7 +10,7 @@ import type { SentenceSpan } from "../../structure/sentences";
 import { LONG_SENTENCE_WORDS } from "../constants";
 import { SUBORDINATION_MARKERS } from "./featureLexicons";
 import { matchesTokenPhrase } from "./markers";
-import type { NormalizedOffsetRange, WordToken } from "./tokenise";
+import { tokenise, type NormalizedOffsetRange, type WordToken } from "./tokenise";
 
 export interface ToneAvoidHit {
   readonly term: string;
@@ -37,9 +37,6 @@ export interface SentenceSummary {
   readonly openerRepetitionCount: number;
   readonly repeatedOpeners: readonly RepeatedOpener[];
 }
-
-const TERM_SPLIT = /[^a-z0-9']+/;
-const APOSTROPHE_GLOBAL = /\u2019/g;
 
 function compareStrings(left: string, right: string): number {
   if (left === right) return 0;
@@ -133,30 +130,6 @@ export function countSubordination(tokens: readonly WordToken[]): number {
   return count;
 }
 
-function isAcronymSurface(text: string): boolean {
-  if (text.length < 2 || text.length > 6) return false;
-  let index = 0;
-  while (index < text.length) {
-    const code = text.charCodeAt(index);
-    if (code < 65 || code > 90) return false;
-    index += 1;
-  }
-  return true;
-}
-
-/** Acronym token spans, in document order. */
-export function acronymSpans(tokens: readonly WordToken[]): TokenSpan[] {
-  const spans: TokenSpan[] = [];
-  tokens.forEach((token) => {
-    if (isAcronymSurface(token.text)) spans.push({ start: token.start, end: token.end });
-  });
-  return spans;
-}
-
-export function countAcronyms(tokens: readonly WordToken[]): number {
-  return acronymSpans(tokens).length;
-}
-
 interface ParagraphRange {
   readonly start: number;
   readonly end: number;
@@ -205,13 +178,9 @@ interface AvoidRule {
   readonly words: readonly string[];
 }
 
+/** Split a term exactly as document text is split, so hyphens survive. */
 function normalizeTerm(term: string): readonly string[] {
-  return term
-    .trim()
-    .toLowerCase()
-    .replace(APOSTROPHE_GLOBAL, "'")
-    .split(TERM_SPLIT)
-    .filter((part) => part.length > 0);
+  return tokenise(term, []).map((token) => token.lower);
 }
 
 function buildAvoidIndex(terms: readonly string[]): Map<string, AvoidRule[]> {

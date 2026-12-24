@@ -47,7 +47,7 @@ export const MARKER_WORDS: Readonly<Record<MarkerClassId, readonly string[]>> = 
   `),
   legalistic: words(`
     hereby herein hereunder hereof thereof therein thereunder whereas whereby
-    aforesaid forthwith notwithstanding pursuant said thereinafter hereinafter
+    aforesaid forthwith notwithstanding pursuant thereinafter hereinafter
     witnesseth indemnify indemnity covenant clause subclause statute jurisdiction
     liability
   `),
@@ -93,7 +93,7 @@ export const MARKER_WORDS: Readonly<Record<MarkerClassId, readonly string[]>> = 
     importantly critically essentially crucially notably
   `),
   intensifiers: words(`
-    very really extremely highly quite so too truly utterly absolutely
+    very really extremely highly quite truly utterly absolutely
     completely totally entirely particularly especially exceptionally incredibly
     genuinely deeply wholly thoroughly remarkably
   `),

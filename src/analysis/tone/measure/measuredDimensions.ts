@@ -19,6 +19,7 @@ import {
   MIN_WORDS_FOR_OBSERVATION,
   MODERATE_CONFIDENCE_MIN_WORDS,
 } from "../constants";
+import type { VoicePerson } from "./bands";
 import type { FeatureVector } from "./features";
 import {
   MEASURED_DIMENSION_IDS,
@@ -70,6 +71,7 @@ export function measuredDimensions(input: MeasuredDimensionsInput): readonly Obs
   const applicable = features.wordCount >= MIN_WORDS_FOR_OBSERVATION && features.sentenceCount > 0;
   const valuesByDimension = applicable ? buildMeasuredValues(features) : undefined;
   const sentences = applicable ? scanSentences(text) : [];
+  const person = valuesByDimension?.T2.find((entry) => entry.field === "voice.person")?.value;
   return MEASURED_DIMENSION_IDS.map((dimension): ObservedDimension => {
     if (!applicable || valuesByDimension === undefined) {
       return {
@@ -88,6 +90,7 @@ export function measuredDimensions(input: MeasuredDimensionsInput): readonly Obs
       sentences,
       features.hits,
       dimension,
+      person as VoicePerson | undefined,
     );
     return {
       dimension,

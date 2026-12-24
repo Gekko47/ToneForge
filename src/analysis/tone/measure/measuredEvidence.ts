@@ -9,6 +9,7 @@
 import type { SentenceSpan } from "../../structure/sentences";
 import { TONE_MAX_EXCERPT_CHARS, TONE_MAX_MEASURED_EVIDENCE } from "../constants";
 import type { ModelEvidenceSpan } from "../contracts/observation";
+import type { VoicePerson } from "./bands";
 import type { HitClass, HitSpan, HitSpans } from "./features";
 import type { MeasuredDimensionId } from "./measuredFields";
 
@@ -59,6 +60,12 @@ const DIMENSION_EVIDENCE_CLASSES: Readonly<Record<MeasuredDimensionId, readonly 
     T15: ["evaluative", "toneAvoid"],
   };
 
+/** Person evidence follows the resolved `voice.person`; other classes always apply. */
+function supportsPerson(evidenceClass: EvidenceClass, person: VoicePerson | undefined): boolean {
+  if (evidenceClass !== "first" && evidenceClass !== "third") return true;
+  return person === "mixed" || person === evidenceClass;
+}
+
 interface ExcerptWindow {
   readonly start: number;
   readonly end: number;
@@ -102,9 +109,11 @@ export function buildMeasuredEvidence(
   sentences: readonly SentenceSpan[],
   hits: HitSpans,
   dimension: MeasuredDimensionId,
+  person?: VoicePerson,
 ): ModelEvidenceSpan[] {
   const spans: HitSpan[] = [];
   DIMENSION_EVIDENCE_CLASSES[dimension].forEach((evidenceClass) => {
+    if (!supportsPerson(evidenceClass, person)) return;
     EVIDENCE_HIT_CLASSES[evidenceClass].forEach((hitClass) => {
       (hits[hitClass] ?? []).forEach((span) => spans.push(span));
     });
