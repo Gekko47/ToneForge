@@ -35,7 +35,27 @@ export const SEGMENT_MAX_WORDS = 250;
 export const TONE_BATCH_CHAR_BUDGET = 6_000;
 
 /** UNCALIBRATED: maximum segments in one model batch. */
-export const TONE_BATCH_MAX_SEGMENTS = 12;
+export const TONE_BATCH_MAX_SEGMENTS = 6;
+
+/** UNCALIBRATED: output-token ceiling for one tone model call. */
+export const TONE_MAX_OUTPUT_TOKENS = 3_000;
+
+/** UNCALIBRATED: fixed and per-segment output tokens of a profiling call. */
+export const TONE_PROFILE_BASE_TOKENS = 200;
+export const TONE_PROFILE_TOKENS_PER_SEGMENT = 420;
+
+/** UNCALIBRATED: quotes requested per segment, and characters accepted per quote. */
+export const TONE_MAX_QUOTES_PER_SEGMENT = 2;
+export const TONE_MAX_QUOTE_CHARS = 80;
+
+/** UNCALIBRATED: attempts after the first for a transient provider failure. */
+export const TONE_MAX_RETRIES = 3;
+
+/** UNCALIBRATED: profiled segments kept in the in-memory session cache. */
+export const TONE_CACHE_MAX_ENTRIES = 1_000;
+
+/** Bumped when the registry or model vocabulary changes; part of the cache key. */
+export const TONE_REGISTRY_VERSION = 1;
 
 /** UNCALIBRATED: Quick-scope cap on profiled segments. */
 export const TONE_MAX_SEGMENTS = 120;

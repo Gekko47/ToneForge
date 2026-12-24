@@ -28,10 +28,33 @@ const VALID_VALUES: Readonly<Record<ObservedFieldId, string | number | boolean>>
   transitions: "restrained",
   "lexicalPreferences.evaluativeLanguage": "explicit",
   "lexicalPreferences.toneAvoidHits": 2,
+  "tone.stance": "analytical",
+  "register.primary": "expert",
+  "assertionStyle.ordering": "interleaved",
+  "assertionStyle.directness": "direct",
+  "qualificationStyle.strength": "heavy",
+  "qualificationStyle.exceptions": "inline",
+  "evidenceFraming.recordFirst": true,
+  "evidenceFraming.attribution": "systematic",
+  "evidenceFraming.quotation": "rare",
+  "evidenceFraming.explicitReferences": false,
+  "evidenceFraming.progression": "narrative",
+  "uncertaintyStyle.incompleteEvidence": "implied",
+  "uncertaintyStyle.avoidsUnsupportedCertainty": true,
+  "agency.actorNaming": "role",
+  "agency.attributionPrecision": "exact",
+  "technicality.explainsTerms": true,
+  "technicality.abbreviationTendency": "first-use",
+  "paragraphArchitecture.function": "analysis",
+  "paragraphArchitecture.ordering": "chronological",
+  "paragraphArchitecture.propositions": "single",
+  rhetoricalStyle: "forensic",
+  "conclusionStyle.form": "recap",
+  "conclusionStyle.avoidsRepetition": false,
 };
 
 describe("ObservedValue vocabulary", () => {
-  it("lists a closed field vocabulary with one synthetic field", () => {
+  it("lists a closed field vocabulary with two synthetic fields", () => {
     expect(OBSERVED_FIELD_IDS).toHaveLength(Object.keys(VALID_VALUES).length);
     expect(new Set(OBSERVED_FIELD_IDS).size).toBe(OBSERVED_FIELD_IDS.length);
     expect(OBSERVED_FIELD_KINDS["lexicalPreferences.toneAvoidHits"]).toBe("synthetic");
@@ -40,7 +63,7 @@ describe("ObservedValue vocabulary", () => {
     });
     expect(
       OBSERVED_FIELD_IDS.filter((field) => OBSERVED_FIELD_KINDS[field] === "synthetic"),
-    ).toEqual(["lexicalPreferences.toneAvoidHits"]);
+    ).toEqual(["lexicalPreferences.toneAvoidHits", "tone.stance"]);
   });
 
   it("rejects a missing or undefined value for every field id", () => {

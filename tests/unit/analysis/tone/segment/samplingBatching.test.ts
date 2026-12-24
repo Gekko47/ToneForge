@@ -16,7 +16,7 @@ const segmentation = (segments: SegmentationResult["segments"]): SegmentationRes
 describe("batchSegments", () => {
   it("bounds batches by segment count and characters without splitting", () => {
     const many = Array.from({ length: 30 }, (_unused, index) => segment(`s${index}`, "a", 100, 10));
-    expect(batchSegments(many).map((batch) => batch.segments.length)).toEqual([12, 12, 6]);
+    expect(batchSegments(many).map((batch) => batch.segments.length)).toEqual([6, 6, 6, 6, 6]);
     const large = [segment("a", "a", 100, 4000), segment("b", "a", 100, 4000)];
     expect(batchSegments(large).map((batch) => batch.characters)).toEqual([4000, 4000]);
     expect(batchSegments([segment("huge", "a", 100, 9000)])).toHaveLength(1);

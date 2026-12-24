@@ -3,8 +3,9 @@
 Tone review is the bounded model-assisted engine that compares how a document
 communicates against the document's own dominant behaviour and, when populated,
 the resolved style profile. Batches 6–7 established the contracts, registry and
-consent; Batches 33–36 added section classification, the measured feature pass,
-measured dimensions, segmentation, batching and preflight. Model profiling, baseline resolution,
+consent; Batches 33–37 added section classification, the measured feature pass,
+measured dimensions, segmentation, batching, preflight and model profiling
+(`model/`). Aggregation, baseline resolution,
 comparison, adjudication and presentation arrive in later batches.
 
 ## Purpose

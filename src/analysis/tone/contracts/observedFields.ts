@@ -3,12 +3,16 @@
  *
  * Profile fields validate against the matching semantic-profile sub-schema;
  * synthetic fields exist only for measured comparison and validate against
- * their own schema. Batch 37 extends this list additively with the Part B
- * Table C model fields.
+ * their own schema, as does the model-only `tone.stance`.
  */
 import { z } from "zod";
 import {
+  AgencyProfileSchema,
   AssertionStyleProfileSchema,
+  ConclusionStyleProfileSchema,
+  EvidenceFramingProfileSchema,
+  RegisterProfileSchema,
+  RhetoricalStyleProfileSchema,
   FormalityProfileSchema,
   LexicalSemanticProfileSchema,
   ParagraphArchitectureProfileSchema,
@@ -19,6 +23,7 @@ import {
   UncertaintyProfileSchema,
   VoiceProfileSchema,
 } from "../../../core/domain/SemanticStyleProfile";
+import { ObservedStanceSchema } from "./stance";
 
 export const OBSERVED_FIELD_IDS = [
   "voice.person",
@@ -39,6 +44,30 @@ export const OBSERVED_FIELD_IDS = [
   "transitions",
   "lexicalPreferences.evaluativeLanguage",
   "lexicalPreferences.toneAvoidHits",
+  // Model-labelled fields (decisions Part B, Table C).
+  "tone.stance",
+  "register.primary",
+  "assertionStyle.ordering",
+  "assertionStyle.directness",
+  "qualificationStyle.strength",
+  "qualificationStyle.exceptions",
+  "evidenceFraming.recordFirst",
+  "evidenceFraming.attribution",
+  "evidenceFraming.quotation",
+  "evidenceFraming.explicitReferences",
+  "evidenceFraming.progression",
+  "uncertaintyStyle.incompleteEvidence",
+  "uncertaintyStyle.avoidsUnsupportedCertainty",
+  "agency.actorNaming",
+  "agency.attributionPrecision",
+  "technicality.explainsTerms",
+  "technicality.abbreviationTendency",
+  "paragraphArchitecture.function",
+  "paragraphArchitecture.ordering",
+  "paragraphArchitecture.propositions",
+  "rhetoricalStyle",
+  "conclusionStyle.form",
+  "conclusionStyle.avoidsRepetition",
 ] as const;
 
 export type ObservedFieldId = (typeof OBSERVED_FIELD_IDS)[number];
@@ -66,6 +95,29 @@ export const OBSERVED_FIELD_KINDS: Readonly<Record<ObservedFieldId, ObservedFiel
   transitions: "profile",
   "lexicalPreferences.evaluativeLanguage": "profile",
   "lexicalPreferences.toneAvoidHits": "synthetic",
+  "tone.stance": "synthetic",
+  "register.primary": "profile",
+  "assertionStyle.ordering": "profile",
+  "assertionStyle.directness": "profile",
+  "qualificationStyle.strength": "profile",
+  "qualificationStyle.exceptions": "profile",
+  "evidenceFraming.recordFirst": "profile",
+  "evidenceFraming.attribution": "profile",
+  "evidenceFraming.quotation": "profile",
+  "evidenceFraming.explicitReferences": "profile",
+  "evidenceFraming.progression": "profile",
+  "uncertaintyStyle.incompleteEvidence": "profile",
+  "uncertaintyStyle.avoidsUnsupportedCertainty": "profile",
+  "agency.actorNaming": "profile",
+  "agency.attributionPrecision": "profile",
+  "technicality.explainsTerms": "profile",
+  "technicality.abbreviationTendency": "profile",
+  "paragraphArchitecture.function": "profile",
+  "paragraphArchitecture.ordering": "profile",
+  "paragraphArchitecture.propositions": "profile",
+  rhetoricalStyle: "profile",
+  "conclusionStyle.form": "profile",
+  "conclusionStyle.avoidsRepetition": "profile",
 };
 
 /** The four values returned by `formalityLabel`. */
@@ -120,4 +172,45 @@ export const ObservedValueSchema = z.union([
     LexicalSemanticProfileSchema.shape.evaluativeLanguage,
   ),
   fieldOption("lexicalPreferences.toneAvoidHits", z.number().int().min(1)),
+  fieldOption("tone.stance", ObservedStanceSchema),
+  fieldOption("register.primary", RegisterProfileSchema.shape.primary),
+  fieldOption("assertionStyle.ordering", AssertionStyleProfileSchema.shape.ordering),
+  fieldOption("assertionStyle.directness", AssertionStyleProfileSchema.shape.directness),
+  fieldOption("qualificationStyle.strength", QualificationProfileSchema.shape.strength),
+  fieldOption("qualificationStyle.exceptions", QualificationProfileSchema.shape.exceptions),
+  fieldOption("evidenceFraming.recordFirst", EvidenceFramingProfileSchema.shape.recordFirst),
+  fieldOption("evidenceFraming.attribution", EvidenceFramingProfileSchema.shape.attribution),
+  fieldOption("evidenceFraming.quotation", EvidenceFramingProfileSchema.shape.quotation),
+  fieldOption(
+    "evidenceFraming.explicitReferences",
+    EvidenceFramingProfileSchema.shape.explicitReferences,
+  ),
+  fieldOption("evidenceFraming.progression", EvidenceFramingProfileSchema.shape.progression),
+  fieldOption(
+    "uncertaintyStyle.incompleteEvidence",
+    UncertaintyProfileSchema.shape.incompleteEvidence,
+  ),
+  fieldOption(
+    "uncertaintyStyle.avoidsUnsupportedCertainty",
+    UncertaintyProfileSchema.shape.avoidsUnsupportedCertainty,
+  ),
+  fieldOption("agency.actorNaming", AgencyProfileSchema.shape.actorNaming),
+  fieldOption("agency.attributionPrecision", AgencyProfileSchema.shape.attributionPrecision),
+  fieldOption("technicality.explainsTerms", TechnicalityProfileSchema.shape.explainsTerms),
+  fieldOption(
+    "technicality.abbreviationTendency",
+    TechnicalityProfileSchema.shape.abbreviationTendency,
+  ),
+  fieldOption("paragraphArchitecture.function", ParagraphArchitectureProfileSchema.shape.function),
+  fieldOption("paragraphArchitecture.ordering", ParagraphArchitectureProfileSchema.shape.ordering),
+  fieldOption(
+    "paragraphArchitecture.propositions",
+    ParagraphArchitectureProfileSchema.shape.propositions,
+  ),
+  fieldOption("rhetoricalStyle", RhetoricalStyleProfileSchema),
+  fieldOption("conclusionStyle.form", ConclusionStyleProfileSchema.shape.form),
+  fieldOption(
+    "conclusionStyle.avoidsRepetition",
+    ConclusionStyleProfileSchema.shape.avoidsRepetition,
+  ),
 ]);
