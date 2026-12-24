@@ -169,6 +169,12 @@ export interface VariantTallyContext {
 
 /** The minimal resolved-policy view a variant rule body or adapter reads. */
 export interface VariantRulePolicyView {
+  /**
+   * True only for the transient document-only policy (Batch 13 / D5). When set,
+   * family expectation adapters return `{ mode: "silent" }` instead of reading
+   * schema defaults off the synthetic profile as explicit preferences.
+   */
+  readonly profileFree?: boolean | undefined;
   readonly profile: {
     readonly variants?: StyleProfileVariants | undefined;
     readonly language?:

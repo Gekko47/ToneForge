@@ -202,26 +202,31 @@ describe("summariseGroups", () => {
     });
   });
 
-  it("sets safeOneClick only for a low-risk exact mixed group with safe findings", () => {
+  it("sets safeOneClick only for an exact low-risk single-expectation mixed group", () => {
     const mixedText = "organization organization organisation";
     const node = makeNode(mixedText, 0);
     const ruleContext = makeRuleContext({ nodes: [node], profile: PROFILE });
     const tally = collectVariantTally(ruleContext, [PAIR_SCANNER]);
     const groupKey = tally.groups[0]!.groupKey;
+    const single = adapter({
+      profileExpectation: () => ({ mode: "single", formId: "organization" }),
+    });
     const findings = [
       makeFinding("11111111-1111-4111-8111-111111111111", groupKey, { safeBatchKey: "safe" }),
     ];
-    const safe = summariseGroups(tally, [adapter()], ruleContext.policy, findings)[0]!;
+    const safe = summariseGroups(tally, [single], ruleContext.policy, findings)[0]!;
     expect(safe.status).toBe("mixed");
     expect(safe.safeOneClick).toBe(true);
 
-    const noFinding = summariseGroups(tally, [adapter()], ruleContext.policy, [])[0]!;
-    expect(noFinding.safeOneClick).toBe(false);
-    const unsafeFinding = summariseGroups(tally, [adapter()], ruleContext.policy, [
+    const profileOwned = summariseGroups(tally, [single], ruleContext.policy, [])[0]!;
+    expect(profileOwned.safeOneClick).toBe(true);
+    const silent = summariseGroups(tally, [adapter()], ruleContext.policy, findings)[0]!;
+    expect(silent.safeOneClick).toBe(false);
+    const unsafeFinding = summariseGroups(tally, [single], ruleContext.policy, [
       makeFinding("22222222-2222-4222-8222-222222222222", groupKey),
     ])[0]!;
     expect(unsafeFinding.safeOneClick).toBe(false);
-    const possible = summariseGroups(tally, [adapter()], ruleContext.policy, [
+    const possible = summariseGroups(tally, [single], ruleContext.policy, [
       makeFinding("33333333-3333-4333-8333-333333333333", groupKey, {
         safeBatchKey: "safe",
         classification: "possible_inconsistency",
@@ -230,7 +235,7 @@ describe("summariseGroups", () => {
     expect(possible.safeOneClick).toBe(false);
     const notExact = summariseGroups(
       tally,
-      [adapter({ exactRender: false })],
+      [adapter({ ...single, exactRender: false })],
       ruleContext.policy,
       findings,
     )[0]!;

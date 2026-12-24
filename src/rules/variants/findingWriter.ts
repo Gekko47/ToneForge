@@ -23,6 +23,8 @@ export interface VariantFindingSpec {
   readonly evidence?: string;
   /** A proposed replacement when the family adapter renders one exactly. */
   readonly expected?: string;
+  /** Safe batch key for an exact-render low-risk occurrence (Batch 23). */
+  readonly safeBatchKey?: string;
   readonly correctionReason: string;
 }
 
@@ -61,6 +63,7 @@ export function makeVariantFinding(
       occurrenceGroupKey: `${spec.ruleId}|${occurrence.family}|${occurrence.groupKey}`,
       groupKey: occurrence.groupKey,
       classification: spec.classification,
+      ...(spec.safeBatchKey === undefined ? {} : { safeBatchKey: spec.safeBatchKey }),
       correctionAvailable: false,
       correctionReason: spec.correctionReason,
     },

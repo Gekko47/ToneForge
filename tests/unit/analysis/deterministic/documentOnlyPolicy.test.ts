@@ -14,12 +14,16 @@ import {
   createNoProfileDocumentContext,
   NO_PROFILE_TEXT,
 } from "../../../fixtures/noProfileDocument";
+import { createEmptyProfile, StyleProfileSchema } from "../../../../src/core/domain/StyleProfile";
+import { buildStyleSummaryRows } from "../../../../src/taskpane/workspace/presenters/styleGroupSummary";
+import { makeNode, makeRuleContext } from "../../rules/variants/fixtures";
 
 describe("document-only policy", () => {
   it("builds a minimal schema-valid deterministic profile, governance and resolved policy", () => {
     const policy = documentOnlyPolicy();
 
     expect(policy.profile.kind).toBe("deterministic");
+    expect(policy.profileFree).toBe(true);
     expect(policy.profile.id).toBe("00000000-0000-4000-8000-000000000013");
     expect(policy.profile.revision).toBe(1);
     expect(policy.governance.style.id).toBe(policy.profile.id);
@@ -56,6 +60,16 @@ describe("document-only policy", () => {
     expect(profileFreeRuleFilter({ id: "typography/dashes", requiresProfile: true })).toBe(false);
   });
 });
+
+async function documentOnlyReportFor(text: string) {
+  const policy = documentOnlyPolicy();
+  const ruleContext = makeRuleContext({ nodes: [makeNode(text, 0)], profile: policy.profile });
+  return runDeterministicReview({
+    context: ruleContext.context,
+    resolvedPolicy: policy,
+    ruleFilter: profileFreeRuleFilter,
+  });
+}
 
 describe("document-only review", () => {
   it("reports the profile-free findings on the no-profile fixture with zero policy violations", async () => {
@@ -110,5 +124,68 @@ describe("document-only review", () => {
     expect(report.coverage.skippedRuleGroups).toEqual([]);
     expect(report.profileId).toBe(profile.id);
     expect(NO_PROFILE_TEXT.length).toBeGreaterThan(0);
+  });
+
+  it("keeps typography expectations silent for a straight-quote-only document", async () => {
+    const report = await documentOnlyReportFor('He said "yes" and "no".');
+    const group = report.variantGroups.find(
+      (entry) => entry.groupKey === "typography:double-quotes",
+    );
+    expect(group).toBeDefined();
+    expect(group?.profileExpectation).toEqual({ mode: "silent" });
+    expect(group?.status).not.toBe("profile_conflict");
+    const rows = buildStyleSummaryRows(report);
+    expect(rows.some((row) => row.profileSummary.includes("Your profile expects"))).toBe(false);
+  });
+
+  it("still reports mixed profile-free typography forms as internal inconsistencies", async () => {
+    const report = await documentOnlyReportFor('He said "yes" and "more" and \u201cno\u201d.');
+    const quoteFindings = report.findings.filter(
+      (finding) =>
+        finding.ruleId === "language/variantTypography" &&
+        finding.deterministic?.groupKey === "typography:double-quotes",
+    );
+    expect(quoteFindings.length).toBeGreaterThan(0);
+    expect(
+      quoteFindings.every((finding) => classificationOf(finding) === "internal_inconsistency"),
+    ).toBe(true);
+    expect(report.summary.byClassification.policy_violation).toBe(0);
+  });
+
+  it("keeps profile-aware typography expectations and skips internal quoting findings", async () => {
+    const base = createEmptyProfile("Profile aware");
+    const profile = StyleProfileSchema.parse({
+      ...base,
+      typography: { ...base.typography, doubleQuotes: "straight" },
+    });
+    const ruleContext = makeRuleContext({
+      nodes: [makeNode('He said "yes" and "more" and \u201cno\u201d.', 0)],
+      profile,
+    });
+    const report = await runDeterministicReview({ context: ruleContext.context });
+    const group = report.variantGroups.find(
+      (entry) => entry.groupKey === "typography:double-quotes",
+    );
+    expect(group?.profileExpectation).toEqual({ mode: "single", formId: "straight" });
+    expect(
+      report.findings.some(
+        (finding) =>
+          finding.ruleId === "language/variantTypography" &&
+          finding.deterministic?.groupKey === "typography:double-quotes",
+      ),
+    ).toBe(false);
+
+    const defaultReport = await runDeterministicReview({
+      context: makeRuleContext({
+        nodes: [makeNode('He said "yes".', 0)],
+        profile: createEmptyProfile("Default"),
+      }).context,
+    });
+    expect(
+      defaultReport.variantGroups.find((entry) => entry.groupKey === "typography:double-quotes"),
+    ).toMatchObject({
+      status: "profile_conflict",
+      profileExpectation: { mode: "single", formId: "curly" },
+    });
   });
 });

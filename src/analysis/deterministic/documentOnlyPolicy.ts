@@ -94,10 +94,12 @@ function buildDocumentOnlyGovernance(profile: StyleProfile): GovernanceProfile {
  *
  * Uses the minimal schema-valid deterministic profile, a governance envelope
  * carrying no extra rules, and fixed identity/timestamps so repeated scans
- * produce the same report attribution.
+ * produce the same report attribution. `profileFree` marks the policy as
+ * synthetic so expectation adapters stay silent instead of reading the
+ * schema defaults on the blank profile as house-style preferences.
  */
 export function documentOnlyPolicy(): ResolvedPolicy {
   const profile = buildDocumentOnlyProfile();
   const governance = buildDocumentOnlyGovernance(profile);
-  return resolveResolvedPolicy(profile, governance);
+  return { ...resolveResolvedPolicy(profile, governance), profileFree: true };
 }

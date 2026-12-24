@@ -11,8 +11,8 @@
 import { v4 as uuidv4 } from "uuid";
 import type { DeterministicClassification, Finding } from "../../core/domain/Finding";
 import type { ProfilePatch, VariantFamily, VariantOccurrence } from "./types";
-import type { VariantFamilyAdapter } from "./adapter";
-import { VARIANT_LOW_RISK_FAMILIES, type VariantGroupSummary } from "./groupSummary";
+import { rendersGroupExactly, type VariantFamilyAdapter } from "./adapter";
+import { variantSafeBatchKey, type VariantGroupSummary } from "./groupSummary";
 import { VARIANT_ADAPTERS } from "./registry";
 import { ruleInfoFor } from "./resolutionRules";
 
@@ -114,10 +114,13 @@ function resolutionFinding(input: {
   const { occurrence, expected, summary, optionId, adapter, targetFormId } = input;
   const rule = ruleInfoFor(summary);
   const classification = classificationFor(summary, targetFormId);
-  const safeBatchKey =
-    adapter?.exactRender === true && VARIANT_LOW_RISK_FAMILIES.includes(summary.family)
-      ? `variant:${summary.groupKey}:${targetFormId}`
-      : undefined;
+  const safeBatchKey = variantSafeBatchKey({
+    family: summary.family,
+    groupKey: summary.groupKey,
+    targetFormId,
+    classification,
+    rendersExactly: adapter !== undefined && rendersGroupExactly(adapter, summary.groupKey),
+  });
   const targetLabel = adapter?.formLabel?.(targetFormId, summary.groupKey) ?? targetFormId;
   return {
     id: uuidv4(),

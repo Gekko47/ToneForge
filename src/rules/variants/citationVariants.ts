@@ -153,6 +153,7 @@ function citationExpectation(
   policy: VariantRulePolicyView,
   groupKey?: string,
 ): VariantProfileExpectation {
+  if (policy.profileFree === true) return { mode: "silent" };
   const settings = citationSettings(policy);
   if (groupKey === CITATION_GROUP.authorDate && settings.style === "author-date") {
     return { mode: "one_of", formIds: [...AUTHOR_DATE_FORMS] };

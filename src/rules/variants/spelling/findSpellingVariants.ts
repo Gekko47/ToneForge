@@ -16,6 +16,7 @@ import {
 } from "../../../core/domain/StyleProfileVariants";
 import type { VariantFamilyAdapter } from "../adapter";
 import { makeVariantFinding, minorityOccurrences } from "../findingWriter";
+import { variantSafeBatchKey } from "../groupSummary";
 import { collectVariantTally, scannersForFamily, type VariantGroupTally } from "../tally";
 import type {
   ProfilePatch,
@@ -155,6 +156,7 @@ function profileExpectation(
   policy: VariantRulePolicyView,
   groupKey?: string,
 ): VariantProfileExpectation {
+  if (policy.profileFree === true) return { mode: "silent" };
   if (groupKey === undefined) return { mode: "silent" };
   const expected = expectedSideFor(policy, groupKey);
   return expected === null ? { mode: "silent" } : { mode: "single", formId: expected.side };
@@ -210,10 +212,17 @@ function expectedTextFor(occurrence: VariantOccurrence): string | undefined {
 
 function internalFindings(group: VariantGroupTally): Finding[] {
   if (group.forms.length < 2) return [];
-  const minority = minorityOccurrences(group);
-  if (minority.dominant === null) return [];
-  return minority.occurrences.map((occurrence) => {
+  const { occurrences, dominant } = minorityOccurrences(group);
+  if (dominant === null) return [];
+  return occurrences.map((occurrence) => {
     const expected = expectedTextFor(occurrence);
+    const safeBatchKey = variantSafeBatchKey({
+      family: "spelling",
+      groupKey: group.groupKey,
+      targetFormId: dominant,
+      classification: "internal_inconsistency",
+      rendersExactly: expected !== undefined,
+    });
     return makeVariantFinding(occurrence, {
       ruleId: RULE_ID,
       category: CATEGORY,
@@ -224,6 +233,7 @@ function internalFindings(group: VariantGroupTally): Finding[] {
           ? "This spelling differs from the document's dominant form."
           : `This spelling ("${occurrence.text}") differs from the document's dominant form ("${expected}").`,
       ...(expected === undefined ? {} : { expected }),
+      ...(safeBatchKey === undefined ? {} : { safeBatchKey }),
       correctionReason: INTERNAL_REASON,
     });
   });
@@ -234,6 +244,13 @@ function policyFindings(group: VariantGroupTally, expected: SideExpectation): Fi
     .filter((occurrence) => occurrence.exempt === undefined && occurrence.formId !== expected.side)
     .map((occurrence) => {
       const expectedText = expectedTextFor(occurrence);
+      const safeBatchKey = variantSafeBatchKey({
+        family: "spelling",
+        groupKey: group.groupKey,
+        targetFormId: expected.side,
+        classification: "policy_violation",
+        rendersExactly: expectedText !== undefined,
+      });
       return makeVariantFinding(occurrence, {
         ruleId: RULE_ID,
         category: CATEGORY,
@@ -244,6 +261,7 @@ function policyFindings(group: VariantGroupTally, expected: SideExpectation): Fi
             ? "This spelling does not match your profile's preferred spelling."
             : `This spelling ("${occurrence.text}") does not match your profile's preferred spelling ("${expectedText}").`,
         ...(expectedText === undefined ? {} : { expected: expectedText }),
+        ...(safeBatchKey === undefined ? {} : { safeBatchKey }),
         correctionReason: POLICY_REASON,
       });
     });

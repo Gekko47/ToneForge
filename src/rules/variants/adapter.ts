@@ -30,6 +30,11 @@ export interface VariantFamilyAdapter {
   ): { text: string; exact: true } | { manual: string };
   /** True only when render is a lossless token substitution for the family. */
   readonly exactRender: boolean;
+  /**
+   * Per-group exactness override for families whose renderer is lossless for
+   * some groups only (typography). Defaults to `exactRender` when absent.
+   */
+  exactRenderForGroup?(groupKey: string): boolean;
   /** Optional human-facing form label; defaults to the form id. */
   formLabel?(formId: string, groupKey?: string): string;
   /** Optional human-facing group label; defaults to the group key. */
@@ -47,6 +52,11 @@ export interface VariantRoundTripSample {
   readonly targetFormId: string;
   /** When true, the adapter is expected to return a manual result. */
   readonly expectManual?: boolean;
+}
+
+/** Whether the adapter asserts its renderer is lossless for one group. */
+export function rendersGroupExactly(adapter: VariantFamilyAdapter, groupKey: string): boolean {
+  return adapter.exactRenderForGroup?.(groupKey) ?? adapter.exactRender;
 }
 
 /**

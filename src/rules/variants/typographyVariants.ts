@@ -16,6 +16,7 @@ import {
 } from "../../core/domain/StyleProfileVariants";
 import type { VariantFamilyAdapter } from "./adapter";
 import { makeVariantFinding, minorityOccurrences } from "./findingWriter";
+import { variantSafeBatchKey } from "./groupSummary";
 import {
   collectVariantTally,
   scannersForFamily,
@@ -52,6 +53,10 @@ import {
 const RULE_ID = "language/variantTypography";
 const CATEGORY = "language.variant.typography";
 const PROFILE_PATH = "typography.doubleQuotes";
+/** Quote, apostrophe, ellipsis, dash and dash-spacing renders are lossless token swaps. */
+function typographyGroupExact(groupKey: string): boolean {
+  return groupKey !== OUTER_QUOTES && groupKey !== SERIAL_COMMA_GROUP;
+}
 const SERIAL_RULE_ID = "language/variantSerialComma";
 const SERIAL_CATEGORY = "language.variant.punctuation.serialComma";
 const SERIAL_PROFILE_PATH = "variants.punctuation.serialComma";
@@ -158,6 +163,7 @@ function typographyExpectation(
   policy: VariantRulePolicyView,
   groupKey?: string,
 ): VariantProfileExpectation {
+  if (policy.profileFree === true) return { mode: "silent" };
   if (groupKey === DOUBLE_QUOTES) {
     return { mode: "single", formId: policy.typography.doubleQuotes };
   }
@@ -209,6 +215,7 @@ export const TYPOGRAPHY_ADAPTER: VariantFamilyAdapter = {
   profileExpectation: typographyExpectation,
   render,
   exactRender: false,
+  exactRenderForGroup: typographyGroupExact,
   formLabel: (formId) => FORM_LABELS[formId] ?? formId,
   groupLabel: (groupKey) => GROUP_LABELS[groupKey] ?? groupKey,
   profilePatch: typographyProfilePatch,
@@ -244,6 +251,13 @@ function internalFindings(tally: VariantTally, policy: VariantRulePolicyView): F
     const dominant = minority.dominant;
     minority.occurrences.forEach((occurrence) => {
       const expected = expectedFor(occurrence, dominant);
+      const safeBatchKey = variantSafeBatchKey({
+        family: "typography",
+        groupKey: group.groupKey,
+        targetFormId: dominant,
+        classification: "internal_inconsistency",
+        rendersExactly: typographyGroupExact(group.groupKey) && expected !== undefined,
+      });
       findings.push(
         makeVariantFinding(occurrence, {
           ruleId: RULE_ID,
@@ -252,6 +266,7 @@ function internalFindings(tally: VariantTally, policy: VariantRulePolicyView): F
           classification: "internal_inconsistency",
           message: typographyMessage(group.groupKey, dominant),
           ...(expected === undefined ? {} : { expected }),
+          ...(safeBatchKey === undefined ? {} : { safeBatchKey }),
           correctionReason: INTERNAL_REASON,
         }),
       );

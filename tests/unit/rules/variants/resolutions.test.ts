@@ -174,22 +174,30 @@ describe("buildResolution", () => {
     });
   });
 
-  it("adds safeBatchKey only for an exact-render low-risk family", () => {
+  it("adds safeBatchKey for an exact-render low-risk group and never for a manual render", () => {
     const { groups, occurrences } = fixture('He said "a" and "b" and \u201cno\u201d.');
     const summary = groupFor(groups, "typography:double-quotes");
-    const exactAdapter: VariantFamilyAdapter = { ...TYPOGRAPHY_ADAPTER, exactRender: true };
     const exact = buildResolution(summary, "follow_profile", occurrences, {
-      adapters: [exactAdapter, UNIT_VARIANTS_ADAPTER, NUMBER_DATE_ADAPTER],
+      adapters: [TYPOGRAPHY_ADAPTER, UNIT_VARIANTS_ADAPTER, NUMBER_DATE_ADAPTER],
     });
     expect(exact.findings.length).toBeGreaterThan(0);
     expect(
-      exact.findings.every((finding) => finding.deterministic?.safeBatchKey !== undefined),
+      exact.findings.every(
+        (finding) =>
+          finding.deterministic?.safeBatchKey === "variant:typography:double-quotes:curly",
+      ),
     ).toBe(true);
-    const normal = buildResolution(summary, "follow_profile", occurrences, {
-      adapters: VARIANT_ADAPTERS,
+    const manualAdapter: VariantFamilyAdapter = {
+      ...TYPOGRAPHY_ADAPTER,
+      exactRender: false,
+      exactRenderForGroup: () => false,
+    };
+    const manual = buildResolution(summary, "follow_profile", occurrences, {
+      adapters: [manualAdapter, UNIT_VARIANTS_ADAPTER, NUMBER_DATE_ADAPTER],
     });
+    expect(manual.findings.length).toBeGreaterThan(0);
     expect(
-      normal.findings.every((finding) => finding.deterministic?.safeBatchKey === undefined),
+      manual.findings.every((finding) => finding.deterministic?.safeBatchKey === undefined),
     ).toBe(true);
   });
 

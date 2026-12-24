@@ -7,9 +7,9 @@
  * into exact occurrences through the reviewed-apply path.
  */
 import { z } from "zod";
-import type { Finding } from "../../core/domain/Finding";
+import type { DeterministicClassification, Finding } from "../../core/domain/Finding";
 import type { ResolvedPolicy } from "../../core/domain/ResolvedPolicy";
-import type { VariantFamilyAdapter } from "./adapter";
+import { rendersGroupExactly, type VariantFamilyAdapter } from "./adapter";
 import { decideGroup } from "./decide";
 import type { VariantGroupTally, VariantTally } from "./tally";
 import {
@@ -70,6 +70,26 @@ export type VariantGroupSummary = z.infer<typeof VariantGroupSummarySchema>;
 /** Families whose exact-render corrections may be batch-approved (R §5.1.4). */
 export const VARIANT_LOW_RISK_FAMILIES: readonly VariantFamily[] = ["spelling", "typography"];
 const LOW_RISK_FAMILIES: ReadonlySet<VariantFamily> = new Set(VARIANT_LOW_RISK_FAMILIES);
+
+export interface VariantSafeBatchCondition {
+  readonly family: VariantFamily;
+  readonly groupKey: string;
+  readonly targetFormId: string;
+  readonly classification: DeterministicClassification;
+  readonly rendersExactly: boolean;
+}
+
+/**
+ * The one canonical safe-batch key for an occurrence hypothesis, or undefined
+ * when the conditions never permit a batch (R §5.1.4). Manual renders,
+ * possible inconsistencies and non-low-risk families are never marked safe.
+ */
+export function variantSafeBatchKey(condition: VariantSafeBatchCondition): string | undefined {
+  if (!LOW_RISK_FAMILIES.has(condition.family)) return undefined;
+  if (condition.classification === "possible_inconsistency") return undefined;
+  if (!condition.rendersExactly) return undefined;
+  return `variant:${condition.groupKey}:${condition.targetFormId}`;
+}
 
 type ResolutionOptionId = ResolutionOption["id"];
 
@@ -236,19 +256,29 @@ function isSafeOneClick(
   group: VariantGroupTally,
   adapter: VariantFamilyAdapter | undefined,
   status: VariantGroupSummary["status"],
+  expectation: VariantProfileExpectation,
   findings: readonly Pick<Finding, "deterministic">[],
 ): boolean {
-  if (adapter?.exactRender !== true) return false;
+  if (adapter === undefined) return false;
   if (!LOW_RISK_FAMILIES.has(group.family)) return false;
   if (status !== "mixed") return false;
+  if (expectation.mode !== "single") return false;
+  if (!rendersGroupExactly(adapter, group.groupKey)) return false;
   const matching = findings.filter((finding) => finding.deterministic?.groupKey === group.groupKey);
-  if (matching.length === 0) return false;
-  return matching.every((finding) => {
-    const metadata = finding.deterministic;
-    return (
-      metadata?.safeBatchKey !== undefined && metadata.classification !== "possible_inconsistency"
-    );
-  });
+  if (
+    matching.some(
+      (finding) =>
+        finding.deterministic?.safeBatchKey === undefined ||
+        finding.deterministic.classification === "possible_inconsistency",
+    )
+  ) {
+    return false;
+  }
+  const targets = group.occurrences.filter(
+    (occurrence) => occurrence.formId !== expectation.formId,
+  );
+  if (targets.length === 0) return false;
+  return targets.every((occurrence) => "exact" in adapter.render(occurrence, expectation.formId));
 }
 
 function summariseOneGroup(
@@ -291,7 +321,7 @@ function summariseOneGroup(
     nonExemptCount: decision.nonExemptCount,
     exemptCount: group.exemptCount,
     resolutions,
-    safeOneClick: isSafeOneClick(group, adapter, decision.status, findings),
+    safeOneClick: isSafeOneClick(group, adapter, decision.status, expectation, findings),
   };
 }
 

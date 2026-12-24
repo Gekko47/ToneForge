@@ -52,6 +52,15 @@ import { type EditorialOverrideField } from "./GovernanceProfile";
  */
 export const ResolvedPolicySchema = z.object({
   schemaVersion: z.literal(1),
+  /**
+   * True only for the transient document-only policy (Batch 13 / D5).
+   *
+   * Never persisted: a resolved policy is derived at runtime, and state v17
+   * stores profiles and governance only. It marks that the synthetic profile carries
+   * no user preferences, so expectation adapters stay silent instead of treating
+   * schema defaults as an explicit house style.
+   */
+  profileFree: z.boolean().optional(),
   profile: StyleProfileSchema,
   governance: GovernanceProfileSchema,
   typography: TypographyRulesSchema,
