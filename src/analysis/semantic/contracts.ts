@@ -250,6 +250,14 @@ export function unpreservedFlags(assessment: MeaningPreservationAssessment): str
     .map(([, name]) => name);
 }
 
+/** A passage or description whose tone the revision should match. */
+export const AlignmentTargetSchema = z.object({
+  kind: z.enum(["passage", "description"]),
+  label: z.string().trim().min(1),
+  text: z.string().trim().min(1).max(600),
+});
+export type AlignmentTarget = z.infer<typeof AlignmentTargetSchema>;
+
 /** What the caller hands the engine. */
 export const SemanticReviewRequestSchema = z.object({
   selectedText: z.string().min(1).max(MAX_REVIEW_SELECTION_CHARS),
@@ -266,6 +274,7 @@ export const SemanticReviewRequestSchema = z.object({
   includeRawText: z.literal(true),
   /** Which corpus the profile was learned from; changes the prompt's framing. */
   domain: z.enum(["general", "constructionExpert"]).default("constructionExpert"),
+  alignmentTarget: AlignmentTargetSchema.optional(),
 });
 export type SemanticReviewRequest = z.infer<typeof SemanticReviewRequestSchema>;
 

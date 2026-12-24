@@ -5,7 +5,8 @@
  * a possible one needs a tick. No model is involved here.
  */
 import React, { useState } from "react";
-import { Button, Checkbox, Textarea, makeStyles, tokens } from "@fluentui/react-components";
+import { Button, Checkbox, Switch, Textarea, makeStyles, tokens } from "@fluentui/react-components";
+import SemanticRewriteComparison from "../../components/semantic/SemanticRewriteComparison";
 
 export interface ReplacementCheckView {
   movement: "closer" | "about_the_same" | "further" | "not_measurable";
@@ -13,10 +14,24 @@ export interface ReplacementCheckView {
   warnings: readonly string[];
 }
 
+export interface SuggestionControl {
+  /** Where the paragraph would be sent. */
+  provider: string;
+  /** False until the author has allowed model rewriting. */
+  allowed: boolean;
+  onAllow: () => void;
+  request: () => Promise<{ text: string | null; message: string | null }>;
+}
+
 export interface ReplacementPanelProps {
   original: string;
   onCheck: (replacement: string) => ReplacementCheckView;
-  onApply: (replacement: string) => Promise<{ applied: boolean; refusal: string | null }>;
+  onApply: (
+    replacement: string,
+    suggested: boolean,
+  ) => Promise<{ applied: boolean; refusal: string | null }>;
+  /** Present when a suggestion can be asked for. */
+  suggestion?: SuggestionControl | undefined;
   onClose: () => void;
 }
 
@@ -45,6 +60,7 @@ export default function ReplacementPanel({
   onCheck,
   onApply,
   onClose,
+  suggestion,
 }: ReplacementPanelProps): React.ReactNode {
   const styles = useStyles();
   const [text, setText] = useState(original);
@@ -53,6 +69,35 @@ export default function ReplacementPanel({
   const [refusal, setRefusal] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const unchanged = text === original || text.trim().length === 0;
+  /* The author's text from before a suggestion replaced it. */
+  const [before, setBefore] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const words = original.split(/\s+/).filter(Boolean).length;
+
+  function show(next: string): void {
+    setText(next);
+    setCheck(null);
+    setAcknowledged(false);
+    setRefusal(null);
+  }
+
+  async function ask(control: SuggestionControl): Promise<void> {
+    setBusy(true);
+    setNote(null);
+    try {
+      const answer = await control.request();
+      setNote(answer.message);
+      if (answer.text !== null) {
+        setBefore(text);
+        show(answer.text);
+        setCheck(onCheck(answer.text));
+      }
+    } catch (error: unknown) {
+      setNote(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function apply(): Promise<void> {
     // Checked again at press time, so an unchecked edit cannot slip through.
@@ -62,7 +107,7 @@ export default function ReplacementPanel({
     if (latest.warnings.length > 0 && !acknowledged) return;
     setBusy(true);
     try {
-      const outcome = await onApply(text);
+      const outcome = await onApply(text, before !== null);
       setRefusal(outcome.applied ? null : outcome.refusal);
       if (outcome.applied) onClose();
     } finally {
@@ -76,13 +121,11 @@ export default function ReplacementPanel({
         aria-label="Replacement wording"
         resize="vertical"
         value={text}
-        onChange={(_event, data) => {
-          setText(data.value);
-          setCheck(null);
-          setAcknowledged(false);
-          setRefusal(null);
-        }}
+        onChange={(_event, data) => show(data.value)}
       />
+      {before !== null ? (
+        <SemanticRewriteComparison original={original} revised={text} unchanged={unchanged} />
+      ) : null}
       {check !== null ? (
         <div role="status">
           <p className={styles.text}>{MOVEMENT_TEXT[check.movement]}</p>
@@ -105,6 +148,36 @@ export default function ReplacementPanel({
         <p role="alert" className={styles.text}>
           {refusal}
         </p>
+      ) : null}
+      {suggestion !== undefined ? (
+        <div>
+          <p className={styles.text}>
+            {`Send this paragraph (≈${words} words) to ${suggestion.provider} and ask for a suggestion.`}
+          </p>
+          {suggestion.allowed ? (
+            <Button disabled={busy} onClick={() => void ask(suggestion)}>
+              Ask for a suggested rewrite
+            </Button>
+          ) : (
+            <Switch checked={false} label="Allow" onChange={() => suggestion.onAllow()} />
+          )}
+          {before !== null ? (
+            <Button
+              appearance="subtle"
+              onClick={() => {
+                show(before);
+                setBefore(null);
+              }}
+            >
+              Restore my text
+            </Button>
+          ) : null}
+          {note !== null ? (
+            <p role="status" className={styles.text}>
+              {note}
+            </p>
+          ) : null}
+        </div>
       ) : null}
       <div className={styles.actions}>
         <Button disabled={unchanged} onClick={() => setCheck(onCheck(text))}>

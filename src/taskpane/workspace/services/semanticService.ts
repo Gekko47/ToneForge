@@ -5,12 +5,21 @@
  * same tracked-change path as any approved revision. There is no other write,
  * and no model is called here.
  */
+import { reviewDomainFor, type AlignmentTarget } from "../../../analysis/semantic/contracts";
 import { validatePreservation } from "../../../analysis/semantic/preservationValidator";
+import {
+  reviewSemanticSelection,
+  type SemanticReviewEngineOptions,
+} from "../../../analysis/semantic/semanticReviewEngine";
 import {
   checkReplacement,
   type ReplacementMovement,
 } from "../../../analysis/tone/checkReplacement";
 import type { ToneIssue } from "../../../analysis/tone/contracts/issue";
+import {
+  SemanticStyleProfileSchema,
+  type SemanticStyleProfile,
+} from "../../../core/domain/SemanticStyleProfile";
 import { applyApprovedSemanticRevision } from "../../../reformat/semanticApply";
 import { readSelectionScope, type SelectionScope } from "../../../word/selectionScope";
 
@@ -67,9 +76,70 @@ export function checkAuthorReplacement(input: {
   };
 }
 
+/** Used when there is no tone profile: the reference passage carries the tone. */
+const NO_PROFILE = { id: "00000000-0000-4000-8000-000000000000", revision: 1 };
+export const ALREADY_MATCHES = "No suggestion: the model would not change this passage.";
+
+export interface SuggestionRequest {
+  readonly target: ReplacementTarget;
+  readonly issue: ToneIssue;
+  readonly profile?: { id: string; revision: number; semantic: SemanticStyleProfile } | undefined;
+  readonly registry: NonNullable<SemanticReviewEngineOptions["registry"]>;
+  readonly stageTimeoutMs: number;
+  readonly maxTokens: number;
+  readonly signal?: AbortSignal | undefined;
+}
+
+export interface Suggestion {
+  readonly text: string | null;
+  readonly message: string | null;
+}
+
+function alignmentFor(issue: ToneIssue): AlignmentTarget {
+  const [compared] = issue.comparisonEvidence;
+  if (compared !== undefined) {
+    return { kind: "passage", label: "Elsewhere in the document", text: compared.excerpt };
+  }
+  return {
+    kind: "description",
+    label: issue.comparedWith === "profile" ? "Your profile" : "The rest of the document",
+    text: `Expected: ${issue.baseline.label}.`,
+  };
+}
+
+/** Rung 4: ask for wording. The only model call on the ladder, and only on request. */
+export async function requestSuggestedRewrite(input: SuggestionRequest): Promise<Suggestion> {
+  const semantic = input.profile?.semantic ?? SemanticStyleProfileSchema.parse({});
+  const { id, revision } = input.profile ?? NO_PROFILE;
+  const result = await reviewSemanticSelection(
+    {
+      selectedText: input.target.original,
+      selectionAnchor: input.target.scope.anchor,
+      profile: { id, revision },
+      semantic,
+      includeRawText: true,
+      domain: reviewDomainFor(semantic),
+      alignmentTarget: alignmentFor(input.issue),
+    },
+    {
+      includeRawText: true,
+      registry: input.registry,
+      stageTimeoutMs: input.stageTimeoutMs,
+      maxTokens: input.maxTokens,
+      ...(input.signal === undefined ? {} : { signal: input.signal }),
+    },
+  );
+  if (!result.actionable || result.proposedRevision === undefined) {
+    return { text: null, message: result.refusalReason ?? ALREADY_MATCHES };
+  }
+  return { text: result.proposedRevision, message: null };
+}
+
 export async function applyAuthorReplacement(input: {
   target: ReplacementTarget;
   replacement: string;
+  /** "ai" when the wording started as a model suggestion. */
+  source?: "ai" | "user";
 }): Promise<ApplyOutcome> {
   const current = await readSelectionScope();
   const { anchor } = input.target.scope;
@@ -84,7 +154,7 @@ export async function applyAuthorReplacement(input: {
       coversWholeParagraph: current.scope.coversWholeParagraph,
       rationale: REPLACEMENT_RATIONALE,
       actionable: true,
-      source: "user",
+      source: input.source ?? "user",
     },
   });
   return { applied: result.verified, refusal: result.refusal };

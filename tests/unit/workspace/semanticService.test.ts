@@ -2,12 +2,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyAuthorReplacement,
   checkAuthorReplacement,
+  requestSuggestedRewrite,
   PASSAGE_MOVED,
   readReplacementTarget,
 } from "../../../src/taskpane/workspace/services/semanticService";
 import type { ToneIssue } from "../../../src/analysis/tone/contracts/issue";
 
-const mocks = vi.hoisted(() => ({ read: vi.fn(), apply: vi.fn() }));
+const mocks = vi.hoisted(() => ({ read: vi.fn(), apply: vi.fn(), review: vi.fn() }));
+vi.mock("../../../src/analysis/semantic/semanticReviewEngine", () => ({
+  reviewSemanticSelection: (...args: unknown[]) => mocks.review(...args),
+}));
 vi.mock("../../../src/word/selectionScope", () => ({ readSelectionScope: () => mocks.read() }));
 vi.mock("../../../src/reformat/semanticApply", () => ({
   applyApprovedSemanticRevision: (options: unknown) => mocks.apply(options),
@@ -81,5 +85,32 @@ describe("semanticService", () => {
     await expect(
       applyAuthorReplacement({ target: target.target, replacement: "New." }),
     ).resolves.toEqual({ applied: false, refusal: "Protected text." });
+  });
+
+  it("asks for a suggestion with the compared passage, and returns only a usable one", async () => {
+    const target = await readReplacementTarget(TEXT);
+    if (target.status !== "ok") throw new Error("no target");
+    const input = {
+      target: target.target,
+      issue: {
+        ...issue,
+        comparisonEvidence: [{ excerpt: "It may be late." }],
+      } as unknown as ToneIssue,
+      registry: {} as never,
+      stageTimeoutMs: 1_000,
+      maxTokens: 500,
+    };
+    mocks.review.mockReset().mockResolvedValue({ actionable: true, proposedRevision: "New." });
+    await expect(requestSuggestedRewrite(input)).resolves.toEqual({ text: "New.", message: null });
+    expect(mocks.review.mock.calls[0]?.[0]).toMatchObject({
+      selectedText: TEXT,
+      includeRawText: true,
+      alignmentTarget: { kind: "passage", text: "It may be late." },
+    });
+    mocks.review.mockResolvedValue({ actionable: false, refusalReason: "A date changed." });
+    await expect(requestSuggestedRewrite(input)).resolves.toEqual({
+      text: null,
+      message: "A date changed.",
+    });
   });
 });
