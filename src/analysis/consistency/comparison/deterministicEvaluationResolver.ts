@@ -10,6 +10,7 @@
  * resolution out. It never calls a provider.
  */
 
+import { relationGate } from "./relationGates";
 import type { ConsistencyCandidate, ConsistencyCheckId } from "../contracts";
 import type { NormalisedClaim } from "../normalisation";
 import {
@@ -895,6 +896,9 @@ export function runComparabilityGates(
 ): { state: "consistent" | "not_comparable"; reasonCodes: string[] } | null {
   const [left, right] = claims;
   if (left === undefined || right === undefined) return null;
+
+  const relation = relationGate(left, right, checkId);
+  if (relation !== null) return relation;
 
   const profile = evaluationProfile(checkId);
   const gates = new Set(profile.hardGates);

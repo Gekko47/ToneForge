@@ -8,7 +8,7 @@
   "src/ai/providers/gatewayAdapter.ts": 426,
   "src/analysis/consistency/benchmark/benchmark.ts": 459,
   "src/analysis/consistency/comparison/claimPairDiff.ts": 418,
-  "src/analysis/consistency/comparison/deterministicEvaluationResolver.ts": 1100,
+  "src/analysis/consistency/comparison/deterministicEvaluationResolver.ts": 1104,
   "src/analysis/consistency/comparison/evaluationProfiles.ts": 479,
   "src/analysis/consistency/contracts/claim.ts": 420,
   "src/analysis/consistency/decision/contextExpansion.ts": 464,

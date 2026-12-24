@@ -7,7 +7,7 @@ import { compatibleUnits, toBaseUnit } from "../normalisation/quantities";
 import type { ConsistencyCheckId } from "../contracts";
 
 /** Only the checks that compare stated values. */
-const VALUE_CHECKS: readonly ConsistencyCheckId[] = ["C2", "C3", "C6"];
+const VALUE_CHECKS: readonly ConsistencyCheckId[] = ["C2", "C3", "C4", "C6", "C9"];
 
 export interface Quoted {
   /** The exact stretch of the quote that states the value. */
@@ -17,6 +17,8 @@ export interface Quoted {
   /** Unit or currency word, lowercased; empty when bare. */
   readonly unit: string;
   readonly decimals: number;
+  /** The multiplier word applied to the stated figure; 1 when there is none. */
+  readonly scale?: number;
   readonly approximate: boolean;
 }
 
@@ -70,6 +72,7 @@ export function quotedValues(text: string): Quoted[] {
       value: Number(digits) * (scale ?? 1),
       unit: match[1] ?? (NOT_UNITS.has(word) || scale !== undefined ? "" : word),
       decimals: digits.split(".")[1]?.length ?? 0,
+      scale: scale ?? 1,
       approximate: APPROXIMATE.test(text.slice(0, match.index).trimEnd()),
     };
   });
@@ -92,12 +95,10 @@ function agree(left: Quoted, right: Quoted): boolean {
   if (Math.abs(left.value - other) <= Math.abs(left.value) * 1e-9) return true;
   if (!left.approximate && !right.approximate) return false;
   const rough = left.approximate ? left : right;
-  const factor = 10 ** rough.decimals;
-  const rounded = (value: number): number => {
-    if (rough.decimals > 0) return Math.round(value * factor) / factor;
-    const zeros = /0*$/.exec(String(Math.trunc(rough.value)))?.[0].length ?? 0;
-    return Math.round(value / 10 ** zeros) * 10 ** zeros;
-  };
+  // The size of the last figure the rough statement commits to.
+  const zeros = /0*$/.exec(String(Math.trunc(rough.value)))?.[0].length ?? 0;
+  const step = rough.decimals > 0 ? (rough.scale ?? 1) / 10 ** rough.decimals : 10 ** zeros;
+  const rounded = (value: number): number => Math.round(value / step);
   return rounded(left.value) === rounded(other);
 }
 

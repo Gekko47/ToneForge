@@ -92,3 +92,21 @@ worse than one that fires on nothing.
   They do not yet include attribution, delay, or quantum fixtures.
 - **The report is byte-for-byte asserted** by `report.test.ts`, so a change to
   the corpus or the scoring must be reflected here in the same commit.
+
+## Synthetic positives and traps, end to end
+
+7 real disagreements and 10 look-alikes run through the whole engine
+with scripted models. These are **synthetic** results, not live-model accuracy.
+Each case is counted once, at the strongest tier it was shown with.
+
+| Deciding model | Tier | Cases shown | Precision | Share of positives |
+| --- | --- | --- | --- | --- |
+| faithful | direct | 5 | 100% | 71% |
+| faithful | second_model | 1 | 100% | 14% |
+| faithful | possible | 2 | 0% | 0% |
+| over-eager | direct | 5 | 100% | 71% |
+| over-eager | second_model | 1 | 100% | 14% |
+| over-eager | possible | 3 | 0% | 0% |
+
+Known miss: a plain contradiction carried only by negation is not raised, because
+comparison does not read claim polarity.
