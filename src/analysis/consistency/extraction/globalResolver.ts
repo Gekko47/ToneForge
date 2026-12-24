@@ -19,6 +19,7 @@
 
 import type { ExpertReportClaim, PartyRef } from "../contracts";
 import { normalizeForComparison } from "../checks/primitives";
+import { remapLinks } from "../contracts/claimLinks";
 import { validateEvidence, type EvidenceValidationResult } from "./evidenceValidator";
 
 /** What Pass B needs: the document and Pass A's claims. */
@@ -79,6 +80,7 @@ function semanticIdentity(claim: ExpertReportClaim): string {
   delete semantic.id;
   delete semantic.reviewSessionId;
   delete semantic.extraction;
+  delete semantic.links;
   return stableJson(semantic);
 }
 
@@ -230,20 +232,23 @@ function canonicaliseClaimIds(claims: readonly ExpertReportClaim[]): ExpertRepor
 export function resolveCanonicalClaims(input: CanonicalResolutionInput): EvidenceValidationResult {
   const ordered = [...input.claims].sort((a, b) => a.evidence.startOffset - b.evidence.startOffset);
   const canonical = canonicaliseClaimIds(ordered);
-  const seen = new Set<string>();
+  const seen = new Map<string, string>();
+  const keptId = new Map<string, string>();
   const distinct: ExpertReportClaim[] = [];
   canonical.forEach((claim) => {
     const identity = semanticIdentity(claim);
-    if (seen.has(identity)) {
+    const earlier = seen.get(identity);
+    keptId.set(claim.id, earlier ?? claim.id);
+    if (earlier !== undefined) {
       return;
     }
-    seen.add(identity);
+    seen.set(identity, claim.id);
     distinct.push(claim);
   });
 
   return validateEvidence({
     documentId: input.documentId,
     text: input.text,
-    claims: distinct,
+    claims: distinct.map((claim) => remapLinks(claim, (id) => keptId.get(id))),
   });
 }

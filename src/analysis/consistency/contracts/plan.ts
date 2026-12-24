@@ -219,6 +219,8 @@ export type ProjectedClaimState = z.infer<typeof ProjectedClaimStateSchema>;
 export const ProjectedCandidateStateSchema = z.object({
   candidateId: z.string().trim().min(1),
   checkId: z.string().trim().min(1),
+  /** For a section subject: its heading, with its promise when stated. */
+  promise: z.string().optional(),
   left: ProjectedClaimStateSchema,
   right: ProjectedClaimStateSchema,
   diff: z.object({

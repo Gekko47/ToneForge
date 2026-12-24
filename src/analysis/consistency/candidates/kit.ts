@@ -31,6 +31,8 @@ export interface RetrievalContext {
    * select still runs the full set rather than silently running nothing.
    */
   readonly checks?: readonly ConsistencyCheckId[];
+  /** Stated section promises, by section title. */
+  readonly sectionPromises?: Readonly<Record<string, string>> | undefined;
 }
 
 /** What one check's retrieval produces. */

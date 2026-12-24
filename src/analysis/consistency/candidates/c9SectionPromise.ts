@@ -14,6 +14,12 @@
 import type { ConsistencyCandidate } from "../contracts";
 import type { CheckRetrieval, RetrievalContext } from "./kit";
 import { capSubjectClaims, evidenceIdsFor, makeCandidate } from "./kit";
+import { conclusionFindingCandidates } from "./linkedCandidates";
+
+function promiseFor(ctx: RetrievalContext, section: string): { promise?: string } {
+  const promise = ctx.sectionPromises?.[section];
+  return promise === undefined ? {} : { promise };
+}
 
 export function retrieveC9(ctx: RetrievalContext): CheckRetrieval {
   const candidates: ConsistencyCandidate[] = [];
@@ -32,7 +38,7 @@ export function retrieveC9(ctx: RetrievalContext): CheckRetrieval {
       makeCandidate(
         "C9",
         ordinal,
-        { kind: "section", heading: section },
+        { kind: "section", heading: section, ...promiseFor(ctx, section) },
         kept,
         {
           reasonCodes: ["section-content"],
@@ -45,6 +51,8 @@ export function retrieveC9(ctx: RetrievalContext): CheckRetrieval {
       ),
     );
   });
+
+  candidates.push(...conclusionFindingCandidates(ctx, ordinal + 1));
 
   return { candidates, blockOverflowSkipped };
 }

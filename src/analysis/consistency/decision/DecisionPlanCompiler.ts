@@ -9,6 +9,7 @@
  * - Redaction toggle honoured (D13)
  */
 
+import { sectionPromiseOf } from "./sectionPromise";
 import type {
   CausationContext,
   ConsistencyCandidate,
@@ -328,6 +329,7 @@ export function compileDecisionPlanWithCandidates(
     projectedStates.push({
       candidateId: resolution.candidateId,
       checkId: resolution.checkId,
+      ...sectionPromiseOf(candidate.subject),
       left: projectClaim(left, profile),
       right: projectClaim(right, profile),
       diff: {

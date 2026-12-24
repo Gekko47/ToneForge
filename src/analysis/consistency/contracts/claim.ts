@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ClaimLinkSchema, MAX_CLAIM_LINKS } from "./claimLinks";
 import { EvidenceAnchorSchema } from "./evidence";
 
 /**
@@ -413,6 +414,7 @@ export const ExpertReportClaimSchema = z.object({
   scenario: ScenarioContextSchema.optional(),
   evidence: EvidenceAnchorSchema,
   extraction: ExtractionMetadataSchema,
+  links: z.array(ClaimLinkSchema).max(MAX_CLAIM_LINKS).optional(),
 });
 
 export type ExpertReportClaim = z.infer<typeof ExpertReportClaimSchema>;

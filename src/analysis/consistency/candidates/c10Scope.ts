@@ -19,6 +19,7 @@ import type { NormalisedClaim } from "../normalisation";
 import type { ConsistencyCandidate, DecisionSubject } from "../contracts";
 import type { CheckRetrieval, RetrievalContext } from "./kit";
 import { capSubjectClaims, evidenceIdsFor, makeCandidate } from "./kit";
+import { dependentAssumptionCandidates } from "./linkedCandidates";
 
 /** The entities a claim names: its subjects and objects. */
 function namedEntities(claim: NormalisedClaim): readonly string[] {
@@ -95,6 +96,8 @@ export function retrieveC10(ctx: RetrievalContext): CheckRetrieval {
       ),
     );
   });
+
+  candidates.push(...dependentAssumptionCandidates(ctx, ordinal + 1));
 
   return { candidates, blockOverflowSkipped };
 }

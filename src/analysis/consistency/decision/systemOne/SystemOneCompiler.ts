@@ -104,6 +104,9 @@ Output format: JSON array of answers matching the question order.`;
       if (state !== undefined) {
         parts.push("  Context:");
         parts.push(`    Check: ${state.checkId}`);
+        if (state.promise !== undefined) {
+          parts.push(`    Section promises: ${this.evidence(state.promise, plan)}`);
+        }
         parts.push("    Left state:");
         this.formatClaimState(state.left, plan).forEach((line) => parts.push(`      ${line}`));
         parts.push("    Right state:");

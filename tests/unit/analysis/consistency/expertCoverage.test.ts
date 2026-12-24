@@ -20,11 +20,11 @@ import { X7 } from "../../../fixtures/consistencyExpert/x7";
 import { X8 } from "../../../fixtures/consistencyExpert/x8";
 
 /**
- * C9 is left out: it asks one question per section and these documents have a
- * single neutral heading, so any answer of "contradicts" would be the script's
- * doing rather than the engine reaching the inconsistency.
+ * Each document has one section, so C9-0001 is the question about the section
+ * as a whole. These documents have a neutral heading that promises nothing, and
+ * the script answers it so; later C9 ordinals are pairs the claims link.
  */
-const CHECKS = ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C10"];
+const CHECKS = ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10"];
 
 const CATEGORIES: readonly ExpertCategory[] = [X1, X2, X3, X4, X5, X6, X7, X8];
 
@@ -36,6 +36,9 @@ function faithfulModel(conflicting: boolean): LlmProvider {
       const answers = questions.map((match) => {
         const id = match[1] ?? "";
         const question = id.slice(id.indexOf(":") + 1);
+        if (id.startsWith("C9-0001:") && match[2] === "choice") {
+          return { questionId: id, answer: "fulfils", confidence: 0.95, reasoning: "scripted" };
+        }
         const answer =
           match[2] === "choice"
             ? conflicting

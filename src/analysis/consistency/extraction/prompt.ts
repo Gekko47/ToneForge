@@ -38,6 +38,7 @@ import {
   ScenarioTypeSchema,
   TemporalContextSchema,
 } from "../contracts";
+import { ClaimLinkTypeSchema } from "../contracts/claimLinks";
 import type { ExtractionBatch } from "./batch";
 
 /** The declared field names of one Zod object schema, in schema order. */
@@ -98,6 +99,10 @@ export const RawExtractedClaimSchema = z.object({
   assertionStrength: AssertionStrengthSchema.optional(),
   scenario: ScenarioContextSchema.optional(),
   evidence: RawEvidenceSchema,
+  /** A label for this claim, so other claims in the batch can link to it. */
+  ref: z.string().trim().min(1).optional(),
+  /** Lenient on purpose: an unknown type is dropped and counted, not fatal. */
+  links: z.array(z.object({ type: z.string(), target: z.string() })).optional(),
 });
 
 export type RawExtractedClaim = z.infer<typeof RawExtractedClaimSchema>;
@@ -105,6 +110,8 @@ export type RawExtractedClaim = z.infer<typeof RawExtractedClaimSchema>;
 /** The strict response shape: claims, and nothing else. */
 export const ExtractionResponseSchema = z.object({
   claims: z.array(RawExtractedClaimSchema),
+  /** What the section says it will do or answer, when it says so. */
+  sectionPromise: z.string().trim().min(1).max(300).optional(),
 });
 
 export type ExtractionResponse = z.infer<typeof ExtractionResponseSchema>;
@@ -162,8 +169,10 @@ export function buildExtractionPrompt(
     "Follow these ten rules exactly:",
     ...PROMPT_RULES,
     "",
-    'Return a JSON object with exactly one key, "claims", whose value is an array of',
-    "claim objects. Each claim object may have only these keys:",
+    'Return a JSON object with the key "claims", whose value is an array of claim objects.',
+    'You may add "sectionPromise": one sentence saying what this section states it will do or',
+    "answer. Omit it when the heading and opening sentences promise nothing.",
+    "Each claim object may have only these keys:",
     `- claimClass (required): one of ${ClaimClassSchema.options.join(", ")}`,
     "- predicate (required): the claim as one atomic proposition, a string",
     `- speaker (required): { ${partyFields} } — the party the text names as the source`,
@@ -187,6 +196,8 @@ export function buildExtractionPrompt(
     `- assertionStrength (optional): one of ${AssertionStrengthSchema.options.join(", ")}`,
     `- scenario (optional): { type, description?, owner? }; type is one of ${ScenarioTypeSchema.options.join(", ")}; owner is { ${partyFields} }`,
     "- evidence (required): { paragraphId, exactText } — the paragraph the claim comes from and the exact quoted text",
+    "- ref (optional): a short label for this claim, unique in this response",
+    `- links (optional): an array of { type, target } — target is another claim's ref in this response; type is one of ${ClaimLinkTypeSchema.options.join(", ")}. State a link only when the text itself makes it`,
     "",
     "Do not invent ids, offsets, or hashes: ToneForge assigns them after validation.",
     "Return the JSON object and nothing else — no prose before or after it.",

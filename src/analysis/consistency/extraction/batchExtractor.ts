@@ -22,6 +22,7 @@ import {
   withScheduledProvider,
 } from "../../../shared/utils/providerCallScheduler";
 import { hashText } from "../../../shared/utils/text";
+import { attachBatchLinks, type LabelledClaim } from "./batchLinks";
 import type { LlmProvider } from "../../../ai/providers/LlmProvider";
 import { CONSISTENCY_EXTRACTION_CONCURRENCY, type ExtractionCache } from "../constants";
 import {
@@ -67,6 +68,10 @@ export interface ExtractionCallOptions {
 export interface ExtractionResult {
   claims: ExpertReportClaim[];
   quarantined: QuarantinedClaim[];
+  /** Links dropped for an unknown type or a target that does not exist. */
+  droppedLinks?: number;
+  /** What each section said it would do, by section title. */
+  sectionPromises?: Readonly<Record<string, string>>;
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -175,6 +180,8 @@ export async function extractClaims(
     throw error;
   }
 
+  let droppedLinks = 0;
+  const sectionPromises: Record<string, string> = {};
   outcomes.forEach((outcome, index) => {
     const batch = batches[index];
     if (batch === undefined) return;
@@ -185,6 +192,9 @@ export async function extractClaims(
       });
       return;
     }
+    const promise = outcome.response.sectionPromise;
+    if (promise !== undefined) sectionPromises[batch.sectionTitle] = promise;
+    const batchClaims: LabelledClaim[] = [];
     outcome.response.claims.forEach((raw) => {
       provisional += 1;
       const provisionalId = `provisional-${provisional}`;
@@ -239,9 +249,17 @@ export async function extractClaims(
         });
         return;
       }
-      claims.push(parsedClaim.data);
+      batchClaims.push({ claim: parsedClaim.data, ref: raw.ref, links: raw.links });
     });
+    const linked = attachBatchLinks(batchClaims);
+    claims.push(...linked.claims);
+    droppedLinks += linked.droppedLinks;
   });
 
-  return { claims, quarantined };
+  return {
+    claims,
+    quarantined,
+    sectionPromises,
+    ...(droppedLinks > 0 ? { droppedLinks } : {}),
+  };
 }

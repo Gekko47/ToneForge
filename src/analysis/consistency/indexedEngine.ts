@@ -525,6 +525,7 @@ export async function runConsistencyReview(
       maxPerSubject,
       // The request's check selection, honoured rather than parsed and dropped.
       checks: request.checks,
+      sectionPromises: extraction.sectionPromises,
     });
     retrieval = {
       comparisonsMade: retrieved.candidates.length,

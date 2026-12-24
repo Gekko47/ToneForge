@@ -43,6 +43,8 @@ export const DecisionSubjectSchema = z.discriminatedUnion("kind", [
     kind: z.literal("section"),
     /** The heading whose promise is under review. */
     heading: z.string().trim().min(1),
+    /** What the section says it will do, when extraction stated it (Batch 53). */
+    promise: z.string().trim().min(1).optional(),
   }),
   z.object({
     kind: z.literal("term"),

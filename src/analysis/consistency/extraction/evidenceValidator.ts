@@ -1,4 +1,5 @@
 import { hashText } from "../../../shared/utils/text";
+import { remapLinks } from "../contracts/claimLinks";
 import {
   EvidenceRegistrySchema,
   type EvidenceAnchor,
@@ -114,6 +115,8 @@ export function validateEvidence(input: EvidenceValidationInput): EvidenceValida
   const claims: ExpertReportClaim[] = [];
   let sequence = 0;
 
+  const canonicalIds = new Map<string, string>();
+
   input.claims.forEach((claim) => {
     const failure = describeAnchorFailure(input.text, claim.evidence);
     if (failure !== null) {
@@ -122,11 +125,12 @@ export function validateEvidence(input: EvidenceValidationInput): EvidenceValida
     }
     sequence += 1;
     anchors.set(canonicalAnchorId(claim.evidence), claim.evidence);
+    canonicalIds.set(claim.id, `claim-${sequence}`);
     claims.push({ ...claim, id: `claim-${sequence}` });
   });
 
   return {
-    claims,
+    claims: claims.map((claim) => remapLinks(claim, (id) => canonicalIds.get(id))),
     registry: EvidenceRegistrySchema.parse({
       anchors: Object.fromEntries(anchors),
       quarantined,
