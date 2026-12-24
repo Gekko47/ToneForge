@@ -51,3 +51,64 @@ targets. Word-host timing remains pending human evidence (ADR-0051).
 | Stage                                                    | Median of 5 | Budget / note                               |
 | -------------------------------------------------------- | ----------: | ------------------------------------------- |
 | Existing deterministic review (`runDeterministicReview`) |    132.9 ms | Regression baseline; new Style rules ≤ +25% |
+
+## Three-engine validation (2026-12-24)
+
+Windows 11 Pro, Node v26.12.1, synthetic 50,000-word document, median of five runs. These are Node engine
+figures; no Word host was measured.
+
+| Stage                                       | Median of 5 | Ceiling |
+| ------------------------------------------- | ----------: | ------: |
+| Structure map build                         |     25.8 ms |   50 ms |
+| Changed-block diff                          |      0.5 ms |   30 ms |
+| Section-function classification (40 × 100)  |      4.1 ms |   10 ms |
+| Measured tone features and dimensions       |     68.4 ms |  400 ms |
+| Segmentation and tone preflight             |     17.8 ms |   50 ms |
+| Tone aggregation and departures             |      4.9 ms |  100 ms |
+| Variant tally (three representative scans)  |      1.9 ms |  300 ms |
+| All Style variant rules                     |      5.4 ms |  150 ms |
+| Internal-reference scan                     |      4.1 ms |   50 ms |
+| Workspace: build 500 cards                  |      0.8 ms |   50 ms |
+| Workspace: filter and step a 500-item queue |      0.1 ms |   16 ms |
+| Local re-check of one value pair            |      0.4 ms |  300 ms |
+| Existing deterministic review (CPU)         |  125–141 ms |  166 ms |
+
+The existing deterministic review is three separate runs of that test alone (about 101 ms wall), against the
+132.9 ms baseline plus 25%. In one run alongside the other suites it read 188 ms of CPU, within the guard's 2×
+tolerance but over the ceiling, so only an isolated run is a fair measurement.
+
+### Bundle
+
+| Initial entry | Now (bytes) | 2026-12-19 baseline |  Change |
+| ------------- | ----------: | ------------------: | ------: |
+| `taskpane`    |     648,796 |             647,903 |    +893 |
+| `semantic`    |     648,811 |             647,918 |    +893 |
+| `commands`    |     649,464 |             635,544 | +13,920 |
+
+All are under the 737,280-byte cap; the 18 JavaScript assets total 2,060,278 bytes. The task pane is 893 bytes
+above the baseline: within the v2 allowance of 1 KiB per UI batch, but not at or below the baseline as the
+release gate in the consolidated plan words it. The growth of `commands` has not been analysed.
+
+### Model-bound wall clock
+
+Calls, not seconds, are fixed by the document. Seconds depend on the provider and have not been measured
+against a live one. Tone runs `ceil(batches / 3)` rounds plus at most 24 adjudications; Substance extracts in
+`ceil(batches / 2)` rounds plus at most 60 adjudications. In Combined review at most three calls are in flight
+across both engines.
+
+| Document     | Tone batches (rounds) | Substance extraction batches (rounds) |
+| ------------ | --------------------: | ------------------------------------: |
+| 5,000 words  |                 6 (2) |                                 4 (2) |
+| 50,000 Quick |                20 (7) |                               40 (20) |
+| 50,000 Full  |               60 (20) |                               40 (20) |
+
+Worked example, **assuming** 5 s per call: Tone Quick on 50,000 words is 7 rounds (35 s) plus up to 8
+adjudication rounds (40 s). Substance extraction is 20 rounds (100 s); 60 adjudications one after another would
+add 300 s. The run panel states that duration depends on the provider and shows no time estimate.
+
+### Word-host timing protocol (pending human evidence)
+
+1. Open a sanitised 50,000-word document in desktop Word and, separately, Word on the web.
+2. Run Review document, then each of the Style, Tone and Substance pages.
+3. Record seconds from the click to the first result and to completion, and the provider and model.
+4. Record peak memory, and whether Word stayed responsive while typing during a run.
