@@ -12,15 +12,22 @@ import {
   VARIANT_SCANNERS,
 } from "../../../../src/rules/variants";
 import { applyProfilePatch } from "../../../../src/core/domain/StyleProfileVariants";
+import {
+  effectiveProfile,
+  publishDraft,
+  updateDraft,
+} from "../../../../src/core/domain/ProfileRecord";
 import { createEmptyProfile, StyleProfileSchema } from "../../../../src/core/domain/StyleProfile";
 import {
   createProfileRecord,
   loadProfileRecord,
   saveState,
+  saveProfileRecord,
   setActiveProfile,
   loadState,
 } from "../../../../src/core/state/persistence";
 import { applyProfileAdoptionPatch } from "../../../../src/core/state/profileAdoption";
+import { selectActiveProfile } from "../../../../src/core/state/profileSelectors";
 import { makeNode, makeRuleContext } from "./fixtures";
 
 function fixture(text: string) {
@@ -245,6 +252,71 @@ describe("applyProfilePatch", () => {
     expect(second.draft?.revision).toBe(2);
     expect(second.revisions).toHaveLength(2);
     expect(JSON.stringify(loadState())).toBe(beforeRepeat);
+  });
+});
+
+describe("profile adoption with an active published profile", () => {
+  let originalOffice: unknown;
+
+  beforeEach(() => {
+    originalOffice = (globalThis as { Office?: unknown }).Office;
+    (globalThis as { Office?: unknown }).Office = undefined;
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    (globalThis as { Office?: unknown }).Office = originalOffice;
+    window.localStorage.clear();
+  });
+
+  it("adopts into the effective profile and preserves an existing unpublished draft", () => {
+    const created = createProfileRecord(
+      "Adoption test",
+      "2026-01-01T00:00:00.000Z",
+      createEmptyProfile("Adoption test"),
+    );
+    setActiveProfile(created.id);
+    const published = publishDraft(created, "2026-01-01T00:01:00.000Z").record;
+    const active = effectiveProfile(published);
+    expect(active).not.toBeNull();
+    const edited = applyProfilePatch(active!, {
+      path: ["typography", "doubleQuotes"],
+      value: "straight",
+    });
+    const withDraft = updateDraft(published, edited, "2026-01-01T00:02:00.000Z").record;
+    saveProfileRecord(withDraft);
+    const originalDraft = withDraft.draft;
+    expect(originalDraft?.revision).toBe(2);
+
+    const updated = applyProfileAdoptionPatch(
+      { path: ["variants", "punctuation", "serialComma"], value: "nonSerial" },
+      "2026-01-01T00:03:00.000Z",
+    );
+
+    const effective = effectiveProfile(updated);
+    expect(effective?.variants).toEqual({ punctuation: { serialComma: "nonSerial" } });
+    expect(effective?.revision).toBe(3);
+    expect(updated.activePublishedRevision).toBe(3);
+    expect(updated.draft).toEqual(originalDraft);
+    expect(updated.draft?.variants).toBeUndefined();
+    expect(updated.draft?.typography.doubleQuotes).toBe("straight");
+    expect(updated.revisions.at(-2)).toMatchObject({ action: "draft-updated", revision: 3 });
+    expect(updated.revisions.at(-1)).toMatchObject({ action: "published", revision: 3 });
+
+    const selected = selectActiveProfile(loadState());
+    expect(selected?.variants).toEqual({ punctuation: { serialComma: "nonSerial" } });
+
+    const serialText =
+      "We need apples, pears, and bananas. We bought apples, pears, and bananas. We want plums, figs and dates.";
+    const ruleContext = makeRuleContext({
+      nodes: [makeNode(serialText, 0)],
+      profile: selected!,
+    });
+    const tally = collectVariantTally(ruleContext, VARIANT_SCANNERS);
+    const groups = summariseGroups(tally, VARIANT_ADAPTERS, ruleContext.policy);
+    const group = groupFor(groups, "typography:serial-comma");
+    expect(group.profileExpectation).toEqual({ mode: "single", formId: "nonSerial" });
+    expect(group.status).toBe("profile_conflict");
   });
 });
 

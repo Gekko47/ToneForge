@@ -2,8 +2,21 @@
  * Apply one `update_profile` patch to the active profile through the single
  * profile update path (Batch 26): `updateDraft` assigns the next revision and
  * audit entry, and `saveProfileRecord` persists it. No document text changes.
+ *
+ * Analysis reads `effectiveProfile(record)`: the active published revision when
+ * one exists, otherwise the draft. A draft-only record is therefore patched in
+ * place. When a revision is active, adoption publishes the patched active
+ * profile so the constraint takes effect immediately; any existing unpublished
+ * draft is restored unchanged afterwards instead of being promoted or
+ * overwritten.
  */
-import { effectiveProfile, updateDraft, type ProfileRecord } from "../domain/ProfileRecord";
+import {
+  effectiveProfile,
+  ProfileRecordSchema,
+  publishDraft,
+  updateDraft,
+  type ProfileRecord,
+} from "../domain/ProfileRecord";
 import { applyProfilePatch, type SparseProfilePatch } from "../domain/StyleProfileVariants";
 import { loadProfileRecord, loadState, saveProfileRecord } from "./persistence";
 
@@ -16,8 +29,8 @@ function activeRecord(): ProfileRecord {
 }
 
 /**
- * Apply a patch to the active profile's effective style and save the new draft
- * revision. Returns the unchanged record when the patch changes nothing.
+ * Apply a patch to the active profile's effective style and save the change.
+ * Returns the unchanged record when the patch changes nothing.
  */
 export function applyProfileAdoptionPatch(patch: SparseProfilePatch, now: string): ProfileRecord {
   const record = activeRecord();
@@ -25,7 +38,18 @@ export function applyProfileAdoptionPatch(patch: SparseProfilePatch, now: string
   if (base === null) throw new Error("The active profile has no draft or published version.");
   const patched = applyProfilePatch(base, patch);
   if (JSON.stringify(patched) === JSON.stringify(base)) return record;
-  const { record: updated } = updateDraft(record, patched, now);
+  if (record.activePublishedRevision === null) {
+    const { record: updated } = updateDraft(record, patched, now);
+    saveProfileRecord(updated);
+    return updated;
+  }
+  const previousDraft = record.draft;
+  const drafted = updateDraft(record, patched, now).record;
+  const published = publishDraft(drafted, now).record;
+  const updated =
+    previousDraft === null
+      ? published
+      : ProfileRecordSchema.parse({ ...published, name: record.name, draft: previousDraft });
   saveProfileRecord(updated);
   return updated;
 }

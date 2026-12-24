@@ -118,7 +118,6 @@ export async function extractOneBatch(
     }
   }
   const prompt = buildExtractionPrompt(batch, { includeRawText: true });
-  const request: LlmRequest = { prompt, temperature: 0, signal };
   const timeoutMs = settings.timeoutMs;
   consistencyDebugLog("extraction-request", {
     batchId: batch.batchId,
@@ -127,23 +126,33 @@ export async function extractOneBatch(
     timeoutMs,
     signalAborted: signal.aborted,
   });
-  // Race the provider call against a timeout: a hung provider must not block
-  // the run indefinitely. The timeout is non-retryable — retrying a call that
-  // timed out would double the wait.
+  // Race each attempt against its own timeout: a hung provider must not block
+  // the run indefinitely. The attempt controller links the timeout and the
+  // caller signal to the in-flight request, so a timeout actually aborts it.
+  // Caller cancellation is non-retryable; an internal timeout is retryable
+  // (ADR-0011), and withRetry stops retrying when the caller aborts mid-backoff.
   const response = await withRetry(
     () => {
+      const attemptController = new AbortController();
+      const onCallerAbort = (): void => attemptController.abort(signal.reason);
+      if (signal.aborted) {
+        attemptController.abort(signal.reason);
+      } else {
+        signal.addEventListener("abort", onCallerAbort, { once: true });
+      }
       let timeoutId: ReturnType<typeof setTimeout> | undefined;
       const timeout = new Promise<never>((_, reject) => {
-        timeoutId = setTimeout(
-          () =>
-            reject(new LlmError(`Provider timed out after ${timeoutMs}ms`, provider.name, false)),
-          timeoutMs,
-        );
+        timeoutId = setTimeout(() => {
+          attemptController.abort(new Error(`Provider timed out after ${timeoutMs}ms`));
+          reject(new LlmError(`Provider timed out after ${timeoutMs}ms`, provider.name, true));
+        }, timeoutMs);
       });
-      // Clear the timer whether the provider won the race or the timeout
-      // fired, so a fast provider does not leave a pending timer behind.
+      const request: LlmRequest = { prompt, temperature: 0, signal: attemptController.signal };
+      // Clear the timer and detach the caller listener whether the provider won
+      // the race or the timeout fired, so nothing is left behind.
       return Promise.race([provider.complete(request), timeout]).finally(() => {
         if (timeoutId !== undefined) clearTimeout(timeoutId);
+        signal.removeEventListener("abort", onCallerAbort);
       });
     },
     {
@@ -151,6 +160,7 @@ export async function extractOneBatch(
       baseDelayMs: settings.baseDelayMs ?? DEFAULT_BASE_DELAY_MS,
       maxDelayMs: settings.maxDelayMs ?? DEFAULT_MAX_DELAY_MS,
       isRetryable,
+      signal,
     },
   );
   consistencyDebugLog("extraction-response", {
