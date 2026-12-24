@@ -13,8 +13,8 @@ import type { ConsistencyReport } from "../../../../src/analysis/consistency";
  *   a low-confidence finding as advisory.
  *
  * The run panel and its inline consent are covered in
- * `tests/unit/workspace/RunPanel.test.tsx`; the page wiring is covered in
- * `tests/unit/taskpane/pages/ConsistencyReview.test.tsx`.
+ * `tests/unit/workspace/RunPanel.test.tsx`; the Substance page wiring is covered
+ * in `tests/unit/workspace/ReviewWorkspace.test.tsx` and `tests/journeys/J2.test.tsx`.
  */
 
 function report(overrides: Partial<ConsistencyReport> = {}): ConsistencyReport {

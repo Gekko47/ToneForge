@@ -347,7 +347,7 @@ The heaviest field surface. [`DeterministicStyleSections.tsx`](../src/taskpane/c
 
 `SemanticProfilePicker` delete ([`SemanticProfilePicker.tsx`](../src/taskpane/components/SemanticProfilePicker.tsx:90)) → `ConfirmDialog`; `LearnSemanticStyle` textarea/buttons → `Field`/`Button`; `SemanticProfileEditor` → v9 `Dropdown`/`Field`.
 
-### 7.6 Consistency Review — [`ConsistencyReview.tsx`](../src/taskpane/pages/ConsistencyReview.tsx:1)
+### 7.6 Consistency Review — `ConsistencyReview.tsx` (since retired)
 
 `ConsistencyReviewPreflight`, `Progress`, `Results` → `MessageBar`, `ProgressBar`, `Card`, `Button`. `.tf-evidence-split` side-by-side → v9 layout that stacks < 480 px; keep the text-carried "later statement" label (no colour-only judgement).
 

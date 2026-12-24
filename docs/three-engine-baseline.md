@@ -171,7 +171,7 @@ to `false` on mount. When allowed, the evidence/plan prompt gate still uses
 
 No `src/analysis/structure/` module or `buildConsistencyDocument` exists yet
 (confirmed absent). The current inline builder is
-[`src/taskpane/pages/ConsistencyReview.tsx`](../src/taskpane/pages/ConsistencyReview.tsx:146):
+`src/taskpane/pages/ConsistencyReview.tsx` (since retired; see `plans/three-engine-deviations.md`):
 it maps snapshot nodes to blocks, converts `heading` nodes to `## <trimmed
 title>` (skipping empty headings), leaves other nodes as their `text ?? ""`,
 sections are collected from headings, and blocks are joined with `\n\n`.

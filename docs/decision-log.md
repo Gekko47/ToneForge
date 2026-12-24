@@ -6746,7 +6746,7 @@ so it survives a repair that throws.
   - **Follow-up, now landed**: `shell/PaneRouter.tsx` held the Deterministic
     Review surface inline, as six `page === "review"` blocks inside
     `PaneShellWithProfile`. It is now
-    [`pages/DeterministicReview.tsx`](../src/taskpane/pages/DeterministicReview.tsx),
+    `pages/DeterministicReview.tsx` (since removed with the legacy review route),
     which takes the state and the handlers as props and owns no state of its own.
     The extraction changed no behaviour: the blocks keep their DOM order, and the
     order is the design — findings, their qualification, the set-aside list,
@@ -6764,8 +6764,7 @@ so it survives a repair that throws.
   - **Not claimed**: a green automated run is not a release (ADR-0051). The
     `word-host-evidence` gate stays open.
 - **Evidence**: [`src/taskpane/shell/PaneRouter.tsx`](../src/taskpane/shell/PaneRouter.tsx);
-  [`src/taskpane/pages/DeterministicReview.tsx`](../src/taskpane/pages/DeterministicReview.tsx);
-  [`tests/unit/taskpane/pages/DeterministicReview.test.tsx`](../tests/unit/taskpane/pages/DeterministicReview.test.tsx);
+  `src/taskpane/pages/DeterministicReview.tsx` and its page test (since removed with the legacy review route);
   [`src/taskpane/components/LlmConnectionSettings.tsx`](../src/taskpane/components/LlmConnectionSettings.tsx);
   [`src/taskpane/settings/llmSettingsModel.ts`](../src/taskpane/settings/llmSettingsModel.ts);
   [`src/taskpane/shell/AppHeader.tsx`](../src/taskpane/shell/AppHeader.tsx);

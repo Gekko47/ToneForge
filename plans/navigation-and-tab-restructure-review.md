@@ -37,7 +37,7 @@ This file is the evidence record only.
 | 7.1–7.4 Governance Policy tab and both manifests          | [`manifest.json:136`](../manifest.json:136), [`manifest.xml:136`](../manifest.xml:136)                                                                   |
 | 8.2 Measured and semantic style on the semantic record    | `src/taskpane/pages/Semantic.tsx:400`                                                                                                                    |
 | 8.3 Rewrite engine                                        | `src/ai/prompts/rewritePrompts.ts`, `src/analysis/rewriteEngine.ts`                                                                                      |
-| 9.1, 9.3, 9.4, 9.5 Consistency tab                        | [`src/taskpane/pages/ConsistencyReview.tsx`](../src/taskpane/pages/ConsistencyReview.tsx), grouping in `ConsistencyReviewResults.tsx`                    |
+| 9.1, 9.3, 9.4, 9.5 Consistency tab                        | `src/taskpane/pages/ConsistencyReview.tsx` (since retired), grouping in `ConsistencyReviewResults.tsx`                                                   |
 | 11.1–11.4, 11.6, 11.7 Context menu and ribbon fallback    | [`manifest.json:209`](../manifest.json:209), [`manifest.xml:241`](../manifest.xml:241)                                                                   |
 | 12.1, 12.2 Settings and OAuth documentation               | [`src/taskpane/components/ScanningSettingsSection.tsx`](../src/taskpane/components/ScanningSettingsSection.tsx)                                          |
 

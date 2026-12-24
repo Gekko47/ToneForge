@@ -266,7 +266,7 @@ boundaries keep that exception from becoming a precedent:
    `reformat`, `changes`, `rules`, `shared/office`, and `core/state`, so it
    imports only `core/domain`, `ai/providers`, `shared/utils`, and its own
    subpaths. The task pane may import the engine's public API
-   (`ConsistencyReview.tsx`); that is a consumer, not a typing-path caller.
+   (`ReviewWorkspace.tsx`); that is a consumer, not a typing-path caller.
 2. **`ai/providers` is allowed, deliberately and narrowly.** The engine is the
    one place that may ask a model to judge something. The eslint scope says so
    in a comment rather than leaving the exception implicit, because an

@@ -7,12 +7,7 @@ import {
   type GovernanceProfile,
 } from "../../core/domain/GovernanceProfile";
 import { createDocumentObserver, type DocumentObserverStatus } from "../../word/documentObserver";
-import {
-  applyReviewedPlan,
-  isTrackedEditingEnabled,
-  prepareReformatHost,
-  type ReformatResult,
-} from "../../reformat";
+import { isTrackedEditingEnabled, prepareReformatHost } from "../../reformat";
 import {
   consumeTaskpaneTarget,
   subscribeToTaskpaneTarget,
@@ -33,28 +28,11 @@ import {
   type PaneMarker,
 } from "../shell";
 import { LoadingState } from "../components/common/LoadingState";
-import DeterministicReview from "../pages/DeterministicReview";
-import { projectFindingsByType, type FindingTypeGroup } from "../findingsByType";
 import type { ConsistencyReport } from "../../analysis/consistency";
-import { findingFingerprint } from "../findingFingerprint";
-import { isAnyIgnored, withoutIgnored } from "../isIgnoredFinding";
-import { goToFinding, reportHostMoved, resetFindingNavigation } from "../findingNavigation";
-import { decidePreview, isFullScan } from "../autoPreview";
-import { reformatDocument } from "../../reformat";
-import { acceptBlockerReason, changeForFinding, narrowPlanToChanges } from "../reviewGate";
-import {
-  ensureReviewSession,
-  loadReviewSession,
-  saveReviewDecision,
-} from "../../core/state/reviewSession";
-import { reviewIdentity, occurrenceKey } from "../occurrenceIdentity";
+import { reportHostMoved, resetFindingNavigation } from "../findingNavigation";
+import { acceptBlockerReason } from "../reviewGate";
+import type { OpenFindingsSummary } from "../findingsSummary";
 import { setupStatusFromState, type SetupStatus } from "../setupStatus";
-import { summarizeOpenFindings, type OpenFindingsSummary } from "../findingsSummary";
-import {
-  ignoreFinding as persistIgnore,
-  loadState,
-  restoreFinding,
-} from "../../core/state/persistence";
 import { applyProfileAdoptionPatch } from "../../core/state/profileAdoption";
 import { selectActiveProfile } from "../../core/state/profileSelectors";
 import { usePersistedState } from "../state/usePersistedState";
@@ -69,9 +47,6 @@ import {
 } from "./announcementContext";
 import { hostReadinessMessage } from "../settings/applyReadiness";
 import type { StyleProfile, StyleProfileSchema } from "../../core/domain/StyleProfile";
-import type { Finding } from "../../core/domain/Finding";
-import type { Change } from "../../core/domain/Change";
-import type { ChangePlan } from "../../core/domain/ChangePlan";
 import type { PersistedState } from "../../core/state/persistence";
 
 const LlmSettings = lazy(() => import("../pages/LlmSettings"));
@@ -786,11 +761,10 @@ function PaneShellWithProfile({
   /**
    * Whether the pane watches the document on its own.
    *
-   * Persisted and defaulted on, but previously never read anywhere â€” the
+   * Persisted and defaulted on, but previously never read anywhere — the
    * observer started unconditionally, so the setting was a stored intention
-   * with no effect. Turning it off now actually stops the automatic scans, and
-   * "Re-scan now" is the way back, which is why that control is never
-   * disabled by this flag.
+   * with no effect. Turning it off now actually stops the automatic scans while
+   * keeping the observer constructible for an on-demand scan.
    */
   const autoScan = persisted.settings.autoScan;
   const activeGovernanceProfile = resolveGovernanceProfile(persisted, activeProfile);
@@ -802,66 +776,8 @@ function PaneShellWithProfile({
   const { page, navigate, parent, goToParent } = usePageNavigation(initialPage);
   useRouteStatusAnnouncement(routeLabel(page));
   useEffect(() => () => resetFindingNavigation(), [page]);
-  /*
-   * Open by default, and opened *for* the user when findings arrive.
-   *
-   * It used to start collapsed, so the pane read "Findings 3" with nothing
-   * under it and the user had to know to click. A count with no list beside it
-   * is a promise the pane is not keeping. The effect below opens it on the
-   * first non-empty scan; the user can still collapse it afterwards, which is
-   * the difference between a default and a rule.
-   */
-  const [findingsOpen, setFindingsOpen] = useState(true);
-  const [reformatResult, setReformatResult] = useState<ReformatResult | null>(null);
   const [status, setStatus] = useState<DocumentObserverStatus | null>(null);
-  /**
-   * True while the post-apply re-scan is in flight.
-   *
-   * An apply writes through the Word API, which moves no selection, so Word
-   * fires no `documentSelectionChanged` and the observer only re-reads because
-   * `overlayAccept` nudged it. Until that scan reports, the plan still holds the
-   * pre-apply offsets and an Accept would be refused as stale — so the button is
-   * held, with a reason, rather than reading as a silent no-op.
-   */
-  const [refreshingAfterApply, setRefreshingAfterApply] = useState(false);
-  /*
-   * No in-memory set of ignored fingerprints. It was the vehicle for the bug:
-   * a fingerprint identifies a *rule*, so a set of them hid every occurrence of
-   * an ignored rule. The persisted entries carry the range and are the only
-   * source of truth, which is also why the pane needs no effect to mirror them.
-   */
   const observerRef = useRef<ReturnType<typeof createDocumentObserver> | null>(null);
-  /**
-   * The document the held preview was built from.
-   *
-   * A ref, not state: it is a guard for the auto-preview effect rather than
-   * something the user sees, and rendering on it would re-run the very effect
-   * that sets it. Reset when the profile changes, because a plan built under
-   * one profile cannot answer for another.
-   */
-  const previewedDocHashRef = useRef<string | null>(null);
-  const [previewNote, setPreviewNote] = useState<string | null>(null);
-  /** The unfiltered preview plan, for the review gate to judge a finding against. */
-  const previewPlanRef = useRef<ChangePlan | null>(null);
-  /** The preview run's own findings, matched to a reviewed finding by key. */
-  const previewFindingsRef = useRef<readonly Finding[]>([]);
-  /*
-   * Set when an apply has just written and the observer's refreshed findings are
-   * on their way. The overlay must then re-anchor on the post-refresh group,
-   * never advance an index against the pre-refresh one: the applied finding
-   * leaves the refreshed list, so an advance double-counts and skips the finding
-   * the user should see next.
-   */
-  const resumeOverlayAfterRefreshRef = useRef(false);
-  /** Why the last review action did not apply a change, if it did not. */
-  const [reviewNote, setReviewNote] = useState<string | null>(null);
-  const [expiredDecisionCount, setExpiredDecisionCount] = useState(0);
-  /*
-   * Coverage starts collapsed, but an *incomplete* analysis overrides that: it
-   * is a warning the user has to act on, and hiding it behind a toggle is how
-   * a partial analysis comes to be read as a complete one.
-   */
-  const [coverageOpen, setCoverageOpen] = useState(false);
   /*
    * The verdict comes from the deterministic projection, not the shared report.
    *
@@ -892,40 +808,18 @@ function PaneShellWithProfile({
     ...new Set((status?.deterministicCoverage?.blockers ?? []).map((blocker) => blocker.scope)),
   ];
   /*
-   * Why Accept is unavailable, in one sentence.
+   * Why Accept is unavailable, in one sentence, for Troubleshooting.
    *
-   * The three conditions are distinct blockers with distinct remedies, so the
-   * reason names one of them rather than merging them. The gate lives in
-   * `reviewGate.ts` beside the other review decisions, so the page and the
-   * overlay cannot say two different things about the same refusal.
+   * Each condition is a distinct blocker with a distinct remedy, so the reason
+   * names one of them rather than merging them. The gate lives in
+   * `reviewGate.ts` beside the other review decisions, so the panel and the
+   * gate cannot say two different things about the same refusal.
    */
   const acceptBlocker = acceptBlockerReason({
     coverageIncomplete,
     remainingScopes,
-    refreshingAfterApply,
+    refreshingAfterApply: false,
   });
-  /*
-   * The one-finding overlay state.
-   *
-   * `overlayGroupKey` is the rule identity of the type group being reviewed;
-   * the group itself is derived from the live findings on every render so it
-   * always reflects the document's current state. `overlayPosition` is the
-   * 0-based index within that group.
-   */
-  const [overlayGroupKey, setOverlayGroupKey] = useState<string | null>(null);
-  const [overlayPosition, setOverlayPosition] = useState(0);
-  /** Refs mirroring overlay state, read by the re-anchor effect. */
-  const overlayGroupKeyRef = useRef<string | null>(null);
-  const overlayPositionRef = useRef(0);
-  const updateOverlayGroupKey = (key: string | null): void => {
-    overlayGroupKeyRef.current = key;
-    setOverlayGroupKey(key);
-  };
-  const updateOverlayPosition = (pos: number): void => {
-    overlayPositionRef.current = pos;
-    setOverlayPosition(pos);
-  };
-  const [applyMessage, setApplyMessage] = useState<string | null>(null);
   /*
    * Back to "not established" when the tab is left — but not for Troubleshooting.
    *
@@ -975,163 +869,6 @@ function PaneShellWithProfile({
   });
   const hostBlocker = hostReadiness.verdict === "blocked" ? hostReadiness.message : null;
 
-  /**
-   * Build the preview automatically once a whole-document scan settles.
-   *
-   * This replaces the "Preview changes" button, so the gap it closes is real:
-   * a user who opened the pane and read their findings could not see what
-   * would change without a second action they had to know to take.
-   *
-   * The decision is delegated to `decidePreview` rather than re-derived here,
-   * because the interesting cases are the ones a reader would get wrong â€” a
-   * narrowed scan must not produce a plan, and a plan already held for the
-   * current document must not be rebuilt underneath a user reviewing it.
-   *
-   * `previewing` is a ref rather than state: it only gates this effect, and
-   * using state would make setting it re-trigger the effect that sets it.
-   *
-   * Deliberately NOT gated on `settings.autoScan`. That preference governs
-   * *when the pane scans*; this governs what the pane does with a scan that
-   * already happened. Gating it would mean a user who turned auto-scan off and
-   * pressed "Re-scan now" got a findings list with no previewed change and an
-   * Accept action that could never work â€” a dead end caused by the setting,
-   * not by anything about their document.
-   */
-  const previewingRef = useRef(false);
-  /**
-   * The narrowed run the full-rescan follow-up was already requested for.
-   *
-   * A ref, not state: it is a guard for the preview effect rather than anything
-   * the user sees, and rendering on it would re-trigger the effect that sets it.
-   */
-  const narrowFollowUpRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (status === null) return;
-    const decision = decidePreview({
-      fullScan: isFullScan(status.coverage),
-      // The document identity the *plan* would apply to, which is the scan's
-      // own hash rather than the preview's: a plan is only valid for the text
-      // it was derived from. Empty until the first scan has read the document,
-      // so it is treated as "no scan" rather than a hash to preview against.
-      docHash: status.documentVersion === "" ? null : status.documentVersion,
-      previewedDocHash: previewedDocHashRef.current,
-      previewing: previewingRef.current,
-    });
-    if (decision.kind === "skip") {
-      /*
-       * A narrowed scan cannot produce a whole-document plan, so the preview is
-       * declined â€” and without this the previous plan simply sat there
-       * describing text that no longer existed, which reads as "the pane stopped
-       * updating". Rather than build a plan from a partial read, ask the observer
-       * for the full scan that can.
-       *
-       * Once per narrowed run: the follow-up is itself a full scan, so the
-       * `isFullScan` guard above stops the next attempt. The ref is the belt to
-       * that braces, so a host that keeps reporting a narrow scope cannot spin
-       * the observer.
-       */
-      if (!isFullScan(status.coverage)) {
-        setPreviewNote(decision.reason);
-        if (narrowFollowUpRef.current !== status.documentVersion) {
-          narrowFollowUpRef.current = status.documentVersion;
-          observerRef.current?.onDocumentChanged();
-        }
-      }
-      return;
-    }
-    /*
-     * Wait for the capability probe before building a preview.
-     *
-     * Without this guard, the first scan triggers a preview under
-     * FALLBACK_CAPABILITIES (all false), which makes `acquireAnalysisContext`
-     * choose scope `none` — the document text is not read, and the preview
-     * produces zero findings and zero changes. That empty plan is stored in
-     * state and shown to the user: the overlay opens, Accept finds no change
-     * to resolve, and the button reports "no correction" for a document the
-     * observer has already found findings in.
-     *
-     * Waiting costs one extra planning pass per document and ensures the
-     * single preview that runs is the only one the user ever sees.
-     */
-    if (caps === null) return;
-    narrowFollowUpRef.current = null;
-    setPreviewNote(null);
-    previewingRef.current = true;
-    void (async () => {
-      try {
-        const result = await reformatDocument({
-          profile: activeProfile,
-          preview: true,
-          // Deterministic only. The scan that produced these findings was
-          // deterministic too, and this path has no provider parameter at all
-          // — spec §3.2 moved semantic review out of the reformat pipeline.
-          policy: resolveGovernanceProfile(persisted, activeProfile),
-          capabilities: toAnalysisCapabilities(caps),
-        });
-        previewedDocHashRef.current = decision.docHash;
-        setReformatResult(result);
-        // A fresh plan has landed, so the post-apply Accept guard can drop.
-        setRefreshingAfterApply(false);
-      } catch (error: unknown) {
-        setApplyMessage(
-          `Preview could not be built: ${error instanceof Error ? error.message : String(error)}`,
-        );
-        // A preview that never lands must not leave Accept disabled forever.
-        setRefreshingAfterApply(false);
-      } finally {
-        previewingRef.current = false;
-      }
-    })();
-    // `caps` is a dependency so the corrected preview runs when the probe
-    // lands. It is compared by identity, and `setCaps` receives one object per
-    // probe, so this re-runs once per probe rather than per render.
-  }, [status, activeProfile, caps]);
-
-  /*
-   * Re-anchor the overlay once the post-apply scan has settled.
-   *
-   * `overlayAccept` nudges the observer after a write; when the resulting scan
-   * reports, `status.findings` is the post-apply set. The Accept guard is *not*
-   * released here: it is held until the matching plan lands (in the preview
-   * effect), so an accept cannot be judged against the pre-apply plan and refused
-   * as stale.
-   */
-  useEffect(() => {
-    if (status !== null && status.phase !== "scanning") {
-      /*
-       * Clear refreshingAfterApply on terminal error/failure phases so Accept
-       * is not permanently disabled when a scan fails or is skipped.
-       */
-      if (status.phase === "failed" || status.phase === "stale") {
-        setRefreshingAfterApply(false);
-      }
-      /*
-       * Re-anchor the overlay after an apply. `status.findings` is the refreshed
-       * scan, so the applied finding has already left the group and the same index
-       * names the next finding. The group is recomputed here rather than read from
-       * the render's `overlayGroup`: that binding is declared below an early
-       * return, so a status change landing while another page shows would touch it
-       * before it is initialised. Read the latest overlay group key and position
-       * from refs rather than the render's captured closure values, so the effect
-       * sees the most recent navigation state. Navigate to the next finding;
-       * close when the group is spent.
-       */
-      if (resumeOverlayAfterRefreshRef.current) {
-        resumeOverlayAfterRefreshRef.current = false;
-        const refreshedGroup =
-          projectFindingsByType(withoutIgnored(status.findings, persisted.ignoredFindings)).find(
-            (group) => group.key === overlayGroupKeyRef.current,
-          ) ?? null;
-        const current = refreshedGroup?.findings[overlayPositionRef.current];
-        if (current) {
-          void goToFinding(current);
-        } else {
-          closeOverlay();
-        }
-      }
-    }
-  }, [status]);
-
   useEffect(() => {
     void prepareReformatHost()
       .then(setCaps)
@@ -1143,40 +880,18 @@ function PaneShellWithProfile({
       // No `debounceMs`: the observer's own default is the single place this is
       // decided, and a second copy here is one more number to forget to change.
       onStatus: (nextStatus) => {
-        const acceptedPhase =
-          nextStatus.phase === "fresh" ||
-          nextStatus.phase === "clean" ||
-          nextStatus.phase === "incomplete";
-        if (acceptedPhase && nextStatus.reviewSessionIdentity !== null) {
-          const previousSession = loadReviewSession();
-          const { invalidatedBy } = ensureReviewSession(nextStatus.reviewSessionIdentity);
-          if (invalidatedBy.length > 0) {
-            const expiredCount = previousSession?.decisions.length ?? 0;
-            setExpiredDecisionCount(expiredCount);
-            if (expiredCount > 0) {
-              setReviewNote(
-                `${expiredCount} review decision${expiredCount === 1 ? "" : "s"} expired because the document, profile, governance policy, or checked scope changed. Review the findings again.`,
-              );
-            }
-          }
-        }
         setStatus(nextStatus);
       },
       profile: activeProfile,
       policy: activeGovernanceProfile,
       capabilities: caps === null ? UNPROBED_CAPABILITIES : toAnalysisCapabilities(caps),
     });
-    // A plan built under the previous profile cannot answer for this one, so
-    // the auto-preview guard is released here. Otherwise the next scan would
-    // see a hash it thinks it has already previewed and build nothing.
-    previewedDocHashRef.current = null;
     observerRef.current = observer;
     /*
      * `startObserver` is gated on the preference rather than the observer being
-     * created: the observer object itself is what "Re-scan now" drives, so with
-     * auto-scan off the pane keeps a handle it can still scan with on demand,
-     * and simply does not subscribe to document events. Constructing it and
-     * never starting it would make the manual button inert too.
+     * created: the observer object itself is what an on-demand scan drives, so
+     * with auto-scan off the pane keeps a handle it can still scan with on
+     * demand, and simply does not subscribe to document events.
      */
     if (autoScan) observer.startObserver();
     return () => {
@@ -1196,7 +911,6 @@ function PaneShellWithProfile({
    * back to it.
    */
   const arrival = useTaskpaneArrival(navigate, {
-    onFindings: () => setFindingsOpen(true),
     onScan: () => observerRef.current?.onDocumentChanged(),
   });
 
@@ -1223,7 +937,7 @@ function PaneShellWithProfile({
       scanPhase: status?.phase ?? "notStarted",
       findingCount: status?.findings.length ?? 0,
       error: status?.error ?? null,
-      applyMessage,
+      applyMessage: null,
       // A blocked host is announced through the same region. It is a state, not
       // a burst, so it is only spoken when it actually changes. The consistency
       // review's progress and results announce from its own page through the
@@ -1236,374 +950,8 @@ function PaneShellWithProfile({
     lastAnnounced.current = sentence;
     if (sentence === null) announcement.clear();
     else announceOwned(sentence);
-  }, [status, applyMessage, hostBlocker, announcement, announceOwned]);
+  }, [status, hostBlocker, announcement, announceOwned]);
 
-  /**
-   * Put an outcome in the overlay's visible note and speak the same sentence
-   * through the pane's one shell live region (ADR-0062).
-   */
-  function announceReviewNote(message: string): void {
-    setReviewNote(message);
-    announceOwned(message);
-  }
-
-  function ignoreFinding(finding: Finding): void {
-    /*
-     * Persisted as well as held in component state.
-     *
-     * The in-memory set is what filters the list, but findings are re-derived
-     * on every scan with a fresh uuid, so an ignore that lived only in memory
-     * would quietly stop applying the first time the user edited the document â€”
-     * and the finding they set aside would reappear with no explanation.
-     * The fingerprint is the identity that survives that, which is why the
-     * stored entry is keyed on it.
-     */
-    persistIgnore({
-      fingerprint: findingFingerprint(finding),
-      findingId: finding.id,
-      category: finding.category,
-      message: finding.message,
-      range: finding.range,
-      nodeIds: finding.nodeIds,
-      ignoredAt: new Date().toISOString(),
-      occurrenceKey: occurrenceKey(finding),
-    });
-    // The persisted entry is the whole update. `usePersistedState` re-renders on
-    // the save, so there is no second copy to keep in step â€” and a second copy
-    // keyed on fingerprints is exactly what caused the bug this replaces.
-  }
-
-  /**
-   * Re-scan now, whether or not auto-scan is on.
-   *
-   * Two things have to be reset or the scan is skipped. `previewedDocHashRef`
-   * holds the hash the pane has already previewed, and the auto-preview guard
-   * compares against it, so a rescan of an unchanged document would build
-   * nothing. Any pending plan is dropped too: it was planned against the text
-   * as it was, and Apply refuses a plan whose hash no longer matches.
-   */
-  /**
-   * Skip: leave this occurrence out of the current review, keep it in the list.
-   *
-   * Spec §15. Deliberately *not* Ignore: Ignore removes the finding from the list
-   * and needs a Restore, which is a different decision. A skip records the
-   * occurrence in the review session so the card reads "Skipped" and the
-   * reviewed-only projection excludes it, and the finding stays visible and
-   * described above it.
-   *
-   * No plan is consulted. Skipping is declining, and declining needs no
-   * correction to decline — so it works before a preview exists, which is
-   * exactly the case where a user who does not want one change queued needs it.
-   */
-  function skipOne(finding: Finding): boolean {
-    const identity = reviewIdentity(finding);
-    try {
-      saveReviewDecision({
-        identity,
-        ruleId: finding.ruleId ?? finding.category,
-        category: finding.category,
-        decision: "skipped",
-        expected: finding.expected ?? null,
-        decidedAt: new Date().toISOString(),
-      });
-      setExpiredDecisionCount(0);
-      announceReviewNote("Skipped. This occurrence stays in the document unchanged.");
-      return true;
-    } catch (error: unknown) {
-      announceReviewNote(
-        `That decision could not be recorded: ${error instanceof Error ? error.message : String(error)}`,
-      );
-      return false;
-    }
-  }
-
-  /**
-   * Open the overlay for a type group, starting at its first finding.
-   */
-  function openOverlayGroup(group: FindingTypeGroup): void {
-    updateOverlayGroupKey(group.key);
-    updateOverlayPosition(0);
-    setReviewNote(null);
-    const first = group.findings[0];
-    if (first) void goToFinding(first);
-  }
-
-  /**
-   * Close the overlay and reset its state.
-   */
-  function closeOverlay(): void {
-    updateOverlayGroupKey(null);
-    updateOverlayPosition(0);
-    setReviewNote(null);
-  }
-
-  /**
-   * Move to the previous finding in the overlay group, and take the document
-   * with it.
-   *
-   * The arrows used to move the pane only, so the finding on screen and the
-   * text it described were in two different places. The document follows the
-   * selection, through the shared guard, so a fast click cannot start two
-   * navigations and let the later one win.
-   */
-  function overlayPrevious(): void {
-    const next = Math.max(0, overlayPosition - 1);
-    const finding = overlayGroup?.findings[next];
-    if (finding) void goToFinding(finding);
-    updateOverlayPosition(next);
-    setReviewNote(null);
-  }
-
-  /**
-   * Move to the next finding in the overlay group, and take the document with
-   * it. See `overlayPrevious` for why the document moves too.
-   */
-  function overlayNext(): void {
-    if (overlayGroup === null) return;
-    const next = Math.min(overlayGroup.findings.length - 1, overlayPosition + 1);
-    const finding = overlayGroup.findings[next];
-    if (finding) void goToFinding(finding);
-    updateOverlayPosition(next);
-    setReviewNote(null);
-  }
-
-  /**
-   * Skip one finding in the overlay: record a skip and advance without applying.
-   *
-   * The inline FindingDetail renders this beside Go to text, not as a second
-   * copy under Accept.
-   */
-  function overlaySkip(finding: Finding): void {
-    if (!skipOne(finding)) return;
-    const nextPosition = overlayPosition + 1;
-    if (overlayGroup && nextPosition < overlayGroup.findings.length) {
-      const nextFinding = overlayGroup.findings[nextPosition];
-      if (nextFinding) void goToFinding(nextFinding);
-      updateOverlayPosition(nextPosition);
-    } else {
-      closeOverlay();
-    }
-  }
-
-  /**
-   * Ignore one finding in the overlay: move it to the Ignored list and advance.
-   *
-   * Rendered inline by FindingDetail, beside Go to text.
-   */
-  function overlayIgnore(finding: Finding): void {
-    ignoreFinding(finding);
-    /*
-     * The ignored finding leaves the group, so every later finding shifts down
-     * one index. Select the finding that was at `overlayPosition + 1` *before*
-     * the group shrinks, and keep the position at `overlayPosition` so the
-     * overlay lands on it. `updateOverlayPosition` (not `setOverlayPosition`)
-     * keeps the position ref the re-anchor effect reads in sync.
-     */
-    const nextFinding = overlayGroup?.findings[overlayPosition + 1] ?? null;
-    if (nextFinding) {
-      void goToFinding(nextFinding);
-      updateOverlayPosition(overlayPosition);
-    } else {
-      closeOverlay();
-    }
-  }
-
-  /**
-   * Accept one finding in the overlay: apply it immediately, then advance.
-   *
-   * The change is resolved through the occurrence identity, not through
-   * `finding.id`. The finding comes from the document observer's scan and the
-   * plan from the preview run, and the two issue separate uuids for the same
-   * problem — so an id match never found anything, and a live button did
-   * nothing at all.
-   *
-   * Every way this can fail now says so. Returning silently was the bug: the
-   * press looked accepted, and the only evidence was that nothing happened.
-   */
-  async function overlayAccept(finding: Finding): Promise<void> {
-    if (!overlayGroup) {
-      return;
-    }
-    const plan = previewPlanRef.current;
-    if (!plan) {
-      announceReviewNote(
-        "No change has been previewed for this document yet. Scan, or press Re-scan now.",
-      );
-      return;
-    }
-    const match = changeForFinding(finding, plan, previewFindingsRef.current);
-    if (match === null) {
-      announceReviewNote(
-        "The preview proposes no correction for this finding, so there is nothing to apply.",
-      );
-      return;
-    }
-    if (match.refusal !== null) {
-      announceReviewNote(`Cannot apply: ${match.refusal}.`);
-      return;
-    }
-    try {
-      const currentState = loadState();
-      const currentGovernance = resolveGovernanceProfile(currentState, activeProfile);
-      const result = await applyReviewedPlan({
-        plan: narrowPlanToChanges(plan, [match.change]),
-        currentGovernancePolicyRevision: currentGovernance.version,
-        governanceProfile: currentGovernance,
-        coverage: reformatResult?.sharedCoverage ?? null,
-        allowConflictingApply: false,
-        profile: activeProfile,
-        capabilities: caps ? toAnalysisCapabilities(caps) : UNPROBED_CAPABILITIES,
-        skipRemainingFindingsRefresh: true,
-      });
-      if (result.applied && result.verified) {
-        announceReviewNote("Change applied.");
-        /*
-         * Re-scan after the apply. The write went through the Word API, which
-         * moves no selection, so Word fires no documentSelectionChanged and the
-         * observer would not refresh on its own. Clearing the recorded preview
-         * hash and nudging the observer makes the next settled scan rebuild both
-         * the plan and the findings from the changed document, so the next
-         * accept verifies against fresh offsets and highlights the right text.
-         * Accept is held until that scan reports.
-         */
-        previewedDocHashRef.current = null;
-        setRefreshingAfterApply(true);
-        // Immediate: the write fires no selection event, so there is no keystroke
-        // burst to debounce — waiting the debounce out only delays the refresh.
-        observerRef.current?.onDocumentChanged(true);
-        /*
-         * Do NOT advance the index here. The nudge above starts a rescan, and
-         * that scan no longer reports the finding just applied, so it leaves the
-         * live group and every later finding shifts down one index. Advancing
-         * against the pre-refresh list therefore overshoots by one once the
-         * refreshed list lands — the finding the user should see next is skipped.
-         * `resumeOverlayAfterRefreshRef` re-anchors the overlay on this same
-         * position when that refreshed list arrives, navigating to whatever now
-         * occupies it, or closing when the group is spent.
-         */
-        resumeOverlayAfterRefreshRef.current = true;
-      } else {
-        /*
-         * Name the cause, not a generic failure. `applyReviewedPlan` reports its
-         * refusal in `verificationError` (or per-change in `results`), and the
-         * pane previously discarded both, so a refused apply read as "Apply
-         * failed" with nothing in the console and nothing to act on (ADR-0069).
-         */
-        announceReviewNote(
-          result.verificationError ??
-            result.results.find((item) => item.error !== undefined)?.error ??
-            "Apply failed. Try again or skip this finding.",
-        );
-      }
-    } catch (error: unknown) {
-      announceReviewNote(error instanceof Error ? error.message : String(error));
-    }
-  }
-
-  /**
-   * Accept every change of the overlay group in one plan, then close the overlay.
-   *
-   * Each finding's change is resolved through the occurrence identity, for the
-   * same reason Accept is: the finding on screen and the plan's finding are
-   * from different runs, so an id join finds nothing.
-   *
-   * A finding with no correction is skipped and named; a change Apply would
-   * refuse is skipped and its reason reported. Neither is a silent no-op.
-   */
-  async function overlayAcceptAll(group: FindingTypeGroup): Promise<void> {
-    const plan = previewPlanRef.current;
-    if (!plan) {
-      announceReviewNote(
-        "No change has been previewed for this document yet. Scan, or press Re-scan now.",
-      );
-      return;
-    }
-    const changes: Change[] = [];
-    const withoutCorrection: string[] = [];
-    const refused: string[] = [];
-    group.findings.forEach((finding) => {
-      const match = changeForFinding(finding, plan, previewFindingsRef.current);
-      if (match === null) {
-        withoutCorrection.push(finding.message);
-        return;
-      }
-      if (match.refusal !== null) {
-        refused.push(match.refusal);
-        return;
-      }
-      changes.push(match.change);
-    });
-    if (changes.length === 0) {
-      const detail =
-        withoutCorrection.length > 0 && refused.length === 0
-          ? "The preview proposes no correction for these findings."
-          : refused.length > 0
-            ? `Cannot apply: ${[...new Set(refused)].join("; ")}.`
-            : "The preview proposes no correction for these findings.";
-      announceReviewNote(detail);
-      return;
-    }
-    if (withoutCorrection.length > 0 || refused.length > 0) {
-      announceReviewNote(
-        `Applying ${changes.length} of ${group.findings.length}. ` +
-          `${withoutCorrection.length} had no correction; ${refused.length} refused.`,
-      );
-    }
-    try {
-      const currentState = loadState();
-      const currentGovernance = resolveGovernanceProfile(currentState, activeProfile);
-      const result = await applyReviewedPlan({
-        plan: narrowPlanToChanges(plan, changes),
-        currentGovernancePolicyRevision: currentGovernance.version,
-        governanceProfile: currentGovernance,
-        coverage: reformatResult?.sharedCoverage ?? null,
-        allowConflictingApply: false,
-        profile: activeProfile,
-        capabilities: caps ? toAnalysisCapabilities(caps) : UNPROBED_CAPABILITIES,
-        skipRemainingFindingsRefresh: true,
-      });
-      if (result.applied && result.verified) {
-        announceReviewNote(`Applied ${changes.length} change(s) of this type.`);
-        previewedDocHashRef.current = null;
-        setRefreshingAfterApply(true);
-        observerRef.current?.onDocumentChanged(true);
-        closeOverlay();
-      } else {
-        announceReviewNote(
-          result.verificationError ??
-            result.results.find((item) => item.error !== undefined)?.error ??
-            "Apply failed. Try accepting individually.",
-        );
-      }
-    } catch (error: unknown) {
-      announceReviewNote(error instanceof Error ? error.message : String(error));
-    }
-  }
-
-  function rescanNow(): void {
-    previewedDocHashRef.current = null;
-    setReformatResult(null);
-    setReviewNote(null);
-    observerRef.current?.onDocumentChanged(true);
-    announceOwned("Re-scanning the document.");
-  }
-
-  /*
-   * Drop the expired reviews once the scan has settled.
-   *
-   * Counting them is not enough. A review that no longer describes anything in
-   * the document would sit in the store indefinitely, and a document that later
-   * re-derives the same finding at the same offset would find a stale approval
-   * already waiting for it — which is precisely the thing a review must never be.
-   *
-   * Above the early return, with the live identity set built inside it. A hook
-   * after a conditional return runs on some renders and not others, so React's
-   * hook order differs between them; and depending on a Set rebuilt every render
-   * made the effect fire on every render rather than once per settled scan. The
-   * dependency is the observer's own `documentVersion`, which only changes when a
-   * scan has read the document — so a review persisted from a previous session
-   * cannot be pruned before the first scan of this one has looked.
-   */
   if (
     page === "llm-settings" ||
     page === "general-settings" ||
@@ -1720,118 +1068,30 @@ function PaneShellWithProfile({
     );
   }
 
-  if (page === "landing") {
-    const homeState: HomeState = {
-      setup: setupStatusFromState(persisted),
-      deterministic: status,
-      semantic: semanticReviewStatus,
-      consistency: consistencyResult,
-      activeDeterministicProfile: {
-        name: activeProfile.name,
-        revision: activeProfile.revision,
-      },
-      activeSemanticProfile: semanticProfileSummary,
-    };
-    return (
-      <AppShell
-        header={
-          <AppHeader
-            activePage="landing"
-            onNavigate={navigate}
-            paneHeader={buildPaneHeader({
-              page: "landing",
-              setup: homeState.setup,
-              profile: { name: activeProfile.name, revision: activeProfile.revision },
-              semanticProfile: semanticProfileSummary,
-              observerStatus: status,
-              openSummary: null,
-              governanceMarkers: governanceMarkersFromState(persisted),
-              trackedEditingEnabled: isTrackedEditingEnabled(),
-              selectionChars: semanticReviewStatus?.heldChars ?? null,
-              consistencyRan: consistencyResult !== null,
-              consistencyComplete: consistencyResult?.coverage.complete ?? false,
-            })}
-          />
-        }
-      >
-        <Suspense fallback={<LoadingState label="Loading…" />}>
-          <Home state={homeState} onNavigate={navigate} />
-        </Suspense>
-      </AppShell>
-    );
-  }
-
-  /*
-   * Filtered with `withoutIgnored` against the *stored* entries, not against an
-   * in-memory set of fingerprints.
-   *
-   * The in-memory set compared fingerprints, and a fingerprint is the identity of
-   * a rule rather than of an occurrence â€” so ignoring one em dash hid every
-   * other em dash in the document. The stored entries carry the range, which is
-   * what distinguishes the occurrences.
-   */
-  const observerFindings = withoutIgnored(status?.findings ?? [], persisted.ignoredFindings);
-  /*
-   * The list is the observer's findings, full stop.
-   *
-   * This used to read `reformatResult?.report.findings ?? observerFindings`, and
-   * that was a latent bug: the preview is a *different* run with its own
-   * acquisition and its own rule set, so its findings are not the scan's
-   * findings. While the preview only ran on a button press the disagreement was
-   * rare and brief. Auto-preview sets it on every full scan, so a preview that
-   * found no plannable change replaced a list of three real findings with an
-   * empty one â€” while the toolbar, reading the observer, still said three.
-   *
-   * The list and the count must come from the same source or the pane
-   * contradicts itself, and the observer is the one that scanned the document
-   * the user is looking at.
-   */
-  const findings = observerFindings;
-  const overlayGroups = projectFindingsByType(findings);
-  const overlayGroup = overlayGroups.find((group) => group.key === overlayGroupKey) ?? null;
-  /*
-   * Counted over the list the user can actually see, with the same ignore
-   * predicate the filtering above used. Recomputed from `findings` rather than
-   * from the observer's raw set, so a finding that is hidden is excluded from
-   * every bucket and the two can never disagree.
-   */
-  // The same matcher the list was filtered with, so a hidden finding cannot be
-  // counted and a visible one cannot be missed. Reading the count from a
-  // different source than the list is how the two disagreed.
-  const openSummary = summarizeOpenFindings(findings, (finding) =>
-    isAnyIgnored(finding, persisted.ignoredFindings),
-  );
-  /*
-   * Publish the plan for the review gate to read at click time.
-   *
-   * Assigned during render rather than in an effect on purpose: an effect would
-   * leave the ref holding the *previous* plan for the render in which a handler
-   * could first fire, so the gate would judge a finding against a plan the user
-   * had already moved on from. Mutating a ref during render is acceptable here
-   * because nothing observable is derived from it in this pass.
-   */
-  /*
-   * The findings passed are the *preview run's own*. A change's `findingId`
-   * names a finding from the run that planned it, so pairing the plan with the
-   * observer's list would match nothing. The overlay's Accept resolves a change
-   * through `changeForFinding`, using these same preview findings.
-   */
-  const previewFindings = reformatResult?.report.findings ?? [];
-  previewPlanRef.current = reformatResult?.plan ?? null;
-  previewFindingsRef.current = previewFindings;
+  const homeState: HomeState = {
+    setup: setupStatusFromState(persisted),
+    deterministic: status,
+    semantic: semanticReviewStatus,
+    consistency: consistencyResult,
+    activeDeterministicProfile: {
+      name: activeProfile.name,
+      revision: activeProfile.revision,
+    },
+    activeSemanticProfile: semanticProfileSummary,
+  };
   return (
     <AppShell
       header={
         <AppHeader
-          activePage={page}
+          activePage="landing"
           onNavigate={navigate}
           paneHeader={buildPaneHeader({
-            page,
-            setup: setupStatusFromState(persisted),
+            page: "landing",
+            setup: homeState.setup,
             profile: { name: activeProfile.name, revision: activeProfile.revision },
             semanticProfile: semanticProfileSummary,
             observerStatus: status,
-            openSummary,
+            openSummary: null,
             governanceMarkers: governanceMarkersFromState(persisted),
             trackedEditingEnabled: isTrackedEditingEnabled(),
             selectionChars: semanticReviewStatus?.heldChars ?? null,
@@ -1841,52 +1101,9 @@ function PaneShellWithProfile({
         />
       }
     >
-      {/*
-        The review page, given its state rather than written here. It used to be
-        six guarded blocks in this component, which made the router contain a page.
-      */}
-      {page === "review" && (
-        <DeterministicReview
-          onBack={goToParent}
-          findings={findings}
-          findingsOpen={findingsOpen}
-          onToggleFindings={setFindingsOpen}
-          onOpenGroup={openOverlayGroup}
-          summary={openSummary}
-          expiredDecisions={expiredDecisionCount}
-          overlayGroup={overlayGroup}
-          overlayPosition={overlayPosition}
-          acceptBlocker={acceptBlocker}
-          reviewNote={reviewNote}
-          onCloseOverlay={closeOverlay}
-          onPreviousFinding={overlayPrevious}
-          onNextFinding={overlayNext}
-          onAcceptFinding={overlayAccept}
-          onAcceptAllOfType={overlayAcceptAll}
-          onSkipFinding={overlaySkip}
-          onIgnoreFinding={overlayIgnore}
-          status={status}
-          hostReadiness={hostReadiness}
-          previewNote={previewNote}
-          onRescanStale={() => observerRef.current?.onDocumentChanged(true)}
-          onOpenGeneralSettings={() => navigate("general-settings")}
-          ignoredEntries={persisted.ignoredFindings ?? []}
-          onRestoreIgnored={(occurrence) => restoreFinding(occurrence)}
-          coverage={status?.coverage ?? null}
-          deterministicCoverage={status?.deterministicCoverage ?? null}
-          openFindings={openSummary.total}
-          coverageIncomplete={coverageIncomplete}
-          coverageOpen={coverageOpen}
-          onToggleCoverage={() => setCoverageOpen((open) => !open)}
-          onRescanCoverage={() => {
-            setCoverageOpen(true);
-            rescanNow();
-          }}
-          uncheckedScopes={remainingScopes}
-          onRescanNow={rescanNow}
-          scanning={status?.phase === "scanning"}
-        />
-      )}
+      <Suspense fallback={<LoadingState label="Loading…" />}>
+        <Home state={homeState} onNavigate={navigate} />
+      </Suspense>
     </AppShell>
   );
 }

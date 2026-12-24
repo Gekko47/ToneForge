@@ -1,10 +1,7 @@
 /**
  * The Review workspace v1 (Batch 17 / W2.7b): Style and Substance lenses.
- *
- * Style runs on this computer and its results appear immediately. Substance is
- * optional and joins the same one-card queue when its run finishes; cancelling
- * it never removes Style items. One store and the lifted report live above the
- * page, so lens, route and shell switches keep them.
+ * Style runs locally; Substance joins the same queue without removing Style
+ * items, and the store and lifted report live above the page.
  */
 import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
@@ -201,9 +198,13 @@ export default function ReviewWorkspace({
       applyChoice: (group, optionId) => {
         void styleGroupApply.apply(group.groupKey, optionId);
       },
-      updateProfile: (group, patch) => {
-        adoptProfile(group.groupKey, patch);
-      },
+      ...(onUpdateProfile === undefined
+        ? {}
+        : {
+            updateProfile: (group, patch) => {
+              adoptProfile(group.groupKey, patch);
+            },
+          }),
       goToOccurrence: (_group, occurrence) => {
         void goToFinding(occurrenceTargetFinding(occurrence));
       },
@@ -220,7 +221,7 @@ export default function ReviewWorkspace({
     });
     styleDispatchRef.current = presenter.onResolution;
     store.setItems("style", presenter.items);
-  }, [style.report, store, styleGroupApply.apply, adoptProfile]);
+  }, [style.report, store, styleGroupApply.apply, adoptProfile, onUpdateProfile]);
 
   useEffect(() => {
     if (consistencyResult === null) {

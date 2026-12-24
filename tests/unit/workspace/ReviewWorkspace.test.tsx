@@ -4,19 +4,36 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as CapabilityProbeModule from "../../../src/word/capabilityProbe";
 import type * as ConsistencyModule from "../../../src/analysis/consistency";
+import type { AnalysisCapabilities } from "../../../src/analysis/analysisContext";
 import type { ConsistencyReport } from "../../../src/analysis/consistency/contracts/report";
 import type { DocumentStructure } from "../../../src/analysis/structure";
 import { ConsistencyReportSchema } from "../../../src/analysis/consistency";
-import { loadState, saveState } from "../../../src/core/state/persistence";
+import { documentOnlyPolicy } from "../../../src/analysis/deterministic/documentOnlyPolicy";
+import type { GovernanceProfile } from "../../../src/core/domain/GovernanceProfile";
+import { createRecord, publishDraft } from "../../../src/core/domain/ProfileRecord";
+import {
+  createEmptyProfile,
+  StyleProfileSchema,
+  type StyleProfile,
+} from "../../../src/core/domain/StyleProfile";
+import {
+  loadState,
+  saveProfileRecord,
+  saveState,
+  setActiveProfile,
+} from "../../../src/core/state/persistence";
 import { AnnouncementProvider } from "../../../src/taskpane/shell/announcementContext";
+import { __resetPersistedStore } from "../../../src/taskpane/state/usePersistedState";
 import {
   createWorkspaceStore,
   type WorkspaceStore,
 } from "../../../src/taskpane/workspace/queueStore";
 import type { ReviewItem } from "../../../src/taskpane/workspace/reviewItem";
+import { createProfileReviewContext } from "../../fixtures/profileReviewDocument";
 import { sampleReviewItem } from "../../fixtures/reviewItems";
 import {
   createNoProfileDocumentContext,
+  NO_PROFILE_CAPABILITIES,
   NO_PROFILE_WORD_CAPABILITIES,
 } from "../../fixtures/noProfileDocument";
 
@@ -31,7 +48,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../../../src/word/analysisAcquisition", () => ({
-  acquireAnalysisContext: () => mocks.acquire(),
+  acquireAnalysisContext: (options: unknown) => mocks.acquire(options),
 }));
 
 vi.mock("../../../src/word/capabilityProbe", async (importOriginal) => {
@@ -176,8 +193,41 @@ function renderWorkspace(overrides: Partial<ReviewWorkspaceProps> = {}) {
 
 const SEND_LABEL = /Send \d+ words and review/;
 
+const MIXED_QUOTE_TEXT = 'He said "yes" and "more" and \u201cno\u201d.';
+
+interface AcquiredOptions {
+  profile: StyleProfile;
+  policy: GovernanceProfile;
+  capabilities: AnalysisCapabilities;
+}
+
+function mixedQuoteContext() {
+  const resolved = documentOnlyPolicy();
+  return createProfileReviewContext({
+    profile: resolved.profile,
+    policy: resolved.governance,
+    capabilities: NO_PROFILE_CAPABILITIES,
+    text: MIXED_QUOTE_TEXT,
+  });
+}
+
+function seedQuoteProfile(): string {
+  const base = createEmptyProfile("Workspace quotes");
+  const profile = StyleProfileSchema.parse({
+    ...base,
+    typography: { ...base.typography, doubleQuotes: "curly" },
+  });
+  const record = createRecord(profile.id, profile.name, "2026-01-01T00:00:00.000Z", profile);
+  const published = publishDraft(record, "2026-01-02T00:00:00.000Z").record;
+  saveProfileRecord(published);
+  setActiveProfile(published.id);
+  return published.id;
+}
+
 describe("ReviewWorkspace", () => {
   beforeEach(() => {
+    window.localStorage.clear();
+    __resetPersistedStore();
     mocks.acquire.mockReset();
     mocks.probe.mockReset();
     mocks.getStructuredSnapshot.mockReset();
@@ -332,5 +382,63 @@ describe("ReviewWorkspace", () => {
     const card = screen.getByRole("article", { name: /This date is ambiguous/ });
     await user.click(within(card).getByRole("button", { name: /This date is ambiguous/ }));
     expect(within(card).getByRole("button", { name: "Acknowledge and skip" })).toBeEnabled();
+  });
+
+  it("disables update-profile on a no-profile group card with the view reason", async () => {
+    const user = userEvent.setup();
+    mocks.acquire.mockResolvedValue(mixedQuoteContext());
+    renderWorkspace({ hasProfile: false });
+
+    const summary = await screen.findByRole("region", { name: "Document style summary" });
+    const summaryUpdates = within(summary).getAllByRole("button", {
+      name: "Update your profile to match the document",
+    });
+    expect(summaryUpdates.length).toBeGreaterThan(0);
+    summaryUpdates.forEach((button) => expect(button).toBeDisabled());
+    const card = await screen.findByRole("article", { name: /Double quotation marks/ });
+    await user.click(within(card).getByRole("button", { name: /Double quotation marks/ }));
+    const update = within(card).getByRole("button", {
+      name: "Update your profile to match the document",
+    });
+    expect(update).toBeDisabled();
+    expect(
+      within(card).getByText("Updating your profile is not available in this view."),
+    ).toBeInTheDocument();
+    await user.click(update);
+    expect(screen.queryByText("Update your profile?")).toBeNull();
+    expect(screen.queryByText("Profile updated to match the document.")).toBeNull();
+  });
+
+  it("calls the profile adoption handler once from a profile-aware group card", async () => {
+    const user = userEvent.setup();
+    const onUpdateProfile = vi.fn();
+    seedQuoteProfile();
+    mocks.acquire.mockImplementation((options: AcquiredOptions) =>
+      Promise.resolve(
+        createProfileReviewContext({
+          profile: options.profile,
+          policy: options.policy,
+          capabilities: options.capabilities,
+          text: MIXED_QUOTE_TEXT,
+        }),
+      ),
+    );
+    renderWorkspace({ hasProfile: true, onUpdateProfile });
+
+    const card = await screen.findByRole("article", { name: /Double quotation marks/ });
+    await user.click(within(card).getByRole("button", { name: /Double quotation marks/ }));
+    const update = within(card).getByRole("button", {
+      name: "Update your profile to match the document",
+    });
+    expect(update).toBeEnabled();
+    await user.click(update);
+    await user.click(within(card).getByRole("button", { name: "Apply" }));
+    await user.click(await screen.findByText("Update profile"));
+
+    await waitFor(() => expect(onUpdateProfile).toHaveBeenCalledTimes(1));
+    expect(onUpdateProfile).toHaveBeenCalledWith({
+      path: ["typography", "doubleQuotes"],
+      value: "straight",
+    });
   });
 });

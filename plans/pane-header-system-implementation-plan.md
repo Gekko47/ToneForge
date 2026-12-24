@@ -79,18 +79,18 @@ Two headers exist, and they overlap.
 **Page header — currently ad-hoc per page**, and the shared primitive is
 **unused**:
 
-| Page                 | Heading today                                             | Where                                                                   |
-| -------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Home                 | `<Text weight="semibold" size={500}>ToneForge</Text>`     | [`Home.tsx`](src/taskpane/pages/Home.tsx:99)                            |
-| Deterministic Review | **none** (goes straight to a breadcrumb)                  | [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx:1776)               |
-| Semantic Review      | `<h1 class="tf-title">Semantic Review</h1>` + intro       | [`SemanticReview.tsx`](src/taskpane/pages/SemanticReview.tsx:489)       |
-| Semantic Style       | `<h1 class="tf-title">Semantic Style</h1>` + intro        | [`SemanticStyle.tsx`](src/taskpane/pages/SemanticStyle.tsx:268)         |
-| Consistency Review   | **none** (breadcrumb only)                                | [`ConsistencyReview.tsx`](src/taskpane/pages/ConsistencyReview.tsx:225) |
-| Deterministic Style  | `<h1 class="tf-title">Deterministic Style Profile</h1>`   | [`Profile.tsx`](src/taskpane/pages/DeterministicStyle.tsx:56)           |
-| Governance           | `<h1 class="tf-title">Governance Policy</h1>`             | [`GovernancePolicy.tsx`](src/taskpane/pages/GovernancePolicy.tsx:47)    |
-| Troubleshooting      | `<h1 class="tf-title">Troubleshooting & diagnostics</h1>` | [`DebuggingPanel.tsx`](src/taskpane/components/DebuggingPanel.tsx:279)  |
-| LLM Settings         | `<h2 class="tf-title">LLM Settings</h2>`                  | [`LlmSettings.tsx`](src/taskpane/pages/LlmSettings.tsx:24)              |
-| General Settings     | `<h2 class="tf-title">General Settings</h2>`              | [`GeneralSettings.tsx`](src/taskpane/pages/GeneralSettings.tsx:30)      |
+| Page                 | Heading today                                             | Where                                                                  |
+| -------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Home                 | `<Text weight="semibold" size={500}>ToneForge</Text>`     | [`Home.tsx`](src/taskpane/pages/Home.tsx:99)                           |
+| Deterministic Review | **none** (goes straight to a breadcrumb)                  | [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx:1776)              |
+| Semantic Review      | `<h1 class="tf-title">Semantic Review</h1>` + intro       | [`SemanticReview.tsx`](src/taskpane/pages/SemanticReview.tsx:489)      |
+| Semantic Style       | `<h1 class="tf-title">Semantic Style</h1>` + intro        | [`SemanticStyle.tsx`](src/taskpane/pages/SemanticStyle.tsx:268)        |
+| Consistency Review   | **none** (breadcrumb only)                                | `ConsistencyReview.tsx` (since retired)                                |
+| Deterministic Style  | `<h1 class="tf-title">Deterministic Style Profile</h1>`   | [`Profile.tsx`](src/taskpane/pages/DeterministicStyle.tsx:56)          |
+| Governance           | `<h1 class="tf-title">Governance Policy</h1>`             | [`GovernancePolicy.tsx`](src/taskpane/pages/GovernancePolicy.tsx:47)   |
+| Troubleshooting      | `<h1 class="tf-title">Troubleshooting & diagnostics</h1>` | [`DebuggingPanel.tsx`](src/taskpane/components/DebuggingPanel.tsx:279) |
+| LLM Settings         | `<h2 class="tf-title">LLM Settings</h2>`                  | [`LlmSettings.tsx`](src/taskpane/pages/LlmSettings.tsx:24)             |
+| General Settings     | `<h2 class="tf-title">General Settings</h2>`              | [`GeneralSettings.tsx`](src/taskpane/pages/GeneralSettings.tsx:30)     |
 
 `PageHeader.tsx` (since deleted) was written to be the one
 page header (it is documented "spec §26"), was exported from

@@ -9,7 +9,7 @@
   page it renders. `SettingsDashboard` became `LlmConnectionSettings`,
   `TaskPaneHeader` became `AppHeader`. ADR-0157 records the rule, and the review
   page the rename could not also extract is now
-  [`pages/DeterministicReview.tsx`](src/taskpane/pages/DeterministicReview.tsx):
+  `pages/DeterministicReview.tsx` (since removed with the legacy review route):
   six `page === "review"` blocks became one component that takes the shell's
   state and handlers as props and owns none of its own.
 - **Section prose has a budget.** [`sectionCopy.ts`](src/taskpane/copy/sectionCopy.ts)

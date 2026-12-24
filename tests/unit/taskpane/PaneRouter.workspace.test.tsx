@@ -1,4 +1,6 @@
 import React from "react";
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -223,9 +225,11 @@ describe("PaneRouter workspace route", () => {
       await screen.findByRole("heading", { level: 1, name: "Style" }, LAZY_PAGE),
     ).toBeInTheDocument();
     expect(await screen.findByText(/This date is ambiguous/)).toBeInTheDocument();
-    expect(document.querySelector('[data-page="workspace"]')).not.toBeNull();
+    expect(document.querySelectorAll('[data-page="workspace"]').length).toBe(1);
     expect(document.querySelector('[data-page="review"]')).toBeNull();
     expect(document.querySelector('[data-page="consistency"]')).toBeNull();
+    expect(screen.getAllByRole("region", { name: "Style coverage" }).length).toBe(1);
+    expect(screen.queryByRole("heading", { name: "Style checks" })).toBeNull();
     expect(
       screen.getByText(/Showing consistency checks only\. Create a style profile/),
     ).toBeInTheDocument();
@@ -278,5 +282,24 @@ describe("PaneRouter workspace route", () => {
     expect(screen.queryByRole("article", { name: /This date is ambiguous/ })).toBeNull();
     expect(screen.queryByText(/Showing consistency checks only/)).toBeNull();
     expect(mocks.createStoreCalls).toBe(1);
+  });
+
+  it("imports no legacy review page and leaves one Style workspace owner", () => {
+    const router = readFileSync(
+      resolve(process.cwd(), "src/taskpane/shell/PaneRouter.tsx"),
+      "utf8",
+    );
+    expect(router).not.toMatch(
+      /pages\/(?:DeterministicReview|ConsistencyReview|DocumentOnlyStyle)/,
+    );
+    expect(existsSync(resolve(process.cwd(), "src/taskpane/pages/DeterministicReview.tsx"))).toBe(
+      false,
+    );
+    expect(existsSync(resolve(process.cwd(), "src/taskpane/pages/ConsistencyReview.tsx"))).toBe(
+      false,
+    );
+    expect(
+      existsSync(resolve(process.cwd(), "src/taskpane/workspace/pages/DocumentOnlyStyle.tsx")),
+    ).toBe(false);
   });
 });

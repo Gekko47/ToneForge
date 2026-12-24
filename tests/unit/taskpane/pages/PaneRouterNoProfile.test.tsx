@@ -206,9 +206,10 @@ describe(
 
     it("reaches Style and runs document-only checks with no profile", async () => {
       /*
-       * Zero-setup Style (Batch 13): the no-profile review branch renders
-       * DocumentOnlyStyle, which runs the profile-free checks and names the
-       * control that adds house-style checks.
+       * Zero-setup Style (Batch 13): the no-profile Style destination opens the
+       * shared workspace on its Style lens, runs the profile-free checks and
+       * names the control that adds house-style checks. It is the only owner of
+       * that surface; the retired DocumentOnlyStyle page is not rendered.
        */
       render(<PaneRouter />);
       await findHome();
@@ -221,6 +222,10 @@ describe(
         await screen.findByText(/Showing consistency checks only/, {}, LAZY_PAGE),
       ).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Style profile" })).toBeInTheDocument();
+      expect(document.querySelectorAll('[data-page="workspace"]').length).toBe(1);
+      expect(document.querySelector('[data-page="review"]')).toBeNull();
+      expect(document.querySelector('[data-page="consistency"]')).toBeNull();
+      expect(screen.queryByRole("heading", { name: "Style checks" })).toBeNull();
     });
 
     it("offers a direct profile remedy from Governance", async () => {

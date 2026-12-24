@@ -90,7 +90,7 @@ say one thing and go somewhere else.
 3. **Static pages — read their parent from the map.**
    One line each, `onBack` unchanged:
    - [`Profile.tsx`](src/taskpane/pages/DeterministicStyle.tsx:54), `ReviewWithoutProfile.tsx` (removed in Batch 13),
-     [`SemanticReview.tsx`](src/taskpane/pages/SemanticReview.tsx:486), [`ConsistencyReview.tsx`](src/taskpane/pages/ConsistencyReview.tsx:225),
+     [`SemanticReview.tsx`](src/taskpane/pages/SemanticReview.tsx:486), `ConsistencyReview.tsx` (since retired),
      [`GovernancePolicy.tsx`](src/taskpane/pages/GovernancePolicy.tsx:45), [`DebuggingPanel.tsx`](src/taskpane/components/DebuggingPanel.tsx:277),
      [`SemanticStyle.tsx`](src/taskpane/pages/SemanticStyle.tsx:265):
      `<Breadcrumb parent={parentRoute("profile")} onBack={onBack} />` (own key).
@@ -153,7 +153,7 @@ not to Home" — that test must be rewritten to assert the new parent.
 Update (labels change):
 
 - [`activeGovernance.test.tsx`](tests/unit/taskpane/activeGovernance.test.tsx:166) — Governance → "Back to Home".
-- [`ConsistencyReview.test.tsx`](tests/unit/taskpane/pages/ConsistencyReview.test.tsx:209) — → "Back to Home".
+- `ConsistencyReview.test.tsx` (since removed with the page) — → "Back to Home".
 - [`PaneRouterNoProfile.test.tsx`](tests/unit/taskpane/pages/PaneRouterNoProfile.test.tsx:211) — rewrite to Semantic Review → Home.
 - [`GeneralSettings.test.tsx`](tests/unit/taskpane/pages/GeneralSettings.test.tsx:53), [`LlmSettings.test.tsx`](tests/unit/taskpane/pages/LlmSettings.test.tsx:27) — label now Home (or previous).
 

@@ -119,7 +119,10 @@ describe("J1 — first useful Style result", () => {
 
     expect(await screen.findByText(/This date is ambiguous/)).toBeInTheDocument();
     expect(screen.getByText(/Showing consistency checks only/)).toBeInTheDocument();
-    expect(document.querySelector('[data-page="workspace"]')).not.toBeNull();
+    expect(document.querySelectorAll('[data-page="workspace"]').length).toBe(1);
+    expect(document.querySelector('[data-page="review"]')).toBeNull();
+    expect(screen.getAllByRole("region", { name: "Style coverage" }).length).toBe(1);
+    expect(screen.queryByRole("heading", { name: "Style checks" })).toBeNull();
     expect(counter.count).toBe(0);
   });
 });
