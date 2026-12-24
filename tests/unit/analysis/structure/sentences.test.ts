@@ -44,6 +44,20 @@ describe("shared sentence scanner", () => {
     expect(spanTexts("Figure 1. Fig. 2 confirms.")).toEqual(["Figure 1.", "Fig. 2 confirms."]);
   });
 
+  it("protects St, Ltd and dates while keeping genuine sentence endings", () => {
+    const text = "Mr. A. Smith of J. Bloggs Ltd. visited St. Mary's on 3 Jan. 2024.";
+    expect(spanTexts(text)).toEqual([text]);
+    expect(spanTexts("The hearing was on 3 Feb. 2024. Next.")).toEqual([
+      "The hearing was on 3 Feb. 2024.",
+      "Next.",
+    ]);
+    expect(spanTexts("The report may. Next.")).toEqual(["The report may.", "Next."]);
+    expect(spanTexts("The report was issued in Jan. Next.")).toEqual([
+      "The report was issued in Jan.",
+      "Next.",
+    ]);
+  });
+
   it("includes closing quotes with their sentence", () => {
     expect(spanTexts('He said "Stop." Then left.')).toEqual(['He said "Stop."', "Then left."]);
   });

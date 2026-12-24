@@ -90,6 +90,32 @@ class FailingProvider implements LlmProvider {
 }
 
 describe("Pass A local extraction", () => {
+  it("records the producing model rather than the provider name", async () => {
+    const provider: LlmProvider = {
+      name: "provider-label",
+      complete: async (): Promise<LlmResponse> => ({
+        text: response([rawClaim()]),
+        model: "actual-model",
+      }),
+    };
+    const result = await extract(provider, { model: "requested-model" });
+    expect(result.quarantined).toEqual([]);
+    expect(result.claims[0]?.extraction.modelId).toBe("actual-model");
+  });
+
+  it("falls back to the request model when the response names no model", async () => {
+    const provider: LlmProvider = {
+      name: "provider-label",
+      complete: async (): Promise<LlmResponse> => ({
+        text: response([rawClaim()]),
+        model: "",
+      }),
+    };
+    const result = await extract(provider, { model: "requested-model" });
+    expect(result.quarantined).toEqual([]);
+    expect(result.claims[0]?.extraction.modelId).toBe("requested-model");
+  });
+
   it("returns claims whose evidence is resolved to exact offsets and hash", async () => {
     const provider = new MockAdapter({
       responses: { "six-week": response([rawClaim()]) },

@@ -46,6 +46,9 @@ export const NON_PARTICIPLE_ED: ReadonlySet<string> = wordSet(`
   bed bleed breed bred creed deed exceed feed fed greed hatred hundred indeed
   instead jagged kindred led need proceed ragged red reed rugged sacred seed shed
   sled speed steed succeed weed wicked
+  tired interested bored worried surprised confused pleased delighted disappointed
+  frightened scared amazed shocked embarrassed annoyed frustrated married acquainted
+  accustomed deceased retired
 `);
 
 export const CONNECTIVE_CLASS_IDS: readonly MarkerClassId[] = [

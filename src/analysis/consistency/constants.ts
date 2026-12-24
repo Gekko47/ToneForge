@@ -20,11 +20,17 @@ export const CONSISTENCY_EXTRACTION_SCHEMA_VERSION = "extraction-schema-v1";
 /** Bounded in-memory batch cache size; never persisted. */
 export const CONSISTENCY_EXTRACTION_CACHE_MAX_ENTRIES = 256;
 
+/** A validated batch response with the model that produced it. */
+export interface CachedExtractionBatch {
+  readonly response: ExtractionResponse;
+  readonly modelId: string;
+}
+
 /** Validated extraction-batch responses, scoped to one review session. */
-export type ExtractionCache = SessionCache<string, ExtractionResponse>;
+export type ExtractionCache = SessionCache<string, CachedExtractionBatch>;
 
 export function createExtractionCache(): ExtractionCache {
-  return createSessionCache<string, ExtractionResponse>({
+  return createSessionCache<string, CachedExtractionBatch>({
     maxEntries: CONSISTENCY_EXTRACTION_CACHE_MAX_ENTRIES,
   });
 }

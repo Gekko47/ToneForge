@@ -18,7 +18,8 @@ import type { ExtractionBatch } from "./batch";
 import { buildExtractionPrompt, ExtractionResponseSchema, type ExtractionResponse } from "./prompt";
 
 export type BatchOutcome =
-  { kind: "rejected"; reason: string } | { kind: "parsed"; response: ExtractionResponse };
+  | { kind: "rejected"; reason: string }
+  | { kind: "parsed"; response: ExtractionResponse; modelId: string };
 
 export interface BatchExtractionSettings {
   cache?: ExtractionCache | undefined;
@@ -91,6 +92,20 @@ export function extractionCancellationError(provider: LlmProvider): LlmError {
   return new LlmError("Extraction cancelled by caller", provider.name, false);
 }
 
+/**
+ * The model that produced the batch, never the provider name.
+ *
+ * A provider response names the model it actually served; the request model is
+ * the fallback when an adapter cannot report one. `unknown` is the last resort
+ * and keeps `ExtractionMetadataSchema.modelId` non-empty.
+ */
+function extractionModelId(responseModel: string, requestModel: string): string {
+  const fromResponse = responseModel.trim();
+  if (fromResponse.length > 0 && fromResponse.toLowerCase() !== "unknown") return fromResponse;
+  const fromRequest = requestModel.trim();
+  return fromRequest.length > 0 ? fromRequest : "unknown";
+}
+
 export async function extractOneBatch(
   provider: LlmProvider,
   batch: ExtractionBatch,
@@ -112,9 +127,9 @@ export async function extractOneBatch(
       consistencyDebugLog("extraction-cache-hit", {
         batchId: batch.batchId,
         provider: provider.name,
-        model: settings.model,
+        model: cached.modelId,
       });
-      return { kind: "parsed", response: cached };
+      return { kind: "parsed", response: cached.response, modelId: cached.modelId };
     }
   }
   const prompt = buildExtractionPrompt(batch, { includeRawText: true });
@@ -173,8 +188,9 @@ export async function extractOneBatch(
   });
   const parsed = parseExtractionResponse(response.text);
   if (!parsed.ok) return { kind: "rejected", reason: parsed.reason };
+  const modelId = extractionModelId(response.model, settings.model);
   if (settings.cache !== undefined && cacheKey !== undefined) {
-    settings.cache.set(cacheKey, parsed.response);
+    settings.cache.set(cacheKey, { response: parsed.response, modelId });
   }
-  return { kind: "parsed", response: parsed.response };
+  return { kind: "parsed", response: parsed.response, modelId };
 }

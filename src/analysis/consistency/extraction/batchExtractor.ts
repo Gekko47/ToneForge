@@ -226,7 +226,7 @@ export async function extractClaims(
         scenario: raw.scenario,
         evidence: located.anchor,
         extraction: {
-          modelId: provider.name,
+          modelId: outcome.modelId,
           pass: "local",
           batchId: batch.batchId,
           extractedAt: now(),

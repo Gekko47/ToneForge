@@ -85,6 +85,14 @@ describe("sentence statistics and opener repetition", () => {
     expect(features.sentenceCount).toBe(2);
     expect(features.wordCount).toBe(13);
   });
+
+  it("keeps titles, companies and dates inside one sentence", () => {
+    const text = "Mr. A. Smith of J. Bloggs Ltd. visited St. Mary's on 3 Jan. 2024.";
+    const features = computeFeatures(text, []);
+    expect(features.sentenceCount).toBe(1);
+    expect(features.wordCount).toBe(14);
+    expect(features.sentenceLengths).toEqual([14]);
+  });
 });
 
 describe("punctuation, subordination and passive candidates", () => {
@@ -136,6 +144,18 @@ describe("punctuation, subordination and passive candidates", () => {
     expect(computeFeatures("The report was indeed clear.", [])).toMatchObject({
       passiveCandidateCount: 0,
       agentlessPassiveCount: 0,
+    });
+  });
+
+  it("does not treat adjectival -ed words as passive participles", () => {
+    expect(computeFeatures("He is tired after the review.", [])).toMatchObject({
+      passiveCandidateCount: 0,
+      agentlessPassiveCount: 0,
+      passiveSentences: 0,
+    });
+    expect(computeFeatures("The panel is interested in the proposal.", [])).toMatchObject({
+      passiveCandidateCount: 0,
+      passiveSentences: 0,
     });
   });
 });
@@ -295,6 +315,22 @@ describe("acronyms, paragraphs, toneAvoid, rates and masks", () => {
     expect(features.hits.hedgeSignal?.map((span) => text.slice(span.start, span.end))).toEqual([
       "may",
     ]);
+  });
+
+  it("excludes Roman-numeral I labels but counts a genuine first-person I", () => {
+    const roman = "Part I and Appendix I describe the method.";
+    const romanFeatures = computeFeatures(roman, []);
+    expect(romanFeatures.markers.firstPersonSingular).toBe(0);
+    expect(romanFeatures.hits.firstPersonSingular).toBeUndefined();
+
+    const personal = "I wrote the report.";
+    const personalFeatures = computeFeatures(personal, []);
+    expect(personalFeatures.markers.firstPersonSingular).toBe(1);
+    expect(
+      personalFeatures.hits.firstPersonSingular?.map((span) =>
+        personal.slice(span.start, span.end),
+      ),
+    ).toEqual(["I"]);
   });
 
   it("filters sentence-initial connectives before the hit-span cap", () => {

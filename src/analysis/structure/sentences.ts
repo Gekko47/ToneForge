@@ -29,12 +29,65 @@ export const PROTECTED_ABBREVIATIONS = [
   "etc",
   "mr",
   "mrs",
+  "ms",
   "dr",
+  "prof",
+  "rev",
+  "hon",
+  "st",
+  "ltd",
+  "inc",
+  "llp",
+  "llc",
+  "plc",
+  "corp",
+  "co",
+  "jr",
+  "sr",
+  "mt",
+  "ft",
+  "vs",
+  "cf",
+  "vol",
+  "ch",
+  "pp",
+  "ed",
+  "eds",
+  "dept",
+  "est",
+  "gen",
+  "col",
+  "capt",
+  "lt",
+  "sgt",
+  "gov",
+  "pres",
+  "misc",
   "no",
   "fig",
   "approx",
   "para",
 ] as const;
+
+/**
+ * Month abbreviations are protected only in a date context, so a sentence
+ * ending in a month name (`The hearing may. Next.`) still splits.
+ */
+const MONTH_ABBREVIATIONS: ReadonlySet<string> = new Set([
+  "jan",
+  "feb",
+  "mar",
+  "apr",
+  "may",
+  "jun",
+  "jul",
+  "aug",
+  "sep",
+  "sept",
+  "oct",
+  "nov",
+  "dec",
+]);
 
 const ABBREVIATIONS: ReadonlySet<string> = new Set(PROTECTED_ABBREVIATIONS);
 const CLOSING_MARKS = new Set(["'", '"', "\u2019", "\u201d", ")", "]", "}", "\u00bb"]);
@@ -65,12 +118,33 @@ function previousWord(text: string, end: number): string {
   return word.toLowerCase();
 }
 
+function dayBefore(text: string, wordStart: number): boolean {
+  let end = wordStart;
+  while (end > 0 && isWhitespace(text.charAt(end - 1))) end -= 1;
+  let start = end;
+  while (start > 0 && isDigit(text.charAt(start - 1))) start -= 1;
+  if (start === end) return false;
+  const before = start > 0 ? text.charAt(start - 1) : "";
+  if (before === "." || isDigit(before) || isLetter(before)) return false;
+  const day = Number(text.slice(start, end));
+  return Number.isInteger(day) && day >= 1 && day <= 31;
+}
+
+function digitAfter(text: string, periodIndex: number): boolean {
+  let cursor = periodIndex + 1;
+  while (cursor < text.length && isWhitespace(text.charAt(cursor))) cursor += 1;
+  return cursor < text.length && isDigit(text.charAt(cursor));
+}
+
 function protectedAbbreviation(text: string, periodIndex: number): boolean {
   const { start, word } = wordBefore(text, periodIndex);
   if (word.length === 0) return false;
   const lower = word.toLowerCase();
   if (word.length === 1) return true;
   if (ABBREVIATIONS.has(lower)) return true;
+  if (MONTH_ABBREVIATIONS.has(lower)) {
+    return dayBefore(text, start) || digitAfter(text, periodIndex);
+  }
   return lower === "al" && previousWord(text, start) === "et";
 }
 

@@ -96,4 +96,10 @@ describe("marker classes", () => {
     expect(MARKER_CLASSES.hedges.words.has("approximately")).toBe(true);
     expect(MARKER_CLASSES.thirdPersonAuthor.phrases.get("the")?.length ?? 0).toBeGreaterThan(0);
   });
+
+  it("excludes Roman-numeral I after labels from first-person singular", () => {
+    expect(markersOf("Part I and Appendix I describe the method.").firstPersonSingular).toBe(0);
+    expect(markersOf("Part I describes the method. I reviewed it.").firstPersonSingular).toBe(1);
+    expect(markersOf("I reviewed the file.").firstPersonSingular).toBe(1);
+  });
 });

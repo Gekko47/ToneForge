@@ -215,5 +215,6 @@ export {
   CONSISTENCY_EXTRACTION_SCHEMA_VERSION,
   createExtractionCache,
   extractionCacheKey,
+  type CachedExtractionBatch,
   type ExtractionCache,
 } from "./constants";

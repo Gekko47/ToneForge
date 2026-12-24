@@ -99,3 +99,14 @@ export const MARKER_WORDS: Readonly<Record<MarkerClassId, readonly string[]>> = 
   `),
   stockPhrases: words(""),
 };
+
+/**
+ * Labels that can introduce a Roman numeral. An `I` directly after one of
+ * these is a label (`Part I`, `Appendix I`), not a first-person pronoun.
+ */
+export const ROMAN_NUMERAL_LABELS: readonly string[] = words(`
+  part appendix section chapter clause article schedule annex exhibit table
+  figure volume phase stage step level class type grade rank division title
+  book page plate item question option scenario case trial module component
+  zone area form policy standard regulation rule act war series
+`);

@@ -92,6 +92,11 @@ describe("extraction session cache", () => {
     const first = await runWith(provider, cache);
     expect(provider.calls).toBe(3);
     expect(cache.size()).toBe(3);
+    expect(first.claims.map((claim) => claim.extraction.modelId)).toEqual([
+      "model-a",
+      "model-a",
+      "model-a",
+    ]);
 
     const second = await runWith(provider, cache);
     expect(provider.calls).toBe(3);

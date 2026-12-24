@@ -6,7 +6,7 @@
  * regex alternation ever runs across the text and no regex is built per token.
  */
 import { MARKER_PHRASES } from "./markerPhrases";
-import { MARKER_WORDS } from "./markerWords";
+import { MARKER_WORDS, ROMAN_NUMERAL_LABELS } from "./markerWords";
 import type { WordToken } from "./tokenise";
 
 export const MARKER_CLASS_IDS = [
@@ -72,6 +72,7 @@ export interface MarkerClassDefinition {
 }
 
 const PHRASE_WORD_SEPARATOR = /\s+/;
+const ROMAN_NUMERAL_LABEL_SET: ReadonlySet<string> = new Set(ROMAN_NUMERAL_LABELS);
 
 function compilePhraseIndex(phrases: readonly string[]): PhraseIndex {
   const index = new Map<string, TokenPhrase[]>();
@@ -210,6 +211,18 @@ function isCriticalPath(tokens: readonly WordToken[], index: number): boolean {
   );
 }
 
+/** `I` after a Roman-numeral label such as `Part I` is not a pronoun. */
+function isRomanNumeralI(tokens: readonly WordToken[], index: number): boolean {
+  const token = tokens[index];
+  if (token === undefined || token.lower !== "i") return false;
+  const previous = tokens[index - 1];
+  return (
+    previous !== undefined &&
+    previous.sentenceIndex === token.sentenceIndex &&
+    ROMAN_NUMERAL_LABEL_SET.has(previous.lower)
+  );
+}
+
 /** Scan every marker class once, exposing full counts and hit spans. */
 export function scanMarkers(tokens: readonly WordToken[]): MarkerScan {
   const counts = emptyCounts();
@@ -256,6 +269,7 @@ export function scanMarkers(tokens: readonly WordToken[]): MarkerScan {
         ) {
           return;
         }
+        if (classId === "firstPersonSingular" && isRomanNumeralI(tokens, index)) return;
         counts[classId] += 1;
         hits.push({
           classId,
