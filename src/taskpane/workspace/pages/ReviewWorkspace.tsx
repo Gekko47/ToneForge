@@ -17,7 +17,6 @@ import { Breadcrumb } from "../../shell";
 import { parentRoute } from "../../routes";
 import { LoadingState } from "../../components/common/LoadingState";
 import ConsistencyReviewProgress from "../../components/ConsistencyReviewProgress";
-import { groupConsistencyIssues, toFinding } from "../../../analysis/consistency";
 import type { ConsistencyReport } from "../../../analysis/consistency/contracts/report";
 import type { DocumentStructure } from "../../../analysis/structure";
 import { goToFinding } from "../../findingNavigation";
@@ -25,6 +24,7 @@ import { occurrenceKey } from "../../occurrenceIdentity";
 import { isTrackedEditingEnabled } from "../../../reformat";
 import { useToaster } from "../../components/common/useToast";
 import CoverageNotice from "../components/CoverageNotice";
+import ExplainedDifferences from "../components/ExplainedDifferences";
 import RunPanel from "../components/RunPanel";
 import { copyText } from "../copyText";
 import StyleDocumentSummary from "../components/StyleDocumentSummary";
@@ -42,10 +42,10 @@ import {
   styleGroupToast,
   trackedOffConfirmation,
 } from "../presenters/styleGroupSummary";
-import { buildSubstanceItems } from "../presenters/substanceItems";
 import { occurrenceTargetFinding } from "../styleGroupTargets";
 import { useProfileAdoption } from "../useProfileAdoption";
 import { useStyleGroupApply } from "../useStyleGroupApply";
+import { useSubstanceItems } from "../useSubstanceItems";
 import { useWorkspaceStale } from "../useWorkspaceStale";
 import { useWorkspaceSubstanceRun } from "../useWorkspaceSubstanceRun";
 import type { WorkspaceStore } from "../queueStore";
@@ -177,9 +177,7 @@ export default function ReviewWorkspace({
     );
     if (patch !== undefined) adoptProfile(groupKey, patch);
   }
-  const substanceDispatchRef = useRef<(item: ReviewItem, resolution: ResolutionOption) => void>(
-    () => undefined,
-  );
+  const substanceItems = useSubstanceItems(consistencyResult, store);
 
   useEffect(() => {
     if (style.report === null) return;
@@ -221,48 +219,9 @@ export default function ReviewWorkspace({
     store.setItems("style", presenter.items);
   }, [style.report, store, styleGroupApply.apply, adoptProfile, onUpdateProfile]);
 
-  useEffect(() => {
-    if (consistencyResult === null) {
-      store.setItems("substance", []);
-      return;
-    }
-    const groups = groupConsistencyIssues(consistencyResult.issues);
-    const presenter = buildSubstanceItems(groups, {
-      chooseStatement: (group, side) => {
-        const correct = side === "left" ? "A" : "B";
-        const toFix = side === "left" ? "B" : "A";
-        store.setStatus(
-          group.key,
-          "open",
-          `Statement ${correct} is correct; fix Statement ${toFix}.`,
-        );
-      },
-      investigate: (group) => {
-        store.setStatus(group.key, "open", "Investigate the source before deciding.");
-      },
-      notConflict: (group) => {
-        store.setStatus(group.key, "notAnIssue", "Not a conflict.");
-      },
-      goTo: (group) => {
-        const lead = group.issues[0];
-        if (lead !== undefined) {
-          void goToFinding(toFinding(lead, () => crypto.randomUUID()));
-        }
-      },
-      skip: (group) => {
-        store.setStatus(group.key, "acknowledged");
-      },
-      copySummary: (_group, summary) => {
-        void copyText(summary);
-      },
-    });
-    substanceDispatchRef.current = presenter.onResolution;
-    store.setItems("substance", presenter.items);
-  }, [consistencyResult, store]);
-
   function handleResolution(item: ReviewItem, resolution: ResolutionOption): void {
     if (item.engine === "style") styleDispatchRef.current(item, resolution);
-    else if (item.engine === "substance") substanceDispatchRef.current(item, resolution);
+    else if (item.engine === "substance") substanceItems.dispatch(item, resolution);
   }
 
   const items = snapshot.items.filter((item) => inLens(item.engine, lens));
@@ -272,6 +231,8 @@ export default function ReviewWorkspace({
     coverage === undefined
       ? 0
       : coverage.blockOverflowSkipped + coverage.unresolved + coverage.budgetExceeded;
+
+  const withheld = coverage?.unverifiedEvidence ?? 0;
 
   return (
     <div data-page="workspace" className={styles.root}>
@@ -368,6 +329,11 @@ export default function ReviewWorkspace({
           }}
         />
       ) : null}
+      {withheld > 0 ? (
+        <p className={styles.note}>
+          {`${withheld} possible conflict${withheld === 1 ? "" : "s"} could not be verified and ${withheld === 1 ? "is" : "are"} not shown.`}
+        </p>
+      ) : null}
 
       {lens !== "substance" && styleRows.length > 0 ? (
         <StyleDocumentSummary
@@ -389,7 +355,13 @@ export default function ReviewWorkspace({
         oneClickConfirmation={oneClickConfirmation}
         expandedKey={expandedKey}
         onExpandedKeyChange={setExpandedKey}
+        renderPanel={(item) =>
+          item.engine === "substance" ? substanceItems.panelFor(item.key) : null
+        }
       />
+      {lens !== "style" ? (
+        <ExplainedDifferences entries={consistencyResult?.explained ?? []} />
+      ) : null}
       {toaster}
       {profileDialog}
     </div>

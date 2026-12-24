@@ -65,24 +65,17 @@ export function checkAuthorReplacement(input: {
   replacement: string;
   issue: ToneIssue;
 }): ReplacementCheck {
-  const preservation = validatePreservation(input.original, input.replacement);
-  const hard = preservation.warnings.find((warning) => warning.tier === "hard");
-  return {
-    movement: checkReplacement(input),
-    blocked: preservation.pass ? null : (hard?.message ?? preservation.summary),
-    warnings: preservation.warnings
-      .filter((warning) => warning.tier === "soft")
-      .map((warning) => warning.message),
-  };
+  return { movement: checkReplacement(input), ...checkPlainReplacement(input) };
 }
 
 /** Used when there is no tone profile: the reference passage carries the tone. */
 const NO_PROFILE = { id: "00000000-0000-4000-8000-000000000000", revision: 1 };
 export const ALREADY_MATCHES = "No suggestion: the model would not change this passage.";
 
-export interface SuggestionRequest {
+export interface AlignedRewriteRequest {
   readonly target: ReplacementTarget;
-  readonly issue: ToneIssue;
+  /** What the rewrite should agree with. */
+  readonly alignment: AlignmentTarget;
   readonly profile?: { id: string; revision: number; semantic: SemanticStyleProfile } | undefined;
   readonly registry: NonNullable<SemanticReviewEngineOptions["registry"]>;
   readonly stageTimeoutMs: number;
@@ -107,8 +100,32 @@ function alignmentFor(issue: ToneIssue): AlignmentTarget {
   };
 }
 
+export type SuggestionRequest = Omit<AlignedRewriteRequest, "alignment"> & {
+  readonly issue: ToneIssue;
+};
+
+export function requestSuggestedRewrite(input: SuggestionRequest): Promise<Suggestion> {
+  const { issue, ...rest } = input;
+  return requestAlignedRewrite({ ...rest, alignment: alignmentFor(issue) });
+}
+
+/** Checks for a replacement that has no tone to move towards: facts only. */
+export function checkPlainReplacement(input: {
+  original: string;
+  replacement: string;
+}): Omit<ReplacementCheck, "movement"> {
+  const preservation = validatePreservation(input.original, input.replacement);
+  const hard = preservation.warnings.find((warning) => warning.tier === "hard");
+  return {
+    blocked: preservation.pass ? null : (hard?.message ?? preservation.summary),
+    warnings: preservation.warnings
+      .filter((warning) => warning.tier === "soft")
+      .map((warning) => warning.message),
+  };
+}
+
 /** Rung 4: ask for wording. The only model call on the ladder, and only on request. */
-export async function requestSuggestedRewrite(input: SuggestionRequest): Promise<Suggestion> {
+export async function requestAlignedRewrite(input: AlignedRewriteRequest): Promise<Suggestion> {
   const semantic = input.profile?.semantic ?? SemanticStyleProfileSchema.parse({});
   const { id, revision } = input.profile ?? NO_PROFILE;
   const result = await reviewSemanticSelection(
@@ -119,7 +136,7 @@ export async function requestSuggestedRewrite(input: SuggestionRequest): Promise
       semantic,
       includeRawText: true,
       domain: reviewDomainFor(semantic),
-      alignmentTarget: alignmentFor(input.issue),
+      alignmentTarget: input.alignment,
     },
     {
       includeRawText: true,

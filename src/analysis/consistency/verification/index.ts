@@ -60,7 +60,7 @@ export async function verifyIssues(
     if (valuesAgreeOnReparse(issue.checkId, issue.evidence.left, issue.evidence.right)) {
       counters.valueReparseOverrides += 1;
     } else if (evidence === "ambiguous") {
-      counters.unverifiedEvidence += 1;
+      // Shown, but as unconfirmed: the counter is for withheld issues only.
     } else if (!modelJudged) {
       tier = "direct";
     } else if (confirmations >= CONSISTENCY_CONFIRMATION_CAP) {

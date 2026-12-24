@@ -8,6 +8,7 @@ import {
   buildSubstanceItems,
   SUBSTANCE_RESOLUTION_IDS,
   UNLOCATABLE_REASON,
+  CHOOSE_FIRST,
 } from "../../../src/taskpane/workspace/presenters/substanceItems";
 import { assertNoDeadEnds } from "../../helpers/noDeadEnds";
 
@@ -82,11 +83,16 @@ describe("substanceItems presenter", () => {
       "Statement B",
       "Neither: investigate",
       "Not a conflict",
-      "Go to",
+      "Go to statement A",
+      "Go to statement B",
+      "Write a replacement",
       "Acknowledge and skip",
       "Copy summary",
     ]);
-    expect(first?.resolutions.every((resolution) => resolution.enabled)).toBe(true);
+    // Rewording waits for the decision about which statement to keep.
+    expect(
+      first?.resolutions.filter((resolution) => !resolution.enabled).map((r) => r.disabledReason),
+    ).toEqual([CHOOSE_FIRST]);
   });
 
   it("explains the check, statements and repeated reports in the details rows", () => {
@@ -128,7 +134,7 @@ describe("substanceItems presenter", () => {
     expect(callbacks.chooseStatement).toHaveBeenNthCalledWith(2, group, "right");
     expect(callbacks.investigate).toHaveBeenCalledWith(group);
     expect(callbacks.notConflict).toHaveBeenCalledWith(group);
-    expect(callbacks.goTo).toHaveBeenCalledWith(group);
+    expect(callbacks.goTo).toHaveBeenCalledWith(group, "left");
     expect(callbacks.skip).toHaveBeenCalledWith(group);
     expect(callbacks.copySummary).toHaveBeenCalledWith(group, expect.any(String));
   });
@@ -159,11 +165,84 @@ describe("substanceItems presenter", () => {
     const summary = callbacks.copySummary.mock.calls[0]?.[1] as string | undefined;
 
     expect(summary).toContain("Completion date differs");
-    expect(summary).toContain("C1");
+    expect(summary).not.toContain("C1");
     expect(summary).toContain("Section 1.2");
     expect(summary).toContain("Section 4.1");
     expect(summary).toContain("The change completes in March.");
     expect(summary).toContain("The change completes in April.");
+  });
+
+  it("offers to reword the statement that was not kept", () => {
+    const replace = vi.fn();
+    const goTo = vi.fn();
+    const group = groupOf(locatableIssue());
+    const { items, onResolution } = buildSubstanceItems([group], {
+      ...actions(),
+      goTo,
+      replace,
+      chosen: () => "left",
+    });
+    const item = items[0]!;
+    const byId = (id: string) => item.resolutions.find((resolution) => resolution.id === id)!;
+    expect(byId(SUBSTANCE_RESOLUTION_IDS.replace).enabled).toBe(true);
+    onResolution(item, byId(SUBSTANCE_RESOLUTION_IDS.replace));
+    onResolution(item, byId(SUBSTANCE_RESOLUTION_IDS.goToB));
+    expect(replace).toHaveBeenCalledWith(group, "right");
+    expect(goTo).toHaveBeenCalledWith(group, "right");
+  });
+
+  it.each([
+    ["conflict", "Conflicts: decide which is correct", false],
+    ["differs", "Differs from the rest of the document", false],
+    ["possible", "Possible conflicts", true],
+  ] as const)("lists a %s finding under its own heading", (verdictClass, title, collapsed) => {
+    const issue = locatableIssue({
+      verification: { tier: "possible", confidence: "low", label: "not confirmed" },
+      comparison: {
+        verdictClass,
+        confidence: { level: "low", sentence: "This was not confirmed." },
+        headline: "Two statements disagree about a date.",
+        subject: "completion",
+        predicate: "completion",
+        positions: [
+          {
+            value: "March",
+            count: 1,
+            outlier: false,
+            locations: [
+              {
+                section: "1.2",
+                excerpt: "x",
+                nodeIds: ["node-a"],
+                range: { start: 0, end: 1 },
+                evidenceBasis: "site_records",
+              },
+            ],
+          },
+          { value: "April", count: 6, outlier: false, locations: [] },
+        ],
+        clusterSize: 7,
+        majorityCount: 6,
+        checks: [{ label: "Same subject", result: "passed" }],
+        decision: { needed: true },
+        nextStep: "Check the source for each.",
+      },
+    });
+    const { items } = buildSubstanceItems(groupConsistencyIssues([issue]), actions());
+    expect(items[0]).toMatchObject({
+      headline: "Two statements disagree about a date.",
+      confidence: "low",
+      section: { title, collapsed },
+      comparison: {
+        banner: title,
+        alsoStated: "Also stated in 6 other places.",
+        positions: [
+          { value: "March", count: "1 place", basis: "site records" },
+          { value: "April", count: "6 places" },
+        ],
+      },
+    });
+    expect(() => assertNoDeadEnds(items, "compared substanceItems")).not.toThrow();
   });
 
   it("disables Go to with a reason when the disagreement cannot be located", () => {

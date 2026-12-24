@@ -17,6 +17,7 @@ import type { Confidence, ReviewItem, ReviewPriority } from "../reviewItem";
 import type { ResolutionOption } from "../resolutions";
 import { ENGINE_LABELS, ITEM_STATUS_LABELS, type ItemStatus } from "../statuses";
 import WhyItDiffers from "./WhyItDiffers";
+import PositionSummary from "./PositionSummary";
 import ResolutionBar from "./ResolutionBar";
 
 export const PRIORITY_META: Readonly<
@@ -209,6 +210,7 @@ export default function ReviewItemCard({
             note={note}
             passages={item.passages}
           />
+          {item.comparison !== undefined ? <PositionSummary comparison={item.comparison} /> : null}
           <ResolutionBar
             itemKey={item.key}
             resolutions={item.resolutions}

@@ -10,6 +10,8 @@ export const SUBSTANCE_RESOLUTION_IDS = {
   investigate: "substance-investigate",
   notConflict: "substance-not-conflict",
   goTo: "substance-go-to",
+  goToB: "substance-go-to-b",
+  replace: "substance-replace",
   skip: "substance-skip",
   copySummary: "substance-copy-summary",
 } as const;
@@ -20,7 +22,11 @@ export interface SubstanceItemActions {
   chooseStatement?: (group: ConsistencyIssueGroup, side: StatementSide) => void;
   investigate?: (group: ConsistencyIssueGroup) => void;
   notConflict?: (group: ConsistencyIssueGroup) => void;
-  goTo?: (group: ConsistencyIssueGroup) => void;
+  goTo?: (group: ConsistencyIssueGroup, side: StatementSide) => void;
+  /** Write new wording for one statement, after the other was chosen. */
+  replace?: (group: ConsistencyIssueGroup, side: StatementSide) => void;
+  /** The statement the author has decided to keep, if any. */
+  chosen?: (group: ConsistencyIssueGroup) => StatementSide | null;
   skip?: (group: ConsistencyIssueGroup) => void;
   copySummary?: (group: ConsistencyIssueGroup, summary: string) => void;
   recheck?: (group: ConsistencyIssueGroup) => Promise<RecheckOutcome>;
@@ -32,7 +38,8 @@ export interface SubstanceItemsResult {
 }
 
 export const UNLOCATABLE_REASON =
-  "This disagreement could not be placed in the document, so there is nothing to go to.";
+  "This statement could not be placed in the document, so there is nothing to go to.";
+export const CHOOSE_FIRST = "Choose which statement is correct first.";
 
 const MAX_EXCERPT = 240;
 const ADVISORY =
@@ -91,15 +98,23 @@ function passageOf(issue: ConsistencyIssue, side: StatementSide): ReviewPassage 
   };
 }
 
+const CHECK_WORDS = { passed: "yes", failed: "no", not_applicable: "not checked" } as const;
+
+function checkedLines(issue: ConsistencyIssue): string[] {
+  const checks = issue.comparison?.checks ?? [];
+  if (checks.length === 0) return [];
+  return ["What was checked:", ...checks.map((c) => `- ${c.label}: ${CHECK_WORDS[c.result]}`)];
+}
+
 function summaryFor(group: ConsistencyIssueGroup): string {
   const lead = leadOf(group);
   const leftLabel = sectionLabel(lead.evidence.sectionLeft, "Statement A");
   const rightLabel = sectionLabel(lead.evidence.sectionRight, "Statement B");
   return [
-    group.title,
-    `Check: ${lead.checkId} · ${lead.title}`,
+    lead.comparison?.headline ?? group.title,
     `Statement A (${leftLabel}): ${lead.evidence.left}`,
     `Statement B (${rightLabel}): ${lead.evidence.right}`,
+    ...checkedLines(lead),
   ].join("\n");
 }
 
@@ -120,13 +135,47 @@ function decisionOption(
   };
 }
 
+function goToOption(
+  id: string,
+  label: string,
+  placed: boolean,
+  actions: SubstanceItemActions,
+): ResolutionOption {
+  return decisionOption(
+    id,
+    "edit",
+    label,
+    "Move to the statement in the document.",
+    placed ? "Going to the passage is not available in this view." : UNLOCATABLE_REASON,
+    placed && actions.goTo !== undefined,
+  );
+}
+
+function replaceOption(
+  group: ConsistencyIssueGroup,
+  actions: SubstanceItemActions,
+): ResolutionOption {
+  const chosen = actions.chosen?.(group) ?? null;
+  const lead = leadOf(group);
+  const other = chosen === "left" ? lead.evidence.right : lead.evidence.left;
+  return {
+    ...decisionOption(
+      SUBSTANCE_RESOLUTION_IDS.replace,
+      "replace",
+      "Write a replacement",
+      "Reword the other statement; it is checked here before it is applied.",
+      chosen === null ? CHOOSE_FIRST : "Writing a replacement is not available in this view.",
+      chosen !== null && actions.replace !== undefined,
+    ),
+    preview: () => Promise.resolve({ before: other, after: other }),
+  };
+}
+
 function resolutionsFor(
   group: ConsistencyIssueGroup,
   actions: SubstanceItemActions,
 ): ResolutionOption[] {
-  const goToReason = group.locatable
-    ? "Going to the passage is not available in this view."
-    : UNLOCATABLE_REASON;
+  const { ranges } = leadOf(group);
   return [
     decisionOption(
       SUBSTANCE_RESOLUTION_IDS.statementA,
@@ -160,14 +209,9 @@ function resolutionsFor(
       "Dismissing is not available in this view.",
       actions.notConflict !== undefined,
     ),
-    decisionOption(
-      SUBSTANCE_RESOLUTION_IDS.goTo,
-      "edit",
-      "Go to",
-      "Move to the statement in the document.",
-      goToReason,
-      group.locatable && actions.goTo !== undefined,
-    ),
+    goToOption(SUBSTANCE_RESOLUTION_IDS.goTo, "Go to statement A", ranges !== undefined, actions),
+    goToOption(SUBSTANCE_RESOLUTION_IDS.goToB, "Go to statement B", ranges !== undefined, actions),
+    replaceOption(group, actions),
     decisionOption(
       SUBSTANCE_RESOLUTION_IDS.skip,
       "acknowledge",
@@ -217,6 +261,35 @@ function detailsFor(group: ConsistencyIssueGroup, lead: ConsistencyIssue): Revie
   return { title: "What was checked", rows };
 }
 
+const SECTIONS = {
+  conflict: { title: "Conflicts: decide which is correct", collapsed: false },
+  differs: { title: "Differs from the rest of the document", collapsed: false },
+  possible: { title: "Possible conflicts", collapsed: true },
+} as const;
+
+function comparisonFor(lead: ConsistencyIssue): Partial<ReviewItem> {
+  const view = lead.comparison;
+  if (view === undefined || view.verdictClass === "explained") return {};
+  return {
+    section: { ...SECTIONS[view.verdictClass] },
+    comparison: {
+      banner: SECTIONS[view.verdictClass].title,
+      confidence: view.confidence.sentence,
+      positions: view.positions.map((position) => ({
+        value: position.value,
+        count: `${position.count} ${position.count === 1 ? "place" : "places"}`,
+        ...(position.locations[0]?.evidenceBasis === undefined
+          ? {}
+          : { basis: position.locations[0].evidenceBasis.replace(/_/g, " ") }),
+      })),
+      ...(view.majorityCount === undefined
+        ? {}
+        : { alsoStated: `Also stated in ${view.majorityCount} other places.` }),
+      checks: view.checks,
+    },
+  };
+}
+
 function itemFor(group: ConsistencyIssueGroup, actions: SubstanceItemActions): ReviewItem {
   const lead = leadOf(group);
   return {
@@ -224,10 +297,11 @@ function itemFor(group: ConsistencyIssueGroup, actions: SubstanceItemActions): R
     engine: "substance",
     itemClass: lead.checkId,
     priority: SEVERITY_PRIORITY[lead.severity],
-    confidence: confidenceOf(lead),
-    headline: group.title,
-    summary: lead.detail,
+    confidence: lead.verification?.confidence ?? confidenceOf(lead),
+    headline: lead.comparison?.headline ?? group.title,
+    summary: lead.comparison?.nextStep ?? lead.detail,
     whyItMatters: ADVISORY,
+    ...comparisonFor(lead),
     passages: [passageOf(lead, "left"), passageOf(lead, "right")],
     resolutions: resolutionsFor(group, actions),
     recheck: recheckFor(group, actions),
@@ -263,8 +337,16 @@ export function buildSubstanceItems(
         actions.notConflict?.(group);
         return;
       case SUBSTANCE_RESOLUTION_IDS.goTo:
-        actions.goTo?.(group);
+        actions.goTo?.(group, "left");
         return;
+      case SUBSTANCE_RESOLUTION_IDS.goToB:
+        actions.goTo?.(group, "right");
+        return;
+      case SUBSTANCE_RESOLUTION_IDS.replace: {
+        const chosen = actions.chosen?.(group) ?? null;
+        if (chosen !== null) actions.replace?.(group, chosen === "left" ? "right" : "left");
+        return;
+      }
       case SUBSTANCE_RESOLUTION_IDS.skip:
         actions.skip?.(group);
         return;

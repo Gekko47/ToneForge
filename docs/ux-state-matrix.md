@@ -369,3 +369,14 @@ group's resolution options, preview, manual-edit list, and the standard decision
 - Assertive inline error states use `role="alert"` where documented.
 - Disabled controls expose an adjacent text explanation, not colour alone.
 - Navigation returns focus predictably to the task-pane control after preflight.
+
+## Substance lens (Batch 50)
+
+| State                 | What the author sees                                                            |
+| --------------------- | ------------------------------------------------------------------------------- |
+| Findings              | Grouped: conflicts to decide, passages that differ, possible conflicts (closed) |
+| A card                | Verdict heading, confidence in words, positions with counts, what was checked   |
+| Before choosing       | **Write a replacement** is off, with "Choose which statement is correct first." |
+| Passage not found     | The reason, shown on the card                                                   |
+| Withheld findings     | A plain count of possible conflicts that could not be verified                  |
+| Explained differences | "Checked and explained (N)", closed                                             |

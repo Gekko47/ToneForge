@@ -12,6 +12,7 @@ import type { ReviewItem } from "../reviewItem";
 import type { ResolutionOption } from "../resolutions";
 import { isResolvedStatus, type ItemStatus } from "../statuses";
 import ReviewItemCard from "./ReviewItemCard";
+import { DisclosurePanel } from "../../components/common";
 import { buildReviewLog } from "./ReviewLog";
 
 const useStyles = makeStyles({
@@ -67,6 +68,27 @@ export interface ToFixTrayProps {
   onExpandedKeyChange?: ((key: string | null) => void) | undefined;
 }
 
+interface ItemGroup {
+  readonly title: string | null;
+  readonly collapsed: boolean;
+  readonly items: ReviewItem[];
+}
+
+/** Unsectioned items first, then each section; collapsed sections last. */
+function groupItems(items: readonly ReviewItem[]): ItemGroup[] {
+  const groups = new Map<string, ItemGroup>();
+  items.forEach((item) => {
+    const title = item.section?.title ?? null;
+    const key = title ?? "";
+    const group = groups.get(key);
+    if (group === undefined) {
+      groups.set(key, { title, collapsed: item.section?.collapsed ?? false, items: [item] });
+    } else group.items.push(item);
+  });
+  const rank = (group: ItemGroup): number => (group.title === null ? 0 : group.collapsed ? 2 : 1);
+  return [...groups.values()].sort((a, b) => rank(a) - rank(b));
+}
+
 export default function ToFixTray({
   title = "To fix",
   items,
@@ -110,27 +132,40 @@ export default function ToFixTray({
           Copy log
         </Button>
       </div>
-      {items.length === 0 ? (
-        <p className={styles.empty}>Nothing to fix.</p>
-      ) : (
-        <ul className={styles.list}>
-          {items.map((item) => (
-            <li key={item.key}>
-              <ReviewItemCard
-                item={item}
-                status={statuses[item.key] ?? "open"}
-                note={notes?.[item.key]}
-                expanded={expandedKey === item.key}
-                onToggle={toggle}
-                onResolution={onResolution}
-                oneClickConfirmation={oneClickConfirmation}
-                panel={renderPanel?.(item)}
-                onRestore={onRestore}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
+      {items.length === 0 ? <p className={styles.empty}>Nothing to fix.</p> : null}
+      {groupItems(items).map((group) => {
+        const list = (
+          <ul className={styles.list}>
+            {group.items.map((item) => (
+              <li key={item.key}>
+                <ReviewItemCard
+                  item={item}
+                  status={statuses[item.key] ?? "open"}
+                  note={notes?.[item.key]}
+                  expanded={expandedKey === item.key}
+                  onToggle={toggle}
+                  onResolution={onResolution}
+                  oneClickConfirmation={oneClickConfirmation}
+                  panel={renderPanel?.(item)}
+                  onRestore={onRestore}
+                />
+              </li>
+            ))}
+          </ul>
+        );
+        const heading = `${group.title} (${group.items.length})`;
+        if (group.title === null) return <React.Fragment key="">{list}</React.Fragment>;
+        return group.collapsed ? (
+          <DisclosurePanel key={group.title} title={heading}>
+            {list}
+          </DisclosurePanel>
+        ) : (
+          <React.Fragment key={group.title}>
+            <h3 className={styles.title}>{heading}</h3>
+            {list}
+          </React.Fragment>
+        );
+      })}
     </section>
   );
 }

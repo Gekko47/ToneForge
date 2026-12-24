@@ -9,7 +9,8 @@ import { Button, Checkbox, Switch, Textarea, makeStyles, tokens } from "@fluentu
 import SemanticRewriteComparison from "../../components/semantic/SemanticRewriteComparison";
 
 export interface ReplacementCheckView {
-  movement: "closer" | "about_the_same" | "further" | "not_measurable";
+  /** Absent when there is no tone to move towards. */
+  movement?: "closer" | "about_the_same" | "further" | "not_measurable" | undefined;
   blocked: string | null;
   warnings: readonly string[];
 }
@@ -25,6 +26,8 @@ export interface SuggestionControl {
 
 export interface ReplacementPanelProps {
   original: string;
+  /** Wording to start from, offered for editing and never applied as is. */
+  possibleWording?: string | undefined;
   onCheck: (replacement: string) => ReplacementCheckView;
   onApply: (
     replacement: string,
@@ -35,7 +38,9 @@ export interface ReplacementPanelProps {
   onClose: () => void;
 }
 
-export const MOVEMENT_TEXT: Readonly<Record<ReplacementCheckView["movement"], string>> = {
+export const MOVEMENT_TEXT: Readonly<
+  Record<NonNullable<ReplacementCheckView["movement"]>, string>
+> = {
   closer: "Closer to what is expected.",
   about_the_same: "About the same as before.",
   further: "Further from what is expected.",
@@ -61,9 +66,10 @@ export default function ReplacementPanel({
   onApply,
   onClose,
   suggestion,
+  possibleWording,
 }: ReplacementPanelProps): React.ReactNode {
   const styles = useStyles();
-  const [text, setText] = useState(original);
+  const [text, setText] = useState(possibleWording ?? original);
   const [check, setCheck] = useState<ReplacementCheckView | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -117,6 +123,9 @@ export default function ReplacementPanel({
 
   return (
     <div className={styles.root} role="group" aria-label="Your replacement">
+      {possibleWording !== undefined ? (
+        <p className={styles.text}>Possible wording to match the rest of the document.</p>
+      ) : null}
       <Textarea
         aria-label="Replacement wording"
         resize="vertical"
@@ -128,7 +137,9 @@ export default function ReplacementPanel({
       ) : null}
       {check !== null ? (
         <div role="status">
-          <p className={styles.text}>{MOVEMENT_TEXT[check.movement]}</p>
+          {check.movement !== undefined ? (
+            <p className={styles.text}>{MOVEMENT_TEXT[check.movement]}</p>
+          ) : null}
           {check.blocked !== null ? <p className={styles.text}>{check.blocked}</p> : null}
           {check.warnings.map((warning) => (
             <p key={warning} className={styles.text}>
