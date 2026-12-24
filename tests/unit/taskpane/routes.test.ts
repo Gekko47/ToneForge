@@ -113,6 +113,7 @@ describe("routeLabel", () => {
     expect(reviewGroup.map((route) => route.key)).toEqual([
       "workspace",
       "review",
+      "tone",
       "consistency",
       "semantic-review",
     ]);

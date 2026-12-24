@@ -22,6 +22,8 @@ export type TaskPaneDestination =
   | "review"
   /** Substance: the whole-document conflict review. */
   | "consistency"
+  /** Tone: how the document reads, section by section. */
+  | "tone"
   | "profile"
   /**
    * Review selection: the review of a selected passage against a tone profile.
@@ -85,6 +87,7 @@ export const ROUTES: readonly Route[] = [
   { key: "landing", label: "Home", group: "home", icon: "home" },
   { key: "workspace", label: "Review document", group: "review", icon: "deterministicReview" },
   { key: "review", label: "Style", group: "review", icon: "deterministicReview" },
+  { key: "tone", label: "Tone", group: "review", icon: "semanticReview" },
   { key: "consistency", label: "Substance", group: "review", icon: "consistencyReview" },
   { key: "semantic-review", label: "Review selection", group: "review", icon: "semanticReview" },
   { key: "profile", label: "Style profile", group: "styles", icon: "styles" },
@@ -143,6 +146,7 @@ export const PARENT_ROUTE: Readonly<Record<TaskPaneDestination, TaskPaneDestinat
   review: "landing",
   "semantic-review": "landing",
   consistency: "landing",
+  tone: "landing",
   profile: "review",
   "semantic-style": "semantic-review",
   "governance-policy": "landing",

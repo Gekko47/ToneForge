@@ -264,6 +264,25 @@ lenses or leaving and returning keeps the store and the lifted report.
 | Substance complete    | Run settles                                 | Substance coverage notice; grouped conflict cards join the same tray; decision options and Copy summary                    | Statement A/B, Neither: investigate, Not a conflict, Go to, Acknowledge and skip, Copy summary | —                        | `groupConsistencyIssues` + `buildSubstanceItems`                             |
 | Stale                 | Focus finds changed blocks via `diffBlocks` | “N items may have changed” banner with **Re-check**; Re-check re-scans Style and marks open Substance items needs re-check | Re-check, normal decisions                                                                     | —                        | Local automatic re-check; no provider call                                   |
 
+## Tone lens states (Batch 42)
+
+The **Tone** destination runs one review from the shared AI run panel and lists one card per difference.
+
+| State                    | Trigger                        | What the user sees                                                               | Sends                                |
+| ------------------------ | ------------------------------ | -------------------------------------------------------------------------------- | ------------------------------------ |
+| No provider              | Provider not configured        | **Connect an AI provider**                                                       | Nothing; no document read            |
+| Consent off              | Tone flag is false             | Inline **Allow** and the Tone disclosure                                         | Nothing; no document read            |
+| Ready                    | Consent and provider           | Quick/Full, sections, passages and requests, **Send N words and review**         | Nothing until Send                   |
+| Empty                    | No eligible prose              | Says there is not enough body text                                               | Nothing                              |
+| Running                  | Send pressed                   | Stage and count, **Cancel review**                                               | Passages, then candidate differences |
+| Cancelled                | Cancel pressed                 | Partial result with a coverage notice                                            | Nothing further                      |
+| Partial                  | Sampled, failed or capped      | Coverage notice with plain limitations                                           | —                                    |
+| Complete, no differences | Run settles clean              | Overview and "No unexplained differences"                                        | —                                    |
+| Results                  | Run settles                    | Overview, section strip, **To look at** and **Minor differences**; one card open | —                                    |
+| Error                    | Provider or read failure       | The error sentence; Send again                                                   | —                                    |
+| Stale                    | Document hash differs on focus | "The document has changed since this review"                                     | Nothing                              |
+| Consent withdrawn        | Revoked anywhere               | Results and cached answers cleared                                               | Nothing                              |
+
 ## Style decision cards (Batch 23)
 
 The Style lens adds a **Document style** summary above the queue. Each variant group

@@ -40,7 +40,7 @@
   "src/taskpane/pages/SemanticReview.tsx": 944,
   "src/taskpane/pages/SemanticStyle.tsx": 521,
   "src/taskpane/shell/headerMarkers.ts": 466,
-  "src/taskpane/shell/PaneRouter.tsx": 1109,
+  "src/taskpane/shell/PaneRouter.tsx": 1114,
   "src/taskpane/troubleshooting/checks.ts": 542,
   "src/types/office.d.ts": 526,
   "src/word/analysisAcquisition.ts": 1845,

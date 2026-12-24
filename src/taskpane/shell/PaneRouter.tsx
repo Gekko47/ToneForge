@@ -277,6 +277,7 @@ function buildPaneHeader(data: PaneHeaderData): React.ReactNode {
         />
       );
     case "workspace":
+    case "tone":
     case "consistency":
       return (
         <PaneHeader
@@ -689,7 +690,7 @@ function PaneShellWithoutProfile({
    * Style result needs no setup; the workspace route hosts both lenses, so the
    * drawer entries open the same workspace and store on their own lens.
    */
-  if (page === "workspace" || page === "review" || page === "consistency") {
+  if (page === "workspace" || page === "review" || page === "consistency" || page === "tone") {
     return (
       <AppShell header={header}>
         <Suspense fallback={<LoadingState label="Loading" />}>
@@ -960,6 +961,7 @@ function PaneShellWithProfile({
     page === "workspace" ||
     page === "review" ||
     page === "consistency" ||
+    page === "tone" ||
     page === "semantic-review" ||
     page === "semantic-style" ||
     page === "troubleshooting"
@@ -1002,7 +1004,10 @@ function PaneShellWithProfile({
             <DeterministicStyle onBack={goToParent} capabilities={caps} />
           ) : page === "governance-policy" ? (
             <GovernancePolicy onBack={goToParent} onOpenProfile={() => navigate("profile")} />
-          ) : page === "workspace" || page === "review" || page === "consistency" ? (
+          ) : page === "workspace" ||
+            page === "review" ||
+            page === "consistency" ||
+            page === "tone" ? (
             <WorkspaceRoute
               page={page}
               hasProfile

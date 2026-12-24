@@ -26,6 +26,7 @@ import { isTrackedEditingEnabled } from "../../../reformat";
 import { useToaster } from "../../components/common/useToast";
 import CoverageNotice from "../components/CoverageNotice";
 import RunPanel from "../components/RunPanel";
+import { copyText } from "../copyText";
 import StyleDocumentSummary from "../components/StyleDocumentSummary";
 import ToFixTray from "../components/ToFixTray";
 import { useWorkspaceStyleReview } from "../useDocumentOnlyReview";
@@ -93,12 +94,9 @@ const useStyles = makeStyles({
   },
 });
 
-async function copyText(text: string): Promise<void> {
-  try {
-    if (navigator.clipboard !== undefined) await navigator.clipboard.writeText(text);
-  } catch {
-    // A host without clipboard access still keeps the visible summary.
-  }
+/** Tone cards are dispatched by their own lens until the combined view. */
+function inLens(engine: string, lens: WorkspaceLens): boolean {
+  return lens === "all" ? engine !== "tone" : engine === lens;
 }
 
 export default function ReviewWorkspace({
@@ -267,8 +265,7 @@ export default function ReviewWorkspace({
     else if (item.engine === "substance") substanceDispatchRef.current(item, resolution);
   }
 
-  const items =
-    lens === "all" ? snapshot.items : snapshot.items.filter((item) => item.engine === lens);
+  const items = snapshot.items.filter((item) => inLens(item.engine, lens));
   const styleRows = style.report === null ? [] : buildStyleSummaryRows(style.report);
   const coverage = consistencyResult?.coverage;
   const substanceSkipped =

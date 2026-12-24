@@ -7,7 +7,9 @@
  * consent-gated run. The semantic status and session are lifted for the same
  * reason. Nothing here is persisted or logged.
  */
-import { useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import type { ToneReport } from "../../analysis/tone/contracts/report";
+import { registerFeatureWork } from "../settings/aiConsentActions";
 import type { ConsistencyReport } from "../../analysis/consistency/contracts/report";
 import type { SemanticFailureCode } from "../../analysis/semantic/failures";
 import type { SemanticReviewSession } from "../../core/domain/SemanticReviewSession";
@@ -25,7 +27,16 @@ export interface SemanticReviewStatus {
   failureCode: SemanticFailureCode | null;
 }
 
+/** A finished tone review and what is needed to navigate to its passages. */
+export interface ToneResult {
+  report: ToneReport;
+  fullText: string;
+  blocks: readonly { nodeId: string; documentStart: number; documentEnd: number }[];
+}
+
 export interface WorkspaceShellState {
+  toneResult: ToneResult | null;
+  setToneResult: Dispatch<SetStateAction<ToneResult | null>>;
   consistencyResult: ConsistencyReport | null;
   setConsistencyResult: Dispatch<SetStateAction<ConsistencyReport | null>>;
   semanticReviewStatus: SemanticReviewStatus | null;
@@ -45,6 +56,23 @@ export function useWorkspaceShellState(): WorkspaceShellState {
    */
   const [consistencyResult, setConsistencyResult] = useState<ConsistencyReport | null>(null);
   /*
+   * Tone results hold document excerpts, so withdrawing Tone consent clears them
+   * wherever the user is. Held here because this outlives every page.
+   */
+  const [toneResult, setToneResult] = useState<ToneResult | null>(null);
+  useEffect(() => {
+    let dispose = (): void => undefined;
+    const register = (): void => {
+      // Revocation drops every listener, so this one registers itself again.
+      dispose = registerFeatureWork("toneReview", () => {
+        setToneResult(null);
+        register();
+      });
+    };
+    register();
+    return () => dispose();
+  }, []);
+  /*
    * What Semantic Review is currently holding, for the Troubleshooting panel.
    *
    * `null` is distinct from `false`: the page not having been opened is not a
@@ -61,6 +89,8 @@ export function useWorkspaceShellState(): WorkspaceShellState {
   const [semanticSession, setSemanticSession] = useState<SemanticReviewSession | null>(null);
 
   return {
+    toneResult,
+    setToneResult,
     consistencyResult,
     setConsistencyResult,
     semanticReviewStatus,

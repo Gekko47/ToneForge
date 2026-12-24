@@ -63,7 +63,7 @@ export interface ToneReviewOptions {
   readonly maxTokensCeiling?: number | undefined;
   readonly concurrency?: number | undefined;
   readonly signal?: AbortSignal | undefined;
-  readonly currentRevision?: (() => string) | undefined;
+  readonly currentRevision?: (() => string | Promise<string>) | undefined;
   readonly onProgress?: ((progress: ToneProgress) => void) | undefined;
   readonly now?: (() => number) | undefined;
   readonly cache?: ToneModelCache | undefined;
@@ -127,8 +127,9 @@ export async function runToneReview(
     timingsMs[stage] = Math.max(0, now() - mark);
     mark = now();
   };
-  const assertFresh = (): void => {
-    if (options.currentRevision !== undefined && options.currentRevision() !== options.revision) {
+  const assertFresh = async (): Promise<void> => {
+    const current = await options.currentRevision?.();
+    if (current !== undefined && current !== options.revision) {
       throw new ToneStaleError();
     }
   };
@@ -136,7 +137,7 @@ export async function runToneReview(
     options.onProgress?.({ stage, done, total });
   };
   if (options.signal?.aborted === true) throw toneAbortError();
-  assertFresh();
+  await assertFresh();
 
   progress("structure", 0, 1);
   const structure = buildStructure(options.document);
@@ -179,7 +180,7 @@ export async function runToneReview(
     onProgress: (done, total) => progress("profile", done, total),
   });
   finish("profile");
-  assertFresh();
+  await assertFresh();
 
   // A purpose the model named applies to every segment of that section.
   const named = new Map<string, SectionFunction>();
@@ -227,7 +228,7 @@ export async function runToneReview(
       });
   adjudicated.verdicts.forEach((verdict, id) => verdicts.set(id, verdict));
   finish("adjudicate");
-  assertFresh();
+  await assertFresh();
 
   const context: IssueContext = {
     segments,

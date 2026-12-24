@@ -51,6 +51,8 @@ const useStyles = makeStyles({
 });
 
 export interface ToFixTrayProps {
+  /** Heading and region name. */
+  title?: string | undefined;
   items: readonly ReviewItem[];
   statuses: Readonly<Record<string, ItemStatus>>;
   notes?: Readonly<Record<string, string>> | undefined;
@@ -64,6 +66,7 @@ export interface ToFixTrayProps {
 }
 
 export default function ToFixTray({
+  title = "To fix",
   items,
   statuses,
   notes,
@@ -91,9 +94,9 @@ export default function ToFixTray({
   }
 
   return (
-    <section className={styles.root} aria-label="To fix">
+    <section className={styles.root} aria-label={title}>
       <div className={styles.header}>
-        <p className={styles.title}>To fix</p>
+        <p className={styles.title}>{title}</p>
         <p className={styles.counts}>{`${open} open · ${resolved} resolved`}</p>
         <Button
           appearance="secondary"

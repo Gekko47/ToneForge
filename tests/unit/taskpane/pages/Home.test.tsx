@@ -82,9 +82,8 @@ describe("Home", () => {
     expect(style.getByRole("button", { name: "Choose style" })).toBeEnabled();
 
     const tone = within(screen.getByLabelText("Tone"));
-    expect(tone.getByText("Unavailable")).toBeInTheDocument();
-    expect(tone.getByText("No tone profile yet")).toBeInTheDocument();
-    expect(tone.getByRole("button", { name: "Create tone profile" })).toBeEnabled();
+    expect(tone.getByText("No profile needed")).toBeInTheDocument();
+    expect(tone.getByRole("button", { name: "Review tone" })).toBeEnabled();
 
     const substance = within(screen.getByLabelText("Substance"));
     expect(substance.getByText("Not checked")).toBeInTheDocument();
@@ -130,11 +129,11 @@ describe("Home", () => {
     render(<Home state={state()} onNavigate={onNavigate} />);
 
     await user.click(screen.getByRole("button", { name: "Choose style" }));
-    await user.click(screen.getByRole("button", { name: "Create tone profile" }));
+    await user.click(screen.getByRole("button", { name: "Review tone" }));
     await user.click(screen.getByRole("button", { name: "Run Substance check" }));
     expect(onNavigate.mock.calls.map(([destination]) => destination)).toEqual([
       "profile",
-      "semantic-style",
+      "tone",
       "consistency",
     ]);
   });

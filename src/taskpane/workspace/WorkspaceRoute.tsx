@@ -9,6 +9,7 @@ import React from "react";
 import type { TaskPaneDestination } from "../routes";
 import { useWorkspaceContext } from "./WorkspaceStoreProvider";
 import ReviewWorkspace, { type WorkspaceLens } from "./pages/ReviewWorkspace";
+import ToneLens from "./pages/ToneLens";
 import type { ProfileAdoptionPatch } from "./presenters/styleGroupOptions";
 
 export interface WorkspaceRouteProps {
@@ -34,7 +35,19 @@ export default function WorkspaceRoute({
   onOpenSettings,
   onUpdateProfile,
 }: WorkspaceRouteProps): React.ReactNode {
-  const { store, consistencyResult, setConsistencyResult } = useWorkspaceContext();
+  const { store, consistencyResult, setConsistencyResult, toneResult, setToneResult } =
+    useWorkspaceContext();
+  if (page === "tone") {
+    return (
+      <ToneLens
+        store={store}
+        result={toneResult}
+        onResult={setToneResult}
+        onBack={onBack}
+        onOpenSettings={onOpenSettings}
+      />
+    );
+  }
   return (
     <ReviewWorkspace
       store={store}

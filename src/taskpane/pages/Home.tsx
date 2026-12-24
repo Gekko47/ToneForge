@@ -172,8 +172,13 @@ export default function Home({ state, onNavigate }: HomeProps): React.ReactNode 
       key: "tone",
       title: "Tone",
       description: "How it sounds",
-      card: cards.semantic,
-      fallback: "semantic-review",
+      card: {
+        status: "neutral",
+        statusText: "No profile needed",
+        profileLabel: cards.semantic.profileLabel,
+        primaryAction: { label: "Review tone", disabled: false, destination: "tone" },
+      },
+      fallback: "tone",
     },
     {
       key: "substance",

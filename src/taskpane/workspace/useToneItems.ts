@@ -1,0 +1,45 @@
+/** Put the tone result into the workspace queue and dispatch its resolutions. */
+import { useEffect, useMemo, useRef } from "react";
+import { toToneFindings } from "../../analysis/tone/bridge";
+import type { ToneIssue } from "../../analysis/tone/contracts/issue";
+import { buildToneView, type ToneView } from "../../analysis/tone/presentation/viewModel";
+import { goToFinding } from "../findingNavigation";
+import { buildToneItems } from "./presenters/toneItems";
+import type { WorkspaceStore } from "./queueStore";
+import type { ResolutionOption } from "./resolutions";
+import type { ReviewItem } from "./reviewItem";
+import type { ToneResult } from "./useWorkspaceShellState";
+
+export interface ToneItemsState {
+  view: ToneView | null;
+  onResolution: (item: ReviewItem, resolution: ResolutionOption) => void;
+}
+
+export function useToneItems(result: ToneResult | null, store: WorkspaceStore): ToneItemsState {
+  const view = useMemo(() => (result === null ? null : buildToneView(result.report)), [result]);
+  const dispatchRef = useRef<ToneItemsState["onResolution"]>(() => undefined);
+
+  useEffect(() => {
+    if (result === null || view === null) {
+      store.setItems("tone", []);
+      return;
+    }
+    const goTo = (issue: ToneIssue): void => {
+      const { findings } = toToneFindings(
+        { ...result.report, issues: [issue] },
+        { fullText: result.fullText, blocks: result.blocks, identity: () => crypto.randomUUID() },
+      );
+      const [finding] = findings;
+      if (finding !== undefined) void goToFinding(finding);
+    };
+    const presenter = buildToneItems(view, {
+      goTo,
+      skip: (issue) => store.setStatus(issue.id, "acknowledged"),
+      notIssue: (issue) => store.setStatus(issue.id, "notAnIssue", "Intended."),
+    });
+    dispatchRef.current = presenter.onResolution;
+    store.setItems("tone", presenter.items);
+  }, [result, view, store]);
+
+  return { view, onResolution: (item, resolution) => dispatchRef.current(item, resolution) };
+}

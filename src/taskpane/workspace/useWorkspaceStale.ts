@@ -8,7 +8,12 @@
  * call (Batch 52 specialises the per-statement re-check).
  */
 import { useEffect, useRef, useState } from "react";
-import { buildStructure, diffBlocks, type DocumentStructure } from "../../analysis/structure";
+import {
+  buildStructure,
+  diffBlocks,
+  type BuildStructureInput,
+  type DocumentStructure,
+} from "../../analysis/structure";
 import { FormattingSnapshotSchema } from "../../formatting/formattingSnapshot";
 import { getStructuredSnapshot } from "../../word/documentReader";
 import type { WorkspaceStore } from "./queueStore";
@@ -16,7 +21,13 @@ import { isResolvedStatus } from "./statuses";
 
 /** Default reader: build the shared structure from one fresh snapshot. */
 export async function readDocumentStructure(): Promise<DocumentStructure> {
-  const snapshot = await getStructuredSnapshot();
+  return buildStructure(structureInputFrom(await getStructuredSnapshot()));
+}
+
+/** The structure builder's input for one captured snapshot. */
+export function structureInputFrom(
+  snapshot: Awaited<ReturnType<typeof getStructuredSnapshot>>,
+): BuildStructureInput {
   const fullText = snapshot.fullText ?? "";
   const formatting = FormattingSnapshotSchema.parse({
     id: snapshot.documentId,
@@ -24,13 +35,13 @@ export async function readDocumentStructure(): Promise<DocumentStructure> {
     fullText,
     capturedAt: snapshot.capturedAt,
   });
-  return buildStructure({
+  return {
     snapshot,
     formatting,
     fullText,
     analysisStart: snapshot.analysisStart ?? 0,
     analysisEnd: snapshot.analysisEnd ?? fullText.length,
-  });
+  };
 }
 
 export interface WorkspaceStaleOptions {
