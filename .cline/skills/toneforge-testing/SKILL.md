@@ -42,6 +42,11 @@ tests/
 Mirror the source path: `src/word/documentReader.ts` →
 `tests/unit/word/documentReader.test.ts`.
 
+## Tone tests
+
+Scripted providers live in `tests/helpers/scriptedToneProvider.ts`; synthetic fixtures in
+`tests/fixtures/tone/`. See `toneforge-tone-review`.
+
 ## Coverage thresholds
 
 [`vitest.config.ts`](../../../vitest.config.ts) uses the v8 provider and enforces

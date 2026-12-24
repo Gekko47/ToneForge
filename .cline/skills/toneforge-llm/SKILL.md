@@ -92,6 +92,11 @@ a host result.
 - Honor `AbortSignal`. Caller abort is non-retryable; an internal timeout is retryable. Use [`withRetry`](../../../src/ai/providers/retry.ts:1).
 - Never log prompt or document text; use the shared redaction utility.
 
+## Tone review path
+
+Whole-document tone profiling is a separate bounded path behind its own two gates; see
+`toneforge-tone-review`.
+
 ## Adding a provider
 
 1. Extend `GatewayRoutedAdapter` in `src/ai/providers/<name>Adapter.ts`; honor `request.signal` and implement `redact()`.

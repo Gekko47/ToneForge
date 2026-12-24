@@ -17,6 +17,8 @@ node_modules/
 # Prettier must not reformat its markdown tables. Regenerate it with
 # `WRITE_BENCHMARK=1 npx vitest run tests/unit/analysis/consistency/benchmark/report.test.ts`.
 docs/consistency-benchmark.md
+# Same, for `tests/unit/analysis/tone/dimensions/benchmark.test.ts`.
+docs/tone-benchmark.md
 
 # External specification documents, not repository source.
 #

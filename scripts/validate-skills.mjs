@@ -39,6 +39,7 @@ const CANONICAL_SKILLS = [
   "toneforge-scaffold",
   "toneforge-style-profile",
   "toneforge-testing",
+  "toneforge-tone-review",
 ];
 
 const SKILL_ROOTS = [
