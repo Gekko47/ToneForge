@@ -49,6 +49,23 @@ interface RunDocument {
   revision: string;
 }
 
+function runDocumentFromCandidate(
+  candidate: Awaited<ReturnType<typeof getStructuredSnapshot>>,
+): RunDocument {
+  const { text, sections, revision } = buildConsistencyDocument(candidate);
+  return {
+    disclosure: buildPreflight({
+      text,
+      maxPerSubject: CONSISTENCY_DEFAULT_MAX_PER_SUBJECT,
+      maxAdjudications: CONSISTENCY_DEFAULT_MAX_ADJUDICATIONS,
+      allowUnredacted: true,
+    }),
+    text,
+    sections,
+    revision,
+  };
+}
+
 export interface WorkspaceSubstanceRun {
   runPanel: RunPanelModel;
   progress: ConsistencyProgress | null;
@@ -129,14 +146,7 @@ export function useWorkspaceSubstanceRun({
           extractionCache.clear();
         }
         documentIdentityRef.current = identity;
-        const { text, sections, revision } = buildConsistencyDocument(snapshot);
-        const disclosure = buildPreflight({
-          text,
-          maxPerSubject: CONSISTENCY_DEFAULT_MAX_PER_SUBJECT,
-          maxAdjudications: CONSISTENCY_DEFAULT_MAX_ADJUDICATIONS,
-          allowUnredacted: true,
-        });
-        setRunDocument({ disclosure, text, sections, revision });
+        setRunDocument(runDocumentFromCandidate(snapshot));
       } catch (error: unknown) {
         if (active) setMessage(error instanceof Error ? error.message : String(error));
       }
@@ -187,14 +197,31 @@ export function useWorkspaceSubstanceRun({
       if (state.settings.consistencyReviewConsent !== true) {
         throw new Error("Substance review consent is required in AI providers and features.");
       }
+      /*
+       * Re-read the document immediately before the run.
+       *
+       * The preflight measured earlier is a disclosure, not a snapshot to send:
+       * after any edit its revision would disagree with `currentRevision()` and
+       * every later Send would cancel as stale until the page remounted. The
+       * fresh capture also keeps the visible size disclosure current.
+       */
+      const snapshot = await getStructuredSnapshot();
+      if (runIdRef.current !== runId) return;
+      const identity = snapshot.documentId ?? snapshot.contentHash;
+      if (documentIdentityRef.current !== null && documentIdentityRef.current !== identity) {
+        extractionCache.clear();
+      }
+      documentIdentityRef.current = identity;
+      const fresh = runDocumentFromCandidate(snapshot);
+      setRunDocument(fresh);
       const providerName = generalProviderNameFromState(state);
       const modelName = generalModelFromState(state) ?? "";
       const confirmation = mintRunConfirmation({
         runId,
-        revision: ready.revision,
+        revision: fresh.revision,
         provider: providerName,
         model: modelName,
-        scopeHash: hashText(ready.text),
+        scopeHash: hashText(fresh.text),
       });
       const generalProvider = generalProviderFromState(state);
       const decisionProvider = decisionProviderFromState(state);
@@ -203,7 +230,7 @@ export function useWorkspaceSubstanceRun({
       const report = await runConsistencyReview(
         {
           consistencyConsent: true,
-          document: { revision: ready.revision, text: ready.text, sections: ready.sections },
+          document: { revision: fresh.revision, text: fresh.text, sections: fresh.sections },
           model: generalModel ?? "",
           allowUnredacted: confirmation !== null,
         },
@@ -225,6 +252,7 @@ export function useWorkspaceSubstanceRun({
       if (runIdRef.current !== runId) return;
       if (controller.signal.aborted) {
         setNotice(CANCELLED_RUN_NOTICE);
+        setRunDocument(null);
         return;
       }
       onResultRef.current(report);
@@ -236,6 +264,13 @@ export function useWorkspaceSubstanceRun({
       } else {
         setMessage(error instanceof Error ? error.message : String(error));
       }
+      /*
+       * Release the captured preflight on every failure so the measurement
+       * effect re-reads the document and the next Send retries. A stale
+       * cancellation left in place would otherwise keep re-sending the old
+       * revision forever.
+       */
+      setRunDocument(null);
     } finally {
       if (runIdRef.current === runId) {
         setProgress(null);

@@ -8,7 +8,6 @@
 import React from "react";
 import type { TaskPaneDestination } from "../routes";
 import { useWorkspaceContext } from "./WorkspaceStoreProvider";
-import DocumentOnlyStyle from "./pages/DocumentOnlyStyle";
 import ReviewWorkspace, { type WorkspaceLens } from "./pages/ReviewWorkspace";
 import type { ProfileAdoptionPatch } from "./presenters/styleGroupOptions";
 
@@ -36,9 +35,6 @@ export default function WorkspaceRoute({
   onUpdateProfile,
 }: WorkspaceRouteProps): React.ReactNode {
   const { store, consistencyResult, setConsistencyResult } = useWorkspaceContext();
-  if (page === "review" && !hasProfile) {
-    return <DocumentOnlyStyle onBack={onBack} onOpenProfile={onOpenProfile} />;
-  }
   return (
     <ReviewWorkspace
       store={store}

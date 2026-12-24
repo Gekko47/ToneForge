@@ -78,7 +78,6 @@ const LlmSettings = lazy(() => import("../pages/LlmSettings"));
 const GeneralSettings = lazy(() => import("../pages/GeneralSettings"));
 const DeterministicStyle = lazy(() => import("../pages/DeterministicStyle"));
 const GovernancePolicy = lazy(() => import("../pages/GovernancePolicy"));
-const ConsistencyReview = lazy(() => import("../pages/ConsistencyReview"));
 const SemanticReview = lazy(() => import("../pages/SemanticReview"));
 const SemanticStyle = lazy(() => import("../pages/SemanticStyle"));
 const Home = lazy(() => import("../pages/Home"));
@@ -574,7 +573,7 @@ function PaneShellWithoutProfile({
   const { page, navigate, parent, goToParent } = usePageNavigation(initialPage);
   const arrival = useTaskpaneArrival(navigate);
   const persisted = usePersistedState();
-  const { consistencyResult, setConsistencyResult } = useWorkspaceContext();
+  const { consistencyResult } = useWorkspaceContext();
   useRouteStatusAnnouncement(routeLabel(page));
   useEffect(() => () => resetFindingNavigation(), [page]);
   const status = setupStatusFromState(persisted);
@@ -709,12 +708,13 @@ function PaneShellWithoutProfile({
   }
 
   /*
-   * Review document and the no-profile Style route share the one route shell.
+   * Review document, Style and Substance share the one route shell.
    *
    * The document-only page runs the verified profile-free checks so a first
-   * Style result needs no setup; the workspace route hosts Style and Substance.
+   * Style result needs no setup; the workspace route hosts both lenses, so the
+   * drawer entries open the same workspace and store on their own lens.
    */
-  if (page === "workspace" || page === "review") {
+  if (page === "workspace" || page === "review" || page === "consistency") {
     return (
       <AppShell header={header}>
         <Suspense fallback={<LoadingState label="Loading" />}>
@@ -724,20 +724,6 @@ function PaneShellWithoutProfile({
             onBack={goToParent}
             onOpenProfile={() => navigate("profile")}
             onOpenSettings={() => navigate("llm-settings")}
-          />
-        </Suspense>
-      </AppShell>
-    );
-  }
-  if (page === "consistency") {
-    return (
-      <AppShell header={header}>
-        <Suspense fallback={<LoadingState label="Loading…" />}>
-          <ConsistencyReview
-            onBack={goToParent}
-            onOpenSettings={() => navigate("llm-settings")}
-            result={consistencyResult}
-            onResult={setConsistencyResult}
           />
         </Suspense>
       </AppShell>
@@ -792,7 +778,6 @@ function PaneShellWithProfile({
   const persisted = usePersistedState();
   const {
     consistencyResult,
-    setConsistencyResult,
     semanticReviewStatus,
     setSemanticReviewStatus,
     semanticSession,
@@ -1625,6 +1610,7 @@ function PaneShellWithProfile({
     page === "profile" ||
     page === "governance-policy" ||
     page === "workspace" ||
+    page === "review" ||
     page === "consistency" ||
     page === "semantic-review" ||
     page === "semantic-style" ||
@@ -1668,9 +1654,9 @@ function PaneShellWithProfile({
             <DeterministicStyle onBack={goToParent} capabilities={caps} />
           ) : page === "governance-policy" ? (
             <GovernancePolicy onBack={goToParent} onOpenProfile={() => navigate("profile")} />
-          ) : page === "workspace" ? (
+          ) : page === "workspace" || page === "review" || page === "consistency" ? (
             <WorkspaceRoute
-              page="workspace"
+              page={page}
               hasProfile
               onBack={goToParent}
               onOpenProfile={() => navigate("profile")}
@@ -1678,13 +1664,6 @@ function PaneShellWithProfile({
               onUpdateProfile={(patch) => {
                 applyProfileAdoptionPatch(patch, new Date().toISOString());
               }}
-            />
-          ) : page === "consistency" ? (
-            <ConsistencyReview
-              onBack={goToParent}
-              onOpenSettings={() => navigate("llm-settings")}
-              result={consistencyResult}
-              onResult={setConsistencyResult}
             />
           ) : page === "semantic-style" ? (
             <SemanticStyle onBack={goToParent} onOpenSettings={() => navigate("llm-settings")} />

@@ -31,7 +31,7 @@ import CoverageNotice from "../components/CoverageNotice";
 import RunPanel from "../components/RunPanel";
 import StyleDocumentSummary from "../components/StyleDocumentSummary";
 import ToFixTray from "../components/ToFixTray";
-import { useDocumentOnlyReview } from "../useDocumentOnlyReview";
+import { useWorkspaceStyleReview } from "../useDocumentOnlyReview";
 import { buildStyleItems } from "../presenters/styleItems";
 import {
   groupRecheckStatus,
@@ -124,7 +124,7 @@ export default function ReviewWorkspace({
   );
   const { toaster, notify } = useToaster();
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
-  const style = useDocumentOnlyReview();
+  const style = useWorkspaceStyleReview(hasProfile);
   const autoExpandedReport = useRef<object | null>(null);
   useEffect(() => {
     const report = style.report;

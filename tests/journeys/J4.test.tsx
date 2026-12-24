@@ -1,25 +1,40 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type * as CapabilityProbeModule from "../../src/word/capabilityProbe";
+import type { AnalysisCapabilities } from "../../src/analysis/analysisContext";
+import type { GovernanceProfile } from "../../src/core/domain/GovernanceProfile";
+import { createRecord, effectiveProfile, publishDraft } from "../../src/core/domain/ProfileRecord";
+import { createEmptyProfile, StyleProfileSchema } from "../../src/core/domain/StyleProfile";
+import type { StyleProfile } from "../../src/core/domain/StyleProfile";
+import { applyProfileAdoptionPatch } from "../../src/core/state/profileAdoption";
+import { loadState, saveProfileRecord, setActiveProfile } from "../../src/core/state/persistence";
 import { AnnouncementProvider } from "../../src/taskpane/shell/announcementContext";
 import { createWorkspaceStore } from "../../src/taskpane/workspace/queueStore";
 import { countUserEvents } from "../helpers/journey";
-import { occurrencesFor, option, reportWith, summary } from "../fixtures/styleGroupFixtures";
+import { createProfileReviewContext } from "../fixtures/profileReviewDocument";
+import { NO_PROFILE_WORD_CAPABILITIES } from "../fixtures/noProfileDocument";
 
 const mocks = vi.hoisted(() => ({
-  report: null as ReturnType<typeof reportWith> | null,
-  rescan: vi.fn(),
-  applyStyleGroupResolution: vi.fn(),
+  documentText: "",
+  acquire: vi.fn(),
+  probe: vi.fn(),
   getStructuredSnapshot: vi.fn(),
+  applyStyleGroupResolution: vi.fn(),
+  appliedRequests: [] as unknown[],
 }));
 
-vi.mock("../../src/taskpane/workspace/useDocumentOnlyReview", () => ({
-  useDocumentOnlyReview: () => ({
-    status: "ready",
-    report: mocks.report,
-    error: null,
-    retry: vi.fn(),
-    rescan: mocks.rescan,
-  }),
+vi.mock("../../src/word/analysisAcquisition", () => ({
+  acquireAnalysisContext: (options: unknown) => mocks.acquire(options),
+}));
+
+vi.mock("../../src/word/capabilityProbe", async (importOriginal) => {
+  const actual = await importOriginal<typeof CapabilityProbeModule>();
+  return { ...actual, probeWordCapabilities: () => mocks.probe() };
+});
+
+vi.mock("../../src/word/documentReader", () => ({
+  getStructuredSnapshot: () => mocks.getStructuredSnapshot(),
 }));
 
 vi.mock("../../src/taskpane/workspace/services/styleResolutionService", () => ({
@@ -30,10 +45,6 @@ vi.mock("../../src/taskpane/workspace/services/styleResolutionService", () => ({
 vi.mock("../../src/reformat", () => ({
   isTrackedEditingEnabled: () => true,
   isTrackedEditingReadinessKnown: () => true,
-}));
-
-vi.mock("../../src/word/documentReader", () => ({
-  getStructuredSnapshot: () => mocks.getStructuredSnapshot(),
 }));
 
 vi.mock("../../src/taskpane/settings/providerComposition", () => ({
@@ -47,75 +58,33 @@ vi.mock("../../src/taskpane/settings/providerComposition", () => ({
 
 import ReviewWorkspace from "../../src/taskpane/workspace/pages/ReviewWorkspace";
 
-function safeReport() {
-  const safe = summary({
-    groupKey: "typography:double-quotes",
-    label: "Double quotation marks",
-    status: "mixed",
-    profileExpectation: { mode: "single", formId: "straight" },
-    safeOneClick: true,
-    resolutions: [
-      option("follow_profile", "Change 1 occurrence to match your profile", 1),
-      option("follow_document", "Change 1 occurrence to match the document", 1),
-      option(
-        "update_profile",
-        "Update your profile to match the document",
-        0,
-        false,
-        0,
-        "The profile cannot express this preference yet",
-      ),
-    ],
-  });
-  return {
-    report: reportWith(
-      [safe],
-      occurrencesFor(safe, [
-        ["straight", 2],
-        ["curly", 1],
-      ]),
-    ),
-    groupKey: safe.groupKey,
-  };
+interface AcquiredOptions {
+  profile: StyleProfile;
+  policy: GovernanceProfile;
+  capabilities: AnalysisCapabilities;
 }
 
-function decisionReport() {
-  const decision = summary({
-    groupKey: "typography:outer-quotes",
-    label: "Outer quotation marks",
-    status: "no_dominant",
-    profileExpectation: { mode: "silent" },
-    safeOneClick: false,
-    resolutions: [
-      option(
-        "follow_profile",
-        "Match your profile",
-        0,
-        false,
-        0,
-        "The profile does not name one expected form",
-      ),
-      option("follow_document", "Change 2 occurrences to match the document", 2),
-      option(
-        "update_profile",
-        "Update your profile to match the document",
-        0,
-        false,
-        0,
-        "The profile cannot express this preference yet",
-      ),
-    ],
+interface ApplyRequest {
+  groupKey: string;
+  optionId: string;
+}
+
+const QUOTE_TEXT = 'He said "yes" and "more" and \u201cno\u201d.';
+const QUOTE_FIXED_TEXT = 'He said "yes" and "more" and "no".';
+const UNITS_TEXT = "The route is 5 km and 6 km and 7km.";
+const UNITS_FIXED_TEXT = "The route is 5 km and 6 km and 7 km.";
+
+function seedActiveProfile(typography: Partial<StyleProfile["typography"]> = {}): string {
+  const base = createEmptyProfile("J4 profile");
+  const profile = StyleProfileSchema.parse({
+    ...base,
+    typography: { ...base.typography, ...typography },
   });
-  return {
-    report: reportWith(
-      [decision],
-      occurrencesFor(decision, [
-        ["straight", 2],
-        ["curly", 2],
-      ]),
-    ),
-    groupKey: decision.groupKey,
-  };
+  const record = createRecord(profile.id, profile.name, "2026-01-01T00:00:00.000Z", profile);
+  const published = publishDraft(record, "2026-01-02T00:00:00.000Z").record;
+  saveProfileRecord(published);
+  setActiveProfile(published.id);
+  return published.id;
 }
 
 function renderWorkspace() {
@@ -131,6 +100,9 @@ function renderWorkspace() {
         onBack={vi.fn()}
         onOpenProfile={vi.fn()}
         onOpenSettings={vi.fn()}
+        onUpdateProfile={(patch) => {
+          applyProfileAdoptionPatch(patch, new Date().toISOString());
+        }}
       />
     </AnnouncementProvider>,
   );
@@ -139,61 +111,151 @@ function renderWorkspace() {
 
 describe("J4 - fix a Style group", () => {
   beforeEach(() => {
-    mocks.applyStyleGroupResolution.mockReset();
-    mocks.rescan.mockReset();
+    mocks.documentText = QUOTE_TEXT;
+    mocks.acquire.mockReset();
+    mocks.probe.mockReset();
     mocks.getStructuredSnapshot.mockReset();
-    mocks.applyStyleGroupResolution.mockResolvedValue({ verified: true, changedCount: 1 });
-    mocks.rescan.mockImplementation(async () => reportWith([], []));
-    mocks.getStructuredSnapshot.mockResolvedValue({
-      contentHash: "hash-j4",
-      nodes: [{ type: "paragraph", text: "A paragraph." }],
+    mocks.applyStyleGroupResolution.mockReset();
+    mocks.appliedRequests = [];
+    mocks.probe.mockResolvedValue(NO_PROFILE_WORD_CAPABILITIES);
+    mocks.acquire.mockImplementation((options: AcquiredOptions) =>
+      Promise.resolve(
+        createProfileReviewContext({
+          profile: options.profile,
+          policy: options.policy,
+          capabilities: options.capabilities,
+          text: mocks.documentText,
+        }),
+      ),
+    );
+    mocks.getStructuredSnapshot.mockImplementation(async () => ({
+      contentHash: `hash-${mocks.documentText.length}`,
+      documentId: "doc-j4",
+      capturedAt: "2026-01-01T00:00:00.000Z",
+      fullText: mocks.documentText,
+      nodes: [{ type: "paragraph", text: mocks.documentText }],
+    }));
+    mocks.applyStyleGroupResolution.mockImplementation(async (request: ApplyRequest) => {
+      mocks.appliedRequests.push(request);
+      if (request.groupKey === "typography:double-quotes") mocks.documentText = QUOTE_FIXED_TEXT;
+      if (request.groupKey.startsWith("units:")) mocks.documentText = UNITS_FIXED_TEXT;
+      return {
+        applied: true,
+        verified: true,
+        changedCount: 1,
+        refusal: null,
+        findings: [],
+        manual: [],
+        results: [],
+      };
     });
   });
 
-  it("applies an exact, safe group in one action", async () => {
-    const { report, groupKey } = safeReport();
-    mocks.report = report;
+  it("applies an exact, safe group in one action through the real review path", async () => {
+    seedActiveProfile({ doubleQuotes: "straight" });
+    mocks.documentText = QUOTE_TEXT;
     const { store } = renderWorkspace();
     const counter = countUserEvents();
 
+    const summary = await screen.findByRole("region", { name: "Document style summary" });
+    expect(within(summary).getByText("Your profile expects Straight.")).toBeInTheDocument();
     const applyOption = await screen.findByRole("button", {
-      name: "Change 1 occurrence to match your profile",
+      name: /Change \d+ occurrences? to match your profile/,
     });
     await counter.user.click(applyOption);
 
     await waitFor(() =>
       expect(mocks.applyStyleGroupResolution).toHaveBeenCalledWith(
-        expect.objectContaining({ groupKey, optionId: "follow_profile" }),
+        expect.objectContaining({
+          groupKey: "typography:double-quotes",
+          optionId: "follow_profile",
+        }),
       ),
     );
+    const applied = mocks.appliedRequests[0] as {
+      report: { variantGroups: { groupKey: string; safeOneClick: boolean }[] };
+    };
+    expect(
+      applied.report.variantGroups.find((group) => group.groupKey === "typography:double-quotes")
+        ?.safeOneClick,
+    ).toBe(true);
     expect(counter.count).toBe(1);
-    await waitFor(() => expect(store.getStatus(groupKey)).toBe("fixed"));
+    const row = within(summary).getByText("Double quotation marks").closest("li");
+    expect(row).not.toBeNull();
+    await waitFor(() =>
+      expect(within(row as HTMLElement).getByText("Consistent")).toBeInTheDocument(),
+    );
+    expect(
+      store.getSnapshot().items.find((item) => item.key === "typography:double-quotes"),
+    ).toBeUndefined();
   });
 
   it("fixes a group requiring a decision in at most three actions", async () => {
-    const { report, groupKey } = decisionReport();
-    mocks.report = report;
+    seedActiveProfile();
+    mocks.documentText = UNITS_TEXT;
     const { store } = renderWorkspace();
     const counter = countUserEvents();
 
     const summaryRegion = await screen.findByRole("region", {
       name: "Document style summary",
     });
-    await counter.user.click(
-      within(summaryRegion).getByRole("button", { name: /Outer quotation marks/ }),
-    );
+    await counter.user.click(within(summaryRegion).getByRole("button", { name: /Unit spacing/ }));
     const choose = await screen.findByRole("button", {
-      name: "Change 2 occurrences to match the document",
+      name: "Change 1 occurrence to match the document",
     });
     await counter.user.click(choose);
     await counter.user.click(await screen.findByRole("button", { name: "Apply" }));
 
     await waitFor(() =>
       expect(mocks.applyStyleGroupResolution).toHaveBeenCalledWith(
-        expect.objectContaining({ groupKey, optionId: "follow_document" }),
+        expect.objectContaining({
+          groupKey: expect.stringMatching(/^units:/),
+          optionId: "follow_document",
+        }),
       ),
     );
     expect(counter.count).toBeLessThanOrEqual(3);
-    await waitFor(() => expect(store.getStatus(groupKey)).toBe("fixed"));
+    const groupKey = (mocks.appliedRequests[0] as ApplyRequest).groupKey;
+    const row = within(summaryRegion)
+      .getByText(/Unit spacing/)
+      .closest("li");
+    expect(row).not.toBeNull();
+    await waitFor(() =>
+      expect(within(row as HTMLElement).getByText("Consistent")).toBeInTheDocument(),
+    );
+    expect(store.getSnapshot().items.find((item) => item.key === groupKey)).toBeUndefined();
+  });
+
+  it("adopts the document convention and re-runs the real review", async () => {
+    const user = userEvent.setup();
+    const profileId = seedActiveProfile();
+    mocks.documentText = QUOTE_TEXT;
+    renderWorkspace();
+
+    const summary = await screen.findByRole("region", { name: "Document style summary" });
+    expect(within(summary).getByText("Your profile expects Curly.")).toBeInTheDocument();
+    expect(within(summary).getByText("Conflicts with profile")).toBeInTheDocument();
+    expect((await screen.findAllByText(/Use curly double quote/)).length).toBeGreaterThan(0);
+
+    const row = within(summary).getByText("Double quotation marks").closest("li");
+    expect(row).not.toBeNull();
+    await user.click(
+      within(row as HTMLElement).getByRole("button", {
+        name: "Update your profile to match the document",
+      }),
+    );
+    await user.click(await screen.findByText("Update profile"));
+
+    await waitFor(() =>
+      expect(screen.getByText("Your profile expects Straight.")).toBeInTheDocument(),
+    );
+    expect((await screen.findAllByText(/Use straight double quote/)).length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.queryAllByText(/Use curly double quote/).length).toBe(0));
+
+    const record = loadState().profileRecords[profileId];
+    expect(record?.activePublishedRevision).toBeGreaterThan(1);
+    expect(record === undefined ? null : effectiveProfile(record)?.typography.doubleQuotes).toBe(
+      "straight",
+    );
   });
 });

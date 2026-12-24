@@ -40,7 +40,7 @@ const storeHarness = vi.hoisted(() => {
 });
 
 vi.mock("../../../src/word/analysisAcquisition", () => ({
-  acquireAnalysisContext: () => mocks.acquire(),
+  acquireAnalysisContext: (options: unknown) => mocks.acquire(options),
 }));
 
 vi.mock("../../../src/word/capabilityProbe", async (importOriginal) => {
@@ -155,7 +155,10 @@ describe("PaneRouter workspace route", () => {
     mocks.probe.mockReset();
     mocks.getStructuredSnapshot.mockReset();
     mocks.probe.mockResolvedValue(NO_PROFILE_WORD_CAPABILITIES);
-    mocks.acquire.mockResolvedValue(createNoProfileDocumentContext());
+    mocks.acquire.mockImplementation(
+      (options: Parameters<typeof createNoProfileDocumentContext>[0]) =>
+        Promise.resolve(createNoProfileDocumentContext(options)),
+    );
     mocks.getStructuredSnapshot.mockResolvedValue({
       contentHash: "hash-1",
       documentId: "doc-1",
@@ -207,6 +210,73 @@ describe("PaneRouter workspace route", () => {
     ).toBeInTheDocument();
     expect(await screen.findByText(/This date is ambiguous/)).toBeInTheDocument();
     expect(screen.getAllByText("Acknowledged").length).toBeGreaterThan(0);
+    expect(mocks.createStoreCalls).toBe(1);
+  });
+
+  it("opens Style and Substance on the shared workspace lens with no profile", async () => {
+    const user = userEvent.setup();
+    render(<PaneRouter />);
+    await findHome();
+
+    await openDestination("Style");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Style" }, LAZY_PAGE),
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/This date is ambiguous/)).toBeInTheDocument();
+    expect(document.querySelector('[data-page="workspace"]')).not.toBeNull();
+    expect(document.querySelector('[data-page="review"]')).toBeNull();
+    expect(document.querySelector('[data-page="consistency"]')).toBeNull();
+    expect(
+      screen.getByText(/Showing consistency checks only\. Create a style profile/),
+    ).toBeInTheDocument();
+    expect(mocks.createStoreCalls).toBe(1);
+
+    const firstCard = screen.getByRole("article", { name: /This date is ambiguous/ });
+    await user.click(within(firstCard).getByRole("button", { name: /This date is ambiguous/ }));
+    await user.click(within(firstCard).getByRole("button", { name: "Acknowledge and skip" }));
+    expect(within(firstCard).getAllByText("Acknowledged").length).toBeGreaterThan(0);
+
+    await openDestination("Substance");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Substance" }, LAZY_PAGE),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "AI run panel" })).toBeInTheDocument();
+    expect(document.querySelector('[data-page="workspace"]')).not.toBeNull();
+    expect(document.querySelector('[data-page="consistency"]')).toBeNull();
+    expect(screen.queryByRole("article", { name: /This date is ambiguous/ })).toBeNull();
+    expect(mocks.createStoreCalls).toBe(1);
+
+    await openDestination("Style");
+    expect(await screen.findByText(/This date is ambiguous/)).toBeInTheDocument();
+    expect(screen.getAllByText("Acknowledged").length).toBeGreaterThan(0);
+    expect(mocks.createStoreCalls).toBe(1);
+  });
+
+  it("opens Style and Substance on the shared workspace lens with a profile", async () => {
+    mocks.state = baseState(true);
+    render(<PaneRouter />);
+    await findHome();
+
+    await openDestination("Style");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Style" }, LAZY_PAGE),
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/This date is ambiguous/)).toBeInTheDocument();
+    expect(document.querySelector('[data-page="workspace"]')).not.toBeNull();
+    expect(document.querySelector('[data-page="review"]')).toBeNull();
+    expect(document.querySelector('[data-page="consistency"]')).toBeNull();
+    expect(screen.queryByText(/Showing consistency checks only/)).toBeNull();
+    expect(mocks.createStoreCalls).toBe(1);
+
+    await openDestination("Substance");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Substance" }, LAZY_PAGE),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "AI run panel" })).toBeInTheDocument();
+    expect(document.querySelector('[data-page="workspace"]')).not.toBeNull();
+    expect(document.querySelector('[data-page="consistency"]')).toBeNull();
+    expect(screen.queryByRole("article", { name: /This date is ambiguous/ })).toBeNull();
+    expect(screen.queryByText(/Showing consistency checks only/)).toBeNull();
     expect(mocks.createStoreCalls).toBe(1);
   });
 });

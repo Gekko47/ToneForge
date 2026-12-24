@@ -41,39 +41,6 @@ vi.mock("../../../../src/taskpane/pages/DeterministicStyle", () => ({
   },
 }));
 
-const COMPLETED_REPORT = {
-  revision: "r1",
-  issues: [],
-  usedModel: false,
-  coverage: {
-    complete: true,
-    limitations: [],
-    unresolved: 0,
-    decisionParseFailed: false,
-  },
-  startedAt: "2026-10-09T10:00:00.000Z",
-  finishedAt: "2026-10-09T10:01:00.000Z",
-};
-
-vi.mock("../../../../src/taskpane/pages/ConsistencyReview", () => ({
-  default: function NoProfileConsistency({
-    result,
-    onResult,
-  }: {
-    result: { revision: string } | null;
-    onResult: (report: typeof COMPLETED_REPORT | null) => void;
-  }): React.ReactNode {
-    return (
-      <div data-page="consistency">
-        <button type="button" onClick={() => onResult(COMPLETED_REPORT)}>
-          Complete consistency
-        </button>
-        <p>{result === null ? "No report" : `Report ${result.revision}`}</p>
-      </div>
-    );
-  },
-}));
-
 import PaneRouter from "../../../../src/taskpane/shell/PaneRouter";
 import { TASKPANE_DESTINATIONS } from "../../../../src/taskpane/routes";
 import {
@@ -378,36 +345,24 @@ describe(
       ).toBeInTheDocument();
     });
 
-    it("retains and displays a consistency report in the no-profile shell", async () => {
+    it("opens Substance in the no-profile workspace lens instead of the legacy page", async () => {
       render(<PaneRouter />);
       await findHome();
 
       await openDestination("Substance");
-      expect(await screen.findByText("No report", {}, LAZY_PAGE)).toBeInTheDocument();
 
-      await userEvent.click(screen.getByRole("button", { name: "Complete consistency" }));
-      expect(screen.getByText("Report r1")).toBeInTheDocument();
-      // The no-profile header reflects the completed report, matching the
-      // profiled shell, instead of hardcoding "Not run yet".
-      expect(screen.getByText("Last run")).toBeInTheDocument();
-      expect(screen.getByText("Complete")).toBeInTheDocument();
-      expect(screen.queryByText("Not run yet")).not.toBeInTheDocument();
-
-      await openDestination("Troubleshooting");
       expect(
-        await screen.findByText(/consistency review carried a limit/i, {}, LAZY_PAGE),
+        await screen.findByRole("heading", { level: 1, name: "Substance" }, LAZY_PAGE),
       ).toBeInTheDocument();
-
-      await openDestination("Home");
-      await findHome();
-      // Home reads the retained report too, not a hardcoded "Not checked".
-      expect(screen.getByText(/No inconsistencies/)).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Run Substance check" })).toBeNull();
-      expect(screen.getByRole("button", { name: "View Substance" })).toBeInTheDocument();
-
-      await openDestination("Substance");
-
-      expect(await screen.findByText("Report r1", {}, LAZY_PAGE)).toBeInTheDocument();
+      expect(await screen.findByRole("region", { name: "AI run panel" })).toBeInTheDocument();
+      expect(document.querySelector('[data-page="workspace"]')).not.toBeNull();
+      expect(document.querySelector('[data-page="consistency"]')).toBeNull();
+      expect(
+        screen.getByText(/Showing consistency checks only\. Create a style profile/),
+      ).toBeInTheDocument();
+      // The Style lens is filtered out on Substance: document-only Style findings
+      // are not shown in this column.
+      expect(screen.queryByText(/This date is ambiguous/)).toBeNull();
     });
 
     it("keeps a persistent shell live region and announces no-profile route changes", async () => {

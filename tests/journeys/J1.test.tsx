@@ -101,7 +101,7 @@ describe("J1 — first useful Style result", () => {
     expect(counter.count).toBeLessThanOrEqual(1);
   });
 
-  it("shows DocumentOnlyStyle inside the shared route shell for the review route", async () => {
+  it("opens the no-profile Style lens in the shared workspace route shell", async () => {
     const counter = countUserEvents();
     render(
       <AnnouncementProvider>
@@ -119,6 +119,7 @@ describe("J1 — first useful Style result", () => {
 
     expect(await screen.findByText(/This date is ambiguous/)).toBeInTheDocument();
     expect(screen.getByText(/Showing consistency checks only/)).toBeInTheDocument();
+    expect(document.querySelector('[data-page="workspace"]')).not.toBeNull();
     expect(counter.count).toBe(0);
   });
 });
