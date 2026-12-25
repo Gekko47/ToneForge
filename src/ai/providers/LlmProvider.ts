@@ -10,6 +10,8 @@ export interface LlmRequest {
   temperature?: number;
   maxTokens?: number;
   signal?: AbortSignal;
+  /** Set by a caller that times the call; see `providerCallScheduler`. */
+  onStart?: () => void;
 }
 
 /**

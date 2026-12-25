@@ -23,19 +23,31 @@ function tagsOf(item: ReviewItem, issue: ConsistencyIssue | undefined): string[]
   return STYLE_TAGS.filter((tag) => found.has(tag) || found.has(tag.replace(/s$/, "")));
 }
 
+/** Where a Substance quote sits; see `consistencyNodeLocator`. */
+export type NodeLocator = (offset: number | undefined, quote: string) => string | undefined;
+
+/**
+ * A Substance locator names a claim, and its offsets count in the consistency
+ * run's own text, so its paragraph is looked up rather than read off.
+ */
+function passagesOf(item: ReviewItem, nodeAt: NodeLocator): RelatedEvidence["passages"] {
+  return item.passages.map(({ locator, excerpt }) =>
+    item.engine === "substance"
+      ? { nodeId: nodeAt(locator.startOffset, excerpt), excerpt }
+      : { nodeId: locator.nodeId, start: locator.startOffset, excerpt },
+  );
+}
+
 export function evidenceFor(
   items: readonly ReviewItem[],
   issueFor: (key: string) => ConsistencyIssue | undefined,
+  nodeAt: NodeLocator = () => undefined,
 ): RelatedEvidence[] {
   return items.map((item) => ({
     engine: item.engine,
     itemId: item.key,
     tags: tagsOf(item, issueFor(item.key)),
-    passages: item.passages.map((passage) => ({
-      nodeId: passage.locator.nodeId,
-      start: passage.locator.startOffset,
-      excerpt: passage.excerpt,
-    })),
+    passages: passagesOf(item, nodeAt),
   }));
 }
 

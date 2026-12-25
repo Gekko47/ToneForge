@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { inferBaseline } from "../../../../../src/analysis/tone/baseline/inferBaseline";
 import { resolveBaseline } from "../../../../../src/analysis/tone/baseline/resolveBaseline";
 import {
   aggregateObservations,
@@ -32,6 +33,21 @@ const odd = (id: string, section: string, extra: Partial<Parameters<typeof obser
   observed({ id, section, values: [strength("categorical")], ...extra });
 
 describe("detectDepartures", () => {
+  it("raises one card for a formality difference, from the label", () => {
+    const formality = (score: number, label: string) => [
+      { field: "formality.score" as const, value: score },
+      { field: "formality.label" as const, value: label },
+    ];
+    const entries = [
+      ...uniform(6, formality(75, "formal")),
+      observed({ id: "odd", section: "section-9", values: formality(30, "informal") }),
+    ];
+    expect(run(entries).candidates.map((entry) => entry.field)).toEqual(["formality.label"]);
+    expect(
+      inferBaseline(aggregateObservations(entries)).entries.map((entry) => entry.field),
+    ).not.toContain("formality.score");
+  });
+
   it("flags a stable departure from the document with its passage", () => {
     const result = run([...usual(), odd("odd", "section-9")]);
     expect(result.candidates).toHaveLength(1);

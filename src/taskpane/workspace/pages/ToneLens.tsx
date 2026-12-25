@@ -147,7 +147,7 @@ export default function ToneLens({
         <>
           <CoverageNotice
             ariaLabel="Tone coverage"
-            examined={coverage.segmentsProfiled + coverage.segmentsCached}
+            examined={coverage.segmentsProfiled}
             total={coverage.eligibleSegments}
             counts={{
               failed: coverage.segmentsFailed + coverage.segmentsUnparseable,

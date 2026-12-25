@@ -11,7 +11,6 @@ const MONTH_NAMES =
   "January February March April May June July August September October November December".split(
     " ",
   );
-const MULTIPLIER = /\b(thousand|million|billion)\b/i;
 const NUMBER = /\d[\d,]*(?:\.\d+)?/;
 
 export function singularUnit(unit: string): string {
@@ -41,13 +40,16 @@ function renderDate(chosen: Quoted, other: Quoted): string {
 
 export function renderValue(chosen: Quoted, other: Quoted): string {
   if (chosen.kind === "date") return renderDate(chosen, other);
-  if (MULTIPLIER.test(chosen.raw) || MULTIPLIER.test(other.raw)) return chosen.raw;
+  // A multiplier or a change of sign cannot be carried into the other's figure.
+  if ((chosen.scale ?? 1) !== 1 || (other.scale ?? 1) !== 1) return chosen.raw;
+  if (chosen.value < 0 !== other.value < 0) return chosen.raw;
   const sameWord = singularUnit(chosen.unit) === singularUnit(other.unit);
   if (!sameWord && !sameForm(chosen.unit, other.unit)) return chosen.raw;
   const chosenNumber = NUMBER.exec(chosen.raw)?.[0] ?? "";
   const otherNumber = NUMBER.exec(other.raw)?.[0] ?? "";
   const [whole = "", fraction] = chosenNumber.replace(/,/g, "").split(".");
-  const grouped = otherNumber.includes(",") || (other.value < 1000 && chosenNumber.includes(","));
+  const grouped =
+    otherNumber.includes(",") || (Math.abs(other.value) < 1000 && chosenNumber.includes(","));
   const digits = grouped ? whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : whole;
   const written = other.raw.replace(
     otherNumber,

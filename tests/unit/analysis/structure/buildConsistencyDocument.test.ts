@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildConsistencyDocument } from "../../../../src/analysis/structure/buildConsistencyDocument";
+import {
+  buildConsistencyDocument,
+  consistencyNodeLocator,
+} from "../../../../src/analysis/structure/buildConsistencyDocument";
 import {
   DocumentNodeSchema,
   DocumentSnapshotSchema,
@@ -96,5 +99,25 @@ describe("buildConsistencyDocument parity", () => {
     expect(actual.text).toBe(expected.text);
     expect(actual.sections).toEqual(expected.sections);
     expect(actual.sections.length).toBeGreaterThan(0);
+  });
+});
+
+describe("consistencyNodeLocator", () => {
+  const snapshot = makeStructureFixture([
+    { nodeId: "h", type: "heading", text: "Delay" },
+    { nodeId: "p1", type: "paragraph", text: "The delay was ten days. It rained." },
+    { nodeId: "p2", type: "paragraph", text: "It rained." },
+  ]).snapshot;
+  const locate = consistencyNodeLocator(snapshot);
+  const { text } = buildConsistencyDocument(snapshot);
+
+  it("maps a projected offset back to its node", () => {
+    expect(locate(text.indexOf("ten days"), "ten days")).toBe("p1");
+    expect(locate(text.lastIndexOf("It rained."), "It rained.")).toBe("p2");
+  });
+
+  it("falls back to the only node holding the quote, else to none", () => {
+    expect(locate(0, "ten days")).toBe("p1");
+    expect(locate(undefined, "It rained.")).toBeUndefined();
   });
 });

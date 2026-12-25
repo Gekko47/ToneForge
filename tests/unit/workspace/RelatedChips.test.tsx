@@ -46,3 +46,19 @@ describe("related findings on cards", () => {
     expect(items[1]?.related[0]?.label).toBe("Also flagged by Tone");
   });
 });
+
+describe("Substance passages", () => {
+  it("name the paragraph they sit in, not the claim", () => {
+    const passage = {
+      ...substance.passages[0]!,
+      excerpt: "ten days",
+      locator: { label: "A", nodeId: "claim-12", startOffset: 40 },
+    };
+    const [evidence] = evidenceFor(
+      [{ ...substance, passages: [passage] }],
+      () => undefined,
+      (offset, quote) => (offset === 40 && quote === "ten days" ? "p1" : undefined),
+    );
+    expect(evidence?.passages).toEqual([{ nodeId: "p1", excerpt: "ten days" }]);
+  });
+});

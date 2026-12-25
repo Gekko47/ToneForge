@@ -320,6 +320,29 @@ describe("profile adoption with an active published profile", () => {
   });
 });
 
+describe("profile adoption straight after publishing", () => {
+  beforeEach(() => window.localStorage.clear());
+  afterEach(() => window.localStorage.clear());
+
+  it("keeps the adopted convention in the draft the editor loads", () => {
+    const created = createProfileRecord(
+      "Adoption test",
+      "2026-01-01T00:00:00.000Z",
+      createEmptyProfile("Adoption test"),
+    );
+    setActiveProfile(created.id);
+    saveProfileRecord(publishDraft(created, "2026-01-01T00:01:00.000Z").record);
+
+    const updated = applyProfileAdoptionPatch(
+      { path: ["variants", "punctuation", "serialComma"], value: "nonSerial" },
+      "2026-01-01T00:02:00.000Z",
+    );
+
+    expect(updated.draft?.revision).toBe(updated.activePublishedRevision);
+    expect(updated.draft?.variants).toEqual({ punctuation: { serialComma: "nonSerial" } });
+  });
+});
+
 describe("profile adoption setup", () => {
   let originalOffice: unknown;
 

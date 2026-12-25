@@ -16,5 +16,6 @@ export {
 } from "./buildStructure";
 export {
   buildConsistencyDocument,
+  consistencyNodeLocator,
   type ConsistencyDocumentProjection,
 } from "./buildConsistencyDocument";

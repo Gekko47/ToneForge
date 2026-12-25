@@ -17,6 +17,8 @@ export interface ProviderCallScheduler {
 
 export interface SchedulableRequest {
   signal?: AbortSignal;
+  /** Called when the call leaves the queue and its provider time begins. */
+  onStart?: () => void;
 }
 
 /**
@@ -148,6 +150,19 @@ export function isScheduledProvider(provider: object): boolean {
   return scheduledProviders.has(provider);
 }
 
+/**
+ * Start a timeout when the provider call starts: when its permit is granted for
+ * a scheduled provider, at once for any other. Queued time is not provider time.
+ */
+export function startWithProviderCall(
+  provider: object,
+  request: SchedulableRequest,
+  start: () => void,
+): void {
+  if (isScheduledProvider(provider)) request.onStart = start;
+  else start();
+}
+
 export function withScheduledProvider<P extends SchedulableProvider>(
   provider: P,
   scheduler: ProviderCallScheduler,
@@ -162,10 +177,10 @@ export function withScheduledProvider<P extends SchedulableProvider>(
     throw new TypeError("withScheduledProvider requires a provider with complete()");
   }
   const complete = (request: unknown): Promise<unknown> =>
-    scheduler.run(
-      () => (provider.complete as (value: unknown) => Promise<unknown>)(request),
-      requestSignal(request),
-    );
+    scheduler.run(() => {
+      (request as SchedulableRequest | null | undefined)?.onStart?.();
+      return (provider.complete as (value: unknown) => Promise<unknown>)(request);
+    }, requestSignal(request));
   const scheduled = new Proxy(provider, {
     get(target, property): unknown {
       if (property === "complete") return complete;

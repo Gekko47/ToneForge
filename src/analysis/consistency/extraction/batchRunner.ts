@@ -12,6 +12,7 @@
 import { LlmError, type LlmProvider, type LlmRequest } from "../../../ai/providers/LlmProvider";
 import { parseModelJson } from "../../../ai/providers/modelJson";
 import { withRetry } from "../../../ai/providers/retry";
+import { startWithProviderCall } from "../../../shared/utils/providerCallScheduler";
 import { extractionCacheKey, type ExtractionCache } from "../constants";
 import { consistencyDebugLog } from "../debugLog";
 import type { ExtractionBatch } from "./batch";
@@ -156,13 +157,15 @@ export async function extractOneBatch(
         signal.addEventListener("abort", onCallerAbort, { once: true });
       }
       let timeoutId: ReturnType<typeof setTimeout> | undefined;
-      const timeout = new Promise<never>((_, reject) => {
-        timeoutId = setTimeout(() => {
-          attemptController.abort(new Error(`Provider timed out after ${timeoutMs}ms`));
-          reject(new LlmError(`Provider timed out after ${timeoutMs}ms`, provider.name, true));
-        }, timeoutMs);
-      });
       const request: LlmRequest = { prompt, temperature: 0, signal: attemptController.signal };
+      const timeout = new Promise<never>((_, reject) => {
+        startWithProviderCall(provider, request, () => {
+          timeoutId = setTimeout(() => {
+            attemptController.abort(new Error(`Provider timed out after ${timeoutMs}ms`));
+            reject(new LlmError(`Provider timed out after ${timeoutMs}ms`, provider.name, true));
+          }, timeoutMs);
+        });
+      });
       // Clear the timer and detach the caller listener whether the provider won
       // the race or the timeout fired, so nothing is left behind.
       return Promise.race([provider.complete(request), timeout]).finally(() => {

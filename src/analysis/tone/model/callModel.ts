@@ -5,6 +5,7 @@
  */
 import { LlmError, type LlmProvider, type LlmResponse } from "../../../ai/providers/LlmProvider";
 import { withRetry } from "../../../ai/providers/retry";
+import { startWithProviderCall } from "../../../shared/utils/providerCallScheduler";
 import { TONE_MAX_RETRIES } from "../constants";
 
 export interface ModelCallOptions {
@@ -31,22 +32,22 @@ async function attempt(options: ModelCallOptions, request: ModelCallRequest): Pr
   const onAbort = (): void => controller.abort(options.signal?.reason);
   options.signal?.addEventListener("abort", onAbort, { once: true });
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const sent = { ...request, temperature: 0, signal: controller.signal };
   const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      const error = new LlmError(
-        `Provider timed out after ${options.stageTimeoutMs}ms`,
-        options.provider.name,
-        true,
-      );
-      controller.abort(error);
-      reject(error);
-    }, options.stageTimeoutMs);
+    startWithProviderCall(options.provider, sent, () => {
+      timer = setTimeout(() => {
+        const error = new LlmError(
+          `Provider timed out after ${options.stageTimeoutMs}ms`,
+          options.provider.name,
+          true,
+        );
+        controller.abort(error);
+        reject(error);
+      }, options.stageTimeoutMs);
+    });
   });
   try {
-    return await Promise.race([
-      options.provider.complete({ ...request, temperature: 0, signal: controller.signal }),
-      timeout,
-    ]);
+    return await Promise.race([options.provider.complete(sent), timeout]);
   } finally {
     clearTimeout(timer);
     options.signal?.removeEventListener("abort", onAbort);

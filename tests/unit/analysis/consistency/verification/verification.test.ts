@@ -178,3 +178,34 @@ describe("G3 confirmation", () => {
     expect(result.counters.confirmationCapped).toBe(2);
   });
 });
+
+describe("money suffixes and signs", () => {
+  it.each([
+    ["£5m", 5e6, "£"],
+    ["£5k", 5e3, "£"],
+    ["£5-million", 5e6, "£"],
+    ["$2bn", 2e9, "$"],
+    ["£5 trillion", 5e12, "£"],
+    ["-5%", -5, "%"],
+    ["-£5", -5, "£"],
+    ["£-5", -5, "£"],
+    ["£5pa", 5, "£pa"],
+    ["5 m", 5, "m"],
+  ])("reads %s", (quote, value, unit) => {
+    expect(quotedValues(`It was ${quote}.`)).toMatchObject([{ value, unit }]);
+  });
+
+  it("reads a range as two unsigned figures and leaves trailing prose out", () => {
+    expect(quotedValues("between 5-10 days").map((entry) => entry.value)).toEqual([5, 10]);
+    expect(quotedValues("£500 budget")[0]?.raw).toBe("£500");
+  });
+
+  it.each([
+    ["£5m", "£5k"],
+    ["£5m", "£5"],
+    ["-5%", "5%"],
+    ["£5pa", "£5"],
+  ])("does not agree %s with %s", (left, right) => {
+    expect(valuesAgreeOnReparse("C2", left, right)).toBe(false);
+  });
+});

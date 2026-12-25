@@ -25,6 +25,7 @@ import {
 } from "@/analysis/consistency/decision/systemOne/SystemOneCompiler";
 import { SystemOneResponseMapper } from "@/analysis/consistency/decision/systemOne/SystemOneResponseMapper";
 import { QUESTION_SET_VERSION } from "@/analysis/consistency/decision/questionRegistry";
+import { startWithProviderCall } from "../../../../shared/utils/providerCallScheduler";
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 
@@ -69,17 +70,19 @@ export class SystemOneDecisionProvider implements ConsistencyDecisionProvider {
     });
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_, reject) => {
-      timeoutId = setTimeout(() => {
-        timedOut = true;
-        controller.abort(new Error(`Decision provider timed out after ${this.timeoutMs}ms`));
-        reject(
-          new LlmError(
-            `Decision provider timed out after ${this.timeoutMs}ms`,
-            this.provider.name,
-            true,
-          ),
-        );
-      }, this.timeoutMs);
+      startWithProviderCall(this.provider, llmRequest, () => {
+        timeoutId = setTimeout(() => {
+          timedOut = true;
+          controller.abort(new Error(`Decision provider timed out after ${this.timeoutMs}ms`));
+          reject(
+            new LlmError(
+              `Decision provider timed out after ${this.timeoutMs}ms`,
+              this.provider.name,
+              true,
+            ),
+          );
+        }, this.timeoutMs);
+      });
     });
 
     let rejectCaller: ((reason: unknown) => void) | undefined;

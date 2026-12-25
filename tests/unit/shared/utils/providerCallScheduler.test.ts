@@ -2,8 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import { withRetry } from "../../../../src/ai/providers/retry";
 import {
   createProviderCallScheduler,
+  startWithProviderCall,
   withScheduledProvider,
 } from "../../../../src/shared/utils/providerCallScheduler";
+import type { LlmProvider } from "../../../../src/ai/providers/LlmProvider";
+import { callToneModel } from "../../../../src/analysis/tone/model/callModel";
 
 function deferred<T>(): {
   promise: Promise<T>;
@@ -227,5 +230,53 @@ describe("createProviderCallScheduler and withScheduledProvider", () => {
     );
     consoleSpies.forEach((spy) => expect(spy.mock.calls).toEqual([]));
     storageSpies.forEach((spy) => expect(spy.mock.calls).toEqual([]));
+  });
+});
+
+describe("queued time is not provider time", () => {
+  it("starts a call's timer only when its permit is granted", async () => {
+    const gate = deferred<string>();
+    const provider = { name: "test", complete: (_request: TestRequest) => gate.promise };
+    const wrapped = withScheduledProvider(provider, createProviderCallScheduler(1));
+    const start = vi.fn();
+    const queued: TestRequest & { onStart?: () => void } = { prompt: "second" };
+
+    void wrapped.complete({ prompt: "first" });
+    startWithProviderCall(wrapped, queued, start);
+    void wrapped.complete(queued);
+    await flush();
+    expect(start).not.toHaveBeenCalled();
+
+    gate.resolve("done");
+    await flush();
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts at once for a provider with no queue", () => {
+    const start = vi.fn();
+    startWithProviderCall({}, { prompt: "p" } as TestRequest, start);
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not time out a tone call while it waits behind another", async () => {
+    vi.useFakeTimers();
+    try {
+      const provider: LlmProvider = {
+        name: "test",
+        complete: () =>
+          new Promise((resolve) => setTimeout(() => resolve({ text: "ok", model: "m" }), 80)),
+      };
+      const options = {
+        provider: withScheduledProvider(provider, createProviderCallScheduler(1)),
+        stageTimeoutMs: 100,
+        maxRetries: 0,
+      };
+      const request = { prompt: "p", systemPrompt: "s", maxTokens: 10 };
+      const both = Promise.all([callToneModel(options, request), callToneModel(options, request)]);
+      await vi.advanceTimersByTimeAsync(200);
+      await expect(both).resolves.toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -49,12 +49,16 @@ export async function recheckTone(
     reuse: { previousReport: previous, changedSegmentIds },
   });
   const unmatched = [...previous.issues];
-  const issues = next.issues.map((issue) => {
-    const exact = unmatched.findIndex((entry) => entry.id === issue.id);
-    const index = exact >= 0 ? exact : unmatched.findIndex((entry) => sameDifference(entry, issue));
-    if (index < 0) return issue;
-    const [old] = unmatched.splice(index, 1);
-    return { ...issue, id: old?.id ?? issue.id };
+  const take = (matches: (entry: ToneIssue) => boolean): ToneIssue | undefined => {
+    const index = unmatched.findIndex(matches);
+    return index < 0 ? undefined : unmatched.splice(index, 1)[0];
+  };
+  // Exact ids first, so a new issue cannot take the id of one still showing.
+  const exact = next.issues.map((issue) => take((entry) => entry.id === issue.id));
+  const issues = next.issues.map((issue, position) => {
+    if (exact[position] !== undefined) return issue;
+    const old = take((entry) => sameDifference(entry, issue));
+    return old === undefined ? issue : { ...issue, id: old.id };
   });
   // A run that did not finish cannot prove that anything is gone.
   const fixedIssueIds = next.coverage.complete ? unmatched.map((issue) => issue.id) : [];

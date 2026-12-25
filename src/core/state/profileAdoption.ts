@@ -43,13 +43,16 @@ export function applyProfileAdoptionPatch(patch: SparseProfilePatch, now: string
     saveProfileRecord(updated);
     return updated;
   }
-  const previousDraft = record.draft;
+  // A draft that is already a published version is not unpublished work.
+  const unpublished = record.published.some((entry) => entry.revision === record.draft?.revision)
+    ? null
+    : record.draft;
   const drafted = updateDraft(record, patched, now).record;
   const published = publishDraft(drafted, now).record;
   const updated =
-    previousDraft === null
+    unpublished === null
       ? published
-      : ProfileRecordSchema.parse({ ...published, name: record.name, draft: previousDraft });
+      : ProfileRecordSchema.parse({ ...published, name: record.name, draft: unpublished });
   saveProfileRecord(updated);
   return updated;
 }

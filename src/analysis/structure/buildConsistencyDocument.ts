@@ -17,21 +17,53 @@ export interface ConsistencyDocumentProjection {
   sections: string[];
 }
 
+/** How one node reads in the projected text. */
+function projectedNode(node: DocumentSnapshot["nodes"][number]): string {
+  const body = node.text ?? "";
+  if (node.type !== "heading") return body;
+  const title = body.trim();
+  return title.length === 0 ? "" : `## ${title}`;
+}
+
+const SEPARATOR = "\n\n";
+
+/**
+ * Find the node a quote came from, given its offset in the projected text. An
+ * offset from before an edit is trusted only while that node still holds the
+ * quote; otherwise the quote must appear in exactly one node.
+ */
+export function consistencyNodeLocator(
+  snapshot: DocumentSnapshot,
+): (offset: number | undefined, quote: string) => string | undefined {
+  let next = 0;
+  const spans = snapshot.nodes.map((node) => {
+    const text = projectedNode(node);
+    const start = next;
+    next = start + text.length + SEPARATOR.length;
+    return { nodeId: node.nodeId, text, start, end: start + text.length };
+  });
+  return (offset, quote) => {
+    const at = spans.find(
+      (span) => offset !== undefined && offset >= span.start && offset < span.end,
+    );
+    if (at?.text.includes(quote) === true) return at.nodeId;
+    const holding = spans.filter((span) => span.text.includes(quote));
+    return holding.length === 1 ? holding[0]?.nodeId : undefined;
+  };
+}
+
 export function buildConsistencyDocument(
   snapshot: DocumentSnapshot,
 ): ConsistencyDocumentProjection {
   const sections: string[] = [];
   const blocks = snapshot.nodes.map((node) => {
-    const body = node.text ?? "";
-    if (node.type !== "heading") return body;
-    const title = body.trim();
-    if (title.length === 0) return "";
-    sections.push(title);
-    return `## ${title}`;
+    const title = node.type === "heading" ? (node.text ?? "").trim() : "";
+    if (title.length > 0) sections.push(title);
+    return projectedNode(node);
   });
   return {
     revision: snapshot.contentHash,
-    text: blocks.join("\n\n"),
+    text: blocks.join(SEPARATOR),
     sections,
   };
 }

@@ -116,6 +116,8 @@ export default function ReplacementPanel({
       const outcome = await onApply(text, before !== null);
       setRefusal(outcome.applied ? null : outcome.refusal);
       if (outcome.applied) onClose();
+    } catch (error: unknown) {
+      setRefusal(error instanceof Error ? error.message : String(error));
     } finally {
       setBusy(false);
     }

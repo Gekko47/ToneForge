@@ -12,6 +12,7 @@ import {
   ValueAlignmentProposalSchema,
 } from "../../../../../src/analysis/consistency/alignment/valueAlignment";
 import type { ConsistencyIssue } from "../../../../../src/analysis/consistency/contracts/report";
+import { renderValue } from "../../../../../src/analysis/consistency/alignment/renderValue";
 import { quotedValues } from "../../../../../src/analysis/consistency/verification/valueReparse";
 
 function issueFor(
@@ -142,5 +143,20 @@ describe("locateValueSpan", () => {
       ok: false,
       reason: VALUE_NOT_UNIQUE,
     });
+  });
+});
+
+describe("renderValue keeps scale and sign", () => {
+  const render = (chosen: string, other: string) =>
+    renderValue(quotedValues(chosen)[0]!, quotedValues(other)[0]!);
+
+  it.each([
+    ["£5m", "£7,000,000", "£5m"],
+    ["£5,000", "£7k", "£5,000"],
+    ["-5%", "7%", "-5%"],
+    ["5%", "-7%", "5%"],
+    ["-5%", "-7%", "-5%"],
+  ])("writes %s over %s", (chosen, other, expected) => {
+    expect(render(chosen, other)).toBe(expected);
   });
 });

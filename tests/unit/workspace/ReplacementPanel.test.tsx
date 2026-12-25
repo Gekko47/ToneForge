@@ -109,3 +109,15 @@ describe("ReplacementPanel suggestions", () => {
     expect(screen.getByText("No suggestion.")).toBeInTheDocument();
   });
 });
+
+describe("ReplacementPanel when applying fails", () => {
+  it("shows the error instead of failing silently", async () => {
+    const apply = vi.fn();
+    const { type, applyButton, onClose } = panel({}, apply);
+    apply.mockRejectedValue(new Error("Word could not read the document."));
+    type();
+    await userEvent.click(applyButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent("Word could not read");
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

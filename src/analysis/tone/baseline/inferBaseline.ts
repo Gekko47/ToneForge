@@ -23,7 +23,9 @@ export function inferBaseline(aggregate: DocumentAggregate): InferredBaseline {
       field.words >= INFER_MIN_WORDS &&
       field.share >= INFER_DOMINANCE &&
       // Avoided terms are judged against a profile list, never against habit.
-      field.field !== "lexicalPreferences.toneAvoidHits"
+      field.field !== "lexicalPreferences.toneAvoidHits" &&
+      // The score is compared through its label, or one difference shows twice.
+      field.field !== "formality.score"
     ) {
       entries.push({
         dimension: field.dimension,

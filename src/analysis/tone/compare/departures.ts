@@ -147,7 +147,8 @@ function compareField(
   group: (fn: SectionFunction) => DocumentAggregate,
 ): Hit[] {
   const first = values[0];
-  if (first === undefined) return [];
+  // The formality label carries the score, so only the label is compared.
+  if (first === undefined || first.field === "formality.score") return [];
   const { observation } = entry;
   const fn = observation.sectionFunction;
   const reference = comparisonReference(first.field, fieldDimension(first.field), fn);

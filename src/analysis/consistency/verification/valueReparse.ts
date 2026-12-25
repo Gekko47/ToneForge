@@ -28,12 +28,24 @@ const MONTHS =
   );
 const ISO_DATE = /\b(\d{4})-(\d{2})-(\d{2})\b/g;
 const LONG_DATE = new RegExp(`\\b(\\d{1,2}) (${MONTHS.join("|")}) (\\d{4})\\b`, "gi");
-const NUMBER = /([£$€])?\s?(\d[\d,]*(?:\.\d+)?)\s?(%|[a-z]{1,12}\b)?/gi;
+/** A sign, a currency symbol, the figure and the word or suffix after it. */
+const NUMBER =
+  /(?:(?<![\w.%])([-−]))?(?:([£$€])\s?([-−])?)?(\d[\d,]*(?:\.\d+)?)(-(?=(?:thousand|million|billion|trillion)\b)|\s?)(%|[a-z]{1,12}\b)?/gi;
 const APPROXIMATE = /\b(about|approximately|approx\.?|around|roughly|some|circa)\s*[£$€]?$/i;
 const MULTIPLIERS: Readonly<Record<string, number>> = {
   thousand: 1e3,
   million: 1e6,
   billion: 1e9,
+  trillion: 1e12,
+};
+/** Short forms read as multipliers after a currency symbol only: "m" is also metres. */
+const MONEY_SUFFIXES: Readonly<Record<string, number>> = {
+  k: 1e3,
+  m: 1e6,
+  mn: 1e6,
+  b: 1e9,
+  bn: 1e9,
+  tn: 1e12,
 };
 /** Words that follow a number without being its unit. */
 const NOT_UNITS = new Set(["and", "or", "of", "in", "on", "the", "to", "for", "by", "was", "is"]);
@@ -61,21 +73,34 @@ function dates(text: string): Quoted[] {
 export function quotedValues(text: string): Quoted[] {
   const dated = dates(text);
   if (dated.length > 0) return dated;
-  return [...text.matchAll(NUMBER)].map((match) => {
-    const digits = (match[2] ?? "").replace(/,/g, "");
-    const word = (match[3] ?? "").toLowerCase();
-    const scale = MULTIPLIERS[word];
-    const stated = match[0].trim();
+  return [...text.matchAll(NUMBER)].map(quotedNumber(text));
+}
+
+function quotedNumber(text: string): (match: RegExpMatchArray) => Quoted {
+  return (match) => {
+    const [whole, outerSign, currency, innerSign, figure = "", gap, suffix] = match;
+    const digits = figure.replace(/,/g, "");
+    const word = (suffix ?? "").toLowerCase();
+    const scale = MULTIPLIERS[word] ?? (currency === undefined ? undefined : MONEY_SUFFIXES[word]);
+    const sign = outerSign === undefined && innerSign === undefined ? 1 : -1;
+    // An ordinary word after a money figure is prose, not part of the value.
+    const prose = currency !== undefined && scale === undefined && gap !== "";
+    const trailing = NOT_UNITS.has(word) || (prose && word !== "");
+    const stated = whole.trim();
+    let unit = NOT_UNITS.has(word) || scale !== undefined ? "" : word;
+    // Letters stuck to a money figure that are not understood stay in the unit,
+    // so the figure never agrees or aligns with a plain amount.
+    if (currency !== undefined) unit = scale === undefined && !prose ? currency + word : currency;
     return {
-      raw: NOT_UNITS.has(word) ? stated.slice(0, -word.length).trim() : stated,
+      raw: trailing ? stated.slice(0, -word.length).trim() : stated,
       kind: "number" as const,
-      value: Number(digits) * (scale ?? 1),
-      unit: match[1] ?? (NOT_UNITS.has(word) || scale !== undefined ? "" : word),
+      value: sign * Number(digits) * (scale ?? 1),
+      unit,
       decimals: digits.split(".")[1]?.length ?? 0,
       scale: scale ?? 1,
       approximate: APPROXIMATE.test(text.slice(0, match.index).trimEnd()),
     };
-  });
+  };
 }
 
 function singular(unit: string): string {
