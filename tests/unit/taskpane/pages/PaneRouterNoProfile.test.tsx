@@ -306,7 +306,7 @@ describe(
       await findHome();
 
       expect(
-        screen.getByText("Style review is unavailable until a style profile exists."),
+        screen.getByText("Style checks consistency only until a style profile exists."),
       ).toBeInTheDocument();
       expect(screen.queryByText(/Style review is ready/)).not.toBeInTheDocument();
     });

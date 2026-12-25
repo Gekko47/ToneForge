@@ -62,18 +62,15 @@ function deterministicCard(
   profile: { name: string; revision: number } | null,
 ): HomeCardState {
   /*
-   * No profile at all is the empty state, and it now answers exactly as the
-   * Semantic card does: one guidance line and one enabled way forward to the
-   * page that creates the profile. It used to be a disabled "Run review" with no
-   * destination and no line explaining why — a dead end directly above an
-   * enabled "Choose style" on the card below it.
+   * Style needs no profile: without one it checks the document against itself.
+   * The card says so and runs that check; the setup list still offers a profile.
    */
   if (profile === null) {
     return {
       status: "neutral",
-      statusText: "Unavailable",
-      metadata: "No style profile yet",
-      primaryAction: { label: "Choose style", disabled: false, destination: "profile" },
+      statusText: "Not checked",
+      metadata: "Consistency checks only until you add a profile",
+      primaryAction: { label: "Run review", disabled: false, destination: "review" },
     };
   }
 

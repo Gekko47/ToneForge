@@ -181,10 +181,10 @@ describe("computeHomeCards — deterministic (spec §11.1)", () => {
     expect(cards.deterministic.profileLabel).toBe("House Style r3");
   });
 
-  it("offers Choose style when no deterministic profile exists", () => {
+  it("offers a consistency review when no deterministic profile exists", () => {
     /*
-     * The empty state answers exactly as the tone line does: one guidance line
-     * and one enabled route to the page that creates the style.
+     * Style runs without a profile, so the card offers that run rather than
+     * calling the lens unavailable.
      */
     const cards = computeHomeCards(
       homeState({
@@ -192,11 +192,11 @@ describe("computeHomeCards — deterministic (spec §11.1)", () => {
         activeDeterministicProfile: null,
       }),
     );
-    expect(cards.deterministic.statusText).toBe("Unavailable");
-    expect(cards.deterministic.metadata).toBe("No style profile yet");
-    expect(cards.deterministic.primaryAction.label).toBe("Choose style");
+    expect(cards.deterministic.statusText).toBe("Not checked");
+    expect(cards.deterministic.metadata).toBe("Consistency checks only until you add a profile");
+    expect(cards.deterministic.primaryAction.label).toBe("Run review");
     expect(cards.deterministic.primaryAction.disabled).toBe(false);
-    expect(cards.deterministic.primaryAction.destination).toBe("profile");
+    expect(cards.deterministic.primaryAction.destination).toBe("review");
   });
 
   it("invites a review, not a style, once a profile exists and no scan has run", () => {

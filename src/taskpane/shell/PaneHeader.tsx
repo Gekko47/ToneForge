@@ -245,7 +245,8 @@ export function PaneHeader({
                 <dt className={styles.markerLabel}>{marker.label}</dt>
               ) : null}
               <dd className={styles.markerValue} title={marker.title}>
-                {marker.tone !== undefined ? (
+                {/* A neutral value is a name, not a status: text can truncate, a pill clips. */}
+                {marker.tone !== undefined && marker.tone !== "neutral" ? (
                   <Badge appearance="tint" color={TONE_COLOR[marker.tone]} shape="rounded">
                     {marker.value}
                   </Badge>

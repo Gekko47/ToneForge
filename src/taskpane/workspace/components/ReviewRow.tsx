@@ -38,6 +38,8 @@ const useStyles = makeStyles({
     display: "flex",
     flexDirection: "column",
     alignItems: "flex-start",
+    /* Takes the rest of the row, so the chevron stays beside it, not below. */
+    flex: "1 1 0",
     minWidth: 0,
   },
   headline: {

@@ -2144,7 +2144,7 @@ export function findDelimiterPairingIssues(options: LanguageCheckOptions): Findi
   const findings: Finding[] = [];
 
   let lineStart = 0;
-  text.split("\n").forEach((line) => {
+  text.split(/[\n\r\v]/).forEach((line) => {
     checks.forEach(([glyphs, label]) => {
       const offsets = glyphOffsets(line, glyphs);
       if (offsets.length % 2 === 0) return;

@@ -35,6 +35,7 @@ export const FORMATTING_RULES: readonly DeterministicRule[] = [
       findFormattingPeerIssues({
         snapshot: ruleContext.context.formatting,
         capabilities: ruleContext.context.capabilities,
+        includeDirectOverrides: ruleContext.policy.profileFree === true,
       }) as unknown as DeterministicFinding[],
   },
 ];

@@ -43,7 +43,7 @@
   "src/taskpane/troubleshooting/checks.ts": 542,
   "src/types/office.d.ts": 526,
   "src/word/analysisAcquisition.ts": 1845,
-  "src/word/capabilityProbe.ts": 648,
+  "src/word/capabilityProbe.ts": 647,
   "src/word/documentObserver.ts": 564,
   "src/word/documentReader.ts": 597,
   "src/word/revisionAdapter.ts": 1745,

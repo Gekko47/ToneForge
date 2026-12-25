@@ -39,7 +39,7 @@ function homeState(): HomeState {
           id: "deterministicProfile",
           label: "Style profile",
           ready: false,
-          blocked: "Style review is unavailable until a style profile exists.",
+          blocked: "Style checks consistency only until a style profile exists.",
           destination: "profile",
           control: "Style profile → Save draft",
         },

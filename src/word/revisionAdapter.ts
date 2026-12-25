@@ -27,6 +27,7 @@ import {
 import { type BodyTextViews, readBodyTextViews } from "./documentReader";
 import { type WordCapabilities } from "./capabilityProbe";
 import { resolveBreakEnums } from "./breakEnums";
+import { underlineFlag } from "./formattingReader";
 import { isProtectedNode } from "../rules/protection";
 import type { DocumentNode } from "../core/domain/DocumentSnapshot";
 import type { GovernanceProfile } from "../core/domain/GovernanceProfile";
@@ -59,7 +60,6 @@ export type RequiredChangeCapability = keyof Pick<
 
 /**
  * Every capability a change requires, from its type, range unit and payload.
- *
  * Preparation and the adapter's own preflight both read this one mapping, so a
  * plan cannot be armed by checking only the type while failing mid-apply on the
  * range unit or a payload sub-operation.
@@ -1333,7 +1333,7 @@ async function verifyLivePrecondition(
         fontColor: paragraph.font?.color ?? null,
         bold: paragraph.font?.bold ?? null,
         italic: paragraph.font?.italic ?? null,
-        underline: paragraph.font?.underline ?? null,
+        underline: underlineFlag(paragraph.font?.underline),
       },
     };
     const result = matchesChangePrecondition(change, liveState);

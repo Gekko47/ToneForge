@@ -11,7 +11,8 @@
  * Inline emphasis, cross-reference and footnote/endnote formatting are
  * excluded: `no run-level or note scope in the snapshot`. A paragraph the
  * existing `formatting/direct` rule reports on is skipped so this rule never
- * duplicates that finding on the same range. No profile field is read.
+ * duplicates that finding on the same range; where that rule does not run (no
+ * style profile) the caller keeps it in. No profile field is read.
  */
 import type { Finding } from "../core/domain/Finding";
 import type { FormattingParagraph, FormattingSnapshot } from "./formattingSnapshot";
@@ -29,6 +30,8 @@ export type { FormattingPeerCapabilities, PeerConsistencyKind } from "./peerCons
 export interface FormattingPeerCheckOptions {
   readonly snapshot: FormattingSnapshot;
   readonly capabilities?: FormattingPeerCapabilities;
+  /** True when `formatting/direct` will not run, so nothing else would report these. */
+  readonly includeDirectOverrides?: boolean;
 }
 
 const RULE_ID = "formatting/peerConsistency";
@@ -113,7 +116,9 @@ export function findFormattingPeerIssues(options: FormattingPeerCheckOptions): F
   if (capabilities.supportsStyles === false) return [];
   const peerClasses = new Map<string, PeerClass>();
   paragraphs.forEach((paragraph) => {
-    if (reportedByDirectRule(snapshot, paragraph)) return;
+    if (options.includeDirectOverrides !== true && reportedByDirectRule(snapshot, paragraph)) {
+      return;
+    }
     const descriptor = peerClassOf(paragraph);
     const existing = peerClasses.get(descriptor.key);
     if (existing === undefined)
@@ -123,7 +128,7 @@ export function findFormattingPeerIssues(options: FormattingPeerCheckOptions): F
   const findings: Finding[] = [];
   peerClasses.forEach((peerClass) => {
     findings.push(
-      ...compareParagraphProperties(peerClass, capabilities),
+      ...compareParagraphProperties(peerClass, capabilities, options.includeDirectOverrides),
       ...compareHeadingNumbering(peerClass),
       ...compareCaptionForm(peerClass),
     );

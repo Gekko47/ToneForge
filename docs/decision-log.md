@@ -7990,3 +7990,25 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   true.
 - **Evidence**: `scripts/validate-skills.mjs`, `tests/unit/scripts/validateSkills.test.ts` and
   `npm run skills:validate`.
+
+## ADR-0172 — Style reads are probed apart from style writes
+
+- **Status**: Accepted (2026-12-25). Amends ADR-0012.
+- **Context**: A review with no style profile reported nothing on a real desktop document. The probe
+  asked for `document.styles` and `Range.paragraphFormat`; that host rejects the first and has no
+  second, so `supportsStyles` and `supportsParagraphFormat` were false and no style name or alignment
+  was read. Word serves both through `document.getStyles()` and the `Paragraph` properties. Three more
+  defects hid findings: underline arrived as a string the finding schema refused, the quote-pairing
+  check did not split on `\r`, and in development builds StrictMode disposed the workspace store.
+- **Decision**:
+  1. `supportsStyleRead` and `supportsParagraphFormatRead` are probed in `word/readCapabilities.ts`.
+     `toAnalysisCapabilities` prefers them, so analysis reads what the host serves.
+  2. `supportsStyles` and `supportsParagraphFormat` keep their probes and still gate the revision
+     adapter. No write becomes possible that was refused before.
+  3. Underline is converted to a flag where it is read, for both the finding and the apply-time check.
+  4. With no profile, `formatting/peerConsistency` also compares paragraphs with manual font settings
+     and layout values of unknown origin, because no other rule will report them.
+- **Consequences**: Style findings appear on hosts where they were silent, including findings whose
+  correction Apply still refuses. Intentional one-off formatting is now reported as a difference.
+- **Evidence**: unit tests in `tests/unit/word/readCapabilities.test.ts`, and an assisted run in one
+  desktop Word using `tests/fixtures/live/`. This does not close any host gate (ADR-0051).
