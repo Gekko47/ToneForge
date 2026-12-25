@@ -22,6 +22,8 @@ export interface ReviewListProps {
   nameLens: boolean;
   /** Off while tracked editing is off: no row offers a change then. */
   quickFixes: boolean;
+  /** A change is being applied; the row buttons wait for it. */
+  busy?: boolean | undefined;
   onOpen: (key: string) => void;
   onQuickFix: (key: string) => void;
   onReopen: (key: string) => void;
@@ -40,6 +42,7 @@ export default function ReviewList({
   statuses,
   nameLens,
   quickFixes,
+  busy = false,
   onOpen,
   onQuickFix,
   onReopen,
@@ -72,6 +75,7 @@ export default function ReviewList({
                 high={item.priority === "high"}
                 status={statuses[item.key] ?? "open"}
                 quickFix={quickFixes ? quickFixOf(item) : undefined}
+                busy={busy}
                 onOpen={onOpen}
                 onQuickFix={onQuickFix}
                 onReopen={onReopen}

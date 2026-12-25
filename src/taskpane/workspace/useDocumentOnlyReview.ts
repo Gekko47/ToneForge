@@ -33,6 +33,8 @@ export interface DocumentOnlyReviewController {
   retry: () => void;
   /** Re-run the live scan now and return the fresh report (used after Apply). */
   rescan: () => Promise<DeterministicReviewReport | null>;
+  /** Scan again only if the text is no longer what the report was made from. */
+  refresh: () => Promise<void>;
 }
 
 function messageOf(cause: unknown): string {
@@ -103,6 +105,10 @@ function useDeterministicReview(
   const [report, setReport] = useState<DeterministicReviewReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const reportRef = useRef(report);
+  reportRef.current = report;
+  /* The latest rescan wins, whatever order they finish in. */
+  const latestRescan = useRef(0);
   const liftedRef = useRef(lifted);
   liftedRef.current = lifted;
   const request = lifted?.request ?? 0;
@@ -173,22 +179,37 @@ function useDeterministicReview(
 
   const rescan = useCallback(async (): Promise<DeterministicReviewReport | null> => {
     const runScan: ScanRunner = mode === "profile" ? runActiveProfileScan : runDocumentOnlyScan;
+    const turn = latestRescan.current + 1;
+    latestRescan.current = turn;
     setStatus("scanning");
     setError(null);
     try {
       const next = await runScan({});
+      if (latestRescan.current !== turn) return next;
       keep(next);
       setReport(next);
       setStatus("ready");
       return next;
     } catch (cause: unknown) {
+      if (latestRescan.current !== turn) return null;
       setError(messageOf(cause));
       setStatus("error");
       return null;
     }
   }, [mode, keep]);
 
-  return { status, report, error, retry, rescan };
+  const refresh = useCallback(async (): Promise<void> => {
+    const shown = reportRef.current;
+    if (shown === null) return;
+    try {
+      const snapshot = await getStructuredSnapshot();
+      if (snapshot.contentHash !== shown.documentIdentity.contentHash) await rescan();
+    } catch {
+      // The document is not readable right now; keep what is shown.
+    }
+  }, [rescan]);
+
+  return { status, report, error, retry, rescan, refresh };
 }
 
 export function useDocumentOnlyReview(): DocumentOnlyReviewController {

@@ -256,12 +256,15 @@ One page holds four lens tabs over one store. The list stays mounted while a fin
 | Warning strip                     | The first that applies: tracked editing off, items changed, tone out of date, limited coverage, no profile |
 | Tracked editing off               | No row offers a change; a decision that writes is replaced by **Turn on tracked editing**                  |
 | Decision made                     | The next open item; a result line with **Undo** (status) or **View** (document change)                     |
+| Change in progress                | The buttons that write are unavailable, with "Checking the document after the last change…"                |
+| Document edited                   | Style is scanned again by itself; an open finding stays open                                               |
+| Another lens chosen               | A finding or list sheet that the lens does not show is closed                                              |
 | Decision refused                  | The same item, with the refusal as an alert                                                                |
 | Text changed                      | "This text has changed." and **Re-check** in place of the decision                                         |
-| Fix it myself                     | The passage is selected in Word; **Re-check** and **Back**                                                 |
+| Fix it myself                     | The passage is selected in Word; **Re-check** and **Back**; then the result, on the sheet                  |
 | Unsaved wording                   | **Esc** or Back asks "Discard your wording?"                                                               |
 | Skipped, dismissed                | **Reopen** in the sheet and in the _Skipped_ view                                                          |
-| Fixed                             | Kept as read-only after a verified change                                                                  |
+| Fixed                             | Kept as read-only after a verified change or applied replacement                                           |
 
 ## AI run states (findings UX)
 

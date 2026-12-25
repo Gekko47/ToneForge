@@ -12,7 +12,7 @@ import { checkedFacts, coverageWarning } from "../checkedFacts";
 import { OutcomeLine } from "../components/DecisionFooter";
 import LensTabs, { LENSES, type Lens } from "../components/LensTabs";
 import ListSheet, { LIST_SHEET_TITLES, type ListSheetKind } from "../components/ListSheets";
-import ListStrip from "../components/ListStrip";
+import ListStrip, { listWarnings } from "../components/ListStrip";
 import ReviewList, { quickFixOf } from "../components/ReviewList";
 import RunBar from "../components/RunBar";
 import StatusLine, { type StatusView } from "../components/StatusLine";
@@ -21,18 +21,15 @@ import { placeIn } from "../place";
 import { profilePatchForGroup } from "../presenters/styleGroupItems";
 import { buildStyleSummaryRows } from "../presenters/styleGroupSummary";
 import { buildReviewLog } from "../reviewLog";
-import type { ResolutionOption } from "../resolutions";
+import type { ReportOutcome } from "../outcome";
 import SheetContent from "../SheetContent";
-import { isResolvedStatus, type ItemStatus } from "../statuses";
+import { isResolvedStatus, type EngineId, type ItemStatus } from "../statuses";
 import { useWorkspaceStyleReview } from "../useDocumentOnlyReview";
 import { useProfileAdoption } from "../useProfileAdoption";
 import { useRelatedItems } from "../useRelatedItems";
 import { useRunArea } from "../useRunArea";
-import { useSheetNavigation } from "../useSheetNavigation";
-import { useStyleQueue } from "../useStyleQueue";
-import { useSubstanceItems } from "../useSubstanceItems";
-import { useToneItems } from "../useToneItems";
-import { useToneReplacement } from "../useToneReplacement";
+import { useCloseOnLensChange, useSheetNavigation } from "../useSheetNavigation";
+import { useWorkspaceQueues } from "../useWorkspaceQueues";
 import type { AiRunRecord, ToneResult } from "../useWorkspaceShellState";
 import { useWorkspaceStale } from "../useWorkspaceStale";
 import { emptyMessage, IN_VIEW } from "../listView";
@@ -93,7 +90,8 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
   const stale = useWorkspaceStale({
     store,
     styleReport: style.report,
-    retryStyle: style.retry,
+    retryStyle: () => void style.rescan(),
+    refreshStyle: style.refresh,
     ...(props.readStructure === undefined ? {} : { readStructure: props.readStructure }),
     ...(props.contentSignal === undefined ? {} : { contentSignal: props.contentSignal }),
   });
@@ -115,7 +113,19 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
     items: lensItems,
     onLeave: () => closeRef.current(),
   });
-  const { report: onOutcome } = navigation;
+  /* A change to the document means the other reviews of it may be out of date. */
+  const report = navigation.report;
+  const { refresh } = style;
+  const { check } = stale;
+  const onOutcome = useCallback<ReportOutcome>(
+    (outcome) => {
+      report(outcome);
+      if (outcome.wrote !== true) return;
+      void refresh();
+      check();
+    },
+    [report, refresh, check],
+  );
 
   const { adopt: adoptProfile, dialog: profileDialog } = useProfileAdoption({
     onUpdateProfile,
@@ -123,34 +133,22 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
     store,
     onOutcome,
   });
-  const dispatchStyle = useStyleQueue({
-    report: style.report,
+  const queues = useWorkspaceQueues({
     store,
+    style,
     place,
-    rescan: style.rescan,
+    toneResult,
+    consistencyResult,
+    recheckSubstanceWithAi: area.substance.recheck,
     adoptProfile,
     canUpdateProfile: onUpdateProfile !== undefined,
     onOutcome,
   });
-  const substance = useSubstanceItems(consistencyResult, store, area.substance.recheck, onOutcome);
-  const toneReplacement = useToneReplacement(store, onOutcome);
-  const tone = useToneItems(toneResult, store, toneReplacement.open, onOutcome);
-  closeRef.current = () => {
-    toneReplacement.close();
-    substance.replacement.close();
-  };
+  const { select, substance, tone, toneReplacement, writing } = queues;
+  closeRef.current = queues.closePanels;
 
   const [choices, setChoices] = useState<Readonly<Record<string, string>>>({});
-  const [typed, setTyped] = useState<Readonly<Record<string, string>>>({});
   const [view, setView] = useState<StatusView>("Open");
-
-  function select(key: string, resolution: ResolutionOption): void {
-    const item = store.getSnapshot().items.find((entry) => entry.key === key);
-    if (item === undefined) return;
-    if (item.engine === "style") dispatchStyle(item, resolution);
-    else if (item.engine === "substance") substance.dispatch(item, resolution, typed[key]);
-    else tone.onResolution(item, resolution);
-  }
 
   /* Stable row callbacks, so a progress tick renders no row. */
   const actions = useRef({ select, items: lensItems });
@@ -170,10 +168,14 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
 
   const { trackedOn, trackedProblem, turnOnTracked, trackedOff } = useTrackedEditingSwitch();
 
-  function recheck(edited?: boolean): void {
+  /* From a sheet, only that finding's engine may send text again. */
+  function recheck(engine?: EngineId, edited?: boolean): void {
     stale.recheck();
+    if (engine !== undefined && engine !== "tone") return;
     if ((edited === true || area.tone.stale) && toneResult !== null) area.tone.recheck(toneResult);
   }
+
+  useCloseOnLensChange(lens, items, navigation);
 
   const openCounts = useMemo(
     () => openCountsOf(items, snapshot.statuses),
@@ -236,6 +238,7 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
     statuses: snapshot.statuses,
     nameLens: lens === "all",
     quickFixes: trackedOn,
+    busy: writing,
     onOpen: open,
     onQuickFix: quickFix,
     onReopen: undo,
@@ -295,35 +298,18 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
             }}
           />
           <ListStrip
-            warnings={[
-              !trackedOn && {
-                text:
-                  trackedProblem ??
-                  "Changes are made as tracked changes, and tracked editing is off.",
-                action: "Turn on",
-                onAction: turnOnTracked,
-              },
-              stale.staleCount > 0 && {
-                text: `${stale.staleCount} item${stale.staleCount === 1 ? "" : "s"} may have changed`,
-                action: "Re-check",
-                onAction: recheck,
-              },
-              toneStale && {
-                text: "The document has changed since the tone review.",
-                action: "Re-check",
-                onAction: recheck,
-              },
-              limited !== null && {
-                text: limited,
-                action: "Details",
-                onAction: () => navigation.openSheet("checked"),
-              },
-              !hasProfile && {
-                text: "Showing consistency checks only.",
-                action: "Create a style profile",
-                onAction: onOpenProfile,
-              },
-            ]}
+            warnings={listWarnings({
+              trackedOn,
+              trackedProblem,
+              turnOnTracked,
+              staleCount: stale.staleCount,
+              toneStale,
+              recheck: () => recheck(),
+              limited,
+              showChecked: () => navigation.openSheet("checked"),
+              hasProfile,
+              onOpenProfile,
+            })}
           />
           {style.status === "idle" || style.status === "scanning" ? (
             <LoadingState label="Checking the document…" />
@@ -367,12 +353,22 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
                 : null
           }
           changed={stale.staleKeys.has(openEntry.key)}
-          onRecheck={recheck}
+          onRecheck={(edited) => recheck(openEntry.engine, edited)}
+          progress={[
+            ...area.bar.running.map((line) => `${line.label}: ${line.stage}`),
+            ...area.bar.notes,
+          ]}
+          problems={[
+            ...area.bar.errors,
+            ...area.bar.failures.map((fail) => `${fail.label} did not finish: ${fail.reason}`),
+            ...(style.error === null ? [] : [style.error]),
+          ]}
+          writing={writing}
           trackedOff={trackedOff}
           choice={choices[openEntry.key]}
           onChoose={(id) => setChoices((current) => ({ ...current, [openEntry.key]: id }))}
-          typedNote={typed[openEntry.key] ?? ""}
-          onTypedNote={(text) => setTyped((current) => ({ ...current, [openEntry.key]: text }))}
+          typedNote={queues.typed[openEntry.key] ?? ""}
+          onTypedNote={(text) => queues.setTyped(openEntry.key, text)}
         />
       ) : navigation.sheet !== null ? (
         <ListSheet

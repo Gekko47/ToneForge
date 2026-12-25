@@ -7,6 +7,8 @@ const MAX_EXCERPT = 240;
 export interface SpanInput {
   readonly role: ReviewPassage["role"];
   readonly text: string;
+  /** The document words the span holds, when `text` describes them instead. */
+  readonly quoted?: string | undefined;
   readonly nodeId?: string | undefined;
   readonly start?: number | undefined;
   readonly end?: number | undefined;
@@ -18,7 +20,12 @@ export function spanPassage(input: SpanInput): ReviewPassage {
   const { start, end, nodeId } = input;
   const found = start === undefined || end === undefined ? null : input.place?.(nodeId, start, end);
   // A structure read before an edit can point at other words; never quote those.
-  const placed = found !== null && found !== undefined && agrees(found, input.text) ? found : null;
+  const placed =
+    found !== null &&
+    found !== undefined &&
+    agrees(found, input.quoted?.length ? input.quoted : input.text)
+      ? found
+      : null;
   const label = placed?.section ?? input.fallbackLabel;
   const excerpt = (placed?.excerpt ?? input.text).slice(0, MAX_EXCERPT);
   const mark = placed === null ? wholeToken(excerpt) : placed.mark;

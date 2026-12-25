@@ -12,7 +12,7 @@
 import { ENGINE_IDS, type EngineId } from "./statuses";
 import { ItemStatusSchema, type ItemStatus, isResolvedStatus } from "./statuses";
 import type { ReviewItem } from "./reviewItem";
-import { IGNORE_RELOCATION_TOLERANCE } from "../occurrenceIdentity";
+import { carryOver } from "./carryOver";
 
 export interface WorkspaceCounts {
   /** Items that are not fixed, acknowledged or marked not an issue. */
@@ -56,6 +56,8 @@ export interface WorkspaceStore {
    * longer reports it. Session only. An item that returns is open again.
    */
   settle(key: string, note?: string): void;
+  /** Told when a re-scan moves items to new keys, before the change publishes. */
+  subscribeRenames(listener: (renames: ReadonlyMap<string, string>) => void): () => void;
   /** Drop one engine's items, including settled ones and their excerpts. */
   clear(engine: EngineId): void;
   getStatus(key: string): ItemStatus | undefined;
@@ -72,29 +74,6 @@ const PROGRESS_THROTTLE_MS = 100;
 
 function emptyByEngine(): Record<EngineId, ReviewItem[]> {
   return { style: [], tone: [], substance: [] };
-}
-
-/**
- * The unmatched item that is the same occurrence at a new offset, when exactly
- * one is nearest. A tie leaves the status where it was: guessing would hide the
- * wrong occurrence.
- */
-function relocated(
-  previous: ReviewItem,
-  candidates: readonly ReviewItem[],
-): ReviewItem | undefined {
-  const { anchor } = previous;
-  if (anchor === undefined) return undefined;
-  const near = candidates
-    .flatMap((item) => {
-      if (item.anchor?.identity !== anchor.identity) return [];
-      const distance = Math.abs(item.anchor.offset - anchor.offset);
-      return distance <= IGNORE_RELOCATION_TOLERANCE ? [{ item, distance }] : [];
-    })
-    .sort((left, right) => left.distance - right.distance);
-  const [first, second] = near;
-  if (first === undefined || first.distance === second?.distance) return undefined;
-  return first.item;
 }
 
 function sectionMatches(item: ReviewItem, section: string): boolean {
@@ -134,6 +113,7 @@ export function createWorkspaceStore(): WorkspaceStore {
   let notes: Record<string, string> = {};
   let progressByEngine: Partial<Record<EngineId, EngineProgress>> = {};
   const listeners = new Set<() => void>();
+  const renameListeners = new Set<(renames: ReadonlyMap<string, string>) => void>();
   let disposed = false;
   let progressTimer: ReturnType<typeof setTimeout> | null = null;
   let pendingProgress: Partial<Record<EngineId, EngineProgress>> = {};
@@ -247,29 +227,21 @@ export function createWorkspaceStore(): WorkspaceStore {
   function setItems(engine: EngineId, items: readonly ReviewItem[]): void {
     if (disposed) return;
     const next = [...items];
-    const keys = new Set(next.map((item) => item.key));
-    const known = new Set(itemsByEngine[engine].map((item) => item.key));
-    const unmatched = next.filter((item) => !known.has(item.key));
-    itemsByEngine[engine].forEach((previous) => {
-      const status = statuses[previous.key] ?? "open";
-      if (keys.has(previous.key) || status === "open") return;
-      const moved = relocated(previous, unmatched);
-      if (moved === undefined) return;
-      unmatched.splice(unmatched.indexOf(moved), 1);
-      statuses = { ...statuses, [moved.key]: status };
-      const note = notes[previous.key];
-      if (note !== undefined) notes = { ...notes, [moved.key]: note };
+    const carried = carryOver({
+      previous: itemsByEngine[engine],
+      next,
+      settled: settled[engine],
+      statuses,
+      notes,
     });
-    // A settled item that is reported again was not fixed after all.
-    settled[engine]
-      .filter((item) => keys.has(item.key))
-      .forEach((item) => {
-        statuses = { ...statuses, [item.key]: "open" };
-        notes = { ...notes, [item.key]: "Changes were applied; this is still reported." };
-      });
-    settled = { ...settled, [engine]: settled[engine].filter((item) => !keys.has(item.key)) };
+    const { matched } = carried;
+    statuses = carried.statuses;
+    notes = carried.notes;
+    settled = { ...settled, [engine]: carried.settled };
     itemsByEngine = { ...itemsByEngine, [engine]: next };
     reconcile();
+    const renames = new Map([...matched].filter(([from, to]) => from !== to));
+    if (renames.size > 0) renameListeners.forEach((listener) => listener(renames));
     publish();
   }
 
@@ -366,6 +338,7 @@ export function createWorkspaceStore(): WorkspaceStore {
     }
     pendingProgress = {};
     listeners.clear();
+    renameListeners.clear();
   }
 
   return {
@@ -375,6 +348,12 @@ export function createWorkspaceStore(): WorkspaceStore {
     setItems,
     setStatus,
     settle,
+    subscribeRenames: (listener) => {
+      renameListeners.add(listener);
+      return () => {
+        renameListeners.delete(listener);
+      };
+    },
     clear,
     getStatus,
     getNote,

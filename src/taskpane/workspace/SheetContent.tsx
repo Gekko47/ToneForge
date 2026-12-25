@@ -8,10 +8,12 @@ import StyleSheetBody from "./components/StyleSheetBody";
 import SubstanceSheetBody from "./components/SubstanceSheetBody";
 import ToneSheetBody from "./components/ToneSheetBody";
 import { useSheetStyles } from "./components/sheetStyles";
-import type { ResolutionOption } from "./resolutions";
+import { writesDocument, type ResolutionOption } from "./resolutions";
 import type { ReviewItem } from "./reviewItem";
 import type { ItemStatus } from "./statuses";
 import type { SheetNavigation } from "./useSheetNavigation";
+
+const WRITING = "Checking the document after the last change\u2026";
 
 /** Decisions that hand the passage to the author to edit in Word. */
 const EDITS_IN_WORD: ReadonlySet<string> = new Set(["tone-fix-myself", "substance-fix-myself"]);
@@ -27,6 +29,11 @@ export interface SheetContentProps {
   changed: boolean;
   /** `true` after the author's own edit, so a Tone finding is looked at again. */
   onRecheck: (edited?: boolean) => void;
+  /** What a re-check is doing or said, shown here as the list is hidden. */
+  progress: readonly string[];
+  problems: readonly string[];
+  /** A change is being applied, so another cannot start. */
+  writing: boolean;
   trackedOff: FooterState["trackedOff"];
   /** The form chosen in the body. */
   choice: string | undefined;
@@ -44,6 +51,9 @@ export default function SheetContent({
   panel,
   changed,
   onRecheck,
+  progress,
+  problems,
+  writing,
   trackedOff,
   choice,
   onChoose,
@@ -54,6 +64,19 @@ export default function SheetContent({
   const { position, count, previous, next } = navigation.neighbours;
   const selected = item.resolutions.find((entry) => entry.id === choice);
   const [editing, setEditing] = useState<string | null>(null);
+  /* The finding a re-check was asked from, so its result shows beside it. */
+  const [asked, setAsked] = useState<string | null>(null);
+  const resolutions = writing
+    ? item.resolutions.map((entry) =>
+        writesDocument(entry) ? { ...entry, enabled: false, disabledReason: WRITING } : entry,
+      )
+    : item.resolutions;
+
+  function recheck(edited: boolean): void {
+    setEditing(null);
+    setAsked(item.key);
+    onRecheck(edited);
+  }
 
   function decide(resolution: ResolutionOption): void {
     onSelect(resolution);
@@ -76,7 +99,7 @@ export default function SheetContent({
         <p className={styles.text}>
           {changed ? "This text has changed." : "Edit the passage in Word, then re-check."}
         </p>
-        <Button appearance="primary" onClick={() => onRecheck(mine)}>
+        <Button appearance="primary" onClick={() => recheck(mine)}>
           Re-check
         </Button>
         {mine ? (
@@ -88,7 +111,7 @@ export default function SheetContent({
     );
   }
 
-  const body = { item, onSelect };
+  const body = { item: { ...item, resolutions }, onSelect };
   return (
     <ReviewSheet
       item={item}
@@ -107,6 +130,21 @@ export default function SheetContent({
           ) : (
             <ToneSheetBody {...body} />
           )}
+          {asked === item.key ? (
+            <div className={styles.tight}>
+              {note === undefined ? null : <p className={styles.note}>{note}</p>}
+              {progress.map((line) => (
+                <p key={line} className={styles.note}>
+                  {line}
+                </p>
+              ))}
+              {problems.map((line) => (
+                <p key={line} role="alert" className={styles.note}>
+                  {line}
+                </p>
+              ))}
+            </div>
+          ) : null}
           <AboutFinding
             item={item}
             note={note}
@@ -114,12 +152,16 @@ export default function SheetContent({
             onOpenRelated={navigation.open}
           />
           <DecisionFooter
-            resolutions={item.resolutions}
+            resolutions={resolutions}
             onSelect={decide}
             selected={selected}
             notice={item.notice}
             blocked={blocked()}
-            outcome={navigation.outcome}
+            outcome={
+              navigation.outcome?.refused === true && navigation.outcome.key !== item.key
+                ? null
+                : navigation.outcome
+            }
             onUndo={navigation.undo}
             trackedOff={trackedOff}
           />

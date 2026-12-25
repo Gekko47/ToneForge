@@ -407,7 +407,8 @@ describe("ReviewWorkspace", () => {
 
     expect(await screen.findByText("1 item may have changed")).toBeInTheDocument();
     await press("Re-check");
-    expect(mocks.acquire).toHaveBeenCalledTimes(2);
+    // Three scans: on arrival, on focus as the text had moved, and on Re-check.
+    expect(mocks.acquire).toHaveBeenCalledTimes(3);
     expect(store.getStatus("substance-1")).toBe("needsRecheck");
     expect(screen.queryByText("1 item may have changed")).toBeNull();
   });

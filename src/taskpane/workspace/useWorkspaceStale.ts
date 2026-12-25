@@ -2,13 +2,12 @@
  * Local stale check for the review workspace (Batch 17 / W2.7b).
  *
  * When the pane regains focus, the document is re-read and diffed with
- * `diffBlocks`; open items whose passages point at changed blocks are counted
- * and the banner offers Re-check. The local re-check runs automatically: Style
- * re-scans and Substance items are marked `needsRecheck` without a provider
- * call (Batch 52 specialises the per-statement re-check).
+ * `diffBlocks`. Style re-scans by itself; Tone and Substance items whose quoted
+ * words have gone are counted, and the banner offers Re-check, which marks
+ * Substance items `needsRecheck` without a provider call.
  */
 import { getStructuredSnapshot } from "../../word/documentReader";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   buildStructure,
   diffBlocks,
@@ -49,6 +48,8 @@ export interface WorkspaceStaleOptions {
   /** Changes when a Style scan completes; a new scan resets the baseline. */
   styleReport: unknown;
   retryStyle: () => void;
+  /** Scan Style again if the text moved. */
+  refreshStyle?: () => Promise<void>;
   readStructure?: () => Promise<DocumentStructure>;
   /** Changes when the host reports the document content moved. */
   contentSignal?: number;
@@ -59,32 +60,87 @@ export interface WorkspaceStale {
   /** The items whose text moved since the baseline. */
   staleKeys: ReadonlySet<string>;
   recheck: () => void;
+  /** Look at the document again. */
+  check: () => void;
   /** The structure the baseline was taken from, for placing passages. */
   structure: DocumentStructure | null;
 }
 
-/** Track changed blocks and offer the local automatic Re-check. */
+type Items = ReturnType<WorkspaceStore["getSnapshot"]>["items"];
+
+/**
+ * The quoted words of the model findings. Style is scanned again instead, and a
+ * Tone passage without an offset is a description, not a quotation.
+ */
+function quotations(items: Items): { id: string; key: string; words: string }[] {
+  return items.flatMap((item) =>
+    item.engine === "style"
+      ? []
+      : item.passages.flatMap((passage, index) => {
+          const quoted = item.engine === "substance" || passage.locator.startOffset !== undefined;
+          const words = passage.excerpt.trim();
+          return quoted && words.length > 0
+            ? [{ id: `${item.key}:${index}`, key: item.key, words }]
+            : [];
+        }),
+  );
+}
+
+const textOf = (structure: DocumentStructure): string =>
+  structure.blocks.map((block) => block.text).join("\n");
+
+/** Track changed text and offer the local automatic Re-check. */
 export function useWorkspaceStale({
   store,
   styleReport,
   retryStyle,
+  refreshStyle,
   readStructure = readDocumentStructure,
   contentSignal = 0,
 }: WorkspaceStaleOptions): WorkspaceStale {
   const [staleKeys, setStaleKeys] = useState<ReadonlySet<string>>(() => new Set<string>());
   const [structure, setStructure] = useState<DocumentStructure | null>(null);
   const baselineRef = useRef<DocumentStructure | null>(null);
+  /* Quotations once found in the document, so their absence means a change. */
+  const seenRef = useRef(new Set<string>());
   const checkRef = useRef<() => Promise<void>>(async () => undefined);
+
+  /* The quotations that have gone from this text. */
+  function gone(current: DocumentStructure): string[] {
+    const now = textOf(current);
+    const then = baselineRef.current === null ? "" : textOf(baselineRef.current);
+    return quotations(store.getSnapshot().items).flatMap(({ id, key, words }) => {
+      if (now.includes(words)) {
+        seenRef.current.add(id);
+        return [];
+      }
+      return seenRef.current.has(id) || then.includes(words) ? [key] : [];
+    });
+  }
+  const goneRef = useRef(gone);
+  goneRef.current = gone;
+
+  /* Note each quotation as it arrives, while the baseline still holds it. */
+  useEffect(
+    () =>
+      store.subscribe(() => {
+        const baseline = baselineRef.current;
+        if (baseline !== null) goneRef.current(baseline);
+      }),
+    [store],
+  );
 
   useEffect(() => {
     if (styleReport === null || styleReport === undefined) return;
     let active = true;
     void readStructure()
-      .then((structure) => {
+      .then((next) => {
         if (!active) return;
-        baselineRef.current = structure;
-        setStructure(structure);
-        setStaleKeys(new Set<string>());
+        const changed = goneRef.current(next);
+        baselineRef.current = next;
+        goneRef.current(next);
+        setStructure(next);
+        setStaleKeys(new Set(changed));
       })
       .catch(() => undefined);
     return () => {
@@ -93,6 +149,7 @@ export function useWorkspaceStale({
   }, [styleReport, readStructure]);
 
   checkRef.current = async () => {
+    void refreshStyle?.();
     const baseline = baselineRef.current;
     if (baseline === null) return;
     try {
@@ -103,13 +160,15 @@ export function useWorkspaceStale({
       );
       const affected = store
         .getSnapshot()
-        .items.filter((item) =>
-          item.passages.some(
-            (passage) =>
-              passage.locator.nodeId !== undefined && changed.has(passage.locator.nodeId),
-          ),
+        .items.filter(
+          (item) =>
+            item.engine !== "style" &&
+            item.passages.some(
+              (passage) =>
+                passage.locator.nodeId !== undefined && changed.has(passage.locator.nodeId),
+            ),
         );
-      setStaleKeys(new Set(affected.map((item) => item.key)));
+      setStaleKeys(new Set([...affected.map((item) => item.key), ...goneRef.current(next)]));
     } catch {
       // The document is not readable right now; keep the last known state.
     }
@@ -127,6 +186,10 @@ export function useWorkspaceStale({
     if (contentSignal > 0) void checkRef.current();
   }, [contentSignal]);
 
+  const check = useCallback((): void => {
+    void checkRef.current();
+  }, []);
+
   function recheck(): void {
     const snapshot = store.getSnapshot();
     snapshot.items.forEach((item) => {
@@ -134,9 +197,11 @@ export function useWorkspaceStale({
         store.setStatus(item.key, "needsRecheck", "The document changed; re-check this item.");
       }
     });
+    seenRef.current.clear();
+    baselineRef.current = null;
     setStaleKeys(new Set<string>());
     retryStyle();
   }
 
-  return { staleCount: staleKeys.size, staleKeys, recheck, structure };
+  return { staleCount: staleKeys.size, staleKeys, recheck, check, structure };
 }

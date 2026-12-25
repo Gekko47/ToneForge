@@ -7,6 +7,8 @@ export interface Outcome {
   readonly refused?: boolean | undefined;
   /** Offered for status changes only; document changes are undone in Word. */
   readonly undo?: boolean | undefined;
+  /** The document changed, so the reviews of it need looking at again. */
+  readonly wrote?: boolean | undefined;
   readonly view?: (() => void) | undefined;
 }
 

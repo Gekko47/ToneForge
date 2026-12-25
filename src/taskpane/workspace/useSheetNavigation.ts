@@ -23,6 +23,8 @@ export interface SheetNavigation {
   /** The open items around the open one, in list order. */
   neighbours: { position: number; count: number; previous?: string; next?: string };
   undo: (key: string) => void;
+  /** Close without asking: the page now shows something else. */
+  dismiss: () => void;
   /** Wording that leaving would lose. */
   setDirty: (dirty: boolean) => void;
   /** Set while the sheet is asking whether to leave. */
@@ -58,10 +60,27 @@ export function useSheetNavigation({
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
   const dirty = useRef(false);
   const root = useRef<HTMLDivElement | null>(null);
-  const restore = useRef<{ scroll: number; row: string | null } | null>(null);
+  const restore = useRef<{ scroll: number; row: string | null; from: HTMLElement | null } | null>(
+    null,
+  );
   const announce = useShellAnnouncer();
   const live = useRef({ items, openKey, sheet, onLeave });
   live.current = { items, openKey, sheet, onLeave };
+
+  /* A re-scan can move the open finding to a new key; follow it. */
+  useEffect(
+    () =>
+      store.subscribeRenames((renames) => {
+        const follow = (key: string): string => renames.get(key) ?? key;
+        setOpenKey((current) => (current === null ? null : follow(current)));
+        setOutcome((current) =>
+          current === null ? null : { ...current, key: follow(current.key) },
+        );
+        const saved = restore.current;
+        if (saved?.row != null) restore.current = { ...saved, row: follow(saved.row) };
+      }),
+    [store],
+  );
 
   /* The list this finding was opened from: minor differences, or the rest. */
   const sequence = useCallback((key: string): ReviewItem[] => {
@@ -82,7 +101,9 @@ export function useSheetNavigation({
   );
 
   const rememberList = useCallback((row: string | null): void => {
-    restore.current = { scroll: scrollerOf(root.current)?.scrollTop ?? 0, row };
+    const from =
+      row === null && document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    restore.current = { scroll: scrollerOf(root.current)?.scrollTop ?? 0, row, from };
   }, []);
 
   /* Run now, or ask first when wording would be lost. */
@@ -90,6 +111,8 @@ export function useSheetNavigation({
     const go = (): void => {
       dirty.current = false;
       setLeaving(null);
+      // A refusal belongs to the finding being left.
+      setOutcome((current) => (current?.refused === true ? null : current));
       live.current.onLeave();
       action();
     };
@@ -99,7 +122,8 @@ export function useSheetNavigation({
 
   const open = useCallback(
     (key: string): void => {
-      if (live.current.openKey === null) rememberList(key);
+      // From a list sheet, the way back is already remembered.
+      if (live.current.openKey === null && live.current.sheet === null) rememberList(key);
       leave(() => setOpenKey(key));
     },
     [leave, rememberList],
@@ -123,6 +147,14 @@ export function useSheetNavigation({
     });
   }, [leave]);
 
+  const dismiss = useCallback((): void => {
+    restore.current = null;
+    leave(() => {
+      setOpenKey(null);
+      setSheet(null);
+    });
+  }, [leave]);
+
   /* Back on the list: same scroll position, focus on the row or its successor. */
   useEffect(() => {
     const saved = restore.current;
@@ -133,6 +165,10 @@ export function useSheetNavigation({
     const rows = [...(root.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
     const order = orderItems(live.current.items).map((item) => item.key);
     const from = saved.row === null ? -1 : order.indexOf(saved.row);
+    if (saved.from?.isConnected === true) {
+      saved.from.focus();
+      return;
+    }
     const target =
       rows.find((row) => row.dataset["row"] === saved.row) ??
       rows.find((row) => order.indexOf(row.dataset["row"] ?? "") > from) ??
@@ -179,6 +215,7 @@ export function useSheetNavigation({
     open,
     openSheet,
     back,
+    dismiss,
     neighbours: {
       position,
       count: around.length,
@@ -194,4 +231,22 @@ export function useSheetNavigation({
       root.current = element;
     }, []),
   };
+}
+
+/** Another lens: an open finding or list sheet from elsewhere does not stay. */
+export function useCloseOnLensChange(
+  lens: "all" | ReviewItem["engine"],
+  items: readonly ReviewItem[],
+  navigation: SheetNavigation,
+): void {
+  const shown = useRef(lens);
+  useEffect(() => {
+    if (shown.current === lens) return;
+    shown.current = lens;
+    const engine = items.find((item) => item.key === navigation.openKey)?.engine;
+    if (navigation.sheet === null && (engine === undefined || lens === "all" || engine === lens)) {
+      return;
+    }
+    navigation.dismiss();
+  });
 }

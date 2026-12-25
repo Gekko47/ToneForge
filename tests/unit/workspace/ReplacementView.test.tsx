@@ -86,6 +86,26 @@ describe("ReplacementView", () => {
     expect(screen.getByRole("button", { name: "Allow" })).toBeInTheDocument();
   });
 
+  it("restores what was typed while the suggestion was on its way", async () => {
+    let answer = (_text: string): void => undefined;
+    const slow = (): Promise<{ text: string; message: null }> =>
+      new Promise((resolve) => (answer = (text) => resolve({ text, message: null })));
+    show({
+      suggestion: { provider: "OpenRouter", allowed: true, onAllow: vi.fn(), request: slow },
+    });
+
+    type("We will deliver in March.");
+    fireEvent.click(screen.getByRole("button", { name: "Ask for a suggested rewrite" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send and ask" }));
+    type("We will deliver early in March.");
+    await act(async () => answer("Delivery is due in March."));
+    fireEvent.click(screen.getByRole("button", { name: "Restore my text" }));
+
+    expect(screen.getByRole("textbox", { name: "Replacement wording" })).toHaveValue(
+      "We will deliver early in March.",
+    );
+  });
+
   it("offers no Apply while tracked editing is off", () => {
     show({ trackedOff: { onTurnOn: vi.fn() } });
 

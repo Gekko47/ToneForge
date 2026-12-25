@@ -90,6 +90,10 @@ export default function ReplacementView({
   const [asking, setAsking] = useState(false);
   /* The author's text from before a suggestion replaced it. */
   const [before, setBefore] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  /* The wording as it is when an answer arrives, not when it was asked for. */
+  const latestText = useRef(text);
+  latestText.current = text;
   const [note, setNote] = useState<string | null>(null);
   const checkRef = useRef(onCheck);
   checkRef.current = onCheck;
@@ -123,7 +127,7 @@ export default function ReplacementView({
       const answer = await control.request();
       setNote(answer.message);
       if (answer.text !== null) {
-        setBefore(text);
+        setBefore(latestText.current);
         show(answer.text);
         setCheck(checkRef.current(answer.text));
       }
@@ -159,15 +163,16 @@ export default function ReplacementView({
     : (blocked ?? (needsTick && !acknowledged ? "Tick the box to apply it." : null));
 
   function footer(): React.ReactNode {
-    if (discard !== undefined) {
+    const asked = cancelling ? { onDiscard: onClose, onKeep: () => setCancelling(false) } : discard;
+    if (asked !== undefined) {
       return (
         <>
           <p className={shared.text}>Discard your wording?</p>
           <div className={shared.row}>
-            <Button appearance="primary" onClick={discard.onDiscard}>
+            <Button appearance="primary" onClick={asked.onDiscard}>
               Discard
             </Button>
-            <Button onClick={discard.onKeep}>Keep editing</Button>
+            <Button onClick={asked.onKeep}>Keep editing</Button>
           </div>
         </>
       );
@@ -232,7 +237,11 @@ export default function ReplacementView({
               Ask for a suggested rewrite
             </Button>
           ) : null}
-          <Button appearance="subtle" className={shared.quiet} onClick={onClose}>
+          <Button
+            appearance="subtle"
+            className={shared.quiet}
+            onClick={() => (dirty ? setCancelling(true) : onClose())}
+          >
             Cancel
           </Button>
         </div>
