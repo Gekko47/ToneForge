@@ -1,13 +1,15 @@
 /**
  * One-shot controller for the Style review (Batch 13 / D15, Batch 17).
  *
- * Starts one scan on mount, aborts it on unmount, and does not subscribe to the
+ * Starts one scan on mount (or reuses the lifted report while the text is
+ * unchanged), aborts it on unmount, and does not subscribe to the
  * document observer — typing in Word never triggers a rescan. `retry` starts a
  * fresh attempt only when the user asks for one. The workspace controller
  * chooses the active-profile review when a profile exists and reserves the
  * document-only policy for the genuinely profile-free path.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getStructuredSnapshot } from "../../word/documentReader";
 import { createGovernanceProfile } from "../../core/domain/GovernanceProfile";
 import { resolveResolvedPolicy, type ResolvedPolicy } from "../../core/domain/ResolvedPolicy";
 import { loadState } from "../../core/state/persistence";
@@ -69,22 +71,88 @@ async function runActiveProfileScan(options: {
 type ScanRunner = (options: { signal?: AbortSignal }) => Promise<DeterministicReviewReport>;
 type ReviewMode = "document-only" | "profile";
 
-function useDeterministicReview(mode: ReviewMode): DocumentOnlyReviewController {
+/** The last finished scan, held above the page so returning need not re-read. */
+export interface StyleScan {
+  readonly report: DeterministicReviewReport;
+  /** Mode and profile revision the report was made under. */
+  readonly key: string;
+  /** The last explicit scan request the report answers. */
+  readonly request: number;
+  /** When the scan finished. */
+  readonly at: string;
+}
+
+export interface StyleScanStore {
+  readonly scan: StyleScan | null;
+  readonly setScan: (scan: StyleScan) => void;
+  /** Bumped by an explicit *Scan now*. */
+  readonly request: number;
+}
+
+function scanKey(mode: ReviewMode): string {
+  if (mode === "document-only") return mode;
+  const profile = selectActiveProfile(loadState(), "deterministic");
+  return `${mode}:${profile?.id ?? ""}:${profile?.revision ?? 0}`;
+}
+
+function useDeterministicReview(
+  mode: ReviewMode,
+  lifted?: StyleScanStore,
+): DocumentOnlyReviewController {
   const [status, setStatus] = useState<DocumentOnlyReviewStatus>("idle");
   const [report, setReport] = useState<DeterministicReviewReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const liftedRef = useRef(lifted);
+  liftedRef.current = lifted;
+  const request = lifted?.request ?? 0;
+
+  const keep = useCallback(
+    (next: DeterministicReviewReport): void => {
+      const store = liftedRef.current;
+      store?.setScan({
+        report: next,
+        key: scanKey(mode),
+        request: store.request,
+        at: new Date().toISOString(),
+      });
+    },
+    [mode],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
     const runScan: ScanRunner = mode === "profile" ? runActiveProfileScan : runDocumentOnlyScan;
+    const cached = liftedRef.current?.scan ?? null;
+    const reusable =
+      attempt === 0 &&
+      cached !== null &&
+      cached.key === scanKey(mode) &&
+      cached.request === request;
+    if (reusable) {
+      setReport(cached.report);
+      setStatus("ready");
+      setError(null);
+      // A freshness check: read for itself, and scan only if the text moved.
+      void getStructuredSnapshot()
+        .then((snapshot) => {
+          if (active && snapshot.contentHash !== cached.report.documentIdentity.contentHash) {
+            setAttempt((value) => value + 1);
+          }
+        })
+        .catch(() => undefined);
+      return () => {
+        active = false;
+      };
+    }
     setStatus("scanning");
     setError(null);
     setReport(null);
     runScan({ signal: controller.signal })
       .then((next) => {
         if (!active) return;
+        keep(next);
         setReport(next);
         setStatus("ready");
       })
@@ -97,7 +165,7 @@ function useDeterministicReview(mode: ReviewMode): DocumentOnlyReviewController 
       active = false;
       controller.abort();
     };
-  }, [attempt, mode]);
+  }, [attempt, mode, request, keep]);
 
   const retry = useCallback(() => {
     setAttempt((value) => value + 1);
@@ -109,6 +177,7 @@ function useDeterministicReview(mode: ReviewMode): DocumentOnlyReviewController 
     setError(null);
     try {
       const next = await runScan({});
+      keep(next);
       setReport(next);
       setStatus("ready");
       return next;
@@ -117,7 +186,7 @@ function useDeterministicReview(mode: ReviewMode): DocumentOnlyReviewController 
       setStatus("error");
       return null;
     }
-  }, [mode]);
+  }, [mode, keep]);
 
   return { status, report, error, retry, rescan };
 }
@@ -127,6 +196,9 @@ export function useDocumentOnlyReview(): DocumentOnlyReviewController {
 }
 
 /** Workspace Style controller: profile-aware review when a profile is active. */
-export function useWorkspaceStyleReview(hasProfile: boolean): DocumentOnlyReviewController {
-  return useDeterministicReview(hasProfile ? "profile" : "document-only");
+export function useWorkspaceStyleReview(
+  hasProfile: boolean,
+  lifted?: StyleScanStore,
+): DocumentOnlyReviewController {
+  return useDeterministicReview(hasProfile ? "profile" : "document-only", lifted);
 }

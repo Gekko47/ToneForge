@@ -79,6 +79,25 @@ describe("ReviewItemSchema invariants", () => {
     expect(ReviewItemSchema.safeParse(raw({ resolutions: [inside] })).success).toBe(true);
   });
 
+  it("fits at most two decisions and two quiet actions, or four form choices", () => {
+    const decisions = (count: number, choice: boolean) =>
+      Array.from({ length: count }, (_entry, index) =>
+        makeResolution(`d${index}`, "edit", choice ? { choice: true } : {}),
+      );
+    const quiet = Array.from({ length: 3 }, (_entry, index) =>
+      makeResolution(`q${index}`, "acknowledge", { placement: "quiet" }),
+    );
+    const parse = (resolutions: ResolutionOption[]) =>
+      ReviewItemSchema.safeParse(raw({ resolutions })).success;
+
+    expect(parse(decisions(2, false))).toBe(true);
+    expect(parse(decisions(3, false))).toBe(false);
+    expect(parse(decisions(4, true))).toBe(true);
+    expect(parse(decisions(5, true))).toBe(false);
+    expect(parse(quiet.slice(0, 2))).toBe(true);
+    expect(parse(quiet)).toBe(false);
+  });
+
   it("requires a re-check spec and validates each mode", () => {
     const missing = ReviewItemSchema.safeParse(raw({ recheck: undefined }));
     expect(missing.success).toBe(false);

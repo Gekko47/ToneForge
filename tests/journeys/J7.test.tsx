@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from "react";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { __resetPersistedStore } from "../../src/taskpane/state/usePersistedState";
 import { AnnouncementProvider } from "../../src/taskpane/shell/announcementContext";
@@ -31,13 +31,16 @@ function JourneyHost(): React.ReactNode {
     <AnnouncementProvider>
       <WorkspaceStoreProvider>
         {open ? (
-          <WorkspaceRoute
-            page="workspace"
-            hasProfile={false}
-            onBack={() => setOpen(false)}
-            onOpenProfile={() => undefined}
-            onOpenSettings={() => undefined}
-          />
+          <>
+            <button onClick={() => setOpen(false)}>Leave</button>
+            <WorkspaceRoute
+              page="workspace"
+              hasProfile={false}
+              onNavigate={() => undefined}
+              onOpenProfile={() => undefined}
+              onOpenSettings={() => undefined}
+            />
+          </>
         ) : (
           <button onClick={() => setOpen(true)}>Review document</button>
         )}
@@ -57,18 +60,21 @@ describe("J7 — continue triage after a pause", () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     render(<JourneyHost />);
-    const card = await screen.findByRole("article", { name: /This date is ambiguous/ });
-    await counter.user.click(within(card).getByRole("button", { name: /This date is ambiguous/ }));
-    await counter.user.click(within(card).getByRole("button", { name: "Acknowledge and skip" }));
-    const counts = screen.getByText(/open · \d+ resolved/).textContent;
-    expect(counts).toContain("1 resolved");
-    await counter.user.click(screen.getByRole("button", { name: /Back/ }));
+    await counter.user.click(
+      (await screen.findAllByRole("button", { name: /This date is ambiguous/ }))[0]!,
+    );
+    await counter.user.click(screen.getByRole("button", { name: "Acknowledge and skip" }));
+    await counter.user.click(screen.getByRole("button", { name: "Style" }));
+    const counts = screen.getByText(/^\d+ of \d+$/).textContent ?? "";
+    expect(counts).toMatch(/^1 of /);
+    await counter.user.click(screen.getByRole("button", { name: "Leave" }));
     counter.reset();
 
     await counter.user.click(screen.getByRole("button", { name: "Review document" }));
-    expect(await screen.findByText(counts ?? "")).toBeInTheDocument();
+    expect(await screen.findByText(counts)).toBeInTheDocument();
     expect(counter.count).toBe(1);
-    await counter.user.click(screen.getByRole("button", { name: "Copy log" }));
+    await counter.user.click(screen.getByRole("button", { name: "Showing: Open" }));
+    await counter.user.click(await screen.findByRole("menuitem", { name: "Copy review log" }));
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining("This date is ambiguous"));
   });
 });

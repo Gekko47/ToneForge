@@ -25,9 +25,9 @@ This file is the evidence record only.
 | 4.2 Migration v10 → v11                                   | [`src/core/state/migration.ts`](../src/core/state/migration.ts:263), `STORAGE_KEY = ToneForge.State.v11`                                                 |
 | 4.3 Publish-in-place                                      | [`publishDraft()`](../src/core/domain/ProfileRecord.ts:193)                                                                                              |
 | 4.4 `settings.autoScan` gates the observer                | [`src/taskpane/shell/PaneRouter.tsx:525`](../src/taskpane/shell/PaneRouter.tsx:525)                                                                      |
-| 5.5 Ignored list with Restore                             | [`src/taskpane/components/IgnoredFindings.tsx`](../src/taskpane/components/IgnoredFindings.tsx)                                                          |
+| 5.5 Ignored list with Restore                             | `src/taskpane/components/IgnoredFindings.tsx`                                                                                                            |
 | 5.6 Mandatory/advisory summary                            | [`src/taskpane/findingsSummary.ts`](../src/taskpane/findingsSummary.ts)                                                                                  |
-| 5.7 Coverage as its own section                           | [`src/taskpane/components/CoverageBanner.tsx`](../src/taskpane/components/CoverageBanner.tsx)                                                            |
+| 5.7 Coverage as its own section                           | `src/taskpane/components/CoverageBanner.tsx`                                                                                                             |
 | 5.8 Auto-preview on a full scan                           | [`src/taskpane/autoPreview.ts`](../src/taskpane/autoPreview.ts:42)                                                                                       |
 | 5.10 Safe Reformat removed from the page                  | No longer rendered                                                                                                                                       |
 | 6.1 Semantic fields removed from the deterministic editor | [`ProfileFormValues`](../src/taskpane/components/ProfileEditor.tsx:43)                                                                                   |
@@ -43,12 +43,12 @@ This file is the evidence record only.
 
 ## Shipped partially
 
-| Plan item                      | What is missing                                                                                                                                                                                                                                              |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 3.1 Navigation guard           | [`src/word/navigationGuard.ts`](../src/word/navigationGuard.ts) exists and is unit-tested, but nothing imports it. [`FindingDetail`](../src/taskpane/components/FindingDetail.tsx:94) calls [`navigateToFinding`](../src/word/sourceLocator.ts:40) directly. |
-| 8.1 Learn Style                | Moved and working, but no pasted-source-text box — only "Learn from current document".                                                                                                                                                                       |
-| 9.2 Consistency results format | Button label correct; no prev/next stepping, no auto-navigate.                                                                                                                                                                                               |
-| 12.3 Troubleshooting           | Six checks exist; the three named in the plan are absent.                                                                                                                                                                                                    |
+| Plan item                      | What is missing                                                                                                                                                                                           |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3.1 Navigation guard           | [`src/word/navigationGuard.ts`](../src/word/navigationGuard.ts) exists and is unit-tested, but nothing imports it. `FindingDetail` calls [`navigateToFinding`](../src/word/sourceLocator.ts:40) directly. |
+| 8.1 Learn Style                | Moved and working, but no pasted-source-text box — only "Learn from current document".                                                                                                                    |
+| 9.2 Consistency results format | Button label correct; no prev/next stepping, no auto-navigate.                                                                                                                                            |
+| 12.3 Troubleshooting           | Six checks exist; the three named in the plan are absent.                                                                                                                                                 |
 
 ## Not built
 

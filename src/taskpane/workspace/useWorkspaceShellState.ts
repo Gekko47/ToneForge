@@ -7,9 +7,10 @@
  * consent-gated run. The semantic status and session are lifted for the same
  * reason. Nothing here is persisted or logged.
  */
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import type { DocumentStructure } from "../../analysis/structure";
 import type { ToneReport } from "../../analysis/tone/contracts/report";
+import type { StyleScan } from "./useDocumentOnlyReview";
 import { registerFeatureWork } from "../settings/aiConsentActions";
 import type { ConsistencyReport } from "../../analysis/consistency/contracts/report";
 import type { SemanticFailureCode } from "../../analysis/semantic/failures";
@@ -35,7 +36,37 @@ export interface ToneResult {
   blocks: DocumentStructure["blocks"];
 }
 
+/** What the pane header and Home show about the workspace. */
+export interface WorkspaceSummary {
+  open: number;
+  openByLens: { style: number; tone: number; substance: number };
+  scanning: boolean;
+  running: boolean;
+  stale: boolean;
+  error: "none" | "scan" | "host";
+  finishedAt: string | null;
+  sheetOpen: boolean;
+}
+
+/** The last finished AI run, for the run bar's result line. */
+export interface AiRunRecord {
+  words: number | null;
+  at: string;
+}
+
 export interface WorkspaceShellState {
+  styleScan: StyleScan | null;
+  setStyleScan: Dispatch<SetStateAction<StyleScan | null>>;
+  /** Bumped by *Scan now*; the workspace re-scans when it changes. */
+  scanRequest: number;
+  requestScan: () => void;
+  /** Bumped when the host reports the content moved under a workspace page. */
+  contentSignal: number;
+  signalContentChange: () => void;
+  workspaceSummary: WorkspaceSummary | null;
+  setWorkspaceSummary: Dispatch<SetStateAction<WorkspaceSummary | null>>;
+  aiRun: AiRunRecord | null;
+  setAiRun: Dispatch<SetStateAction<AiRunRecord | null>>;
   toneResult: ToneResult | null;
   setToneResult: Dispatch<SetStateAction<ToneResult | null>>;
   consistencyResult: ConsistencyReport | null;
@@ -88,8 +119,25 @@ export function useWorkspaceShellState(): WorkspaceShellState {
    * owns what survives a navigation.
    */
   const [semanticSession, setSemanticSession] = useState<SemanticReviewSession | null>(null);
+  const [styleScan, setStyleScan] = useState<StyleScan | null>(null);
+  const [scanRequest, setScanRequest] = useState(0);
+  const requestScan = useCallback(() => setScanRequest((value) => value + 1), []);
+  const [contentSignal, setContentSignal] = useState(0);
+  const signalContentChange = useCallback(() => setContentSignal((value) => value + 1), []);
+  const [workspaceSummary, setWorkspaceSummary] = useState<WorkspaceSummary | null>(null);
+  const [aiRun, setAiRun] = useState<AiRunRecord | null>(null);
 
   return {
+    styleScan,
+    setStyleScan,
+    scanRequest,
+    requestScan,
+    contentSignal,
+    signalContentChange,
+    workspaceSummary,
+    setWorkspaceSummary,
+    aiRun,
+    setAiRun,
     toneResult,
     setToneResult,
     consistencyResult,

@@ -349,7 +349,7 @@ working approve-through-gate flow rather than replacing it.
 ### UX-1 — "Go to item" for non-mutation findings
 
 `FindingDetail` already renders a **Go to text** button
-([`FindingDetail.tsx:216`](src/taskpane/components/FindingDetail.tsx:216)) wired through
+(`FindingDetail.tsx:216`) wired through
 `goToFinding` → `findingNavigation` → `navigateToFinding`, with a supersede guard so two
 rapid clicks cannot start two host navigations. That control is present for every finding,
 including detect-only ones.
@@ -423,7 +423,7 @@ diverge, but no flattening of a genuinely richer finding into a sparse one.
 ### UX-3 — Slimmer finding cards
 
 The current card prints six header tokens per row
-([`FindingDetail.tsx:171-174`](src/taskpane/components/FindingDetail.tsx:171)): source,
+(`FindingDetail.tsx:171-174`): source,
 "Document scan", severity, risk, status. For a typography substitution, source and
 "Document scan" are constant noise, and risk is `"none"` for nearly every deterministic
 finding.

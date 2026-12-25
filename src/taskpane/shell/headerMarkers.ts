@@ -12,7 +12,8 @@
  * shift between renders.
  */
 
-import type { StatusTone, ToneForgeStatus } from "../components/common/StatusBadge";
+import type { StatusTone } from "../components/common/StatusBadge";
+import type { WorkspaceSummary } from "../workspace/useWorkspaceShellState";
 
 /** The four severity tones a marker can carry (spec §15). */
 export type MarkerTone = StatusTone;
@@ -29,40 +30,6 @@ export interface PaneMarker {
   tone?: MarkerTone | undefined;
   /** Full value, shown on hover when `value` is truncated. */
   title?: string | undefined;
-}
-
-/** Scan phase, matching the observer's status union. */
-export type ScanPhase =
-  "notStarted" | "scanning" | "fresh" | "clean" | "stale" | "incomplete" | "failed";
-
-/** Input to the marker mapper for a review or home pane. */
-export interface ReviewHeaderInput {
-  /** The active deterministic profile name, or null when none is active. */
-  profileName: string | null;
-  /** The active deterministic profile revision, or null when none is active. */
-  profileRevision: number | null;
-  /** ISO timestamp of the last scan, or null when nothing has been scanned. */
-  lastScan: string | null;
-  /**
-   * The scopes the last scan actually examined, in the order they were read.
-   * Empty when nothing has been scanned, or when the scan covered the whole
-   * document and the scope is therefore not worth naming.
-   */
-  examinedScopes: readonly string[];
-  /** The current scan phase. */
-  phase: ScanPhase;
-  /** Whether the document has changed since the last scan. */
-  stale: boolean;
-  /** Whether the Word host is reachable. */
-  hostUnavailable: boolean;
-  /** Total deterministic findings from the last scan. */
-  findingCount: number;
-  /** Findings at "error" severity. */
-  errorCount: number;
-  /** Findings at "warning" severity. */
-  warningCount: number;
-  /** Whether the scan covered the whole document. */
-  coverageComplete: boolean;
 }
 
 /** Input to the marker mapper for a style editor pane. */
@@ -91,16 +58,6 @@ export interface SemanticReviewHeaderInput {
   styleRevision: number | null;
   /** The characters currently held for review, or null when nothing is held. */
   selectionChars: number | null;
-  /** Whether an LLM provider is configured. */
-  providerConfigured: boolean;
-}
-
-/** Input to the marker mapper for the Consistency Review pane. */
-export interface ConsistencyHeaderInput {
-  /** Whether a consistency run has produced a result. */
-  ran: boolean;
-  /** Whether the last run covered the whole document. */
-  complete: boolean;
   /** Whether an LLM provider is configured. */
   providerConfigured: boolean;
 }
@@ -161,36 +118,6 @@ export function semanticReviewHeaderMarkers(input: SemanticReviewHeaderInput): P
   return markers;
 }
 
-/** Derive header markers for the Consistency Review pane. */
-export function consistencyHeaderMarkers(input: ConsistencyHeaderInput): PaneMarker[] {
-  const markers: PaneMarker[] = [];
-
-  if (!input.providerConfigured) {
-    markers.push({
-      key: "provider",
-      label: "Provider",
-      value: "Required",
-      tone: "warning",
-      title: "The consistency check needs a configured LLM provider.",
-    });
-  }
-
-  markers.push({
-    key: "last-run",
-    label: "Last run",
-    value: input.ran ? (input.complete ? "Complete" : "Partial") : "Not run yet",
-    tone: input.ran ? (input.complete ? "success" : "warning") : "neutral",
-    /* Adds context to the visible label, including the not-yet-run state. */
-    title: input.ran
-      ? input.complete
-        ? "The whole document was compared."
-        : "The run did not compare the whole document."
-      : "The consistency check has not been run.",
-  });
-
-  return markers;
-}
-
 /** Derive header markers for the Governance pane. */
 export function governanceHeaderMarkers(input: GovernanceHeaderInput): PaneMarker[] {
   const markers: PaneMarker[] = [];
@@ -219,167 +146,6 @@ export function governanceHeaderMarkers(input: GovernanceHeaderInput): PaneMarke
       value: `${input.protectedRangeCount} range${input.protectedRangeCount === 1 ? "" : "s"}`,
       tone: "neutral",
       title: "Ranges the policy keeps out of the deterministic scan.",
-    });
-  }
-
-  return markers;
-}
-
-/** The status vocabulary label for a scan phase (spec §14). */
-const PHASE_STATUS: Readonly<Record<ScanPhase, ToneForgeStatus>> = {
-  notStarted: "Not checked",
-  scanning: "In progress",
-  fresh: "Complete",
-  clean: "Complete",
-  stale: "Stale",
-  incomplete: "Incomplete",
-  failed: "Error",
-};
-
-/**
- * Format an ISO timestamp as a local clock time, e.g. "16:04".
- *
- * The pane is a local surface: the user is looking at the document in front of
- * them, so the scan time is shown in their own clock rather than in UTC. A
- * timestamp that cannot be parsed yields "Unknown" rather than "Invalid Date",
- * which is what `Date` renders when it is handed a string it does not
- * understand.
- */
-function formatScanTime(iso: string): string {
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) {
-    return "Unknown";
-  }
-  return parsed.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-}
-
-/** A scope name as the reader sees it, e.g. "paragraphs" rather than "paragraph". */
-function scopeLabel(scope: string): string {
-  return scope.charAt(0).toUpperCase() + scope.slice(1);
-}
-
-/**
- * Derive header markers for a review or home pane.
- *
- * Order is stable: host error, then scan error, then staleness, then issue
- * counts, then coverage, then the profile. The most severe marker is always
- * first so the header's leftmost position carries the most urgent signal.
- *
- * The last scan and the examined scope are the two facts a reader needs to
- * judge whether the counts below them are about the document they are looking
- * at, so they lead the strip once the pane is healthy.
- */
-export function reviewHeaderMarkers(input: ReviewHeaderInput): PaneMarker[] {
-  const markers: PaneMarker[] = [];
-
-  if (input.hostUnavailable) {
-    markers.push({
-      key: "host",
-      label: "Word",
-      value: "Unavailable",
-      tone: "neutral",
-      title: "ToneForge cannot reach Word. The document has not changed.",
-    });
-  }
-
-  if (input.phase === "failed") {
-    markers.push({
-      key: "scan-error",
-      label: "Scan",
-      value: "Error",
-      tone: "danger",
-      title: "The last scan did not complete. Re-scan to get current findings.",
-    });
-  }
-
-  if (input.stale && input.phase !== "failed") {
-    markers.push({
-      key: "stale",
-      label: "Freshness",
-      value: "Stale",
-      tone: "warning",
-      title: "The document has changed since the last scan.",
-    });
-  }
-
-  if (input.phase === "scanning") {
-    markers.push({
-      key: "scanning",
-      label: "Scan",
-      value: "In progress",
-      tone: "neutral",
-      title: "The document is being scanned.",
-    });
-  }
-
-  if (input.lastScan !== null && input.phase !== "scanning") {
-    markers.push({
-      key: "last-scan",
-      label: "Last scan",
-      value: formatScanTime(input.lastScan),
-      tone: "neutral",
-      title: `Last scan at ${formatScanTime(input.lastScan)}.`,
-    });
-  }
-
-  if (input.examinedScopes.length > 0) {
-    markers.push({
-      key: "scope",
-      label: "Scope",
-      value: input.examinedScopes.map(scopeLabel).join(", "),
-      tone: "neutral",
-      title: `The last scan examined: ${input.examinedScopes.map(scopeLabel).join(", ")}.`,
-    });
-  }
-
-  if (input.phase === "fresh" && !input.stale && !input.hostUnavailable) {
-    if (input.findingCount > 0) {
-      markers.push({
-        key: "findings",
-        label: "Open",
-        value: `${input.findingCount} finding${input.findingCount === 1 ? "" : "s"}`,
-        tone: input.errorCount > 0 ? "danger" : input.warningCount > 0 ? "warning" : "neutral",
-        title:
-          input.errorCount > 0
-            ? `${input.errorCount} error${input.errorCount === 1 ? "" : "s"}, ${input.warningCount} warning${input.warningCount === 1 ? "" : "s"}`
-            : `${input.warningCount} warning${input.warningCount === 1 ? "" : "s"}`,
-      });
-    } else {
-      markers.push({
-        key: "clean",
-        label: "Open",
-        value: "No findings",
-        tone: "success",
-        title: "No findings from the last scan.",
-      });
-    }
-  }
-
-  if (input.phase === "fresh" && !input.coverageComplete) {
-    markers.push({
-      key: "coverage",
-      label: "Coverage",
-      value: "Partial",
-      tone: "warning",
-      title: "The scan did not cover the whole document.",
-    });
-  }
-
-  if (input.profileName !== null) {
-    markers.push({
-      key: "profile",
-      label: "Style",
-      value:
-        input.profileRevision !== null
-          ? `${input.profileName} · r${input.profileRevision}`
-          : input.profileName,
-      tone: "neutral",
-      /*
-       * Present in every state, not only when a revision exists: the label
-       * hides below 370px, and a bare profile name says nothing about which
-       * revision of it is in force.
-       */
-      title: `Deterministic style profile: ${input.profileName}, revision ${input.profileRevision ?? "—"}.`,
     });
   }
 
@@ -460,7 +226,43 @@ export function settingsHeaderMarkers(input: SettingsHeaderInput): PaneMarker[] 
   return markers;
 }
 
-/** The status vocabulary label for a scan phase. */
-export function scanPhaseStatus(phase: ScanPhase): ToneForgeStatus {
-  return PHASE_STATUS[phase];
+/**
+ * Derive header markers for the Review workspace: at most two, worst first.
+ * The count is the list's own number, so the header cannot disagree with the
+ * page; an open sheet keeps only the warnings.
+ */
+export function workspaceHeaderMarkers(summary: WorkspaceSummary | null): PaneMarker[] {
+  if (summary === null) return [];
+  const markers: PaneMarker[] = [];
+  if (summary.error !== "none") {
+    const host = summary.error === "host";
+    markers.push({
+      key: "error",
+      value: host ? "Word unavailable" : "Scan error",
+      tone: "danger",
+      title: host
+        ? "ToneForge cannot reach Word. The document has not changed."
+        : "The last scan did not complete.",
+    });
+  }
+  if (summary.scanning || summary.running) {
+    markers.push({
+      key: "progress",
+      value: "In progress",
+      tone: "neutral",
+      title: "The document is being reviewed.",
+    });
+  } else if (summary.stale) {
+    markers.push({
+      key: "stale",
+      value: "Stale",
+      tone: "warning",
+      title: "The document has changed since the last review.",
+    });
+  }
+  if (!summary.sheetOpen && summary.finishedAt !== null) {
+    const value = `${summary.open} finding${summary.open === 1 ? "" : "s"}`;
+    markers.push({ key: "open", label: "Open", value, title: `${value} open in the list.` });
+  }
+  return markers.slice(0, 2);
 }

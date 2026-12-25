@@ -1,0 +1,121 @@
+/**
+ * One finding in the list: at most three text lines and one inline button.
+ * Memoised with stable callbacks, so progress ticks do not render rows.
+ */
+import React from "react";
+import { Badge, Button, makeStyles, tokens } from "@fluentui/react-components";
+import type { ItemStatus } from "../statuses";
+import { ITEM_STATUS_LABELS } from "../statuses";
+import { useSheetStyles } from "./sheetStyles";
+
+const useStyles = makeStyles({
+  root: {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "flex-start",
+    gap: tokens.spacingVerticalXXS,
+    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
+    paddingBottom: tokens.spacingVerticalS,
+    borderLeft: "3px solid transparent",
+    paddingLeft: tokens.spacingHorizontalS,
+  },
+  high: { borderLeftColor: tokens.colorStatusDangerForeground1 },
+  open: {
+    display: "flex",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: tokens.spacingHorizontalXS,
+    width: "100%",
+    height: "auto",
+    minHeight: "32px",
+    padding: 0,
+    textAlign: "left",
+    fontSize: tokens.fontSizeBase300,
+    lineHeight: tokens.lineHeightBase300,
+  },
+  words: {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "flex-start",
+    minWidth: 0,
+  },
+  headline: {
+    display: "-webkit-box",
+    WebkitBoxOrient: "vertical",
+    WebkitLineClamp: "2",
+    overflow: "hidden",
+    overflowWrap: "anywhere",
+    fontWeight: tokens.fontWeightSemibold,
+  },
+  where: {
+    color: tokens.colorNeutralForeground2,
+    fontSize: tokens.fontSizeBase200,
+    fontWeight: tokens.fontWeightRegular,
+    overflow: "hidden",
+    display: "-webkit-box",
+    WebkitBoxOrient: "vertical",
+    WebkitLineClamp: "1",
+    overflowWrap: "anywhere",
+  },
+});
+
+export interface ReviewRowProps {
+  itemKey: string;
+  headline: string;
+  /** "Substance · Section 2 and 5.2"; the lens name is left out on a lens tab. */
+  location: string;
+  high: boolean;
+  status: ItemStatus;
+  quickFix?: string | undefined;
+  onOpen: (key: string) => void;
+  onQuickFix: (key: string) => void;
+  onReopen: (key: string) => void;
+}
+
+function ReviewRow({
+  itemKey,
+  headline,
+  location,
+  high,
+  status,
+  quickFix,
+  onOpen,
+  onQuickFix,
+  onReopen,
+}: ReviewRowProps): React.ReactNode {
+  const styles = useStyles();
+  const shared = useSheetStyles();
+  const reopen = status === "acknowledged" || status === "notAnIssue";
+  return (
+    <li className={high ? `${styles.root} ${styles.high}` : styles.root} data-row={itemKey}>
+      <Button appearance="transparent" className={styles.open} onClick={() => onOpen(itemKey)}>
+        <span className={styles.words}>
+          {high ? <span className="sr-only">High priority: </span> : null}
+          <span className={styles.headline}>{headline}</span>
+          <span className={styles.where}>{location}</span>
+        </span>
+        <span aria-hidden="true">›</span>
+      </Button>
+      {status === "open" ? null : (
+        <div className={shared.row}>
+          <Badge appearance="outline" shape="rounded" color="informative">
+            {ITEM_STATUS_LABELS[status]}
+          </Badge>
+          {reopen ? (
+            <Button appearance="subtle" className={shared.quiet} onClick={() => onReopen(itemKey)}>
+              Reopen
+            </Button>
+          ) : null}
+        </div>
+      )}
+      {status === "open" && quickFix !== undefined ? (
+        <Button className={shared.natural} onClick={() => onQuickFix(itemKey)}>
+          {quickFix}
+        </Button>
+      ) : null}
+    </li>
+  );
+}
+
+export default React.memo(ReviewRow);

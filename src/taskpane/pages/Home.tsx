@@ -4,7 +4,7 @@ import FirstRunTips from "../components/FirstRunTips";
 import { ToneBadge } from "../components/common/StatusBadge";
 import type { TaskPaneDestination } from "../routes";
 import { setupBlockers } from "../setupStatus";
-import { computeHomeCards, type HomeCardState, type HomeState } from "./homeState";
+import { computeHomeCards, workspaceCard, type HomeCardState, type HomeState } from "./homeState";
 
 const useStyles = makeStyles({
   root: {
@@ -166,26 +166,31 @@ export default function Home({ state, onNavigate }: HomeProps): React.ReactNode 
       key: "style",
       title: "Style",
       description: "How it is written",
-      card: cards.deterministic,
+      card: workspaceCard(cards.deterministic, state.workspace, "style", "Style"),
       fallback: "review",
     },
     {
       key: "tone",
       title: "Tone",
       description: "How it sounds",
-      card: {
-        status: "neutral",
-        statusText: "No profile needed",
-        profileLabel: cards.semantic.profileLabel,
-        primaryAction: { label: "Review tone", disabled: false, destination: "tone" },
-      },
+      card: workspaceCard(
+        {
+          status: "neutral",
+          statusText: "No profile needed",
+          profileLabel: cards.semantic.profileLabel,
+          primaryAction: { label: "Review tone", disabled: false, destination: "tone" },
+        },
+        state.workspace,
+        "tone",
+        "Tone",
+      ),
       fallback: "tone",
     },
     {
       key: "substance",
       title: "Substance",
       description: "What it says",
-      card: cards.consistency,
+      card: workspaceCard(cards.consistency, state.workspace, "substance", "Substance"),
       fallback: "consistency",
     },
   ];
@@ -234,7 +239,6 @@ export default function Home({ state, onNavigate }: HomeProps): React.ReactNode 
             <Button
               as="button"
               appearance="outline"
-              size="small"
               disabled={line.card.primaryAction.disabled}
               onClick={() => onNavigate(line.card.primaryAction.destination ?? line.fallback)}
             >
@@ -249,12 +253,7 @@ export default function Home({ state, onNavigate }: HomeProps): React.ReactNode 
           <Text size={300} className={styles.attentionText}>
             {cards.attention}
           </Text>
-          <Button
-            as="button"
-            appearance="outline"
-            size="small"
-            onClick={() => onNavigate("review")}
-          >
+          <Button as="button" appearance="outline" onClick={() => onNavigate("review")}>
             Run review again
           </Button>
         </div>
@@ -284,7 +283,6 @@ export default function Home({ state, onNavigate }: HomeProps): React.ReactNode 
                   <Button
                     as="button"
                     appearance="outline"
-                    size="small"
                     /*
                      * Naming the page in the accessible name supplies the
                      * context the sighted user gets from the line above, and

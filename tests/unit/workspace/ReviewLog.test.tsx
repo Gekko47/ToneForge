@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
-import ReviewLog, { buildReviewLog } from "../../../src/taskpane/workspace/components/ReviewLog";
+import { buildReviewLog } from "../../../src/taskpane/workspace/reviewLog";
 import type { ItemStatus } from "../../../src/taskpane/workspace/statuses";
 import { sampleReviewItem, sampleReviewItems } from "../../fixtures/reviewItems";
 
@@ -27,25 +26,25 @@ describe("ReviewLog", () => {
         "Status: Open",
         "",
         "2. Summary states this more firmly than section 5.2",
-        "Location: Section 5.2",
-        "Status: Acknowledged",
+        "Location: Section 5.2, paragraph 1 and Section 5.1, paragraph 2",
+        "Status: Skipped",
         "Note: This is intentional.",
         "",
         "3. Completion date differs",
-        "Location: Section 4, paragraph 1",
+        "Location: Section 4, paragraph 1 and Section 6, paragraph 2",
         "Status: Fixed",
       ].join("\n"),
     );
   });
 
-  it("says when an item has no location and omits an empty note", () => {
+  it("says an item with no passage concerns the whole document, and omits an empty note", () => {
     const item = sampleReviewItem({ key: "no-place", passages: [] });
     const log = buildReviewLog({
       items: [item],
       statuses: { "no-place": "open" },
       notes: { "no-place": "   " },
     });
-    expect(log).toContain("Location: No location");
+    expect(log).toContain("Location: Whole document");
     expect(log).not.toContain("Note:");
   });
 
@@ -54,15 +53,5 @@ describe("ReviewLog", () => {
     expect(buildReviewLog({ items: [item], statuses: {} }).startsWith("1 open · 0 resolved")).toBe(
       true,
     );
-  });
-
-  it("renders the same plain text in the log region", () => {
-    const items = sampleReviewItems();
-    const statuses: Record<string, ItemStatus> = { "tone-1": "deferred" };
-    render(<ReviewLog items={items} statuses={statuses} />);
-
-    const region = screen.getByRole("region", { name: "Review log" });
-    expect(region.querySelector("pre")?.textContent).toBe(buildReviewLog({ items, statuses }));
-    expect(region.textContent).toContain("Status: Deferred");
   });
 });

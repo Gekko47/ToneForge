@@ -4,14 +4,16 @@ import type {
   DeterministicFindingGroup,
   DeterministicReviewReport,
 } from "../../../analysis/deterministic/contracts";
-import { occurrenceKey } from "../../occurrenceIdentity";
-import type { ReviewItem, ReviewPassage } from "../reviewItem";
+import { ignoreIdentity, occurrenceKey } from "../../occurrenceIdentity";
+import type { Place } from "../place";
+import type { ReviewItem } from "../reviewItem";
 import type { ResolutionOption } from "../resolutions";
 import {
   buildStyleGroupItems,
   STYLE_GROUP_ITEM_CLASS,
   type StyleGroupItemActions,
 } from "./styleGroupItems";
+import { spanPassage } from "./passages";
 
 export const STYLE_RESOLUTION_IDS = {
   accept: "style-accept",
@@ -19,7 +21,6 @@ export const STYLE_RESOLUTION_IDS = {
   goTo: "style-go-to",
   skip: "style-skip",
   ignore: "style-ignore",
-  next: "style-next",
 } as const;
 
 export interface StyleItemActions extends StyleGroupItemActions {
@@ -28,7 +29,8 @@ export interface StyleItemActions extends StyleGroupItemActions {
   goTo?: (finding: DeterministicFinding) => void;
   skip?: (finding: DeterministicFinding) => void;
   ignore?: (finding: DeterministicFinding) => void;
-  next?: (finding: DeterministicFinding) => void;
+  /** Section and surrounding words for a span, when the structure is known. */
+  place?: Place;
 }
 
 export interface StyleItemsResult {
@@ -65,11 +67,7 @@ function classificationOf(finding: DeterministicFinding): Classification {
 }
 function locationLabel(finding: DeterministicFinding): string {
   const range = finding.range;
-  if (range.unit === "character") {
-    return range.start === range.end
-      ? `Character ${range.start + 1}`
-      : `Characters ${range.start + 1}–${range.end}`;
-  }
+  if (range.unit === "character") return "This passage";
   if (range.unit === "paragraph") return `Paragraph ${range.start + 1}`;
   return `${range.unit} ${range.start + 1}`;
 }
@@ -80,28 +78,27 @@ function excerptOf(finding: DeterministicFinding): string {
   if (actual.length > 0) return actual.slice(0, MAX_EXCERPT);
   return finding.message.slice(0, MAX_EXCERPT);
 }
-function locatorOf(finding: DeterministicFinding): ReviewPassage["locator"] {
-  const locator: ReviewPassage["locator"] = { label: locationLabel(finding) };
-  if (finding.range.unit === "paragraph") {
-    locator.paragraphIndex = finding.range.start;
-  }
-  if (finding.range.unit === "character") {
-    locator.startOffset = finding.range.start;
-    locator.endOffset = finding.range.end;
-  }
+function nodeIdOf(finding: DeterministicFinding): string | undefined {
   const targetNodeId =
     finding.target !== undefined && "nodeId" in finding.target ? finding.target.nodeId : undefined;
-  const nodeId = finding.nodeIds[0] ?? targetNodeId;
-  if (nodeId !== undefined) locator.nodeId = nodeId;
-  return locator;
+  return finding.nodeIds[0] ?? targetNodeId;
 }
-function passageOf(finding: DeterministicFinding): ReviewPassage {
-  return {
+function passageOf(
+  finding: DeterministicFinding,
+  place: Place | undefined,
+): ReviewItem["passages"][number] {
+  const isSpan = finding.range.unit === "character";
+  const passage = spanPassage({
     role: "this",
-    label: locationLabel(finding),
-    excerpt: excerptOf(finding),
-    locator: locatorOf(finding),
-  };
+    text: excerptOf(finding),
+    nodeId: nodeIdOf(finding),
+    start: isSpan ? finding.range.start : undefined,
+    end: isSpan ? finding.range.end : undefined,
+    fallbackLabel: locationLabel(finding),
+    place,
+  });
+  if (finding.range.unit === "paragraph") passage.locator.paragraphIndex = finding.range.start;
+  return passage;
 }
 function isCorrectable(finding: DeterministicFinding): boolean {
   const metadata = finding.deterministic;
@@ -146,48 +143,58 @@ function disabled(reason: string): Pick<ResolutionOption, "enabled" | "disabledR
   return { enabled: false, disabledReason: reason };
 }
 
+function changeOf(finding: DeterministicFinding): { before: string; after: string } {
+  return {
+    before: finding.actual ?? stringValue(finding.deterministic?.actual),
+    after: finding.expected ?? stringValue(finding.deterministic?.expected),
+  };
+}
+
 function resolutionsFor(
   finding: DeterministicFinding,
   report: DeterministicReviewReport,
   actions: StyleItemActions,
 ): ResolutionOption[] {
-  const correctable = isCorrectable(finding);
-  const canAccept = correctable && actions.accept !== undefined;
-  const fixDisabledReason = correctable
-    ? "Fixing is not available in this view."
-    : (finding.deterministic?.correctionReason ??
-      "This check is report-only and has no automatic correction.");
-  const fix: ResolutionOption = {
-    id: STYLE_RESOLUTION_IDS.accept,
-    kind: "apply",
-    label: "Fix",
-    description: canAccept
-      ? "Apply the suggested correction."
-      : "No automatic correction is offered for this check.",
-    preview: previewFor(finding),
-    ...(canAccept ? { enabled: true } : disabled(fixDisabledReason)),
-  };
-  const group = groupFor(finding, report);
+  const canAccept = isCorrectable(finding) && actions.accept !== undefined;
+  const group = canAccept ? groupFor(finding, report) : undefined;
+  const fix: ResolutionOption[] = canAccept
+    ? [
+        {
+          id: STYLE_RESOLUTION_IDS.accept,
+          kind: "apply",
+          label: "Fix",
+          description: "Apply the suggested correction as a tracked change.",
+          preview: previewFor(finding),
+          enabled: true,
+          preselected: true,
+          oneClick: true,
+          changeCount: 1,
+          changes: [{ ...changeOf(finding), passage: 0 }],
+        },
+      ]
+    : [];
   const fixAll: ResolutionOption[] =
-    group === undefined
+    group === undefined || actions.acceptAllOfType === undefined
       ? []
       : [
           {
             id: STYLE_RESOLUTION_IDS.acceptAll,
             kind: "apply",
-            label: `Fix all ${group.occurrenceIds.length} of this type`,
-            description: "Apply the same correction to every occurrence in this group.",
+            label: `Fix all ${group.occurrenceIds.length}`,
+            description: "Apply the same correction to every occurrence of this type.",
             preview: previewFor(finding),
-            ...(actions.acceptAllOfType === undefined
-              ? disabled("Batch fixing is not available in this view.")
-              : { enabled: true }),
+            enabled: true,
+            changeCount: group.occurrenceIds.length,
           },
         ];
+  // With nothing to apply, going to the passage is the one thing that can be done.
   const goTo: ResolutionOption = {
     id: STYLE_RESOLUTION_IDS.goTo,
     kind: "edit",
     label: "Go to",
     description: "Move to this passage in the document.",
+    placement: canAccept ? "passage" : "decision",
+    passage: 0,
     ...(actions.goTo === undefined
       ? disabled("Going to the passage is not available in this view.")
       : { enabled: true }),
@@ -197,6 +204,7 @@ function resolutionsFor(
     kind: "acknowledge",
     label: "Acknowledge and skip",
     description: "Mark this as seen and leave it unchanged.",
+    placement: "quiet",
     ...(actions.skip === undefined
       ? disabled("Acknowledging is not available in this view.")
       : { enabled: true }),
@@ -205,21 +213,21 @@ function resolutionsFor(
     id: STYLE_RESOLUTION_IDS.ignore,
     kind: "notIssue",
     label: "Not an issue",
-    description: "Dismiss this finding for this document.",
+    description: "Dismiss this finding for this session.",
+    placement: "quiet",
     ...(actions.ignore === undefined
       ? disabled("Dismissing is not available in this view.")
       : { enabled: true }),
   };
-  const next: ResolutionOption = {
-    id: STYLE_RESOLUTION_IDS.next,
-    kind: "decide",
-    label: "Next",
-    description: "Move to the next finding.",
-    ...(actions.next === undefined
-      ? disabled("Moving to the next finding is not available in this view.")
-      : { enabled: true }),
-  };
-  return [fix, ...fixAll, goTo, skip, ignore, next];
+  return [...fix, ...fixAll, goTo, skip, ignore];
+}
+
+function noFixReason(finding: DeterministicFinding): string | undefined {
+  if (isCorrectable(finding)) return undefined;
+  return (
+    finding.deterministic?.correctionReason ??
+    "This check is report-only and has no automatic correction."
+  );
 }
 
 function itemFor(
@@ -228,7 +236,9 @@ function itemFor(
   actions: StyleItemActions,
 ): ReviewItem {
   const classification = classificationOf(finding);
-  const label = locationLabel(finding);
+  const passage = passageOf(finding, actions.place);
+  const label = passage.label;
+  const reason = noFixReason(finding);
   const rows = [
     { label: "Rule", value: finding.ruleId ?? finding.category },
     { label: "Category", value: finding.category },
@@ -246,8 +256,18 @@ function itemFor(
     confidence: classification === "possible_inconsistency" ? "moderate" : "high",
     headline: finding.message,
     summary: CLASSIFICATION_SUMMARY[classification],
+    ...(reason === undefined ? {} : { notice: reason }),
     whyItMatters: "Consistent wording helps readers trust the document.",
-    passages: [passageOf(finding)],
+    passages: [passage],
+    location: actions.place === undefined || label === "This passage" ? "In the text" : label,
+    ...(finding.range.unit === "character"
+      ? {
+          anchor: {
+            identity: `${ignoreIdentity(finding)}@${excerptOf(finding)}`,
+            offset: finding.range.start,
+          },
+        }
+      : {}),
     resolutions: resolutionsFor(finding, report, actions),
     recheck: { mode: "live" },
     related: [],
@@ -302,9 +322,6 @@ export function buildStyleItems(
         return;
       case STYLE_RESOLUTION_IDS.ignore:
         actions.ignore?.(finding);
-        return;
-      case STYLE_RESOLUTION_IDS.next:
-        actions.next?.(finding);
         return;
       default:
         return;

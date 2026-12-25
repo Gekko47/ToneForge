@@ -1,77 +1,142 @@
-/** Put the style report into the workspace queue and dispatch its resolutions. */
-import { useEffect, useRef } from "react";
-import type { useWorkspaceStyleReview } from "./useDocumentOnlyReview";
+/** Put the style report into the workspace queue and act on its decisions. */
+import { useCallback, useEffect, useRef } from "react";
+import type { DeterministicFinding } from "../../analysis/deterministic/contracts";
+import type { DeterministicReviewReport } from "../../analysis/deterministic/contracts";
+import type { VariantOccurrence } from "../../rules/variants";
 import { goToFinding } from "../findingNavigation";
 import { occurrenceKey } from "../occurrenceIdentity";
+import { DISMISSED, SKIPPED, messageOf, type ReportOutcome } from "./outcome";
+import type { Place } from "./place";
 import { buildStyleItems } from "./presenters/styleItems";
+import { changedSentence } from "./presenters/styleGroupSummary";
 import type { ProfileAdoptionPatch } from "./presenters/styleGroupOptions";
 import type { WorkspaceStore } from "./queueStore";
 import type { ResolutionOption } from "./resolutions";
 import type { ReviewItem } from "./reviewItem";
+import { applyFindings } from "./services/findingApplyService";
+import { applyStyleGroupResolution } from "./services/styleResolutionService";
 import { occurrenceTargetFinding } from "./styleGroupTargets";
 
 export interface StyleQueueOptions {
-  report: ReturnType<typeof useWorkspaceStyleReview>["report"];
+  report: DeterministicReviewReport | null;
   store: WorkspaceStore;
-  apply: (groupKey: string, optionId: string) => Promise<void>;
+  place: Place | undefined;
+  rescan: () => Promise<DeterministicReviewReport | null>;
   adoptProfile: (groupKey: string, patch: ProfileAdoptionPatch) => void;
   canUpdateProfile: boolean;
-  onNext: (key: string) => void;
+  onOutcome: ReportOutcome;
 }
 
-export function useStyleQueue({
-  report,
-  store,
-  apply,
-  adoptProfile,
-  canUpdateProfile,
-  onNext,
-}: StyleQueueOptions): (item: ReviewItem, resolution: ResolutionOption) => void {
+const APPLY_FAILED = "Apply failed. Try again or skip this item.";
+
+interface Applied {
+  readonly verified: boolean;
+  readonly changedCount: number;
+  readonly refusal: string | null;
+}
+
+export function useStyleQueue(
+  options: StyleQueueOptions,
+): (item: ReviewItem, resolution: ResolutionOption) => void {
+  const { report, store, place, canUpdateProfile } = options;
+  const latest = useRef(options);
+  latest.current = options;
+  const busy = useRef(false);
   const dispatchRef = useRef<(item: ReviewItem, resolution: ResolutionOption) => void>(
     () => undefined,
   );
-  const onNextRef = useRef(onNext);
-  onNextRef.current = onNext;
+
+  /* One write at a time: apply, keep what was fixed, then scan again. */
+  const write = useCallback(
+    async (
+      key: string,
+      settled: readonly string[],
+      apply: () => Promise<Applied>,
+      view: () => void,
+    ): Promise<void> => {
+      if (busy.current) return;
+      busy.current = true;
+      const { onOutcome, rescan } = latest.current;
+      try {
+        const outcome = await apply();
+        if (!outcome.verified) {
+          onOutcome({ key, refused: true, text: outcome.refusal ?? APPLY_FAILED });
+          return;
+        }
+        const sentence = changedSentence(outcome.changedCount);
+        settled.forEach((entry) => store.settle(entry, sentence));
+        onOutcome({ key, text: sentence, view });
+        await rescan();
+      } catch (cause: unknown) {
+        onOutcome({ key, refused: true, text: messageOf(cause, APPLY_FAILED) });
+      } finally {
+        busy.current = false;
+      }
+    },
+    [store],
+  );
 
   useEffect(() => {
     if (report === null) return;
+    const dismiss = (key: string): void => {
+      store.setStatus(key, "notAnIssue");
+      latest.current.onOutcome({ key, text: DISMISSED, undo: true });
+    };
+    const skip = (key: string): void => {
+      store.setStatus(key, "acknowledged");
+      latest.current.onOutcome({ key, text: SKIPPED, undo: true });
+    };
+    const applyExact = (
+      finding: DeterministicFinding,
+      findings: readonly DeterministicFinding[],
+    ): void => {
+      void write(
+        occurrenceKey(finding),
+        findings.map(occurrenceKey),
+        () => applyFindings({ report, findingIds: findings.map((entry) => entry.id) }),
+        () => void goToFinding(finding),
+      );
+    };
+    const byId = new Map(report.findings.map((finding) => [finding.id, finding]));
+    const view = (occurrence: VariantOccurrence | undefined) => (): void => {
+      if (occurrence !== undefined) void goToFinding(occurrenceTargetFinding(occurrence));
+    };
     const presenter = buildStyleItems(report, {
-      goTo: (finding) => {
-        void goToFinding(finding);
+      ...(place === undefined ? {} : { place }),
+      accept: (finding) => applyExact(finding, [finding]),
+      acceptAllOfType: (group) => {
+        const findings = group.occurrenceIds.flatMap((id) => byId.get(id) ?? []);
+        const [first] = findings;
+        if (first !== undefined) applyExact(first, findings);
       },
-      skip: (finding) => {
-        store.setStatus(occurrenceKey(finding), "acknowledged");
-      },
-      ignore: (finding) => {
-        store.setStatus(occurrenceKey(finding), "notAnIssue");
-      },
+      goTo: (finding) => void goToFinding(finding),
+      skip: (finding) => skip(occurrenceKey(finding)),
+      ignore: (finding) => dismiss(occurrenceKey(finding)),
       applyChoice: (group, optionId) => {
-        void apply(group.groupKey, optionId);
+        const first = (report.variantOccurrences ?? []).find(
+          (occurrence) => occurrence.groupKey === group.groupKey && occurrence.exempt === undefined,
+        );
+        void write(
+          group.groupKey,
+          [group.groupKey],
+          () => applyStyleGroupResolution({ report, groupKey: group.groupKey, optionId }),
+          view(first),
+        );
       },
       ...(canUpdateProfile
         ? {
             updateProfile: (group, patch) => {
-              adoptProfile(group.groupKey, patch);
+              latest.current.adoptProfile(group.groupKey, patch);
             },
           }
         : {}),
-      goToOccurrence: (_group, occurrence) => {
-        void goToFinding(occurrenceTargetFinding(occurrence));
-      },
-      skipGroup: (group) => {
-        store.setStatus(group.groupKey, "acknowledged");
-      },
-      ignoreGroup: (group) => {
-        store.setStatus(group.groupKey, "notAnIssue");
-      },
-      nextGroup: (group) => {
-        const next = store.nextOpen(group.groupKey);
-        if (next !== null) onNextRef.current(next);
-      },
+      goToOccurrence: (_group, occurrence) => view(occurrence)(),
+      skipGroup: (group) => skip(group.groupKey),
+      ignoreGroup: (group) => dismiss(group.groupKey),
     });
     dispatchRef.current = presenter.onResolution;
     store.setItems("style", presenter.items);
-  }, [report, store, apply, adoptProfile, canUpdateProfile]);
+  }, [report, store, place, canUpdateProfile, write]);
 
-  return (item, resolution) => dispatchRef.current(item, resolution);
+  return useCallback((item, resolution) => dispatchRef.current(item, resolution), []);
 }

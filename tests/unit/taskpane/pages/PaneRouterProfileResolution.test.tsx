@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
     startObserver: vi.fn(),
     stopObserver: vi.fn(),
     onDocumentChanged: vi.fn(),
+    setReviewSuspended: vi.fn(),
   })),
   startParagraphEvents: vi.fn(async () => undefined),
   prepareReformatHost: vi.fn(async () => null),
@@ -87,6 +88,7 @@ vi.mock("../../../../src/word/documentObserver", () => ({
       startObserver: vi.fn(),
       stopObserver: vi.fn(),
       onDocumentChanged: vi.fn(),
+      setReviewSuspended: vi.fn(),
     };
   },
 }));

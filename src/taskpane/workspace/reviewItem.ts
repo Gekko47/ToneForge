@@ -9,7 +9,7 @@
  */
 import { z } from "zod";
 import { EngineIdSchema } from "./statuses";
-import { RecheckSpecSchema, ResolutionOptionSchema } from "./resolutions";
+import { RecheckSpecSchema, ResolutionOptionSchema, placementOf } from "./resolutions";
 
 export { EngineIdSchema, STANDARD_DECISIONS, ITEM_STATUSES } from "./statuses";
 export {
@@ -64,6 +64,12 @@ export const ReviewPassageSchema = z
         `Passage excerpt must be at most ${MAX_PASSAGE_EXCERPT} characters`,
       ),
     locator: LocatorRefSchema,
+    /** The differing words, as offsets into `excerpt`. Never guessed. */
+    marks: z
+      .array(z.tuple([z.number().int().nonnegative(), z.number().int().nonnegative()]))
+      .optional(),
+    /** Why the passage cannot be placed in the document, when it cannot. */
+    unavailable: z.string().trim().min(1).optional(),
   })
   .strict();
 export type ReviewPassage = z.infer<typeof ReviewPassageSchema>;
@@ -92,11 +98,6 @@ export const DetailBlockSchema = z
   })
   .passthrough();
 export type DetailBlock = z.infer<typeof DetailBlockSchema>;
-
-/** Where the tray lists an item, when a lens groups its queue. */
-export const ItemSectionSchema = z
-  .object({ title: z.string().trim().min(1), collapsed: z.boolean() })
-  .strict();
 
 /** A lens's comparison of the positions taken, already in plain words. */
 export const ItemComparisonSchema = z
@@ -142,8 +143,48 @@ export const ReviewItemSchema = z
     recheck: RecheckSpecSchema,
     related: z.array(ItemRefSchema).default([]),
     details: DetailBlockSchema.optional(),
-    section: ItemSectionSchema.optional(),
     comparison: ItemComparisonSchema.optional(),
+    /** Where the item is, in the few words a list row has room for. */
+    location: z.string().trim().min(1).optional(),
+    /** One sentence shown beside the decision: a question, or why there is none. */
+    notice: z.string().trim().min(1).optional(),
+    /** A lens's own words for how sure it is, in place of the standard ones. */
+    confidenceLabel: z.string().trim().min(1).optional(),
+    /** Counts per form, drawn as bars. */
+    tally: z
+      .array(
+        z
+          .object({ label: z.string().trim().min(1), count: z.number().int().nonnegative() })
+          .strict(),
+      )
+      .optional(),
+    /**
+     * Identity that survives an edit above the item: the rule, node and text,
+     * and where it was. A status follows the item to its new offset.
+     */
+    anchor: z
+      .object({ identity: z.string().min(1), offset: z.number().int().nonnegative() })
+      .strict()
+      .optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((item, context) => {
+    const decisions = item.resolutions.filter((entry) => placementOf(entry) === "decision");
+    const limit = decisions.some((entry) => entry.choice === true) ? 4 : 2;
+    const quiet = item.resolutions.filter((entry) => placementOf(entry) === "quiet");
+    if (decisions.length > limit) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["resolutions"],
+        message: `At most ${limit} decisions fit the sheet`,
+      });
+    }
+    if (quiet.length > 2) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["resolutions"],
+        message: "At most two quiet actions fit the footer",
+      });
+    }
+  });
 export type ReviewItem = z.infer<typeof ReviewItemSchema>;

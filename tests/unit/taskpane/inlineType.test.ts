@@ -151,10 +151,8 @@ describe("inline type in the task pane", () => {
     const files = tsxFiles(TASKPANE).map((file) => file.replace(/\\/g, "/").split("/").pop());
 
     expect(files.length).toBeGreaterThan(5);
-    expect(files).toEqual(
-      expect.arrayContaining(["CoverageBanner.tsx", "FindingDetailOverlay.tsx"]),
-    );
-    expect(blockOf(".tf-detail")).not.toBe("");
+    expect(files).toEqual(expect.arrayContaining(["ReviewRow.tsx", "ReviewSheet.tsx"]));
+    expect(blockOf(".tf-section")).not.toBe("");
   });
 });
 
@@ -177,32 +175,5 @@ describe("the section surface rule", () => {
     expect(block).toContain("margin-top: 12px");
     const divider = blockOf(".tf-section-divider");
     expect(divider).toContain("border-top: 1px solid var(--tf-border)");
-  });
-});
-
-describe("the detail line", () => {
-  it("reads the caption step of the ramp rather than a computed value", () => {
-    const block = blockOf(".tf-detail");
-    expect(block).toContain("font-size: var(--tf-font-caption)");
-    // 0.85rem of a 16px root is 13.6px, which is between the body and caption
-    // steps and therefore on neither.
-    expect(block).not.toMatch(/\d+(\.\d+)?rem/);
-  });
-
-  it("spaces on the 4px grid, so two detail lines in one panel agree", () => {
-    expect(blockOf(".tf-detail-spaced-1")).toContain("margin-top: var(--tf-space-1)");
-    expect(blockOf(".tf-detail-spaced-2")).toContain("margin-top: var(--tf-space-2)");
-  });
-
-  it("indents a list the same way the two lists it sits beside do", () => {
-    expect(blockOf(".tf-detail-list")).toContain("padding-left: 1.1rem");
-  });
-
-  it("is used in components that used to repeat the literal", () => {
-    const files = tsxFiles(TASKPANE);
-    const users = files.filter((file) => readFileSync(file, "utf8").includes("tf-detail"));
-    const names = users.map((file) => file.replace(/\\/g, "/").split("/").pop());
-
-    expect(names).toEqual(expect.arrayContaining(["CoverageBanner.tsx"]));
   });
 });

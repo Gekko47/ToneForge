@@ -12,3 +12,17 @@ Recorded 2026-12-19 from
 - **D34** — ADR-0164 confidence tiers — **Approved** (2026-12-19; no amendment).
 - **D36** — ADR-0166 document-first baseline and tiers — **Approved** (2026-12-19; no amendment).
 - **D40** — Navigation relabels — **Approved with an amendment** (2026-12-19; amendment: Style, Tone and Substance stay in the side navigation pane, §3.8).
+
+Recorded 2026-12-25 from
+[`toneforge-findings-ux-spec.md`](toneforge-findings-ux-spec.md) §11. UX-7
+is pending.
+
+- **UX-1** — The _All_ tab may group findings from the three engines by priority — **Approved** (2026-12-25; every row names its lens, no cross-engine score; amends ADR-0161 and ADR-0162).
+- **UX-2** — One-tap fix from a list row for exact, safe changes — **Built** (2026-12-25; owner verdict, see ADR-0170).
+- **UX-3** — Advance after every successful decision, document changes included — **Built** (2026-12-25; owner verdict).
+- **UX-4** — Fold _Neither: investigate_ into _Acknowledge and skip_ with an optional note — **Approved** (2026-12-25; these items count as resolved).
+- **UX-5** — Before any AI consent, _Review document_ shows the AI run as one line — **Built** (2026-12-25; owner verdict).
+- **UX-6** — _I'll fix it myself_ reads _Fix it myself_ — **Built** (2026-12-25; owner verdict; amends the ADR-0164 wording).
+- **UX-8** — _Back to Home_ is a header icon button on these pages — **Built** (2026-12-25; owner verdict).
+
+UX-7 (make _Not an issue_ survive closing the pane) is not built and remains pending.

@@ -88,6 +88,7 @@ vi.mock("../../../src/word/documentObserver", () => ({
     startObserver: vi.fn(),
     stopObserver: vi.fn(),
     onDocumentChanged: vi.fn(),
+    setReviewSuspended: vi.fn(),
   }),
 }));
 
@@ -144,6 +145,20 @@ async function openDestination(label: string): Promise<void> {
   await userEvent.click(within(navigation).getByRole("button", { name: label }));
 }
 
+async function skipFirstFinding(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  const rows = await screen.findAllByRole("button", { name: /This date is ambiguous/ });
+  await user.click(rows[0]!);
+  await user.click(screen.getByRole("button", { name: "Acknowledge and skip" }));
+  await user.click(screen.getByRole("button", { name: /^(Style|Back)$/ }));
+}
+
+/** Switch the list to the skipped view and return the status chip of one row. */
+async function showSkipped(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
+  await user.click(await screen.findByRole("button", { name: /^Showing: / }));
+  await user.click(await screen.findByRole("menuitemradio", { name: "Skipped" }));
+  return screen.findByText("Skipped", { selector: "li *" });
+}
+
 describe("PaneRouter workspace route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -191,17 +206,14 @@ describe("PaneRouter workspace route", () => {
 
     await openDestination("Review document");
     expect(await screen.findByText(/This date is ambiguous/)).toBeInTheDocument();
-    const firstCard = screen.getByRole("article", { name: /This date is ambiguous/ });
-    const headline = within(firstCard).getByRole("button", { name: /This date is ambiguous/ });
-    await user.click(headline);
-    await user.click(within(firstCard).getByRole("button", { name: "Acknowledge and skip" }));
-    expect(within(firstCard).getAllByText("Acknowledged").length).toBeGreaterThan(0);
+    await skipFirstFinding(user);
+    expect(await showSkipped(user)).toBeInTheDocument();
 
     await openDestination("Home");
     await findHome();
+    // The skipped finding has left the open list, and is still on record.
     await openDestination("Review document");
-    expect(await screen.findByText(/This date is ambiguous/)).toBeInTheDocument();
-    expect(screen.getAllByText("Acknowledged").length).toBeGreaterThan(0);
+    expect(await showSkipped(user)).toBeInTheDocument();
 
     mocks.state = baseState(true);
     act(() => storeHarness.notify());
@@ -210,10 +222,28 @@ describe("PaneRouter workspace route", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Review document" }, LAZY_PAGE),
     ).toBeInTheDocument();
-    expect(await screen.findByText(/This date is ambiguous/)).toBeInTheDocument();
-    expect(screen.getAllByText("Acknowledged").length).toBeGreaterThan(0);
+    expect(await showSkipped(user)).toBeInTheDocument();
     expect(mocks.createStoreCalls).toBe(1);
   });
+
+  it.each(["Review document", "Style", "Tone", "Substance"])(
+    "reads the document once on opening %s with auto-scan on, and the header agrees",
+    async (label) => {
+      render(<PaneRouter />);
+      await findHome();
+      mocks.acquire.mockClear();
+
+      await openDestination(label);
+
+      const tab = await screen.findByRole("tab", { name: /^All \d+$/ }, LAZY_PAGE);
+      // Fluent repeats a tab's text to reserve its bold width, so take the first number.
+      const open = /\d+/.exec(tab.textContent!)![0];
+      expect(await screen.findByText(`${open} finding${open === "1" ? "" : "s"}`)).toBeVisible();
+      expect(screen.queryByText("No findings")).toBeNull();
+      expect(mocks.acquire).toHaveBeenCalledTimes(1);
+      expect(screen.getAllByRole("status")).toHaveLength(1);
+    },
+  );
 
   it("opens Style and Substance on the shared workspace lens with no profile", async () => {
     const user = userEvent.setup();
@@ -228,31 +258,25 @@ describe("PaneRouter workspace route", () => {
     expect(document.querySelectorAll('[data-page="workspace"]').length).toBe(1);
     expect(document.querySelector('[data-page="review"]')).toBeNull();
     expect(document.querySelector('[data-page="consistency"]')).toBeNull();
-    expect(screen.getAllByRole("region", { name: "Style coverage" }).length).toBe(1);
+    expect(screen.getAllByRole("tablist")).toHaveLength(1);
     expect(screen.queryByRole("heading", { name: "Style checks" })).toBeNull();
-    expect(
-      screen.getByText(/Showing consistency checks only\. Create a style profile/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/tracked editing is off/)).toBeInTheDocument();
     expect(mocks.createStoreCalls).toBe(1);
 
-    const firstCard = screen.getByRole("article", { name: /This date is ambiguous/ });
-    await user.click(within(firstCard).getByRole("button", { name: /This date is ambiguous/ }));
-    await user.click(within(firstCard).getByRole("button", { name: "Acknowledge and skip" }));
-    expect(within(firstCard).getAllByText("Acknowledged").length).toBeGreaterThan(0);
+    await skipFirstFinding(user);
 
     await openDestination("Substance");
     expect(
       await screen.findByRole("heading", { level: 1, name: "Substance" }, LAZY_PAGE),
     ).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "AI run panel" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "AI run panel" })).toBeInTheDocument();
     expect(document.querySelector('[data-page="workspace"]')).not.toBeNull();
     expect(document.querySelector('[data-page="consistency"]')).toBeNull();
-    expect(screen.queryByRole("article", { name: /This date is ambiguous/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /This date is ambiguous/ })).toBeNull();
     expect(mocks.createStoreCalls).toBe(1);
 
     await openDestination("Style");
-    expect(await screen.findByText(/This date is ambiguous/)).toBeInTheDocument();
-    expect(screen.getAllByText("Acknowledged").length).toBeGreaterThan(0);
+    expect(await showSkipped(user)).toBeInTheDocument();
     expect(mocks.createStoreCalls).toBe(1);
   });
 
@@ -276,10 +300,10 @@ describe("PaneRouter workspace route", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Substance" }, LAZY_PAGE),
     ).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "AI run panel" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "AI run panel" })).toBeInTheDocument();
     expect(document.querySelector('[data-page="workspace"]')).not.toBeNull();
     expect(document.querySelector('[data-page="consistency"]')).toBeNull();
-    expect(screen.queryByRole("article", { name: /This date is ambiguous/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /This date is ambiguous/ })).toBeNull();
     expect(screen.queryByText(/Showing consistency checks only/)).toBeNull();
     expect(mocks.createStoreCalls).toBe(1);
   });

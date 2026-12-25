@@ -16,6 +16,7 @@ import type { ConsistencyReport } from "../../analysis/consistency/contracts/rep
 import type { SetupStatus } from "../setupStatus";
 import type { StatusTone } from "../components/common/StatusBadge";
 import type { TaskPaneDestination } from "../routes";
+import type { WorkspaceSummary } from "../workspace/useWorkspaceShellState";
 
 /** The raw state Home needs, all of which the caller already holds. */
 export interface HomeState {
@@ -28,6 +29,8 @@ export interface HomeState {
   consistency: ConsistencyReport | null;
   activeDeterministicProfile: { name: string; revision: number } | null;
   activeSemanticProfile: { name: string; revision: number } | null;
+  /** What the Review workspace holds, once it has been visited. */
+  workspace?: WorkspaceSummary | null;
 }
 
 /** One card's rendered state. */
@@ -249,6 +252,29 @@ function consistencyCard(report: ConsistencyReport | null): HomeCardState {
     statusText: "Needs review",
     metadata: `${issues} unresolved issue${issues === 1 ? "" : "s"} · Last checked ${lastChecked}`,
     primaryAction: { label: "Review Substance", disabled: false, destination: "consistency" },
+  };
+}
+
+/** A lens row's state taken from the workspace, so Home shows the same count. */
+export function workspaceCard(
+  card: HomeCardState,
+  summary: WorkspaceSummary | null | undefined,
+  lens: "style" | "tone" | "substance",
+  label: string,
+): HomeCardState {
+  if (summary === null || summary === undefined || summary.finishedAt === null) return card;
+  const open = summary.openByLens[lens];
+  if (open === 0) return card;
+  return {
+    status: "warning",
+    statusText: summary.stale ? "Stale" : "Needs review",
+    ...(card.profileLabel === undefined ? {} : { profileLabel: card.profileLabel }),
+    metadata: `${open} open finding${open === 1 ? "" : "s"}`,
+    primaryAction: {
+      label: `Review ${label}`,
+      disabled: false,
+      destination: lens === "style" ? "review" : lens === "tone" ? "tone" : "consistency",
+    },
   };
 }
 

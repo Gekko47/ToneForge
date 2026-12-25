@@ -36,7 +36,7 @@ Legend:
 | Deterministic house-style rules (terminology, banned terms, sentence case, title-case words, spelling variant) | F     | `rules/houseStyle.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Formatting analyzer (styles/paragraph/character/list)                                                          | F     | [`formatting/analyzer.ts`](src/formatting/analyzer.ts)                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Hybrid consistency checker, findings-only                                                                      | F     | `analysis/consistencyChecker.ts`                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Coverage report (`complete`, `unsupported`, `unprocessed`, `excluded`)                                         | F     | [`analysis/coverage.ts`](src/analysis/coverage.ts), [`CoverageBanner.tsx`](src/taskpane/components/CoverageBanner.tsx)                                                                                                                                                                                                                                                                                                                                       |
+| Coverage report (`complete`, `unsupported`, `unprocessed`, `excluded`)                                         | F     | [`analysis/coverage.ts`](src/analysis/coverage.ts), `CoverageBanner.tsx`                                                                                                                                                                                                                                                                                                                                                                                     |
 | Node protection (quoted text, captions, tracked deletions, comments, text boxes, shapes)                       | F     | [`rules/protection.ts`](src/rules/protection.ts)                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Resolved policy (`learned` vs `normative` merge)                                                               | F     | [`core/domain/ResolvedPolicy.ts`](src/core/domain/ResolvedPolicy.ts)                                                                                                                                                                                                                                                                                                                                                                                         |
 | Semantic deviation engine                                                                                      | M     | `analysis/deviationEngine.ts`. Every finding is `source: "ai"`, `actionable: false`, `status: "deferred"`, `nodeIds: []` (lines 111-127) and is never planned into a change. It runs only when `includeRawText` is true, which the observer never sets ([`documentObserver.ts`](src/word/documentObserver.ts)) and ReformatPanel sets only from `semanticOptIn` with no registry passed (`ReformatPanel.tsx`, line 74 passes `registry` only when injected). |
@@ -62,7 +62,7 @@ Legend:
 
 | Capability                                                  | Class               | Evidence                                                                                                                                                                                                                                                          |
 | ----------------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cross-report consistency engine (C1-C10) with own consent   | F (repo) / M (live) | [`analysis/consistency/engine.ts`](src/analysis/consistency/indexedEngine.ts), [`AiReviewSection.tsx`](src/taskpane/components/AiReviewSection.tsx), [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx). Never run against a real document or model.            |
+| Cross-report consistency engine (C1-C10) with own consent   | F (repo) / M (live) | [`analysis/consistency/engine.ts`](src/analysis/consistency/indexedEngine.ts), `AiReviewSection.tsx`, [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx). Never run against a real document or model.                                                           |
 | Consistency preflight disclosure + progress + cancel        | F                   | `ConsistencyReviewPreflight.tsx` (removed in Batch 11; replaced by the run panel), [`ConsistencyReviewProgress.tsx`](src/taskpane/components/ConsistencyReviewProgress.tsx)                                                                                       |
 | Consistency findings bridged into the ordinary finding list | F                   | [`analysis/consistency/bridge.ts`](src/analysis/consistency/bridge.ts), [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx)                                                                                                                                      |
 | Full-document editorial review pipeline                     | **X**               | `ai/review/documentEditorialReview.ts`. Reachable only through [`reformat/index.ts`](src/reformat/index.ts) → `reviewEntireDocument`, which has no UI caller. [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx) passes `null` for the full and spot arguments. |
@@ -127,7 +127,7 @@ does not deliver.
 
 2. **Tracked editing is armed by default, silently.** [`trackedEditing.ts`](src/reformat/trackedEditing.ts) reads `localStorage.getItem(KEY) !== "false"`, so an absent key means **enabled**. But [`revisionAdapter.ts`](src/word/revisionAdapter.ts) starts `STAGE_01_PASSED = false`, and only [`prepareTrackedEditing`](src/reformat/trackedEditing.ts) arms it — which runs _during_ Apply, not before. The Settings toggle therefore shows "Enabled" before any probe has ever run, and the first Apply is where the user learns whether their host supports revisions.
 
-3. **"Findings are stale" appears for a condition that is not staleness.** [`documentObserver.ts`](src/word/documentObserver.ts) sets `stale: true` on an Office-unavailable error. The banner ([`StaleBanner.tsx`](src/taskpane/components/StaleBanner.tsx)) then says "The document has changed since the last scan", which is false — the host went away.
+3. **"Findings are stale" appears for a condition that is not staleness.** [`documentObserver.ts`](src/word/documentObserver.ts) sets `stale: true` on an Office-unavailable error. The banner (`StaleBanner.tsx`) then says "The document has changed since the last scan", which is false — the host went away.
 
 4. **Semantic findings are unreachable in practice.** The observer hard-codes `includeRawText: false` ([`documentObserver.ts`](src/word/documentObserver.ts)). Only Reformat preview can set it true, and it never passes a registry (`ReformatPanel.tsx`). So the `semanticOptIn` toggle governs a code path that can only ever hit the offline mock.
 
@@ -143,7 +143,7 @@ does not deliver.
 
 10. **Telemetry is a full settings section for a no-op.** `TelemetrySettingsSection.tsx`.
 
-11. **Design-system drift.** Fluent components (`Dropdown`, `Toggle`, `MessageBar`, `PrimaryButton`) sit beside raw `<button>` elements and large inline-style blocks that hardcode Fluent palette hexes: `PendingChanges.tsx` `#a4262c`, [`StaleBanner.tsx`](src/taskpane/components/StaleBanner.tsx) `#c00`/`#fff5f5`, `ReformatPanel.tsx`, [`CoverageBanner.tsx`](src/taskpane/components/CoverageBanner.tsx). These bypass the `--tf-*` tokens in [`taskpane.css`](src/taskpane/taskpane.css) and therefore do not respond to dark theme.
+11. **Design-system drift.** Fluent components (`Dropdown`, `Toggle`, `MessageBar`, `PrimaryButton`) sit beside raw `<button>` elements and large inline-style blocks that hardcode Fluent palette hexes: `PendingChanges.tsx` `#a4262c`, `StaleBanner.tsx` `#c00`/`#fff5f5`, `ReformatPanel.tsx`, `CoverageBanner.tsx`. These bypass the `--tf-*` tokens in [`taskpane.css`](src/taskpane/taskpane.css) and therefore do not respond to dark theme.
 
 12. **`loadState()` is called during render in three places**, so settings changed in one pane section are not observed by another until navigation: [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx) and `:638`, `ReformatPanel.tsx`. There is no store subscription anywhere in the app.
 
@@ -357,7 +357,7 @@ status)` to the observer, which is the owner of `state.findings`, so `reviewed`
     Troubleshooting"; the control moved to Settings in ADR-0055. Fix the string.
   - [`documentObserver.ts`](src/word/documentObserver.ts) sets `stale: true`
     for a host outage. Introduce a distinct `hostUnavailable` flag so
-    [`StaleBanner.tsx`](src/taskpane/components/StaleBanner.tsx) does not
+    `StaleBanner.tsx` does not
     claim the document changed.
   - [`RedactionSettingsSection.tsx`](src/taskpane/components/RedactionSettingsSection.tsx)
     "Clear legacy stored credential" also resets the provider. Either rename to
@@ -550,8 +550,8 @@ class of dishonesty as 1.8.
 ### Phase 5 — Design-system and accessibility consolidation (M)
 
 - Replace the inline hex blocks in `PendingChanges.tsx`,
-  [`StaleBanner.tsx`](src/taskpane/components/StaleBanner.tsx),
-  [`CoverageBanner.tsx`](src/taskpane/components/CoverageBanner.tsx),
+  `StaleBanner.tsx`,
+  `CoverageBanner.tsx`,
   `ReformatPanel.tsx`, and
   `GovernanceDashboard.tsx`
   with the `--tf-*` tokens in [`taskpane.css`](src/taskpane/taskpane.css) and

@@ -8,20 +8,14 @@ import {
 
 describe("workspace status vocabulary", () => {
   it("uses the one standard decision order in every lens", () => {
-    expect(STANDARD_DECISIONS).toEqual([
-      "Fix",
-      "Go to",
-      "Acknowledge and skip",
-      "Not an issue",
-      "Next",
-    ]);
+    expect(STANDARD_DECISIONS).toEqual(["Fix", "Go to", "Acknowledge and skip", "Not an issue"]);
   });
 
   it("labels every status in plain words", () => {
     expect(ITEM_STATUSES.map((status) => ITEM_STATUS_LABELS[status])).toEqual([
       "Open",
       "Fixed",
-      "Acknowledged",
+      "Skipped",
       "Not an issue",
       "Deferred",
       "Needs re-check",

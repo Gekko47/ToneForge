@@ -40,6 +40,8 @@ vi.mock("../../src/reformat/semanticApply", () => ({
 vi.mock("../../src/taskpane/settings/providerComposition", () => ({
   generalProviderFromState: () => mocks.provider,
   generalModelFromState: () => "m",
+  decisionProviderFromState: () => undefined,
+  decisionModelFromState: () => undefined,
   generalRegistryFromState: () => undefined,
   generalProviderNameFromState: () => "openrouter",
   isGeneralRoleConfigured: () => true,
@@ -64,7 +66,9 @@ describe("J5 — acting on a tone difference", () => {
     await counter.user.click(
       await screen.findByRole("button", { name: /Send .+ words and review/ }),
     );
-    await counter.user.click(await screen.findByRole("button", { name: /more firmly/ }));
+    await counter.user.click(
+      await screen.findByRole("button", { name: /states? things more firmly/ }),
+    );
     const sentSoFar = provider.requests.length;
     counter.reset();
     return { counter, sentSoFar };
@@ -73,7 +77,7 @@ describe("J5 — acting on a tone difference", () => {
   it("goes to the passage in one action, without asking a model", async () => {
     const { counter, sentSoFar } = await openCard();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    await counter.user.click(screen.getByRole("button", { name: "I’ll fix it myself" }));
+    await counter.user.click(screen.getByRole("button", { name: "Fix it myself" }));
     expect(mocks.goTo).toHaveBeenCalled();
     expect(counter.count).toBe(1);
     expect(provider.requests).toHaveLength(sentSoFar);
@@ -91,7 +95,7 @@ describe("J5 — acting on a tone difference", () => {
     expect(provider.requests).toHaveLength(sentSoFar);
   });
 
-  it("takes a suggested rewrite in three actions, after the one-time Allow", async () => {
+  it("takes a suggested rewrite in four actions, the send confirmed, after the one-time Allow", async () => {
     const current = loadState();
     saveState({ ...current, settings: { ...current.settings, semanticOptIn: true } });
     mocks.suggest.mockResolvedValue({
@@ -103,15 +107,18 @@ describe("J5 — acting on a tone difference", () => {
     await counter.user.click(
       await screen.findByRole("button", { name: "Ask for a suggested rewrite" }),
     );
+    // Sending is confirmed before the paragraph leaves (findings UX §5.5).
+    await counter.user.click(screen.getByRole("button", { name: "Send and ask" }));
     await counter.user.click(screen.getByRole("button", { name: "Apply my replacement" }));
     await vi.waitFor(() => expect(mocks.apply).toHaveBeenCalledTimes(1));
-    expect(counter.count).toBeLessThanOrEqual(3);
+    expect(counter.count).toBeLessThanOrEqual(4);
   });
 
-  it("skips and restores", async () => {
+  it("skips and restores, one action each", async () => {
     const { counter } = await openCard();
     await counter.user.click(screen.getByRole("button", { name: "Acknowledge and skip" }));
-    await counter.user.click(screen.getByRole("button", { name: "Restore" }));
-    expect(screen.queryByRole("button", { name: "Restore" })).not.toBeInTheDocument();
+    await counter.user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.queryByText("Skipped.")).not.toBeInTheDocument();
+    expect(counter.count).toBe(2);
   });
 });

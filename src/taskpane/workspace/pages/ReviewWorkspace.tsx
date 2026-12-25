@@ -1,306 +1,393 @@
 /**
- * The Review workspace: Style, Tone and Substance in one queue (Batch 57).
- * Style runs locally; Substance joins the same queue without removing Style
- * items, and the store and lifted report live above the page.
+ * The Review workspace (findings UX §4): one page with four lens tabs. The list
+ * stays mounted while a sheet is open, so switching tab or opening a finding
+ * never re-scans, unmounts a run controller or cancels a review.
  */
-import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import {
-  Button,
-  MessageBar,
-  MessageBarActions,
-  MessageBarBody,
-  MessageBarTitle,
-  makeStyles,
-  tokens,
-} from "@fluentui/react-components";
-import { Breadcrumb } from "../../shell";
-import { parentRoute } from "../../routes";
+import React, { useCallback, useMemo, useRef, useState } from "react";
+import { useSyncExternalStore } from "react";
+import { Button, makeStyles, tokens } from "@fluentui/react-components";
 import { LoadingState } from "../../components/common/LoadingState";
-import type { ConsistencyReport } from "../../../analysis/consistency/contracts/report";
-import type { DocumentStructure } from "../../../analysis/structure";
-import { isTrackedEditingEnabled } from "../../../reformat";
-import { useToaster } from "../../components/common/useToast";
-import CoverageNotice from "../components/CoverageNotice";
-import ExplainedDifferences from "../components/ExplainedDifferences";
+import { useShellAnnouncementOnChange } from "../../shell/announcementContext";
+import { checkedFacts, coverageWarning } from "../checkedFacts";
+import { OutcomeLine } from "../components/DecisionFooter";
+import LensTabs, { LENSES, type Lens } from "../components/LensTabs";
+import ListSheet, { LIST_SHEET_TITLES, type ListSheetKind } from "../components/ListSheets";
+import ListStrip from "../components/ListStrip";
+import ReviewList, { quickFixOf } from "../components/ReviewList";
+import RunBar from "../components/RunBar";
+import StatusLine, { type StatusView } from "../components/StatusLine";
 import { copyText } from "../copyText";
-import StyleDocumentSummary from "../components/StyleDocumentSummary";
-import ToFixTray from "../components/ToFixTray";
+import { placeIn } from "../place";
+import { profilePatchForGroup } from "../presenters/styleGroupItems";
+import { buildStyleSummaryRows } from "../presenters/styleGroupSummary";
+import { buildReviewLog } from "../reviewLog";
+import type { ResolutionOption } from "../resolutions";
+import SheetContent from "../SheetContent";
+import { isResolvedStatus, type ItemStatus } from "../statuses";
 import { useWorkspaceStyleReview } from "../useDocumentOnlyReview";
-import {
-  groupRecheckStatus,
-  preselectedOptionId,
-  profilePatchForGroup,
-} from "../presenters/styleGroupItems";
-import type { ProfileAdoptionPatch } from "../presenters/styleGroupOptions";
-import {
-  buildStyleSummaryRows,
-  styleGroupToast,
-  trackedOffConfirmation,
-} from "../presenters/styleGroupSummary";
 import { useProfileAdoption } from "../useProfileAdoption";
-import { useStyleGroupApply } from "../useStyleGroupApply";
 import { useRelatedItems } from "../useRelatedItems";
-import { useSubstanceItems } from "../useSubstanceItems";
-import { useCombinedRun } from "../useCombinedRun";
+import { useRunArea } from "../useRunArea";
+import { useSheetNavigation } from "../useSheetNavigation";
 import { useStyleQueue } from "../useStyleQueue";
+import { useSubstanceItems } from "../useSubstanceItems";
 import { useToneItems } from "../useToneItems";
 import { useToneReplacement } from "../useToneReplacement";
-import type { ToneResult } from "../useWorkspaceShellState";
-import { useWorkspaceToneRun } from "../useWorkspaceToneRun";
-import AiRunArea from "./AiRunArea";
+import type { AiRunRecord, ToneResult } from "../useWorkspaceShellState";
 import { useWorkspaceStale } from "../useWorkspaceStale";
-import { useWorkspaceSubstanceRun } from "../useWorkspaceSubstanceRun";
-import type { WorkspaceStore } from "../queueStore";
-import type { ReviewItem } from "../reviewItem";
-import type { ResolutionOption } from "../resolutions";
+import { emptyMessage, IN_VIEW } from "../listView";
+import { latest, openCountsOf, usePublishedSummary } from "../usePublishedSummary";
+import { useTrackedEditingSwitch } from "../useTrackedEditingSwitch";
+import { isMinor, orderItems } from "../words";
 
-export type WorkspaceLens = "all" | "style" | "substance";
+import type { ReviewWorkspaceProps } from "./ReviewWorkspaceProps";
 
-const ignoreToneResult = (): void => undefined;
-
-export interface ReviewWorkspaceProps {
-  store: WorkspaceStore;
-  consistencyResult: ConsistencyReport | null;
-  onConsistencyResult: (report: ConsistencyReport | null) => void;
-  lens?: WorkspaceLens | undefined;
-  /** The shared Tone result; omitted where this page does not host Tone. */
-  toneResult?: ToneResult | null | undefined;
-  onToneResult?: ((result: ToneResult | null) => void) | undefined;
-  hasProfile: boolean;
-  onBack: () => void;
-  onOpenProfile: () => void;
-  onOpenSettings: () => void;
-  /** Test seam: the stale check reads the document structure through this. */
-  readStructure?: (() => Promise<DocumentStructure>) | undefined;
-  /** Adopts a style-group profile patch through the active profile record. */
-  onUpdateProfile?: (patch: ProfileAdoptionPatch) => void | Promise<void>;
-}
+export type { ReviewWorkspaceProps };
+export type WorkspaceLens = Lens;
 
 const useStyles = makeStyles({
   root: {
     display: "flex",
     flexDirection: "column",
     gap: tokens.spacingVerticalM,
+    paddingLeft: tokens.spacingHorizontalL,
+    paddingRight: tokens.spacingHorizontalL,
   },
-  section: {
-    display: "flex",
-    flexDirection: "column",
-    gap: tokens.spacingVerticalS,
-  },
+  list: { display: "flex", flexDirection: "column", gap: tokens.spacingVerticalS },
+  links: { display: "flex", flexDirection: "column", alignItems: "flex-start" },
   note: {
     margin: 0,
     color: tokens.colorNeutralForeground2,
     fontSize: tokens.fontSizeBase200,
     overflowWrap: "anywhere",
   },
-  error: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "flex-start",
-    gap: tokens.spacingVerticalS,
-  },
 });
 
-const MINOR_TONE = { title: "Minor differences", collapsed: true };
-
-export default function ReviewWorkspace({
-  store,
-  consistencyResult,
-  onConsistencyResult,
-  toneResult,
-  onToneResult = ignoreToneResult,
-  lens = "all",
-  hasProfile,
-  onBack,
-  onOpenProfile,
-  onOpenSettings,
-  readStructure,
-  onUpdateProfile,
-}: ReviewWorkspaceProps): React.ReactNode {
+export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.ReactNode {
+  const { store, consistencyResult, hasProfile, onOpenProfile, onUpdateProfile } = props;
+  const lens = props.lens ?? "all";
   const styles = useStyles();
   const snapshot = useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
     store.getServerSnapshot,
   );
-  const { toaster, notify } = useToaster();
-  const [expandedKey, setExpandedKey] = useState<string | null>(null);
-  const style = useWorkspaceStyleReview(hasProfile);
-  const autoExpandedReport = useRef<object | null>(null);
-  useEffect(() => {
-    const report = style.report;
-    if (report === null || autoExpandedReport.current === report) return;
-    autoExpandedReport.current = report;
-    const safeGroup = report.variantGroups.find(
-      (group) => group.safeOneClick && preselectedOptionId(group) !== null,
-    );
-    if (safeGroup !== undefined) setExpandedKey(safeGroup.groupKey);
-  }, [style.report]);
-  const substance = useWorkspaceSubstanceRun({ onResult: onConsistencyResult });
-  const { staleCount, recheck } = useWorkspaceStale({
+
+  const [ownTone, setOwnTone] = useState<ToneResult | null>(null);
+  const toneResult = props.onToneResult === undefined ? ownTone : (props.toneResult ?? null);
+  const onToneResult = props.onToneResult ?? setOwnTone;
+  const [ownRun, setOwnRun] = useState<AiRunRecord | null>(null);
+  const aiRun = props.aiRun === undefined ? ownRun : props.aiRun;
+
+  const style = useWorkspaceStyleReview(hasProfile, props.styleScan);
+  const area = useRunArea({
+    lens,
+    report: consistencyResult,
+    onReport: props.onConsistencyResult,
+    toneResult,
+    onToneResult,
+    aiRun,
+    onRun: props.onAiRun ?? setOwnRun,
+    onOpenSettings: props.onOpenSettings,
+  });
+  const stale = useWorkspaceStale({
     store,
     styleReport: style.report,
     retryStyle: style.retry,
-    ...(readStructure === undefined ? {} : { readStructure }),
+    ...(props.readStructure === undefined ? {} : { readStructure: props.readStructure }),
+    ...(props.contentSignal === undefined ? {} : { contentSignal: props.contentSignal }),
   });
-  const oneClickConfirmation = trackedOffConfirmation(isTrackedEditingEnabled());
-  const styleGroupApply = useStyleGroupApply({
-    report: style.report,
-    onApplied: async (outcome, groupKey) => {
-      if (!outcome.verified) {
-        notify(outcome.refusal ?? "Apply failed. Try again or skip this group.", "error");
-        return;
-      }
-      notify(styleGroupToast(outcome.changedCount), "success");
-      const next = await style.rescan();
-      if (next === null) return;
-      const checked = groupRecheckStatus(next, groupKey);
-      if (checked.status === "fixed") {
-        store.setStatus(groupKey, "fixed", `Changed ${outcome.changedCount} occurrences.`);
-      } else {
-        store.setStatus(groupKey, "open", "Changes were applied; the group is still mixed.");
-      }
-    },
+  const place = useMemo(
+    () => (stale.structure === null ? undefined : placeIn(stale.structure)),
+    [stale.structure],
+  );
+
+  const items = useRelatedItems(snapshot.items, consistencyResult);
+  const lensItems = useMemo(
+    () => orderItems(items.filter((item) => lens === "all" || item.engine === lens)),
+    [items, lens],
+  );
+  const statusOf = (key: string): ItemStatus => snapshot.statuses[key] ?? "open";
+
+  const closeRef = useRef<() => void>(() => undefined);
+  const navigation = useSheetNavigation({
+    store,
+    items: lensItems,
+    onLeave: () => closeRef.current(),
   });
+  const { report: onOutcome } = navigation;
+
   const { adopt: adoptProfile, dialog: profileDialog } = useProfileAdoption({
     onUpdateProfile,
     rescan: style.rescan,
     store,
-    notify,
+    onOutcome,
   });
-
-  function updateProfileFromSummary(groupKey: string): void {
-    const report = style.report;
-    if (report === null) return;
-    const summary = report.variantGroups.find((group) => group.groupKey === groupKey);
-    if (summary === undefined) return;
-    const patch: ProfileAdoptionPatch | undefined = profilePatchForGroup(
-      summary,
-      report.variantOccurrences ?? [],
-    );
-    if (patch !== undefined) adoptProfile(groupKey, patch);
-  }
-  const substanceItems = useSubstanceItems(consistencyResult, store, substance.recheck);
-  const tone = useWorkspaceToneRun(onToneResult, toneResult?.report.revision ?? null);
-  const replacement = useToneReplacement(store);
-  const toneItems = useToneItems(toneResult, store, replacement.open);
-  const combined = useCombinedRun({ tone, substance });
-
   const dispatchStyle = useStyleQueue({
     report: style.report,
     store,
-    apply: styleGroupApply.apply,
+    place,
+    rescan: style.rescan,
     adoptProfile,
     canUpdateProfile: onUpdateProfile !== undefined,
-    onNext: setExpandedKey,
+    onOutcome,
   });
+  const substance = useSubstanceItems(consistencyResult, store, area.substance.recheck, onOutcome);
+  const toneReplacement = useToneReplacement(store, onOutcome);
+  const tone = useToneItems(toneResult, store, toneReplacement.open, onOutcome);
+  closeRef.current = () => {
+    toneReplacement.close();
+    substance.replacement.close();
+  };
 
-  function handleResolution(item: ReviewItem, resolution: ResolutionOption): void {
+  const [choices, setChoices] = useState<Readonly<Record<string, string>>>({});
+  const [typed, setTyped] = useState<Readonly<Record<string, string>>>({});
+  const [view, setView] = useState<StatusView>("Open");
+
+  function select(key: string, resolution: ResolutionOption): void {
+    const item = store.getSnapshot().items.find((entry) => entry.key === key);
+    if (item === undefined) return;
     if (item.engine === "style") dispatchStyle(item, resolution);
-    else if (item.engine === "substance") substanceItems.dispatch(item, resolution);
-    else toneItems.onResolution(item, resolution);
+    else if (item.engine === "substance") substance.dispatch(item, resolution, typed[key]);
+    else tone.onResolution(item, resolution);
   }
 
-  const linked = useRelatedItems(snapshot.items, consistencyResult);
-  const minor = new Set(toneItems.view?.minor.map((entry) => entry.issue.id) ?? []);
-  const items = linked
-    .filter((item) => lens === "all" || item.engine === lens)
-    .map((item) => (minor.has(item.key) ? { ...item, section: MINOR_TONE } : item));
+  /* Stable row callbacks, so a progress tick renders no row. */
+  const actions = useRef({ select, items: lensItems });
+  actions.current = { select, items: lensItems };
+  const quickFix = useCallback((key: string): void => {
+    const item = actions.current.items.find((entry) => entry.key === key);
+    const label = item === undefined ? undefined : quickFixOf(item);
+    const fix = item?.resolutions.find(
+      (entry) => entry.oneClick === true && (entry.shortLabel ?? entry.label) === label,
+    );
+    if (fix !== undefined) actions.current.select(key, fix);
+  }, []);
+  const { open: openItem, undo } = navigation;
+  const openRef = useRef(openItem);
+  openRef.current = openItem;
+  const open = useCallback((key: string) => openRef.current(key), []);
+
+  const { trackedOn, trackedProblem, turnOnTracked, trackedOff } = useTrackedEditingSwitch();
+
+  function recheck(edited?: boolean): void {
+    stale.recheck();
+    if ((edited === true || area.tone.stale) && toneResult !== null) area.tone.recheck(toneResult);
+  }
+
+  const openCounts = useMemo(
+    () => openCountsOf(items, snapshot.statuses),
+    [items, snapshot.statuses],
+  );
+
+  const resolved = lensItems.filter((item) => isResolvedStatus(statusOf(item.key))).length;
+  const inView = lensItems.filter((item) => IN_VIEW[view](statusOf(item.key)));
+  const minor = view === "Open" ? inView.filter(isMinor) : [];
+  const listed = view === "Open" ? inView.filter((item) => !isMinor(item)) : inView;
   const styleRows = style.report === null ? [] : buildStyleSummaryRows(style.report);
+  const explained = consistencyResult?.explained ?? [];
+
+  const openEntry =
+    navigation.openKey === null ? undefined : items.find((item) => item.key === navigation.openKey);
+  const sheetOpen = openEntry !== undefined || navigation.sheet !== null;
+
+  const finishedAt = latest(props.styleScan?.scan?.at, aiRun?.at);
+  const toneStale = area.tone.stale;
+  usePublishedSummary(
+    {
+      openCounts,
+      scanning: style.status === "scanning",
+      running: area.running,
+      stale: stale.staleCount > 0 || toneStale,
+      styleError: style.status === "error" ? (style.error ?? "") : null,
+      finishedAt,
+      sheetOpen,
+    },
+    props.onSummary,
+  );
+
+  const coverageInput = {
+    style: style.report,
+    substance: consistencyResult,
+    tone: toneResult,
+    toneView: tone.view,
+    finishedAt,
+  };
+  const limited = coverageWarning(coverageInput);
+  useShellAnnouncementOnChange(area.bar.notes.join(" ") || null);
+
+  const lensLabel = LENSES.find((entry) => entry.lens === lens)?.label ?? "";
+  const hasRun = {
+    all: style.report !== null,
+    style: style.report !== null,
+    tone: toneResult !== null,
+    substance: consistencyResult !== null,
+  }[lens];
+
+  const empty = emptyMessage({
+    view,
+    shown: inView.length,
+    resolved,
+    hasRun,
+    lensLabel: lens === "all" ? null : lensLabel,
+  });
+
+  const listProps = {
+    statuses: snapshot.statuses,
+    nameLens: lens === "all",
+    quickFixes: trackedOn,
+    onOpen: open,
+    onQuickFix: quickFix,
+    onReopen: undo,
+  };
+
+  function updateProfileFromSummary(groupKey: string): void {
+    const group = style.report?.variantGroups.find((entry) => entry.groupKey === groupKey);
+    if (group === undefined) return;
+    const patch = profilePatchForGroup(group, style.report?.variantOccurrences ?? []);
+    if (patch !== undefined) adoptProfile(groupKey, patch);
+  }
+
+  const link = (kind: ListSheetKind, count?: number): React.ReactNode => (
+    <Button appearance="transparent" onClick={() => navigation.openSheet(kind)}>
+      {`${LIST_SHEET_TITLES[kind]}${count === undefined ? "" : ` (${count})`} ›`}
+    </Button>
+  );
+
+  const controls = {
+    onDirtyChange: navigation.setDirty,
+    discard: navigation.discard,
+    trackedOff,
+  };
 
   return (
-    <div data-page="workspace" className={styles.root}>
-      <Breadcrumb parent={parentRoute("workspace")} onBack={onBack} />
-
-      {!hasProfile ? (
-        <section className={styles.section} aria-label="Style profile reminder">
-          <p className={styles.note}>
-            Showing consistency checks only. Create a style profile to also check against your house
-            style.
-          </p>
-          <Button appearance="primary" onClick={onOpenProfile}>
-            Style profile
-          </Button>
-        </section>
-      ) : null}
-
-      <AiRunArea
-        combinedView={lens === "all"}
-        substance={substance}
-        tone={tone}
-        combined={combined}
-        toneResult={toneResult}
-        toneView={toneItems.view}
-        report={consistencyResult}
-        onOpenSettings={onOpenSettings}
-      />
-
-      {staleCount > 0 ? (
-        <MessageBar intent="warning">
-          <MessageBarBody>
-            <MessageBarTitle>
-              {`${staleCount} item${staleCount === 1 ? "" : "s"} may have changed`}
-            </MessageBarTitle>
-          </MessageBarBody>
-          <MessageBarActions>
-            <Button onClick={recheck}>Re-check</Button>
-          </MessageBarActions>
-        </MessageBar>
-      ) : null}
-
-      {style.status === "idle" || style.status === "scanning" ? (
-        <LoadingState label="Checking the document…" />
-      ) : null}
-      {style.status === "error" ? (
-        <div className={styles.error}>
-          <p className={styles.note}>{style.error ?? "The document could not be read."}</p>
-          <Button appearance="primary" onClick={style.retry}>
-            Try again
-          </Button>
+    <div
+      ref={navigation.rootRef}
+      data-page={lens === "tone" ? "tone" : "workspace"}
+      className={styles.root}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || event.defaultPrevented || !sheetOpen) return;
+        event.preventDefault();
+        navigation.back();
+      }}
+    >
+      <div hidden={sheetOpen}>
+        <div className={styles.list}>
+          {lens === "style" && !area.running ? null : <RunBar {...area.bar} />}
+          <LensTabs
+            lens={lens}
+            counts={openCounts}
+            onSelect={(next) => props.onLensChange?.(next)}
+          />
+          <StatusLine
+            view={view}
+            onView={setView}
+            resolved={resolved}
+            total={lensItems.length}
+            onCopyLog={() => {
+              void copyText(
+                buildReviewLog({
+                  items: lensItems,
+                  statuses: snapshot.statuses,
+                  notes: snapshot.notes,
+                }),
+              );
+            }}
+          />
+          <ListStrip
+            warnings={[
+              !trackedOn && {
+                text:
+                  trackedProblem ??
+                  "Changes are made as tracked changes, and tracked editing is off.",
+                action: "Turn on",
+                onAction: turnOnTracked,
+              },
+              stale.staleCount > 0 && {
+                text: `${stale.staleCount} item${stale.staleCount === 1 ? "" : "s"} may have changed`,
+                action: "Re-check",
+                onAction: recheck,
+              },
+              toneStale && {
+                text: "The document has changed since the tone review.",
+                action: "Re-check",
+                onAction: recheck,
+              },
+              limited !== null && {
+                text: limited,
+                action: "Details",
+                onAction: () => navigation.openSheet("checked"),
+              },
+              !hasProfile && {
+                text: "Showing consistency checks only.",
+                action: "Create a style profile",
+                onAction: onOpenProfile,
+              },
+            ]}
+          />
+          {style.status === "idle" || style.status === "scanning" ? (
+            <LoadingState label="Checking the document…" />
+          ) : null}
+          {style.status === "error" ? (
+            <div className={styles.links}>
+              <p role="alert" className={styles.note}>
+                {style.error ?? "The document could not be read."}
+              </p>
+              <Button appearance="primary" onClick={style.retry}>
+                Try again
+              </Button>
+            </div>
+          ) : null}
+          {navigation.outcome !== null && !sheetOpen ? (
+            <OutcomeLine outcome={navigation.outcome} onUndo={navigation.undo} />
+          ) : null}
+          <ReviewList items={listed} {...listProps} />
+          {empty === null ? null : <p className={styles.note}>{empty}</p>}
+          <div className={styles.links}>
+            {minor.length > 0 ? link("minor", minor.length) : null}
+            {lens !== "style" && explained.length > 0 ? link("explained", explained.length) : null}
+            {(lens === "all" || lens === "style") && styleRows.length > 0 ? link("style") : null}
+            {link("checked")}
+          </div>
         </div>
-      ) : null}
+      </div>
 
-      {style.report !== null ? (
-        <CoverageNotice
-          ariaLabel="Style coverage"
-          examined={style.report.coverage.examinedScopes.length}
-          total={style.report.coverage.requestedScopes.length}
-          counts={{
-            failed: style.report.coverage.unsupportedScopes.length,
-            excluded: style.report.coverage.excludedScopes.length,
-            skipped: style.report.coverage.skippedRuleGroups.length,
+      {openEntry !== undefined ? (
+        <SheetContent
+          item={openEntry}
+          status={statusOf(openEntry.key)}
+          note={snapshot.notes[openEntry.key]}
+          navigation={navigation}
+          onSelect={(resolution) => select(openEntry.key, resolution)}
+          panel={
+            openEntry.engine === "tone"
+              ? toneReplacement.panelFor(openEntry.key, controls)
+              : openEntry.engine === "substance"
+                ? substance.replacement.panelFor(openEntry.key, controls)
+                : null
+          }
+          changed={stale.staleKeys.has(openEntry.key)}
+          onRecheck={recheck}
+          trackedOff={trackedOff}
+          choice={choices[openEntry.key]}
+          onChoose={(id) => setChoices((current) => ({ ...current, [openEntry.key]: id }))}
+          typedNote={typed[openEntry.key] ?? ""}
+          onTypedNote={(text) => setTyped((current) => ({ ...current, [openEntry.key]: text }))}
+        />
+      ) : navigation.sheet !== null ? (
+        <ListSheet
+          kind={navigation.sheet}
+          onBack={navigation.back}
+          checked={checkedFacts(coverageInput)}
+          explained={explained}
+          documentStyle={{
+            rows: styleRows,
+            onSelect: open,
+            ...(onUpdateProfile === undefined ? {} : { onUpdateProfile: updateProfileFromSummary }),
           }}
+          minor={<ReviewList items={minor} {...listProps} />}
         />
       ) : null}
-      {lens !== "substance" && styleRows.length > 0 ? (
-        <StyleDocumentSummary
-          rows={styleRows}
-          selectedKey={expandedKey}
-          onSelect={(groupKey) => setExpandedKey(groupKey)}
-          {...(onUpdateProfile === undefined ? {} : { onUpdateProfile: updateProfileFromSummary })}
-        />
-      ) : null}
-
-      <ToFixTray
-        items={items}
-        statuses={snapshot.statuses}
-        notes={snapshot.notes}
-        onResolution={handleResolution}
-        onCopyLog={(text) => {
-          void copyText(text);
-        }}
-        oneClickConfirmation={oneClickConfirmation}
-        expandedKey={expandedKey}
-        onExpandedKeyChange={setExpandedKey}
-        renderPanel={(item) => {
-          if (item.engine === "substance") return substanceItems.panelFor(item.key);
-          return item.engine === "tone" ? replacement.panelFor(item.key) : null;
-        }}
-      />
-      {lens !== "style" ? (
-        <ExplainedDifferences entries={consistencyResult?.explained ?? []} />
-      ) : null}
-      {toaster}
       {profileDialog}
     </div>
   );

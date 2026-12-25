@@ -2,14 +2,10 @@ import React from "react";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import {
-  CoverageSummary,
   DiffCardList,
   DisclosurePanel,
   ErrorState,
   LoadingState,
-  MetadataRow,
-  ProfileIndicator,
-  ReviewModeCard,
   StatusBadge,
   StickyActionBar,
   STATUS_VOCABULARY,
@@ -38,52 +34,6 @@ describe("common primitives", () => {
   it("renders a StatusBadge with its label", () => {
     renderWithFluent(<StatusBadge status="Needs review" />);
     expect(screen.getByText("Needs review")).toBeInTheDocument();
-    resetGriffelStyles();
-  });
-
-  it("renders a ReviewModeCard with its title, status and primary action", () => {
-    renderWithFluent(
-      <ReviewModeCard
-        mode="Deterministic review"
-        title="Deterministic review"
-        description="Check the document against the active style."
-        icon="deterministicReview"
-        status="neutral"
-        statusText="Not checked"
-        primaryAction={<button type="button">Start review</button>}
-      />,
-    );
-    expect(screen.getByText("Deterministic review")).toBeInTheDocument();
-    expect(screen.getByText("Not checked")).toBeInTheDocument();
-    /*
-     * The status carries its own full text as a title. A pill that has to
-     * truncate at a narrow pane width still has to be readable somewhere, and
-     * hover is where this pane puts the value it cannot fit.
-     */
-    expect(screen.getByTitle("Not checked")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Start review" })).toBeInTheDocument();
-    resetGriffelStyles();
-  });
-
-  it("renders a ProfileIndicator with its kind, label and manage action", () => {
-    renderWithFluent(
-      <ProfileIndicator kind="Active style" label="House style" onManage={() => {}} />,
-    );
-    expect(screen.getByText("Active style")).toBeInTheDocument();
-    expect(screen.getByText("House style")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Manage" })).toBeInTheDocument();
-    resetGriffelStyles();
-  });
-
-  it("states coverage as a percentage of the requested scope", () => {
-    renderWithFluent(<CoverageSummary checked={3} total={4} />);
-    expect(screen.getByText("75% of requested scope checked")).toBeInTheDocument();
-    resetGriffelStyles();
-  });
-
-  it("reads a zero total as 0% rather than dividing by zero", () => {
-    renderWithFluent(<CoverageSummary checked={0} total={0} />);
-    expect(screen.getByText("0% of requested scope checked")).toBeInTheDocument();
     resetGriffelStyles();
   });
 
@@ -120,13 +70,6 @@ describe("common primitives", () => {
     );
     expect(screen.getByText("3 changes ready")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Apply" })).toBeInTheDocument();
-    resetGriffelStyles();
-  });
-
-  it("renders a MetadataRow with its label and value", () => {
-    renderWithFluent(<MetadataRow label="Revision" value="12" />);
-    expect(screen.getByText("Revision")).toBeInTheDocument();
-    expect(screen.getByText("12")).toBeInTheDocument();
     resetGriffelStyles();
   });
 

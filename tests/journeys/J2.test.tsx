@@ -105,7 +105,7 @@ function JourneyHost(): React.ReactNode {
           <WorkspaceRoute
             page="workspace"
             hasProfile={false}
-            onBack={() => setPage("home")}
+            onNavigate={vi.fn()}
             onOpenProfile={vi.fn()}
             onOpenSettings={vi.fn()}
           />
@@ -135,10 +135,12 @@ describe("J2 — first Substance result", () => {
 
     await counter.user.click(screen.getByRole("button", { name: "Review document" }));
     expect(complete).not.toHaveBeenCalled();
-    expect(screen.getByRole("switch", { name: "Allow Substance" })).toBeInTheDocument();
 
-    await counter.user.click(screen.getByRole("switch", { name: "Allow Substance" }));
-    const send = await screen.findByRole("button", { name: /Send \d+ words and review/ });
+    await counter.user.click(
+      await screen.findByRole("button", { name: "Add Tone and Substance ›" }),
+    );
+    await counter.user.click(screen.getByRole("button", { name: "Allow Substance" }));
+    const send = await screen.findByRole("button", { name: /Send [\d,]+ words and review/ });
     expect(complete).not.toHaveBeenCalled();
 
     await counter.user.click(send);
@@ -153,7 +155,7 @@ describe("J2 — first Substance result", () => {
     render(<JourneyHost />);
 
     await counter.user.click(screen.getByRole("button", { name: "Review document" }));
-    const send = await screen.findByRole("button", { name: /Send \d+ words and review/ });
+    const send = await screen.findByRole("button", { name: /Send [\d,]+ words and review/ });
     expect(complete).not.toHaveBeenCalled();
 
     await counter.user.click(send);

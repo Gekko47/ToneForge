@@ -50,6 +50,7 @@ vi.mock("../../../../src/word/documentObserver", () => ({
     startObserver: vi.fn(),
     stopObserver: vi.fn(),
     onDocumentChanged: vi.fn(),
+    setReviewSuspended: vi.fn(),
   }),
 }));
 

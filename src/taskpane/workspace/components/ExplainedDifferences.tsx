@@ -1,7 +1,6 @@
 /** Differences that were considered and not raised. Not findings. */
 import React from "react";
 import { makeStyles, tokens } from "@fluentui/react-components";
-import { DisclosurePanel } from "../../components/common";
 
 const useStyles = makeStyles({
   list: {
@@ -29,20 +28,18 @@ export default function ExplainedDifferences({
   const styles = useStyles();
   if (entries.length === 0) return null;
   return (
-    <DisclosurePanel title={`Checked and explained (${entries.length})`}>
-      <ul className={styles.list}>
-        {entries.map((entry, index) => (
-          <li key={index}>
-            <p className={styles.text}>{entry.reason}</p>
-            {[entry.left, entry.right].map((side, position) => (
-              <p key={position} className={styles.text}>
-                {side.section.length > 0 ? `${side.section}: ` : ""}
-                {side.excerpt}
-              </p>
-            ))}
-          </li>
-        ))}
-      </ul>
-    </DisclosurePanel>
+    <ul className={styles.list}>
+      {entries.map((entry, index) => (
+        <li key={index}>
+          <p className={styles.text}>{entry.reason}</p>
+          {[entry.left, entry.right].map((side, position) => (
+            <p key={position} className={styles.text}>
+              {side.section.length > 0 ? `${side.section}: ` : ""}
+              {side.excerpt}
+            </p>
+          ))}
+        </li>
+      ))}
+    </ul>
   );
 }

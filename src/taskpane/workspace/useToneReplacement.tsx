@@ -10,7 +10,9 @@ import {
   generalRegistryFromState,
 } from "../settings/providerComposition";
 import { usePersistedState } from "../state/usePersistedState";
-import ReplacementPanel from "./components/ReplacementPanel";
+import ReplacementFailure from "./components/ReplacementFailure";
+import ReplacementView, { type ReplacementControls } from "./components/ReplacementView";
+import { REPLACED, type ReportOutcome } from "./outcome";
 import type { WorkspaceStore } from "./queueStore";
 import {
   applyAuthorReplacement,
@@ -27,7 +29,10 @@ interface Open {
 
 export interface ToneReplacement {
   open: (issue: ToneIssue, goTo: () => Promise<void>) => void;
-  panelFor: (key: string) => React.ReactNode;
+  panelFor: (key: string, controls: ReplacementControls) => React.ReactNode;
+  /** The item whose replacement view is open, if any. */
+  openKey: string | null;
+  close: () => void;
 }
 
 /** The tone profile a suggestion is judged against, when there is one. */
@@ -38,7 +43,10 @@ function toneProfile(state: ReturnType<typeof loadState>) {
     : { id: profile.id, revision: profile.revision, semantic: profile.semantic };
 }
 
-export function useToneReplacement(store: WorkspaceStore): ToneReplacement {
+export function useToneReplacement(
+  store: WorkspaceStore,
+  onOutcome?: ReportOutcome,
+): ToneReplacement {
   const persisted = usePersistedState();
   const [current, setCurrent] = useState<Open | null>(null);
   const [failure, setFailure] = useState<{ key: string; reason: string } | null>(null);
@@ -59,14 +67,23 @@ export function useToneReplacement(store: WorkspaceStore): ToneReplacement {
     })();
   }, []);
 
-  function panelFor(key: string): React.ReactNode {
-    if (failure?.key === key) return <p role="alert">{failure.reason}</p>;
+  const close = useCallback((): void => {
+    setCurrent(null);
+    setFailure(null);
+  }, []);
+
+  function panelFor(key: string, controls: ReplacementControls): React.ReactNode {
+    if (failure?.key === key) {
+      return <ReplacementFailure reason={failure.reason} onBack={close} />;
+    }
     if (current === null || current.issue.id !== key) return null;
     const { issue, target } = current;
     return (
-      <ReplacementPanel
+      <ReplacementView
         key={key}
+        {...controls}
         original={target.original}
+        why={issue.presentation.description}
         onCheck={(replacement) =>
           checkAuthorReplacement({ original: target.original, replacement, issue })
         }
@@ -99,13 +116,14 @@ export function useToneReplacement(store: WorkspaceStore): ToneReplacement {
           });
           if (outcome.applied) {
             store.setStatus(key, "needsRecheck", "Your replacement was applied.");
+            onOutcome?.({ key, text: REPLACED });
           }
           return outcome;
         }}
-        onClose={() => setCurrent(null)}
+        onClose={close}
       />
     );
   }
 
-  return { open, panelFor };
+  return { open, panelFor, close, openKey: current?.issue.id ?? failure?.key ?? null };
 }

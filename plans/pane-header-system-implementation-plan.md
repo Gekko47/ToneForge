@@ -338,15 +338,15 @@ class system**. Each key fact is rendered by an existing Fluent primitive or a
 thin ToneForge wrapper, so the frame is uniform and only the _marker type_
 changes:
 
-| Marker           | Fact it carries                             | Primitive                                                                                                   |
-| ---------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Status marker    | scan / review status (spec §14)             | [`StatusBadge`](src/taskpane/components/common/StatusBadge.tsx:74) — Fluent `Badge`, tone drives `color`    |
-| Freshness marker | Fresh / Stale / Unavailable                 | Fluent `Badge` via [`ToneBadge`](src/taskpane/components/common/StatusBadge.tsx:103), icon + text           |
-| Severity marker  | mandatory / advisory / informational counts | Fluent `Badge`, `color` from tone; the count is text                                                        |
-| Revision marker  | `{style} · r{n}`                            | Fluent `Text` + a small `Badge` for `r{n}`                                                                  |
-| Scope marker     | examined scopes                             | Fluent `Text` with `title`; the full list is in `title`                                                     |
-| Provider marker  | provider + model                            | Fluent `Text`                                                                                               |
-| Warning marker   | missing/invalid configuration               | Fluent `MessageBar` with `intent`, matching [`StaleBanner.tsx`](src/taskpane/components/StaleBanner.tsx:41) |
+| Marker           | Fact it carries                             | Primitive                                                                                                |
+| ---------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Status marker    | scan / review status (spec §14)             | [`StatusBadge`](src/taskpane/components/common/StatusBadge.tsx:74) — Fluent `Badge`, tone drives `color` |
+| Freshness marker | Fresh / Stale / Unavailable                 | Fluent `Badge` via [`ToneBadge`](src/taskpane/components/common/StatusBadge.tsx:103), icon + text        |
+| Severity marker  | mandatory / advisory / informational counts | Fluent `Badge`, `color` from tone; the count is text                                                     |
+| Revision marker  | `{style} · r{n}`                            | Fluent `Text` + a small `Badge` for `r{n}`                                                               |
+| Scope marker     | examined scopes                             | Fluent `Text` with `title`; the full list is in `title`                                                  |
+| Provider marker  | provider + model                            | Fluent `Text`                                                                                            |
+| Warning marker   | missing/invalid configuration               | Fluent `MessageBar` with `intent`, matching `StaleBanner.tsx`                                            |
 
 Layout uses `makeStyles` + `mergeClasses` + Fluent `tokens` for spacing and
 typography, identical to [`PaneHeader.tsx`](src/taskpane/shell/PaneHeader.tsx)
@@ -460,15 +460,15 @@ markers need (A5).
 
 The brief's required content, mapped to a marker and a source:
 
-| Fact                            | Marker                          | Source                                                                                                    | Empty / absent                                     |
-| ------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| Active deterministic style name | `Style`                         | `activeProfile.name`                                                                                      | "No active style"                                  |
-| Revision number                 | `Style` (same marker, `· r{n}`) | `activeProfile.revision`                                                                                  | omitted                                            |
-| Last document scan timestamp    | `Last scan`                     | `observerStatus.lastScan`                                                                                 | omitted (no scan yet)                              |
-| Document scope                  | `Scope`                         | `deterministicCoverage.examinedScopes` via [`scopeLabel`](src/taskpane/components/CoverageBanner.tsx:101) | omitted (nothing examined)                         |
-| Issue counts by severity        | `Open`                          | [`summarizeOpenFindings`](src/taskpane/findingsSummary.ts:87) → mandatory / advisory / informational      | "No open findings"                                 |
-| Scan status                     | status marker                   | [`DocumentScanPhase`](src/word/documentObserver.ts:28) mapped to the vocabulary                           | `Not checked`                                      |
-| Staleness                       | freshness marker                | `status.stale`, `status.hostUnavailable`                                                                  | `Fresh`, or `Stale`, or `Unavailable` on host loss |
+| Fact                            | Marker                          | Source                                                                                               | Empty / absent                                     |
+| ------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Active deterministic style name | `Style`                         | `activeProfile.name`                                                                                 | "No active style"                                  |
+| Revision number                 | `Style` (same marker, `· r{n}`) | `activeProfile.revision`                                                                             | omitted                                            |
+| Last document scan timestamp    | `Last scan`                     | `observerStatus.lastScan`                                                                            | omitted (no scan yet)                              |
+| Document scope                  | `Scope`                         | `deterministicCoverage.examinedScopes` via `scopeLabel`                                              | omitted (nothing examined)                         |
+| Issue counts by severity        | `Open`                          | [`summarizeOpenFindings`](src/taskpane/findingsSummary.ts:87) → mandatory / advisory / informational | "No open findings"                                 |
+| Scan status                     | status marker                   | [`DocumentScanPhase`](src/word/documentObserver.ts:28) mapped to the vocabulary                      | `Not checked`                                      |
+| Staleness                       | freshness marker                | `status.stale`, `status.hostUnavailable`                                                             | `Fresh`, or `Stale`, or `Unavailable` on host loss |
 
 Notes:
 
@@ -482,7 +482,7 @@ Notes:
   and stays on the coverage banner, where the reasoning lives. The header shows
   status and counts, not a verdict.
 - **Staleness is a marker, not a `MessageBar`.** The banner
-  ([`StaleBanner.tsx`](src/taskpane/components/StaleBanner.tsx:26)) remains the
+  (`StaleBanner.tsx`) remains the
   place the user is _prompted_; the header only _indicates_. The Re-scan action
   is the same handler.
 
@@ -519,7 +519,7 @@ The warning text is **always the existing string from its owning module**, never
 second formulation — the rule that keeps a disabled control and its reason from
 disagreeing ([`applyReadiness`](src/taskpane/settings/applyReadiness.ts:6),
 ADR-0069). The strip renders through Fluent `MessageBar`, exactly as
-[`StaleBanner.tsx`](src/taskpane/components/StaleBanner.tsx:41) already does.
+`StaleBanner.tsx` already does.
 
 ---
 
@@ -877,7 +877,7 @@ Body must state the _why_ (a11y + density) and cite ADR-0138.
 | Page title / label                             | [`routeLabel`](src/taskpane/routes.ts:170), [`ROUTES`](src/taskpane/routes.ts:74)                                                  |
 | Scan phase, last scan, stale, host-unavailable | [`DocumentObserverStatus`](src/word/documentObserver.ts:43)                                                                        |
 | Severity counts                                | [`summarizeOpenFindings`](src/taskpane/findingsSummary.ts:87)                                                                      |
-| Scope labels                                   | [`scopeLabel`](src/taskpane/components/CoverageBanner.tsx:101)                                                                     |
+| Scope labels                                   | `scopeLabel`                                                                                                                       |
 | Coverage verdict (not shown in header)         | [`coverageVerdict`](src/taskpane/coverageVerdict.ts:55)                                                                            |
 | Active profiles                                | [`selectActiveProfile`](src/core/state/profileSelectors.ts) in [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx:1608)           |
 | Setup completeness and blocker text            | [`setupStatus`](src/taskpane/setupStatus.ts:83)                                                                                    |

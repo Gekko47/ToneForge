@@ -29,7 +29,7 @@ export function WorkspaceStoreProvider({ children }: WorkspaceStoreProviderProps
   useEffect(() => () => store.dispose(), [store]);
   // Cleared results take their cards, and the excerpts on them, with them.
   useEffect(() => {
-    if (shell.toneResult === null) store.setItems("tone", []);
+    if (shell.toneResult === null) store.clear("tone");
   }, [shell.toneResult, store]);
 
   const value = useMemo<WorkspaceContextValue>(() => ({ store, ...shell }), [store, shell]);

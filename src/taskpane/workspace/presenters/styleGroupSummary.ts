@@ -14,9 +14,6 @@ import type {
   VariantProfileExpectation,
 } from "../../../rules/variants";
 
-export const TRACKED_OFF_CONFIRMATION =
-  "Tracked editing is off, so Word's undo is not guaranteed. Apply these changes anyway?";
-
 export const UPDATE_PROFILE_LABEL = "Update your profile to match the document";
 export const UPDATE_PROFILE_VIEW_UNAVAILABLE =
   "Updating your profile is not available in this view.";
@@ -26,12 +23,9 @@ export const UPDATE_PROFILE_CONFIRMATION_MESSAGE =
 export const UPDATE_PROFILE_SUCCESS = "Profile updated to match the document.";
 export const UPDATE_PROFILE_FAILURE = "The profile could not be updated.";
 
-export const trackedOffConfirmation = (trackedEditingEnabled: boolean): string | null =>
-  trackedEditingEnabled ? null : TRACKED_OFF_CONFIRMATION;
-
-export function styleGroupToast(changedCount: number): string {
-  const noun = changedCount === 1 ? "occurrence" : "occurrences";
-  return `Changed ${changedCount} ${noun} (tracked). Review in Word's Review tab`;
+/** The result line after a verified apply, and what the live region says. */
+export function changedSentence(count: number): string {
+  return `Changed ${count} ${count === 1 ? "place" : "places"}, tracked in Word.`;
 }
 
 export const VARIANT_STATUS_LABELS: Readonly<Record<VariantGroupStatus, string>> = {
@@ -65,10 +59,6 @@ export interface StyleSummaryRow {
         readonly unavailableReason?: string;
       }
     | undefined;
-}
-
-export function locationLabel(start: number, end: number): string {
-  return `Characters ${start + 1}–${end}`;
 }
 
 export function formLabel(summary: VariantGroupSummary, formId: string): string {
@@ -108,18 +98,6 @@ export function documentSentence(summary: VariantGroupSummary): string {
     .map((form) => `${form.label} ${form.count} of ${total}`)
     .join("; ");
   return shown.length > 0 ? `The document has no single dominant form (${shown}).` : "";
-}
-
-export function formsSentence(summary: VariantGroupSummary): string {
-  if (summary.forms.length === 0) return "";
-  const forms = summary.forms
-    .map(
-      (form) =>
-        `${form.label} ${form.count} (${Math.round(form.share * 100)}%), e.g. "${form.example}"`,
-    )
-    .join("; ");
-  const other = summary.otherCount > 0 ? `; ${summary.otherCount} more in other forms` : "";
-  return `Forms: ${forms}${other}.`;
 }
 
 export function exemptSummaryFor(

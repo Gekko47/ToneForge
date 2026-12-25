@@ -76,13 +76,17 @@ function renderWorkspace(
         onConsistencyResult={vi.fn()}
         lens="style"
         hasProfile
-        onBack={vi.fn()}
         onOpenProfile={vi.fn()}
         onOpenSettings={vi.fn()}
         {...(onUpdateProfile === undefined ? {} : { onUpdateProfile })}
       />
     </AnnouncementProvider>,
   );
+}
+
+async function openDocumentStyle(): Promise<HTMLElement> {
+  await userEvent.click(await screen.findByRole("button", { name: "Document style ›" }));
+  return screen.findByRole("region", { name: "Document style summary" });
 }
 
 describe("profile-aware Review workspace", () => {
@@ -117,7 +121,7 @@ describe("profile-aware Review workspace", () => {
     renderWorkspace();
 
     expect(screen.queryByText(/Showing consistency checks only/)).toBeNull();
-    const summary = await screen.findByRole("region", { name: "Document style summary" });
+    const summary = await openDocumentStyle();
     expect(within(summary).getByText("Your profile expects straight.")).toBeInTheDocument();
     expect(within(summary).getByText("Conflicts with profile")).toBeInTheDocument();
     expect((await screen.findAllByText(/Use straight double quote/)).length).toBeGreaterThan(0);
@@ -134,7 +138,7 @@ describe("profile-aware Review workspace", () => {
       applyProfileAdoptionPatch(patch, "2026-01-03T00:00:00.000Z");
     });
 
-    const summary = await screen.findByRole("region", { name: "Document style summary" });
+    const summary = await openDocumentStyle();
     expect(screen.getByText("Your profile expects straight.")).toBeInTheDocument();
     const row = within(summary).getByText("Double quotation marks").closest("li");
     expect(row).not.toBeNull();

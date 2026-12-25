@@ -88,7 +88,7 @@ describe("J6 — resolving a conflict between two values", () => {
     word.writes = 0;
   });
 
-  it("decides, previews and applies in three actions, then marks it fixed locally", async () => {
+  it("opens, chooses and changes in three actions, then marks it fixed locally", async () => {
     const store = createWorkspaceStore();
     render(
       <AnnouncementProvider>
@@ -98,24 +98,23 @@ describe("J6 — resolving a conflict between two values", () => {
           onConsistencyResult={vi.fn()}
           lens="substance"
           hasProfile={false}
-          onBack={vi.fn()}
           onOpenProfile={vi.fn()}
           onOpenSettings={vi.fn()}
         />
       </AnnouncementProvider>,
     );
     const counter = countUserEvents();
-    await counter.user.click(await screen.findByRole("button", { name: "Duration differs" }));
-    const statement = await screen.findByRole("button", { name: "Statement A" });
+    await counter.user.click(await screen.findByRole("button", { name: /Duration differs/ }));
+    const statement = await screen.findByRole("button", { name: /^14 weeks, .*is right$/ });
     const key = store.getSnapshot().items[0]!.key;
-    // The journey is counted from the open card, as in J5.
-    counter.reset();
 
     await counter.user.click(statement);
-    await counter.user.click(screen.getByRole("button", { name: "Make this match" }));
-    expect(await screen.findByText("12 weeks → 14 weeks (5.2)")).toBeInTheDocument();
+    const change = await screen.findByRole("button", { name: /Change .*5\.2.* to 14/ });
+    // The preview is on screen beside the button, before anything is written.
+    expect(screen.getByRole("heading", { name: "Would become" })).toBeInTheDocument();
+    expect(screen.getByText("The summary says the works took 14 weeks.")).toBeInTheDocument();
     expect(word.writes).toBe(0);
-    await counter.user.click(screen.getByRole("button", { name: "Apply this change" }));
+    await counter.user.click(change);
 
     await vi.waitFor(() => expect(store.getStatus(key)).toBe("fixed"));
     expect(counter.count).toBe(3);

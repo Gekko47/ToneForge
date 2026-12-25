@@ -38,7 +38,7 @@ describe("useSubstanceReplacement", () => {
     });
     service.apply.mockResolvedValue({ applied: true, refusal: null });
     const hook = await open("In total it took 40 days.");
-    render(<>{hook.result.current.panelFor("k")}</>);
+    render(<>{hook.result.current.panelFor("k", {})}</>);
     expect(screen.getByText("Possible wording to match the rest of the document.")).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Apply my replacement" }));
@@ -47,20 +47,20 @@ describe("useSubstanceReplacement", () => {
       expect.objectContaining({ replacement: "In total it took 40 days.", source: "user" }),
     );
     expect(screen.queryByText(/expected/i)).toBeNull();
-    expect(hook.result.current.panelFor("other")).toBeNull();
+    expect(hook.result.current.panelFor("other", {})).toBeNull();
   });
 
   it("says why the passage could not be opened", async () => {
     service.read.mockResolvedValue({ status: "unavailable", reason: "Go there first." });
     const hook = await open();
-    render(<>{hook.result.current.panelFor("k")}</>);
+    render(<>{hook.result.current.panelFor("k", {})}</>);
     expect(screen.getByRole("alert").textContent).toBe("Go there first.");
   });
 
   it("reports a failure to reach the document", async () => {
     service.read.mockRejectedValue(new Error("the host said no"));
     const hook = await open();
-    render(<>{hook.result.current.panelFor("k")}</>);
+    render(<>{hook.result.current.panelFor("k", {})}</>);
     expect(screen.getByRole("alert").textContent).toBe("the host said no");
   });
 });

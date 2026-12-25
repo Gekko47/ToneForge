@@ -70,7 +70,7 @@ function JourneyHost(): React.ReactNode {
           <WorkspaceRoute
             page="workspace"
             hasProfile={false}
-            onBack={() => setPage("home")}
+            onNavigate={vi.fn()}
             onOpenProfile={vi.fn()}
             onOpenSettings={vi.fn()}
           />
@@ -96,8 +96,7 @@ describe("J1 — first useful Style result", () => {
 
     expect(await screen.findByText(/This date is ambiguous/)).toBeInTheDocument();
     expect(screen.getByText(/Showing consistency checks only/)).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Style coverage" })).toBeInTheDocument();
-    expect(screen.getAllByRole("article").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByRole("listitem").length).toBeGreaterThanOrEqual(1);
     expect(counter.count).toBeLessThanOrEqual(1);
   });
 
@@ -109,7 +108,7 @@ describe("J1 — first useful Style result", () => {
           <WorkspaceRoute
             page="review"
             hasProfile={false}
-            onBack={vi.fn()}
+            onNavigate={vi.fn()}
             onOpenProfile={vi.fn()}
             onOpenSettings={vi.fn()}
           />
@@ -121,7 +120,7 @@ describe("J1 — first useful Style result", () => {
     expect(screen.getByText(/Showing consistency checks only/)).toBeInTheDocument();
     expect(document.querySelectorAll('[data-page="workspace"]').length).toBe(1);
     expect(document.querySelector('[data-page="review"]')).toBeNull();
-    expect(screen.getAllByRole("region", { name: "Style coverage" }).length).toBe(1);
+    expect(screen.getAllByRole("tablist")).toHaveLength(1);
     expect(screen.queryByRole("heading", { name: "Style checks" })).toBeNull();
     expect(counter.count).toBe(0);
   });

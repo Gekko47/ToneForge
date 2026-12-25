@@ -1,0 +1,89 @@
+/** The list-level sheets: what was checked, explained differences, document style. */
+import React from "react";
+import { SheetFrame } from "./ReviewSheet";
+import CoverageNotice, { type CoverageCounts } from "./CoverageNotice";
+import ExplainedDifferences, { type ExplainedEntry } from "./ExplainedDifferences";
+import StyleDocumentSummary, { type StyleDocumentSummaryProps } from "./StyleDocumentSummary";
+import ToneOverview, { type ToneOverviewProps } from "./ToneOverview";
+import { useSheetStyles } from "./sheetStyles";
+
+export type ListSheetKind = "checked" | "minor" | "explained" | "style";
+
+export const LIST_SHEET_TITLES: Readonly<Record<ListSheetKind, string>> = {
+  checked: "What was checked",
+  minor: "Minor differences",
+  explained: "Checked and explained",
+  style: "Document style",
+};
+
+export interface CheckedCoverage {
+  label: string;
+  examined: number;
+  total: number;
+  counts?: CoverageCounts | undefined;
+  notes?: readonly string[] | undefined;
+}
+
+export interface CheckedFacts {
+  /** "Last scan", "Profile", "AI provider" and the like. */
+  facts: readonly { label: string; value: string }[];
+  coverage: readonly CheckedCoverage[];
+  toneView?: ToneOverviewProps["view"] | null | undefined;
+}
+
+function WhatWasChecked({ facts, coverage, toneView }: CheckedFacts): React.ReactNode {
+  const styles = useSheetStyles();
+  return (
+    <div className={styles.stack}>
+      {facts.map((fact) => (
+        <p key={fact.label} className={styles.note}>
+          {`${fact.label}: ${fact.value}`}
+        </p>
+      ))}
+      {coverage.map((entry) => (
+        <div key={entry.label} className={styles.tight}>
+          <CoverageNotice
+            ariaLabel={entry.label}
+            examined={entry.examined}
+            total={entry.total}
+            counts={entry.counts}
+          />
+          {(entry.notes ?? []).map((note) => (
+            <p key={note} className={styles.note}>
+              {note}
+            </p>
+          ))}
+        </div>
+      ))}
+      {toneView === null || toneView === undefined ? null : <ToneOverview view={toneView} />}
+    </div>
+  );
+}
+
+export interface ListSheetProps {
+  kind: ListSheetKind;
+  onBack: () => void;
+  checked: CheckedFacts;
+  explained: readonly ExplainedEntry[];
+  documentStyle: StyleDocumentSummaryProps;
+  /** The minor findings, rendered by the page with the same rows as the list. */
+  minor: React.ReactNode;
+}
+
+export default function ListSheet({
+  kind,
+  onBack,
+  checked,
+  explained,
+  documentStyle,
+  minor,
+}: ListSheetProps): React.ReactNode {
+  return (
+    <SheetFrame title={LIST_SHEET_TITLES[kind]} backLabel="Back" onBack={onBack} focusKey={kind}>
+      {kind === "checked" ? <WhatWasChecked {...checked} /> : null}
+      {kind === "explained" ? <ExplainedDifferences entries={explained} /> : null}
+      {kind === "style" ? <StyleDocumentSummary {...documentStyle} /> : null}
+      {kind === "minor" ? minor : null}
+    </SheetFrame>
+  );
+}

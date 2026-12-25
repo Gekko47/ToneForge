@@ -9,7 +9,9 @@ import {
   generalRegistryFromState,
 } from "../settings/providerComposition";
 import { usePersistedState } from "../state/usePersistedState";
-import ReplacementPanel from "./components/ReplacementPanel";
+import ReplacementFailure from "./components/ReplacementFailure";
+import ReplacementView, { type ReplacementControls } from "./components/ReplacementView";
+import { REPLACED, type ReportOutcome } from "./outcome";
 import type { WorkspaceStore } from "./queueStore";
 import {
   applyAuthorReplacement,
@@ -30,7 +32,10 @@ export interface SubstanceRewrite {
 
 export interface SubstanceReplacement {
   open: (request: SubstanceRewrite, goTo: () => Promise<void>) => void;
-  panelFor: (key: string) => React.ReactNode;
+  panelFor: (key: string, controls: ReplacementControls) => React.ReactNode;
+  /** The item whose replacement view is open, if any. */
+  openKey: string | null;
+  close: () => void;
 }
 
 function semanticProfile(state: ReturnType<typeof loadState>) {
@@ -40,7 +45,10 @@ function semanticProfile(state: ReturnType<typeof loadState>) {
     : { id: profile.id, revision: profile.revision, semantic: profile.semantic };
 }
 
-export function useSubstanceReplacement(store: WorkspaceStore): SubstanceReplacement {
+export function useSubstanceReplacement(
+  store: WorkspaceStore,
+  onOutcome?: ReportOutcome,
+): SubstanceReplacement {
   const persisted = usePersistedState();
   const [current, setCurrent] = useState<(SubstanceRewrite & { target: ReplacementTarget }) | null>(
     null,
@@ -63,14 +71,23 @@ export function useSubstanceReplacement(store: WorkspaceStore): SubstanceReplace
     })();
   }, []);
 
-  function panelFor(key: string): React.ReactNode {
-    if (failure?.key === key) return <p role="alert">{failure.reason}</p>;
+  const close = useCallback((): void => {
+    setCurrent(null);
+    setFailure(null);
+  }, []);
+
+  function panelFor(key: string, controls: ReplacementControls): React.ReactNode {
+    if (failure?.key === key) {
+      return <ReplacementFailure reason={failure.reason} onBack={close} />;
+    }
     if (current === null || current.key !== key) return null;
     const { target, keep, possibleWording } = current;
     return (
-      <ReplacementPanel
+      <ReplacementView
         key={key}
+        {...controls}
         original={target.original}
+        why="This statement differs from the one you are keeping."
         possibleWording={possibleWording}
         onCheck={(replacement) => checkPlainReplacement({ original: target.original, replacement })}
         suggestion={{
@@ -102,13 +119,14 @@ export function useSubstanceReplacement(store: WorkspaceStore): SubstanceReplace
           });
           if (outcome.applied) {
             store.setStatus(key, "needsRecheck", "Your replacement was applied.");
+            onOutcome?.({ key, text: REPLACED });
           }
           return outcome;
         }}
-        onClose={() => setCurrent(null)}
+        onClose={close}
       />
     );
   }
 
-  return { open, panelFor };
+  return { open, panelFor, close, openKey: current?.key ?? failure?.key ?? null };
 }

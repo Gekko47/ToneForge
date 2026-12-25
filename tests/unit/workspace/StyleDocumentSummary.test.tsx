@@ -38,7 +38,6 @@ describe("StyleDocumentSummary", () => {
 
     const region = screen.getByRole("region", { name: "Document style summary" });
     expect(region).toBeInTheDocument();
-    expect(screen.getByText("Document style")).toBeInTheDocument();
     expect(screen.getByText("Double quotation marks")).toBeInTheDocument();
     expect(screen.getByText("The document uses Straight: 2 of 3, 67%.")).toBeInTheDocument();
     expect(screen.getByText("Your profile expects Straight.")).toBeInTheDocument();

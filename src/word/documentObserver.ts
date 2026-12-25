@@ -15,6 +15,7 @@ import { createRunId } from "../analysis/incrementalCoordinator";
 import { runDeterministicReview } from "../analysis/deterministic/deterministicReviewEngine";
 import { buildCoverage } from "../analysis/coverage";
 import { acquireAnalysisContext } from "./analysisAcquisition";
+import { UNPROBED_CAPABILITIES } from "./unprobedCapabilities";
 import type { AnalysisCapabilities } from "../analysis/analysisContext";
 import type { GovernanceProfile } from "../core/domain/GovernanceProfile";
 import { type CoverageReport } from "../core/domain/DocumentSnapshot";
@@ -142,30 +143,11 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
   startObserver: () => void;
   stopObserver: () => void;
   onDocumentChanged: (immediate?: boolean) => void;
+  /** While set, changes are reported to the listener and no review runs. */
+  setReviewSuspended: (listener: (() => void) | null) => void;
 } {
   const { debounceMs = DEFAULT_DEBOUNCE_MS, onStatus, profile } = options;
-  const capabilities = options.capabilities ?? {
-    supportsInsertText: false,
-    supportsReplaceText: false,
-    supportsInsertParagraph: false,
-    supportsInsertBreak: false,
-    supportsStyles: false,
-    supportsParagraphFormat: false,
-    supportsCharacterFormat: false,
-    supportsResetCharacterFormatting: false,
-    supportsListLevel: false,
-    supportsRevisions: false,
-    supportsSelection: false,
-    supportsRangedReplacement: false,
-    supportsParagraphResolution: false,
-    supportsHighlight: false,
-    supportsContextMenuApi: false,
-    supportsTables: false,
-    supportsHeadersFooters: false,
-    supportsSections: false,
-    hostName: "unknown" as const,
-    hostVersion: null,
-  };
+  const capabilities = options.capabilities ?? UNPROBED_CAPABILITIES;
   const state: ObserverState = {
     running: false,
     documentVersion: "",
@@ -199,6 +181,19 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
   state.debouncedScan = debouncedScan;
   let contentCheckTimer: ReturnType<typeof setTimeout> | null = null;
   let contentCheckInFlight = false;
+  let onContentChanged: (() => void) | null = null;
+  let seenHash = "";
+
+  /* Suspended, a change is another page's to act on. The first read only records. */
+  function contentMoved(currentHash: string): void {
+    if (onContentChanged === null) {
+      scheduleScan();
+      return;
+    }
+    const known = seenHash !== "" || state.documentVersion !== "";
+    seenHash = currentHash;
+    if (known) onContentChanged();
+  }
 
   async function checkContentChanged(): Promise<void> {
     contentCheckInFlight = true;
@@ -218,16 +213,16 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
         // If the host did not serve body text, we cannot compare content —
         // scan conservatively rather than skip.
         if (text.length === 0) {
-          scheduleScan();
+          contentMoved("");
           return;
         }
         const currentHash = hashDocument(text);
-        if (currentHash === state.documentVersion) return;
-        scheduleScan();
+        if (currentHash === (seenHash || state.documentVersion)) return;
+        contentMoved(currentHash);
       });
     } catch {
       // If the content check itself fails, scan conservatively.
-      scheduleScan();
+      contentMoved("");
     } finally {
       contentCheckInFlight = false;
     }
@@ -237,7 +232,7 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
     if (!state.running) return;
     // Skip the content guard before the first scan completes — we haven't
     // recorded a document version yet, so we cannot know whether content changed.
-    if (state.documentVersion === "") {
+    if (state.documentVersion === "" && onContentChanged === null) {
       scheduleScan();
       return;
     }
@@ -421,6 +416,10 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
    */
   function scheduleScan(immediate = false): void {
     if (!state.running) return;
+    if (onContentChanged !== null) {
+      scheduleContentCheck();
+      return;
+    }
     /*
      * An immediate scan is for a programmatic write, which fires no selection
      * event, so the debounce that coalesces keystrokes only delays the refreshed
@@ -488,8 +487,7 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
    * fires on every keystroke and caret movement. The observer debounces these events,
    * so typing produces one scan when the user stops rather than one per character.
    *
-   * A host without the event degrades to manual scans only — the Re-scan button
-   * and the initial scan still work.
+   * A host without the event degrades to manual and initial scans only.
    */
   function subscribeToDocumentChanges(): void {
     /*
@@ -505,13 +503,7 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
       return;
     }
     const handler = (): void => {
-      /*
-       * Debounce the content-change probe itself. The host fires
-       * `documentSelectionChanged` on every keystroke; running a full body read
-       * in the handler meant a burst of typing paid one host read per event
-       * before the debounced scan even started. One debounced probe per burst
-       * keeps selection events coalesced without losing the eventual scan.
-       */
+      // The event fires on every keystroke, so the body read itself is debounced.
       scheduleContentCheck();
     };
     state.eventHandler = handler;
@@ -553,14 +545,20 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
   /**
    * Ask the observer for a scan.
    *
-   * `immediate` skips the typing debounce for a programmatic write that fires no
-   * selection event — an applied change — so the refreshed findings arrive as
-   * soon as the write lands. The default keeps the debounce, so the selection
-   * handler and the narrow-scope follow-up still coalesce.
+   * `immediate` skips the typing debounce for a programmatic write, which fires
+   * no selection event. The default keeps it, so bursts still coalesce.
    */
   function onDocumentChanged(immediate = false): void {
     scheduleScan(immediate);
   }
 
-  return { startObserver, stopObserver, onDocumentChanged };
+  /** Suspend or resume the automatic review; resuming catches up on any change. */
+  function setReviewSuspended(listener: (() => void) | null): void {
+    const resuming = onContentChanged !== null && listener === null;
+    onContentChanged = listener;
+    seenHash = "";
+    if (listener !== null || resuming) scheduleContentCheck();
+  }
+
+  return { startObserver, stopObserver, onDocumentChanged, setReviewSuspended };
 }

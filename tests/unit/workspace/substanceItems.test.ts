@@ -8,8 +8,8 @@ import {
   buildSubstanceItems,
   SUBSTANCE_RESOLUTION_IDS,
   UNLOCATABLE_REASON,
-  CHOOSE_FIRST,
 } from "../../../src/taskpane/workspace/presenters/substanceItems";
+import type { AlignmentState } from "../../../src/taskpane/workspace/presenters/substanceOptions";
 import { assertNoDeadEnds } from "../../helpers/noDeadEnds";
 
 function baseIssue(overrides: Partial<ConsistencyIssue> = {}): ConsistencyIssue {
@@ -79,48 +79,89 @@ describe("substanceItems presenter", () => {
     expect(first?.whyItMatters).toContain("never change the document");
     expect(first?.passages.map((passage) => passage.role)).toEqual(["this", "compared"]);
     expect(first?.resolutions.map((resolution) => resolution.label)).toEqual([
-      "Statement A",
-      "Statement B",
-      "Neither: investigate",
+      "Statement A, Section 1.2, is right",
+      "Statement B, Section 4.1, is right",
       "Not a conflict",
+      "Acknowledge and skip",
       "Go to statement A",
       "Go to statement B",
-      "Make this match",
-      "Write a replacement",
-      "Acknowledge and skip",
       "Copy summary",
     ]);
-    // Rewording waits for the decision about which statement to keep.
-    expect(
-      first?.resolutions.filter((resolution) => !resolution.enabled).map((r) => r.disabledReason),
-    ).toEqual([
-      "This difference is not confirmed, so there is nothing to copy across.",
-      CHOOSE_FIRST,
-    ]);
+    expect(first?.notice).toBe("Which is right?");
+    expect(first?.resolutions.every((resolution) => resolution.enabled)).toBe(true);
   });
 
-  it("offers to match a confirmed value only after the author chooses, and names the kept side", () => {
-    const issue = locatableIssue({
-      verification: { tier: "direct", confidence: "high", label: "found by direct comparison" },
-    });
+  it("names the choices by their values only when both are short and different", () => {
+    const build = (values: readonly [string, string]) =>
+      buildSubstanceItems(groupConsistencyIssues([locatableIssue()]), {
+        ...actions(),
+        values: () => values,
+      }).items[0]!.resolutions.slice(0, 2);
+
+    expect(build(["12 weeks", "14 weeks"]).map((r) => r.shortLabel)).toEqual([
+      "12 weeks",
+      "14 weeks",
+    ]);
+    expect(build(["March", "March"]).map((r) => r.shortLabel)).toEqual([
+      "Statement A",
+      "Statement B",
+    ]);
+    expect(build(["14 weeks", "12 weeks"])[0]?.label).toBe("14 weeks, Section 1.2, is right");
+  });
+
+  it("offers the change only once the service returns a proposal", () => {
+    const group = groupOf(locatableIssue());
     const makeMatch = vi.fn();
-    let chosen: "left" | "right" | null = null;
-    const build = () =>
-      buildSubstanceItems(groupConsistencyIssues([issue]), {
+    const fixMyself = vi.fn();
+    const build = (alignment: AlignmentState) =>
+      buildSubstanceItems([group], {
         ...actions(),
         makeMatch,
-        chosen: () => chosen,
+        fixMyself,
+        replace: vi.fn(),
+        changeChoice: vi.fn(),
+        chosen: () => "left",
+        alignment: () => alignment,
       });
-    const option = (result: ReturnType<typeof build>) =>
-      result.items[0]!.resolutions.find((r) => r.id === SUBSTANCE_RESOLUTION_IDS.makeMatch)!;
+    const row = (result: ReturnType<typeof build>, placement: string) =>
+      result.items[0]!.resolutions.filter((r) => (r.placement ?? "decision") === placement);
 
-    expect(option(build()).disabledReason).toBe(CHOOSE_FIRST);
+    const pending = build({ status: "pending" });
+    expect(row(pending, "decision").map((r) => [r.label, r.enabled])).toEqual([
+      ["Preparing the change…", false],
+    ]);
 
-    chosen = "right";
-    const result = build();
-    expect(option(result).enabled).toBe(true);
-    result.onResolution(result.items[0]!, option(result));
-    expect(makeMatch).toHaveBeenCalledWith(expect.anything(), "right");
+    const refused = build({ status: "refused", reason: "The value was not found exactly." });
+    expect(row(refused, "decision").map((r) => r.label)).toEqual([
+      "Fix it myself",
+      "Write a replacement",
+    ]);
+    expect(refused.items[0]?.notice).toBe("The value was not found exactly.");
+    refused.onResolution(refused.items[0]!, row(refused, "decision")[0]!);
+    expect(fixMyself).toHaveBeenCalledWith(group, "right");
+
+    const ready = build({
+      status: "ready",
+      quote: "The change completes in April.",
+      originalText: "April",
+      replacementText: "March",
+      note: "Dependent totals are not updated.",
+    });
+    expect(row(ready, "decision").map((r) => r.label)).toEqual(["Change Section 4.1 to March"]);
+    expect(row(ready, "decision")[0]?.changes).toEqual([
+      {
+        before: "The change completes in April.",
+        after: "The change completes in March.",
+        passage: 1,
+      },
+    ]);
+    expect(row(ready, "quiet").map((r) => r.label)).toEqual([
+      "Write a replacement",
+      "Change my choice",
+    ]);
+    ready.onResolution(ready.items[0]!, row(ready, "decision")[0]!);
+    expect(makeMatch).toHaveBeenCalledWith(group);
+    expect(() => assertNoDeadEnds(ready.items, "aligned substanceItems")).not.toThrow();
   });
 
   it("explains the check, statements and repeated reports in the details rows", () => {
@@ -152,7 +193,6 @@ describe("substanceItems presenter", () => {
     const byId = (id: string) => item.resolutions.find((resolution) => resolution.id === id);
     onResolution(item, byId(SUBSTANCE_RESOLUTION_IDS.statementA)!);
     onResolution(item, byId(SUBSTANCE_RESOLUTION_IDS.statementB)!);
-    onResolution(item, byId(SUBSTANCE_RESOLUTION_IDS.investigate)!);
     onResolution(item, byId(SUBSTANCE_RESOLUTION_IDS.notConflict)!);
     onResolution(item, byId(SUBSTANCE_RESOLUTION_IDS.goTo)!);
     onResolution(item, byId(SUBSTANCE_RESOLUTION_IDS.skip)!);
@@ -160,7 +200,6 @@ describe("substanceItems presenter", () => {
 
     expect(callbacks.chooseStatement).toHaveBeenNthCalledWith(1, group, "left");
     expect(callbacks.chooseStatement).toHaveBeenNthCalledWith(2, group, "right");
-    expect(callbacks.investigate).toHaveBeenCalledWith(group);
     expect(callbacks.notConflict).toHaveBeenCalledWith(group);
     expect(callbacks.goTo).toHaveBeenCalledWith(group, "left");
     expect(callbacks.skip).toHaveBeenCalledWith(group);
@@ -219,59 +258,57 @@ describe("substanceItems presenter", () => {
     expect(goTo).toHaveBeenCalledWith(group, "right");
   });
 
-  it.each([
-    ["conflict", "Conflicts: decide which is correct", false],
-    ["differs", "Differs from the rest of the document", false],
-    ["possible", "Possible conflicts", true],
-  ] as const)("lists a %s finding under its own heading", (verdictClass, title, collapsed) => {
-    const issue = locatableIssue({
-      verification: { tier: "possible", confidence: "low", label: "not confirmed" },
-      comparison: {
-        verdictClass,
-        confidence: { level: "low", sentence: "This was not confirmed." },
+  it.each(["conflict", "differs", "possible"] as const)(
+    "describes a %s finding",
+    (verdictClass) => {
+      const issue = locatableIssue({
+        verification: { tier: "possible", confidence: "low", label: "not confirmed" },
+        comparison: {
+          verdictClass,
+          confidence: { level: "low", sentence: "This was not confirmed." },
+          headline: "Two statements disagree about a date.",
+          subject: "completion",
+          predicate: "completion",
+          positions: [
+            {
+              value: "March",
+              count: 1,
+              outlier: false,
+              locations: [
+                {
+                  section: "1.2",
+                  excerpt: "x",
+                  nodeIds: ["node-a"],
+                  range: { start: 0, end: 1 },
+                  evidenceBasis: "site_records",
+                },
+              ],
+            },
+            { value: "April", count: 6, outlier: false, locations: [] },
+          ],
+          clusterSize: 7,
+          majorityCount: 6,
+          checks: [{ label: "Same subject", result: "passed" }],
+          decision: { needed: true },
+          nextStep: "Check the source for each.",
+        },
+      });
+      const { items } = buildSubstanceItems(groupConsistencyIssues([issue]), actions());
+      expect(items[0]).toMatchObject({
         headline: "Two statements disagree about a date.",
-        subject: "completion",
-        predicate: "completion",
-        positions: [
-          {
-            value: "March",
-            count: 1,
-            outlier: false,
-            locations: [
-              {
-                section: "1.2",
-                excerpt: "x",
-                nodeIds: ["node-a"],
-                range: { start: 0, end: 1 },
-                evidenceBasis: "site_records",
-              },
-            ],
-          },
-          { value: "April", count: 6, outlier: false, locations: [] },
-        ],
-        clusterSize: 7,
-        majorityCount: 6,
-        checks: [{ label: "Same subject", result: "passed" }],
-        decision: { needed: true },
-        nextStep: "Check the source for each.",
-      },
-    });
-    const { items } = buildSubstanceItems(groupConsistencyIssues([issue]), actions());
-    expect(items[0]).toMatchObject({
-      headline: "Two statements disagree about a date.",
-      confidence: "low",
-      section: { title, collapsed },
-      comparison: {
-        banner: title,
-        alsoStated: "Also stated in 6 other places.",
-        positions: [
-          { value: "March", count: "1 place", basis: "site records" },
-          { value: "April", count: "6 places" },
-        ],
-      },
-    });
-    expect(() => assertNoDeadEnds(items, "compared substanceItems")).not.toThrow();
-  });
+        confidence: "low",
+        confidenceLabel: "Possible",
+        comparison: {
+          alsoStated: "Also stated in 6 other places.",
+          positions: [
+            { value: "March", count: "1 place", basis: "site records" },
+            { value: "April", count: "6 places" },
+          ],
+        },
+      });
+      expect(() => assertNoDeadEnds(items, "compared substanceItems")).not.toThrow();
+    },
+  );
 
   it("disables Go to with a reason when the disagreement cannot be located", () => {
     const issue = baseIssue({ reason: "The two statements sit in untracked text." });

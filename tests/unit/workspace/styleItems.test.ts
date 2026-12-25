@@ -31,7 +31,6 @@ function actions() {
     goTo: vi.fn(),
     skip: vi.fn(),
     ignore: vi.fn(),
-    next: vi.fn(),
   };
 }
 
@@ -51,18 +50,14 @@ describe("styleItems presenter", () => {
     const first = items[0];
     const firstFinding = report.findings[0];
     expect(first?.headline).toBe(firstFinding?.message);
+    // A report-only finding leads with Go to and says why there is no fix.
     expect(first?.resolutions.map((resolution) => resolution.label)).toEqual([
-      "Fix",
       "Go to",
       "Acknowledge and skip",
       "Not an issue",
-      "Next",
     ]);
-    expect(first?.resolutions[0]?.enabled).toBe(false);
-    expect(first?.resolutions[0]?.disabledReason).toBe(
-      firstFinding?.deterministic?.correctionReason,
-    );
-    expect(first?.resolutions[2]?.enabled).toBe(true);
+    expect(first?.resolutions[0]).toMatchObject({ placement: "decision", enabled: true });
+    expect(first?.notice).toBe(firstFinding?.deterministic?.correctionReason);
     expect(first?.details?.rows?.some((row) => row.label === "Classification")).toBe(true);
   });
 
@@ -87,9 +82,20 @@ describe("styleItems presenter", () => {
   it("delegates every resolution to the injected callbacks", async () => {
     const report = await fixtureReport();
     const callbacks = actions();
-    const { items, onResolution } = buildStyleItems(report, callbacks);
+    const correctable: DeterministicFinding = {
+      ...(report.findings[0] as DeterministicFinding),
+      actionable: true,
+      deterministic: {
+        ...(report.findings[0] as DeterministicFinding).deterministic!,
+        correctionAvailable: true,
+      },
+    };
+    const { items, onResolution } = buildStyleItems(
+      { ...report, findings: [correctable], groups: [] },
+      callbacks,
+    );
     const item = items[0];
-    const finding = report.findings[0];
+    const finding = correctable;
     expect(item).toBeDefined();
     expect(finding).toBeDefined();
     if (item === undefined || finding === undefined) return;
@@ -99,23 +105,26 @@ describe("styleItems presenter", () => {
     onResolution(item, byId(STYLE_RESOLUTION_IDS.goTo)!);
     onResolution(item, byId(STYLE_RESOLUTION_IDS.skip)!);
     onResolution(item, byId(STYLE_RESOLUTION_IDS.ignore)!);
-    onResolution(item, byId(STYLE_RESOLUTION_IDS.next)!);
 
     expect(callbacks.accept).toHaveBeenCalledWith(finding);
     expect(callbacks.goTo).toHaveBeenCalledWith(finding);
     expect(callbacks.skip).toHaveBeenCalledWith(finding);
     expect(callbacks.ignore).toHaveBeenCalledWith(finding);
-    expect(callbacks.next).toHaveBeenCalledWith(finding);
   });
 
   it("offers accept-all-of-type only for a safe group and delegates it", async () => {
     const report = await fixtureReport();
-    const [first, second] = report.findings;
+    const [first, second] = report.findings.map((finding) => ({
+      ...finding,
+      actionable: true,
+      deterministic: { ...finding.deterministic!, correctionAvailable: true },
+    }));
     expect(first).toBeDefined();
     expect(second).toBeDefined();
     if (first === undefined || second === undefined) return;
     const grouped: DeterministicReviewReport = {
       ...report,
+      findings: [first, second],
       groups: [
         {
           id: "group-1",

@@ -1,14 +1,12 @@
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import {
   DeterministicFindingSchema,
   DeterministicReviewReportSchema,
 } from "../../../src/analysis/deterministic/contracts";
 import type { VariantOccurrence } from "../../../src/rules/variants";
-import { AnnouncementProvider } from "../../../src/taskpane/shell/announcementContext";
-import ReviewItemCard from "../../../src/taskpane/workspace/components/ReviewItemCard";
+import StyleSheetBody from "../../../src/taskpane/workspace/components/StyleSheetBody";
 import {
   buildStyleGroupItems,
   buildStyleSummaryRows,
@@ -16,7 +14,7 @@ import {
   preselectedOptionId,
   STYLE_GROUP_ITEM_CLASS,
   STYLE_GROUP_RESOLUTION_IDS,
-  styleGroupToast,
+  changedSentence,
 } from "../../../src/taskpane/workspace/presenters/styleGroupItems";
 import { buildStyleItems } from "../../../src/taskpane/workspace/presenters/styleItems";
 import type { ReviewItem } from "../../../src/taskpane/workspace/reviewItem";
@@ -32,29 +30,6 @@ const actions = () => ({
   ignoreGroup: vi.fn(),
   nextGroup: vi.fn(),
 });
-
-function renderCard(
-  item: ReviewItem,
-  props: {
-    onResolution?: (item: ReviewItem, resolution: ResolutionOption) => void;
-    oneClickConfirmation?: string | null;
-  } = {},
-) {
-  return render(
-    React.createElement(
-      AnnouncementProvider,
-      null,
-      React.createElement(ReviewItemCard, {
-        item,
-        status: "open",
-        expanded: true,
-        onToggle: vi.fn(),
-        onResolution: props.onResolution ?? vi.fn(),
-        oneClickConfirmation: props.oneClickConfirmation ?? null,
-      }),
-    ),
-  );
-}
 
 function choice(item: ReviewItem, optionId: string): ResolutionOption {
   const found = item.resolutions.find(
@@ -112,7 +87,9 @@ describe("styleGroupItems presenter", () => {
     const item = items[0]!;
     expect(item.itemClass).toBe(STYLE_GROUP_ITEM_CLASS);
     expect(item.key).toBe(group.groupKey);
-    expect(item.summary).toContain("The document uses Straight: 2 of 3, 67%.");
+    // The split is drawn from the tally, so the summary does not repeat it.
+    expect(item.headline).toContain("The document uses Straight");
+    expect(item.tally?.map((entry) => entry.count)).toEqual([2, 1]);
     expect(item.summary).toContain("Your profile sets no preference.");
     expect(item.summary).toContain("1 use inside quotations was not checked.");
     expect(choice(item, "follow_document").label).toBe("Change 1 occurrence to match the document");
@@ -163,8 +140,10 @@ describe("styleGroupItems presenter", () => {
       preselected: true,
       oneClick: true,
     });
-    expect(choice(safeItem, "follow_document").preselected).toBeUndefined();
-    expect(choice(safeItem, "follow_document").oneClick).toBeUndefined();
+    // One filled button: the preselected change is the only one offered.
+    expect(safeItem.resolutions.filter((resolution) => resolution.kind === "apply")).toHaveLength(
+      1,
+    );
 
     const noPreselection = [
       summary({
@@ -232,18 +211,23 @@ describe("styleGroupItems presenter", () => {
       ["single", 1],
     ]);
     const item = buildStyleGroupItems(reportWith([group], occurrences), actions()).items[0]!;
-    const follow = choice(item, "follow_document");
-    expect(follow.manual).toHaveLength(1);
-    expect(follow.manual?.[0]?.reason).toMatch(/nesting/i);
-    const preview = await follow.preview?.();
-    expect(preview?.after).toBe("(edit by hand)");
-    expect(preview?.note).toMatch(/Location: Characters/);
-    renderCard(item);
-    const user = userEvent.setup();
-    await user.click(
-      screen.getByRole("button", { name: "Change 1 occurrence to match the document" }),
+    // Nothing can be changed automatically: go there, and say why.
+    expect(item.resolutions.some((resolution) => resolution.kind === "apply")).toBe(false);
+    expect(item.notice).toMatch(/no automatic change/);
+    const first = item.resolutions.find(
+      (resolution) => (resolution.placement ?? "decision") === "decision",
     );
-    expect(await screen.findByRole("group", { name: "Manual edits" })).toBeInTheDocument();
+    expect(first?.label).toBe("Go to");
+    expect(first?.manual?.[0]?.reason).toMatch(/nesting/i);
+    render(
+      React.createElement(StyleSheetBody, {
+        item,
+        selected: undefined,
+        onChoose: vi.fn(),
+        onSelect: vi.fn(),
+      }),
+    );
+    expect(screen.getByRole("heading", { name: "1 more needs editing by hand" })).toBeTruthy();
   });
 
   it("dispatches choices and standard group actions through the injected callbacks", () => {
@@ -264,7 +248,9 @@ describe("styleGroupItems presenter", () => {
     expect(callbacks.applyChoice).toHaveBeenCalledWith(group, "follow_document");
     onResolution(
       item,
-      item.resolutions.find((resolution) => resolution.id === STYLE_GROUP_RESOLUTION_IDS.goTo)!,
+      item.resolutions.find((resolution) =>
+        resolution.id.startsWith(STYLE_GROUP_RESOLUTION_IDS.goTo),
+      )!,
     );
     expect(callbacks.goToOccurrence).toHaveBeenCalledWith(group, expect.any(Object));
     onResolution(
@@ -383,11 +369,9 @@ describe("styleGroupItems integration and copy", () => {
     expect(groupRecheckStatus(reportWith([], []), mixed.groupKey).status).toBe("fixed");
   });
 
-  it("formats the exact toast and summary rows with non-consistent first", () => {
-    expect(styleGroupToast(1)).toBe("Changed 1 occurrence (tracked). Review in Word's Review tab");
-    expect(styleGroupToast(14)).toBe(
-      "Changed 14 occurrences (tracked). Review in Word's Review tab",
-    );
+  it("formats the result sentence and summary rows with non-consistent first", () => {
+    expect(changedSentence(1)).toBe("Changed 1 place, tracked in Word.");
+    expect(changedSentence(14)).toBe("Changed 14 places, tracked in Word.");
     const rows = buildStyleSummaryRows(
       reportWith([summary({ status: "consistent", label: "Consistent group" }), summary()], []),
     );
