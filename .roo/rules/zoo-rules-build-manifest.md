@@ -1,25 +1,26 @@
 ---
-name: toneforge-build-manifest
-description: Verify the build, manifest, and format before committing — run the full verification chain in order.
+paths:
+  - "package.json"
+  - "webpack.*.js"
+  - "manifest.json"
+  - "manifest.xml"
+  - "scripts/validate-manifest.mjs"
+  - "scripts/verification-graph.mjs"
+  - "scripts/check-file-sizes.mjs"
+  - "scripts/file-size-baseline.json"
+  - ".prettierrc.json"
+  - ".lintstagedrc.cjs"
+  - ".github/workflows/**"
 ---
 
-# Build & Manifest
-
-Before committing, the full verification chain must pass in order:
-typecheck → lint → format → file-sizes → test → build → manifest validate.
-
-## When to use
-
-- Before committing any change.
-- Debugging build, lint, or manifest validation failures.
-- Setting up CI or adding new verification steps.
+# Build, Manifest, and Verification
 
 ## Rules
 
-### 1. Run the full verification chain before commit
+### 1. Run the full graph before committing
 
 `npm run verify` runs the `toneforge-repository-v1` graph from
-`scripts/verification-graph.mjs`, in this order:
+[`scripts/verification-graph.mjs`](../../scripts/verification-graph.mjs), in order:
 
 ```text
 typecheck -> lint -> format -> file-sizes -> secret-scan -> docs -> skills
@@ -27,86 +28,56 @@ typecheck -> lint -> format -> file-sizes -> secret-scan -> docs -> skills
            -> manifest -> package -> package-check
 ```
 
-- All stages must pass. A failing stage blocks the commit.
-- Never commit with a partial run.
-- `file-sizes` runs `npm run size:check` (owner `repository-code`) immediately
-  after `format`. It caps tracked source files at 400 lines, tests at 500,
-  fixtures at 600 and scripts at 400; pre-existing over-cap files are ratcheted
-  in `scripts/file-size-baseline.json`. A baselined file may not grow, and
-  `--write-baseline` may only lower or remove entries. A declared wiring
-  exception needs the exact-path one-shot
-  `--write-baseline --allow-growth <exact-path> --reason "<batch and justification>"`;
-  wildcard or global growth is refused.
-- The summary names the **owner** of a failure: `repository-code` is ours to
-  fix, `dependency-install` usually means the registry or lockfile moved, and
-  `build-package` points at `dist/` or the staged release.
-- **A green automated run is never a release claim.** The `word-host-evidence`
-  gate is recorded as `pending` because it is satisfied only by a person in a
-  real Word host (ADR-0051).
+A failing stage blocks the commit. Never commit on a partial run. When a stage
+fails, the summary names the **owner** — `repository-code` is ours to fix,
+`dependency-install` usually means the registry or lockfile moved, and
+`build-package` points at `dist/` or the staged release.
 
-**Evidence:** `scripts/verification-graph.mjs`; `package.json`.
+`file-sizes` runs `npm run size:check` (owner `repository-code`) immediately
+after `format`. It caps tracked source files at 400 lines, tests at 500,
+fixtures at 600 and scripts at 400; pre-existing over-cap files are ratcheted
+in `scripts/file-size-baseline.json`. A baselined file may not grow, and
+`--write-baseline` may only lower or remove entries. A declared wiring
+exception needs the exact-path one-shot
+`--write-baseline --allow-growth <exact-path> --reason "<batch and justification>"`;
+wildcard or global growth is refused.
 
 ### 2. Lint with zero warnings
 
-`npm run lint` uses `--max-warnings 0`. Any warning fails the build.
+`--max-warnings 0`. See
+the TypeScript contracts rule for the rules that shape code.
 
-- `@typescript-eslint/no-explicit-any: "error"` — no `any` types.
-- `@typescript-eslint/no-unused-vars: "error"` with `^_` ignore patterns.
-- `@typescript-eslint/consistent-type-imports: "error"`.
-- `no-restricted-imports` enforces module boundaries (see
-  `zoo-rules-deterministic-purity` and `zoo-rules-officejs-boundary`).
-- `no-console` allows only `warn` and `error`. Use `logger` for info logs.
-- `prefer-const: "error"`.
-- `no-restricted-syntax` forbids `ForStatement` — use array methods or
-  `forEach`.
+### 3. Format with Prettier
 
-**Evidence:** `eslint.config.mjs` base `rules` block (`no-explicit-any`,
-`no-restricted-syntax`), the per-module `no-restricted-imports` scopes, and the
-taskpane `no-restricted-syntax` block.
+`npm run format` checks, `npm run format:write` fixes. `printWidth` is 100, LF
+endings, `trailingComma: "all"`. `lint-staged` runs `eslint --fix` and
+`prettier --write` on staged TypeScript before commit.
 
-### 3. Format with Prettier, then verify with `prettier --check`
+### 4. Keep both manifests in sync
 
-`.prettierrc.json` defines: `semi: true`, `singleQuote: false`,
-`tabWidth: 2`, `trailingComma: "all"`, `printWidth: 100`, `endOfLine: "lf"`,
-`bracketSpacing: true`, `arrowParens: "always"`.
+`npm run validate` checks the unified JSON manifest (v1.30) against the schema
+and verifies referenced files exist. `manifest.xml` (v1.10) is a validated
+fallback and must stay in sync.
 
-- `npm run format` checks; `npm run format:write` fixes.
-- `lint-staged` runs `eslint --fix` and `prettier --write` on staged
-  `.ts`/`.tsx` files before commit (`.lintstagedrc.cjs`).
+The manifest must declare `extensions[].requirements` with nested
+`runtimes[]` carrying an `openPage` action and `code.page` only — no `script`,
+since the build emits content-hashed bundles.
 
-**Evidence:** `.prettierrc.json`; `.lintstagedrc.cjs`.
+A `resid` or resource id longer than **32 characters**, or a `<Control>` with no
+`xsi:type`, makes Word refuse to parse the manifest and drops the **entire**
+add-in with "This add-in is no longer available". `npm run validate` checks both.
 
-### 4. Validate the manifest
+### 5. A green automated run is never a release
 
-`npm run validate` runs `scripts/validate-manifest.mjs`, which checks the
-unified JSON manifest (v1.30) against the schema and verifies referenced
-files exist.
-
-- The manifest must declare `extensions[].requirements` + nested
-  `extensions[].runtimes[]` with an `openPage` action and `code.page` only
-  (no `script`, since the build emits content-hashed bundles).
-- Both `manifest.json` (v1.30) and `manifest.xml` (v1.10 fallback) must be
-  kept in sync.
-
-**Evidence:** ADR-0001 in `docs/decision-log.md`;
-`scripts/validate-manifest.mjs`; `package.json` script `validate`.
-
-### 5. Build must succeed
-
-`npm run build` runs `webpack --config webpack.prod.js`. The build emits
-`dist/` with content-hashed bundles. If the build fails, the add-in cannot
-be sideloaded — fix before commit.
-
-**Evidence:** `package.json` script `build`; `webpack.prod.js`.
+`word-host-evidence` is recorded in the summary and always reported `pending`.
+It is satisfied only by a person in a real Word host and is never automated. Do
+not describe a passing graph as released or verified (ADR-0051).
 
 ## Referenced resources
 
-- `package.json` — scripts and dependencies
-- `eslint.config.mjs` — lint rules
-- `.prettierrc.json` — formatting config
-- `.lintstagedrc.cjs` — pre-commit hooks
-- `scripts/validate-manifest.mjs` — manifest validation
-- `scripts/check-file-sizes.mjs` — file-size guard
-- `scripts/file-size-baseline.json` — grandfathered over-cap baseline
-- `docs/decision-log.md` — ADR-0001 (manifest format)
-- `.cline/rules/toneforge.md` — "Before committing" checklist
+- [scripts/verification-graph.mjs](../../scripts/verification-graph.mjs) — the graph
+- [scripts/check-file-sizes.mjs](../../scripts/check-file-sizes.mjs) — file-size guard
+- [scripts/file-size-baseline.json](../../scripts/file-size-baseline.json) — baseline
+- [scripts/validate-manifest.mjs](../../scripts/validate-manifest.mjs) — manifest check
+- [docs/onboarding.md](../../docs/onboarding.md) — troubleshooting
+- [docs/decision-log.md](../../docs/decision-log.md) — ADR-0001, ADR-0051

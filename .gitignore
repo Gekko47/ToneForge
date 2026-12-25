@@ -71,3 +71,8 @@ logs/
 
 ## refactor
 ToneForge_Refactor_Implementation/
+
+## Claude Code (local state; shared files are tracked)
+.claude/settings.local.json
+.claude/worktrees/
+.playwright-mcp/

@@ -99,7 +99,7 @@ Requirements [`docs/stages/03-cline-governance.md`](docs/stages/03-cline-governa
 
 Evidence:
 
-- [`.cline/rules/toneforge.md`](.cline/rules/toneforge.md) mandatory reading + stage protocol + hard rules + commit conventions + pre-commit checklist. Matches stage protocol.
+- [`.cline/rules/toneforge.md`](CLAUDE.md) mandatory reading + stage protocol + hard rules + commit conventions + pre-commit checklist. Matches stage protocol.
 - `.roo/skills/toneforge-scaffold/SKILL.md`, `toneforge-officejs`, `toneforge-llm`, `toneforge-testing` all present.
 - [`docs/onboarding.md`](docs/onboarding.md) lines 76–83 reference all 4 skills + governance rules + `skills:validate`. Good — resolves prior M5.
 - [`eslint.config.mjs`](eslint.config.mjs) enforces boundaries per ADR-0013. Good.

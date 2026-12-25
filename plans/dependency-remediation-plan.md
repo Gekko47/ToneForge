@@ -673,7 +673,7 @@ in [`check-docs.mjs`](../scripts/check-docs.mjs) only inspects real Markdown
 links, so converting a link to a code span is sufficient. The reference
 extractor in [`validate-skills.mjs`](../scripts/validate-skills.mjs) also
 matches **backticked** path tokens, so the path in
-[`toneforge-scaffold/SKILL.md`](../.roo/skills/toneforge-scaffold/SKILL.md) had
+[`toneforge-scaffold/SKILL.md`](../.roo/skills/toneforge-architecture/SKILL.md) had
 to be reworded out of the text rather than merely unlinked. The machine-local
 MCP configuration file itself stays untracked and was never committed.
 
