@@ -164,6 +164,12 @@ function precedingItems(text: string, itemEnd: number): ItemSpan[] {
   return items;
 }
 
+/** A verb or preposition ends the last item; a further "and" or "or" does not. */
+function endsLastItem(word: string): boolean {
+  const lower = word.toLowerCase();
+  return lower !== "and" && lower !== "or" && STOP_WORDS.has(lower);
+}
+
 function finalItem(text: string, from: number): ItemSpan | null {
   let cursor = from;
   while (cursor < text.length && isInlineSpace(text.charAt(cursor))) cursor += 1;
@@ -172,7 +178,7 @@ function finalItem(text: string, from: number): ItemSpan | null {
   while (cursor < text.length) {
     TOKEN_AT.lastIndex = cursor;
     const match = TOKEN_AT.exec(text);
-    if (match === null) break;
+    if (match === null || (words.length > 0 && endsLastItem(match[0]))) break;
     words.push(match[0]);
     if (words.length > 4) return null;
     cursor = TOKEN_AT.lastIndex;
@@ -180,7 +186,8 @@ function finalItem(text: string, from: number): ItemSpan | null {
     while (next < text.length && isInlineSpace(text.charAt(next))) next += 1;
     if (next === cursor || next >= text.length) break;
     TOKEN_AT.lastIndex = next;
-    if (TOKEN_AT.exec(text) === null) break;
+    const following = TOKEN_AT.exec(text);
+    if (following === null || endsLastItem(following[0])) break;
     cursor = next;
   }
   if (!wordsAreValid(words)) return null;

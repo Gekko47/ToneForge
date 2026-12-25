@@ -290,7 +290,7 @@ describe("styleGroupItems presenter", () => {
     expect(callbacks.applyChoice).not.toHaveBeenCalled();
   });
 
-  it("disables an expressible update_profile when the view injects no profile callback", () => {
+  it("offers no update_profile when the view injects no profile callback", () => {
     const group = summary({
       resolutions: [
         option("follow_profile", "Match your profile", 0, false, 0),
@@ -308,9 +308,7 @@ describe("styleGroupItems presenter", () => {
       ),
       {},
     );
-    const update = choice(items[0]!, "update_profile");
-    expect(update.enabled).toBe(false);
-    expect(update.disabledReason).toBe("Updating your profile is not available in this view.");
+    expect(items[0]!.resolutions.some((entry) => entry.id.endsWith("update_profile"))).toBe(false);
   });
 });
 

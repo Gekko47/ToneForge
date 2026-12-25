@@ -8012,3 +8012,20 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   correction Apply still refuses. Intentional one-off formatting is now reported as a difference.
 - **Evidence**: unit tests in `tests/unit/word/readCapabilities.test.ts`, and an assisted run in one
   desktop Word using `tests/fixtures/live/`. This does not close any host gate (ADR-0051).
+
+## ADR-0173 — Captions and quoting paragraphs are compared but never changed
+
+- **Status**: Accepted (2026-12-25). Amends ADR-0074.
+- **Context**: A paragraph holding a straight-quoted span, or styled as a caption, was excluded from
+  every check. A caption written "Fig 3" beside "Figure 1" could not be reported, nor a spelling in
+  the author's own words around a quotation.
+- **Decision**:
+  1. The `language.variant.*` consistency families read these two kinds of paragraph. Quoted spans
+     stay masked. Usage conventions, the other rules and every other protection still skip them.
+  2. An occurrence there is marked `readOnly`: it has no safe batch key, and a group resolution lists
+     it for editing by hand.
+  3. The revision adapter's protection check is unchanged, so a change to the paragraph is refused.
+  4. A user-locked paragraph reports `user-locked` even when it also holds a quotation.
+- **Consequences**: More differences are reported. _What was checked_ counts these paragraphs and says
+  they were compared for consistency only and are never changed.
+- **Evidence**: `tests/unit/rules/variants/documentDifferences.test.ts`.

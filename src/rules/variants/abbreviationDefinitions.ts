@@ -5,6 +5,7 @@
  * node. Pure and node-local: the shared tally owns document offsets, exemptions
  * and groups.
  */
+import { excludedFromConsistency } from "../protection";
 import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
 import {
   CLAUSE_STOP_WORDS,
@@ -157,7 +158,7 @@ export function collectAbbreviationDefinitions(
 ): AbbreviationDefinition[] {
   const definitions: AbbreviationDefinition[] = [];
   nodes.forEach((node, nodeIndex) => {
-    if (node.includedInGovernance === false) return;
+    if (excludedFromConsistency(node)) return;
     const text = node.text ?? "";
     if (text.length === 0) return;
     findAbbreviationDefinitions(text, nodeIndex).forEach((definition) => {

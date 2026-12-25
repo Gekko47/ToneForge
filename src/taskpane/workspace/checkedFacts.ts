@@ -41,6 +41,16 @@ function substanceCoverage(report: ConsistencyReport): CheckedCoverage {
   };
 }
 
+/** Says which protected paragraphs were read, so "protected" is not taken as "unread". */
+function protectedNotes(count: number): string[] {
+  if (count === 0) return [];
+  const subject =
+    count === 1
+      ? "1 caption or paragraph with a quotation is protected"
+      : `${count} captions or paragraphs with quotations are protected`;
+  return [`${subject}: compared for consistency only, and never changed.`];
+}
+
 export function checkedFacts(input: CheckedInput): CheckedFacts {
   const state = loadState();
   const profile = selectActiveProfile(state, "deterministic");
@@ -56,6 +66,7 @@ export function checkedFacts(input: CheckedInput): CheckedFacts {
         excluded: style.excludedScopes.length,
         skipped: style.skippedRuleGroups.length,
       },
+      notes: protectedNotes(input.style.comparedProtectedParagraphs ?? 0),
     });
   }
   if (input.tone !== null) {

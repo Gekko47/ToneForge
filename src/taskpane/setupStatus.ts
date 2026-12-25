@@ -95,7 +95,7 @@ export function setupStatus(state: PersistedState, providerUsable: boolean): Set
         ? null
         : "Style checks consistency only until a style profile exists.",
       destination: "profile",
-      control: "Style profile → Save draft",
+      control: "Style profile → Add a profile",
     },
     {
       id: "semanticProfile",

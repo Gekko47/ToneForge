@@ -15,6 +15,7 @@
  * It never calls `Word.run` and never mutates the document.
  */
 
+import { countComparedProtected, keptOutsideProtectedText } from "./protectedFindings";
 import { deterministicProfileOf, type StyleProfile } from "../../core/domain/StyleProfile";
 import { resolveResolvedPolicy, type ResolvedPolicy } from "../../core/domain/ResolvedPolicy";
 import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
@@ -314,7 +315,6 @@ export async function runDeterministicReview(
    * served no text produces no text findings rather than findings against text
    * nobody read.
    */
-  const protectedNodes = context.nodes.filter((node) => !node.includedInGovernance);
   const scopedFindings = narrowAll(
     allRules()
       .filter((rule) => ruleRuns(rule, coverage, context.text))
@@ -328,7 +328,7 @@ export async function runDeterministicReview(
       ),
   )
     .filter((finding) => findingWithinExaminedScope(finding, examinedNodes, allNodesExamined))
-    .filter((finding) => !findingTouchesProtectedSpan(finding, protectedNodes));
+    .filter(keptOutsideProtectedText(context.nodes));
   const findings = narrowAll(unifyFindings({ deterministic: scopedFindings, formatting: [] }));
 
   return buildReport({
@@ -493,61 +493,6 @@ function narrowAll(findings: readonly Finding[]): DeterministicFinding[] {
     );
 }
 
-/**
- * Whether a finding lands in a node the governance policy excluded.
- *
- * Rules scan the document text and formatting snapshot without knowing which
- * paragraphs the policy protected, so this is the one place findings in a
- * quoted or captioned paragraph are suppressed. Matching by node id covers
- * structural and formatting findings; matching the source range covers text
- * findings, which carry character offsets rather than a node id.
- */
-function findingTouchesProtectedSpan(
-  finding: DeterministicFinding,
-  protectedNodes: readonly DocumentNode[],
-): boolean {
-  if (protectedNodes.length === 0) return false;
-  const protectedIds = new Set(protectedNodes.map((node) => node.nodeId));
-  if (finding.nodeIds.some((nodeId) => protectedIds.has(nodeId))) return true;
-
-  const target = finding.target;
-  if (target !== undefined) {
-    if ("nodeId" in target && target.nodeId !== undefined && protectedIds.has(target.nodeId)) {
-      return true;
-    }
-    if (target.kind === "paragraph" || target.kind === "list") {
-      const paragraphIndex = target.kind === "paragraph" ? target.index : target.paragraphIndex;
-      if (protectedNodes.some((node) => node.sourceRange?.paragraphIndex === paragraphIndex)) {
-        return true;
-      }
-    }
-  }
-
-  if (finding.range.unit === "paragraph") {
-    return protectedNodes.some((node) => {
-      const index = node.sourceRange?.paragraphIndex;
-      if (index === undefined) return false;
-      const end = Math.max(finding.range.end, finding.range.start + 1);
-      return index >= finding.range.start && index < end;
-    });
-  }
-
-  if (finding.range.unit === "character") {
-    return protectedNodes.some((node) => {
-      const range = node.sourceRange;
-      if (range === undefined) return false;
-      const { startOffset, endOffset } = range;
-      if (startOffset === undefined || endOffset === undefined) return false;
-      if (finding.range.start === finding.range.end) {
-        return finding.range.start >= startOffset && finding.range.start < endOffset;
-      }
-      return finding.range.start < endOffset && finding.range.end > startOffset;
-    });
-  }
-
-  return false;
-}
-
 function resolveExaminedNodeIds(
   nodes: readonly DocumentNode[],
   supplied: readonly string[] | undefined,
@@ -581,17 +526,13 @@ function buildReport(input: {
   const protectedNodeIds = new Set(
     input.context.nodes.filter((node) => !node.includedInGovernance).map((node) => node.nodeId),
   );
-  const identity = input.context.identity;
   const variantReport =
     input.ruleContext === undefined ? null : buildVariantReport(input.ruleContext, input.findings);
   return DeterministicReviewReportSchema.parse({
     reviewType: "deterministic",
-    documentIdentity: {
-      documentId: identity.documentId,
-      documentVersion: identity.documentVersion,
-      contentHash: identity.contentHash,
-      structuralHash: identity.structuralHash,
-    },
+    comparedProtectedParagraphs: countComparedProtected(input.context.nodes),
+    // The schema keeps only the four identity fields.
+    documentIdentity: input.context.identity,
     profileId: input.profile.id,
     profileRevision: input.profile.revision,
     findings: input.findings,

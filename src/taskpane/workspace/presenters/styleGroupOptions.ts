@@ -11,7 +11,6 @@ import {
   type VariantOccurrence,
 } from "../../../rules/variants";
 import type { ChangePreview, ManualEdit, ResolutionOption } from "../resolutions";
-import { UPDATE_PROFILE_VIEW_UNAVAILABLE } from "./styleGroupSummary";
 
 /** A canonical profile patch proposed by `update_profile`. */
 export interface ProfileAdoptionPatch {
@@ -174,14 +173,9 @@ function changeOption(
   };
 }
 
-function updateProfileOption(
-  option: SummaryOption,
-  actions: StyleGroupItemActions,
-): ResolutionOption {
-  const enabled = option.available && actions.updateProfile !== undefined;
-  const reason = option.available
-    ? UPDATE_PROFILE_VIEW_UNAVAILABLE
-    : (option.unavailableReason ?? "This choice is unavailable.");
+function updateProfileOption(option: SummaryOption): ResolutionOption {
+  const enabled = option.available;
+  const reason = option.unavailableReason ?? "This choice is unavailable.";
   return {
     id: `${STYLE_GROUP_RESOLUTION_IDS.optionPrefix}${option.id}`,
     kind: "updateStandard",
@@ -286,6 +280,8 @@ export function resolutionsFor({
       actions.ignoreGroup !== undefined,
       "Dismissing is not available in this view.",
     ),
-    ...(update === undefined ? [] : [updateProfileOption(update, actions)]),
+    ...(update === undefined || actions.updateProfile === undefined
+      ? []
+      : [updateProfileOption(update)]),
   ];
 }

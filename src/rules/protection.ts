@@ -42,6 +42,27 @@ export function paragraphProtectionReason(paragraph: {
   return undefined;
 }
 
+/** Reasons that stop a change to a paragraph but still let consistency be read. */
+const READABLE_REASONS: ReadonlySet<string> = new Set(["quoted-text", "caption"]);
+
+/**
+ * Whether consistency checks must skip this node altogether.
+ *
+ * A caption, or a paragraph holding a quotation, is read so its differences can
+ * be reported; the quoted words stay masked and the apply gate still refuses any
+ * change to the paragraph. Every other protection keeps the node unread.
+ */
+export function excludedFromConsistency(node: {
+  includedInGovernance?: boolean | undefined;
+  protectionReason?: string | undefined;
+}): boolean {
+  return node.includedInGovernance === false && !READABLE_REASONS.has(node.protectionReason ?? "");
+}
+
+/** Shown wherever a reported difference sits in a paragraph ToneForge may not change. */
+export const READ_ONLY_PARAGRAPH_REASON =
+  "This is a caption or a paragraph with a quotation, so ToneForge will not change it. Edit it in Word.";
+
 const QUOTED_TEXT_PATTERN = /("(?:[^"\\]|\\.)*")/g;
 
 export function detectQuotedRanges(text: string): ProtectionFinding[] {

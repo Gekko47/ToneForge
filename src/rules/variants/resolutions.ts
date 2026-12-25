@@ -10,6 +10,7 @@
  */
 import { v4 as uuidv4 } from "uuid";
 import type { DeterministicClassification, Finding } from "../../core/domain/Finding";
+import { READ_ONLY_PARAGRAPH_REASON } from "../protection";
 import type { ProfilePatch, VariantFamily, VariantOccurrence } from "./types";
 import {
   rendersGroupExactly,
@@ -176,9 +177,11 @@ function buildForTarget(input: {
   occurrences.forEach((occurrence) => {
     if (occurrence.formId === targetFormId) return;
     const rendered =
-      adapter === undefined
-        ? { manual: "No renderer is available for this style family." }
-        : adapter.render(occurrence, targetFormId, context);
+      occurrence.readOnly === true
+        ? { manual: READ_ONLY_PARAGRAPH_REASON }
+        : adapter === undefined
+          ? { manual: "No renderer is available for this style family." }
+          : adapter.render(occurrence, targetFormId, context);
     if ("exact" in rendered) {
       findings.push(
         resolutionFinding({

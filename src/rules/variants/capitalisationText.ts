@@ -6,6 +6,7 @@
  * pass classifies headings by level. Everything here is pure and node-local:
  * the shared tally owns document offsets, exemptions and groups.
  */
+import { excludedFromConsistency } from "../protection";
 import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
 import {
   afterDefinition,
@@ -158,7 +159,7 @@ function prepareNodes(nodes: readonly DocumentNode[]): {
   const seen = new Set<string>();
   const definitionsByNode = new Map<number, TermDefinition[]>();
   nodes.forEach((node, nodeIndex) => {
-    if (node.type === "heading" || node.includedInGovernance === false) return;
+    if (node.type === "heading" || excludedFromConsistency(node)) return;
     const text = node.text ?? "";
     if (text.length === 0) return;
     const sites = findDefinitions(text);
@@ -188,6 +189,8 @@ interface CasingCounts {
   upper: number;
   lower: number;
   title: number;
+  theTitle?: boolean;
+  theLower?: boolean;
 }
 
 function tokenMatch(
@@ -214,6 +217,33 @@ function tokenMatch(
   emit(nodeIndex, key, formId, match.span.start, match.span.end);
   ranges.push({ start: match.span.start, end: match.span.end });
   return true;
+}
+
+/**
+ * Record a word written after "the".
+ *
+ * The determiner makes "the Board" and "the board" one noun, so a single use of
+ * each is enough to compare them. A capital followed by another capital is part
+ * of a longer name and is left out.
+ */
+function noteDeterminer(
+  counts: CasingCounts,
+  formId: "upper" | "lower" | "title",
+  text: string,
+  tokens: readonly WordToken[],
+  index: number,
+): void {
+  const previous = tokens[index - 1];
+  const token = tokens[index];
+  if (formId === "upper" || previous === undefined || token === undefined) return;
+  if (previous.text.toLowerCase() !== "the") return;
+  if (!/^[ \t\u00a0]+$/u.test(text.slice(previous.end, token.start))) return;
+  if (formId === "lower") {
+    counts.theLower = true;
+    return;
+  }
+  const following = tokens[index + 1];
+  if (following === undefined || !/^\p{Lu}/u.test(following.text)) counts.theTitle = true;
 }
 
 function collectTokenGroups(
@@ -259,6 +289,7 @@ function collectTokenGroups(
       if (formId === "mixed") return;
       const counts = countsByKey.get(key) ?? { upper: 0, lower: 0, title: 0 };
       counts[formId] += 1;
+      noteDeterminer(counts, formId, text, tokens, tokenIndex);
       countsByKey.set(key, counts);
     });
   });
@@ -267,7 +298,8 @@ function collectTokenGroups(
   countsByKey.forEach((counts, key) => {
     const acronym = counts.upper >= 1 && counts.title + counts.lower >= 1 && key.length >= 2;
     const recurring = counts.title >= 2 && counts.lower >= 2 && key.length >= 3;
-    if (!acronym && !recurring) return;
+    const split = counts.theTitle === true && counts.theLower === true;
+    if (!acronym && !recurring && !split) return;
     candidateGroups.set(key, `${acronym ? ACRONYM_GROUP_PREFIX : RECURRING_GROUP_PREFIX}${key}`);
   });
   if (candidateGroups.size === 0) return;

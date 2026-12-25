@@ -127,6 +127,8 @@ export interface VariantOccurrence {
    * derives it from the node text; adapters use it for quote orientation.
    */
   readonly prevChar?: string | undefined;
+  /** The paragraph may be reported on but never changed. */
+  readonly readOnly?: boolean | undefined;
 }
 
 /** Runtime shape of a reported occurrence; additive on the deterministic report. */
@@ -143,6 +145,7 @@ export const VariantOccurrenceSchema = z
     family: VariantFamilySchema,
     exempt: z.enum(VARIANT_EXEMPTION_REASONS).optional(),
     prevChar: z.string().optional(),
+    readOnly: z.boolean().optional(),
   })
   .strict();
 

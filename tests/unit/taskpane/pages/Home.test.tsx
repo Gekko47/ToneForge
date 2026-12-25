@@ -12,7 +12,7 @@ const ITEMS: readonly SetupItem[] = [
     ready: false,
     blocked: "Style checks consistency only until a style profile exists.",
     destination: "profile",
-    control: "Style profile → Save draft",
+    control: "Style profile → Add a profile",
   },
   {
     id: "semanticProfile",
@@ -98,7 +98,9 @@ describe("Home", () => {
     expect(
       screen.getByText("Style checks consistency only until a style profile exists."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save draft: Style profile" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Add a profile: Style profile" }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Tone review needs a tone profile; create or learn one.")).toBeNull();
     expect(
       screen.queryByText(
@@ -119,7 +121,7 @@ describe("Home", () => {
     const onNavigate = vi.fn();
     render(<Home state={state()} onNavigate={onNavigate} />);
 
-    await user.click(screen.getByRole("button", { name: "Save draft: Style profile" }));
+    await user.click(screen.getByRole("button", { name: "Add a profile: Style profile" }));
     expect(onNavigate).toHaveBeenCalledWith("profile");
   });
 

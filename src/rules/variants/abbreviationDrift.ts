@@ -5,6 +5,7 @@
  * definition only by singular/plural number, hyphenation or possessive. Pure
  * and node-local: the shared tally owns document offsets, exemptions and groups.
  */
+import { excludedFromConsistency } from "../protection";
 import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
 import { normaliseExpansion } from "./abbreviationLexicon";
 import { ABBREVIATION_DRIFT_PREFIX, type AbbreviationDefinition } from "./abbreviationDefinitions";
@@ -177,7 +178,7 @@ export function collectAbbreviationDrift(
   const hits: AbbreviationDriftHit[] = [];
 
   nodes.forEach((node, nodeIndex) => {
-    if (node.includedInGovernance === false) return;
+    if (excludedFromConsistency(node)) return;
     const text = node.text ?? "";
     if (text.length === 0) return;
     const claimed = definitions
