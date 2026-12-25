@@ -13,7 +13,7 @@ export default function ReplacementFailure({
 }): React.ReactNode {
   const styles = useSheetStyles();
   return (
-    <StickyActionBar className={styles.bleed}>
+    <StickyActionBar>
       <div className={styles.footer}>
         <p role="alert" className={styles.note}>
           {reason}

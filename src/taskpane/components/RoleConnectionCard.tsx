@@ -54,7 +54,7 @@ export function RoleConnectionCard({
   const showReuseToggle = canReuseGeneral && binding !== undefined;
 
   return (
-    <section className="tf-role-connection-card" aria-label={label.title}>
+    <section className="tf-settings-section tf-role-connection-card" aria-label={label.title}>
       <h3 className="tf-role-title">{label.title}</h3>
       <p className="tf-sub">{label.description}</p>
       {configured && connection !== undefined ? (

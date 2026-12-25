@@ -9,7 +9,7 @@ import { useSheetStyles } from "./sheetStyles";
 const useStyles = makeStyles({
   bar: {
     display: "grid",
-    gridTemplateColumns: "minmax(0, 5em) minmax(0, 1fr) auto",
+    gridTemplateColumns: "minmax(0, 8em) minmax(0, 1fr) auto",
     alignItems: "center",
     gap: tokens.spacingHorizontalS,
     fontSize: tokens.fontSizeBase200,

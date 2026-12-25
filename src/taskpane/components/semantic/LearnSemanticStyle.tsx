@@ -171,13 +171,7 @@ export default function LearnSemanticStyle({
 
         <div>
           <label htmlFor="tf-learn-file">Or choose a plain-text file</label>
-          {/*
-          ponytail: Fluent v9 has no file-picker component, so this stays a
-          native <input type="file">. It carries no `.tf-native` marker because
-          that rule is being deleted; the browser default is the correct
-          rendering for a file control. Upgrade path: a Fluent `Field` wrapper
-          around a visually-hidden native input if the default ever clashes.
-        */}
+          {/* Fluent v9 has no file picker; taskpane.css styles the native one. */}
           <input
             id="tf-learn-file"
             type="file"

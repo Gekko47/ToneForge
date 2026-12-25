@@ -353,7 +353,7 @@ function LinesField(props: {
 
 const useSectionStyles = makeStyles({
   body: {
-    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalL}`,
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
   },
   summary: {
     color: tokens.colorNeutralForeground2,

@@ -136,7 +136,7 @@ export default function DecisionFooter({
   };
 
   return (
-    <StickyActionBar className={styles.bleed}>
+    <StickyActionBar>
       <div className={styles.footer}>
         {outcome !== null && outcome !== undefined ? (
           <OutcomeLine outcome={outcome} onUndo={onUndo} />

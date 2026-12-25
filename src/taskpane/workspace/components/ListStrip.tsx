@@ -13,7 +13,7 @@ const useStyles = makeStyles({
     borderRadius: tokens.borderRadiusMedium,
     backgroundColor: tokens.colorStatusWarningBackground1,
   },
-  info: { backgroundColor: tokens.colorNeutralBackground3 },
+  info: { backgroundColor: tokens.colorNeutralBackground2 },
 });
 
 export interface ListWarning {

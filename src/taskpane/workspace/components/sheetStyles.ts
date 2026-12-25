@@ -61,11 +61,6 @@ export const useSheetStyles = makeStyles({
   natural: {
     minWidth: 0,
   },
-  /* The bar reaches the pane's edges from inside a padded surface. */
-  bleed: {
-    marginLeft: `calc(-1 * ${tokens.spacingHorizontalL})`,
-    marginRight: `calc(-1 * ${tokens.spacingHorizontalL})`,
-  },
   footer: {
     display: "flex",
     flexDirection: "column",
