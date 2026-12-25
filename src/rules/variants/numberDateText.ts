@@ -194,7 +194,7 @@ function isYearLike(parsed: ParsedNumber): boolean {
   if (parsed.thousands !== "none" || parsed.decimal !== "none") return false;
   if (parsed.integerDigits.length !== 4) return false;
   const value = Number(parsed.integerDigits);
-  return value >= 1000 && value <= 2999;
+  return value >= 1800 && value <= 2100;
 }
 
 /** The registered numbers-family scanner (dates, times, separators, ranges and forms). */

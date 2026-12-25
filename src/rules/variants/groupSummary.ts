@@ -64,6 +64,8 @@ export const VariantGroupSummarySchema = z.object({
   resolutions: z.array(ResolutionOptionSchema),
   /** True only when one press may apply every correction safely. */
   safeOneClick: z.boolean(),
+  /** Set when no style profile exists, so nothing is said about one. */
+  noProfile: z.boolean().optional(),
 });
 export type VariantGroupSummary = z.infer<typeof VariantGroupSummarySchema>;
 
@@ -123,7 +125,7 @@ function renderCounts(
   let changeCount = 0;
   let manualCount = 0;
   occurrences.forEach((occurrence) => {
-    if (adapter === undefined) {
+    if (adapter === undefined || occurrence.readOnly === true) {
       manualCount += 1;
       return;
     }
@@ -310,6 +312,7 @@ function summariseOneGroup(
     updateProfileOption(adapter, decision.dominant, group.groupKey),
   ];
   return {
+    ...(policy.profileFree === true ? { noProfile: true } : {}),
     groupKey: group.groupKey,
     family: group.family,
     label: adapter?.groupLabel?.(group.groupKey) ?? group.groupKey,

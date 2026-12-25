@@ -11,6 +11,7 @@ import type { VariantScanner, VariantScannerHitOptions } from "./types";
 export const CITATION_GROUP = {
   authorDate: "citation:author-date",
   numeric: "citation:numeric",
+  system: "citation:system",
   etAl: "citation:et-al",
   figureLabel: "citation:figure-label",
   tableLabel: "citation:table-label",
@@ -66,6 +67,10 @@ function emitMatches(
 }
 
 function scanCitationText(text: string, emit: CitationEmit): void {
+  // Which referencing system each marker belongs to. Only square brackets count
+  // as numbered: "(1)" is often a list marker and a superscript a unit.
+  emitMatches(text, AUTHOR_DATE_RE, CITATION_GROUP.system, () => "author-date", emit);
+  emitMatches(text, NUMERIC_SQUARE_RE, CITATION_GROUP.system, () => "numeric", emit);
   emitMatches(text, AUTHOR_DATE_RE, CITATION_GROUP.authorDate, authorDateForm, emit);
   emitMatches(text, NUMERIC_SQUARE_RE, CITATION_GROUP.numeric, () => "square", emit);
   emitMatches(text, NUMERIC_PAREN_RE, CITATION_GROUP.numeric, () => "paren", emit);

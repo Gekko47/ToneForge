@@ -98,7 +98,9 @@ describe(
       expect(screen.queryByText("Tone profile")).toBeNull();
       expect(screen.queryByText("AI provider")).toBeNull();
       // The remedy names the control it lands on, not the act of setting up.
-      expect(screen.getByRole("button", { name: "Save draft: Style profile" })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Add a profile: Style profile" }),
+      ).toBeInTheDocument();
     });
 
     it("keeps navigation available before a profile exists", async () => {

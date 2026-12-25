@@ -15,8 +15,6 @@ import type {
 } from "../../../rules/variants";
 
 export const UPDATE_PROFILE_LABEL = "Update your profile to match the document";
-export const UPDATE_PROFILE_VIEW_UNAVAILABLE =
-  "Updating your profile is not available in this view.";
 export const UPDATE_PROFILE_CONFIRMATION_TITLE = "Update your profile?";
 export const UPDATE_PROFILE_CONFIRMATION_MESSAGE =
   "Your profile will adopt this document's convention. No document text will change.";
@@ -76,6 +74,7 @@ export function groupOccurrences(
 }
 
 export function profileExpectationSentence(summary: VariantGroupSummary): string {
+  if (summary.noProfile === true) return "";
   const expectation: VariantProfileExpectation = summary.profileExpectation;
   if (expectation.mode === "silent") return "Your profile sets no preference.";
   if (expectation.mode === "single") {

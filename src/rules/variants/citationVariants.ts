@@ -85,6 +85,7 @@ function render(occurrence: VariantOccurrence, targetFormId: string): RenderResu
     if (targetFormId === "undotted") return { text: "et al", exact: true };
     return { manual: MANUAL_REASON };
   }
+  if (occurrence.groupKey === CITATION_GROUP.system) return { manual: MANUAL_REASON };
   const labels = LABEL_TOKENS[occurrence.groupKey];
   if (labels !== undefined) {
     const token = labels[targetFormId];
@@ -99,6 +100,8 @@ function render(occurrence: VariantOccurrence, targetFormId: string): RenderResu
 }
 
 const FORM_LABELS: Readonly<Record<string, string>> = {
+  "author-date": "Author and date",
+  numeric: "Numbered",
   "paren-comma": "Author-date with comma (Smith, 2020)",
   "paren-space": "Author-date with space (Smith 2020)",
   narrative: "Narrative citation Smith (2020)",
@@ -124,6 +127,7 @@ const FORM_LABELS: Readonly<Record<string, string>> = {
 };
 
 const GROUP_LABELS: Readonly<Record<string, string>> = {
+  [CITATION_GROUP.system]: "Citation system",
   [CITATION_GROUP.authorDate]: "Author-date citations",
   [CITATION_GROUP.numeric]: "Numeric citations",
   [CITATION_GROUP.etAl]: "et al. punctuation",
@@ -135,6 +139,7 @@ const GROUP_LABELS: Readonly<Record<string, string>> = {
 };
 
 const GROUP_NOUNS: Readonly<Record<string, string>> = {
+  [CITATION_GROUP.system]: "citation system",
   [CITATION_GROUP.authorDate]: "author-date citation",
   [CITATION_GROUP.numeric]: "numeric citation",
   [CITATION_GROUP.etAl]: "et al. form",
@@ -220,6 +225,8 @@ function internalFindings(tally: VariantTally, style: CitationStyle): Finding[] 
   tally.groups.forEach((group) => {
     if (group.family !== "citation") return;
     if (groupStyleStatus(style, group.groupKey) === "disallowed") return;
+    // A declared style already reports the other system as a policy violation.
+    if (group.groupKey === CITATION_GROUP.system && style !== "none") return;
     if (group.forms.length < 2) return;
     const minority = minorityOccurrences(group);
     if (minority.dominant === null) return;

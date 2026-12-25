@@ -21,8 +21,15 @@ import {
   type AbbreviationEmit,
 } from "./abbreviationDefinitions";
 import { normaliseExpansion } from "./abbreviationLexicon";
+import {
+  ABBREVIATION_DOTS_PREFIX,
+  abbreviationDotsLabel,
+  renderAbbreviationDots,
+  scanAbbreviationDots,
+} from "./abbreviationDots";
 import { collectAbbreviationDrift } from "./abbreviationDrift";
-import { makeVariantFinding } from "./findingWriter";
+import { makeVariantFinding, minorityOccurrences } from "./findingWriter";
+import { excludedFromConsistency } from "../protection";
 import { collectVariantTally, scannersForFamily, type VariantGroupTally } from "./tally";
 import type { VariantOccurrence, VariantRuleContext, VariantScanner } from "./types";
 
@@ -32,6 +39,8 @@ const PROFILE_PATH = "variants.abbreviations.internalConsistency";
 
 const EXPANSION_REASON =
   "Two definitions expand the same abbreviation differently; the author chooses which definition to keep.";
+const DOTS_REASON =
+  "The document's dominant form is a suggestion for review, not a correction this check applies.";
 const SHORT_REASON =
   "The same defined term is abbreviated two ways; the author chooses which abbreviation to use.";
 const DRIFT_REASON =
@@ -39,6 +48,8 @@ const DRIFT_REASON =
 
 const FORM_LABELS: Readonly<Record<string, string>> = {
   [DEFINED_FORM_ID]: "Defined form",
+  dotted: "With dots",
+  undotted: "Without dots",
   number: "Singular/plural form",
   hyphenation: "Hyphenation form",
   possessive: "Possessive form",
@@ -55,6 +66,12 @@ const KIND_LABELS: Readonly<Record<string, string>> = {
 };
 
 function scanNodes(nodes: readonly DocumentNode[], emit: AbbreviationEmit): void {
+  nodes.forEach((node, nodeIndex) => {
+    if (excludedFromConsistency(node)) return;
+    scanAbbreviationDots(node.text ?? "", (groupKey, formId, start, end) => {
+      emit(nodeIndex, groupKey, formId, start, end);
+    });
+  });
   const definitions = collectAbbreviationDefinitions(nodes);
   definitions.forEach((definition) => {
     emit(
@@ -112,16 +129,19 @@ export const ABBREVIATIONS_ADAPTER: VariantFamilyAdapter = {
   family: "abbreviations",
   scanner: ABBREVIATIONS_SCANNER,
   profileExpectation: () => ({ mode: "silent" }),
-  render: (occurrence) => ({
-    manual: `The form of "${occurrence.text}" is the author's decision; edit it in Word.`,
-  }),
+  render: (occurrence, targetFormId) => {
+    const swapped = renderAbbreviationDots(occurrence.text, occurrence.groupKey, targetFormId);
+    return swapped === null
+      ? { manual: `The form of "${occurrence.text}" is the author's decision; edit it in Word.` }
+      : { text: swapped, exact: true };
+  },
   exactRender: false,
   formLabel: (formId) => FORM_LABELS[formId] ?? formId,
   groupLabel: (groupKey) => {
     if (groupKey.startsWith(ABBREVIATION_EXPANSION_PREFIX)) return "Abbreviation expansions";
     if (groupKey.startsWith(ABBREVIATION_SHORT_PREFIX)) return "Abbreviations for a defined term";
     if (groupKey.startsWith(ABBREVIATION_DRIFT_PREFIX)) return "Defined-term forms";
-    return "Abbreviations";
+    return abbreviationDotsLabel(groupKey) ?? "Abbreviations";
   },
 };
 
@@ -211,8 +231,26 @@ function driftFindings(group: VariantGroupTally): Finding[] {
     );
 }
 
+function dotsFindings(group: VariantGroupTally): Finding[] {
+  const { dominant, occurrences } = minorityOccurrences(group);
+  if (dominant === null) return [];
+  return occurrences.map((occurrence) => {
+    const expected = renderAbbreviationDots(occurrence.text, group.groupKey, dominant);
+    return makeVariantFinding(occurrence, {
+      ruleId: RULE_ID,
+      category: CATEGORY,
+      profilePath: PROFILE_PATH,
+      classification: "internal_inconsistency",
+      message: `"${occurrence.text}" is written differently from the rest of the document.`,
+      ...(expected === null ? {} : { expected }),
+      correctionReason: DOTS_REASON,
+    });
+  });
+}
+
 function findingsForGroup(group: VariantGroupTally): Finding[] {
   const key = group.groupKey;
+  if (key.startsWith(ABBREVIATION_DOTS_PREFIX)) return dotsFindings(group);
   if (key.startsWith(ABBREVIATION_EXPANSION_PREFIX)) {
     return expansionFindings(group, key.slice(ABBREVIATION_EXPANSION_PREFIX.length));
   }

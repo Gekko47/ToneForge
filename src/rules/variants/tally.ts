@@ -6,6 +6,7 @@
  * window validation and exemption masks are recomputed for every run so a
  * changed view can never reuse stale offsets.
  */
+import { excludedFromConsistency } from "../protection";
 import {
   buildNodeExemptionIndex,
   configuredExceptionSet,
@@ -125,6 +126,7 @@ function mapHit(
     formId: hit.formId,
     groupKey: hit.groupKey,
     family: scanner.family,
+    ...(node.includedInGovernance === false ? { readOnly: true } : {}),
     ...(hit.start > 0 ? { prevChar: nodeText.charAt(hit.start - 1) } : {}),
   };
 }
@@ -243,7 +245,7 @@ export function collectVariantTally(
         hitText: mapped.text,
         index,
         configuredExceptions: exceptionSet,
-        protectedNode: node.includedInGovernance === false,
+        protectedNode: excludedFromConsistency(node),
         skipProperNameCheck: SKIP_PROPER_NAME_FAMILIES.has(mapped.family),
         skipQuotedExemption: quoteGlyph || hit.options?.skipQuotedExemption === true,
         skipUrlExemption: hit.options?.skipUrlExemption === true,

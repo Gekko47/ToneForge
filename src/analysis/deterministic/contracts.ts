@@ -236,6 +236,8 @@ export type DeterministicReviewSummary = z.infer<typeof DeterministicReviewSumma
 export const DeterministicReviewReportSchema = z.object({
   /** A literal, not a free string: this report *is* the deterministic one. */
   reviewType: z.literal("deterministic"),
+  /** Protected captions and quoting paragraphs that were compared for consistency only. */
+  comparedProtectedParagraphs: z.number().int().nonnegative().optional(),
   documentIdentity: z.object({
     documentId: z.string().trim().min(1),
     documentVersion: z.string().trim().min(1),

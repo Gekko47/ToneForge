@@ -170,7 +170,7 @@ describe("StyleDocumentSummary", () => {
     expect(onUpdateProfile).toHaveBeenCalledWith("mixed-group");
   });
 
-  it("disables update_profile with the view reason when no profile callback is wired", () => {
+  it("offers no update_profile when no profile callback is wired", () => {
     render(
       <StyleDocumentSummary
         rows={[
@@ -183,12 +183,8 @@ describe("StyleDocumentSummary", () => {
         onSelect={vi.fn()}
       />,
     );
-    const update = screen.getByRole("button", {
-      name: "Update your profile to match the document",
-    });
-    expect(update).toBeDisabled();
     expect(
-      screen.getByText("Updating your profile is not available in this view."),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: "Update your profile to match the document" }),
+    ).not.toBeInTheDocument();
   });
 });

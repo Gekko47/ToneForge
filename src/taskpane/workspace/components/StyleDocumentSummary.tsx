@@ -8,11 +8,7 @@
 import React from "react";
 import { Button, makeStyles, tokens } from "@fluentui/react-components";
 import type { StyleSummaryRow } from "../presenters/styleGroupSummary";
-import {
-  orderSummaryRows,
-  UPDATE_PROFILE_LABEL,
-  UPDATE_PROFILE_VIEW_UNAVAILABLE,
-} from "../presenters/styleGroupSummary";
+import { orderSummaryRows, UPDATE_PROFILE_LABEL } from "../presenters/styleGroupSummary";
 
 const useStyles = makeStyles({
   root: {
@@ -116,7 +112,9 @@ export default function StyleDocumentSummary({
                 <p className={styles.status}>{row.statusLabel}</p>
               </div>
               <p className={styles.text}>{row.documentSummary}</p>
-              <p className={styles.text}>{row.profileSummary}</p>
+              {row.profileSummary.length === 0 ? null : (
+                <p className={styles.text}>{row.profileSummary}</p>
+              )}
             </>
           );
           const rowContent = row.consistent ? (
@@ -131,13 +129,11 @@ export default function StyleDocumentSummary({
               {content}
             </Button>
           );
-          const update = row.updateProfile;
-          const updateEnabled = update?.available === true && onUpdateProfile !== undefined;
+          const update = onUpdateProfile === undefined ? undefined : row.updateProfile;
+          const updateEnabled = update?.available === true;
           const updateReason = updateEnabled
             ? undefined
-            : update?.available === true
-              ? UPDATE_PROFILE_VIEW_UNAVAILABLE
-              : (update?.unavailableReason ?? UPDATE_PROFILE_VIEW_UNAVAILABLE);
+            : (update?.unavailableReason ?? "This choice is unavailable.");
           const reasonId = `update-profile-reason-${row.groupKey}`;
           return (
             <li key={row.groupKey} className={update === undefined ? undefined : styles.rowActions}>

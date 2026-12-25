@@ -1226,11 +1226,9 @@ export async function acquireAnalysisContext(
       editable: false,
       includedInGovernance: false,
       includedInAIReview: false,
-      protectionReason:
-        reason ??
-        (policy.protection.userLockedRanges.includes(node.nodeId)
-          ? "user-locked"
-          : "governance-protected"),
+      protectionReason: policy.protection.userLockedRanges.includes(node.nodeId)
+        ? "user-locked"
+        : (reason ?? "governance-protected"),
     };
   });
   const acquisition: AcquisitionDiagnostics = {
