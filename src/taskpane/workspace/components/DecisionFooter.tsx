@@ -86,6 +86,8 @@ export default function DecisionFooter({
   const writes = choosing || filled.some(writesDocument);
   const off = trackedOff !== undefined && writes;
   const shown = off ? filled.filter((entry) => !writesDocument(entry)) : filled;
+  // Neither of two statements is recommended, so neither is filled.
+  const peers = shown.length > 1 && shown.every((entry) => entry.kind === "decide");
   const reasons = [
     ...new Set(
       [...shown, ...quiet].flatMap((entry) =>
@@ -148,7 +150,11 @@ export default function DecisionFooter({
             {shown.length > 0 ? (
               <div className={styles.row}>
                 {shown.map((entry, index) =>
-                  button(entry, index === 0 && !off ? "primary" : "secondary", styles.natural),
+                  button(
+                    entry,
+                    index === 0 && !off && !peers ? "primary" : "secondary",
+                    styles.natural,
+                  ),
                 )}
               </div>
             ) : null}

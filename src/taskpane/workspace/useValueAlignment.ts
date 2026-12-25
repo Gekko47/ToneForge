@@ -13,6 +13,25 @@ import {
   type ValueAlignmentProposal,
 } from "./services/valueAlignmentService";
 
+/** The statement that was rewritten, at its length after the change. */
+function changedStatement(
+  issue: ConsistencyIssue,
+  keep: "left" | "right",
+  proposal: Extract<ValueAlignmentProposal, { ok: true }>,
+): ConsistencyIssue {
+  const side = keep === "left" ? "right" : "left";
+  const suggestedNodeId = issue.nodeIds[side === "left" ? 0 : 1];
+  const range = issue.ranges?.[side];
+  const grown = proposal.replacementText.length - proposal.originalText.length;
+  return {
+    ...issue,
+    ...(suggestedNodeId === undefined ? {} : { suggestedNodeId }),
+    ...(issue.ranges === undefined || range === undefined
+      ? {}
+      : { ranges: { ...issue.ranges, [side]: { ...range, end: range.end + grown } } }),
+  };
+}
+
 export interface ValueAlignment {
   states: Readonly<Record<string, AlignmentState>>;
   propose: (key: string, issue: ConsistencyIssue, keep: "left" | "right") => void;
@@ -26,7 +45,10 @@ export function useValueAlignment(
 ): ValueAlignment {
   const [states, setStates] = useState<Readonly<Record<string, AlignmentState>>>({});
   const proposals = useRef(
-    new Map<string, { proposal: ValueAlignmentProposal; issue: ConsistencyIssue }>(),
+    new Map<
+      string,
+      { proposal: ValueAlignmentProposal; issue: ConsistencyIssue; keep: "left" | "right" }
+    >(),
   );
   const outcomeRef = useRef(onOutcome);
   outcomeRef.current = onOutcome;
@@ -53,7 +75,7 @@ export function useValueAlignment(
       }))
       .then((proposal) => {
         if (asked.current.get(key) !== turn) return;
-        proposals.current.set(key, { proposal, issue });
+        proposals.current.set(key, { proposal, issue, keep });
         setStates((current) => ({
           ...current,
           [key]: proposal.ok
@@ -73,7 +95,7 @@ export function useValueAlignment(
     (key: string): void => {
       const held = proposals.current.get(key);
       if (held === undefined || !held.proposal.ok) return;
-      const { proposal, issue } = held;
+      const { proposal, issue, keep } = held;
       const refuse = (text: string): void => outcomeRef.current?.({ key, refused: true, text });
       void applyProposedValue(proposal)
         .then((outcome) => {
@@ -83,15 +105,12 @@ export function useValueAlignment(
           }
           store.setStatus(key, "needsRecheck", "The value was changed to match.");
           forget(key);
+          const target = changedStatement(issue, keep, proposal);
           outcomeRef.current?.({
             key,
             text: changedSentence(1),
-            view: () =>
-              void goToFinding(
-                toFinding({ ...issue, suggestedNodeId: issue.nodeIds[0] }, () =>
-                  crypto.randomUUID(),
-                ),
-              ),
+            wrote: true,
+            view: () => void goToFinding(toFinding(target, () => crypto.randomUUID())),
           });
         })
         .catch((error: unknown) => refuse(messageOf(error, "The change could not be applied.")));

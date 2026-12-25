@@ -1,8 +1,12 @@
+import React from "react";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { __resetPersistedStore } from "../../../src/taskpane/state/usePersistedState";
 import { revokeFeatureConsent } from "../../../src/taskpane/settings/aiConsentActions";
+import { AnnouncementProvider } from "../../../src/taskpane/shell/announcementContext";
+import WorkspaceRoute from "../../../src/taskpane/workspace/WorkspaceRoute";
+import { WorkspaceStoreProvider } from "../../../src/taskpane/workspace/WorkspaceStoreProvider";
 import { setToneConsent, ToneHost, toneProvider, toneSnapshot } from "./toneLensHarness";
 
 const mocks = vi.hoisted(() => ({
@@ -101,4 +105,40 @@ describe("the Tone tab", () => {
       await screen.findByText(/did not finish: .*Provider down|Provider down/),
     ).toBeInTheDocument();
   });
+
+  it("shows a re-check's answer on the open finding, not only behind it", async () => {
+    setToneConsent(true);
+    // The results stay above the page; the run controller and its grant do not.
+    const view = render(<Returning shown />);
+    await userEvent.click(await sendButton());
+    await row();
+    view.rerender(<Returning shown={false} />);
+    view.rerender(<Returning shown />);
+    await userEvent.click((await row())[0]!);
+    await press("Fix it myself");
+    await press("Re-check");
+    await waitFor(() =>
+      expect(document.querySelector("[data-sheet]")?.textContent).toMatch(
+        /Press Send to review again/,
+      ),
+    );
+  });
 });
+
+function Returning({ shown }: { shown: boolean }): React.ReactNode {
+  return (
+    <AnnouncementProvider>
+      <WorkspaceStoreProvider>
+        {shown ? (
+          <WorkspaceRoute
+            page="tone"
+            hasProfile={false}
+            onNavigate={() => undefined}
+            onOpenProfile={() => undefined}
+            onOpenSettings={() => undefined}
+          />
+        ) : null}
+      </WorkspaceStoreProvider>
+    </AnnouncementProvider>
+  );
+}

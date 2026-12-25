@@ -68,6 +68,7 @@ export interface ReviewRowProps {
   high: boolean;
   status: ItemStatus;
   quickFix?: string | undefined;
+  busy?: boolean | undefined;
   onOpen: (key: string) => void;
   onQuickFix: (key: string) => void;
   onReopen: (key: string) => void;
@@ -80,6 +81,7 @@ function ReviewRow({
   high,
   status,
   quickFix,
+  busy = false,
   onOpen,
   onQuickFix,
   onReopen,
@@ -110,7 +112,11 @@ function ReviewRow({
         </div>
       )}
       {status === "open" && quickFix !== undefined ? (
-        <Button className={shared.natural} onClick={() => onQuickFix(itemKey)}>
+        <Button
+          className={shared.natural}
+          disabledFocusable={busy}
+          onClick={() => onQuickFix(itemKey)}
+        >
           {quickFix}
         </Button>
       ) : null}

@@ -264,7 +264,21 @@ export function workspaceCard(
 ): HomeCardState {
   if (summary === null || summary === undefined || summary.finishedAt === null) return card;
   const open = summary.openByLens[lens];
-  if (open === 0) return card;
+  if (open === 0) {
+    // Everything found has been dealt with; the report's own count is history.
+    if (card.statusText !== "Needs review" || summary.stale) return card;
+    return {
+      status: "success",
+      statusText: "Complete",
+      ...(card.profileLabel === undefined ? {} : { profileLabel: card.profileLabel }),
+      metadata: "No open findings",
+      primaryAction: {
+        label: `View ${label}`,
+        disabled: false,
+        destination: lens === "style" ? "review" : lens === "tone" ? "tone" : "consistency",
+      },
+    };
+  }
   return {
     status: "warning",
     statusText: summary.stale ? "Stale" : "Needs review",

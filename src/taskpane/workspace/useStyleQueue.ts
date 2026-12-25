@@ -1,5 +1,5 @@
 /** Put the style report into the workspace queue and act on its decisions. */
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { DeterministicFinding } from "../../analysis/deterministic/contracts";
 import type { DeterministicReviewReport } from "../../analysis/deterministic/contracts";
 import type { VariantOccurrence } from "../../rules/variants";
@@ -35,13 +35,18 @@ interface Applied {
   readonly refusal: string | null;
 }
 
-export function useStyleQueue(
-  options: StyleQueueOptions,
-): (item: ReviewItem, resolution: ResolutionOption) => void {
+export interface StyleQueue {
+  dispatch: (item: ReviewItem, resolution: ResolutionOption) => void;
+  /** A change is being applied and checked; another cannot start yet. */
+  writing: boolean;
+}
+
+export function useStyleQueue(options: StyleQueueOptions): StyleQueue {
   const { report, store, place, canUpdateProfile } = options;
   const latest = useRef(options);
   latest.current = options;
   const busy = useRef(false);
+  const [writing, setWriting] = useState(false);
   const dispatchRef = useRef<(item: ReviewItem, resolution: ResolutionOption) => void>(
     () => undefined,
   );
@@ -56,11 +61,14 @@ export function useStyleQueue(
     ): Promise<void> => {
       if (busy.current) return;
       busy.current = true;
+      setWriting(true);
       const { onOutcome, rescan } = latest.current;
       try {
         const outcome = await apply();
         if (!outcome.verified) {
           onOutcome({ key, refused: true, text: outcome.refusal ?? APPLY_FAILED });
+          // The document may have moved since the scan; scan it as it is now.
+          await rescan();
           return;
         }
         const sentence = changedSentence(outcome.changedCount);
@@ -71,6 +79,7 @@ export function useStyleQueue(
         onOutcome({ key, refused: true, text: messageOf(cause, APPLY_FAILED) });
       } finally {
         busy.current = false;
+        setWriting(false);
       }
     },
     [store],
@@ -138,5 +147,9 @@ export function useStyleQueue(
     store.setItems("style", presenter.items);
   }, [report, store, place, canUpdateProfile, write]);
 
-  return useCallback((item, resolution) => dispatchRef.current(item, resolution), []);
+  const dispatch = useCallback<StyleQueue["dispatch"]>(
+    (item, resolution) => dispatchRef.current(item, resolution),
+    [],
+  );
+  return { dispatch, writing };
 }

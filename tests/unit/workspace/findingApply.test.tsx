@@ -123,7 +123,9 @@ describe("applying one finding", () => {
     }
     const key = store.getSnapshot().items[0]!.key;
 
-    await user.click((await screen.findAllByRole("button", { name: /^(Fix|Change)\b/ }))[0]!);
+    await user.click(
+      (await screen.findAllByRole("button", { name: /^(Fix|Change|Remove)\b/ }))[0]!,
+    );
 
     await waitFor(() => expect(mocks.applyReviewedPlan).toHaveBeenCalledTimes(1));
     expect(mocks.applyReviewedPlan).toHaveBeenCalledWith(
@@ -151,10 +153,10 @@ describe("applying one finding", () => {
     );
 
     await waitFor(() => expect(store.getSnapshot().items.length).toBeGreaterThan(0));
-    expect(screen.queryByRole("button", { name: /^(Fix|Change)\b/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(Fix|Change|Remove)\b/ })).toBeNull();
     await user.click(document.querySelector<HTMLElement>("[data-row] button")!);
 
-    expect(screen.queryByRole("button", { name: /^(Fix|Change)\b/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(Fix|Change|Remove)\b/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Turn on tracked editing" })).toBeInTheDocument();
     expect(mocks.applyReviewedPlan).not.toHaveBeenCalled();
   });
@@ -182,7 +184,7 @@ describe("applying one finding", () => {
 
     render(page());
 
-    await screen.findAllByRole("button", { name: /^(Fix|Change)\b/ });
+    await screen.findAllByRole("button", { name: /^(Fix|Change|Remove)\b/ });
     expect(mocks.acquire).toHaveBeenCalledTimes(1);
   });
 });

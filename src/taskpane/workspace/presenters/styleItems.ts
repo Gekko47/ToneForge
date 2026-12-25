@@ -91,6 +91,7 @@ function passageOf(
   const passage = spanPassage({
     role: "this",
     text: excerptOf(finding),
+    quoted: finding.actual ?? stringValue(finding.deterministic?.actual),
     nodeId: nodeIdOf(finding),
     start: isSpan ? finding.range.start : undefined,
     end: isSpan ? finding.range.end : undefined,
@@ -150,6 +151,35 @@ function changeOf(finding: DeterministicFinding): { before: string; after: strin
   };
 }
 
+const SHORT_FORM = 20;
+const AROUND = 12;
+
+/** The change, named on the button that makes it. */
+function fixLabel(finding: DeterministicFinding): string {
+  const { before, after } = changeOf(finding);
+  if (before.trim() === "" && after.trim() === "") {
+    if (after.length === before.length) return "Fix";
+    return after.length < before.length ? "Remove extra space" : "Add space";
+  }
+  const short = before.length <= SHORT_FORM && after.length <= SHORT_FORM;
+  return short && after.trim() !== "" ? `Change to \u201c${after.trim()}\u201d` : "Fix";
+}
+
+/** Section and the words around the mark, so like findings can be told apart. */
+function locationOfPassage(passage: ReviewItem["passages"][number]): string {
+  const mark = passage.marks?.[0];
+  const section = passage.label === "This passage" ? "" : passage.label;
+  if (mark === undefined || mark[1] - mark[0] >= passage.excerpt.length) {
+    return section === "" ? "In the text" : section;
+  }
+  const words = passage.excerpt
+    .slice(Math.max(0, mark[0] - AROUND), mark[1] + AROUND)
+    .replace(/ {2,}/g, (run) => "\u2423".repeat(run.length))
+    .trim();
+  const quote = `\u201c\u2026${words}\u2026\u201d`;
+  return section === "" ? quote : `${section} \u00b7 ${quote}`;
+}
+
 function resolutionsFor(
   finding: DeterministicFinding,
   report: DeterministicReviewReport,
@@ -162,7 +192,7 @@ function resolutionsFor(
         {
           id: STYLE_RESOLUTION_IDS.accept,
           kind: "apply",
-          label: "Fix",
+          label: fixLabel(finding),
           description: "Apply the suggested correction as a tracked change.",
           preview: previewFor(finding),
           enabled: true,
@@ -259,7 +289,7 @@ function itemFor(
     ...(reason === undefined ? {} : { notice: reason }),
     whyItMatters: "Consistent wording helps readers trust the document.",
     passages: [passage],
-    location: actions.place === undefined || label === "This passage" ? "In the text" : label,
+    location: locationOfPassage(passage),
     ...(finding.range.unit === "character"
       ? {
           anchor: {

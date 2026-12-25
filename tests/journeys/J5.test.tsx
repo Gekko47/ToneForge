@@ -118,7 +118,8 @@ describe("J5 — acting on a tone difference", () => {
     const { counter } = await openCard();
     await counter.user.click(screen.getByRole("button", { name: "Acknowledge and skip" }));
     await counter.user.click(screen.getByRole("button", { name: "Undo" }));
-    expect(screen.queryByText("Skipped.")).not.toBeInTheDocument();
+    // The visible result line; the live region updates on its own timer.
+    expect(document.querySelector("[data-outcome]")).toBeNull();
     expect(counter.count).toBe(2);
   });
 });

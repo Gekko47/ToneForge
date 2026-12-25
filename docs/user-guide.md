@@ -27,7 +27,8 @@ model, so treat behaviour in your copy of Word as unconfirmed.
      the **Skipped** view has **Reopen**.
 6. Changes are made as tracked changes. With tracked editing off, ToneForge offers to turn it on and does not
    offer the change.
-7. After you edit, a note above the list says items may have changed. **Re-check** looks again. Re-checks that
+7. After you edit, Style is checked again by itself. A note above the list says when Tone or Substance items
+   may have changed; **Re-check** looks again. Re-checks that
    need the AI send only the changed text, and only after you have pressed Send once; **Stop AI re-checks** ends
    that.
 

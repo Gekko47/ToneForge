@@ -115,8 +115,8 @@ export function useToneReplacement(
             source: suggested ? "ai" : "user",
           });
           if (outcome.applied) {
-            store.setStatus(key, "needsRecheck", "Your replacement was applied.");
-            onOutcome?.({ key, text: REPLACED });
+            store.setStatus(key, "fixed", "Your replacement was applied.");
+            onOutcome?.({ key, text: REPLACED, wrote: true });
           }
           return outcome;
         }}
