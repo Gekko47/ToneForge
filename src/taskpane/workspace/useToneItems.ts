@@ -5,6 +5,7 @@ import type { ToneIssue } from "../../analysis/tone/contracts/issue";
 import { buildToneView, type ToneView } from "../../analysis/tone/presentation/viewModel";
 import { goToFinding } from "../findingNavigation";
 import { buildToneItems } from "./presenters/toneItems";
+import { DISMISSED, SKIPPED, type ReportOutcome } from "./outcome";
 import type { WorkspaceStore } from "./queueStore";
 import type { ResolutionOption } from "./resolutions";
 import type { ReviewItem } from "./reviewItem";
@@ -20,14 +21,17 @@ export function useToneItems(
   result: ToneResult | null | undefined,
   store: WorkspaceStore,
   onReplace?: (issue: ToneIssue, goTo: () => Promise<void>) => void,
+  onOutcome?: ReportOutcome,
 ): ToneItemsState {
+  const outcomeRef = useRef(onOutcome);
+  outcomeRef.current = onOutcome;
   const view = useMemo(() => (result ? buildToneView(result.report) : null), [result]);
   const dispatchRef = useRef<ToneItemsState["onResolution"]>(() => undefined);
 
   useEffect(() => {
     if (result === undefined) return;
     if (result === null || view === null) {
-      store.setItems("tone", []);
+      store.clear("tone");
       return;
     }
     const goTo = async (issue: ToneIssue): Promise<void> => {
@@ -43,8 +47,16 @@ export function useToneItems(
       ...(onReplace === undefined
         ? {}
         : { replace: (issue: ToneIssue) => onReplace(issue, () => goTo(issue)) }),
-      skip: (issue) => store.setStatus(issue.id, "acknowledged"),
-      notIssue: (issue) => store.setStatus(issue.id, "notAnIssue", "Intended."),
+      goTo: (issue, passage) =>
+        void goTo(passage === 0 ? issue : { ...issue, evidence: issue.comparisonEvidence }),
+      skip: (issue) => {
+        store.setStatus(issue.id, "acknowledged");
+        outcomeRef.current?.({ key: issue.id, text: SKIPPED, undo: true });
+      },
+      notIssue: (issue) => {
+        store.setStatus(issue.id, "notAnIssue", "Intended.");
+        outcomeRef.current?.({ key: issue.id, text: DISMISSED, undo: true });
+      },
     });
     dispatchRef.current = presenter.onResolution;
     store.setItems("tone", presenter.items);

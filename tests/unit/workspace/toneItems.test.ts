@@ -15,7 +15,7 @@ describe("buildToneItems", () => {
     items.forEach((item) => ReviewItemSchema.parse(item));
     expect(items[0]?.passages.map((passage) => passage.role)).toEqual(["this", "compared"]);
     expect(items[0]?.passages[0]?.excerpt).toBe(ODD);
-    expect(items[0]?.details?.title).toBe("Why it differs");
+    expect(items[0]?.details?.title).toBe("What was checked");
     items[0]?.resolutions.forEach((resolution) => expect(resolution.disabledReason).toBeTruthy());
   });
 

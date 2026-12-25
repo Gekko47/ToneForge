@@ -43,9 +43,9 @@ root: {
 ```
 
 Call sites: [`Dashboard.tsx`](../src/taskpane/shell/PaneRouter.tsx:112) Findings,
-[`CoverageBanner.tsx`](../src/taskpane/components/CoverageBanner.tsx:116),
+`CoverageBanner.tsx`,
 `ApplyResultBlock.tsx` (removed, ADR-0141),
-[`IgnoredFindings.tsx`](../src/taskpane/components/IgnoredFindings.tsx:27),
+`IgnoredFindings.tsx`,
 [`ProfileSection.tsx`](../src/taskpane/components/ProfileSection.tsx:27),
 [`ProfileRecordSection.tsx`](../src/taskpane/components/ProfileRecordSection.tsx:36),
 [`SemanticProfileEditor.tsx`](../src/taskpane/components/SemanticProfileEditor.tsx:216),
@@ -54,7 +54,7 @@ Call sites: [`Dashboard.tsx`](../src/taskpane/shell/PaneRouter.tsx:112) Findings
 `ReviewWithoutProfile.tsx` (removed in Batch 13).
 
 A **recurring regression**: [`AppShell.tsx`](../src/taskpane/shell/AppShell.tsx:31)
-and [`CoverageBanner.tsx`](../src/taskpane/components/CoverageBanner.tsx:122) both
+and `CoverageBanner.tsx` both
 record earlier single-instance fixes of the same symptom. The durable fix is one
 shared border-less surface rule.
 
@@ -213,16 +213,16 @@ is incomplete.
 ### D. Detail overlay
 
 - New component: sticky header with close, `N remaining`, prev/next; body reusing
-  [`FindingDetail`](../src/taskpane/components/FindingDetail.tsx); actions Accept,
+  `FindingDetail`; actions Accept,
   Accept all of this type, Skip, Ignore.
 - Accept narrows the preview plan to one change and calls `applyReviewedPlan`,
   then advances. Accept-all narrows to the type's changes.
 - De-box the nested Details panel in
-  [`FindingDetail.tsx`](../src/taskpane/components/FindingDetail.tsx:115).
+  `FindingDetail.tsx`.
 
 ### E. Ignored section
 
-- Rebuild [`IgnoredFindings`](../src/taskpane/components/IgnoredFindings.tsx) on
+- Rebuild `IgnoredFindings` on
   the same type-button structure, de-boxed, with Restore in the overlay.
 
 ### F. Remove and reorder

@@ -168,7 +168,7 @@ balanced at the manual gate.
 **C2. `CoverageBanner` paints a box inside a box.**
 After the disclosure unification (P15, ADR-0136) the banner still passes its own
 bordered surface as the `Accordion` className
-([`CoverageBanner.tsx:172`](src/taskpane/components/CoverageBanner.tsx:172))
+(`CoverageBanner.tsx:172`)
 **and** renders an inner `<div class="tf-coverage">` with its own border,
 `margin-top: 1rem` and `padding: 0.75rem`
 ([`taskpane.css:577`](src/taskpane/taskpane.css:577)). Inside `AccordionPanel`
@@ -185,7 +185,7 @@ on the panel.
   delivered bar is a two-column grid with the trigger as column 1
   ([`taskpane.css:804`](src/taskpane/taskpane.css:804)). Correct §7 and the
   `PageHeader` references alongside A2.
-- **D3.** `CoverageBanner` ([`CoverageBanner.tsx:189`](src/taskpane/components/CoverageBanner.tsx:189))
+- **D3.** `CoverageBanner` (`CoverageBanner.tsx:189`)
   and several page bodies use `role="status"`. ADR-0062's rule is per tick and
   the header correctly adds none; note as a separate audit, not a defect here.
 

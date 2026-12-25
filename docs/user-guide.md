@@ -14,17 +14,28 @@ model, so treat behaviour in your copy of Word as unconfirmed.
 3. To add **Tone** (how it sounds) or **Substance** (what it says), connect an AI provider, press **Allow** for
    each one, then press **Send N words and review**. The panel shows where the text goes first. You can untick an
    engine to leave it out.
-4. Work through the list. Each item shows the passages side by side and why it matters.
-5. Fix, keep or dismiss each item:
-   - **Style:** apply the suggested correction after previewing it, skip it, or update your profile.
-   - **Tone:** edit the passage yourself, write a replacement, or, if you allow it, ask for a suggested rewrite.
-   - **Substance:** say which statement is right. Where a value can be changed exactly, preview the change and
-     apply it.
-6. After you edit, items that may have changed are marked. **Re-check** looks again. Re-checks that need the AI
-   send only the changed text, and only after you have pressed Send once; **Stop AI re-checks** ends that.
+4. Work through the list. **All**, **Style**, **Tone** and **Substance** are tabs over the same findings, with
+   _Fix first_ above _Worth a look_. Press a finding to open it; **Back** or **Esc** returns you to the list.
+5. Decide. After each decision the next finding opens, and the line at the bottom says what happened.
+   - **Style:** press the button that names the change. Where an exact, safe change exists, the same button is
+     on the list row. Where two forms are in use, choose one first.
+   - **Tone:** press **Fix it myself** and edit the passage, then **Re-check**; or **Write a replacement**. A
+     suggested rewrite is offered only inside that view, and only when you ask.
+   - **Substance:** say which statement is right. Where the value can be changed exactly, you see the result and
+     make the change; otherwise fix it yourself or write a replacement.
+   - **Acknowledge and skip** and **Not an issue** leave the document alone. **Undo** reverses the last one, and
+     the **Skipped** view has **Reopen**.
+6. Changes are made as tracked changes. With tracked editing off, ToneForge offers to turn it on and does not
+   offer the change.
+7. After you edit, a note above the list says items may have changed. **Re-check** looks again. Re-checks that
+   need the AI send only the changed text, and only after you have pressed Send once; **Stop AI re-checks** ends
+   that.
 
-**Copy log** copies what you decided. Decisions are kept while the task pane stays open and are not saved with
-the document.
+**Copy review log**, in the _Open_ menu, copies what you decided. Decisions are kept while the task pane stays
+open and are not saved with the document.
+
+**Review selection** shows one suggested revision for the text you selected. **Changes** marks what differs and
+**Final** lets you edit it; your wording is checked the same way before **Apply revision**.
 
 An item on one engine may carry a link such as **Also flagged by Substance**. It points at another finding on the
 same sentence; neither replaces the other.

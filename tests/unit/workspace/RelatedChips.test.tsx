@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ConsistencyIssue } from "../../../src/analysis/consistency/contracts/report";
-import ToFixTray from "../../../src/taskpane/workspace/components/ToFixTray";
+import AboutFinding from "../../../src/taskpane/workspace/components/AboutFinding";
 import { evidenceFor, withRelated } from "../../../src/taskpane/workspace/relatedEvidence";
 import { sampleReviewItem } from "../../fixtures/reviewItems";
 
@@ -24,25 +24,24 @@ describe("related findings on cards", () => {
     expect(evidenceFor([substance], () => undefined)[0]?.tags).toEqual(["C10"]);
   });
 
-  it("names the other finding on both cards and opens it", () => {
+  it("names the other finding on both and opens it", () => {
     const items = withRelated(
       [tone, substance],
       [{ from: { engine: "tone", itemId: "t1" }, to: { engine: "substance", itemId: "s1" } }],
     );
-    const onExpanded = vi.fn();
+    const onOpenRelated = vi.fn();
     render(
-      <ToFixTray
-        items={items}
-        statuses={{}}
-        onResolution={vi.fn()}
-        onCopyLog={vi.fn()}
-        expandedKey="t1"
-        onExpandedKeyChange={onExpanded}
+      <AboutFinding
+        item={items[0]!}
+        note={undefined}
+        onSelect={vi.fn()}
+        onOpenRelated={onOpenRelated}
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Also flagged by Substance ▸" }));
-    expect(onExpanded).toHaveBeenCalledWith("s1");
+    fireEvent.click(screen.getByRole("button", { name: /About this finding/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Also flagged by Substance/ }));
+    expect(onOpenRelated).toHaveBeenCalledWith("s1");
     expect(items[1]?.related[0]?.label).toBe("Also flagged by Tone");
   });
 });

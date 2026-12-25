@@ -8,13 +8,9 @@ export {
   type StatusTone,
   type ToneForgeStatus,
 } from "./StatusBadge";
-export { ReviewModeCard, type ReviewModeCardProps } from "./ReviewModeCard";
-export { ProfileIndicator, type ProfileIndicatorProps } from "./ProfileIndicator";
-export { CoverageSummary, type CoverageSummaryProps } from "./CoverageSummary";
 export { ErrorState, type ErrorStateProps } from "./ErrorState";
 export { LoadingState, type LoadingStateProps } from "./LoadingState";
 export { StickyActionBar, type StickyActionBarProps } from "./StickyActionBar";
-export { MetadataRow, type MetadataRowProps } from "./MetadataRow";
 export { DiffCardList, type DiffCardListProps, type DiffCardListChange } from "./DiffCardList";
 export { DisclosurePanel, type DisclosurePanelProps } from "./DisclosurePanel";
 export {

@@ -7,6 +7,7 @@
  * re-scans and Substance items are marked `needsRecheck` without a provider
  * call (Batch 52 specialises the per-statement re-check).
  */
+import { getStructuredSnapshot } from "../../word/documentReader";
 import { useEffect, useRef, useState } from "react";
 import {
   buildStructure,
@@ -15,7 +16,6 @@ import {
   type DocumentStructure,
 } from "../../analysis/structure";
 import { FormattingSnapshotSchema } from "../../formatting/formattingSnapshot";
-import { getStructuredSnapshot } from "../../word/documentReader";
 import type { WorkspaceStore } from "./queueStore";
 import { isResolvedStatus } from "./statuses";
 
@@ -50,11 +50,17 @@ export interface WorkspaceStaleOptions {
   styleReport: unknown;
   retryStyle: () => void;
   readStructure?: () => Promise<DocumentStructure>;
+  /** Changes when the host reports the document content moved. */
+  contentSignal?: number;
 }
 
 export interface WorkspaceStale {
   staleCount: number;
+  /** The items whose text moved since the baseline. */
+  staleKeys: ReadonlySet<string>;
   recheck: () => void;
+  /** The structure the baseline was taken from, for placing passages. */
+  structure: DocumentStructure | null;
 }
 
 /** Track changed blocks and offer the local automatic Re-check. */
@@ -63,8 +69,10 @@ export function useWorkspaceStale({
   styleReport,
   retryStyle,
   readStructure = readDocumentStructure,
+  contentSignal = 0,
 }: WorkspaceStaleOptions): WorkspaceStale {
-  const [staleCount, setStaleCount] = useState(0);
+  const [staleKeys, setStaleKeys] = useState<ReadonlySet<string>>(() => new Set<string>());
+  const [structure, setStructure] = useState<DocumentStructure | null>(null);
   const baselineRef = useRef<DocumentStructure | null>(null);
   const checkRef = useRef<() => Promise<void>>(async () => undefined);
 
@@ -75,7 +83,8 @@ export function useWorkspaceStale({
       .then((structure) => {
         if (!active) return;
         baselineRef.current = structure;
-        setStaleCount(0);
+        setStructure(structure);
+        setStaleKeys(new Set<string>());
       })
       .catch(() => undefined);
     return () => {
@@ -100,7 +109,7 @@ export function useWorkspaceStale({
               passage.locator.nodeId !== undefined && changed.has(passage.locator.nodeId),
           ),
         );
-      setStaleCount(affected.length);
+      setStaleKeys(new Set(affected.map((item) => item.key)));
     } catch {
       // The document is not readable right now; keep the last known state.
     }
@@ -114,6 +123,10 @@ export function useWorkspaceStale({
     return () => window.removeEventListener("focus", onFocus);
   }, []);
 
+  useEffect(() => {
+    if (contentSignal > 0) void checkRef.current();
+  }, [contentSignal]);
+
   function recheck(): void {
     const snapshot = store.getSnapshot();
     snapshot.items.forEach((item) => {
@@ -121,9 +134,9 @@ export function useWorkspaceStale({
         store.setStatus(item.key, "needsRecheck", "The document changed; re-check this item.");
       }
     });
-    setStaleCount(0);
+    setStaleKeys(new Set<string>());
     retryStyle();
   }
 
-  return { staleCount, recheck };
+  return { staleCount: staleKeys.size, staleKeys, recheck, structure };
 }

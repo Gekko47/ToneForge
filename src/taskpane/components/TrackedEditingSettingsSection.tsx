@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { MessageBar, Switch } from "@fluentui/react-components";
 import { Button } from "@fluentui/react-components";
 import { useShellAnnouncementOnChange } from "../shell/announcementContext";
+import { enableTrackedEditing } from "../settings/enableTrackedEditing";
 import {
   isTrackedEditingEnabled,
   prepareReformatHost,
@@ -44,34 +45,11 @@ export default function TrackedEditingSettingsSection(): React.ReactNode {
     }
 
     setBusy(true);
-    // Persist the intent first so the toggle reflects the user's choice while
-    // the non-destructive host probe runs. The probe does not read this flag; if
-    // it refuses the host capability, the refusal path below reverts the
-    // preference and explains why.
-    setTrackedEditingEnabled(true);
     try {
-      const capabilities = await prepareReformatHost();
-      setCapabilities(capabilities);
-      if (!capabilities.supportsRevisions) {
-        setTrackedEditingEnabled(false);
-        setEnabled(false);
-        setMessage(
-          "This Word host does not expose the revision capability required for tracked editing.",
-        );
-        return;
-      }
-      setEnabled(true);
-      setMessage(
-        "Tracked editing is enabled. Apply still re-checks every change against this host.",
-      );
-    } catch (error: unknown) {
-      setTrackedEditingEnabled(false);
-      setEnabled(false);
-      setMessage(
-        error instanceof Error
-          ? `Tracked editing could not be prepared: ${error.message}`
-          : "Tracked editing could not be prepared. Check the host diagnostics and retry.",
-      );
+      const result = await enableTrackedEditing();
+      if (result.capabilities !== null) setCapabilities(result.capabilities);
+      setEnabled(result.enabled);
+      setMessage(result.message);
     } finally {
       setBusy(false);
     }

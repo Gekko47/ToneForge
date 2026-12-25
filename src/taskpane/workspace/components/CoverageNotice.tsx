@@ -38,10 +38,8 @@ const COUNT_LINES: readonly CountLine[] = [
 
 const useStyles = makeStyles({
   root: {
-    padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalS}`,
-    border: `1px solid ${tokens.colorNeutralStroke2}`,
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorNeutralBackground2,
+    display: "flex",
+    flexDirection: "column",
   },
   heading: {
     margin: 0,
@@ -65,7 +63,7 @@ export default function CoverageNotice({
   const clean = lines.length === 0;
   return (
     <section className={styles.root} aria-label={ariaLabel}>
-      <p className={styles.heading}>Coverage</p>
+      <h3 className={styles.heading}>{ariaLabel}</h3>
       <p className={styles.line}>{`Examined ${examined} of ${total} parts.`}</p>
       {lines.map((entry) => (
         <p key={entry.key} className={styles.line}>

@@ -159,6 +159,15 @@ function structureWith(nodeId: string, text: string): DocumentStructure {
   } as unknown as DocumentStructure;
 }
 
+async function press(name: string | RegExp): Promise<void> {
+  await userEvent.setup().click(await screen.findByRole("button", { name }));
+}
+
+/** The first Style row, once the local scan has answered. */
+async function dateRow(): Promise<HTMLElement> {
+  return (await screen.findAllByRole("button", { name: DATE_ROW }))[0]!;
+}
+
 interface HarnessProps {
   overrides?: Partial<ReviewWorkspaceProps>;
 }
@@ -177,7 +186,6 @@ function Harness({ overrides = {} }: HarnessProps): React.ReactNode {
     },
     lens: "all",
     hasProfile: false,
-    onBack: vi.fn(),
     onOpenProfile: vi.fn(),
     onOpenSettings: vi.fn(),
     ...overrides,
@@ -193,7 +201,9 @@ function renderWorkspace(overrides: Partial<ReviewWorkspaceProps> = {}) {
   return render(<Harness overrides={overrides} />);
 }
 
-const SEND_LABEL = /Send \d+ words and review/;
+const SEND_LABEL = /Send [\d,]+ words? and review/;
+const DATE_ROW = /This date is ambiguous/;
+const CONFLICT_ROW = /Completion date differs/;
 
 const MIXED_QUOTE_TEXT = 'He said "yes" and "more" and \u201cno\u201d.';
 
@@ -242,84 +252,132 @@ describe("ReviewWorkspace", () => {
     installConsent(false);
   });
 
-  it("shows Style results immediately in the one-card tray with coverage", async () => {
+  it("lists Style results on arrival, with coverage one tap away", async () => {
     renderWorkspace();
 
-    expect(await screen.findByText(/This date is ambiguous/)).toBeInTheDocument();
+    expect(await dateRow()).toBeInTheDocument();
     expect(screen.getByText(/Showing consistency checks only/)).toBeInTheDocument();
-    expect(screen.getByText(/Stays on this computer/)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Style coverage" })).toBeNull();
+    await press("What was checked ›");
     expect(screen.getByRole("region", { name: "Style coverage" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Copy log" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "What was checked" })).toHaveFocus();
   });
 
-  it("gathers Substance consent inline and adds Substance items when ready", async () => {
-    const user = userEvent.setup();
-    const { store } = { store: createWorkspaceStore() };
+  it("gathers Substance consent in the panel and adds Substance rows after Send", async () => {
+    const store = createWorkspaceStore();
     renderWorkspace({ store });
+    await dateRow();
 
-    await screen.findByText(/This date is ambiguous/);
-    expect(screen.getByRole("switch", { name: "Allow Substance" })).toBeInTheDocument();
-    await user.click(screen.getByRole("switch", { name: "Allow Substance" }));
+    await press("Add Tone and Substance ›");
+    await press("Allow Substance");
     expect(loadState().settings.consistencyReviewConsent).toBe(true);
-    await user.click(await screen.findByRole("button", { name: SEND_LABEL }));
+    await press(SEND_LABEL);
 
-    expect(await screen.findByText("Completion date differs")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Substance coverage" })).toBeInTheDocument();
+    await press(CONFLICT_ROW);
     expect(mocks.runConsistencyReview).toHaveBeenCalledTimes(1);
-    expect(store.getSnapshot().itemsByEngine.substance.length).toBe(1);
+    expect(store.getSnapshot().itemsByEngine.substance).toHaveLength(1);
+    expect(screen.getByText("Which is right?")).toBeInTheDocument();
 
-    const headline = screen.getByRole("button", { name: "Completion date differs" });
-    await user.click(headline);
-    await user.click(screen.getByRole("button", { name: "Statement A" }));
-    expect(screen.getByText(/Statement A is correct; fix Statement B/)).toBeInTheDocument();
+    await press(/Section 1\.2, is right/);
+    expect(await screen.findByRole("button", { name: "Change my choice" })).toBeInTheDocument();
   });
 
-  it("keeps Style items when the Substance run is cancelled", async () => {
+  it("keeps Style rows when the Substance run is cancelled", async () => {
     installConsent(true);
-    let rejectRun: (cause: Error) => void = () => undefined;
     mocks.runConsistencyReview.mockImplementation(
       (_request: unknown, options?: { signal?: AbortSignal }) =>
         new Promise((_resolve, reject) => {
-          rejectRun = reject;
           options?.signal?.addEventListener("abort", () => reject(new Error("aborted")), {
             once: true,
           });
         }),
     );
-    const user = userEvent.setup();
     renderWorkspace();
+    await dateRow();
 
-    await screen.findByText(/This date is ambiguous/);
-    await user.click(await screen.findByRole("button", { name: SEND_LABEL }));
-    await user.click(await screen.findByRole("button", { name: "Cancel review" }));
-    rejectRun(new Error("aborted"));
+    await press(SEND_LABEL);
+    await press("Cancel review");
 
-    await waitFor(() => expect(screen.getByText(/cancelled/i)).toBeInTheDocument());
-    expect(screen.getByText(/This date is ambiguous/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("Stopped")).toBeInTheDocument());
+    expect(await dateRow()).toBeInTheDocument();
   });
 
-  it("copies a summary and a log, and shows per-lens items only for the chosen lens", async () => {
+  it("copies the review log from the status menu, per lens", async () => {
     installConsent(true);
     const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     const { rerender } = render(<Harness overrides={{ lens: "style" }} />);
+    await dateRow();
 
-    await screen.findByText(/This date is ambiguous/);
-    await user.click(screen.getByRole("button", { name: "Copy log" }));
+    await user.click(screen.getByRole("button", { name: "Showing: Open" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Copy review log" }));
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining("This date is ambiguous"));
-
-    await user.click(await screen.findByRole("button", { name: SEND_LABEL }));
-    await waitFor(() => expect(mocks.runConsistencyReview).toHaveBeenCalledTimes(1));
-    expect(screen.queryByText("Completion date differs")).not.toBeInTheDocument();
+    // The Style tab offers no AI run panel.
+    expect(screen.queryByRole("button", { name: SEND_LABEL })).toBeNull();
 
     rerender(<Harness overrides={{ lens: "substance" }} />);
-    expect(await screen.findByText("Completion date differs")).toBeInTheDocument();
-    expect(screen.queryByText(/This date is ambiguous/)).not.toBeInTheDocument();
+    await press(SEND_LABEL);
+    expect(await screen.findByRole("button", { name: CONFLICT_ROW })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: DATE_ROW })).toBeNull();
+  });
+
+  it("switches tab without scanning again or cancelling a run", async () => {
+    installConsent(true);
+    let signal: AbortSignal | undefined;
+    mocks.runConsistencyReview.mockImplementation(
+      (_request: unknown, options?: { signal?: AbortSignal }) => {
+        signal = options?.signal;
+        return new Promise(() => undefined);
+      },
+    );
+    const { rerender } = render(<Harness overrides={{ lens: "all" }} />);
+    await dateRow();
+    await press(SEND_LABEL);
+    await waitFor(() => expect(signal).toBeDefined());
+
+    for (const lens of ["style", "tone", "substance", "all"] as const) {
+      rerender(<Harness overrides={{ lens }} />);
+    }
+
+    expect(signal?.aborted).toBe(false);
+    expect(mocks.acquire).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips, advances to the next finding, and undoes the skip", async () => {
+    const store = createWorkspaceStore();
+    renderWorkspace({ store });
+    await userEvent.setup().click(await dateRow());
+    const open = store.getSnapshot().items.length;
+    const title = screen.getByRole("heading", { level: 2 });
+    expect(title).toHaveFocus();
+    expect(screen.getByText(`1 of ${open}`)).toBeInTheDocument();
+
+    await press("Acknowledge and skip");
+
+    expect(screen.getByText("Skipped.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2 })).toHaveFocus();
+    expect(screen.getByText(`1 of ${open - 1}`)).toBeInTheDocument();
+    await press("Undo");
+    expect(
+      Object.values(store.getSnapshot().statuses).filter((status) => status === "acknowledged"),
+    ).toHaveLength(0);
+  });
+
+  it("returns focus to the row on Back and on Escape", async () => {
+    const user = userEvent.setup();
+    renderWorkspace();
+    const row = await dateRow();
+
+    await user.click(row);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(document.activeElement).toBe(row));
+    await user.click(row);
+    await user.click(screen.getByRole("button", { name: "Style" }));
+    await waitFor(() => expect(document.activeElement).toBe(row));
   });
 
   it("warns through diffBlocks and re-checks locally", async () => {
-    const user = userEvent.setup();
     const store = createWorkspaceStore();
     const readStructure = vi
       .fn()
@@ -327,7 +385,7 @@ describe("ReviewWorkspace", () => {
       .mockResolvedValue(structureWith("block-1", "after"));
     renderWorkspace({ store, readStructure });
 
-    await screen.findByText(/This date is ambiguous/);
+    await dateRow();
     const item: ReviewItem = sampleReviewItem({
       key: "substance-1",
       engine: "substance",
@@ -348,7 +406,7 @@ describe("ReviewWorkspace", () => {
     });
 
     expect(await screen.findByText("1 item may have changed")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Re-check" }));
+    await press("Re-check");
     expect(mocks.acquire).toHaveBeenCalledTimes(2);
     expect(store.getStatus("substance-1")).toBe("needsRecheck");
     expect(screen.queryByText("1 item may have changed")).toBeNull();
@@ -356,63 +414,52 @@ describe("ReviewWorkspace", () => {
 
   it("shows an error with Try again when the document cannot be read", async () => {
     mocks.acquire.mockRejectedValueOnce(new Error("The document could not be read in this host."));
-    const user = userEvent.setup();
     renderWorkspace();
 
-    expect(await screen.findByText(/could not be read in this host/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText(/This date is ambiguous/)).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/could not be read in this host/);
+    await press("Try again");
+    expect(await dateRow()).toBeInTheDocument();
     expect(mocks.acquire).toHaveBeenCalledTimes(2);
   });
 
   it("shows a disabled Send reason while the local size read is pending", async () => {
     installConsent(true);
     mocks.getStructuredSnapshot.mockReturnValue(new Promise(() => undefined));
-    renderWorkspace();
+    renderWorkspace({ lens: "substance" });
 
-    await screen.findByText(/This date is ambiguous/);
-    const send = screen.getByRole("button", { name: "Send and review" });
-    expect(send).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Send and review" })).toBeDisabled();
     expect(screen.getByText("Measuring the document…")).toBeInTheDocument();
   });
 
-  it("keeps the card shell free of dead ends and shows status in words", async () => {
-    const user = userEvent.setup();
-    renderWorkspace();
-    await screen.findByText(/This date is ambiguous/);
+  it("publishes the same open count the tabs show", async () => {
+    const onSummary = vi.fn();
+    const store = createWorkspaceStore();
+    renderWorkspace({ store, onSummary });
+    await dateRow();
 
-    const card = screen.getByRole("article", { name: /This date is ambiguous/ });
-    await user.click(within(card).getByRole("button", { name: /This date is ambiguous/ }));
-    expect(within(card).getByRole("button", { name: "Acknowledge and skip" })).toBeEnabled();
+    const open = store.getSnapshot().items.length;
+    await waitFor(() =>
+      expect(onSummary).toHaveBeenLastCalledWith(expect.objectContaining({ open })),
+    );
+    expect(screen.getByRole("tab", { name: `All ${open}` })).toBeInTheDocument();
   });
 
-  it("disables update-profile on a no-profile group card with the view reason", async () => {
-    const user = userEvent.setup();
+  it("does not offer to update a profile where the view cannot", async () => {
     mocks.acquire.mockResolvedValue(mixedQuoteContext());
     renderWorkspace({ hasProfile: false });
 
-    const summary = await screen.findByRole("region", { name: "Document style summary" });
-    const summaryUpdates = within(summary).getAllByRole("button", {
-      name: "Update your profile to match the document",
-    });
-    expect(summaryUpdates.length).toBeGreaterThan(0);
-    summaryUpdates.forEach((button) => expect(button).toBeDisabled());
-    const card = await screen.findByRole("article", { name: /Double quotation marks/ });
-    await user.click(within(card).getByRole("button", { name: /Double quotation marks/ }));
-    const update = within(card).getByRole("button", {
-      name: "Update your profile to match the document",
-    });
-    expect(update).toBeDisabled();
-    expect(
-      within(card).getByText("Updating your profile is not available in this view."),
-    ).toBeInTheDocument();
-    await user.click(update);
+    await press("Document style ›");
+    const summary = screen.getByRole("region", { name: "Document style summary" });
+    within(summary)
+      .queryAllByRole("button", { name: "Update your profile to match the document" })
+      .forEach((button) => expect(button).toBeDisabled());
+    await press("Back");
+    await press(/Double quotation marks/);
+    await userEvent.setup().click(screen.getByRole("button", { name: /About this finding/ }));
     expect(screen.queryByText("Update your profile?")).toBeNull();
-    expect(screen.queryByText("Profile updated to match the document.")).toBeNull();
   });
 
-  it("calls the profile adoption handler once from a profile-aware group card", async () => {
-    const user = userEvent.setup();
+  it("adopts a profile once from a profile-aware group", async () => {
     const onUpdateProfile = vi.fn();
     seedQuoteProfile();
     mocks.acquire.mockImplementation((options: AcquiredOptions) =>
@@ -427,15 +474,9 @@ describe("ReviewWorkspace", () => {
     );
     renderWorkspace({ hasProfile: true, onUpdateProfile });
 
-    const card = await screen.findByRole("article", { name: /Double quotation marks/ });
-    await user.click(within(card).getByRole("button", { name: /Double quotation marks/ }));
-    const update = within(card).getByRole("button", {
-      name: "Update your profile to match the document",
-    });
-    expect(update).toBeEnabled();
-    await user.click(update);
-    await user.click(within(card).getByRole("button", { name: "Apply" }));
-    await user.click(await screen.findByText("Update profile"));
+    await press(/Double quotation marks/);
+    await press("Update your profile to match the document");
+    await userEvent.setup().click(await screen.findByText("Update profile"));
 
     await waitFor(() => expect(onUpdateProfile).toHaveBeenCalledTimes(1));
     expect(onUpdateProfile).toHaveBeenCalledWith({

@@ -166,7 +166,7 @@ Same key, three more consequences:
 
 - [`restoreFinding(fingerprint)`](../src/core/state/persistence.ts:600) deletes
   every entry sharing that fingerprint, so Restore is all-or-nothing per rule.
-- [`IgnoredFindings`](../src/taskpane/components/IgnoredFindings.tsx:63) uses
+- `IgnoredFindings` uses
   `entry.fingerprint` as the React key, which collides the moment two entries
   share a rule.
 - [`isIgnoredFinding`](../src/taskpane/isIgnoredFinding.ts:40) falls back on
@@ -400,7 +400,7 @@ range.start` alone satisfies neither, and `nodeId` can be absent.
       header count of 5 above a table of 2 reads as a labelled distinction rather than
       lost work.
 - [ ] Disable **Ignore** on a reviewed finding in
-      [`FindingDetail`](../src/taskpane/components/FindingDetail.tsx:170), with an
+      `FindingDetail`, with an
       accessible explanation that it is already queued.
 - [ ] Add a distinct reviewed card treatment in `taskpane.css` so Reviewed and
       New are distinguishable without reading the meta line.
@@ -418,7 +418,7 @@ range.start` alone satisfies neither, and `nodeId` can be absent.
 - [ ] Update [`isIgnoredFinding`](../src/taskpane/isIgnoredFinding.ts) to
       distinguish nearby same-rule occurrences, including findings with empty
       `nodeIds` where `sameNode` is vacuously true.
-- [ ] Key [`IgnoredFindings`](../src/taskpane/components/IgnoredFindings.tsx:63)
+- [ ] Key `IgnoredFindings`
       rows on the occurrence identity and give each row its own Restore.
 - [ ] Make ignore and review atomic: ignoring clears the review flag, and an
       ignore on a reviewed occurrence is refused in the store as well as disabled in
@@ -550,7 +550,7 @@ range.start` alone satisfies neither, and `nodeId` can be absent.
       Review and Consistency Review.
 - [ ] Name **one** guard owner that spans both pages, and state how it survives a
       page switch. A `useRef` guard in each page is two guards, and
-      [`FindingDetail`](../src/taskpane/components/FindingDetail.tsx:67) currently
+      `FindingDetail` currently
       owns its own per-card navigation state that must move under the shared owner.
 - [ ] Test the real contract (S8): no overlapping host calls, the queued slot is
       replaceable, settlement lands on the final destination, failures stay

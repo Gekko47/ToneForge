@@ -85,7 +85,7 @@ async function runBoth(answer: Answer): Promise<void> {
         <WorkspaceRoute
           page="workspace"
           hasProfile={false}
-          onBack={() => undefined}
+          onNavigate={() => undefined}
           onOpenProfile={() => undefined}
           onOpenSettings={() => undefined}
         />
@@ -93,13 +93,14 @@ async function runBoth(answer: Answer): Promise<void> {
     </AnnouncementProvider>,
   );
   const send = await screen.findByRole("button", { name: /Send [\d,]+ words and review/ });
-  expect(screen.getByText("Exact text is sent, nothing is stored.")).toBeInTheDocument();
+  expect(screen.getByText(/Exact text is sent, nothing is stored\./)).toBeInTheDocument();
   expect(screen.getByText(/To: openrouter · m/)).toBeInTheDocument();
   await userEvent.setup().click(send);
   await waitFor(() => expect(screen.queryByRole("button", { name: "Cancel review" })).toBeNull(), {
     timeout: 10_000,
   });
-  await screen.findByRole("button", { name: /Send [\d,]+ words and review/ });
+  // A wholly failed run has no result line, so Send is offered again instead.
+  await screen.findByRole("button", { name: /Review again|words and review/ });
 }
 
 const leaked = [ODD, "unquestionably", "w0 w0", MODEL_SECRET];

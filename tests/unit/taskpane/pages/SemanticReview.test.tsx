@@ -47,6 +47,7 @@ vi.mock("../../../../src/analysis/semantic/semanticReviewEngine", () => ({
   reviewSemanticSelection: mocks.reviewSemanticSelection,
 }));
 
+vi.mock("../../../../src/reformat", () => ({ isTrackedEditingEnabled: () => true }));
 vi.mock("../../../../src/reformat/semanticApply", () => ({
   applyApprovedSemanticRevision: mocks.applyApprovedSemanticRevision,
 }));
@@ -321,7 +322,7 @@ describe("the Semantic Review page", () => {
       const onChanged = mocks.watchDocumentSelection.mock.calls[0]?.[0] as (() => void) | undefined;
       await userEvent.click(screen.getByRole("button", { name: /use current selection/i }));
       await userEvent.click(screen.getByRole("button", { name: /review selection/i }));
-      await waitFor(() => expect(screen.getByText("Proposed")).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText("Suggested revision")).toBeInTheDocument());
       const readsBefore = mocks.readSelectionScope.mock.calls.length;
 
       onChanged?.();
@@ -358,16 +359,15 @@ describe("the Semantic Review page", () => {
       expect(screen.getByText(/Two sentences carry more clauses/)).toBeInTheDocument(),
     );
     expect(screen.queryByLabelText(/proposed semantic rewrite/i)).toBeNull();
-    // The comparison is two columns of the user's own prose.
-    expect(screen.getByText("Yours")).toBeInTheDocument();
-    expect(screen.getByText("Proposed")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Changes" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Final" })).toBeInTheDocument();
   });
 
   it("writes nothing when Keep original is pressed", async () => {
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: /use current selection/i }));
     await userEvent.click(screen.getByRole("button", { name: /review selection/i }));
-    await waitFor(() => expect(screen.getByText("Proposed")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Suggested revision")).toBeInTheDocument());
 
     await userEvent.click(screen.getByRole("button", { name: /keep original/i }));
 
@@ -436,7 +436,7 @@ describe("the Semantic Review page", () => {
     const apply = await screen.findByRole("button", { name: /apply revision/i });
     await waitFor(() => expect(apply).toBeDisabled());
     const blocker = screen.getByText(/cannot be applied/i);
-    const regenerate = screen.getByRole("button", { name: /regenerate review/i });
+    const regenerate = screen.getByRole("button", { name: /regenerate/i });
     expect(
       blocker.compareDocumentPosition(regenerate) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -476,7 +476,7 @@ describe("the Semantic Review page", () => {
       acknowledgement,
     );
 
-    await userEvent.click(screen.getByRole("button", { name: /regenerate review/i }));
+    await userEvent.click(screen.getByRole("button", { name: /regenerate/i }));
     await waitFor(() => expect(mocks.reviewSemanticSelection).toHaveBeenCalledTimes(2));
 
     const regenerate = await screen.findByRole("button", { name: /asking again/i });
@@ -506,7 +506,7 @@ describe("the Semantic Review page", () => {
 
     const applying = await screen.findByRole("button", { name: /applying/i });
     await waitFor(() => expect(applying).toBeDisabled());
-    const regenerate = screen.getByRole("button", { name: /regenerate review/i });
+    const regenerate = screen.getByRole("button", { name: /regenerate/i });
     const keep = screen.getByRole("button", { name: /keep original/i });
     expect(regenerate).toBeDisabled();
     expect(keep).toBeDisabled();

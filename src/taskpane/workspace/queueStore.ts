@@ -12,6 +12,7 @@
 import { ENGINE_IDS, type EngineId } from "./statuses";
 import { ItemStatusSchema, type ItemStatus, isResolvedStatus } from "./statuses";
 import type { ReviewItem } from "./reviewItem";
+import { IGNORE_RELOCATION_TOLERANCE } from "../occurrenceIdentity";
 
 export interface WorkspaceCounts {
   /** Items that are not fixed, acknowledged or marked not an issue. */
@@ -50,6 +51,13 @@ export interface WorkspaceStore {
   getServerSnapshot(): WorkspaceSnapshot;
   setItems(engine: EngineId, items: readonly ReviewItem[]): void;
   setStatus(key: string, status: ItemStatus, note?: string): void;
+  /**
+   * Keep an item as fixed after a verified apply, even though the next scan no
+   * longer reports it. Session only. An item that returns is open again.
+   */
+  settle(key: string, note?: string): void;
+  /** Drop one engine's items, including settled ones and their excerpts. */
+  clear(engine: EngineId): void;
   getStatus(key: string): ItemStatus | undefined;
   getNote(key: string): string | undefined;
   nextOpen(afterKey?: string | null): string | null;
@@ -64,6 +72,29 @@ const PROGRESS_THROTTLE_MS = 100;
 
 function emptyByEngine(): Record<EngineId, ReviewItem[]> {
   return { style: [], tone: [], substance: [] };
+}
+
+/**
+ * The unmatched item that is the same occurrence at a new offset, when exactly
+ * one is nearest. A tie leaves the status where it was: guessing would hide the
+ * wrong occurrence.
+ */
+function relocated(
+  previous: ReviewItem,
+  candidates: readonly ReviewItem[],
+): ReviewItem | undefined {
+  const { anchor } = previous;
+  if (anchor === undefined) return undefined;
+  const near = candidates
+    .flatMap((item) => {
+      if (item.anchor?.identity !== anchor.identity) return [];
+      const distance = Math.abs(item.anchor.offset - anchor.offset);
+      return distance <= IGNORE_RELOCATION_TOLERANCE ? [{ item, distance }] : [];
+    })
+    .sort((left, right) => left.distance - right.distance);
+  const [first, second] = near;
+  if (first === undefined || first.distance === second?.distance) return undefined;
+  return first.item;
 }
 
 function sectionMatches(item: ReviewItem, section: string): boolean {
@@ -98,6 +129,7 @@ function matchesFilters(
 /** Create one independent workspace store. Never a module singleton. */
 export function createWorkspaceStore(): WorkspaceStore {
   let itemsByEngine: Record<EngineId, ReviewItem[]> = emptyByEngine();
+  let settled: Record<EngineId, ReviewItem[]> = emptyByEngine();
   let statuses: Record<string, ItemStatus> = {};
   let notes: Record<string, string> = {};
   let progressByEngine: Partial<Record<EngineId, EngineProgress>> = {};
@@ -107,8 +139,12 @@ export function createWorkspaceStore(): WorkspaceStore {
   let pendingProgress: Partial<Record<EngineId, EngineProgress>> = {};
   let lastProgressWrite = Number.NEGATIVE_INFINITY;
 
+  function engineItems(engine: EngineId): ReviewItem[] {
+    return [...itemsByEngine[engine], ...settled[engine]];
+  }
+
   function allItems(): ReviewItem[] {
-    return ENGINE_IDS.flatMap((engine) => itemsByEngine[engine]);
+    return ENGINE_IDS.flatMap(engineItems);
   }
 
   function computeCounts(items: readonly ReviewItem[]): WorkspaceCounts {
@@ -125,9 +161,9 @@ export function createWorkspaceStore(): WorkspaceStore {
     return {
       items,
       itemsByEngine: {
-        style: [...itemsByEngine.style],
-        tone: [...itemsByEngine.tone],
-        substance: [...itemsByEngine.substance],
+        style: engineItems("style"),
+        tone: engineItems("tone"),
+        substance: engineItems("substance"),
       },
       statuses: { ...statuses },
       notes: { ...notes },
@@ -195,21 +231,70 @@ export function createWorkspaceStore(): WorkspaceStore {
     scheduleProgress(engine, progress);
   }
 
-  function setItems(engine: EngineId, items: readonly ReviewItem[]): void {
-    if (disposed) return;
-    itemsByEngine = { ...itemsByEngine, [engine]: [...items] };
-    const currentItems = allItems();
-    const currentKeys = new Set(currentItems.map((item) => item.key));
+  /** Keep statuses and notes for the items that exist, and only those. */
+  function reconcile(): void {
     const nextStatuses: Record<string, ItemStatus> = {};
     const nextNotes: Record<string, string> = {};
-    currentItems.forEach((item) => {
-      const status = statuses[item.key];
-      nextStatuses[item.key] = status ?? "open";
+    allItems().forEach((item) => {
+      nextStatuses[item.key] = statuses[item.key] ?? "open";
       const note = notes[item.key];
-      if (note !== undefined && currentKeys.has(item.key)) nextNotes[item.key] = note;
+      if (note !== undefined) nextNotes[item.key] = note;
     });
     statuses = nextStatuses;
     notes = nextNotes;
+  }
+
+  function setItems(engine: EngineId, items: readonly ReviewItem[]): void {
+    if (disposed) return;
+    const next = [...items];
+    const keys = new Set(next.map((item) => item.key));
+    const known = new Set(itemsByEngine[engine].map((item) => item.key));
+    const unmatched = next.filter((item) => !known.has(item.key));
+    itemsByEngine[engine].forEach((previous) => {
+      const status = statuses[previous.key] ?? "open";
+      if (keys.has(previous.key) || status === "open") return;
+      const moved = relocated(previous, unmatched);
+      if (moved === undefined) return;
+      unmatched.splice(unmatched.indexOf(moved), 1);
+      statuses = { ...statuses, [moved.key]: status };
+      const note = notes[previous.key];
+      if (note !== undefined) notes = { ...notes, [moved.key]: note };
+    });
+    // A settled item that is reported again was not fixed after all.
+    settled[engine]
+      .filter((item) => keys.has(item.key))
+      .forEach((item) => {
+        statuses = { ...statuses, [item.key]: "open" };
+        notes = { ...notes, [item.key]: "Changes were applied; this is still reported." };
+      });
+    settled = { ...settled, [engine]: settled[engine].filter((item) => !keys.has(item.key)) };
+    itemsByEngine = { ...itemsByEngine, [engine]: next };
+    reconcile();
+    publish();
+  }
+
+  function settle(key: string, note?: string): void {
+    if (disposed) return;
+    const engine = ENGINE_IDS.find((id) => itemsByEngine[id].some((item) => item.key === key));
+    const item =
+      engine === undefined ? undefined : itemsByEngine[engine].find((i) => i.key === key);
+    if (engine === undefined || item === undefined) return;
+    itemsByEngine = {
+      ...itemsByEngine,
+      [engine]: itemsByEngine[engine].filter((entry) => entry.key !== key),
+    };
+    settled = { ...settled, [engine]: [...settled[engine], item] };
+    statuses = { ...statuses, [key]: "fixed" };
+    if (note !== undefined) notes = { ...notes, [key]: note };
+    publish();
+  }
+
+  function clear(engine: EngineId): void {
+    if (disposed) return;
+    if (engineItems(engine).length === 0) return;
+    itemsByEngine = { ...itemsByEngine, [engine]: [] };
+    settled = { ...settled, [engine]: [] };
+    reconcile();
     publish();
   }
 
@@ -289,6 +374,8 @@ export function createWorkspaceStore(): WorkspaceStore {
     getServerSnapshot: () => snapshot,
     setItems,
     setStatus,
+    settle,
+    clear,
     getStatus,
     getNote,
     nextOpen,

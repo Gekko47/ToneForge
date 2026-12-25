@@ -120,7 +120,7 @@ capability."
 - `src/taskpane/components/PendingChanges.tsx` — add an optional
   `onOpenSettings?: () => void` so a readiness reason can offer the resolving
   action, matching the pattern already used in
-  [`AiReviewSection.tsx:119`](../src/taskpane/components/AiReviewSection.tsx).
+  `AiReviewSection.tsx:119`.
 
 **New pure helper.** `src/taskpane/settings/applyReadiness.ts`
 
@@ -422,7 +422,7 @@ the correct active page. No governance action is enabled without a profile.
    [`documentObserver.ts:184-190`](../src/word/documentObserver.ts) sets
    `phase: "failed"` **and** `stale: true` when the error mentions Office. The
    banner at
-   [`StaleBanner.tsx:40`](../src/taskpane/components/StaleBanner.tsx) then
+   `StaleBanner.tsx:40` then
    says "The document has changed since the last scan", which is false.
    Add a `hostUnavailable: boolean` to `DocumentObserverStatus`; when true,
    render a host-outage message with the Re-scan action and do not render the
@@ -751,7 +751,7 @@ is in `core/domain`, so this is allowed.
 - _Widening exclusions could game the coverage gate._ Mitigation: a test that
   refuses a scope policy with `includeBody: false` **and** all content categories
   false. The coverage banner must name the excluded set (it already does, at
-  [`CoverageBanner.tsx:54`](../src/taskpane/components/CoverageBanner.tsx)).
+  `CoverageBanner.tsx:54`).
 - _Making protection editable turns a safety default into a preference._
   Mitigation: `protectQuotedText`, `protectCaptions`, and
   `protectTrackedDeletions` are shown as on-by-default with an explicit
@@ -930,9 +930,9 @@ defined in [`taskpane.css:24`](../src/taskpane/taskpane.css):
 
 - `PendingChanges.tsx:101` —
   `#a4262c`, `#ccc`, `#eee`
-- [`StaleBanner.tsx:28`](../src/taskpane/components/StaleBanner.tsx) — `#c00`,
+- `StaleBanner.tsx:28` — `#c00`,
   `#fff5f5`
-- [`CoverageBanner.tsx:27`](../src/taskpane/components/CoverageBanner.tsx) —
+- `CoverageBanner.tsx:27` —
   `#a4262c`, `#0b6a0b`, `#fff5f5`, `#f5fff5`
 - `ReformatPanel.tsx:39`
 - `GovernanceDashboard.tsx:69`

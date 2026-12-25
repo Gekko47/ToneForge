@@ -8,7 +8,7 @@
 import { useCallback, useRef, type ReactNode } from "react";
 import type { DeterministicReviewReport } from "../../analysis/deterministic/contracts";
 import { useConfirmDialog } from "../components/common";
-import type { ToasterHandle } from "../components/common/useToast";
+import type { ReportOutcome } from "./outcome";
 import type { ProfileAdoptionPatch } from "./presenters/styleGroupOptions";
 import { groupRecheckStatus } from "./presenters/styleGroupItems";
 import {
@@ -23,7 +23,7 @@ export interface UseProfileAdoptionOptions {
   readonly onUpdateProfile: ((patch: ProfileAdoptionPatch) => void | Promise<void>) | undefined;
   readonly rescan: () => Promise<DeterministicReviewReport | null>;
   readonly store: WorkspaceStore;
-  readonly notify: ToasterHandle["notify"];
+  readonly onOutcome: ReportOutcome;
 }
 
 export interface ProfileAdoptionController {
@@ -35,11 +35,13 @@ export function useProfileAdoption({
   onUpdateProfile,
   rescan,
   store,
-  notify,
+  onOutcome,
 }: UseProfileAdoptionOptions): ProfileAdoptionController {
   const { confirm, dialog } = useConfirmDialog();
   const updateRef = useRef(onUpdateProfile);
   updateRef.current = onUpdateProfile;
+  const outcomeRef = useRef(onOutcome);
+  outcomeRef.current = onOutcome;
   const rescanRef = useRef(rescan);
   rescanRef.current = rescan;
 
@@ -61,10 +63,10 @@ export function useProfileAdoption({
             cause instanceof Error && cause.message.trim().length > 0
               ? cause.message
               : UPDATE_PROFILE_FAILURE;
-          notify(message, "error");
+          outcomeRef.current({ key: groupKey, refused: true, text: message });
           return;
         }
-        notify(UPDATE_PROFILE_SUCCESS, "success");
+        outcomeRef.current({ key: groupKey, text: UPDATE_PROFILE_SUCCESS });
         const next = await rescanRef.current();
         if (next === null) return;
         const checked = groupRecheckStatus(next, groupKey);
@@ -77,7 +79,7 @@ export function useProfileAdoption({
         );
       })();
     },
-    [confirm, notify, store],
+    [confirm, store],
   );
 
   return { adopt, dialog };

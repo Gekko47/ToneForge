@@ -66,10 +66,9 @@ export function makeResolution(
 export function sampleResolutions(): ResolutionOption[] {
   return [
     makeResolution("fix", "apply"),
-    makeResolution("go", "edit"),
-    makeResolution("ack", "acknowledge"),
-    makeResolution("not-issue", "notIssue"),
-    makeResolution("next", "decide"),
+    makeResolution("go", "edit", { placement: "passage", passage: 0 }),
+    makeResolution("ack", "acknowledge", { placement: "quiet" }),
+    makeResolution("not-issue", "notIssue", { placement: "quiet" }),
   ];
 }
 

@@ -5,13 +5,15 @@ import type {
   ConsistencyIssue,
   ConsistencyReport,
 } from "../../analysis/consistency/contracts/report";
+import { quotedValues } from "../../analysis/consistency/verification/valueReparse";
 import { goToFinding } from "../findingNavigation";
 import { copyText } from "./copyText";
-import { buildSubstanceItems, type StatementSide } from "./presenters/substanceItems";
+import { DISMISSED, SKIPPED, type ReportOutcome } from "./outcome";
+import { buildSubstanceItems, leadOf, type StatementSide } from "./presenters/substanceItems";
 import type { WorkspaceStore } from "./queueStore";
 import type { ReviewItem } from "./reviewItem";
 import type { ResolutionOption } from "./resolutions";
-import { useSubstanceReplacement } from "./useSubstanceReplacement";
+import { useSubstanceReplacement, type SubstanceReplacement } from "./useSubstanceReplacement";
 import { useValueAlignment } from "./useValueAlignment";
 import { useSubstanceRecheck } from "./useSubstanceRecheck";
 
@@ -23,34 +25,48 @@ async function goToStatement(issue: ConsistencyIssue, side: StatementSide): Prom
 }
 
 export interface SubstanceQueue {
-  dispatch: (item: ReviewItem, resolution: ResolutionOption) => void;
-  panelFor: (key: string) => React.ReactNode;
+  dispatch: (item: ReviewItem, resolution: ResolutionOption, note?: string) => void;
+  replacement: SubstanceReplacement;
+}
+
+/** The one quoted value in each statement, when each has exactly one. */
+function valuesOf(issue: ConsistencyIssue): readonly [string, string] | null {
+  const [left, ...moreLeft] = quotedValues(issue.evidence.left);
+  const [right, ...moreRight] = quotedValues(issue.evidence.right);
+  if (left === undefined || right === undefined) return null;
+  return moreLeft.length > 0 || moreRight.length > 0 ? null : [left.raw, right.raw];
 }
 
 export function useSubstanceItems(
   report: ConsistencyReport | null,
   store: WorkspaceStore,
   recheckWithAi?: () => void,
+  onOutcome?: ReportOutcome,
 ): SubstanceQueue {
   const { edited, run: recheckNow } = useSubstanceRecheck(report, store);
-  const replacement = useSubstanceReplacement(store);
-  const alignment = useValueAlignment(store);
-  const openAlignment = alignment.open;
-  // The caller's function is new on every render; the cards must not rebuild for it.
+  const replacement = useSubstanceReplacement(store, onOutcome);
+  const alignment = useValueAlignment(store, onOutcome);
+  const { states, propose, apply, forget } = alignment;
+  // The caller's functions are new on every render; the items must not rebuild for them.
   const recheckWithAiRef = useRef(recheckWithAi);
   recheckWithAiRef.current = recheckWithAi;
+  const outcomeRef = useRef(onOutcome);
+  outcomeRef.current = onOutcome;
   const canRecheckWithAi = recheckWithAi !== undefined;
   const [chosen, setChosen] = useState<Readonly<Record<string, StatementSide>>>({});
+  const note = useRef<string | undefined>(undefined);
   const dispatchRef = useRef<SubstanceQueue["dispatch"]>(() => undefined);
   const openReplacement = replacement.open;
 
   useEffect(() => {
     if (report === null) {
-      store.setItems("substance", []);
+      store.clear("substance");
       return;
     }
     const presenter = buildSubstanceItems(groupConsistencyIssues(report.issues), {
       chosen: (group) => chosen[group.key] ?? null,
+      values: valuesOf,
+      alignment: (group) => states[group.key] ?? null,
       chooseStatement: (group, side) => {
         const correct = side === "left" ? "A" : "B";
         const toFix = side === "left" ? "B" : "A";
@@ -60,27 +76,28 @@ export function useSubstanceItems(
           "open",
           `Statement ${correct} is correct; fix Statement ${toFix}.`,
         );
+        propose(group.key, leadOf(group), side);
       },
-      investigate: (group) => {
-        store.setStatus(group.key, "open", "Investigate the source before deciding.");
+      changeChoice: (group) => {
+        setChosen((current) => {
+          const next = { ...current };
+          delete next[group.key];
+          return next;
+        });
+        forget(group.key);
       },
+      fixMyself: (group, side) => void goToStatement(leadOf(group), side),
+      makeMatch: (group) => apply(group.key),
       notConflict: (group) => {
         store.setStatus(group.key, "notAnIssue", "Not a conflict.");
+        outcomeRef.current?.({ key: group.key, text: DISMISSED, undo: true });
       },
       edited: (group) => edited.has(group.key),
       ...(canRecheckWithAi ? { recheckWithAi: () => recheckWithAiRef.current?.() } : {}),
-      recheck: (group) => recheckNow(group.issues[0]!, group.key),
-      makeMatch: (group, keep) => {
-        const lead = group.issues[0];
-        if (lead !== undefined) openAlignment(group.key, lead, keep);
-      },
-      goTo: (group, side) => {
-        const lead = group.issues[0];
-        if (lead !== undefined) void goToStatement(lead, side);
-      },
+      recheck: (group) => recheckNow(leadOf(group), group.key),
+      goTo: (group, side) => void goToStatement(leadOf(group), side),
       replace: (group, side) => {
-        const lead = group.issues[0];
-        if (lead === undefined) return;
+        const lead = leadOf(group);
         const [excerpt, keep] =
           side === "left"
             ? [lead.evidence.left, lead.evidence.right]
@@ -96,7 +113,8 @@ export function useSubstanceItems(
         );
       },
       skip: (group) => {
-        store.setStatus(group.key, "acknowledged");
+        store.setStatus(group.key, "acknowledged", note.current);
+        outcomeRef.current?.({ key: group.key, text: SKIPPED, undo: true });
       },
       copySummary: (_group, summary) => {
         void copyText(summary);
@@ -104,14 +122,24 @@ export function useSubstanceItems(
     });
     dispatchRef.current = presenter.onResolution;
     store.setItems("substance", presenter.items);
-  }, [report, store, chosen, edited, recheckNow, canRecheckWithAi, openReplacement, openAlignment]);
+  }, [
+    report,
+    store,
+    chosen,
+    states,
+    edited,
+    recheckNow,
+    canRecheckWithAi,
+    openReplacement,
+    propose,
+    apply,
+    forget,
+  ]);
 
-  const dispatch = useCallback<SubstanceQueue["dispatch"]>((item, resolution) => {
+  const dispatch = useCallback<SubstanceQueue["dispatch"]>((item, resolution, typed) => {
+    note.current = typed;
     dispatchRef.current(item, resolution);
   }, []);
 
-  const panelFor = (key: string): React.ReactNode =>
-    alignment.panelFor(key) ?? replacement.panelFor(key);
-
-  return { dispatch, panelFor };
+  return { dispatch, replacement };
 }

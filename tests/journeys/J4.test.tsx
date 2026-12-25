@@ -97,7 +97,6 @@ function renderWorkspace() {
         onConsistencyResult={vi.fn()}
         lens="style"
         hasProfile
-        onBack={vi.fn()}
         onOpenProfile={vi.fn()}
         onOpenSettings={vi.fn()}
         onUpdateProfile={(patch) => {
@@ -107,6 +106,13 @@ function renderWorkspace() {
     </AnnouncementProvider>,
   );
   return { store };
+}
+
+async function openDocumentStyle(user: {
+  click: (element: Element) => Promise<void>;
+}): Promise<HTMLElement> {
+  await user.click(await screen.findByRole("button", { name: "Document style ›" }));
+  return screen.getByRole("region", { name: "Document style summary" });
 }
 
 describe("J4 - fix a Style group", () => {
@@ -157,12 +163,8 @@ describe("J4 - fix a Style group", () => {
     const { store } = renderWorkspace();
     const counter = countUserEvents();
 
-    const summary = await screen.findByRole("region", { name: "Document style summary" });
-    expect(within(summary).getByText("Your profile expects Straight.")).toBeInTheDocument();
-    const applyOption = await screen.findByRole("button", {
-      name: /Change \d+ occurrences? to match your profile/,
-    });
-    await counter.user.click(applyOption);
+    const fix = await screen.findByRole("button", { name: /^Change \d+ to Straight$/ });
+    await counter.user.click(fix);
 
     await waitFor(() =>
       expect(mocks.applyStyleGroupResolution).toHaveBeenCalledWith(
@@ -180,14 +182,12 @@ describe("J4 - fix a Style group", () => {
         ?.safeOneClick,
     ).toBe(true);
     expect(counter.count).toBe(1);
-    const row = within(summary).getByText("Double quotation marks").closest("li");
-    expect(row).not.toBeNull();
-    await waitFor(() =>
-      expect(within(row as HTMLElement).getByText("Consistent")).toBeInTheDocument(),
+    expect(await screen.findByText("Changed 1 place, tracked in Word.")).toBeInTheDocument();
+    // Fixed work stays on the record after the re-scan drops the finding.
+    await waitFor(() => expect(store.getStatus("typography:double-quotes")).toBe("fixed"));
+    expect(store.getSnapshot().itemsByEngine.style.map((item) => item.key)).toContain(
+      "typography:double-quotes",
     );
-    expect(
-      store.getSnapshot().items.find((item) => item.key === "typography:double-quotes"),
-    ).toBeUndefined();
   });
 
   it("fixes a group requiring a decision in at most three actions", async () => {
@@ -196,15 +196,10 @@ describe("J4 - fix a Style group", () => {
     const { store } = renderWorkspace();
     const counter = countUserEvents();
 
-    const summaryRegion = await screen.findByRole("region", {
-      name: "Document style summary",
-    });
-    await counter.user.click(within(summaryRegion).getByRole("button", { name: /Unit spacing/ }));
-    const choose = await screen.findByRole("button", {
-      name: "Change 1 occurrence to match the document",
-    });
-    await counter.user.click(choose);
-    await counter.user.click(await screen.findByRole("button", { name: "Apply" }));
+    await counter.user.click(await screen.findByRole("button", { name: /Unit spacing/ }));
+    const forms = within(screen.getByRole("group", { name: "Which form?" })).getAllByRole("button");
+    await counter.user.click(forms.find((form) => !form.hasAttribute("disabled"))!);
+    await counter.user.click(screen.getByRole("button", { name: /^Change 1 to / }));
 
     await waitFor(() =>
       expect(mocks.applyStyleGroupResolution).toHaveBeenCalledWith(
@@ -216,14 +211,7 @@ describe("J4 - fix a Style group", () => {
     );
     expect(counter.count).toBeLessThanOrEqual(3);
     const groupKey = (mocks.appliedRequests[0] as ApplyRequest).groupKey;
-    const row = within(summaryRegion)
-      .getByText(/Unit spacing/)
-      .closest("li");
-    expect(row).not.toBeNull();
-    await waitFor(() =>
-      expect(within(row as HTMLElement).getByText("Consistent")).toBeInTheDocument(),
-    );
-    expect(store.getSnapshot().items.find((item) => item.key === groupKey)).toBeUndefined();
+    await waitFor(() => expect(store.getStatus(groupKey)).toBe("fixed"));
   });
 
   it("adopts the document convention and re-runs the real review", async () => {
@@ -232,10 +220,9 @@ describe("J4 - fix a Style group", () => {
     mocks.documentText = QUOTE_TEXT;
     renderWorkspace();
 
-    const summary = await screen.findByRole("region", { name: "Document style summary" });
+    const summary = await openDocumentStyle(user);
     expect(within(summary).getByText("Your profile expects Curly.")).toBeInTheDocument();
     expect(within(summary).getByText("Conflicts with profile")).toBeInTheDocument();
-    expect((await screen.findAllByText(/Use curly double quote/)).length).toBeGreaterThan(0);
 
     const row = within(summary).getByText("Double quotation marks").closest("li");
     expect(row).not.toBeNull();

@@ -1435,3 +1435,16 @@ gateway, which requires a live Word host, recorded above.
 Those gaps are closed by the unit suite (for the client and registry code) and
 by manual Word verification with a real key and provider (for the full
 add-in-to-provider path).
+
+## Open gate — findings list and sheet (findings UX §10, item 7)
+
+**Status: not run.** Only a person in a real Word may record a result.
+
+1. The pane's real width and whether a scrollbar takes space.
+2. 320, 400 and 600 px; 100, 200 and 400% zoom. Footer buttons wrap and nothing scrolls sideways.
+3. At 320 × 640: header at most 90 px, and two list rows visible once a review has run.
+4. Light, dark and high contrast.
+5. Keyboard only: open a finding, decide, go back, and switch lens.
+6. A screen reader speaks each outcome while a sheet is open.
+7. _Fix it myself_ and _Go to_ select the right passage; a quick fix is one tracked change.
+8. Word on Mac and Word on the web.

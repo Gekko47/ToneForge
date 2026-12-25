@@ -41,9 +41,9 @@ describe("no-dead-ends harness", () => {
     const outOfOrder = sampleReviewItem({
       key: "bad-order",
       resolutions: [
-        makeResolution("go", "edit"),
+        makeResolution("go", "edit", { placement: "passage" }),
         makeResolution("fix", "apply"),
-        makeResolution("ack", "acknowledge"),
+        makeResolution("ack", "acknowledge", { placement: "quiet" }),
       ],
     });
     expect(() => assertNoDeadEnds([outOfOrder])).toThrow(/standard decisions out of order/);

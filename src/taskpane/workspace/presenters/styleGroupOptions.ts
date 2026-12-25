@@ -11,7 +11,7 @@ import {
   type VariantOccurrence,
 } from "../../../rules/variants";
 import type { ChangePreview, ManualEdit, ResolutionOption } from "../resolutions";
-import { locationLabel, UPDATE_PROFILE_VIEW_UNAVAILABLE } from "./styleGroupSummary";
+import { UPDATE_PROFILE_VIEW_UNAVAILABLE } from "./styleGroupSummary";
 
 /** A canonical profile patch proposed by `update_profile`. */
 export interface ProfileAdoptionPatch {
@@ -24,7 +24,6 @@ export const STYLE_GROUP_RESOLUTION_IDS = {
   goTo: "style-group-go-to",
   skip: "style-group-skip",
   ignore: "style-group-ignore",
-  next: "style-group-next",
 } as const;
 
 export interface StyleGroupItemActions {
@@ -33,7 +32,6 @@ export interface StyleGroupItemActions {
   goToOccurrence?: (group: VariantGroupSummary, occurrence: VariantOccurrence) => void;
   skipGroup?: (group: VariantGroupSummary) => void;
   ignoreGroup?: (group: VariantGroupSummary) => void;
-  nextGroup?: (group: VariantGroupSummary) => void;
 }
 
 function describeOption(option: VariantGroupSummary["resolutions"][number]): string {
@@ -56,14 +54,13 @@ function previewFor(
     const result = buildResolution(summary, optionId, occurrences);
     const firstFinding = result.findings[0];
     if (firstFinding !== undefined) {
-      const range = firstFinding.range;
       const more = result.findings.length > 1 ? ` and ${result.findings.length - 1} more` : "";
       const manual =
         result.manual.length > 0 ? `; ${result.manual.length} need manual editing` : "";
       return {
         before: firstFinding.actual ?? firstFinding.evidence,
         after: firstFinding.expected ?? "",
-        note: `Location: ${locationLabel(range.start, range.end)}${more}${manual}`,
+        note: `First of the places to change${more}${manual}.`,
       };
     }
     const firstManual = result.manual[0];
@@ -71,7 +68,7 @@ function previewFor(
       return {
         before: firstManual.before,
         after: "(edit by hand)",
-        note: `Location: ${locationLabel(firstManual.location.documentStart, firstManual.location.documentEnd)}; ${firstManual.reason}`,
+        note: firstManual.reason,
       };
     }
     return { before: "", after: "", note: "This choice changes nothing in the document." };
@@ -80,19 +77,22 @@ function previewFor(
 
 function manualFor(
   summary: VariantGroupSummary,
-  option: VariantGroupSummary["resolutions"][number],
+  option: SummaryOption,
   occurrences: readonly VariantOccurrence[],
+  passageOf: (documentStart: number) => number | undefined,
 ): ManualEdit[] | undefined {
-  if (!option.available || option.id === "update_profile" || option.manualCount === 0) {
-    return undefined;
-  }
+  if (!option.available || option.manualCount === 0) return undefined;
   const manual = buildResolution(summary, option.id, occurrences).manual;
   if (manual.length === 0) return undefined;
-  return manual.map((edit) => ({
-    before: edit.before,
-    location: locationLabel(edit.location.documentStart, edit.location.documentEnd),
-    reason: edit.reason,
-  }));
+  return manual.map((edit) => {
+    const passage = passageOf(edit.location.documentStart);
+    return {
+      before: edit.before,
+      location: "In the text",
+      ...(passage === undefined ? {} : { passage }),
+      reason: edit.reason,
+    };
+  });
 }
 
 /** Preselect only a safe mixed group whose profile expects one form. */
@@ -103,77 +103,189 @@ export function preselectedOptionId(summary: VariantGroupSummary): string | null
   return option?.available === true ? option.id : null;
 }
 
-export function resolutionsFor(
+type SummaryOption = VariantGroupSummary["resolutions"][number];
+
+/** The form an option would leave in the document. */
+export function targetFormOf(summary: VariantGroupSummary, optionId: string): string | undefined {
+  if (optionId.startsWith("adopt_form:")) return optionId.slice("adopt_form:".length);
+  if (optionId === "follow_document") return summary.dominant ?? undefined;
+  if (optionId !== "follow_profile") return undefined;
+  const expectation = summary.profileExpectation;
+  return expectation.mode === "single" ? expectation.formId : undefined;
+}
+
+function formName(summary: VariantGroupSummary, formId: string | undefined): string | undefined {
+  if (formId === undefined) return undefined;
+  return summary.forms.find((form) => form.formId === formId)?.label ?? formId;
+}
+
+/** One option per form, at most four, following the profile before the rest. */
+function formOptions(summary: VariantGroupSummary): SummaryOption[] {
+  const seen = new Set<string>();
+  return summary.resolutions
+    .filter((option) => option.id !== "update_profile")
+    .filter((option) => {
+      const form = targetFormOf(summary, option.id) ?? option.id;
+      if (seen.has(form)) return false;
+      seen.add(form);
+      return true;
+    })
+    .slice(0, 4);
+}
+
+function changeOption(
   summary: VariantGroupSummary,
+  option: SummaryOption,
   occurrences: readonly VariantOccurrence[],
-  actions: StyleGroupItemActions,
-): ResolutionOption[] {
-  const preselected = preselectedOptionId(summary);
-  const options: ResolutionOption[] = summary.resolutions.map((option) => {
-    const manual = manualFor(summary, option, occurrences);
-    const profileUnavailable =
-      option.id === "update_profile" && option.available && actions.updateProfile === undefined;
-    const enabled = option.available && !profileUnavailable;
-    const disabledReason = !option.available
-      ? (option.unavailableReason ?? "This choice is unavailable.")
-      : profileUnavailable
-        ? UPDATE_PROFILE_VIEW_UNAVAILABLE
-        : undefined;
-    return {
-      id: `${STYLE_GROUP_RESOLUTION_IDS.optionPrefix}${option.id}`,
-      kind: option.id === "update_profile" ? "updateStandard" : "apply",
-      label: option.label,
-      description: describeOption(option),
-      enabled,
-      ...(disabledReason === undefined ? {} : { disabledReason }),
-      ...(option.id !== "update_profile"
-        ? { preview: previewFor(summary, option.id, occurrences) }
+  passageOf: (documentStart: number) => number | undefined,
+): ResolutionOption {
+  const manual = manualFor(summary, option, occurrences, passageOf);
+  const form = formName(summary, targetFormOf(summary, option.id));
+  const changes = option.available
+    ? buildResolution(summary, option.id, occurrences).findings.flatMap((finding) => {
+        const passage = passageOf(finding.range.start);
+        return passage === undefined
+          ? []
+          : [{ before: finding.evidence, after: finding.expected ?? "", passage }];
+      })
+    : [];
+  const count = option.changeCount;
+  const unchangeable = option.available && count === 0;
+  return {
+    id: `${STYLE_GROUP_RESOLUTION_IDS.optionPrefix}${option.id}`,
+    kind: "apply",
+    label: option.label,
+    description: describeOption(option),
+    shortLabel:
+      form === undefined
+        ? `Change ${count} ${count === 1 ? "place" : "places"}`
+        : `Change ${count} to ${form}`,
+    ...(form === undefined ? {} : { formLabel: form }),
+    changeCount: count,
+    changes,
+    enabled: option.available && !unchangeable,
+    ...(!option.available
+      ? { disabledReason: option.unavailableReason ?? "This choice is unavailable." }
+      : unchangeable
+        ? { disabledReason: describeOption(option) }
         : {}),
-      choice: true,
-      ...(manual === undefined ? {} : { manual }),
-      ...(option.id === preselected && enabled ? { preselected: true, oneClick: true } : {}),
-    } satisfies ResolutionOption;
+    preview: previewFor(summary, option.id, occurrences),
+    ...(manual === undefined ? {} : { manual }),
+  };
+}
+
+function updateProfileOption(
+  option: SummaryOption,
+  actions: StyleGroupItemActions,
+): ResolutionOption {
+  const enabled = option.available && actions.updateProfile !== undefined;
+  const reason = option.available
+    ? UPDATE_PROFILE_VIEW_UNAVAILABLE
+    : (option.unavailableReason ?? "This choice is unavailable.");
+  return {
+    id: `${STYLE_GROUP_RESOLUTION_IDS.optionPrefix}${option.id}`,
+    kind: "updateStandard",
+    label: option.label,
+    description: describeOption(option),
+    placement: "about",
+    enabled,
+    ...(enabled ? {} : { disabledReason: reason }),
+  };
+}
+
+export interface GroupOptionsInput {
+  readonly summary: VariantGroupSummary;
+  readonly occurrences: readonly VariantOccurrence[];
+  readonly actions: StyleGroupItemActions;
+  /** Where each quoted passage starts, in the order the item quotes them. */
+  readonly passageStarts: readonly number[];
+}
+
+export function resolutionsFor({
+  summary,
+  occurrences,
+  actions,
+  passageStarts,
+}: GroupOptionsInput): ResolutionOption[] {
+  const passageOf = (start: number): number | undefined => {
+    const index = passageStarts.indexOf(start);
+    return index < 0 ? undefined : index;
+  };
+  const preselected = preselectedOptionId(summary);
+  const forms = formOptions(summary);
+  const chosen = forms.find((option) => option.id === preselected);
+  const changeable = forms.some((option) => option.available && option.changeCount > 0);
+  const apply: ResolutionOption[] = !changeable
+    ? []
+    : chosen !== undefined
+      ? [
+          {
+            ...changeOption(summary, chosen, occurrences, passageOf),
+            preselected: true,
+            oneClick: true,
+          },
+        ]
+      : forms.map((option) => ({
+          ...changeOption(summary, option, occurrences, passageOf),
+          choice: true,
+        }));
+  const goToAvailable = actions.goToOccurrence !== undefined;
+  const goTo = (index: number, placement: "passage" | "decision"): ResolutionOption => ({
+    id: `${STYLE_GROUP_RESOLUTION_IDS.goTo}:${index}`,
+    kind: "edit",
+    label: "Go to",
+    description: "Move to this occurrence in the document.",
+    placement,
+    passage: index,
+    ...(goToAvailable
+      ? { enabled: true }
+      : { enabled: false, disabledReason: "Going to the passage is not available in this view." }),
   });
-  options.push(
-    {
-      id: STYLE_GROUP_RESOLUTION_IDS.goTo,
-      kind: "edit",
-      label: "Go to",
-      description: "Move to the first occurrence in the document.",
-      ...(actions.goToOccurrence === undefined
-        ? { enabled: false, disabledReason: "Going to the passage is not available in this view." }
-        : { enabled: true }),
-    },
-    {
-      id: STYLE_GROUP_RESOLUTION_IDS.skip,
-      kind: "acknowledge",
-      label: "Acknowledge and skip",
-      description: "Mark this group as seen and leave it unchanged.",
-      ...(actions.skipGroup === undefined
-        ? { enabled: false, disabledReason: "Acknowledging is not available in this view." }
-        : { enabled: true }),
-    },
-    {
-      id: STYLE_GROUP_RESOLUTION_IDS.ignore,
-      kind: "notIssue",
-      label: "Not an issue",
-      description: "Dismiss this group for this document.",
-      ...(actions.ignoreGroup === undefined
-        ? { enabled: false, disabledReason: "Dismissing is not available in this view." }
-        : { enabled: true }),
-    },
-    {
-      id: STYLE_GROUP_RESOLUTION_IDS.next,
-      kind: "decide",
-      label: "Next",
-      description: "Move to the next group.",
-      ...(actions.nextGroup === undefined
-        ? {
-            enabled: false,
-            disabledReason: "Moving to the next group is not available in this view.",
-          }
-        : { enabled: true }),
-    },
-  );
-  return options;
+  const quiet = (
+    id: string,
+    kind: ResolutionOption["kind"],
+    label: string,
+    description: string,
+    available: boolean,
+    reason: string,
+  ): ResolutionOption => ({
+    id,
+    kind,
+    label,
+    description,
+    placement: "quiet",
+    ...(available ? { enabled: true } : { enabled: false, disabledReason: reason }),
+  });
+  // With nothing to apply, the places to edit by hand still have to be listed.
+  const byHand = forms.find((option) => option.available && option.manualCount > 0);
+  const manual =
+    apply.length > 0 || byHand === undefined
+      ? undefined
+      : manualFor(summary, byHand, occurrences, passageOf);
+  const update = summary.resolutions.find((option) => option.id === "update_profile");
+  return [
+    ...apply,
+    // With nothing to apply, going to the first occurrence is the decision.
+    ...passageStarts.map((_start, index) => {
+      if (apply.length > 0 || index > 0) return goTo(index, "passage");
+      return { ...goTo(index, "decision"), ...(manual === undefined ? {} : { manual }) };
+    }),
+    quiet(
+      STYLE_GROUP_RESOLUTION_IDS.skip,
+      "acknowledge",
+      "Acknowledge and skip",
+      "Mark this group as seen and leave it unchanged.",
+      actions.skipGroup !== undefined,
+      "Acknowledging is not available in this view.",
+    ),
+    quiet(
+      STYLE_GROUP_RESOLUTION_IDS.ignore,
+      "notIssue",
+      "Not an issue",
+      "Dismiss this group for this session.",
+      actions.ignoreGroup !== undefined,
+      "Dismissing is not available in this view.",
+    ),
+    ...(update === undefined ? [] : [updateProfileOption(update, actions)]),
+  ];
 }

@@ -19,6 +19,8 @@ vi.mock("../../src/word/documentReader", () => ({
 vi.mock("../../src/taskpane/settings/providerComposition", () => ({
   generalProviderFromState: () => mocks.provider,
   generalModelFromState: () => "m",
+  decisionProviderFromState: () => undefined,
+  decisionModelFromState: () => undefined,
   generalProviderNameFromState: () => "openrouter",
   isGeneralRoleConfigured: () => true,
 }));
@@ -49,11 +51,11 @@ describe("J3 — first Tone result", () => {
     const counter = countUserEvents();
     render(<JourneyHost />);
     await counter.user.click(screen.getByRole("button", { name: "Review tone" }));
-    if (!consent) await counter.user.click(screen.getByRole("switch", { name: "Allow" }));
+    if (!consent) await counter.user.click(screen.getByRole("button", { name: "Allow Tone" }));
     await counter.user.click(
       await screen.findByRole("button", { name: /Send .+ words and review/ }),
     );
-    await screen.findByRole("region", { name: "Tone overview" });
+    await screen.findAllByRole("button", { name: /states? things more firmly/ });
     return counter.count;
   }
 

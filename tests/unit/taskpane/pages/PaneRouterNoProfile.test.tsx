@@ -219,9 +219,9 @@ describe(
 
       expect(await screen.findByRole("heading", { name: "Style" }, LAZY_PAGE)).toBeInTheDocument();
       expect(
-        await screen.findByText(/Showing consistency checks only/, {}, LAZY_PAGE),
+        // One strip, first that applies: limited coverage outranks the profile note.
+        await screen.findByText(/Style did not check everything/, {}, LAZY_PAGE),
       ).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Style profile" })).toBeInTheDocument();
       expect(document.querySelectorAll('[data-page="workspace"]').length).toBe(1);
       expect(document.querySelector('[data-page="review"]')).toBeNull();
       expect(document.querySelector('[data-page="consistency"]')).toBeNull();
@@ -362,9 +362,10 @@ describe(
       expect(await screen.findByRole("region", { name: "AI run panel" })).toBeInTheDocument();
       expect(document.querySelector('[data-page="workspace"]')).not.toBeNull();
       expect(document.querySelector('[data-page="consistency"]')).toBeNull();
-      expect(
-        screen.getByText(/Showing consistency checks only\. Create a style profile/),
-      ).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: /^Substance/ })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
       // The Style lens is filtered out on Substance: document-only Style findings
       // are not shown in this column.
       expect(screen.queryByText(/This date is ambiguous/)).toBeNull();

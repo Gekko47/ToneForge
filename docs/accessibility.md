@@ -197,3 +197,14 @@ markup and wiring claims, checked by tests; the listening is in
 - The Home tips are a named region with an ordered list and one button.
 
 These are markup claims checked by tests. No screen reader has been used on them.
+
+## Findings list and sheet (findings UX)
+
+- A finding opens in the page, not in a modal, so the one live region stays exposed; outcomes are spoken
+  through it and refusals are alerts.
+- Opening moves focus to the sheet's `h2`; **Back** and **Esc** return it to the row, or to the next one.
+- **Esc** asks before discarding typed wording.
+- Marked words carry underline and weight as well as colour; added and removed words have text alternatives.
+- High priority is a bar plus hidden text. Every disabled decision has a visible, linked reason.
+
+These are markup claims checked by tests. No screen reader has been used on them.

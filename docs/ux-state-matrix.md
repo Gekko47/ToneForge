@@ -242,75 +242,49 @@ The reporting rules above are the load-bearing part. A consistency engine's
 failure mode is not crashing — it is producing a confident, wrong, or partial
 result that reads as complete.
 
-## Review workspace states (Batch 17)
+## Review workspace states (findings UX)
 
-The **Review document** workspace hosts the Style and Substance lenses over one
-store. Style runs on this computer and appears immediately; Substance is
-optional and joins the same one-card queue when ready. The provider sits above
-the no-profile/profile shell conditional, so activating a profile, switching
-lenses or leaving and returning keeps the store and the lifted report.
+One page holds four lens tabs over one store. The list stays mounted while a finding or a list sheet is open.
 
-| State                 | Trigger                                     | Expected visual/status                                                                                                     | Enabled actions                                                                                | Disabled actions         | Service state                                                                |
-| --------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------- |
-| No profile            | Workspace opens with no style profile       | Style checks run profile-free; banner names the missing style profile and offers **Style profile**                         | Style checks, Style profile, Substance Allow/Connect                                           | Fix (report-only)        | Document-only policy; `coverage.skippedRuleGroups` says what needs a profile |
-| Style running         | Workspace mounts                            | “Checking the document…” busy text; Run panel still offers Style on this computer                                          | Wait, navigate                                                                                 | Fix                      | `useDocumentOnlyReview` scanning                                             |
-| Style error           | Document read fails                         | Error sentence and **Try again**                                                                                           | Try again                                                                                      | Fix                      | Document-only scan failed                                                    |
-| Style complete        | Profile-free scan returns                   | Coverage notice for Style, queue counts, **Copy log**, one-card queue; findings appear without waiting for AI              | Acknowledge and skip, Not an issue, Go to, Copy log                                            | Fix when report-only     | `buildStyleItems` + workspace store                                          |
-| Substance consent off | Substance consent flag is false             | Inline **Allow** switch and disclosure; no Send and no Substance document read                                             | Allow, Style actions                                                                           | Send                     | Run panel derives from flag + provider + running                             |
-| No provider           | Provider is not configured                  | **Connect an AI provider** opens AI providers and features; Style stays usable                                             | Connect, Style actions                                                                         | Send, Substance run      | `isGeneralRoleConfigured` false                                              |
-| Substance ready       | Consent on and provider configured          | Destination, size, exclusions and **Send N words and review**; local size read sends nothing                               | Send, Manage in Settings, Style actions                                                        | Run without confirmation | Preflight measured locally only                                              |
-| Substance running     | Send pressed                                | Progress phase, percentage and **Cancel review**; Style items remain in the tray                                           | Cancel review, Style actions                                                                   | Send                     | `runConsistencyReview` with session extraction cache                         |
-| Substance cancelled   | Cancel pressed mid-run                      | Settled notice says the run was cancelled and partial; no Substance report; Style items untouched                          | Send again, Style actions                                                                      | Substance results        | Abort signal set; report discarded                                           |
-| Substance complete    | Run settles                                 | Substance coverage notice; grouped conflict cards join the same tray; decision options and Copy summary                    | Statement A/B, Neither: investigate, Not a conflict, Go to, Acknowledge and skip, Copy summary | —                        | `groupConsistencyIssues` + `buildSubstanceItems`                             |
-| Stale                 | Focus finds changed blocks via `diffBlocks` | “N items may have changed” banner with **Re-check**; Re-check re-scans Style and marks open Substance items needs re-check | Re-check, normal decisions                                                                     | —                        | Local automatic re-check; no provider call                                   |
+| State                             | What the pane shows                                                                                        |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Style running                     | "Checking the document…"                                                                                   |
+| Style error                       | The reason as an alert and **Try again**                                                                   |
+| Results                           | _Fix first_, _Worth a look_; 40 rows, then **Show 40 more**                                                |
+| Minor, explained, style, coverage | Links below the list, each opening a list sheet                                                            |
+| Empty                             | "No differences found in …" or "All done here."                                                            |
+| Warning strip                     | The first that applies: tracked editing off, items changed, tone out of date, limited coverage, no profile |
+| Tracked editing off               | No row offers a change; a decision that writes is replaced by **Turn on tracked editing**                  |
+| Decision made                     | The next open item; a result line with **Undo** (status) or **View** (document change)                     |
+| Decision refused                  | The same item, with the refusal as an alert                                                                |
+| Text changed                      | "This text has changed." and **Re-check** in place of the decision                                         |
+| Fix it myself                     | The passage is selected in Word; **Re-check** and **Back**                                                 |
+| Unsaved wording                   | **Esc** or Back asks "Discard your wording?"                                                               |
+| Skipped, dismissed                | **Reopen** in the sheet and in the _Skipped_ view                                                          |
+| Fixed                             | Kept as read-only after a verified change                                                                  |
 
-## Tone lens states (Batch 42)
+## AI run states (findings UX)
 
-The **Tone** destination runs one review from the shared AI run panel and lists one card per difference.
+| State             | What the pane shows                                                                    | Sends                        |
+| ----------------- | -------------------------------------------------------------------------------------- | ---------------------------- |
+| Nothing allowed   | One line, **Add Tone and Substance**; the panel is open on the Tone and Substance tabs | Nothing                      |
+| No provider       | **Connect an AI provider**                                                             | Nothing                      |
+| Ready             | Destination, model, size, what is excluded, **Send N words and review**                | Nothing until Send           |
+| Running           | One line per lens with stage and count, **Cancel review**                              | Passages                     |
+| Partial failure   | The failed lens's reason and **Try again**; other results stay                         | —                            |
+| Consent withdrawn | Work stops and that lens's results are cleared                                         | Nothing                      |
+| Grant held        | **Stop AI re-checks**                                                                  | Changed passages on re-check |
 
-| State                    | Trigger                        | What the user sees                                                               | Sends                                |
-| ------------------------ | ------------------------------ | -------------------------------------------------------------------------------- | ------------------------------------ |
-| No provider              | Provider not configured        | **Connect an AI provider**                                                       | Nothing; no document read            |
-| Consent off              | Tone flag is false             | Inline **Allow** and the Tone disclosure                                         | Nothing; no document read            |
-| Ready                    | Consent and provider           | Quick/Full, sections, passages and requests, **Send N words and review**         | Nothing until Send                   |
-| Empty                    | No eligible prose              | Says there is not enough body text                                               | Nothing                              |
-| Running                  | Send pressed                   | Stage and count, **Cancel review**                                               | Passages, then candidate differences |
-| Cancelled                | Cancel pressed                 | Partial result with a coverage notice                                            | Nothing further                      |
-| Partial                  | Sampled, failed or capped      | Coverage notice with plain limitations                                           | —                                    |
-| Complete, no differences | Run settles clean              | Overview and "No unexplained differences"                                        | —                                    |
-| Results                  | Run settles                    | Overview, section strip, **To look at** and **Minor differences**; one card open | —                                    |
-| Error                    | Provider or read failure       | The error sentence; Send again                                                   | —                                    |
-| Stale                    | Document hash differs on focus | "The document has changed since this review"                                     | Nothing                              |
-| Consent withdrawn        | Revoked anywhere               | Results and cached answers cleared                                               | Nothing                              |
+## Review selection result (findings UX)
 
-| Writing a replacement | **Write a replacement** | Box holding the selected passage; **Check my wording**; **Apply my replacement** | Nothing |
-| Passage moved | Selection no longer holds the passage | "Go to the passage again, then write your replacement." | Nothing |
-| Changed fact | Hard preservation failure | The warning sentence; Apply disabled | Nothing |
-| Possible change | Soft warning | A tick is required before Apply | Nothing |
-| Re-check | **Re-check** pressed | Surviving items keep their status; a count of differences that no longer appear | Changed passages only |
-
-## Style decision cards (Batch 23)
-
-The Style lens adds a **Document style** summary above the queue. Each variant group
-row shows the document form, the profile expectation, and one status badge:
-**Consistent**, **Mixed**, **Conflicts with profile**, or **No dominant style**.
-Non-consistent rows sort first and open their decision card; consistent rows are
-read-only context. Group cards render through `ReviewItemCard` and carry the
-group's resolution options, preview, manual-edit list, and the standard decisions.
-
-| State                        | Trigger                                                              | Expected visual/status                                                                                                                                              | Enabled actions                                                          | Disabled actions           | Service state                                                                                           |
-| ---------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Style summary                | Style report has variant groups                                      | Rows sorted non-consistent first; each row names the document and profile sides and shows its status badge                                                          | Select a non-consistent row to open its card; Go to an occurrence's card | Selecting a consistent row | `buildStyleSummaryRows` from `deterministic.variantGroups`; no rule IDs outside Details                 |
-| Safe one-click               | `single` expectation, exact render, `safeBatchKey`, `mixed`          | **Change N to match your profile** is primary and preselected with **Apply** one press away; toast “Changed N occurrence(s) (tracked). Review in Word's Review tab” | Apply, Preview, standard decisions                                       | None                       | `buildResolution` → `styleResolutionApply` → `applyReviewedPlan`; live `rescan` re-runs affected rules  |
-| Safe but tracked editing off | Same group, General Settings toggle is off                           | One confirmation group states Word's undo is not guaranteed and offers **Apply changes** / **Cancel**; reviewed-apply still enforces managed Track Changes          | Apply changes, Cancel                                                    | Apply until confirmed      | `useStyleGroupApply` defers until confirmation; `applyReviewedPlan` refuses when tracked editing is off |
-| Decision required            | `profile_conflict`, `no_dominant`, or `mixed` with silent profile    | No option preselected; **Apply** stays disabled with “Choose an option first.” until a choice is selected                                                           | Option choices, Preview changes, standard decisions                      | Apply before a choice      | `preselectedOptionId` returns `undefined`; `resolutionsFor` still supplies previews for every option    |
-| Manual occurrences           | Adapter cannot render some occurrences exactly                       | Card lists each manual edit as “before” at its location with the reason; Apply covers only exact findings                                                           | Preview, Apply, standard decisions                                       | —                          | `buildResolution` returns `manual[]`; plan refuses when there are no exact findings                     |
-| Exempt occurrences           | Quotations, code, URLs or configured exemptions                      | One summary sentence names the exempt reason and count                                                                                                              | —                                                                        | —                          | `tally.exempt`; no rule IDs outside Details                                                             |
-| Applied                      | Reviewed apply verifies                                              | Success toast with changed count; item shows **fixed** only when the group is `consistent` (or gone) after the live re-scan                                         | Further groups, standard decisions                                       | —                          | `useStyleGroupApply` → `rescan`; `groupRecheckStatus`                                                   |
-| Apply refused                | Stale, conflict, protected or tracked-editing refusal                | Error toast names the refusal cause; item stays `open` with the refusal note                                                                                        | Try again, standard decisions                                            | —                          | `applyReviewedPlan` refusal or verification error                                                       |
-| Profile update available     | Adapter `profilePatch` expresses the dominant form                   | Confirmation states the document will not change; **Update profile** saves a profile revision; success toast; live re-scan updates the group status                 | Further groups, standard decisions                                       | —                          | `useProfileAdoption` → `applyProfileAdoptionPatch` → `updateDraft`/`saveProfileRecord`; `rescan`        |
-| Profile update unavailable   | Profile-less, no expressible profile field, or view without callback | **Update your profile** is disabled with “The profile cannot express this preference yet” (no field) or “Updating your profile is not available in this view.”      | Other options                                                            | Update your profile        | `profilePatch` per adapter; exact reasons in `groupSummary.ts` and `styleGroupOptions.ts`               |
-| Manual edits / other lenses  | Non-variant Style findings or Substance items                        | Existing one-card queue and decisions unchanged                                                                                                                     | Existing actions                                                         | —                          | `buildStyleItems` dedupes occurrence findings covered by a group card                                   |
+| State               | What the pane shows                                                                                   |
+| ------------------- | ----------------------------------------------------------------------------------------------------- |
+| Proposal            | What differs, the revision (**Changes** / **Final**), one preservation line, _Full assessment_ closed |
+| Edited              | The edit is checked again; **Restore suggested text**                                                 |
+| Hard failure        | **Apply revision** disabled with its reason                                                           |
+| Soft warning        | A tick is required                                                                                    |
+| Tracked editing off | **Turn on tracked editing** in place of **Apply revision**                                            |
+| Nothing proposed    | "Nothing to change" and the reason                                                                    |
 
 ## Style variant settings (Batches 19, 27, 29 and 30)
 
@@ -369,27 +343,3 @@ group's resolution options, preview, manual-edit list, and the standard decision
 - Assertive inline error states use `role="alert"` where documented.
 - Disabled controls expose an adjacent text explanation, not colour alone.
 - Navigation returns focus predictably to the task-pane control after preflight.
-
-## Substance lens (Batch 50)
-
-| State                 | What the author sees                                                            |
-| --------------------- | ------------------------------------------------------------------------------- |
-| Findings              | Grouped: conflicts to decide, passages that differ, possible conflicts (closed) |
-| A card                | Verdict heading, confidence in words, positions with counts, what was checked   |
-| Before choosing       | **Write a replacement** is off, with "Choose which statement is correct first." |
-| Passage not found     | The reason, shown on the card                                                   |
-| Withheld findings     | A plain count of possible conflicts that could not be verified                  |
-| Explained differences | "Checked and explained (N)", closed                                             |
-
-## Review document: combined run (Batches 57 and 62)
-
-| State              | What the pane shows                                                                     |
-| ------------------ | --------------------------------------------------------------------------------------- |
-| No provider        | Style results; **Connect an AI provider**                                               |
-| Nothing allowed    | An **Allow** switch per AI engine; no Send button                                       |
-| Ready              | Destination, what is excluded, **Send N words and review**; each engine can be unticked |
-| Running            | Progress and **Cancel review**                                                          |
-| Partial failure    | The failed engine's reason and **Try … again**; other results stay                      |
-| Stale              | A note that the document or profile changed during the run                              |
-| Grant held         | **Stop AI re-checks**                                                                   |
-| First run, on Home | Three tips with **Got it**; not shown again once dismissed                              |

@@ -55,12 +55,6 @@ export const SECTION_COPY = {
   "profileRecord.revisions": {
     thesis: "Published versions are immutable; reviews use the active version.",
   },
-  "consistencyReview.intro": {
-    thesis: "Finds figures, dates, or terms that disagree across the document.",
-  },
-  "consistencyReview.scope": {
-    thesis: "Whole-document review, not selection; separate consent, on request.",
-  },
   "semanticStyle.identify": { thesis: "Identifying sends only your sample, and never stores it." },
   "semanticStyle.profiles": { thesis: "A profile is the voice review matches." },
   "semanticStyle.editor": { thesis: "How the writing sounds, not how it is punctuated." },
@@ -88,9 +82,6 @@ export const SECTION_COPY = {
   },
   "debuggingPanel.why": {
     thesis: "Current blockers only, with the setting behind each.",
-  },
-  "review.ignoredFindings": {
-    thesis: "Ignored findings are not fixed, leave the count, remain detectable.",
   },
 } as const satisfies Record<string, SectionCopy>;
 

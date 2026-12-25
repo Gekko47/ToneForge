@@ -631,7 +631,7 @@ optional in `office.d.ts`). So semantic apply resolves its target in this order:
 **Document** (§21): "Do not show the result as a generic `FindingDetail`."
 
 **Repository**: agreed, and the fix is narrow: the semantic page currently renders
-[`FindingDetail`](../src/taskpane/components/FindingDetail.tsx) for the proposal
+`FindingDetail` for the proposal
 card. The D4 bridge is an _apply-path_ concern and lives in `reformat/`, entirely
 below the UI.
 

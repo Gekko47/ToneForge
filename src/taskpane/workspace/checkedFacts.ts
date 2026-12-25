@@ -1,0 +1,115 @@
+/** What the *What was checked* sheet says, and the first coverage warning. */
+import type { ConsistencyReport } from "../../analysis/consistency/contracts/report";
+import type { DeterministicReviewReport } from "../../analysis/deterministic/contracts";
+import { loadState } from "../../core/state/persistence";
+import { selectActiveProfile } from "../../core/state/profileSelectors";
+import {
+  generalProviderNameFromState,
+  isGeneralRoleConfigured,
+} from "../settings/providerComposition";
+import type { CheckedCoverage, CheckedFacts } from "./components/ListSheets";
+import type { ToneView } from "../../analysis/tone/presentation/viewModel";
+import type { ToneResult } from "./useWorkspaceShellState";
+
+export interface CheckedInput {
+  style: DeterministicReviewReport | null;
+  substance: ConsistencyReport | null;
+  tone: ToneResult | null;
+  toneView: ToneView | null;
+  finishedAt: string | null;
+}
+
+function substanceCoverage(report: ConsistencyReport): CheckedCoverage {
+  const { coverage } = report;
+  const withheld = coverage.unverifiedEvidence ?? 0;
+  return {
+    label: "Substance coverage",
+    examined: coverage.statementsConsidered,
+    total: coverage.statementsTotal,
+    counts: {
+      skipped: coverage.blockOverflowSkipped + coverage.unresolved + coverage.budgetExceeded,
+      failed: coverage.decisionParseFailed ? 1 : 0,
+    },
+    notes: [
+      ...coverage.limitations,
+      ...(withheld > 0
+        ? [
+            `${withheld} possible conflict${withheld === 1 ? "" : "s"} could not be verified and ${withheld === 1 ? "is" : "are"} not shown.`,
+          ]
+        : []),
+    ],
+  };
+}
+
+export function checkedFacts(input: CheckedInput): CheckedFacts {
+  const state = loadState();
+  const profile = selectActiveProfile(state, "deterministic");
+  const coverage: CheckedCoverage[] = [];
+  if (input.style !== null) {
+    const style = input.style.coverage;
+    coverage.push({
+      label: "Style coverage",
+      examined: style.examinedScopes.length,
+      total: style.requestedScopes.length,
+      counts: {
+        failed: style.unsupportedScopes.length,
+        excluded: style.excludedScopes.length,
+        skipped: style.skippedRuleGroups.length,
+      },
+    });
+  }
+  if (input.tone !== null) {
+    const tone = input.tone.report.coverage;
+    coverage.push({
+      label: "Tone coverage",
+      examined: tone.segmentsProfiled,
+      total: tone.eligibleSegments,
+      counts: {
+        failed: tone.segmentsFailed + tone.segmentsUnparseable,
+        skipped: tone.adjudicationsSkipped + tone.adjudicationsCapped,
+      },
+      notes: tone.limitations,
+    });
+  }
+  if (input.substance !== null) coverage.push(substanceCoverage(input.substance));
+  return {
+    facts: [
+      {
+        label: "Last scan",
+        value: input.finishedAt === null ? "Not yet" : new Date(input.finishedAt).toLocaleString(),
+      },
+      { label: "Scope", value: "Body text. Headers, footers, notes and comments are left out." },
+      {
+        label: "Style profile",
+        value: profile === null ? "None" : `${profile.name} · r${profile.revision}`,
+      },
+      {
+        label: "AI provider",
+        value: isGeneralRoleConfigured(state)
+          ? generalProviderNameFromState(state)
+          : "None connected",
+      },
+    ],
+    coverage,
+    toneView: input.toneView,
+  };
+}
+
+/** The first engine that did not read everything, in one sentence. */
+export function coverageWarning(input: CheckedInput): string | null {
+  const tone = input.tone?.report.coverage;
+  if (tone !== undefined && !tone.complete) {
+    const share =
+      tone.eligibleSegments === 0
+        ? 0
+        : Math.round((tone.segmentsProfiled / tone.eligibleSegments) * 100);
+    return `Tone read ${share}% of the text.`;
+  }
+  if (input.substance !== null && !input.substance.coverage.complete) {
+    return "Substance did not check everything.";
+  }
+  if (input.style !== null && !input.style.coverage.complete) {
+    return "Style did not check everything.";
+  }
+  return null;
+}

@@ -16,14 +16,13 @@ import {
   type VariantOccurrence,
 } from "../../../rules/variants";
 import type { ItemStatus } from "../statuses";
-import type { ReviewItem, ReviewPassage } from "../reviewItem";
+import type { Place } from "../place";
+import type { ReviewItem } from "../reviewItem";
 import type { ResolutionOption } from "../resolutions";
 import {
   documentSentence,
   exemptSummaryFor,
-  formsSentence,
   groupOccurrences,
-  locationLabel,
   profileExpectationSentence,
   VARIANT_STATUS_LABELS,
 } from "./styleGroupSummary";
@@ -32,13 +31,12 @@ import {
   STYLE_GROUP_RESOLUTION_IDS,
   type StyleGroupItemActions,
 } from "./styleGroupOptions";
+import { spanPassage } from "./passages";
 
 export {
   buildStyleSummaryRows,
   orderSummaryRows,
-  TRACKED_OFF_CONFIRMATION,
-  trackedOffConfirmation,
-  styleGroupToast,
+  changedSentence,
   type StyleSummaryRow,
 } from "./styleGroupSummary";
 export {
@@ -48,25 +46,12 @@ export {
 } from "./styleGroupOptions";
 
 export const STYLE_GROUP_ITEM_CLASS = "variant-group";
+/** Passages quoted on one group; the sheet lists the first few and counts the rest. */
+const MAX_PASSAGES = 40;
 
 export interface StyleGroupItemsResult {
   readonly items: ReviewItem[];
   readonly onResolution: (item: ReviewItem, resolution: ResolutionOption) => void;
-}
-
-function passageFor(occurrence: VariantOccurrence): ReviewPassage {
-  const label = locationLabel(occurrence.documentStart, occurrence.documentEnd);
-  return {
-    role: "this",
-    label,
-    excerpt: occurrence.text.slice(0, 240),
-    locator: {
-      label,
-      nodeId: occurrence.nodeId,
-      startOffset: occurrence.documentStart,
-      endOffset: occurrence.documentEnd,
-    },
-  };
 }
 
 function priorityFor(status: VariantGroupSummary["status"]): ReviewItem["priority"] {
@@ -75,26 +60,43 @@ function priorityFor(status: VariantGroupSummary["status"]): ReviewItem["priorit
   return "info";
 }
 
+const NO_AUTOMATIC_CHANGE = "There is no automatic change for this; edit these places by hand.";
+
 function itemFor(
   summary: VariantGroupSummary,
   allOccurrences: readonly VariantOccurrence[],
-  actions: StyleGroupItemActions,
+  actions: StyleGroupItemActions & { place?: Place },
 ): ReviewItem {
   const occurrences = groupOccurrences(summary, allOccurrences);
   const rule = ruleInfoFor(summary);
   const summaryText = [
-    documentSentence(summary),
     profileExpectationSentence(summary),
-    formsSentence(summary),
     exemptSummaryFor(summary, allOccurrences),
   ]
     .filter((part) => part.length > 0)
     .join(" ");
-  const examples = occurrences
+  const checked = occurrences
     .filter((occurrence) => occurrence.exempt === undefined)
-    .slice(0, 5)
-    .map(passageFor);
+    .slice(0, MAX_PASSAGES);
+  const passages = checked.map((occurrence) =>
+    spanPassage({
+      role: "this",
+      text: occurrence.text,
+      nodeId: occurrence.nodeId,
+      start: occurrence.documentStart,
+      end: occurrence.documentEnd,
+      fallbackLabel: "This passage",
+      place: actions.place,
+    }),
+  );
+  const resolutions = resolutionsFor({
+    summary,
+    occurrences: allOccurrences,
+    actions,
+    passageStarts: checked.map((occurrence) => occurrence.documentStart),
+  });
   return {
+    ...(resolutions.some((entry) => entry.kind === "apply") ? {} : { notice: NO_AUTOMATIC_CHANGE }),
     key: summary.groupKey,
     engine: "style",
     itemClass: STYLE_GROUP_ITEM_CLASS,
@@ -103,8 +105,10 @@ function itemFor(
     headline: `${summary.label}: ${documentSentence(summary).replace(/\.$/, "")}`,
     summary: summaryText,
     whyItMatters: "Consistent style helps readers trust the document.",
-    passages: examples,
-    resolutions: resolutionsFor(summary, allOccurrences, actions),
+    passages,
+    location: "Whole document",
+    tally: summary.forms.map((form) => ({ label: form.label, count: form.count })),
+    resolutions,
     recheck: { mode: "live" },
     related: [],
     details: {
@@ -143,7 +147,7 @@ export function groupRecheckStatus(
 
 export function buildStyleGroupItems(
   report: DeterministicReviewReport,
-  actions: StyleGroupItemActions = {},
+  actions: StyleGroupItemActions & { place?: Place } = {},
   options: { includeConsistent?: boolean } = {},
 ): StyleGroupItemsResult {
   const occurrences = report.variantOccurrences ?? [];
@@ -156,11 +160,12 @@ export function buildStyleGroupItems(
   function onResolution(item: ReviewItem, resolution: ResolutionOption): void {
     const summary = byKey.get(item.key);
     if (summary === undefined) return;
-    if (resolution.id === STYLE_GROUP_RESOLUTION_IDS.goTo) {
-      const first = groupOccurrences(summary, occurrences).find(
+    if (resolution.id.startsWith(STYLE_GROUP_RESOLUTION_IDS.goTo)) {
+      const checked = groupOccurrences(summary, occurrences).filter(
         (occurrence) => occurrence.exempt === undefined,
       );
-      if (first !== undefined) actions.goToOccurrence?.(summary, first);
+      const occurrence = checked[resolution.passage ?? 0];
+      if (occurrence !== undefined) actions.goToOccurrence?.(summary, occurrence);
       return;
     }
     if (resolution.id === STYLE_GROUP_RESOLUTION_IDS.skip) {
@@ -169,10 +174,6 @@ export function buildStyleGroupItems(
     }
     if (resolution.id === STYLE_GROUP_RESOLUTION_IDS.ignore) {
       actions.ignoreGroup?.(summary);
-      return;
-    }
-    if (resolution.id === STYLE_GROUP_RESOLUTION_IDS.next) {
-      actions.nextGroup?.(summary);
       return;
     }
     if (!resolution.id.startsWith(STYLE_GROUP_RESOLUTION_IDS.optionPrefix)) return;

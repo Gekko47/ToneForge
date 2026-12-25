@@ -4,9 +4,9 @@ import { Button } from "@fluentui/react-components";
 import SemanticReviewScope from "../components/semantic/SemanticReviewScope";
 import { Breadcrumb } from "../shell";
 import { parentRoute } from "../routes";
-import SemanticAssessmentView from "../components/semantic/SemanticAssessmentView";
-import SemanticRewriteComparison from "../components/semantic/SemanticRewriteComparison";
-import PreservationSummary from "../components/semantic/PreservationSummary";
+import RevisionSheet from "../components/semantic/RevisionSheet";
+import { useTrackedEditingSwitch } from "../workspace/useTrackedEditingSwitch";
+import { validatePreservation } from "../../analysis/semantic/preservationValidator";
 import { semanticGate, type SemanticGateInput } from "../semantic/gates";
 import { deriveSemanticAnnouncement } from "../state/semanticAnnouncement";
 import { useShellAnnouncementOnChange } from "../shell/announcementContext";
@@ -23,6 +23,7 @@ import {
 } from "../../analysis/semantic/session";
 import {
   reviewDomainFor,
+  unpreservedFlags,
   type SemanticReviewResult,
   type StageTimings,
 } from "../../analysis/semantic/contracts";
@@ -54,10 +55,9 @@ import type { LlmAttemptTiming } from "../../ai/providers/LlmProvider";
  *
  * **Review-first, not rewrite-first.** The old tab led with "Propose rewrite" and
  * treated the assessment as decoration on the result. The order here is the order
- * the decision is made in — what you pointed at, how it reads against your style,
- * what would change, what the local check found — and only then the three
- * controls. A user who reads only the first three sections can already decide, and
- * "Keep original" is as available as "Apply".
+ * the decision is made in — how it reads against your style, what would change,
+ * what the local check found — above a footer that stays in view, so "Keep
+ * original" is as available as "Apply".
  *
  * **Nothing is sent without a click.** The selection is read on mount and on
  * pane visibility changes, and the optional document-selection watcher follows
@@ -211,6 +211,9 @@ export default function SemanticReview({
   const [reviewing, setReviewing] = React.useState(false);
   const [applying, setApplying] = React.useState(false);
   const [acknowledged, setAcknowledged] = React.useState(false);
+  /** The author's edit of the proposed wording, or `null` while it is as proposed. */
+  const [edited, setEdited] = React.useState<string | null>(null);
+  const tracked = useTrackedEditingSwitch();
   /**
    * The session, mirrored locally from the prop the pane holds.
    *
@@ -363,6 +366,7 @@ export default function SemanticReview({
        */
       setResult(null);
       setAcknowledged(false);
+      setEdited(null);
       return;
     }
     /*
@@ -412,7 +416,23 @@ export default function SemanticReview({
    * acknowledgement. Computed once here, so the button and the sentence beside it
    * read the same answer.
    */
-  const applyConcern = result === null ? null : applyConcernFor(result);
+  const proposed = result?.proposedRevision;
+  const revisedText = edited ?? proposed ?? "";
+  /*
+   * Edited wording passes the same local check as the model's before it can be
+   * applied. The model's meaning flags were about its own text, so a `false`
+   * still asks for the tick.
+   */
+  const checked: SemanticReviewResult | null =
+    result === null || edited === null || scope === null
+      ? result
+      : {
+          ...result,
+          proposedRevision: edited,
+          preservation: validatePreservation(scope.anchor.selectedText, edited),
+          actionable: unpreservedFlags(result.meaningPreservation).length === 0,
+        };
+  const applyConcern = checked === null ? null : applyConcernFor(checked);
   const consent = settings.semanticOptIn === true;
   const gateInput: SemanticGateInput = {
     consent,
@@ -484,6 +504,7 @@ export default function SemanticReview({
     setFailure(null);
     setFailureDetail(null);
     setAcknowledged(false);
+    setEdited(null);
     setStage("input_validation");
     // One id for the attempt, shared by the engine, the telemetry and the report, so
     // a support report and a log line name the same run.
@@ -575,7 +596,8 @@ export default function SemanticReview({
       const outcome = await applyApprovedSemanticRevision({
         revision: {
           original: scope.anchor.selectedText,
-          revised: result.proposedRevision,
+          revised: revisedText,
+          ...(edited === null ? {} : { source: "user" as const }),
           anchor: scope.anchor,
           coversWholeParagraph: scope.coversWholeParagraph,
           rationale: result.rationale,
@@ -652,11 +674,12 @@ export default function SemanticReview({
       profileRevision: liveSession.profileRevision,
       outcome: "kept_original",
       at: new Date().toISOString(),
-      preservationPassed: result?.preservation.pass ?? false,
+      preservationPassed: checked?.preservation.pass ?? false,
       selectionWordCount: scope?.wordCount ?? 0,
     });
     setResult(null);
     setAcknowledged(false);
+    setEdited(null);
     commitSession(advanceSession(liveSession, "kept_original", new Date().toISOString()));
     setStatus("Kept your original. Nothing was written to the document.");
   }
@@ -742,22 +765,11 @@ export default function SemanticReview({
   }
 
   const progress = reviewing ? stageLabel(stage) : null;
-  const applyBlocker = !applyGate.allowed ? applyGate.blocker : null;
-  const regenerateBlocker = !regenerateGate.allowed ? regenerateGate.blocker : null;
-  const keepBlocker = !keepGate.allowed ? keepGate.blocker : null;
+  const emptyRevision = proposed !== undefined && revisedText.trim().length === 0;
   const recoveryNeedsReview =
     failure !== null &&
     (failure.recovery.kind === "retry" || failure.recovery.kind === "regenerate");
   const recoveryBlocked = recoveryNeedsReview && !reviewGate.allowed;
-  const pendingBlockers = Array.from(
-    new Set(
-      [applyBlocker, regenerateBlocker, keepBlocker].filter(
-        (blocker): blocker is string => blocker !== null,
-      ),
-    ),
-  );
-  const blockerId = (blocker: string | null): string | undefined =>
-    blocker === null ? undefined : `tf-semantic-blocker-${pendingBlockers.indexOf(blocker)}`;
 
   const announcement = deriveSemanticAnnouncement({
     status,
@@ -837,6 +849,57 @@ export default function SemanticReview({
         </p>
       )}
 
+      {result !== null && (
+        <RevisionSheet
+          original={scope?.anchor.selectedText ?? ""}
+          assessment={result.assessment}
+          refusalReason={result.refusalReason}
+          revision={
+            checked === null || proposed === undefined
+              ? undefined
+              : {
+                  text: revisedText,
+                  edited: edited !== null,
+                  onEdit: (text) => {
+                    setEdited(text === proposed ? null : text);
+                    setAcknowledged(false);
+                  },
+                  onRestore: () => {
+                    setEdited(null);
+                    setAcknowledged(false);
+                  },
+                  report: checked.preservation,
+                  meaning: checked.meaningPreservation,
+                  needsTick:
+                    applyConcern !== null &&
+                    !applyConcern.hard &&
+                    applyConcern.acknowledgementRequired,
+                  acknowledged,
+                  onAcknowledge: setAcknowledged,
+                  applying,
+                  regenerating: reviewing,
+                  apply: {
+                    disabled: !applyGate.allowed || applying || emptyRevision,
+                    blocker: emptyRevision ? "Write the revision first." : applyGate.blocker,
+                    onPress: () => void applyRevision(),
+                  },
+                  keep: {
+                    disabled: !keepGate.allowed,
+                    blocker: keepGate.blocker,
+                    onPress: keepOriginal,
+                  },
+                  regenerate: {
+                    disabled: !regenerateGate.allowed,
+                    blocker: regenerateGate.blocker,
+                    onPress: regenerate,
+                  },
+                  trackedOff: tracked.trackedOff,
+                }
+          }
+        />
+      )}
+
+      {/* Below the decision once there is one, so the sheet leads. */}
       <SemanticReviewScope
         scope={scope}
         tracking={trackingSelection}
@@ -854,91 +917,6 @@ export default function SemanticReview({
       <div className="tf-actions">
         <Button onClick={onOpenSemanticStyle}>Semantic Style</Button>
       </div>
-
-      {result !== null && (
-        <>
-          <SemanticAssessmentView assessment={result.assessment} />
-
-          {result.proposedRevision === undefined ? (
-            <section aria-labelledby="tf-semantic-nothing">
-              <h2 id="tf-semantic-nothing">Nothing to change</h2>
-              <p className="tf-sub">{result.refusalReason ?? "The model proposed no revision."}</p>
-            </section>
-          ) : (
-            <>
-              <SemanticRewriteComparison
-                original={scope?.anchor.selectedText ?? ""}
-                revised={result.proposedRevision}
-                unchanged={
-                  result.proposedRevision.trim() === (scope?.anchor.selectedText ?? "").trim()
-                }
-              />
-
-              <PreservationSummary
-                report={result.preservation}
-                meaning={result.meaningPreservation}
-                acknowledged={acknowledged}
-                onAcknowledge={setAcknowledged}
-              />
-
-              {result.refusalReason !== undefined && (
-                <p className="tf-debug-warning">{result.refusalReason}</p>
-              )}
-
-              {/*
-                Each disabled action's reason sits above the action group, not
-                below it where a reader only reached it after the buttons, and
-                each control points at the blocker that actually disabled it.
-                Distinct reasons get distinct ids; a shared reason (such as a
-                request in flight) is rendered once and referenced by each
-                control it explains.
-              */}
-              {pendingBlockers.map((blocker, index) => (
-                <p key={blocker} id={`tf-semantic-blocker-${index}`} className="tf-sub">
-                  {blocker}
-                </p>
-              ))}
-
-              <div className="tf-pending-actions">
-                <Button
-                  appearance="primary"
-                  disabled={!applyGate.allowed || applying}
-                  onClick={() => void applyRevision()}
-                  aria-describedby={
-                    !applyGate.allowed || applying ? blockerId(applyGate.blocker) : undefined
-                  }
-                >
-                  {applying ? "Applying…" : "Apply revision"}
-                </Button>
-                <Button
-                  disabled={!regenerateGate.allowed}
-                  onClick={regenerate}
-                  aria-describedby={
-                    !regenerateGate.allowed ? blockerId(regenerateGate.blocker) : undefined
-                  }
-                >
-                  {reviewing ? "Asking again…" : "Regenerate review"}
-                </Button>
-                {/*
-                  Keep original, offered with the same weight as Apply.
-
-                  Spec §23 asks for an explicit way to decline. It is a real
-                  decision — it records the outcome — and hiding it behind
-                  "Regenerate" would leave "do not change this" expressible only by
-                  closing the pane.
-                */}
-                <Button
-                  disabled={!keepGate.allowed}
-                  onClick={keepOriginal}
-                  aria-describedby={!keepGate.allowed ? blockerId(keepGate.blocker) : undefined}
-                >
-                  Keep original
-                </Button>
-              </div>
-            </>
-          )}
-        </>
-      )}
     </div>
   );
 }

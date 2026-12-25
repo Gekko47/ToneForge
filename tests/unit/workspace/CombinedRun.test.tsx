@@ -92,7 +92,7 @@ function open(): void {
         <WorkspaceRoute
           page="workspace"
           hasProfile={false}
-          onBack={() => undefined}
+          onNavigate={() => undefined}
           onOpenProfile={() => undefined}
           onOpenSettings={() => undefined}
         />
@@ -103,6 +103,10 @@ function open(): void {
 
 async function send(): Promise<void> {
   await userEvent.setup().click(await screen.findByRole("button", { name: SEND }));
+}
+
+async function press(name: string): Promise<void> {
+  await userEvent.setup().click(await screen.findByRole("button", { name }));
 }
 
 describe("one Send over the AI engines", () => {
@@ -126,17 +130,18 @@ describe("one Send over the AI engines", () => {
 
     await send();
 
-    await waitFor(() => expect(screen.getByRole("button", { name: SEND })).toBeEnabled());
+    expect(await screen.findByRole("button", { name: "Review again" })).toBeInTheDocument();
     expect(mocks.runConsistencyReview).toHaveBeenCalledTimes(substance ? 1 : 0);
     expect(calls().length > 0).toBe(tone);
   });
 
-  it("offers nothing to send until an engine is allowed", async () => {
+  it("is one line, with nothing to send, until an engine is allowed", async () => {
     consent(false, false);
     open();
 
-    expect(await screen.findByRole("switch", { name: "Allow Tone" })).toBeInTheDocument();
-    expect(screen.getByRole("switch", { name: "Allow Substance" })).toBeInTheDocument();
+    await press("Add Tone and Substance ›");
+    expect(screen.getByRole("button", { name: "Allow Tone" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Allow Substance" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: SEND })).toBeNull();
     expect(calls()).toHaveLength(0);
   });
@@ -146,16 +151,16 @@ describe("one Send over the AI engines", () => {
     mocks.connected = false;
     open();
 
-    expect(
-      await screen.findByRole("button", { name: "Connect an AI provider" }),
-    ).toBeInTheDocument();
+    await press("Add Tone and Substance ›");
+    expect(screen.getByRole("button", { name: "Connect an AI provider" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: SEND })).toBeNull();
   });
 
   it("leaves an unticked engine out", async () => {
     consent(true, true);
     open();
-    await userEvent.setup().click(await screen.findByRole("checkbox", { name: "Tone" }));
+    await press("Options");
+    await userEvent.setup().click(screen.getByRole("checkbox", { name: "Tone: how it sounds" }));
 
     await send();
 
@@ -173,7 +178,7 @@ describe("one Send over the AI engines", () => {
     expect(
       await screen.findByText("Substance did not finish: provider unavailable"),
     ).toBeInTheDocument();
-    expect(await screen.findByRole("region", { name: "Tone coverage" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("tab", { name: /Tone [1-9]/ })).toBeVisible());
     const toneCalls = calls().length;
     await userEvent.setup().click(screen.getByRole("button", { name: "Try Substance again" }));
     await waitFor(() => expect(mocks.runConsistencyReview).toHaveBeenCalledTimes(2));
@@ -186,7 +191,8 @@ describe("one Send over the AI engines", () => {
     open();
     await send();
 
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Stop AI re-checks" }));
+    await press("Review again");
+    await press("Stop AI re-checks");
 
     expect(screen.queryByRole("button", { name: "Stop AI re-checks" })).toBeNull();
     expect(screen.queryByText(/quality score|overall score|passed|failed review/i)).toBeNull();

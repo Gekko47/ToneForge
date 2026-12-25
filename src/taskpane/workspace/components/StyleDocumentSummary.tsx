@@ -1,5 +1,5 @@
 /**
- * Document style summary above the Style lens queue (Batch 23 / R:B2.13).
+ * The *Document style* sheet's rows (Batch 23 / R:B2.13).
  *
  * One row per variant group: what the document uses, what the profile expects
  * and a status in words. Non-consistent rows sort first and open their group
@@ -19,10 +19,6 @@ const useStyles = makeStyles({
     display: "flex",
     flexDirection: "column",
     gap: tokens.spacingVerticalS,
-  },
-  heading: {
-    margin: 0,
-    fontSize: tokens.fontSizeBase400,
   },
   list: {
     listStyleType: "none",
@@ -110,7 +106,6 @@ export default function StyleDocumentSummary({
   const ordered = orderSummaryRows(rows);
   return (
     <section className={styles.root} aria-label="Document style summary">
-      <h2 className={styles.heading}>Document style</h2>
       <ul className={styles.list}>
         {ordered.map((row) => {
           const selected = row.groupKey === selectedKey;

@@ -1052,7 +1052,7 @@ the user had not yet seen.
 ### Decision
 
 The task pane offers **one** AI Review, and it is the cross-report consistency
-check. [`AiReviewSection`](../src/taskpane/components/AiReviewSection.tsx) owns the
+check. `AiReviewSection` owns the
 whole ladder — disclosure, one consent-gated action, preflight, progress, results —
 and renders exactly one prerequisite hint.
 
@@ -1095,7 +1095,7 @@ consent: `consistencyReviewConsent` is still stored separately, still defaults t
 `false`, and is still not implied by `semanticOptIn` or anything else. A future
 change that lets one consent enable another would contradict ADR-0052, not this ADR.
 
-- Evidence: [`AiReviewSection.tsx`](../src/taskpane/components/AiReviewSection.tsx),
+- Evidence: `AiReviewSection.tsx`,
   [`Dashboard.tsx`](../src/taskpane/shell/PaneRouter.tsx),
   [`taskpaneNavigation.ts`](../src/shared/office/taskpaneNavigation.ts),
   [`commandDefinitions.json`](../src/commands/commandDefinitions.json),
@@ -5893,8 +5893,8 @@ uses (ADR-0031), applied to the theme layer itself.
     host behaviour (ADR-0051).
 - **Evidence**: [`src/taskpane/shell/PaneRouter.tsx`](../src/taskpane/shell/PaneRouter.tsx)
   (`overlayAccept`, `overlayAcceptAll`);
-  [`src/taskpane/components/FindingDetailOverlay.tsx`](../src/taskpane/components/FindingDetailOverlay.tsx);
-  [`tests/unit/taskpane/components/findingDetailOverlay.test.tsx`](../tests/unit/taskpane/components/findingDetailOverlay.test.tsx).
+  `src/taskpane/components/FindingDetailOverlay.tsx`;
+  `tests/unit/taskpane/components/findingDetailOverlay.test.tsx`.
 
 ## ADR-0142 — React 18 is replaced by React 19, and `inert` is a supported attribute
 
@@ -6483,7 +6483,7 @@ so it survives a repair that throws.
     asked whether its own output is safe will say yes.
 - **Evidence**: [`src/taskpane/semantic/applyConcern.ts`](../src/taskpane/semantic/applyConcern.ts);
   [`src/taskpane/pages/SemanticReview.tsx`](../src/taskpane/pages/SemanticReview.tsx);
-  [`src/taskpane/components/semantic/PreservationSummary.tsx`](../src/taskpane/components/semantic/PreservationSummary.tsx);
+  `src/taskpane/components/semantic/PreservationSummary.tsx`;
   [`src/taskpane/semantic/gates.ts`](../src/taskpane/semantic/gates.ts);
   [`tests/unit/taskpane/semantic/applyConcern.test.ts`](../tests/unit/taskpane/semantic/applyConcern.test.ts);
   [`tests/unit/taskpane/semantic/gates.test.ts`](../tests/unit/taskpane/semantic/gates.test.ts).
@@ -6652,8 +6652,8 @@ so it survives a repair that throws.
     category no rule can emit.
 - **Evidence**: [`src/taskpane/findingLabels.ts`](../src/taskpane/findingLabels.ts);
   [`src/taskpane/findingsByType.ts`](../src/taskpane/findingsByType.ts);
-  [`src/taskpane/components/FindingDetail.tsx`](../src/taskpane/components/FindingDetail.tsx);
-  [`src/taskpane/components/FindingDetailOverlay.tsx`](../src/taskpane/components/FindingDetailOverlay.tsx);
+  `src/taskpane/components/FindingDetail.tsx`;
+  `src/taskpane/components/FindingDetailOverlay.tsx`;
   [`tests/unit/taskpane/findingLabels.test.ts`](../tests/unit/taskpane/findingLabels.test.ts); ADR-0124, ADR-0154.
 
 ## ADR-0156 — A half-open range is made inclusive at the `Range.set` boundary
@@ -7664,6 +7664,13 @@ run start:desktop:json -- --app Word` exited **1** with the actionable
   [architecture](architecture.md),
   [three-engine coverage matrix](three-engine-coverage-matrix.md),
   [owner decisions](../plans/decisions.md); ADR-0045, ADR-0061, ADR-0096.
+- **Amendment (2026-12-25, UX-1)**: The workspace's _All_ tab may list items from
+  the three engines together under shared priority headings. This is presentation
+  only: each item keeps the priority its own engine gave it, every row names its
+  lens, order within a heading is fixed by lens and document position, and no
+  cross-engine score or ranking is computed. Reports stay separate, and the
+  coordinator still never produces a flattened finding stream. Not yet
+  implemented.
 
 ## ADR-0162 — Review workspace, one issue model, one vocabulary
 
@@ -7691,6 +7698,11 @@ run start:desktop:json -- --app Word` exited **1** with the actionable
   its own trigger.
 - **Affected batches**: 12, 17, 23, 42, 50, 57 (W2.3, W2.7, W3.5, W4.10, W5.5,
   W6.3).
+- **Amendment (2026-12-25, UX-1 and UX-4)**: _All_ groups items by priority as
+  amended in ADR-0161; option (B), merging results, stays rejected. Substance's
+  _Neither: investigate_ is folded into _Acknowledge and skip_ with an optional
+  note, so these items count as resolved. Not yet implemented; see the
+  [findings UX specification](../plans/toneforge-findings-ux-spec.md).
 
 ## ADR-0163 — One AI run panel; an affirmative Send action replaces the unchecked per-run box
 
@@ -7930,3 +7942,27 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   [`variantSnapshotBudget.test.ts`](../tests/unit/core/state/variantSnapshotBudget.test.ts),
   [`profileSnapshot.test.ts`](../tests/unit/core/domain/profileSnapshot.test.ts),
   [`profileSnapshotMigration.test.ts`](../tests/unit/core/state/profileSnapshotMigration.test.ts).
+
+## ADR-0170 — Findings panes: one list, an in-page sheet, and the decisions built into it
+
+- **Status**: Accepted (2026-12-25). The code follows
+  [the findings UX specification](../plans/toneforge-findings-ux-spec.md). UX-1 and UX-4 are owner-approved;
+  the owner's verdict on UX-2, UX-3, UX-5, UX-6 and UX-8 is **built**. UX-7 is pending.
+- **Context**: Findings started far down the page, each lens behaved differently and several defects made a
+  decision impossible to finish (specification §1).
+- **Decision**:
+  - One page with four lens tabs; the list stays mounted and a finding opens as an in-page `<section>`, not a
+    modal, so the shell's one live region (ADR-0062) is never hidden from assistive technology.
+  - While a review page is open the document observer is suspended: it reports a content change and runs no
+    review of its own.
+  - **UX-2**: an exact, safe change can be made from its list row, on a button that names it.
+  - **UX-3**: the sheet advances after every successful decision, document changes included (ADR-0141).
+  - **UX-5**: before any AI consent, _Review document_ shows the AI run as one line.
+  - **UX-6**: ADR-0164's _I'll fix it myself_ reads **Fix it myself**.
+  - **UX-8**: _Back to Home_ is an icon button in the pane header on these pages.
+  - **UX-7** is not built: _Not an issue_ lasts for the session, and its wording says so.
+- **Consequences**: Each of these decisions is a local change to one surface. ADR-0005, ADR-0058 and the
+  consent gates are unchanged, and nothing new is persisted. A shared in-flight document snapshot
+  (specification R4) was measured, showed no gain and was not kept.
+- **Evidence**: tests under `tests/unit/workspace` and `tests/journeys`. Nothing here is Word-host or
+  screen-reader evidence; see [manual verification](manual-verification.md).

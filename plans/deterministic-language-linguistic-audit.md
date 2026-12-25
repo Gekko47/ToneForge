@@ -261,7 +261,7 @@ Approve that does nothing**. C1 removes this class; C5 asserts it.
 ### 6.4 Findings pane presentation
 
 - A `correctionAvailable: false` finding renders **without an Approve button** —
-  [`FindingDetail.tsx:182`](src/taskpane/components/FindingDetail.tsx:182) omits
+  `FindingDetail.tsx:182` omits
   it rather than disabling it, leaving "Go to text".
 - The refusal sentence is [`unapprovableReason()`](src/taskpane/approvalControls.ts:19).
 - Because language findings set no reason (G4), every one — a missing term, a

@@ -10,9 +10,12 @@ export const TONE_RESOLUTION_IDS = {
   skip: "tone-skip",
   notIssue: "tone-not-issue",
   updateStandard: "tone-update-standard",
+  goTo: "tone-go-to",
 } as const;
 
 export interface ToneItemActions {
+  /** Move to one of the quoted passages: 0 is this one, 1 the compared one. */
+  goTo?: (issue: ToneIssue, passage: number) => void;
   fixMyself?: (issue: ToneIssue) => void;
   replace?: (issue: ToneIssue) => void;
   skip?: (issue: ToneIssue) => void;
@@ -53,11 +56,23 @@ function option(
 /** The wording ladder: the author's own routes first (v2 §3.9). */
 function resolutionsFor(issue: ToneIssue, actions: ToneItemActions): ResolutionOption[] {
   const excerpt = issue.evidence[0]?.excerpt ?? "";
+  const goTo = (index: number): ResolutionOption => ({
+    ...option(
+      `${TONE_RESOLUTION_IDS.goTo}:${index}`,
+      "edit",
+      "Go to",
+      "Move to this passage in the document.",
+      actions.goTo !== undefined,
+    ),
+    placement: "passage",
+    passage: index,
+  });
+  const compared = issue.comparisonEvidence.length > 0;
   const options: ResolutionOption[] = [
     option(
       TONE_RESOLUTION_IDS.fixMyself,
       "edit",
-      "I’ll fix it myself",
+      "Fix it myself",
       "Go to the passage and edit it in the document.",
       actions.fixMyself !== undefined,
     ),
@@ -71,34 +86,40 @@ function resolutionsFor(issue: ToneIssue, actions: ToneItemActions): ResolutionO
       ),
       preview: () => Promise.resolve({ before: excerpt, after: excerpt }),
     },
-    option(
-      TONE_RESOLUTION_IDS.skip,
-      "acknowledge",
-      "Acknowledge and skip",
-      "Mark this as seen and leave the document unchanged.",
-      actions.skip !== undefined,
-    ),
+    {
+      ...option(
+        TONE_RESOLUTION_IDS.skip,
+        "acknowledge",
+        "Acknowledge and skip",
+        "Mark this as seen and leave the document unchanged.",
+        actions.skip !== undefined,
+      ),
+      placement: "quiet",
+    },
     {
       ...option(
         TONE_RESOLUTION_IDS.notIssue,
         "notIssue",
         "Not an issue",
-        "Dismiss this difference as intended.",
+        "Dismiss this difference as intended, for this session.",
         actions.notIssue !== undefined,
       ),
-      overflow: true,
+      placement: "quiet",
     },
+    goTo(0),
+    ...(compared ? [goTo(1)] : []),
   ];
-  if (issue.comparedWith === "profile") {
+  // Offered only once it can run; a permanently disabled control is noise.
+  if (issue.comparedWith === "profile" && actions.updateStandard !== undefined) {
     options.push({
       ...option(
         TONE_RESOLUTION_IDS.updateStandard,
         "updateStandard",
         "Update standard",
         "Change the expected tone in your profile.",
-        actions.updateStandard !== undefined,
+        true,
       ),
-      overflow: true,
+      placement: "about",
     });
   }
   return options;
@@ -126,7 +147,7 @@ function passagesFor(entry: ToneViewIssue): ReviewPassage[] {
   const [first] = issue.evidence;
   const [compared] = issue.comparisonEvidence;
   return [
-    passage("this", section, first?.excerpt ?? "", first),
+    passage("this", section.trim() || "This passage", first?.excerpt ?? "", first),
     compared === undefined
       ? passage(
           "compared",
@@ -163,6 +184,7 @@ function itemFor(entry: ToneViewIssue, actions: ToneItemActions): ReviewItem {
     summary: view.description,
     whyItMatters: view.whyItMatters,
     passages: passagesFor(entry),
+    location: entry.section.trim() || "In the text",
     resolutions: resolutionsFor(issue, actions),
     recheck: {
       mode: "local",
@@ -170,7 +192,7 @@ function itemFor(entry: ToneViewIssue, actions: ToneItemActions): ReviewItem {
         actions.recheck?.(issue) ?? Promise.resolve({ ...RECHECK_FALLBACK }),
     },
     related: [],
-    details: { title: "Why it differs", rows },
+    details: { title: "What was checked", rows },
   };
 }
 
@@ -189,7 +211,12 @@ export function buildToneItems(view: ToneView, actions: ToneItemActions = {}): T
     items: entries.map((entry) => itemFor(entry, actions)),
     onResolution: (item, resolution): void => {
       const issue = byKey.get(item.key);
-      if (issue !== undefined) handlers[resolution.id]?.(issue);
+      if (issue === undefined) return;
+      if (resolution.id.startsWith(TONE_RESOLUTION_IDS.goTo)) {
+        actions.goTo?.(issue, resolution.passage ?? 0);
+        return;
+      }
+      handlers[resolution.id]?.(issue);
     },
   };
 }

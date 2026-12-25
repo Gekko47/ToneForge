@@ -325,6 +325,10 @@ const WORKSPACE_SERVICE_ALLOWLISTS = [
     modules: ["reformat/styleResolutionApply"],
   },
   {
+    file: "findingApplyService.ts",
+    modules: ["reformat/findingApply"],
+  },
+  {
     file: "semanticService.ts",
     modules: [
       "analysis/semantic/semanticReviewEngine",

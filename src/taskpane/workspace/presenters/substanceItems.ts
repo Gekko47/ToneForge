@@ -5,7 +5,9 @@ import type { Confidence, ReviewItem, ReviewPassage } from "../reviewItem";
 import {
   leadOf,
   resolutionsFor,
+  sectionOf,
   SUBSTANCE_RESOLUTION_IDS,
+  UNLOCATABLE_REASON,
   type StatementSide,
   type SubstanceItemActions,
 } from "./substanceOptions";
@@ -42,7 +44,11 @@ function sectionLabel(section: string, fallback: string): string {
   return trimmed.length > 0 ? trimmed : fallback;
 }
 
-function passageOf(issue: ConsistencyIssue, side: StatementSide): ReviewPassage {
+function passageOf(
+  issue: ConsistencyIssue,
+  side: StatementSide,
+  value: string | undefined,
+): ReviewPassage {
   const index = side === "left" ? 0 : 1;
   const label = sectionLabel(
     side === "left" ? issue.evidence.sectionLeft : issue.evidence.sectionRight,
@@ -57,11 +63,16 @@ function passageOf(issue: ConsistencyIssue, side: StatementSide): ReviewPassage 
     locator.startOffset = range.start;
     locator.endOffset = range.end;
   }
+  const excerpt = raw.trim().slice(0, MAX_EXCERPT);
   return {
     role: side === "left" ? "this" : "compared",
     label,
-    excerpt: raw.trim().slice(0, MAX_EXCERPT),
+    excerpt,
     locator,
+    ...(value === undefined || !excerpt.includes(value)
+      ? {}
+      : { marks: [[excerpt.indexOf(value), excerpt.indexOf(value) + value.length]] }),
+    ...(issue.ranges === undefined ? { unavailable: UNLOCATABLE_REASON } : {}),
   };
 }
 
@@ -115,19 +126,18 @@ function detailsFor(group: ConsistencyIssueGroup, lead: ConsistencyIssue): Revie
   return { title: "What was checked", rows };
 }
 
-const SECTIONS = {
-  conflict: { title: "Conflicts: decide which is correct", collapsed: false },
-  differs: { title: "Differs from the rest of the document", collapsed: false },
-  possible: { title: "Possible conflicts", collapsed: true },
+const BANNERS = {
+  conflict: "Conflicts: decide which is correct",
+  differs: "Differs from the rest of the document",
+  possible: "Possible conflicts",
 } as const;
 
 function comparisonFor(lead: ConsistencyIssue): Partial<ReviewItem> {
   const view = lead.comparison;
   if (view === undefined || view.verdictClass === "explained") return {};
   return {
-    section: { ...SECTIONS[view.verdictClass] },
     comparison: {
-      banner: SECTIONS[view.verdictClass].title,
+      banner: BANNERS[view.verdictClass],
       confidence: view.confidence.sentence,
       positions: view.positions.map((position) => ({
         value: position.value,
@@ -144,19 +154,48 @@ function comparisonFor(lead: ConsistencyIssue): Partial<ReviewItem> {
   };
 }
 
+/** Plain words for how the difference was confirmed (findings UX §5.7). */
+function confidenceWordsOf(issue: ConsistencyIssue): string | undefined {
+  const verification = issue.verification;
+  if (verification === undefined) return undefined;
+  if (verification.tier === "direct") return "Found by comparison";
+  if (verification.tier === "possible") return "Possible";
+  return verification.confidence === "high" ? "Two models agree" : "Checked twice";
+}
+
+function locationFor(lead: ConsistencyIssue): string {
+  const left = sectionOf(lead, "left");
+  const right = sectionOf(lead, "right");
+  if (left === right) return left;
+  return `${left} and ${right.replace(/^Section /, "")}`;
+}
+
 function itemFor(group: ConsistencyIssueGroup, actions: SubstanceItemActions): ReviewItem {
   const lead = leadOf(group);
+  const values = actions.values?.(lead) ?? null;
+  const chosen = actions.chosen?.(group) ?? null;
+  const alignment = actions.alignment?.(group) ?? null;
+  const words = confidenceWordsOf(lead);
+  const notice =
+    chosen === null
+      ? "Which is right?"
+      : alignment?.status === "refused"
+        ? alignment.reason
+        : undefined;
   return {
     key: group.key,
     engine: "substance",
     itemClass: lead.checkId,
     priority: SEVERITY_PRIORITY[lead.severity],
     confidence: lead.verification?.confidence ?? confidenceOf(lead),
+    ...(words === undefined ? {} : { confidenceLabel: words }),
     headline: lead.comparison?.headline ?? group.title,
     summary: lead.comparison?.nextStep ?? lead.detail,
     whyItMatters: ADVISORY,
     ...comparisonFor(lead),
-    passages: [passageOf(lead, "left"), passageOf(lead, "right")],
+    ...(notice === undefined ? {} : { notice }),
+    passages: [passageOf(lead, "left", values?.[0]), passageOf(lead, "right", values?.[1])],
+    location: locationFor(lead),
     resolutions: resolutionsFor(group, actions),
     recheck: recheckFor(group, actions),
     related: [],
@@ -184,9 +223,6 @@ export function buildSubstanceItems(
       case SUBSTANCE_RESOLUTION_IDS.statementB:
         actions.chooseStatement?.(group, "right");
         return;
-      case SUBSTANCE_RESOLUTION_IDS.investigate:
-        actions.investigate?.(group);
-        return;
       case SUBSTANCE_RESOLUTION_IDS.notConflict:
         actions.notConflict?.(group);
         return;
@@ -196,14 +232,20 @@ export function buildSubstanceItems(
       case SUBSTANCE_RESOLUTION_IDS.goToB:
         actions.goTo?.(group, "right");
         return;
-      case SUBSTANCE_RESOLUTION_IDS.makeMatch: {
+      case SUBSTANCE_RESOLUTION_IDS.makeMatch:
+        actions.makeMatch?.(group);
+        return;
+      case SUBSTANCE_RESOLUTION_IDS.changeChoice:
+        actions.changeChoice?.(group);
+        return;
+      case SUBSTANCE_RESOLUTION_IDS.fixMyself: {
         const kept = actions.chosen?.(group) ?? null;
-        if (kept !== null) actions.makeMatch?.(group, kept);
+        if (kept !== null) actions.fixMyself?.(group, kept === "left" ? "right" : "left");
         return;
       }
       case SUBSTANCE_RESOLUTION_IDS.replace: {
-        const chosen = actions.chosen?.(group) ?? null;
-        if (chosen !== null) actions.replace?.(group, chosen === "left" ? "right" : "left");
+        const kept = actions.chosen?.(group) ?? null;
+        if (kept !== null) actions.replace?.(group, kept === "left" ? "right" : "left");
         return;
       }
       case SUBSTANCE_RESOLUTION_IDS.recheckAi:

@@ -30,20 +30,14 @@ export type ItemStatus = z.infer<typeof ItemStatusSchema>;
 export const ITEM_STATUS_LABELS: Readonly<Record<ItemStatus, string>> = {
   open: "Open",
   fixed: "Fixed",
-  acknowledged: "Acknowledged",
+  acknowledged: "Skipped",
   notAnIssue: "Not an issue",
   deferred: "Deferred",
   needsRecheck: "Needs re-check",
 };
 
 /** The one decision vocabulary, in the order every lens shows it. */
-export const STANDARD_DECISIONS = [
-  "Fix",
-  "Go to",
-  "Acknowledge and skip",
-  "Not an issue",
-  "Next",
-] as const;
+export const STANDARD_DECISIONS = ["Fix", "Go to", "Acknowledge and skip", "Not an issue"] as const;
 export type StandardDecision = (typeof STANDARD_DECISIONS)[number];
 
 /** Fixed, acknowledged and not-an-issue count as resolved for progress. */

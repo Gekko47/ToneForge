@@ -116,8 +116,20 @@ async function runEngines(
   });
 }
 
-export function useCombinedRun(controllers: Controllers): CombinedRun {
-  const [selected, setSelected] = useState({ tone: true, substance: true });
+/** The engines ticked on arrival: all from *Review document*, one from its tab. */
+export type RunEntry = "all" | "style" | AiEngine;
+
+export function useCombinedRun(
+  controllers: Controllers,
+  entry: RunEntry = "all",
+  onComplete?: (engine: AiEngine) => void,
+): CombinedRun {
+  const [ticks, setTicks] = useState<Partial<Record<string, boolean>>>({});
+  const tickOf = (engine: AiEngine): boolean =>
+    ticks[`${entry}:${engine}`] ?? (entry === "all" || entry === engine);
+  const selected = { tone: tickOf("tone"), substance: tickOf("substance") };
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
   const [outcomes, setOutcomes] = useState<CombinedRun["outcomes"]>({});
   const [running, setRunning] = useState(false);
   const [granted, setGranted] = useState(false);
@@ -140,7 +152,10 @@ export function useCombinedRun(controllers: Controllers): CombinedRun {
         if (outcome.id === "style") return;
         const id = outcome.id;
         setOutcomes((current) => ({ ...current, [id]: outcome }));
-        if (outcome.status === "complete") setGranted(true);
+        if (outcome.status === "complete") {
+          setGranted(true);
+          onCompleteRef.current?.(id);
+        }
       });
     } catch (error: unknown) {
       setMessage(error instanceof Error ? error.message : String(error));
@@ -152,7 +167,7 @@ export function useCombinedRun(controllers: Controllers): CombinedRun {
 
   return {
     selected,
-    select: (engine, on) => setSelected((current) => ({ ...current, [engine]: on })),
+    select: (engine, on) => setTicks((current) => ({ ...current, [`${entry}:${engine}`]: on })),
     outcomes,
     running,
     granted,

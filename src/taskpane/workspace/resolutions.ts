@@ -40,6 +40,8 @@ export const ManualEditSchema = z
   .object({
     before: z.string(),
     location: z.string().trim().min(1),
+    /** The quoted passage that holds it, when one is quoted. */
+    passage: z.number().int().nonnegative().optional(),
     reason: z.string().trim().min(1),
   })
   .strict();
@@ -68,10 +70,39 @@ const RecheckRunSchema = z.custom<() => Promise<RecheckOutcome>>(isFunction, {
   message: "Local re-check must be a function returning RecheckOutcome",
 });
 
+/**
+ * Where an option is offered on the sheet. `decision` is the filled row (or the
+ * body, for a choice between forms), `quiet` the second footer row, `about`
+ * sits under *About this finding*, and `passage` beside one quoted passage.
+ */
+export const RESOLUTION_PLACEMENTS = ["decision", "quiet", "about", "passage"] as const;
+export const ResolutionPlacementSchema = z.enum(RESOLUTION_PLACEMENTS);
+export type ResolutionPlacement = z.infer<typeof ResolutionPlacementSchema>;
+
 export const ResolutionOptionSchema = z
   .object({
-    /** Offered from the More menu, not as a button. */
-    overflow: z.boolean().optional(),
+    /** Omitted means `decision`. */
+    placement: ResolutionPlacementSchema.optional(),
+    /** The passage a `passage` option acts on. */
+    passage: z.number().int().nonnegative().optional(),
+    /** Button text when the label is too long for one; the label describes it. */
+    shortLabel: z.string().trim().min(1).optional(),
+    /** The form a choice adopts, shown on the choice itself. */
+    formLabel: z.string().trim().min(1).optional(),
+    /** How many places the option changes. */
+    changeCount: z.number().int().nonnegative().optional(),
+    /** What the option would change, previewed on the sheet. */
+    changes: z
+      .array(
+        z
+          .object({
+            before: z.string(),
+            after: z.string(),
+            passage: z.number().int().nonnegative(),
+          })
+          .strict(),
+      )
+      .optional(),
     id: z.string().trim().min(1),
     kind: ResolutionKindSchema,
     parent: z.literal("replace").optional(),
@@ -120,6 +151,15 @@ export const ResolutionOptionSchema = z
     }
   });
 export type ResolutionOption = z.infer<typeof ResolutionOptionSchema>;
+
+export function placementOf(resolution: ResolutionOption): ResolutionPlacement {
+  return resolution.placement ?? "decision";
+}
+
+/** Whether choosing the option writes to the document. */
+export function writesDocument(resolution: ResolutionOption): boolean {
+  return resolution.kind === "apply" || resolution.kind === "replace";
+}
 
 export const RecheckSpecSchema = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("live") }).strict(),

@@ -20,7 +20,6 @@ export default function RelatedChips({ refs, onOpen }: RelatedChipsProps): React
       {refs.map((ref) => (
         <Button
           key={ref.itemId}
-          size="small"
           appearance="outline"
           title={ref.headline}
           onClick={() => onOpen(ref.itemId)}
