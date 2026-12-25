@@ -25,7 +25,7 @@ import { DisclosurePanel } from "./common";
 const useStyles = makeStyles({
   root: {
     marginTop: tokens.spacingVerticalS,
-    borderTop: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke1}`,
+    borderTop: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
     paddingTop: tokens.spacingVerticalS,
   },
   body: {

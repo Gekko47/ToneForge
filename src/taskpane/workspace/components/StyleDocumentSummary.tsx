@@ -29,6 +29,7 @@ const useStyles = makeStyles({
     flexDirection: "column",
     gap: tokens.spacingVerticalXXS,
     width: "100%",
+    boxSizing: "border-box",
     textAlign: "left",
     padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalS}`,
     border: `1px solid ${tokens.colorNeutralStroke2}`,
@@ -40,7 +41,7 @@ const useStyles = makeStyles({
   rowButton: {
     display: "flex",
     flexDirection: "column",
-    alignItems: "flex-start",
+    alignItems: "stretch",
     gap: tokens.spacingVerticalXXS,
     width: "100%",
     height: "auto",

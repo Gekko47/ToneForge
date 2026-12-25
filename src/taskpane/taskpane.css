@@ -48,6 +48,26 @@
   --tf-margin-page: 20px;
 }
 
+/* Inside the Fluent provider every colour is the Fluent theme's own, so the
+   legacy rules match the components beside them (ADR-0130). The literals above
+   only serve the surfaces drawn before the provider exists. */
+.fui-FluentProvider {
+  /* The theme colours end at this element, so it fills the pane. */
+  min-height: 100%;
+  --tf-bg: var(--colorNeutralBackground1);
+  --tf-surface: var(--colorNeutralBackground1);
+  --tf-surface-subtle: var(--colorNeutralBackground2);
+  --tf-text: var(--colorNeutralForeground1);
+  --tf-muted: var(--colorNeutralForeground2);
+  --tf-accent: var(--colorBrandForeground1);
+  --tf-accent-hover: var(--colorBrandForeground2);
+  --tf-border: var(--colorNeutralStroke2);
+  --tf-warning-bg: var(--colorStatusWarningBackground1);
+  --tf-warning-border: var(--colorStatusWarningBorder1);
+  --tf-danger: var(--colorStatusDangerForeground1);
+  --tf-success: var(--colorStatusSuccessForeground1);
+}
+
 /* `color-scheme` lets the user agent render its own widgets — select popups,
    checkboxes, scrollbars, the text-field caret — against the active theme
    instead of the light default. */
@@ -86,6 +106,8 @@ body {
 #root {
   height: 100%;
   overflow: auto;
+  /* Keeps the hidden labels inside this scroller, not stretching the page. */
+  position: relative;
 }
 
 /* The selection the user pointed at, quoted. A left rule rather than a box:
@@ -136,6 +158,11 @@ body {
   margin-top: 0;
 }
 
+/* A Fluent Card used as a plain section lines up with its neighbours. */
+.tf-section.fui-Card {
+  padding: 0;
+}
+
 .tf-section-divider {
   border-top: 1px solid var(--tf-border);
   padding-top: 12px;
@@ -161,6 +188,38 @@ body {
  *
  * A deny-list is the wrong shape here. The question is not "is this one of ours?"
  * but "is this ours?", and only the author of a control can answer that. So our
+/* Fluent's 250px floor pushes a field past an indented group in a narrow pane. */
+.fui-FluentProvider .fui-Dropdown,
+.fui-FluentProvider .fui-Combobox {
+  min-width: 0;
+}
+
+/* The one native control left, drawn like the buttons beside it. */
+input[type="file"] {
+  max-width: 100%;
+  color: var(--tf-muted);
+  font: inherit;
+  font-size: var(--tf-font-caption);
+}
+
+input[type="file"]::file-selector-button {
+  min-height: 32px;
+  margin-right: 8px;
+  padding: 5px 12px;
+  border: 1px solid var(--colorNeutralStroke1);
+  border-radius: 4px;
+  background: var(--tf-surface);
+  color: var(--tf-text);
+  font: inherit;
+  font-size: var(--tf-font-body);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+input[type="file"]::file-selector-button:hover {
+  background: var(--tf-surface-subtle);
+}
+
 /*
  * Focus-visible outline, unscoped on purpose.
  *
@@ -441,6 +500,7 @@ h4 {
   border-color: transparent;
   background: transparent;
   padding: 10px 12px;
+  justify-content: flex-start;
   text-align: left;
 }
 
@@ -493,13 +553,19 @@ h4 {
 .tf-settings-section {
   display: grid;
   gap: 12px;
+  /* The column may shrink below its longest message. */
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .tf-settings-section {
   border: 1px solid var(--tf-border);
-  border-radius: 6px;
+  border-radius: 4px;
   padding: 16px;
-  background: var(--tf-surface-subtle);
+  background: var(--tf-surface);
+}
+
+.tf-settings-section > :first-child {
+  margin-top: 0;
 }
 
 .tf-settings-section h2 {
@@ -584,7 +650,8 @@ h4 {
 @media (forced-colors: active) {
   :root,
   .tf-theme-light,
-  .tf-theme-dark {
+  .tf-theme-dark,
+  .fui-FluentProvider {
     --tf-bg: Canvas;
     --tf-surface: Canvas;
     --tf-surface-subtle: Canvas;

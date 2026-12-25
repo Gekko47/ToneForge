@@ -72,10 +72,6 @@ export interface RevisionSheetProps {
 }
 
 const useStyles = makeStyles({
-  root: {
-    paddingLeft: tokens.spacingHorizontalL,
-    paddingRight: tokens.spacingHorizontalL,
-  },
   box: { width: "100%", fontSize: tokens.fontSizeBase300 },
 });
 
@@ -153,7 +149,7 @@ function Footer({
     return action.disabled && index >= 0 ? { "aria-describedby": `${id}-${index}` } : {};
   };
   return (
-    <StickyActionBar className={shared.bleed}>
+    <StickyActionBar>
       <div className={shared.footer}>
         {reasons.map((reason, index) => (
           <p key={reason} id={`${id}-${index}`} className={shared.note}>
@@ -216,7 +212,7 @@ export default function RevisionSheet({
   const warnings = revision?.report.warnings ?? [];
 
   return (
-    <section className={`${styles.root} ${shared.stack}`} aria-labelledby={titleId}>
+    <section className={shared.stack} aria-labelledby={titleId}>
       <h2 id={titleId} className={shared.title}>
         {revision === undefined ? "Nothing to change" : "Suggested revision"}
       </h2>

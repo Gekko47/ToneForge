@@ -16,14 +16,10 @@ export interface PageContainerProps extends React.HTMLAttributes<HTMLDivElement>
 }
 
 /**
- * The page body (full-bleed).
+ * A column with the pane's vertical rhythm.
  *
- * It owns only the vertical rhythm between a page's top-level elements; it adds
- * **no horizontal inset**. Every page rings edge-to-edge so the sticky bar and
- * each card reach the pane's own edge, and every surface owns its own padding
- * rather than stacking a shell gutter on top of it — the "double padding" that
- * inset every screen on all four sides. The sticky bar supplies the one inset a
- * full-bleed bar still needs ([`taskpane.css`](../taskpane.css:800)).
+ * It adds no horizontal inset of its own: the shell applies the one side margin
+ * to the page body, so the header bar can still reach the pane's edges.
  *
  * It is a plain `<div>`, not a `<main>`: the shell owns the single `<main>`
  * landmark, and a page that rendered its own would nest two. Extra attributes

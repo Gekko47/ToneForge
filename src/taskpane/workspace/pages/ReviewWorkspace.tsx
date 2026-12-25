@@ -47,8 +47,6 @@ const useStyles = makeStyles({
     display: "flex",
     flexDirection: "column",
     gap: tokens.spacingVerticalM,
-    paddingLeft: tokens.spacingHorizontalL,
-    paddingRight: tokens.spacingHorizontalL,
   },
   list: { display: "flex", flexDirection: "column", gap: tokens.spacingVerticalS },
   links: { display: "flex", flexDirection: "column", alignItems: "flex-start" },

@@ -12,6 +12,8 @@ const useStyles = makeStyles({
     flexWrap: "wrap",
     padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalL}`,
     backgroundColor: tokens.colorNeutralBackground2,
+    marginLeft: `calc(-1 * ${tokens.spacingHorizontalL})`,
+    marginRight: `calc(-1 * ${tokens.spacingHorizontalL})`,
     borderTop: `1px solid ${tokens.colorNeutralStroke2}`,
   },
   summary: {

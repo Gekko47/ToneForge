@@ -311,7 +311,7 @@ export default function ReplacementView({
           onChange={(_event, data) => setAcknowledged(data.checked === true)}
         />
       ) : null}
-      <StickyActionBar className={shared.bleed}>
+      <StickyActionBar>
         <div className={shared.footer}>{footer()}</div>
       </StickyActionBar>
     </div>
