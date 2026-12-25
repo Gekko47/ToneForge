@@ -3,7 +3,7 @@
 > Historical execution plan. The authoritative current status and sequencing are
 > in [`ROADMAP.md`](../ROADMAP.md). This file records the original plan only.
 
-Source of truth: [`ROADMAP.md`](ROADMAP.md:21), [`docs/stages/07-settings-ui.md`](docs/stages/07-settings-ui.md:1), [`docs/stages/08-style-sample.md`](docs/stages/08-style-sample.md:1), [`docs/stages/09-deterministic-metrics.md`](docs/stages/09-deterministic-metrics.md:1), [`docs/stages/10-style-profiler.md`](docs/stages/10-style-profiler.md:1), [`docs/stages/11-editable-profile-ui.md`](docs/stages/11-editable-profile-ui.md:1), [`docs/architecture.md`](docs/architecture.md:1), [`docs/project-state.md`](docs/project-state.md:1), [`docs/decision-log.md`](docs/decision-log.md:1), plus zoo skills in [`.roo/skills`](.roo/skills/toneforge-scaffold/SKILL.md:1) and zoo rules in [`.roo/rules`](.roo/rules/zoo-rules-build-manifest.md:1).
+Source of truth: [`ROADMAP.md`](ROADMAP.md:21), [`docs/stages/07-settings-ui.md`](docs/stages/07-settings-ui.md:1), [`docs/stages/08-style-sample.md`](docs/stages/08-style-sample.md:1), [`docs/stages/09-deterministic-metrics.md`](docs/stages/09-deterministic-metrics.md:1), [`docs/stages/10-style-profiler.md`](docs/stages/10-style-profiler.md:1), [`docs/stages/11-editable-profile-ui.md`](docs/stages/11-editable-profile-ui.md:1), [`docs/architecture.md`](docs/architecture.md:1), [`docs/project-state.md`](docs/project-state.md:1), [`docs/decision-log.md`](docs/decision-log.md:1), plus zoo skills in [`.roo/skills`](.roo/skills/toneforge-architecture/SKILL.md:1) and zoo rules in [`.roo/rules`](.roo/rules/zoo-rules-build-manifest.md:1).
 
 ## 0. UI location decision — which is better
 
@@ -11,7 +11,7 @@ Source of truth: [`ROADMAP.md`](ROADMAP.md:21), [`docs/stages/07-settings-ui.md`
 
 Rationale:
 
-- Scaffold skill placement guide in [`SKILL.md`](.roo/skills/toneforge-scaffold/SKILL.md:32) verifies current `src/` tree and states UI lives in [`src/taskpane/`](src/taskpane/App.tsx:1), not `src/ui/`, with explicit do-not-create `src/ui/`.
+- Scaffold skill placement guide in [`SKILL.md`](.roo/skills/toneforge-architecture/SKILL.md:32) verifies current `src/` tree and states UI lives in [`src/taskpane/`](src/taskpane/App.tsx:1), not `src/ui/`, with explicit do-not-create `src/ui/`.
 - Existing implementation already has [`src/taskpane/App.tsx`](src/taskpane/App.tsx:1), [`src/taskpane/shell/PaneRouter.tsx`](src/taskpane/shell/PaneRouter.tsx:1), [`src/taskpane/theme/FluentV9Provider.tsx`](src/taskpane/theme/FluentV9Provider.tsx:1), [`src/taskpane/theme/toneForgeTheme.ts`](src/taskpane/theme/toneForgeTheme.ts:1).
 - Architecture boundary in [`docs/architecture.md`](docs/architecture.md:39) allows [`ui/*`](src/taskpane/App.tsx:1) to import [`core/*`](src/core/domain/StyleProfile.ts:1), [`shared/*`](src/shared/utils/text.ts:1), [`ai/providers`](src/ai/providers/registry.ts:1), [`word/documentReader`](src/word/documentReader.ts:1) but forbids direct [`word/revisionAdapter`](src/word/revisionAdapter.ts:1). Creating a second `src/ui/` root would split that boundary and break lint scopes.
 - ESLint `no-restricted-imports` per [ADR-0013](docs/decision-log.md:92) scopes `taskpane/` and `commands/` — a new `src/ui/` would need new lint scopes for zero benefit.
@@ -31,7 +31,7 @@ No shim with both roots. Single canonical root avoids import divergence and test
   - Wire to [`loadState()`](src/core/state/persistence.ts:104) on mount and [`saveState()`](src/core/state/persistence.ts:134) on submit with `saveAsync` persistence.
   - Redact on display via [`redact()`](src/core/config/env.ts:43) and [`logger.ts`](src/shared/utils/logger.ts:1); never log raw key.
   - Add accessible labels, error association, and `aria-live` per [`docs/accessibility.md`](docs/accessibility.md:1).
-- Essential skills/resources: [`toneforge-scaffold`](.roo/skills/toneforge-scaffold/SKILL.md:1) for placement and verify chain; [`toneforge-testing`](.roo/skills/toneforge-testing/SKILL.md:1) for component tests with Testing Library; zoo rules `typescript-contracts`, `persistence-state`, `llm-privacy`, `officejs-boundary`, `build-manifest`, `commit-docs`.
+- Essential skills/resources: [`toneforge-scaffold`](.roo/skills/toneforge-architecture/SKILL.md:1) for placement and verify chain; [`toneforge-testing`](.roo/skills/toneforge-testing/SKILL.md:1) for component tests with Testing Library; zoo rules `typescript-contracts`, `persistence-state`, `llm-privacy`, `officejs-boundary`, `build-manifest`, `commit-docs`.
 - Dependencies: blocks 10 semantic opt-in; feeds 11 persistence wiring.
 - Risks: storing key in plaintext `localStorage` fallback; diverging `roamingSettings` vs `localStorage`; leaking key in logs; building `src/ui/` instead of `src/taskpane/`.
 - Completion criteria: `npm run typecheck` + `npm run test` pass; key round-trips through [`persistence.ts`](src/core/state/persistence.ts:1); redaction verified in test; [`docs/project-state.md`](docs/project-state.md:15) set to PASS; conventional commit `feat(settings): add provider configuration`.
@@ -46,7 +46,7 @@ No shim with both roots. Single canonical root avoids import divergence and test
   - Create [`src/style/sampleQuality.ts`](src/shared/utils/text.ts:1) validating word count, sentence count, empty/whitespace rejection, returning typed quality result with reasons.
   - Never import `Office` or `ai` in these modules — accept DTO params only.
   - Add clipboard-paste path as pure fallback for outside-Word use.
-- Essential skills/resources: [`toneforge-officejs`](.roo/skills/toneforge-officejs/SKILL.md:1) for `runInWord` boundary; [`toneforge-scaffold`](.roo/skills/toneforge-scaffold/SKILL.md:1) for new `src/style/` module + lint scope; [`toneforge-testing`](.roo/skills/toneforge-testing/SKILL.md:1) for direct pure tests.
+- Essential skills/resources: [`toneforge-officejs`](.roo/skills/toneforge-officejs/SKILL.md:1) for `runInWord` boundary; [`toneforge-scaffold`](.roo/skills/toneforge-architecture/SKILL.md:1) for new `src/style/` module + lint scope; [`toneforge-testing`](.roo/skills/toneforge-testing/SKILL.md:1) for direct pure tests.
 - Dependencies: requires 07 only for future opt-in flag; strictly requires `word/` reader; feeds 09 and 10.
 - Risks: reading via direct `Office.run` instead of wrapper; putting Office imports in `style/` breaking deterministic purity; quality thresholds too strict or too lax; large-doc truncation loss.
 - Completion criteria: typecheck + test pass; purity lint passes with no `ai`/`Office`/`ui` imports in `style/`; quality gate unit-covered; `project-state` updated; commit `feat(style): add writing sample capture`.
@@ -168,7 +168,7 @@ Each stage follows stage protocol in [`ROADMAP.md`](ROADMAP.md:55): read stage f
 ## 4. Resource and capability requirements
 
 - Codebase: TypeScript strict with [`tsconfig.json`](tsconfig.json:1) flags `strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`; React 18 + Fluent v8; Webpack 5; Vitest + jsdom + Testing Library.
-- Skills: [`toneforge-scaffold`](.roo/skills/toneforge-scaffold/SKILL.md:1) every stage; [`toneforge-testing`](.roo/skills/toneforge-testing/SKILL.md:1) every stage; [`toneforge-officejs`](.roo/skills/toneforge-officejs/SKILL.md:1) for 08; [`toneforge-llm`](.roo/skills/toneforge-llm/SKILL.md:1) for 07 privacy and 10 profiler.
+- Skills: [`toneforge-scaffold`](.roo/skills/toneforge-architecture/SKILL.md:1) every stage; [`toneforge-testing`](.roo/skills/toneforge-testing/SKILL.md:1) every stage; [`toneforge-officejs`](.roo/skills/toneforge-officejs/SKILL.md:1) for 08; [`toneforge-llm`](.roo/skills/toneforge-llm/SKILL.md:1) for 07 privacy and 10 profiler.
 - Test doubles: [`setup.ts`](tests/setup.ts:1) Office mock, [`sampleDocs.ts`](tests/fixtures/sampleDocs.ts:1) fixtures, `MockAdapter` for LLM.
 - Tooling: `npm run verify` chain in [`package.json`](package.json:13) plus `npm run stage:verify` via [`stage-verify.mjs`](scripts/stage-verify.mjs:1); manifest check via [`validate-manifest.mjs`](scripts/validate-manifest.mjs:1).
 - Human: Word host for manual sanity of Settings persistence and sample capture; no live LLM key needed because tests stay offline.

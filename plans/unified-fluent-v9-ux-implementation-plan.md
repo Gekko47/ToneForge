@@ -254,7 +254,7 @@ Implement before touching pages, so no page invents its own (§39).
 | `ConfirmDialog`    | (new, §19)                                                | Promisified `Dialog` helper for destructive actions |
 | `useToast` wrapper | (new, §20)                                                | `Toaster` + `useToastController`                    |
 
-Every primitive gets a unit test with the v9 provider wrapper and an accessibility assertion (label/role). Deterministic-engine rules are untouched (no `ai`/`office`/`ui` imports — [`zoo-rules-deterministic-purity`](../.roo/rules/zoo-rules-deterministic-purity.md:1) still governs).
+Every primitive gets a unit test with the v9 provider wrapper and an accessibility assertion (label/role). Deterministic-engine rules are untouched (no `ai`/`office`/`ui` imports — [`zoo-rules-deterministic-purity`](../.roo/rules/zoo-rules-architecture-boundaries.md) still governs).
 
 ---
 

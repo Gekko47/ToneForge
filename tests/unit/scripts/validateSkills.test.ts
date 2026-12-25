@@ -107,21 +107,22 @@ function withTempDir(run: (directory: string) => void): void {
 }
 
 function validationFixture(directory: string) {
-  const clineSkills = join(directory, ".cline", "skills");
+  const claudeSkills = join(directory, ".claude", "skills");
   const rooSkills = join(directory, ".roo", "skills");
-  const clineRules = join(directory, ".cline", "rules");
+  const claudeRules = join(directory, ".claude", "rules");
   const rooRules = join(directory, ".roo", "rules");
-  writeSkill(clineSkills, "ponytail");
+  writeSkill(claudeSkills, "ponytail");
   writeSkill(rooSkills, "ponytail");
-  writeRule(clineRules, "rule.md", "Rule content.\n");
+  writeRule(claudeRules, "rule.md", "Rule content.\n");
   writeRule(rooRules, "rule.md", "Rule content.\n");
   return {
     skillRoots: [
-      { label: ".cline/skills", dir: clineSkills, expected: ["ponytail"] },
+      { label: ".claude/skills", dir: claudeSkills, expected: ["ponytail"] },
       { label: ".roo/skills", dir: rooSkills, expected: ["ponytail"] },
     ],
+    mirrors: [{ source: claudeSkills, copy: rooSkills }],
     ruleRoots: [
-      { label: ".cline/rules", dir: clineRules },
+      { label: ".claude/rules", dir: claudeRules },
       { label: ".roo/rules", dir: rooRules },
     ],
     repositoryRoot: directory,
@@ -129,25 +130,45 @@ function validationFixture(directory: string) {
 }
 
 describe("validateSkills", () => {
-  it("fails when the two skill roots have different content", () => {
+  function failuresWithClaudeSkill(content: string): string {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
-    try {
-      withTempDir((directory) => {
-        const fixture = validationFixture(directory);
-        writeSkill(
-          join(directory, ".roo", "skills"),
-          "ponytail",
-          `${validSkillContent("ponytail")}\nExtra line.\n`,
-        );
-        const failures = validateSkills(fixture);
-        expect(failures).toBeGreaterThan(0);
-        expect(error.mock.calls.flat().join(" ")).toContain("SKILL.md content differs: ponytail");
-      });
-    } finally {
-      error.mockRestore();
-      log.mockRestore();
-    }
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    withTempDir((directory) => {
+      const fixture = validationFixture(directory);
+      writeSkill(join(directory, ".claude", "skills"), "ponytail", content);
+      validateSkills(fixture);
+    });
+    return error.mock.calls.flat().join(" ");
+  }
+
+  it("fails when the Roo copy differs from its source", () => {
+    const content = validSkillContent("ponytail").replace("## When to use", "## Steps");
+    expect(failuresWithClaudeSkill(content)).toContain(
+      ".roo/skills/ponytail/SKILL.md differs from .claude/skills/ponytail/SKILL.md",
+    );
+  });
+
+  it("fails when the copy holds a file its source does not", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    withTempDir((directory) => {
+      const fixture = validationFixture(directory);
+      writeRule(join(directory, ".roo", "skills", "ponytail"), "extra.md", "Stale.\n");
+      validateSkills(fixture);
+    });
+    expect(error.mock.calls.flat().join(" ")).toContain(
+      ".roo/skills/ponytail/extra.md has no source",
+    );
+  });
+
+  it("fails when a skill outgrows its size limit", () => {
+    const content = `${validSkillContent("ponytail")}${"x".repeat(10_000)}\n`;
+    expect(failuresWithClaudeSkill(content)).toContain("exceeds 10000");
+  });
+
+  it("fails when a description does not say when to use the skill", () => {
+    const content = validSkillContent("ponytail").replace("Use when testing", "For testing");
+    expect(failuresWithClaudeSkill(content)).toContain("description should state when to use");
   });
 
   it("fails when a rule root is missing", () => {

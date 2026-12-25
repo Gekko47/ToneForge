@@ -363,38 +363,41 @@ the production build and release package reject them.
 
 ## AI assistant governance
 
-Agent instructions live in two places, and both are checked by
-`npm run skills:validate`.
+`.claude/` holds the source and `.roo/` holds an exact copy. Edit the source, copy it
+over, and run `npm run skills:validate`, which fails on any difference.
 
-**Rules** (always active) are in [`.cline/rules/`](../.cline/rules/) for Cline
-and [`.roo/rules/`](../.roo/rules/) for Roo Code. `.cline/rules/toneforge.md` is
-the always-on governance file: mandatory reading, the stage protocol, the hard
-rules, commit conventions, and the pre-commit checklist. The remaining rules are
-scoped with `paths:` frontmatter, so a rule loads when the files it governs are in
-context.
+| Content           | Source (Claude Code)                    | Copy (Roo Code)                                                                   |
+| ----------------- | --------------------------------------- | --------------------------------------------------------------------------------- |
+| Always loaded     | [`CLAUDE.md`](../CLAUDE.md)             | [`zoo-rules-toneforge.md`](../.roo/rules/zoo-rules-toneforge.md)                  |
+| Path-scoped rules | [`.claude/rules/`](../.claude/rules/)   | [`.roo/rules/`](../.roo/rules/), prefixed `zoo-rules-` and loaded in every prompt |
+| Skills, on demand | [`.claude/skills/`](../.claude/skills/) | [`.roo/skills/`](../.roo/skills/)                                                 |
 
-**Skills** (loaded on demand) are in
-[`.cline/skills/`](../.cline/skills/) and [`.roo/skills/`](../.roo/skills/):
+The skills are of two kinds.
 
-| Skill                         | Covers                                                          |
-| ----------------------------- | --------------------------------------------------------------- |
-| `ponytail`                    | Lazy senior-dev rules: YAGNI, reuse existing code, minimal diff |
-| `toneforge-architecture`      | Module boundaries and the deterministic-first exception         |
-| `toneforge-consistency`       | The cross-report consistency engine (C1–C10)                    |
-| `toneforge-domain-state`      | Persisted state, schemas, migrations, and consent flags         |
-| `toneforge-findings-pipeline` | Findings to reviewed changes and the single Apply path          |
-| `toneforge-fluent9-ux`        | Fluent v9 task-pane layouts, states, and accessibility          |
-| `toneforge-llm`               | Providers, gateway, roles, semantic review, credentials         |
-| `toneforge-officejs`          | Reading Word, the single mutation path, tracked-editing gates   |
-| `toneforge-scaffold`          | Where a file belongs, and the verification chain                |
-| `toneforge-style-profile`     | Learned style profile pipeline, sample quality, versioning      |
-| `toneforge-testing`           | Vitest, mocks, coverage                                         |
+| Skill                         | Covers                                                               |
+| ----------------------------- | -------------------------------------------------------------------- |
+| `toneforge-implement`         | The coding workflow: scope, reuse, area skill, checks, hand-over     |
+| `toneforge-fix`               | Reproduce, find the cause, fix it once, prove it                     |
+| `toneforge-review`            | Review a change for document safety, privacy, truth and boundaries   |
+| `toneforge-close`             | Verify, record evidence and commit. Runs only when a person types it |
+| `toneforge-architecture`      | Where code belongs, imports, new rules and commands                  |
+| `toneforge-consistency`       | The Substance engine (C1–C10)                                        |
+| `toneforge-domain-state`      | Persisted state, migrations and consent flags                        |
+| `toneforge-findings-pipeline` | Findings to reviewed changes, and the gates                          |
+| `toneforge-fluent9-ux`        | The pane: findings surface, states, copy and accessibility           |
+| `toneforge-llm`               | Providers, roles, prompts and Review selection                       |
+| `toneforge-officejs`          | Reading and writing Word                                             |
+| `toneforge-style-profile`     | Learning, versioning and using a style profile                       |
+| `toneforge-testing`           | Vitest, doubles and diagnosing failures                              |
+| `toneforge-tone-review`       | The Tone engine (T1–T16)                                             |
 
-Both `.cline/skills` and `.roo/skills` contain the same 11 canonical skills and
-are kept in sync (content parity enforced by `npm run skills:validate`). Both
-state what has **not** been verified — the open Word-host gate, the
-uncalibrated consistency checks, the model never having run — so a mocked result
-is not mistaken for an integration. See ADR-0083.
+[`.mcp.json`](../.mcp.json) gives Claude Code four servers: `playwright` (the pane in
+Edge at 320 px), `playwright-word` (the pane inside desktop Word, as described in the
+`toneforge-testing` skill), `context7` (library documentation) and `microsoft-learn`
+(Office.js documentation). Claude Code asks for approval the first time. The local servers
+start
+through `cmd`, so they need Windows. Search text goes to the documentation services; do not
+put document text or keys in it.
 
 If you change the credential model, the apply path, the state version, or a
 module boundary, update the affected skill and rule **in the same commit**.

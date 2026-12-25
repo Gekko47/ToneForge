@@ -21,7 +21,7 @@ function repositoryPath(relativePath: string): string {
 }
 
 describe("command and manifest contracts", () => {
-  it("validates both the Cline and the Roo skill roots", async () => {
+  it("validates both the Claude Code and the Roo skill roots", async () => {
     // Both sets exist and are governed, so the `skills` stage of the graph has
     // to cover both. Checking one would let the other drift silently, which is
     // exactly how the old rules came to describe a state schema six versions
@@ -31,21 +31,21 @@ describe("command and manifest contracts", () => {
       encoding: "utf8",
     });
 
-    expect(output).toContain(".cline/skills/");
+    expect(output).toContain(".claude/skills/");
     expect(output).toContain(".roo/skills/");
     expect(output).toContain("2 skill root(s) validated");
 
     // Every expected skill of each root is actually present, rather than the
     // validator reporting success over a directory that lost a skill.
     for (const skill of [
-      "toneforge-scaffold",
+      "toneforge-implement",
+      "toneforge-review",
       "toneforge-architecture",
       "toneforge-officejs",
       "toneforge-llm",
-      "toneforge-testing",
       "toneforge-consistency",
     ]) {
-      expect(existsSync(repositoryPath(`.cline/skills/${skill}/SKILL.md`))).toBe(true);
+      expect(existsSync(repositoryPath(`.claude/skills/${skill}/SKILL.md`))).toBe(true);
     }
   });
 

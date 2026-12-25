@@ -41,7 +41,7 @@ These are verified in the repository at planning time:
 - Module boundary table in [`docs/architecture.md`](../docs/architecture.md:82) and the
   enforcement scopes in [`eslint.config.mjs`](../eslint.config.mjs:140).
 - Governance rules in `.roo/rules/`:
-  [`zoo-rules-deterministic-purity.md`](../.roo/rules/zoo-rules-deterministic-purity.md),
+  [`zoo-rules-deterministic-purity.md`](../.roo/rules/zoo-rules-architecture-boundaries.md),
   [`zoo-rules-officejs-boundary.md`](../.roo/rules/zoo-rules-officejs-boundary.md),
   [`zoo-rules-persistence-state.md`](../.roo/rules/zoo-rules-persistence-state.md),
   [`zoo-rules-llm-privacy.md`](../.roo/rules/zoo-rules-llm-privacy.md),
@@ -49,7 +49,7 @@ These are verified in the repository at planning time:
   [`zoo-rules-test-coverage.md`](../.roo/rules/zoo-rules-test-coverage.md),
   [`zoo-rules-build-manifest.md`](../.roo/rules/zoo-rules-build-manifest.md),
   [`zoo-rules-commit-docs.md`](../.roo/rules/zoo-rules-commit-docs.md),
-  [`zoo-rules-ponytail-first.md`](../.roo/rules/zoo-rules-ponytail-first.md).
+  [`zoo-rules-ponytail-first.md`](../.roo/rules/zoo-rules-toneforge.md).
 - Repository skills in `.roo/skills/` (`ponytail`, `toneforge-architecture`,
   `toneforge-consistency`, `toneforge-domain-state`, `toneforge-findings-pipeline`,
   `toneforge-fluent9-ux`, `toneforge-llm`, `toneforge-officejs`, `toneforge-scaffold`,

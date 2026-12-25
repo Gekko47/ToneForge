@@ -2290,6 +2290,7 @@ validate` green throughout. The procedure was correct and had been run. This
 
 - Amends: ADR-0031 (additive layering) and the Stage 03 scope in
   [`ROADMAP.md`](../ROADMAP.md)
+- Amended by: ADR-0171 (`.cline/skills` removed; `.claude` added; no parity between tools)
 - Status: Accepted (2026-09-30)
 - **Context**: The repository shipped Stage 03 with a single governance file
   (`.cline/rules/toneforge.md`) and four skills under `.roo/skills/`. Nothing was
@@ -7966,3 +7967,26 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   (specification R4) was measured, showed no gain and was not kept.
 - **Evidence**: tests under `tests/unit/workspace` and `tests/journeys`. Nothing here is Word-host or
   screen-reader evidence; see [manual verification](manual-verification.md).
+
+## ADR-0171 — `.claude` is the source of assistant instructions, and `.roo` copies it
+
+- **Status**: Accepted (2026-12-25). Amends ADR-0083.
+- **Context**: Claude Code read none of the repository's guidance, because it existed only for Cline and
+  Roo Code. A review before adding it found that byte-for-byte parity had kept two copies identical, not
+  correct. One skill said the Tone engine was not created yet. The UX skill named components that had been
+  deleted and an overlay flow that ADR-0170 replaced. The architecture skill was 57 KB.
+- **Decision**:
+  1. `CLAUDE.md`, the path-scoped rules in `.claude/rules/` and 14 skills in `.claude/skills/` (four for
+     workflow, ten for areas of the code) were rewritten against the code.
+  2. `.cline/` is removed by the owner's decision.
+  3. `.roo/skills` and `.roo/rules` are replaced by exact copies of the `.claude` ones, with rules prefixed
+     `zoo-rules-` and `CLAUDE.md` copied as `zoo-rules-toneforge.md`. `skills:validate` fails on any
+     difference or any copy without a source.
+  4. A skill must say when to use it in its description, and must stay under 10,000 characters. It links
+     to the source of a fact rather than restating it.
+  5. `.mcp.json` declares the shared documentation and browser servers, and holds no secret.
+- **Consequences**: A change is made once and copied. Roo Code ignores `paths:`, so it loads every rule in
+  every prompt. The validator proves that the copies match and references resolve, not that the prose is
+  true.
+- **Evidence**: `scripts/validate-skills.mjs`, `tests/unit/scripts/validateSkills.test.ts` and
+  `npm run skills:validate`.

@@ -8,27 +8,25 @@
  * - referenced local files exist
  * - no legacy flat skills/*.md files remain
  *
- * Both `.cline/skills` and `.roo/skills` are validated. They are kept in sync,
- * so a skill that drifts in one is a defect the other will eventually inherit.
+ * `.claude/` is the source of the skills and rules. `.roo/` (Roo Code) is an exact
+ * copy of it, and a copy that differs fails (ADR-0171).
  */
 import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
-import { join, dirname, resolve } from "node:path";
+import { join, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, "..");
 
 /**
- * The canonical skill set, shared by both roots.
- *
- * `.cline` is the primary set Cline loads; `.roo` is the Roo Code equivalent.
- * They are deliberately near-identical rather than one referencing the other, so
- * a reader working in either tool gets a complete instruction set instead of
- * following a pointer. A skill that exists in one root only is invisible to the
- * agents using the other tool, so the set is asserted rather than assumed.
+ * The skills each tool is meant to have. A directory that is not listed fails,
+ * so a skill is added deliberately.
  */
-const CANONICAL_SKILLS = [
-  "ponytail",
+const SKILLS = [
+  "toneforge-implement",
+  "toneforge-fix",
+  "toneforge-review",
+  "toneforge-close",
   "toneforge-architecture",
   "toneforge-consistency",
   "toneforge-domain-state",
@@ -36,28 +34,37 @@ const CANONICAL_SKILLS = [
   "toneforge-fluent9-ux",
   "toneforge-llm",
   "toneforge-officejs",
-  "toneforge-scaffold",
   "toneforge-style-profile",
   "toneforge-testing",
   "toneforge-tone-review",
 ];
 
-const SKILL_ROOTS = [
-  {
-    label: ".cline/skills",
-    dir: join(root, ".cline", "skills"),
-    expected: CANONICAL_SKILLS,
-  },
-  {
-    label: ".roo/skills",
-    dir: join(root, ".roo", "skills"),
-    expected: CANONICAL_SKILLS,
-  },
-];
+/** A loaded skill stays in context, so its size is a running cost. */
+const MAX_SKILL_CHARS = 10_000;
 
-const RULE_ROOTS = [
-  { label: ".cline/rules", dir: join(root, ".cline", "rules") },
-  { label: ".roo/rules", dir: join(root, ".roo", "rules") },
+const SKILL_ROOTS = [".claude/skills", ".roo/skills"].map((label) => ({
+  label,
+  dir: join(root, label),
+  expected: SKILLS,
+}));
+
+const RULE_ROOTS = [".claude/rules", ".roo/rules"].map((label) => ({
+  label,
+  dir: join(root, label),
+}));
+
+/** Each `copy` must match its `source`. `rename` maps a source file name to the copy's. */
+const MIRRORS = [
+  { source: join(root, ".claude", "skills"), copy: join(root, ".roo", "skills") },
+  {
+    source: join(root, ".claude", "rules"),
+    copy: join(root, ".roo", "rules"),
+    rename: (name) => `zoo-rules-${name}`,
+  },
+  {
+    source: join(root, "CLAUDE.md"),
+    copy: join(root, ".roo", "rules", "zoo-rules-toneforge.md"),
+  },
 ];
 
 const NAME_RE = /^[a-z0-9-]+$/;
@@ -143,16 +150,48 @@ function extractRefs(markdown) {
   return [...refs];
 }
 
+function listFiles(path) {
+  if (!existsSync(path)) return [];
+  if (!statSync(path).isDirectory()) return [""];
+  return readdirSync(path).flatMap((name) =>
+    listFiles(join(path, name)).map((rest) => (rest ? `${name}/${rest}` : name)),
+  );
+}
+
+const readNormalized = (path) => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
+
+function checkMirrors(mirrors, rules, repositoryRoot) {
+  const show = (path) => relative(repositoryRoot, path).replaceAll("\\", "/");
+  for (const { source, copy, rename = (name) => name } of mirrors) {
+    const pairs = new Map(
+      listFiles(source).map((file) => [file ? rename(file) : "", join(source, file)]),
+    );
+    for (const [file, original] of pairs) {
+      const target = join(copy, file);
+      if (!existsSync(target)) fail(`${show(target)} is missing; copy it from ${show(original)}`);
+      else if (readNormalized(target) !== readNormalized(original))
+        fail(`${show(target)} differs from ${show(original)}; edit the source and copy it over`);
+    }
+    // A file only in the copy is stale. Another mirror may own it, as with CLAUDE.md.
+    for (const file of listFiles(copy)) {
+      const target = join(copy, file);
+      const owned = pairs.has(file) || rules.some((other) => other.copy === target);
+      if (!owned) fail(`${show(target)} has no source; remove it`);
+    }
+  }
+}
+
 export function validateSkills({
   skillRoots = SKILL_ROOTS,
   ruleRoots = RULE_ROOTS,
+  mirrors = MIRRORS,
   repositoryRoot = root,
 } = {}) {
   failures = 0;
   const MISSING_DIRS = new Set();
-  const skillsByRoot = new Map();
 
-  for (const { label: rootLabel, dir: skillsDir, expected } of skillRoots) {
+  for (const skillRoot of skillRoots) {
+    const { label: rootLabel, dir: skillsDir, expected } = skillRoot;
     if (!existsSync(skillsDir)) {
       fail(`skills directory missing: ${rootLabel}/`);
       MISSING_DIRS.add(rootLabel);
@@ -167,7 +206,6 @@ export function validateSkills({
         return false;
       }
     });
-    skillsByRoot.set(rootLabel, dirs);
 
     /*
      * An unlisted directory is still a skill the agent can load, so it is not
@@ -177,7 +215,7 @@ export function validateSkills({
     const unexpected = dirs.filter((dir) => !expected.includes(dir));
     if (unexpected.length > 0)
       fail(
-        `unexpected skill directory (add it to CANONICAL_SKILLS or remove it): ${rootLabel}/${unexpected.join(", ")}`,
+        `unexpected skill directory (add it to the root's skill list or remove it): ${rootLabel}/${unexpected.join(", ")}`,
       );
 
     const legacyFlat = entries.filter((e) => e.endsWith(".md"));
@@ -229,21 +267,19 @@ export function validateSkills({
         const len = data.description.length;
         if (len < 1 || len > 1024) fail(`${label}: description length ${len} must be 1-1024 chars`);
         else pass(`${label}: description present (${len} chars)`);
-        if (!/use when/i.test(data.description)) {
-          console.warn(
-            `WARN: ${label}: description should state when to use the skill ("Use when ...")`,
-          );
-        }
+        // A tool picks a skill from its description alone.
+        if (!/use when/i.test(data.description))
+          fail(`${label}: description should state when to use the skill ("Use when ...")`);
       }
 
       if (content.trim().length < 200)
         fail(`${label}: body too short — add instructions, triggers, and resources`);
       else pass(`${label}: body length ok (${content.trim().length} chars)`);
 
-      if (!/when to use/i.test(content))
-        fail(`${label}: body should contain a "When to use" section`);
-      if (!/referenced resources|resources/i.test(content))
-        console.warn(`WARN: ${label}: consider a Referenced resources section`);
+      if (text.length > MAX_SKILL_CHARS)
+        fail(
+          `${label}: ${text.length} chars exceeds ${MAX_SKILL_CHARS}; move detail to references/ or link to it`,
+        );
 
       // Referenced file existence. A reference must resolve relative to the skill
       // or to the repository root, so a skill that names a file has to name a file
@@ -260,45 +296,6 @@ export function validateSkills({
         fail(`${label}: referenced path missing: ${ref}`);
       }
       pass(`${label}: referenced paths checked (${refs.length} refs)`);
-    }
-  }
-
-  /*
-   * Cross-root parity. The two roots are separate copies, so the only way they
-   * stay usable in both tools is to compare them rather than trusting that the
-   * copy step happened. A missing directory is reported by the loop above; this
-   * catches the quieter case where each root is internally valid but the sets
-   * differ.
-   */
-  if (MISSING_DIRS.size === 0) {
-    const [first, second] = skillRoots;
-    const firstDirs = new Set(skillsByRoot.get(first.label) ?? []);
-    const secondDirs = new Set(skillsByRoot.get(second.label) ?? []);
-    const onlyInFirst = [...firstDirs].filter((name) => !secondDirs.has(name));
-    const onlyInSecond = [...secondDirs].filter((name) => !firstDirs.has(name));
-    if (onlyInFirst.length > 0)
-      fail(
-        `${second.label} is missing skills present in ${first.label}: ${onlyInFirst.join(", ")}`,
-      );
-    if (onlyInSecond.length > 0)
-      fail(
-        `${first.label} is missing skills present in ${second.label}: ${onlyInSecond.join(", ")}`,
-      );
-    if (onlyInFirst.length === 0 && onlyInSecond.length === 0) {
-      pass(`${first.label} and ${second.label} hold the same skill set`);
-      const differing = [...firstDirs].filter((name) => {
-        const firstPath = join(first.dir, name, "SKILL.md");
-        const secondPath = join(second.dir, name, "SKILL.md");
-        if (!existsSync(firstPath) || !existsSync(secondPath)) return true;
-        return readFileSync(firstPath, "utf8") !== readFileSync(secondPath, "utf8");
-      });
-      if (differing.length > 0) {
-        fail(
-          `${first.label} and ${second.label} SKILL.md content differs: ${differing.join(", ")}`,
-        );
-      } else {
-        pass(`${first.label} and ${second.label} SKILL.md content matches`);
-      }
     }
   }
 
@@ -319,6 +316,8 @@ export function validateSkills({
       pass(`${label}: ${rules.length} non-empty rule file(s)`);
     }
   }
+
+  checkMirrors(mirrors, mirrors, repositoryRoot);
 
   if (failures > 0) {
     console.error(`\n${failures} skill validation failure(s).`);

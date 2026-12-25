@@ -1,151 +1,82 @@
 ---
 name: toneforge-testing
-description: Write and run tests for ToneForge with Vitest and jsdom. Use when implementing features, debugging failures, adding unit or integration tests, or mocking Office and LLM providers. Apply Ponytail first — YAGNI, reuse existing code, minimal diff.
+description: Write, run and debug ToneForge tests with Vitest, Testing Library and the Word and model doubles. Use when adding or fixing a test, choosing a mock, or diagnosing a flaky test, a timeout or a coverage failure.
 ---
 
-# Testing for ToneForge
+# Testing ToneForge
 
-Use this skill when writing or running tests for ToneForge.
+`.claude/rules/test-coverage.md` holds the policy. This is the practical part.
 
-## When to use
+## Pick the level
 
-- Implementing a new feature and its tests.
-- Debugging failing tests.
-- Adding integration tests or shared fixtures.
+| Testing                             | Where                           | Double                                              |
+| ----------------------------------- | ------------------------------- | --------------------------------------------------- |
+| Rules, planning, metrics, structure | `tests/unit/`, mirroring `src/` | None. If it needs one, the code is not pure         |
+| `src/word/`                         | `tests/unit/word/`              | `tests/helpers/wordHost.ts`                         |
+| Semantic and Substance engines      | `tests/unit/analysis/`          | `MockAdapter` (`src/ai/providers/mockAdapter.ts`)   |
+| Tone engine                         | `tests/unit/analysis/tone/`     | `tests/helpers/scriptedToneProvider.ts`             |
+| Provider adapters                   | `tests/unit/ai/`                | The mocked `fetch`; never the network               |
+| Findings workspace                  | `tests/unit/workspace/`         | Injected callbacks; `tests/fixtures/reviewItems.ts` |
+| Other pane UI                       | `tests/unit/taskpane/`          | `tests/helpers/fluentV9.tsx`                        |
+| Across modules                      | `tests/integration/`            | As above                                            |
+| A whole user task                   | `tests/journeys/`               | `tests/helpers/journey.ts`                          |
 
-Trigger phrases: "add a test", "failing test", "mock Office", "mock the LLM", "coverage failed", "run the test suite".
+Reuse `tests/fixtures/` before writing data inline.
 
-## When NOT to use
+## Write a test worth having
 
-- Deciding where a module belongs: use `toneforge-architecture`.
-- UI behavior, states, or accessibility: use `toneforge-fluent9-ux`.
-- Proving a release: the host gate is human; see `toneforge-scaffold`.
+- Name the behaviour, not the function. It must fail if the behaviour is removed.
+- Test the refusal, cancellation and stale-result paths. That is where this product
+  fails.
+- In the pane, find things by role and accessible name, act with `user-event`, and
+  assert what the user reads and where focus lands. Do not assert class names.
+- jsdom has no layout. Fit, wrapping and contrast need a browser; see
+  `toneforge-fluent9-ux`.
+- Do not put a performance assertion under coverage instrumentation.
 
-## Stack
-
-- **Runner**: Vitest (ESM, fast, native TypeScript).
-- **Environment**: jsdom (DOM simulation).
-- **Library**: Testing Library (DOM, React).
-- **Setup**: `tests/setup.ts` installs the strict default Word host (`Word.run` on Microsoft's `OfficeMockObject`; `Office` has no `run`) and mocks `fetch`.
-- **Config**: `vitest.config.ts` (`include: tests/**/*.test.{ts,tsx}`, `setupFiles: ./tests/setup.ts`, path aliases `@` → `src`, `@tests` → `tests`).
-
-## Test structure
-
-```text
-tests/
-  setup.ts            # strict default Word host (Word.run + OfficeMockObject, no Office.run) + fetch/localStorage
-  unit/               # pure function tests, mirrors src/
-  integration/        # cross-module tests (e.g. llm-registry.test.ts)
-  fixtures/           # shared test data (e.g. sampleDocs.ts)
-```
-
-Mirror the source path: `src/word/documentReader.ts` →
-`tests/unit/word/documentReader.test.ts`.
-
-## Tone tests
-
-Scripted providers live in `tests/helpers/scriptedToneProvider.ts`; synthetic fixtures in
-`tests/fixtures/tone/`. See `toneforge-tone-review`.
-
-## Coverage thresholds
-
-[`vitest.config.ts`](../../../vitest.config.ts) uses the v8 provider and enforces
-**80%** lines, statements, functions, and branches. The `include` list is
-`src/analysis`, `src/changes`, `src/core`, `src/formatting`, `src/reformat`,
-`src/rules`, `src/shared`, `src/style`, `src/word`, `src/ai`, and
-`src/commands`.
-
-`all: false` is deliberate: the gate measures modules a test exercised, so a new
-source file without a test does not quietly change the denominator. `src/taskpane`
-is outside the `include` list by design; pane behaviour is covered by component
-tests and the production build. Both facts matter before reading a coverage drop
-as a regression. Current baseline: 286 files, 4 447 tests, 93.83% lines and
-statements, 84.45% branches, 95.80% functions.
-
-No per-directory overrides are configured, and you should not add one. If a
-module legitimately cannot reach 80%, document the gap in
-[`docs/project-state.md`](../../../docs/project-state.md) as "PASS WITH
-DOCUMENTED LIMITATION" rather than lowering the threshold. If coverage collapses
-unexpectedly, check for case-duplicated paths first (ADR-0034).
-
-## Commands — narrow first, full once
+## Run
 
 ```bash
-npx vitest run tests/unit/word/documentReader.test.ts   # one mirrored file
-npx vitest run tests/unit/word                         # one module directory
-npx vitest run -t "reports a stale plan"               # one behaviour
-npm run test:watch                                     # while editing
+npx vitest run tests/unit/word/documentReader.test.ts
+npx vitest run tests/unit/workspace tests/journeys
+npx vitest run -t "reports a stale plan"
+npm run test                 # once the narrow loop is green
+npm run test:coverage        # only when the threshold is in question
 ```
 
-Run the tests that mirror what you changed, plus `npx tsc --noEmit` and
-`npx eslint <changed paths>`, and fix those failures before anything else. Then,
-once the narrow loop is green, run the whole suite: `npm run test`.
+## Test the pane inside Word
 
-`npm run test:coverage` only when the threshold itself is in question — it runs
-the same suite again with instrumentation. `npm run verify` is a once-per-change
-gate, not an inner loop: it also rebuilds for packaging.
+For behaviour a browser cannot show, such as real Office.js reads and writes. It needs
+desktop Word on Windows.
 
-## Timeouts
+1. Check that Word is closed and ports 3000 and 9229 are free.
+2. Run `npm run start:desktop`. Word opens a temporary document and a "WebView Stop On
+   Load" dialog, and the pane stays blank until the dialog closes.
+3. Connect the `playwright-word` MCP server (port 9229) by taking a page snapshot.
+4. Run `powershell -ExecutionPolicy Bypass -File scripts/word-debug-continue.ps1`.
+5. Drive the pane. Finish with `npm run stop`, which also unregisters the add-in.
 
-[`tests/setup.ts`](../../../tests/setup.ts:15) raises Testing Library's async query
-timeout to 20 s, and [`vitest.config.ts`](../../../vitest.config.ts:49) sets
-`testTimeout: 30_000` so the query timeout fires first. A `findBy*` failing at 5 s
-means one of those values was overridden, or the test set its own timeout.
+The pane uses the user's real settings and consent, so ask before changing settings or
+sending text, and write only to the temporary document. Ribbon buttons, menus and Word's
+Review tab are out of Playwright's reach. None of this is Word-host evidence (ADR-0051).
 
-## Component tests
+## When it fails unexpectedly
 
-Pane behaviour lives in `tests/unit/taskpane/`, rendering through the real Fluent
-provider and asserting roles, accessible names, and state transitions. jsdom
-computes no styles, so a layout claim is pinned as a rule (the `controlSizing`
-and `responsive` guards), never as a computed value.
+- **A mock returns `undefined`**: `mockReset`, `clearMocks` and `restoreMocks` are all
+  on. Set the behaviour in the test or `beforeEach`.
+- **A Word property returns an error value**: the code read it before `load` and
+  `sync`. The mock is right.
+- **`findBy*` times out**: the element never appeared. Queries already wait 20 s and
+  tests 30 s, so do not raise either; print the rendered roles instead.
+- **It passes alone and fails in the suite**: shared module state or an unrestored
+  global. Restore it in `afterEach`.
+- **An architecture test fails**: read `toneforge-architecture`. Do not extend an
+  allowlist to pass.
+- **A benchmark report test fails**: the output changed. Regenerate the document with
+  the command in `.prettierignore`, and review its diff as a behaviour change.
+- **Coverage dropped**: `all: false` counts only files a test loaded, and
+  `src/taskpane` is excluded, so check what a new import pulled in. Never lower the
+  80% threshold.
 
-## Mocking Office
-
-`tests/setup.ts` installs the strict default host through
-`tests/helpers/wordHost.ts`: `Word.run` is backed by Microsoft's
-`OfficeMockObject` (`office-addin-mock`), so reading an unloaded client property
-returns the mock's load/sync error sentinel until `load(...)` + `sync()`. The
-`Office` global supplies `roamingSettings`, `InsertBreakBehavior`, and
-`AsyncResultStatus` and never exposes `run`; `Word` supplies `run`, `BreakType`,
-and `InsertLocation`. The helper exposes only `context.host` and `document.id`
-as plain metadata because production reads them without `load`; `document.id`
-is not independently host-verified. For a boundary test with its own seed, use
-`createWordHost` / `installWordHost` from the helper and restore prior globals
-in `finally`/`afterEach`.
-
-Migration is incremental, not complete: the default setup host,
-`tests/unit/word/protectionApply.test.ts`, and
-`tests/unit/word/rangeResolution.test.ts` use the helper/`OfficeMockObject`;
-many suites updated only to `Word.run` still build custom doubles.
-`OfficeMockObject` treats arrays as raw values, so scalar fields inside
-collection items (`paragraphs.items[].text`/`.style`) are not load-gated once
-the array is loaded; `protectionApply` still uses a permissive
-`paragraph.load: vi.fn()` and stays on the variadic-load allowlist. Import
-shared data from [`tests/fixtures/`](../../../tests/fixtures/). Note
-`vitest.config.ts` sets `mockReset: true, clearMocks: true,
-restoreMocks: true` — re-establish `vi.fn()` behavior per test where needed.
-
-## Deterministic vs. semantic
-
-- Deterministic engines (`rules/`, `formatting/`, `style/`) are pure functions —
-  test directly.
-- Semantic and consistency code depends on `LlmProvider` — always use
-  `MockAdapter` in tests (`{ provider: "mock" }`); never hit the live network.
-  A mocked result is a typed contract, not an integration.
-
-## Host evidence is not a test
-
-A passing suite never closes the Word-host gate. A real host is verified by a
-person, in Word, recorded in
-[`docs/manual-verification.md`](../../../docs/manual-verification.md). Do not
-write a test, or a comment, that claims it does.
-
-## Referenced resources
-
-- [`vitest.config.ts`](../../../vitest.config.ts) — runner, coverage, aliases
-- [`tests/setup.ts`](../../../tests/setup.ts) — default Word host + fetch/localStorage mocks
-- [`tests/helpers/wordHost.ts`](../../../tests/helpers/wordHost.ts) — shared `OfficeMockObject` Word host helper
-- [`tests/fixtures/`](../../../tests/fixtures/) — shared test data
-- [`src/ai/providers/mockAdapter.ts`](../../../src/ai/providers/mockAdapter.ts) — deterministic LLM double
-- [`docs/manual-verification.md`](../../../docs/manual-verification.md) — the human host gate
-- [`.cline/skills/toneforge-testing/SKILL.md`](../../../.cline/skills/toneforge-testing/SKILL.md) — the Cline equivalent of this skill
+A passing suite is a typed contract. It never shows that something works in Word or
+with a real model.

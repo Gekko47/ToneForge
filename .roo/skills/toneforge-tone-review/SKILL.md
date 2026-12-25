@@ -1,57 +1,61 @@
 ---
 name: toneforge-tone-review
-description: Work with ToneForge's whole-document Tone engine (T1-T16). Use when editing src/analysis/tone, the Tone lens or its services, adding or changing a tone dimension, or changing what a tone review sends.
+description: Work on ToneForge's Tone review engine, dimensions T1-T16. Use when changing src/analysis/tone, adding or adjusting a tone dimension, threshold, baseline or prompt, or debugging a wrong or missing tone finding.
 ---
 
-# Tone review engine
+# Tone engine
 
-The engine in [`src/analysis/tone/`](../../../src/analysis/tone/) is one of the sanctioned
-non-deterministic engines (ADR-0160). It is advisory: it writes nothing to the document.
+It finds passages that sound different from the rest of the document, or from the
+author's profile, and explains why. It never rewrites, plans a change or touches Word.
+Overview: `docs/tone-engine.md`. Details: `src/analysis/tone/README.md`.
 
-## When to use
+## Map
 
-Before changing the engine, the Tone lens, its services, a dimension, or anything a tone review sends.
+| Folder in `src/analysis/tone/`      | Holds                                                 |
+| ----------------------------------- | ----------------------------------------------------- |
+| `contracts/`                        | Dimensions, observed fields, issue and report schemas |
+| `sections/`, `segment/`             | Section purpose; segments, sampling and batches       |
+| `measure/`                          | Local measurement. Pure, with no model                |
+| `model/`                            | Prompts, vocabulary, parsing, cache, adjudication     |
+| `baseline/`, `compare/`             | What is normal here; departures and severity          |
+| `engine/`, `toneEngine.ts`          | Orchestration, issues and coverage                    |
+| `presentation/`, `bridge.ts`        | Plain wording and the advisory findings               |
+| `recheck.ts`, `checkReplacement.ts` | Cheap re-check, and the local check of new wording    |
 
-## Module map
+In the pane: `src/taskpane/workspace/presenters/toneItems.ts`,
+`src/taskpane/workspace/useWorkspaceToneRun.ts` and
+`src/taskpane/workspace/components/ToneSheetBody.tsx`.
 
-| Path                                | Holds                                                            |
-| ----------------------------------- | ---------------------------------------------------------------- |
-| `contracts/`                        | zod schemas: dimensions, observed fields, issue, report, request |
-| `sections/`, `segment/`             | section purpose, segmentation, sampling, batching                |
-| `measure/`                          | local markers and measured dimensions (no model)                 |
-| `model/`                            | prompts, tolerant parsing, cache, profiling, adjudication        |
-| `baseline/`, `compare/`             | document-first baseline, departures, severity                    |
-| `engine/`, `toneEngine.ts`          | orchestration, issues, coverage                                  |
-| `presentation/`, `bridge.ts`        | plain wording, view model, advisory findings                     |
-| `recheck.ts`, `checkReplacement.ts` | cheap re-check, local wording movement                           |
+## Rules
 
-Pane side: `taskpane/workspace/{pages/ToneLens.tsx,useWorkspaceToneRun.ts,presenters/toneItems.ts}` and the
-action services in `taskpane/workspace/services/`. Limits and thresholds live in
-[`constants.ts`](../../../src/analysis/tone/constants.ts); they are uncalibrated.
+- **The document is the baseline.** The profile is an overlay (ADR-0167). Sections
+  with different jobs are allowed to sound different.
+- **Measure before asking.** T2, T3, T5, T6, T8, T10–T13 and T15 are measured, some
+  with model help; only T1, T4, T7, T9, T14 and T16 rely on the model alone.
+- **Two gates** before any prompt is built: `toneReviewConsent` and the per-run
+  confirmation. Results and caches live in memory and are cleared when consent is
+  withdrawn, the document changes or the pane closes.
+- **Quotations are not the author's voice.** Keep them marked and out of the baseline.
+- **Wording comes from templates**, with evidence quoted from the document. Text
+  written by the model is not stored in a finding's message.
+- **Quick mode samples.** Coverage must say so.
 
 ## Add or change a dimension
 
-1. Registry entry in [the dimensions](../../../src/analysis/tone/contracts/dimensions.ts), fields in
-   [the observed fields](../../../src/analysis/tone/contracts/observedFields.ts).
-2. Measured values in `measure/`, or vocabulary in
-   [the model vocabulary](../../../src/analysis/tone/model/vocabulary.ts).
-3. Comparison rules in `compare/`; names and templates in `presentation/`.
-4. A fixture in `tests/fixtures/tone/` with `provenance: "synthetic-authored"`, then regenerate
-   `docs/tone-benchmark.md`.
+1. The entry in `src/analysis/tone/contracts/dimensions.ts`, and its fields in
+   `src/analysis/tone/contracts/observedFields.ts`.
+2. Local values in `measure/`, or terms in `src/analysis/tone/model/vocabulary.ts`. Prefer measuring.
+3. Comparison in `src/analysis/tone/compare/fieldRules.ts`, and names and templates in `presentation/`.
+4. A fixture in `tests/fixtures/tone/` marked `provenance: "synthetic-authored"`, with
+   one passage that departs and one that must not be flagged.
+5. Regenerate `docs/tone-benchmark.md`:
+   `WRITE_BENCHMARK=1 npx vitest run tests/unit/analysis/tone/dimensions/benchmark.test.ts`.
 
-## Privacy and safety rules
+Limits and thresholds live in `src/analysis/tone/constants.ts` and
+`src/analysis/tone/measure/bands.ts`. They are uncalibrated. Change one because of a
+documented case, not to make a single example pass.
 
-- Both gates (`toneReviewConsent`, the per-run confirmation) are checked before any prompt is built.
-- Document text is data: encode it, never concatenate it into instructions.
-- Results, caches and excerpts stay in memory and are cleared on consent withdrawal.
-- A finding's `message` is template wording; model wording is never persisted.
-- The planner refuses any `tone:` finding. Author text goes through `semanticApply` and its gates.
+## Test
 
-## Tests
-
-`npx vitest run tests/unit/analysis/tone tests/integration/toneEngine.test.ts tests/unit/workspace tests/journeys`
-
-## Referenced resources
-
-- [docs/tone-engine.md](../../../docs/tone-engine.md)
-- [docs/tone-benchmark.md](../../../docs/tone-benchmark.md)
+`npx vitest run tests/unit/analysis/tone tests/integration/toneEngine.test.ts tests/unit/workspace`,
+scripting the model with `tests/helpers/scriptedToneProvider.ts`.

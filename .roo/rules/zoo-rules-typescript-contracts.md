@@ -1,79 +1,62 @@
 ---
-name: toneforge-typescript-contracts
-description: Enforce ToneForge's TypeScript strict-mode contracts and Zod schema discipline when writing or refactoring code.
+paths:
+  - "src/**/*.ts"
+  - "src/**/*.tsx"
+  - "tests/**/*.ts"
+  - "tests/**/*.tsx"
+  - "tsconfig.json"
+  - "eslint.config.mjs"
 ---
 
-# TypeScript Contracts
-
-Enforce the strict TypeScript contracts defined in `tsconfig.json` and the
-Zod schema discipline established across `src/core/domain/`.
-
-## When to use
-
-- Writing new `.ts`/`.tsx` files or modifying existing ones.
-- Adding or changing Zod schemas (`z.object`, `z.enum`, `z.array`).
-- Refactoring types, interfaces, or type imports.
-- Debugging `tsc --noEmit` failures.
+# TypeScript and Zod Contracts
 
 ## Rules
 
-### 1. Honor the strict-mode compiler options
+### 1. Never weaken the strict compiler options
 
-`tsconfig.json` enables: `strict`, `exactOptionalPropertyTypes`,
-`noUncheckedIndexedAccess`, `noImplicitReturns`, `noImplicitAny`,
-`noFallthroughCasesInSwitch`, `noUnusedLocals`, `noUnusedParameters`,
-`verbatimModuleSyntax: false`, `isolatedModules: true`.
+[`tsconfig.json`](../../tsconfig.json) enables `strict`,
+`exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `noImplicitReturns`,
+`noImplicitAny`, `noFallthroughCasesInSwitch`, `noUnusedLocals`, and
+`noUnusedParameters`. If a flag causes friction, fix the code, not the config.
 
-- Never weaken these flags. If a flag causes friction, fix the code, not the config.
-- `exactOptionalPropertyTypes: true` means optional properties distinguish
-  `undefined` from absence. Do not pass `undefined` for optional fields; use
-  the property name explicitly or omit it.
-- `noUncheckedIndexedAccess: true` means array indexing returns `T | undefined`.
-  Guard before use or use `.at()`, `.find()`, or explicit length checks.
+- `exactOptionalPropertyTypes` means optional properties distinguish `undefined`
+  from absence. Omit the property; do not pass `undefined`.
+- `noUncheckedIndexedAccess` means indexing returns `T | undefined`. Guard, or
+  use `.at()`, `.find()`, or an explicit length check.
 
-**Evidence:** `tsconfig.json` lines 16-25; ADR-0014 in `docs/decision-log.md`.
+### 2. Zod for every runtime-validated contract
 
-### 2. Use `zod` for all runtime-validated contracts
+Domain objects, env config, persisted state, and LLM response shapes are Zod
+schemas. Parse at the boundary — env load, state load, LLM response — and never
+trust a runtime value internally. Schemas live next to their consumers, use
+`.default()` where a safe default exists, and prefer discriminated unions for
+variants. Never validate with ad-hoc `typeof` checks.
 
-All domain objects, env config, persisted state, and LLM response shapes are
-defined with Zod schemas. Never validate with ad-hoc `typeof` checks.
+### 3. No `any`
 
-- Schemas live next to their consumers (e.g. `StyleProfileSchema` in
-  `src/core/domain/StyleProfile.ts`).
-- Parse at boundaries (env load, state load, LLM response) — never trust
-  runtime values internally.
-- Use `.default()` for fields with safe defaults; use `.nullable()` for
-  explicitly absent values.
-- Prefer discriminated unions (`z.discriminatedUnion`) for variant payloads
-  (see ADR-0009 for `ChangePayloadSchema`).
+`@typescript-eslint/no-explicit-any` is an error. Use `unknown` plus narrowing, a
+precise type, or a generic. If a third-party value has no shape, parse it with
+Zod before use.
 
-**Evidence:** `src/core/config/env.ts`, `src/core/state/persistence.ts`,
-`src/ai/prompts/profilePrompts.ts`; ADR-0009.
+### 4. Use `import type` for type-only imports
 
-### 3. No `any` — lint forbids it
+`@typescript-eslint/consistent-type-imports` is an error. Use `import type { X }`
+or inline `import { type X }`.
 
-`eslint.config.mjs` sets `"@typescript-eslint/no-explicit-any": "error"`.
+### 5. Lint rules that shape the code
 
-- Replace `any` with `unknown` + narrowing, a precise type, or a generic.
-- If a third-party value truly has no shape, type it as `unknown` and parse
-  with a Zod schema before use.
-
-**Evidence:** `eslint.config.mjs` base `rules` block
-(`@typescript-eslint/no-explicit-any`).
-
-### 4. Consistent type-only imports
-
-`@typescript-eslint/consistent-type-imports: "error"` requires `import type`
-for type-only imports. Use `import { type Foo }` inline or `import type { Foo }`
-at the top of the file.
-
-**Evidence:** `eslint.config.mjs` base `rules` block
-(`@typescript-eslint/consistent-type-imports`).
+- `no-console` allows only `warn` and `error`. Use `logger` for anything else.
+- `prefer-const`.
+- `no-restricted-syntax` forbids `ForStatement` — use array methods or
+  `forEach`.
+- No colour literals in `src/taskpane/**` except
+  [`src/taskpane/theme/toneForgeTheme.ts`](../../src/taskpane/theme/toneForgeTheme.ts), which _is_ the
+  palette. Use the theme tokens in `taskpane.css` so the UI follows the theme.
+- `lint` runs with `--max-warnings 0`. A warning fails the build.
 
 ## Referenced resources
 
-- `tsconfig.json` — strict compiler options
-- `eslint.config.mjs` — lint rules enforcing type discipline
-- `docs/decision-log.md` — ADR-0014, ADR-0009
-- `src/core/domain/StyleProfile.ts` — canonical Zod schemas
-- `src/core/config/env.ts` — env validation pattern
+- [tsconfig.json](../../tsconfig.json) — strict options
+- [eslint.config.mjs](../../eslint.config.mjs) — enforced rules
+- [src/core/domain/](../../src/core/domain/) — canonical schemas
+- [docs/decision-log.md](../../docs/decision-log.md) — ADR-0009, ADR-0014
