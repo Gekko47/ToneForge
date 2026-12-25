@@ -37,6 +37,7 @@ type ParagraphPropertyKey =
   | "firstLineIndent"
   | "listLevel"
   | "fontName"
+  | "fontSize"
   | "bold"
   | "italic"
   | "underline";
@@ -57,6 +58,7 @@ const PARAGRAPH_PROPERTIES: readonly ParagraphPropertyDefinition[] = [
   { key: "firstLineIndent", label: "first-line indent", provenanceGated: false },
   { key: "listLevel", label: "list level", provenanceGated: true },
   { key: "fontName", label: "font", provenanceGated: true },
+  { key: "fontSize", label: "font size", provenanceGated: true },
   { key: "bold", label: "bold", provenanceGated: true },
   { key: "italic", label: "italic", provenanceGated: true },
   { key: "underline", label: "underline", provenanceGated: true },
@@ -66,12 +68,13 @@ function readProperty(
   paragraph: FormattingParagraph,
   definition: ParagraphPropertyDefinition,
   capabilities: FormattingPeerCapabilities,
+  anyOrigin: boolean,
 ): ScalarValue | null {
   if (capabilities.supportsParagraphFormat === false) return null;
   if (definition.key === "listLevel" && capabilities.supportsListLevel === false) return null;
   const raw = paragraph[definition.key];
   if (raw === null || raw === undefined) return null;
-  if (definition.provenanceGated) {
+  if (definition.provenanceGated && !anyOrigin) {
     const provenance = paragraph.provenance as Partial<FormattingPropertyProvenance> | undefined;
     const origin = provenance?.[definition.key as keyof FormattingPropertyProvenance];
     if (origin !== "direct" && origin !== "style") return null;
@@ -82,12 +85,14 @@ function readProperty(
 export function compareParagraphProperties(
   peerClass: PeerClass,
   capabilities: FormattingPeerCapabilities,
+  /** Compare captured values even where their origin could not be worked out. */
+  anyOrigin = false,
 ): Finding[] {
   if (peerClass.members.length < MIN_PEERS) return [];
   const findings: Finding[] = [];
   PARAGRAPH_PROPERTIES.forEach((definition) => {
     const members: PeerMember<FormattingParagraph>[] = peerClass.members.flatMap((paragraph) => {
-      const value = readProperty(paragraph, definition, capabilities);
+      const value = readProperty(paragraph, definition, capabilities, anyOrigin);
       return value === null ? [] : [{ item: paragraph, value }];
     });
     const dominant = dominantForm(members);

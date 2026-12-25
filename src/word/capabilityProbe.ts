@@ -16,12 +16,13 @@ import { runInWord } from "../shared/office/officeHelpers";
 import { getCachedHostInfo } from "../shared/office/hostInfo";
 import { supportsWordApiDesktop14 } from "../shared/office/requirements";
 import { resolveBreakEnums } from "./breakEnums";
+import { probeReadCapabilities, type ReadCapabilities } from "./readCapabilities";
 // A direct type-only import, not the `analysis` barrel: the barrel re-exports
 // modules that reach back toward this boundary, and a type import should not be
 // able to introduce a cycle.
 import type { AnalysisCapabilities } from "../analysis/analysisContext";
 
-export interface WordCapabilities {
+export interface WordCapabilities extends ReadCapabilities {
   supportsInsertText: boolean;
   supportsReplaceText: boolean;
   supportsInsertParagraph: boolean;
@@ -108,12 +109,8 @@ export interface WordCapabilities {
 /**
  * Narrow a probe result to the shape the analysis layer consumes.
  *
- * The two interfaces are field-for-field identical except for
- * `supportsRibbonUpdate`, which is a ribbon concern and has no meaning to
- * acquisition. Passing the probe result through whole is fine at runtime and
- * wrong on paper: a reader cannot tell which fields acquisition is entitled to
- * rely on. Declaring the narrowing here means adding a capability is a
- * deliberate act in two places rather than an accident in one.
+ * The two differ by `supportsRibbonUpdate`, a ribbon concern, and by the read
+ * flags. Declaring the narrowing here makes adding a capability deliberate.
  *
  * The alternative was worse in practice. Callers that had no probe result built
  * the object by hand, and the hand-built copy they wrote was all-false — so a
@@ -126,8 +123,10 @@ export function toAnalysisCapabilities(capabilities: WordCapabilities): Analysis
     supportsReplaceText: capabilities.supportsReplaceText,
     supportsInsertParagraph: capabilities.supportsInsertParagraph,
     supportsInsertBreak: capabilities.supportsInsertBreak,
-    supportsStyles: capabilities.supportsStyles,
-    supportsParagraphFormat: capabilities.supportsParagraphFormat,
+    // The analysis side only reads, so a read flag wins over the write probe.
+    supportsStyles: capabilities.supportsStyleRead ?? capabilities.supportsStyles,
+    supportsParagraphFormat:
+      capabilities.supportsParagraphFormatRead ?? capabilities.supportsParagraphFormat,
     supportsCharacterFormat: capabilities.supportsCharacterFormat,
     supportsResetCharacterFormatting: capabilities.supportsResetCharacterFormatting,
     supportsListLevel: capabilities.supportsListLevel,
@@ -513,7 +512,7 @@ export async function probeWordCapabilities(): Promise<WordCapabilities> {
     }
   }
 
-  return caps;
+  return { ...caps, ...(await probeReadCapabilities()) };
 }
 
 /**

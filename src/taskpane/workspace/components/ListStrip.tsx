@@ -1,6 +1,6 @@
 /** The one warning about the whole list: the first that applies. */
 import React from "react";
-import { Button, makeStyles, tokens } from "@fluentui/react-components";
+import { Button, makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
 import { useSheetStyles } from "./sheetStyles";
 
 const useStyles = makeStyles({
@@ -13,12 +13,15 @@ const useStyles = makeStyles({
     borderRadius: tokens.borderRadiusMedium,
     backgroundColor: tokens.colorStatusWarningBackground1,
   },
+  info: { backgroundColor: tokens.colorNeutralBackground3 },
 });
 
 export interface ListWarning {
   text: string;
   action: string;
   onAction: () => void;
+  /** A fact about the list rather than a problem with it. */
+  info?: boolean;
 }
 
 export interface ListWarningInput {
@@ -57,6 +60,7 @@ export function listWarnings(input: ListWarningInput): readonly (ListWarning | f
     limited !== null && { text: limited, action: "Details", onAction: input.showChecked },
     !input.hasProfile && {
       text: "Showing consistency checks only.",
+      info: true,
       action: "Create a style profile",
       onAction: input.onOpenProfile,
     },
@@ -74,7 +78,7 @@ export default function ListStrip({
   const first = warnings.find((entry): entry is ListWarning => Boolean(entry));
   if (first === undefined) return null;
   return (
-    <div className={styles.root}>
+    <div className={mergeClasses(styles.root, first.info && styles.info)}>
       <p className={shared.note}>{first.text}</p>
       <Button appearance="transparent" className={shared.quiet} onClick={first.onAction}>
         {first.action}

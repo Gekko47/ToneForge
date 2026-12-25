@@ -33,7 +33,7 @@ function Probe({
 }
 
 describe("WorkspaceStoreProvider", () => {
-  it("owns one store per mounted provider and disposes it on unmount", () => {
+  it("owns one store per mounted provider and disposes it on unmount", async () => {
     const seen: WorkspaceContextValue[] = [];
     const { rerender, unmount } = render(
       <WorkspaceStoreProvider>
@@ -53,8 +53,24 @@ describe("WorkspaceStoreProvider", () => {
     if (store === undefined) return;
 
     unmount();
+    await Promise.resolve();
     store.setItems("style", [sampleReviewItem()]);
     expect(store.getSnapshot().items).toEqual([]);
+  });
+
+  it("keeps a usable store through StrictMode's extra mount", async () => {
+    const seen: WorkspaceContextValue[] = [];
+    render(
+      <React.StrictMode>
+        <WorkspaceStoreProvider>
+          <Probe onContext={(value) => seen.push(value)} />
+        </WorkspaceStoreProvider>
+      </React.StrictMode>,
+    );
+    await Promise.resolve();
+    const store = seen.at(-1)?.store;
+    store?.setItems("style", [sampleReviewItem()]);
+    expect(store?.getSnapshot().items).toHaveLength(1);
   });
 
   it("gives two mounted providers independent stores", () => {

@@ -6,7 +6,7 @@
  * lifted consistency report. It imports no engine module: the store is the
  * workspace's own view-model store and the shell state is React state only.
  */
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createWorkspaceStore, type WorkspaceStore } from "./queueStore";
 import { useWorkspaceShellState, type WorkspaceShellState } from "./useWorkspaceShellState";
 
@@ -26,7 +26,22 @@ export function WorkspaceStoreProvider({ children }: WorkspaceStoreProviderProps
   const [store] = useState<WorkspaceStore>(() => createWorkspaceStore());
   const shell = useWorkspaceShellState();
 
-  useEffect(() => () => store.dispose(), [store]);
+  /*
+   * Disposed a tick late. StrictMode runs this cleanup and then the effect again
+   * on a provider that is staying, and `dispose` cannot be undone: disposing
+   * straight away left every development pane with a queue that ignored
+   * `setItems`, so it reported "0 findings" whatever the engines found.
+   */
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      queueMicrotask(() => {
+        if (!mounted.current) store.dispose();
+      });
+    };
+  }, [store]);
   // Cleared results take their cards, and the excerpts on them, with them.
   useEffect(() => {
     if (shell.toneResult === null) store.clear("tone");

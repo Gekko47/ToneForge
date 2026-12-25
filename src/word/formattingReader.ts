@@ -59,7 +59,7 @@ export async function getFormattingSnapshot(
     return await runInWord(async (context) => {
       const body = context.document.body;
       const paragraphs = body.paragraphs;
-      const styles = context.document.styles;
+      const styles = stylesOf(context.document);
       // Accept-all view: an applied correction must not reappear as a finding.
       const fullText = await readBodyTextIn(context);
       paragraphs?.load("items");
@@ -176,8 +176,7 @@ export async function getFormattingSnapshot(
           fontColor: fontValue(paragraph.font?.color),
           bold: typeof paragraph.font?.bold === "boolean" ? paragraph.font.bold : null,
           italic: typeof paragraph.font?.italic === "boolean" ? paragraph.font.italic : null,
-          underline:
-            typeof paragraph.font?.underline === "boolean" ? paragraph.font.underline : null,
+          underline: underlineFlag(paragraph.font?.underline),
           provenance,
           styleFormatting: {
             fontName: fontValue(styleFormatting.name),
@@ -185,8 +184,7 @@ export async function getFormattingSnapshot(
             fontColor: fontValue(styleFormatting.color),
             bold: typeof styleFormatting.bold === "boolean" ? styleFormatting.bold : null,
             italic: typeof styleFormatting.italic === "boolean" ? styleFormatting.italic : null,
-            underline:
-              typeof styleFormatting.underline === "boolean" ? styleFormatting.underline : null,
+            underline: underlineFlag(styleFormatting.underline),
           },
           unsupportedProperties: [...paragraphUnsupported],
         };
@@ -342,6 +340,30 @@ function readStyle(
 
 function fontValue(value: string | undefined): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+/**
+ * Word answers underline with a style name (`"None"`, `"Single"`), not a boolean.
+ * Passed through as a string it failed the finding schema, so every formatting
+ * finding from a real document was dropped without a word.
+ */
+export function underlineFlag(value: unknown): boolean | null {
+  if (typeof value === "boolean") return value;
+  if (typeof value !== "string" || value === "Mixed") return null;
+  return value !== "None";
+}
+
+/**
+ * The document's styles. Desktop Word serves `getStyles()` (WordApi 1.5) and
+ * rejects the `styles` property that the test host still offers.
+ */
+export function stylesOf(
+  document: Office.Context["document"],
+): Office.Context["document"]["styles"] {
+  const host = document as Office.Context["document"] & {
+    getStyles?: () => Office.Context["document"]["styles"];
+  };
+  return host.getStyles?.() ?? host.styles;
 }
 
 export function normalizeAlignment(value: unknown): FormattingParagraph["alignment"] {

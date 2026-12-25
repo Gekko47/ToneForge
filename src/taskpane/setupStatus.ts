@@ -93,7 +93,7 @@ export function setupStatus(state: PersistedState, providerUsable: boolean): Set
       ready: deterministicReady,
       blocked: deterministicReady
         ? null
-        : "Style review is unavailable until a style profile exists.",
+        : "Style checks consistency only until a style profile exists.",
       destination: "profile",
       control: "Style profile → Save draft",
     },

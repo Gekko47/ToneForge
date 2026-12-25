@@ -25,7 +25,7 @@ import { runInWord } from "../shared/office/officeHelpers";
 import { supportsWordApiDesktop14 } from "../shared/office/requirements";
 import { isProtectedNode, paragraphProtectionReason } from "../rules/protection";
 import { hashDocument, readBodyTextViews } from "./documentReader";
-import { normalizeAlignment } from "./formattingReader";
+import { normalizeAlignment, stylesOf, underlineFlag } from "./formattingReader";
 import {
   createAnalysisContext,
   type AcquisitionDiagnostics,
@@ -728,7 +728,7 @@ async function acquireScope(
   const scope = await runInWord(async (context) => {
     const body = context.document.body;
     const paragraphs = body.paragraphs;
-    const styles = plan.styleCollection ? context.document.styles : undefined;
+    const styles = plan.styleCollection ? stylesOf(context.document) : undefined;
     const tables = plan.tableCollection ? body.tables : undefined;
     const sections = plan.sectionCollection ? context.document.sections : undefined;
     /*
@@ -1567,14 +1567,14 @@ function buildFormatting(
       fontColor: fontValue(font?.color),
       bold: font?.bold ?? null,
       italic: font?.italic ?? null,
-      underline: font?.underline ?? null,
+      underline: underlineFlag(font?.underline),
       styleFormatting: {
         fontName: fontValue(styleFont.name),
         fontSize: styleFont.size ?? null,
         fontColor: fontValue(styleFont.color),
         bold: styleFont.bold ?? null,
         italic: styleFont.italic ?? null,
-        underline: styleFont.underline ?? null,
+        underline: underlineFlag(styleFont.underline),
       },
       provenance: deriveAcquisitionProvenance(plan, paragraph, styleFont),
       unsupportedProperties,
@@ -1716,7 +1716,7 @@ function buildHeaderFooters(sections: SectionView[] | null): HeaderFooterSnapsho
                 color: fontValue(headerFooter.font.color),
                 bold: headerFooter.font.bold ?? null,
                 italic: headerFooter.font.italic ?? null,
-                underline: headerFooter.font.underline ?? null,
+                underline: underlineFlag(headerFooter.font.underline),
               },
             }),
       });

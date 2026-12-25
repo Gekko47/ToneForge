@@ -10,7 +10,7 @@ const ITEMS: readonly SetupItem[] = [
     id: "deterministicProfile",
     label: "Style profile",
     ready: false,
-    blocked: "Style review is unavailable until a style profile exists.",
+    blocked: "Style checks consistency only until a style profile exists.",
     destination: "profile",
     control: "Style profile → Save draft",
   },
@@ -77,9 +77,9 @@ describe("Home", () => {
     expect(screen.getByText("What it says")).toBeInTheDocument();
 
     const style = within(screen.getByLabelText("Style"));
-    expect(style.getByText("Unavailable")).toBeInTheDocument();
-    expect(style.getByText("No style profile yet")).toBeInTheDocument();
-    expect(style.getByRole("button", { name: "Choose style" })).toBeEnabled();
+    expect(style.getByText("Not checked")).toBeInTheDocument();
+    expect(style.getByText("Consistency checks only until you add a profile")).toBeInTheDocument();
+    expect(style.getByRole("button", { name: "Run review" })).toBeEnabled();
 
     const tone = within(screen.getByLabelText("Tone"));
     expect(tone.getByText("No profile needed")).toBeInTheDocument();
@@ -96,7 +96,7 @@ describe("Home", () => {
 
     expect(screen.getByRole("heading", { level: 2, name: "Complete setup" })).toBeInTheDocument();
     expect(
-      screen.getByText("Style review is unavailable until a style profile exists."),
+      screen.getByText("Style checks consistency only until a style profile exists."),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save draft: Style profile" })).toBeInTheDocument();
     expect(screen.queryByText("Tone review needs a tone profile; create or learn one.")).toBeNull();
@@ -128,11 +128,11 @@ describe("Home", () => {
     const onNavigate = vi.fn();
     render(<Home state={state()} onNavigate={onNavigate} />);
 
-    await user.click(screen.getByRole("button", { name: "Choose style" }));
+    await user.click(screen.getByRole("button", { name: "Run review" }));
     await user.click(screen.getByRole("button", { name: "Review tone" }));
     await user.click(screen.getByRole("button", { name: "Run Substance check" }));
     expect(onNavigate.mock.calls.map(([destination]) => destination)).toEqual([
-      "profile",
+      "review",
       "tone",
       "consistency",
     ]);
