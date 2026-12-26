@@ -105,7 +105,7 @@ describe("R5 decision: SystemOneDecisionProvider", () => {
     });
 
     expect(evaluation.providerMetadata.parseFailed).toBe(true);
-    expect(evaluation.providerMetadata.questionSetVersion).toBe("1.0");
+    expect(evaluation.providerMetadata.questionSetVersion).toBe("2.0");
     expect(evaluation.answers).toHaveLength(1);
     expect(evaluation.answers[0]?.answer).toBe("unclear");
     expect(evaluation.answers[0]?.confidence).toBe(0);

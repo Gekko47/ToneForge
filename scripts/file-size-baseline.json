@@ -13,7 +13,7 @@
   "src/analysis/consistency/contracts/claim.ts": 420,
   "src/analysis/consistency/decision/contextExpansion.ts": 464,
   "src/analysis/consistency/decision/DecisionPlanCompiler.ts": 415,
-  "src/analysis/consistency/indexedEngine.ts": 905,
+  "src/analysis/consistency/indexedEngine.ts": 903,
   "src/analysis/deterministic/coverage.ts": 534,
   "src/analysis/deterministic/deterministicReviewEngine.ts": 487,
   "src/analysis/deterministic/ruleRegistry.ts": 1153,

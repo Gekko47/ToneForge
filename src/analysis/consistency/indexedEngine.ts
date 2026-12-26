@@ -62,6 +62,8 @@ import { verifyIssues, type AdjudicatorIdentity } from "./verification";
 import { attachComparisons, explainedDifference } from "./presentation/comparisonView";
 import type { ExplainedDifference } from "./contracts/comparison";
 import { compileDecisionPlanWithCandidates } from "./decision/DecisionPlanCompiler";
+import { answerHolds } from "./decision/questionMeanings";
+import { QUESTION_SET_VERSION } from "./decision/questionRegistry";
 import { SystemOneDecisionProvider } from "./decision/systemOne/SystemOneDecisionProvider";
 import { consistencyDebugLog } from "./debugLog";
 import { unansweredQuestions } from "./decision/systemOne/SystemOneContextPolicy";
@@ -709,11 +711,7 @@ export async function runConsistencyReview(
               const eQuestion = q.id.slice(resolution.candidateId.length + 1);
               return {
                 question: eQuestion,
-                holds:
-                  answer?.answer === true ||
-                  answer?.answer === "conflict" ||
-                  answer?.answer === "incompatible" ||
-                  answer?.answer === "contradicts",
+                holds: answerHolds(answer?.answer),
                 confidence: answer?.confidence ?? 0,
                 reason: answer?.reasoning ?? "",
               };
@@ -892,7 +890,7 @@ export async function runConsistencyReview(
       // asked.
       decisionModel:
         decisionProvider === undefined ? "none" : (options.decisionModel ?? request.model),
-      questionSetVersion: "1.0",
+      questionSetVersion: QUESTION_SET_VERSION,
       confidenceProfileVersion: "1.0",
       allowUnredacted: request.allowUnredacted,
       createdAt: startedAt,

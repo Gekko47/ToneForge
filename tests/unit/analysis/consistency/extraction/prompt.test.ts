@@ -75,6 +75,15 @@ describe("the extraction prompt", () => {
     expect(prompt).toContain("no fact the text does not support");
   });
 
+  it("fits any expert report, and asks for delay and money terms only where they are used", () => {
+    const prompt = buildExtractionPrompt(firstBatch(), { includeRawText: true });
+    expect(prompt).toContain("an expert report prepared for legal proceedings");
+    expect(prompt).not.toContain("construction");
+    expect(prompt).toContain("Where the section measures against a programme");
+    expect(prompt).toContain("Where the section states a delay or a sum of money");
+    expect(prompt).toContain("Use programme, delay and quantum only where the section itself");
+  });
+
   it("carries the section hierarchy and the stable paragraph ids", () => {
     const prompt = buildExtractionPrompt(firstBatch(), {
       includeRawText: true,

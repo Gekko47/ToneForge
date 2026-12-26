@@ -13,7 +13,7 @@ import type { CompileOptions } from "../decision/systemOne/SystemOneCompiler";
 import { MISSING_ANSWER } from "../decision/systemOne/SystemOneResponseMapper";
 
 /** Change when the adjudication or confirmation prompts change. */
-export const CONSISTENCY_DECISION_CACHE_VERSION = "decision-v4";
+export const CONSISTENCY_DECISION_CACHE_VERSION = "decision-v5";
 const MAX_ENTRIES = 1024;
 
 type Answer = ConsistencyDecisionEvaluation["answers"][number];

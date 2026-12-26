@@ -7,12 +7,14 @@
  */
 import { DOCUMENT_DATA_RULE, documentData } from "../../../shared/utils/documentData";
 import { TONE_MAX_QUOTE_CHARS, TONE_MAX_QUOTES_PER_SEGMENT } from "../constants";
+import type { ToneDimensionId } from "../contracts/dimensions";
 import type { ToneBatch } from "../segment/batcher";
 import type { MODEL_VOCABULARY } from "./vocabulary";
+import { LABEL_MEANINGS } from "./labelMeanings";
 import { MODEL_SECTION_FUNCTIONS } from "./vocabulary";
 
-/** Prompt version. Bump whenever the output contract changes. */
-export const TONE_PROMPT_VERSION = 1;
+/** Prompt version. Bump whenever the output contract or a label's meaning changes. */
+export const TONE_PROMPT_VERSION = 2;
 
 export interface SegmentContext {
   readonly sectionFunction: string;
@@ -35,13 +37,15 @@ export interface ProfilePrompt {
 function describeVocabulary(vocabulary: typeof MODEL_VOCABULARY): string {
   return Object.entries(vocabulary)
     .map(([dimension, fields]) => {
-      const parts = (fields ?? []).map((entry) => {
-        const values = entry.values === "boolean" ? "true|false" : entry.values.join("|");
-        return entry.max === undefined
-          ? `${entry.key}: ${values}`
-          : `${entry.key}: list of up to ${entry.max} of ${values}`;
+      const meanings = LABEL_MEANINGS[dimension as ToneDimensionId];
+      const lines = (fields ?? []).map((entry) => {
+        const values = entry.values === "boolean" ? ["true", "false"] : entry.values;
+        const meaning = meanings?.[entry.key];
+        const labels = values.map((value) => `${value} (${meaning?.labels[value] ?? value})`);
+        const limit = entry.max === undefined ? "" : `, list of up to ${entry.max}`;
+        return `  ${entry.key}${limit}: ${meaning?.asks ?? entry.key}. ${labels.join(" | ")}`;
       });
-      return `${dimension} { ${parts.join("; ")} }`;
+      return [dimension, ...lines].join("\n");
     })
     .join("\n");
 }
@@ -51,6 +55,7 @@ function systemPrompt(vocabulary: typeof MODEL_VOCABULARY): string {
     "You classify how passages of a professional document are written. Do not rewrite,",
     "correct, summarise or comment on them.",
     'Answer only from these vocabularies. Any value may be "unknown"; omit what you cannot tell.',
+    "Each answer is followed by its meaning in brackets. Give the answer alone.",
     describeVocabulary(vocabulary),
     "Answer T16 only for summary, conclusion and recommendation sections.",
     `For each dimension give "c": low|moderate|high and "q": at most ${TONE_MAX_QUOTES_PER_SEGMENT}`,

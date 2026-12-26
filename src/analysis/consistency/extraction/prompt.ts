@@ -131,8 +131,8 @@ const PROMPT_RULES = [
   "3. Separate the expert's own opinions and conclusions from reported party positions and quoted sources.",
   "4. Keep scenarios separate: a figure stated under one scenario is never merged with the same figure under another.",
   "5. Mark the modality of every claim: assertion, obligation, permission, prohibition, forecast, hypothetical, or unknown.",
-  "6. Record the programme revision and the data date wherever a figure is dated.",
-  "7. Record the basis of every delay and every quantum figure.",
+  "6. Where the section measures against a programme, record the programme revision and the data date of each figure.",
+  "7. Where the section states a delay or a sum of money, record the basis of every delay and every quantum figure.",
   "8. Quote the exact evidence for every claim, and name the paragraph it comes from.",
   "9. Leave a facet unknown rather than guessing at it.",
   "10. Assert no fact the text does not support.",
@@ -159,7 +159,7 @@ export function buildExtractionPrompt(
   const partyFields = fieldNames(PartyRefSchema);
   const dateFields = fieldNames(DateValueSchema);
   return [
-    "You are extracting structured claims from one section of a construction expert report.",
+    "You are extracting structured claims from one section of an expert report prepared for legal proceedings.",
     DOCUMENT_DATA_RULE,
     "",
     "Follow these ten rules exactly:",
@@ -184,6 +184,7 @@ export function buildExtractionPrompt(
     `- scope (optional): { kind, description? } — kind is one of ${ClaimScopeKindSchema.options.join(", ")}`,
     `- delay (optional): { ${fieldNames(DelayContextSchema)} }; analysisWindow is { start?, end? } with dates { ${dateFields} }`,
     `- quantum (optional): { ${fieldNames(QuantumContextSchema)} }; basis is one of ${QuantumBasisSchema.options.join(", ")}; baseDate is { ${dateFields} }; valuationPeriod is { start?, end? } with dates { ${dateFields} }`,
+    "Use programme, delay and quantum only where the section itself deals with a programme, a delay or money. Omit them otherwise.",
     `- causation (optional): { ${fieldNames(CausationContextSchema)} }`,
     `- responsibility (optional): { ${fieldNames(ResponsibilityContextSchema)} }; party is { ${partyFields} }`,
     `- contractualBasis (optional): an array of { ${fieldNames(ContractualBasisSchema)} }`,
