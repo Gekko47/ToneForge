@@ -80,9 +80,11 @@ const COUNTS = "one two three four five six seven eight nine ten eleven twelve".
 const LENGTH = `(\\d{1,4}|${COUNTS.join("|")})[\\s-]+(?:(calendar|working|business|clear)\\s+)?(days?|weeks?|months?|years?)`;
 /** "28 days later", "a period of 28 days", "(28 days)": the time between the two dates before it. */
 const AFTERWARDS = new RegExp(
-  `^[\\s,;:(–—-]*(?:(?:which|that|this|it|so|and|therefore|or|i\\.e\\.|is|was|were|are|a|an|the|period|delay|total|gap|interval|duration|of|being|giving|making|lasting|in|some)\\s+)*(?<about>(?:about|approximately|around|nearly|almost|over|just|more|less|than|under)\\s+)*${LENGTH}\\b(?<rest>.{0,24})`,
+  `^[\\s,;:(–—-]*(?:(?:which|that|this|it|so|and|therefore|or|i\\.e\\.|is|was|were|are|a|an|the|period|delay|total|gap|interval|duration|of|being|giving|making|lasting|equals|amounts|comes|to|in|some)\\s+)*(?<about>(?:about|approximately|around|nearly|almost|over|just|more|less|than|under)\\s+)*${LENGTH}\\b(?<rest>.{0,24})`,
   "iu",
 );
+/** "10 days excluding weekends" leaves days out, and which ones cannot be known. */
+const LEAVES_OUT = /\b(?:excluding|not counting|ignoring|omitting|net of|less|without)\b/iu;
 /** "10 days after the instruction" measures from something else. */
 const FROM_ELSEWHERE = /^\s*(?:after|before|from|of|notice|prior|following|since|to|per|for)\b/iu;
 const BETWEEN = /\b(?:from|between)\s+(?:\p{Lu}\p{Ll}+day,?\s+)?$/iu;
@@ -110,8 +112,10 @@ export function checkIntervals(text: string): FigureCheck {
     const inside = dates.filter((d) => d.start >= sentence.start && d.end <= sentence.end);
     const last = inside[inside.length - 1];
     if (last === undefined) return;
-    const match = AFTERWARDS.exec(text.slice(last.end, sentence.end));
-    if (match === null) return;
+    const following = text.slice(last.end, sentence.end);
+    const match = AFTERWARDS.exec(following);
+    // "of which 5 days were wet" counts part of the time.
+    if (match === null || /^[\s,(]*of (?:which|these|those)\b/iu.test(following)) return;
     const [, , size = "", kind = "", unit = ""] = match;
     const rest = match.groups?.["rest"] ?? "";
     if (FROM_ELSEWHERE.test(rest)) return;
@@ -124,7 +128,8 @@ export function checkIntervals(text: string): FigureCheck {
     }
     if (first === undefined) return;
     const usable = [first, last].every((d) => d.day > 0 && !d.ambiguous);
-    if (!usable || /working|business|clear/iu.test(kind) || match.groups?.["about"] !== undefined) {
+    const inexact = /working|business|clear/iu.test(kind) || LEAVES_OUT.test(rest);
+    if (!usable || inexact || match.groups?.["about"] !== undefined) {
       unread += 1;
       return;
     }

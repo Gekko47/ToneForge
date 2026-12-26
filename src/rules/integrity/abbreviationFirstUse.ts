@@ -14,25 +14,27 @@ export const FIRST_USE_RULE_ID = "integrity/abbreviationFirstUse";
 export const FIRST_USE_CATEGORY = "integrity.abbreviationFirstUse";
 const REASON = "Only you know the full words. Edit the first use in Word.";
 
-/** Two to seven capitals, with a plural or possessive ending left out of the span. */
+/** Two to seven capitals, or "EoT", with a plural or possessive ending left out of the span. */
 const ABBREVIATION =
-  /(?<![\p{L}\p{N}/&.\-–'’@#])(\p{Lu}(?:&?\p{Lu}){1,6})(?=(?:['’]?s)?(?![\p{L}\p{N}/&\-–@]|[.]\p{L}))/gu;
+  /(?<![\p{L}\p{N}/&.\-–'’@#])(\p{Lu}(?:o\p{Lu}{1,3}|(?:&?\p{Lu}){1,6}))(?=(?:['’]?s)?(?![\p{L}\p{N}/&\-–@]|[.]\p{L}))/gu;
 /** Two in a row, or one beside a number, is a title, a name or a reference, not an abbreviation. */
 const CAPITALS_BESIDE = /(?:\p{Lu}{2,}[\s,]+)$/u;
+/** "J&B Ltd" is a company's name, not an abbreviation. */
+const COMPANY_AFTER = /^\s+(?:Ltd|Limited|LLP|LLC|plc|PLC|Inc|GmbH|Pty)\b/u;
 const REFERENCE_AFTER = /^\s?[-:]?\s?\d|^\s+\p{Lu}{2,}(?![\p{Ll}])/u;
 const ROMAN = /^(?=[IVXLCDM])(?:X{0,3})(?:IX|IV|V?I{0,3})$/u;
 /** (“EOT”), (the “EOT”), (hereafter EOT), (EOT). */
 const BRACKETED =
-  /\(\s*(?:(?:the|hereafter|hereinafter|herein|or|abbreviated to|known as|referred to as|collectively|together)[\s,:]+)*["'“”‘’]?(\p{Lu}(?:&?\p{Lu}){1,6})s?["'“”‘’]?\s*\)/gu;
+  /\(\s*(?:(?:the|hereafter|hereinafter|herein|or|abbreviated to|known as|referred to as|collectively|together)[\s,:]+)*["'“”‘’]?(\p{Lu}(?:o\p{Lu}{1,3}|(?:&?\p{Lu}){1,6}))s?["'“”‘’]?\s*\)/gu;
 const STATED =
-  /["'“”‘’]?(?<![\p{L}\p{N}])(\p{Lu}(?:&?\p{Lu}){1,6})["'“”‘’]?\s+(?:means|stands for|is short for|is an abbreviation (?:of|for)|refers to)\b/gu;
+  /["'“”‘’]?(?<![\p{L}\p{N}])(\p{Lu}(?:o\p{Lu}{1,3}|(?:&?\p{Lu}){1,6}))["'“”‘’]?\s+(?:means|stands for|is short for|is an abbreviation (?:of|for)|refers to)\b/gu;
 /** A glossary line: EOT, then its words. */
 const GLOSSARY_LINE =
-  /^\s*["“]?(\p{Lu}(?:&?\p{Lu}){1,6})["”]?\s*(?:[-–—:=]|\t)\s*(?:the\s+)?\p{L}[\p{L}'’-]*(?:\s+\S+)+/u;
-const ONLY_ABBREVIATION = /^\s*["“]?(\p{Lu}(?:&?\p{Lu}){1,6})["”]?\s*$/u;
+  /^\s*["“]?(\p{Lu}(?:o\p{Lu}{1,3}|(?:&?\p{Lu}){1,6}))["”]?\s*(?:[-–—:=]|\t)\s*(?:the\s+)?\p{L}[\p{L}'’-]*(?:\s+\S+)+/u;
+const ONLY_ABBREVIATION = /^\s*["“]?(\p{Lu}(?:o\p{Lu}{1,3}|(?:&?\p{Lu}){1,6}))["”]?\s*$/u;
 
 /** Every pattern above needs this, and most paragraphs do not have it. */
-const HAS_CAPITALS = /\p{Lu}&?\p{Lu}/u;
+const HAS_CAPITALS = /\p{Lu}[&o]?\p{Lu}/u;
 
 interface Place {
   readonly entry: ReadableText;
@@ -90,7 +92,9 @@ function definitionsIn(entries: readonly ReadableText[]) {
       note(match[1] ?? "", match.index, match.index + match[0].length, null);
     }
     // "ABC (Alpha Beta Company)" where the words hold a figure or a longer run.
-    for (const match of text.matchAll(/(?<![\p{L}\p{N}])(\p{Lu}{2,7})\s+\(([^()]{5,120})\)/gu)) {
+    for (const match of text.matchAll(
+      /(?<![\p{L}\p{N}])(\p{Lu}{2,7})s?(?:\s+\p{Lu}\p{Ll}+)?\s+\(([^()]{5,120})\)/gu,
+    )) {
       if (!initialsMatch(match[2] ?? "", match[1] ?? "")) continue;
       note(match[1] ?? "", match.index, match.index + match[0].length, null);
     }
@@ -120,8 +124,11 @@ function usesIn(entries: readonly ReadableText[]): Map<string, Place> {
       const start = match.index;
       const end = start + short.length;
       if (first.has(short) || ROMAN.test(short) || quoted(start, end)) continue;
+      // "[2020] EWCA Civ 12" is how a case is cited.
+      if (/\[\d{4}\]\s$/u.test(text.slice(0, start))) continue;
       if (CAPITALS_BESIDE.test(text.slice(0, start))) continue;
-      if (REFERENCE_AFTER.test(text.slice(end))) continue;
+      const after = text.slice(end);
+      if (REFERENCE_AFTER.test(after) || COMPANY_AFTER.test(after)) continue;
       first.set(short, { entry, order, start, end });
     }
   });
@@ -168,7 +175,8 @@ export function findAbbreviationFirstUse(
     if (finding !== null) findings.push(finding);
   };
   new Set([...uses.keys(), ...first.keys()]).forEach((short) => {
-    if (KNOWN_ABBREVIATIONS.has(short) || allowed.has(short) || glossary.has(short)) return;
+    if (KNOWN_ABBREVIATIONS.has(short) || allowed.has(short.toUpperCase()) || glossary.has(short))
+      return;
     const use = uses.get(short);
     const definition = first.get(short);
     if (definition === undefined) {

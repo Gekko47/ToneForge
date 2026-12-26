@@ -21,7 +21,12 @@ const PLACEHOLDERS: readonly RegExp[] = [
     `\\(\\s*(?:insert\\b|to be (?:inserted|confirmed|completed|advised)|drafting note|note to (?:self|draft))[^)\\n]{0,120}\\)`,
     "giu",
   ),
-  /[[<{]\s*(?:(?:the )?(?:full )?(?:date|name|number|amount|title|address|figure|reference|ref|x+|[●•*?_.]))\s*[\]>}]/giu,
+  /[[<{]\s*(?:(?:the )?(?:full )?(?:date|name|surname|first name|number|amount|title|address|figure|reference|ref|x+|[●•*?_.]))\s*[\]>}]/giu,
+  /\[[^\]\n]{0,40}\bto (?:add|check|complete|confirm|follow|insert|provide|review|update)\b[^\]\n]{0,80}\]/giu,
+  /\b(?:appendix|calculation|drawing|figure|paragraph|photograph|section|table)s? (?:is |are )?to follow(?=\.?\s*$)/giu,
+  /^\s*(?:DRAFT\b|Draft (?:v(?:ersion)?\.? ?)?\d+\b)/gu,
+  /\[(?:attach(?:ed)?|link|citation needed)\]/giu,
+  /(?<![\p{L}\p{N}])NTD(?=\s*:)/gu,
   /\[\s*\]/gu,
   /(?<![\p{L}\p{N}./&-])(?:T\.B\.[ACD]\.?|TB[ACD]|TODO)(?![\p{L}\p{N}&-])/gu,
   /[£$€]\s?[xX]+(?:[.,][xX]+)*(?![\p{L}\p{N}])/gu,
@@ -42,6 +47,7 @@ const SIGNATURE = /\b(?:signed|signature|dated?|name|witness|sworn|affirmed)\b/i
 const DOUBLED = /(?<![\p{L}\p{N}'’-])(\p{L}+)[ \u00a0]+(\1)(?![\p{L}\p{N}'’-])/giu;
 /** "He had had", "said that that", "what it is is": good English, however it looks. */
 const MAY_REPEAT = new Set(["had", "that"]);
+const DETERMINER_NEXT = /^\s+(?:the|an?|he|she|it|they|we|i|his|her|their|there)\b/iu;
 const VERB_REPEAT = new Set(["is", "was", "are", "were", "did", "do", "does"]);
 const CLAUSE_BEFORE = /\b(?:it|he|she|they|we|you|i|who|this|that|there|one|\p{Lu}\p{L}+)\s+$/iu;
 
@@ -53,7 +59,7 @@ interface Leftover {
 
 /** Every placeholder has one of these, and most paragraphs have none. */
 const MAY_HOLD =
-  /[[<{(£$€]|\?\?|____|[xX][xX ]|T\.?B|TODO|[mM][/-][yY]|[Ii]nsert |[Ll]orem |to enter /;
+  /[[<{(£$€]|\?\?|____|[xX][xX ]|T\.?B|TODO|[mM][/-][yY]|[Ii]nsert |[Ll]orem |to enter |to follow|NTD|D(?:RAFT|raft )/;
 
 /** Whether any word may be followed by itself. */
 function mayRepeat(text: string): boolean {
@@ -89,7 +95,10 @@ function doubledIn(text: string): Leftover[] {
     const [whole, first = "", second = ""] = match;
     const word = first.toLowerCase();
     // "Baden Baden" is a name; "The the" is not.
-    if (/^\p{Lu}/u.test(second) || MAY_REPEAT.has(word)) return [];
+    const after = text.slice(match.index + whole.length);
+    // "told that that the works stopped" is a slip; "said that that was late" is not.
+    const slip = word === "that" && DETERMINER_NEXT.test(after);
+    if (/^\p{Lu}/u.test(second) || (MAY_REPEAT.has(word) && !slip)) return [];
     if (VERB_REPEAT.has(word) && CLAUSE_BEFORE.test(text.slice(0, match.index))) return [];
     return [
       {

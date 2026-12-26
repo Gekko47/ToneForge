@@ -103,7 +103,7 @@ const WORD_NUMBERS = "one two three four five six seven eight nine ten eleven tw
 const WORD_NUMBER = new RegExp(`\\b(${WORD_NUMBERS.join("|")})(?=[\\s-])`, "giu");
 /** A number after one of these is a label, not an amount. */
 const LABEL_BEFORE =
-  /(?:\b(?:appendi(?:x|ces)|annex|chapter|clauses?|exhibits?|tab|figures?|fig|footnotes?|fn|invoices?|item|notes?|n|no|nos|numbers?|pages?|pp?|paras?|paragraphs?|parts?|ref|revisions?|rev|schedules?|sections?|steps?|tables?|volume|vol)\.?\s*|[#/]|\b[A-Z]{1,5}-?)$/iu;
+  /(?:\b(?:appendi(?:x|ces)|annex|chapter|clauses?|exhibits?|tab|figures?|fig|footnotes?|fn|invoices?|item|notes?|n|no|nos|numbers?|pages?|pp?|paras?|paragraphs?|parts?|ref|revisions?|rev|schedules?|sections?|steps?|tables?|volume|vol|windows?|phases?|stages?|events?|zones?|levels?|blocks?|options?)\.?\s*|[#/]|\b[A-Z]{1,5}-?)$/iu;
 
 function unitAfter(text: string, end: number): { unit: string; end: number } {
   const rest = text.slice(end, end + 24);

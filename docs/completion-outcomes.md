@@ -126,12 +126,13 @@ All are required. **Order** is only the order of building: Must first, then Shou
 
 **Today:** ST-15 to ST-22 are built, not proven. Each reaches its figure below on invented text only (2026-12-26). The
 planted cases and the finished reports were written by the same hand as the checks, so they show that the checks work as
-designed and not how often they will be right on a real report. None has been run in Word.
+designed and not how often they will be right on a real report. On wording kept back from the checks, slips of every
+kind were found 65% of the time, with no false findings ([test record](test-record.md)). None has been run in Word.
 
 | ID    | Test                                                                 | What it leaves out                                                                                   |
 | ----- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| ST-5  | `abbreviationFirstUse.test.ts`                                       | Mixed-case short forms such as "EoT"                                                                 |
-| ST-15 | `unfinished.test.ts`                                                 | Leftovers inside quotations                                                                          |
+| ST-5  | `abbreviationFirstUse.test.ts`                                       | Mixed-case short forms other than those like "EoT"                                                   |
+| ST-15 | `unfinished.test.ts`                                                 | Leftovers inside quotations, and placeholders in unusual words: found 1 of 7 on fresh wording        |
 | ST-16 | `partyNames.test.ts`                                                 | Names with no company ending. "Acme" and "Acme Construction Limited" are never taken as one          |
 | ST-17 | `expertConventions.test.ts`                                          | "Cl.4" with no space, and plural labels                                                              |
 | ST-18 | `sourceList.test.ts`                                                 | Books, cases and web pages, and exhibit numbers that are not letters then figures: counted as unread |
@@ -231,7 +232,8 @@ compares values, dates, units and scope. AI is asked only about pairs that code 
 
 All are required. **Today:** SB-13 and SB-20 are built, not proven; the rest are not built. `checkFigures.test.ts` finds
 all 40 planted slips and every planted claim error, and is quiet on its look-alikes and five finished reports
-(2026-12-26), all invented by the same hand as the checks. Intervals in working days or given as "about", tables with
+(2026-12-26), all invented by the same hand as the checks. On wording kept back from them, 14 of 22 slips in dates,
+sums, tables and sources were found ([test record](test-record.md)), so 95% is **not** met beyond their own tests. Intervals in working days or given as "about", tables with
 several paragraphs in a cell, and cells such as "£1.25m" are counted as not checked. Neither has been run in Word.
 
 | ID    | Check                                                                                                                                                          | Why                                                                                               | How                                                                                                                                                                                         | Order  | Passes when                                                                                                                                                           |

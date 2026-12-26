@@ -54,11 +54,12 @@ function written(value: number, like: Amount): string {
 }
 
 const TOTAL = /^(?:grand\s+|overall\s+|net\s+)?totals?\b(?!\s+(?:number|float)\b)/iu;
+const CLOSING = /^(?:net\s+)?(?:sum|amount|balance)\s+(?:due|claimed|payable)\b/iu;
 const SUBTOTAL = /^sub-?\s?totals?\b/iu;
 const TAKEN_AWAY = /\b(?:less|deduct\w*|credit|minus)\b/iu;
 /** Columns whose figures are not added up. */
 const NOT_ADDED =
-  /%|\b(?:rate|price|per|percent\w*|share|margin|date|year|no|ref|reference|item|unit|average|mean|index|factor|cumulative|running|balance|window|start|finish|page|clause|exhibit)\b/iu;
+  /%|\b(?:rate|price|per|percent\w*|share|margin|date|year|no|ref|reference|item|unit|average|mean|index|factor|cumulative|running|balance|window|start|end|finish|page|clause|exhibit)\b/iu;
 const QUANTITY = /^(?:qty|quantity|quantities|hours|days|weeks|months|number)\b/iu;
 const RATE = /\b(?:rate|price|unit cost|per (?:hour|day|week|month))\b/iu;
 const PRODUCT = /^(?:amount|total|cost|sum|value|charge|price)\b/iu;
@@ -89,6 +90,7 @@ function totalsOf(lines: readonly Line[]): number[] {
   return taken.length === 0 ? [plain] : [plain - 2 * sumOf(taken.map(({ amount }) => amount))];
 }
 
+const isBlank = (cell: string): boolean => cell.trim() === "";
 const labelOf = (row: readonly string[]): string =>
   row.find((cell) => /\p{L}{2,}/u.test(cell))?.trim() ?? "";
 
@@ -122,6 +124,8 @@ export function checkTable({ rows, headerRows }: TableText): TableCheck {
 
   // Down each column, to each total.
   const columns = Array.from({ length: width }, (_x, column) => column).slice(1);
+  const named = body.slice(0, -1).every(({ cells }) => labelOf(cells) !== "");
+  const stated = body.some(({ cells }) => TOTAL.test(labelOf(cells)));
   columns.forEach((column) => {
     const header = headerOf(column);
     if (NOT_ADDED.test(header)) return;
@@ -133,7 +137,13 @@ export function checkTable({ rows, headerRows }: TableText): TableCheck {
       const label = labelOf(cells);
       const text = cells[column] ?? "";
       const amount = amountOf(text);
-      const isTotal = TOTAL.test(label);
+      // A last line called "Sum due", or with no name under lines that all have one, is the total.
+      const isUnnamed =
+        named &&
+        !stated &&
+        row === rows.length - 1 &&
+        (cells.slice(0, column).every(isBlank) || CLOSING.test(label));
+      const isTotal = TOTAL.test(label) || isUnnamed;
       const isSubtotal = SUBTOTAL.test(label);
       if (isTotal || isSubtotal) {
         const lines = isTotal ? all : since;
@@ -152,7 +162,7 @@ export function checkTable({ rows, headerRows }: TableText): TableCheck {
           options,
           amount,
           (worked, given) =>
-            `${name} adds up to ${worked}; the ${label.toLowerCase()} given is ${given}.`,
+            `${name} adds up to ${worked}; the ${label.toLowerCase() || "total"} given is ${given}.`,
         );
         if (isSubtotal) subtotals.push({ amount, label });
         else [all, subtotals] = [[], []];

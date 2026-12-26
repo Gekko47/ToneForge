@@ -245,6 +245,8 @@ function noteDeterminer(
     return;
   }
   const following = tokens[index + 1];
+  // "the Court of Appeal" is a name, whatever "the court" may be.
+  if (following?.text === "of" && /^\p{Lu}/u.test(tokens[index + 2]?.text ?? "")) return;
   if (following === undefined || !/^\p{Lu}/u.test(following.text)) counts.theTitle = true;
 }
 

@@ -77,7 +77,10 @@ function titled(entry: PhraseText): Phrase[] {
     ) {
       length += 1;
     }
-    const phrase = length >= 2 && length <= LONGEST ? phraseAt(entry, at, length, TITLE) : null;
+    // "The Project Manager" opens a sentence; the role starts at the second word.
+    const lead = length > 2 && STOP_WORDS.has(tokens[at]?.text.toLowerCase() ?? "") ? 1 : 0;
+    const size = length - lead;
+    const phrase = size >= 2 && size <= LONGEST ? phraseAt(entry, at + lead, size, TITLE) : null;
     if (phrase !== null) found.push(phrase);
     at += Math.max(length, 1);
   }

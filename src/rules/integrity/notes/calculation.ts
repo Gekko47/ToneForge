@@ -12,13 +12,13 @@ export interface Sum extends Span {
 type Operator = "+" | "-" | "*" | "/";
 
 /** Words such as "per week" or "cranes" may stand between a number and the sign. */
-const WORDS = String.raw`(?:\s+(?!at\b|comes\b|amounts\b|equals\b|being\b|giving\b|gives\b|makes\b|totals?\b)(?:[\p{L}²³]+\.?|per)){0,4}`;
+const WORDS = String.raw`(?:\s+(?!at\b|comes\b|amounts\b|equals\b|being\b|giving\b|gives\b|makes\b|making\b|namely\b|totals?\b)(?:[\p{L}²³]+\.?|per)){0,4}`;
 const BETWEEN = new RegExp(
-  `^(\\)*)${WORDS}(\\)*)\\s*(\\+|×|\\*|÷|x(?=\\s|$)|(?<=\\s)[\\-−–/](?=\\s)|\\b(?:plus|minus|less|times|multiplied by|divided by)\\b|of\\b|at\\b)\\s*(?:the\\s+)?(\\(*)$`,
+  `^(\\)*)${WORDS}(\\)*)\\s*(\\+|×|\\*|÷|x(?=\\s|$)|(?<=\\s)[\\-−–/](?=\\s)|\\b(?:plus|minus|less|times|multiplied by|divided by)\\b|of\\b|on\\b|at\\b)\\s*(?:the\\s+)?(\\(*)$`,
   "iu",
 );
 const EQUALS = new RegExp(
-  `^(\\)*)${WORDS}(\\)*)\\s*,?\\s*(?:=|\\b(?:equals|equalling|being|giving|gives|makes|totals|totalling|which is|comes to|amounts to))\\s*(?:a total of\\s+)?((?:approximately|approx\\.?|about|around|circa|c\\.|say)\\s*)?$`,
+  `^(\\)*)${WORDS}(\\)*)\\s*,?\\s*(?:=|\\b(?:equals|equalling|being|giving|gives|makes|making|namely|totals|totalling|which is|is|comes to|amounts to))\\s*(?:a total of\\s+)?((?:approximately|approx\\.?|about|around|circa|c\\.|say)\\s*)?$`,
   "iu",
 );
 /** "£45,000, comprising £30,000 and £15,000": the answer comes first. */
@@ -27,7 +27,7 @@ const ANSWER_FIRST =
 /** "£10,000, £12,000 and £8,000, a total of £30,000". */
 const LISTED = /^(?:,|,?\s+and)\s+$/iu;
 const LISTED_TOTAL =
-  /^,?\s*\(?(?:a |in |the )?(?:total|totalling|totals|sum)(?:\s+(?:is|of|being))?\s*$/iu;
+  /^\)?,?\s*\(?(?:a |in |the )?(?:total|totalling|totals|sum)(?:\s+(?:is|of|being))?\s*$/iu;
 
 function operator(sign: string): Operator {
   const word = sign.trim().toLowerCase();
@@ -162,7 +162,7 @@ export function sumsIn(text: string): Sum[] {
       const gap = text.slice(previous.end, figure.start);
       const step = listed ? null : BETWEEN.exec(gap);
       // "15% of £200,000" is a sum; "3 of 10 days" is not.
-      const partOf = /^of$/iu.test(step?.[3]?.trim() ?? "") && previous.unit !== "%";
+      const partOf = /^o[fn]$/iu.test(step?.[3]?.trim() ?? "") && previous.unit !== "%";
       // "60 hours at £42.50" is a sum; "5 days at 8 hours" and "£40 at 5%" are not.
       const isRate = /^at$/iu.test(step?.[3]?.trim() ?? "");
       const priced = isMoney(figure) && !isMoney(previous) && previous.unit !== "%";

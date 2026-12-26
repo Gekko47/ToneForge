@@ -52,9 +52,11 @@ const readRates: Reader = (text, figures) =>
 const NOT_ADDED =
   /\b(?:at|between|but|compared|deduct\w*|each|except|excluding|from|instead|less|minus|no|not|only|or|out|over and above|planned|rather|than|to|versus|whereas|which|while|within)\b|[;:=×]|\bof the\b/iu;
 const TOTAL_AFTER =
-  /^[^.;\d£$€]{0,24}?(?:\ba total of|\btotalling|\bin total,?|\bmaking|\bthe total being|\btogether)\s*$/iu;
+  /^[^.;£$€]{0,28}?(?:\ba total of|\bcomes? to|\bgives|\bin all,?|\btotalling|\bin total,?|\bmaking|\bgiving|\bwhich gives|\bthe total being|\btogether)\s*$/iu;
+/** "£20,000 and £30,000 in June, and a total of £80,000 that year" is another total. */
+const OTHER_TOTAL = /\band\s+(?:a|in)\s+total(?:\s+of)?\s*$/iu;
 const PARTS_FOLLOW =
-  /^[^.;\d£$€]{0,40}?(?:,|\()\s*(?:being|comprising|made up of|consisting of|that is|namely)\s+(?:the\s+)?$/iu;
+  /^[^.;\d£$€]{0,40}?(?:(?:,|\()\s*(?:being|that is|namely)|\b(?:compris(?:es|ing)|made up of|consist(?:s|ing) of))\s+(?:the\s+)?$/iu;
 
 const joined = (text: string, parts: readonly Figure[]): boolean =>
   parts.slice(1).every((part, i) => {
@@ -71,7 +73,8 @@ const readTotals: Reader = (text, figures) =>
       const last = before[before.length - 1];
       const after = inside.slice(at + 1);
       const [next] = after;
-      const totals = last !== undefined && TOTAL_AFTER.test(text.slice(last.end, stated.start));
+      const lead = text.slice(last?.end ?? 0, stated.start);
+      const totals = last !== undefined && TOTAL_AFTER.test(lead) && !OTHER_TOTAL.test(lead);
       const parted = next !== undefined && PARTS_FOLLOW.test(text.slice(stated.end, next.start));
       const parts = totals ? before : parted ? after : [];
       if (parts.length < 2 || parts.some(({ unit }) => unit !== stated.unit)) return [];
@@ -92,6 +95,31 @@ const readTotals: Reader = (text, figures) =>
     return found;
   });
 
+/** "Deducting £12,000 from £50,000 leaves £38,000." */
+const readDeductions: Reader = (text, figures) =>
+  figures.flatMap((taken, i): Worked[] => {
+    const [from, stated] = [figures[i + 1], figures[i + 2]];
+    if (from === undefined || stated === undefined) return [];
+    if (new Set([taken.unit, from.unit, stated.unit]).size > 1 || taken.unit === "%") return [];
+    const said =
+      /\b(?:deduct\w*|subtract\w*|taking)\s+(?:the\s+)?$/iu.test(text.slice(0, taken.start)) &&
+      /^[^.;]{0,40}?\bfrom\s+(?:the\s+)?$/iu.test(text.slice(taken.end, from.start)) &&
+      /^[^.;]{0,24}?\b(?:leaves|leaving|gives|giving)\s+$/iu.test(
+        text.slice(from.end, stated.start),
+      );
+    if (!said) return [];
+    return [
+      {
+        start: taken.start,
+        end: stated.end,
+        working: `${from.raw} less ${taken.raw}`,
+        worked: from.value - taken.value,
+        slack: slackOf(from) + slackOf(taken),
+        stated,
+      },
+    ];
+  });
+
 const RISE = /\b(?:increase[ds]?|rose|rise|rises|grew|growth|up)\b/iu;
 const FALL = /\b(?:decrease[ds]?|fell|fall|falls|dropped|drop|reduc\w+|declin\w+|down|loss)\b/iu;
 
@@ -103,7 +131,9 @@ const readChanges: Reader = (text, figures) =>
     if (inside.length !== 3 || RISE.test(words) === FALL.test(words)) return [];
     const at = inside.findIndex((from, i) => {
       const to = inside[i + 1];
-      if (to === undefined || to.unit !== from.unit || from.unit === "") return false;
+      if (to === undefined || to.unit !== from.unit) return false;
+      // Bare numbers are compared only with a share: "from 40 to 60, an increase of 50%".
+      if (from.unit === "" && !inside.some(({ unit }) => unit === "%")) return false;
       const lead = /\bfrom\s+(?:about\s+)?$/iu.test(text.slice(sentence.start, from.start));
       return lead && /^[^.;]{0,24}?\bto\s+(?:about\s+)?$/iu.test(text.slice(from.end, to.start));
     });
@@ -130,6 +160,8 @@ const readChanges: Reader = (text, figures) =>
     ];
   });
 
+const SHARE_AFTER = /^[^.;\d]{0,30}?(?:\(\s*(?:or\s+)?|,\s*(?:or|which is|that is)\s+)$/iu;
+
 /** "£41,633 is 7.5% of £555,100", and "36 of the 45 days (80%)". */
 const readShares: Reader = (text, figures) =>
   figures.flatMap((part, i): Worked[] => {
@@ -147,21 +179,35 @@ const readShares: Reader = (text, figures) =>
       (part.unit === "" || part.unit === second.unit) &&
       second.unit !== "%" &&
       /^\s+(?:out\s+)?of\s+(?:the\s+|those\s+)?$/iu.test(one) &&
-      /^[^.;\d]{0,30}?(?:\(|,\s*(?:or|which is|that is)\s+)$/iu.test(two);
+      SHARE_AFTER.test(two);
+    // "Of the £500,000 claimed, £125,000 (or 25%)": the whole comes first.
+    const led =
+      third.unit === "%" &&
+      part.unit === second.unit &&
+      second.unit !== "%" &&
+      /\bof\s+(?:the\s+)?$/iu.test(text.slice(0, part.start)) &&
+      /^[^.;\d]{0,40},\s+(?:only\s+|some\s+)?$/u.test(one) &&
+      SHARE_AFTER.test(two);
+    if (led) return share(second, part, third, part.start);
     if (!named && !counted) return [];
     const [whole, stated] = named ? [third, second] : [second, third];
-    if (whole.value === 0) return [];
-    return [
-      {
-        start: part.start,
-        end: third.end,
-        working: `${part.raw} of ${whole.raw}`,
-        worked: (part.value / whole.value) * 100,
-        slack: ((slackOf(part) + slackOf(whole)) / whole.value) * 100,
-        stated,
-      },
-    ];
+    return share(part, whole, stated, part.start);
   });
+
+/** What one figure is as a share of another, against the share the text gives. */
+function share(part: Figure, whole: Figure, stated: Figure, start: number): Worked[] {
+  if (whole.value === 0) return [];
+  return [
+    {
+      start,
+      end: Math.max(whole.end, stated.end),
+      working: `${part.raw} of ${whole.raw}`,
+      worked: (part.value / whole.value) * 100,
+      slack: ((slackOf(part) + slackOf(whole)) / whole.value) * 100,
+      stated,
+    },
+  ];
+}
 
 /** An answer the author calls approximate may be rounded to its last figure that is not 0. */
 const ABOUT =
@@ -192,7 +238,7 @@ export function checkSums(text: string): FigureCheck {
     const comes = writtenFigure(worked, result);
     report(start, end, `This sum comes to ${comes}; the text gives ${result.raw}.`);
   });
-  [readRates, readTotals, readChanges, readShares].forEach((reader) =>
+  [readRates, readTotals, readDeductions, readChanges, readShares].forEach((reader) =>
     reader(text, figures).forEach(({ start, end, working, worked, slack, stated }) => {
       read += 1;
       const allowed = slack + statedSlack(stated) + approximately(text, stated) + 1e-6;

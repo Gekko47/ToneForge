@@ -42,6 +42,12 @@ const JOINED: readonly (readonly [string, string, string])[] = [
   ["noncompliance", "non-compliance", " s"],
   ["nonconformance", "non-conformance", " s"],
   ["precommencement", "pre-commencement", ""],
+  ["rebaseline", "re-baseline", " d"],
+  ["rebaselining", "re-baselining", ""],
+  ["retender", "re-tender", " ed ing"],
+  ["reinspection", "re-inspection", " s"],
+  ["handover", "hand-over", " s"],
+  ["sitewide", "site-wide", ""],
   ["postcontract", "post-contract", ""],
 ];
 
