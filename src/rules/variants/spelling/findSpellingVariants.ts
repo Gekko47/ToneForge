@@ -40,6 +40,7 @@ import { IRREGULAR_PAIRS } from "./irregularPairs";
 import { ISE_STEMS } from "./stemsIse";
 import { AEOE_STEMS, ENCE_STEMS, LL_STEMS, OGUE_STEMS, RE_STEMS, YSE_STEMS } from "./stemsOther";
 import { OUR_STEMS } from "./stemsOur";
+import { TRADE_PAIRS, describesNoun, tradeLabel } from "./tradePairs";
 
 const RULE_ID = "language/variantSpelling";
 const CATEGORY = "language.variant.spelling";
@@ -66,25 +67,18 @@ export const SPELLING_SURFACES: ReadonlyMap<string, SpellingMapEntry> = buildSpe
   STEMS_BY_FAMILY,
   COMPOUND_PAIRS,
   IRREGULAR_PAIRS,
+  TRADE_PAIRS,
 );
 
 const WORD_PATTERN = /[A-Za-z]+(?:-[A-Za-z]+)*/g;
 const GAP_PATTERN = /^[ \t\u00a0\u202f]+$/u;
 
-interface WordToken {
-  readonly text: string;
-  readonly start: number;
-  readonly end: number;
-}
-
-function tokensOf(text: string): WordToken[] {
-  return [...text.matchAll(WORD_PATTERN)]
-    .map((match) => {
-      const start = match.index;
-      if (start === undefined) return null;
-      return { text: match[0], start, end: start + match[0].length };
-    })
-    .filter((token): token is WordToken => token !== null);
+function tokensOf(text: string) {
+  return [...text.matchAll(WORD_PATTERN)].map((match) => ({
+    text: match[0],
+    start: match.index,
+    end: match.index + match[0].length,
+  }));
 }
 
 /** Emit each single token and each known two-word compound phrase. */
@@ -98,7 +92,8 @@ function scanSpellingText(
     if (consumed.has(index)) return;
     const single = SPELLING_SURFACES.get(token.text.toLowerCase());
     if (single !== undefined) {
-      emit(single.groupKey, single.formId, token.start, token.end);
+      if (describesNoun(token.text, text.slice(token.end, token.end + 40)))
+        emit(single.groupKey, single.formId, token.start, token.end);
       return;
     }
     const next = tokens[index + 1];
@@ -106,7 +101,7 @@ function scanSpellingText(
     if (!GAP_PATTERN.test(text.slice(token.end, next.start))) return;
     const phrase = `${token.text.toLowerCase()} ${next.text.toLowerCase()}`;
     const combined = SPELLING_SURFACES.get(phrase);
-    if (combined === undefined) return;
+    if (!combined || !describesNoun(phrase, text.slice(next.end, next.end + 40))) return;
     emit(combined.groupKey, combined.formId, token.start, next.end);
     consumed.add(index + 1);
   });
@@ -192,7 +187,7 @@ export const SPELLING_ADAPTER: VariantFamilyAdapter = {
     const family = groupKey === undefined ? "" : spellingFamilyOfGroupKey(groupKey);
     const labels = SPELLING_FORM_LABELS[family];
     if (labels !== undefined) return formId === "a" ? labels.a : labels.b;
-    return formId === "a" ? "First spelling" : "Second spelling";
+    return tradeLabel(formId, groupKey) ?? (formId === "a" ? "First spelling" : "Second spelling");
   },
   groupLabel: (groupKey) => {
     const family = spellingFamilyOfGroupKey(groupKey);

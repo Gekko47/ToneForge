@@ -13,6 +13,7 @@ import type { Finding } from "../../core/domain/Finding";
 import { resolveVariants, type CitationStyle } from "../../core/domain/StyleProfileVariants";
 import { CITATION_GROUP, CITATION_SCANNER } from "./citationScanner";
 export { CITATION_GROUP, CITATION_SCANNER } from "./citationScanner";
+import { legalFormLabel, legalGroupName, legalGroupNoun, renderLegalLabel } from "./legalLabels";
 import type { VariantFamilyAdapter } from "./adapter";
 import { makeVariantFinding, minorityOccurrences } from "./findingWriter";
 import {
@@ -86,6 +87,8 @@ function render(occurrence: VariantOccurrence, targetFormId: string): RenderResu
     return { manual: MANUAL_REASON };
   }
   if (occurrence.groupKey === CITATION_GROUP.system) return { manual: MANUAL_REASON };
+  const legal = renderLegalLabel(occurrence.groupKey, targetFormId);
+  if (legal !== null) return { text: legal, exact: true };
   const labels = LABEL_TOKENS[occurrence.groupKey];
   if (labels !== undefined) {
     const token = labels[targetFormId];
@@ -186,8 +189,9 @@ export const CITATION_ADAPTER: VariantFamilyAdapter = {
   profileExpectation: citationExpectation,
   render,
   exactRender: false,
-  formLabel: (formId) => FORM_LABELS[formId] ?? formId,
-  groupLabel: (groupKey) => GROUP_LABELS[groupKey] ?? groupKey,
+  formLabel: (formId, groupKey = "") =>
+    legalFormLabel(formId, groupKey) ?? FORM_LABELS[formId] ?? formId,
+  groupLabel: (groupKey) => legalGroupName(groupKey) ?? GROUP_LABELS[groupKey] ?? groupKey,
   profilePatch: citationProfilePatch,
 };
 
@@ -231,7 +235,7 @@ function internalFindings(tally: VariantTally, style: CitationStyle): Finding[] 
     const minority = minorityOccurrences(group);
     if (minority.dominant === null) return;
     const dominant = minority.dominant;
-    const noun = GROUP_NOUNS[group.groupKey] ?? "citation";
+    const noun = legalGroupNoun(group.groupKey) ?? GROUP_NOUNS[group.groupKey] ?? "citation";
     minority.occurrences.forEach((occurrence) => {
       const expected = expectedFor(occurrence, dominant);
       findings.push(

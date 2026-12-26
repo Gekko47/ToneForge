@@ -207,7 +207,8 @@ describe("StyleProfileVariants sparse root", () => {
       numbers: { internalConsistency: true },
       punctuation: { serialComma: "unspecified" },
       capitalisation: { internalConsistency: true },
-      abbreviations: { internalConsistency: true },
+      abbreviations: { internalConsistency: true, firstUse: true, known: [] },
+      names: { internalConsistency: true },
       spelling: { internalConsistency: true, enforceLocale: false, exceptions: [], preferred: {} },
       citation: { style: "none", internalConsistency: true },
       usage: {
@@ -228,7 +229,8 @@ describe("StyleProfileVariants sparse root", () => {
       numbers: { internalConsistency: false },
       punctuation: { serialComma: "unspecified" },
       capitalisation: { internalConsistency: true },
-      abbreviations: { internalConsistency: true },
+      abbreviations: { internalConsistency: true, firstUse: true, known: [] },
+      names: { internalConsistency: true },
       spelling: { internalConsistency: true, enforceLocale: false, exceptions: [], preferred: {} },
       citation: { style: "none", internalConsistency: true },
       usage: {
@@ -268,9 +270,15 @@ describe("StyleProfileVariants sparse root", () => {
       ...profile,
       variants: { abbreviations: { internalConsistency: false } },
     });
-    expect(resolveVariants(abbreviations).abbreviations).toEqual({ internalConsistency: false });
+    expect(resolveVariants(abbreviations).abbreviations).toEqual({
+      internalConsistency: false,
+      firstUse: true,
+      known: [],
+    });
     expect(resolveVariants({ variants: { abbreviations: {} } }).abbreviations).toEqual({
       internalConsistency: true,
+      firstUse: true,
+      known: [],
     });
 
     const spelling = StyleProfileSchema.parse({

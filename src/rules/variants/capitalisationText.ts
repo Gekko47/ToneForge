@@ -14,6 +14,7 @@ import {
   matchDefinitionTokens,
   type TermDefinition,
 } from "./capitalisationDefinitions";
+import { emitPhraseGroups } from "./capitalisationPhrases";
 import { STOP_WORDS } from "./capitalisationLexicon";
 import type { VariantScannerHitOptions } from "./types";
 
@@ -147,6 +148,7 @@ interface PreparedNode {
   readonly nodeIndex: number;
   readonly text: string;
   readonly ranges: Range[];
+  readonly tokens: readonly WordToken[];
 }
 
 function prepareNodes(nodes: readonly DocumentNode[]): {
@@ -167,6 +169,7 @@ function prepareNodes(nodes: readonly DocumentNode[]): {
       nodeIndex,
       text,
       ranges: sites.map((site) => ({ start: site.siteStart, end: site.siteEnd })),
+      tokens: tokenizeWords(text),
     });
     sites.forEach((site) => {
       if (seen.has(site.normalized)) return;
@@ -200,10 +203,9 @@ function tokenMatch(
   tokenIndex: number,
   token: WordToken,
   ranges: Range[],
-  definitionsByFirstWord: ReadonlyMap<string, TermDefinition[]>,
+  candidates: readonly TermDefinition[],
   emit: CapitalisationEmit,
 ): boolean {
-  const candidates = definitionsByFirstWord.get(token.text.toLowerCase()) ?? [];
   const match = candidates
     .filter((definition) => afterDefinition(nodeIndex, token.start, definition))
     .map((definition) => ({
@@ -260,9 +262,16 @@ function collectTokenGroups(
     bucket.push(definition);
     definitionsByFirstWord.set(firstWord, bucket);
   });
+  emitPhraseGroups(
+    prepared.map((entry) => ({
+      ...entry,
+      opensSentence: (start) => isSentenceInitial(entry.text, start),
+    })),
+    emit,
+  );
   const countsByKey = new Map<string, CasingCounts>();
 
-  prepared.forEach(({ nodeIndex, text, ranges }) => {
+  prepared.forEach(({ nodeIndex, text, ranges, tokens }) => {
     (definitionsByNode.get(nodeIndex) ?? []).forEach((definition) => {
       emit(
         nodeIndex,
@@ -273,24 +282,28 @@ function collectTokenGroups(
         { skipQuotedExemption: true },
       );
     });
-    const tokens = tokenizeWords(text);
     tokens.forEach((token, tokenIndex) => {
       if (isSentenceInitial(text, token.start)) return;
       if (overlaps(ranges, token.start, token.end)) return;
+      const key = token.text.toLowerCase();
+      const candidates = definitionsByFirstWord.get(key);
       if (
-        tokenMatch(nodeIndex, text, tokens, tokenIndex, token, ranges, definitionsByFirstWord, emit)
+        candidates !== undefined &&
+        tokenMatch(nodeIndex, text, tokens, tokenIndex, token, ranges, candidates, emit)
       ) {
         return;
       }
       if (token.text.length < 2) return;
-      const key = token.text.toLowerCase();
       if (STOP_WORDS.has(key)) return;
       const formId = wordCase(token.text);
       if (formId === "mixed") return;
-      const counts = countsByKey.get(key) ?? { upper: 0, lower: 0, title: 0 };
+      let counts = countsByKey.get(key);
+      if (counts === undefined) {
+        counts = { upper: 0, lower: 0, title: 0 };
+        countsByKey.set(key, counts);
+      }
       counts[formId] += 1;
       noteDeterminer(counts, formId, text, tokens, tokenIndex);
-      countsByKey.set(key, counts);
     });
   });
 
@@ -304,15 +317,13 @@ function collectTokenGroups(
   });
   if (candidateGroups.size === 0) return;
 
-  prepared.forEach(({ nodeIndex, text, ranges }) => {
-    const tokens = tokenizeWords(text);
+  prepared.forEach(({ nodeIndex, text, ranges, tokens }) => {
     tokens.forEach((token) => {
+      // Few words are in a group, so that is asked before the slower questions.
+      const groupKey = candidateGroups.get(token.text.toLowerCase());
+      if (groupKey === undefined || token.text.length < 2) return;
       if (isSentenceInitial(text, token.start)) return;
       if (overlaps(ranges, token.start, token.end)) return;
-      if (token.text.length < 2) return;
-      const key = token.text.toLowerCase();
-      const groupKey = candidateGroups.get(key);
-      if (groupKey === undefined) return;
       const formId = wordCase(token.text);
       if (formId === "mixed") return;
       emit(nodeIndex, groupKey, formId, token.start, token.end);

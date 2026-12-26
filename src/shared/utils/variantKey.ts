@@ -23,6 +23,7 @@ export const VARIANT_FAMILIES = [
   "units",
   "citation",
   "usage",
+  "names",
 ] as const;
 
 export type VariantFamily = (typeof VARIANT_FAMILIES)[number];
@@ -121,6 +122,9 @@ export const VARIANT_KEY_ENTRIES: readonly VariantKeyEntry[] = Object.freeze([
   entry("usage", "does-not", ["does not", "doesn't"]),
   entry("usage", "cannot", ["cannot", "can't"]),
   entry("usage", "is-not", ["is not", "isn't"]),
+
+  // Endings of a company's name.
+  entry("names", "limited", ["limited", "ltd", "ltd."]),
 ]);
 
 const ENTRY_BY_SURFACE: ReadonlyMap<string, VariantKeyEntry> = (() => {

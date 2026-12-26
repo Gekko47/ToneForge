@@ -41,7 +41,7 @@ import { allRules, ruleByCategory, type DeterministicRule, type RuleGroup } from
 import * as ruleMetadata from "./ruleMetadata";
 import { breakAtCells, cellBoundaries, clearOfCells, restrictedRuleContext } from "./ruleScope";
 import { withholdRefusedFixes } from "./refusedFixes";
-import { noteCoverage } from "./noteReview";
+import { selfCheckCoverage } from "./selfChecks";
 import { buildVariantReport } from "./variantReport";
 
 /**
@@ -67,7 +67,7 @@ const GROUP_SCOPES: Readonly<Record<RuleGroup, readonly ScopeKind[]>> = {
  * gives the header a number they cannot place.
  */
 function groupOf(finding: DeterministicFinding): "language" | "formatting" | "structure" {
-  if (finding.category.startsWith("integrity.")) return "structure";
+  if (/^(?:integrity|figures)\./.test(finding.category)) return "structure";
   if (finding.kind === "formatting") {
     /*
      * Heading hierarchy moved to the `structure.` namespace (E8). The empty- and
@@ -470,7 +470,7 @@ function buildReport(input: {
   return DeterministicReviewReportSchema.parse({
     reviewType: "deterministic",
     comparedProtectedParagraphs: countComparedProtected(input.context.nodes),
-    notes: noteCoverage(input.context),
+    ...selfCheckCoverage(input.context),
     documentIdentity: input.context.identity, // The schema keeps only the four identity fields.
     profileId: input.profile.id,
     profileRevision: input.profile.revision,

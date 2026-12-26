@@ -44,6 +44,8 @@ function isValidTerm(term: string): boolean {
 /** All definition sites in one paragraph's text, in order. */
 export function findDefinitions(text: string): DefinitionSite[] {
   const sites: DefinitionSite[] = [];
+  // Every definition is quoted.
+  if (!/["\u201c]/u.test(text)) return sites;
   const collect = (pattern: RegExp, paren: boolean): void => {
     for (const match of text.matchAll(pattern)) {
       const start = match.index;

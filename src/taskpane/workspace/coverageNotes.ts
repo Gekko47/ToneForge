@@ -14,8 +14,10 @@ import type {
 import type {
   CoverageBlocker,
   DeterministicCoverage,
+  FigureCoverage,
   NoteCoverage,
   ScopeKind,
+  SourceCoverage,
 } from "../../analysis/deterministic/contracts";
 import type { UncheckedRead } from "../../analysis/analysisContext";
 import type { ToneCoverage, ToneLimitation } from "../../analysis/tone/contracts/report";
@@ -182,6 +184,36 @@ export function styleNotes(coverage: DeterministicCoverage): string[] {
     );
   }
   return notes;
+}
+
+/** The part of Substance that needs no AI. */
+export function figureNotes(figures: FigureCoverage): string[] {
+  const { dates, sums, tableTotals, unread } = figures;
+  const none = dates + sums + tableTotals === 0;
+  const notes = [
+    none
+      ? "On this computer: no dates or sums were found to work out again."
+      : `On this computer: ${many(dates, "date")}, ${many(sums, "sum")} and ${many(tableTotals, "table total")} worked out again.`,
+  ];
+  if (unread > 0) {
+    notes.push(
+      `${many(unread, "sum", WAS)} not checked, because the working could be read more than one way.`,
+    );
+  }
+  return notes;
+}
+
+export function sourceNotes(sources: SourceCoverage | undefined): string[] {
+  if (sources === undefined) return [];
+  if (sources.status === "partial") {
+    return ["Sources: not compared with the list, because the document is too long to read whole."];
+  }
+  if (sources.status === "none") return ["Sources: this report has no list of documents."];
+  const unread =
+    sources.unread === 0
+      ? ""
+      : ` ${many(sources.unread, "source", WAS)} not compared: books, cases and web pages, or entries with no exhibit number or date.`;
+  return [`Sources: ${many(sources.compared, "listed document")} compared with the text.${unread}`];
 }
 
 /** The label of the switch, which this sentence sends the author to. */

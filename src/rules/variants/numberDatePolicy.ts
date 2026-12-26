@@ -35,6 +35,7 @@ export function numbersExpectation(
   if (policy.profileFree === true) return { mode: "silent" };
   if (groupKey !== "numbers:range") return { mode: "silent" };
   const style = policy.language?.numbers?.rangeStyle ?? "enDash";
+  if (style === "asWritten") return { mode: "silent" };
   return { mode: "single", formId: RANGE_FORM_BY_STYLE[style] };
 }
 

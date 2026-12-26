@@ -176,3 +176,21 @@ export function sameFigure(a: Figure, b: Figure): boolean {
   const allowed = Math.max(a.rounded ? a.precision : 0, b.rounded ? b.precision : 0);
   return Math.abs(a.value - b.value) <= allowed + 1e-9;
 }
+
+const PREFIX: Readonly<Record<string, string>> = { GBP: "£", USD: "$", EUR: "€" };
+
+/** The worked answer, written the way the report writes its own. */
+export function writtenFigure(value: number, like: Pick<Figure, "unit">): string {
+  const symbol = PREFIX[like.unit];
+  const places = Number.isInteger(Math.round(value * 100) / 100) ? 0 : 2;
+  const number = value.toLocaleString("en-GB", {
+    // Pence take two places: £8.50, but 8.5%.
+    minimumFractionDigits: symbol === undefined ? 0 : places,
+    maximumFractionDigits: places,
+  });
+  if (symbol !== undefined) return `${symbol}${number}`;
+  if (like.unit === "") return number;
+  if (like.unit === "%") return `${number}%`;
+  if (/^[\p{Lu}]{3}$/u.test(like.unit)) return `${like.unit} ${number}`;
+  return `${number} ${like.unit}${like.unit.length > 2 && value !== 1 ? "s" : ""}`;
+}

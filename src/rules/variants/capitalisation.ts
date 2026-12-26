@@ -11,6 +11,7 @@ import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
 import type { Finding } from "../../core/domain/Finding";
 import { resolveVariants } from "../../core/domain/StyleProfileVariants";
 import type { VariantFamilyAdapter } from "./adapter";
+import { PHRASE_GROUP_PREFIX } from "./capitalisationPhrases";
 import {
   DEFINED_GROUP_PREFIX,
   RECURRING_GROUP_PREFIX,
@@ -105,6 +106,9 @@ export const CAPITALISATION_ADAPTER: VariantFamilyAdapter = {
   groupLabel: (groupKey) => {
     if (groupKey.startsWith(DEFINED_GROUP_PREFIX)) return "Defined term capitalisation";
     if (groupKey.startsWith(RECURRING_GROUP_PREFIX)) return "Recurring term capitalisation";
+    if (groupKey.startsWith(PHRASE_GROUP_PREFIX)) {
+      return `Capitals in "${groupKey.slice(PHRASE_GROUP_PREFIX.length)}"`;
+    }
     if (groupKey.startsWith(ACRONYM_GROUP_PREFIX)) return "Acronym capitalisation";
     if (groupKey.startsWith(HEADING_GROUP_PREFIX)) return "Heading capitalisation";
     return "Capitalisation";
@@ -188,6 +192,19 @@ function recurringFindings(
   );
 }
 
+function phraseFindings(group: VariantGroupTally): Finding[] {
+  return minorityOccurrences(group).occurrences.map((occurrence) =>
+    makeVariantFinding(occurrence, {
+      ruleId: RULE_ID,
+      category: CATEGORY,
+      profilePath: PROFILE_PATH,
+      classification: "possible_inconsistency",
+      message: `"${occurrence.text}" is mostly written with different capitals.`,
+      correctionReason: RECURRING_REASON,
+    }),
+  );
+}
+
 function acronymFindings(
   group: VariantGroupTally,
   key: string,
@@ -247,6 +264,7 @@ function findingsForGroup(group: VariantGroupTally, policy: CapitalisationPolicy
   if (key.startsWith(RECURRING_GROUP_PREFIX)) {
     return recurringFindings(group, key.slice(RECURRING_GROUP_PREFIX.length), policy);
   }
+  if (key.startsWith(PHRASE_GROUP_PREFIX)) return phraseFindings(group);
   if (key.startsWith(ACRONYM_GROUP_PREFIX)) {
     return acronymFindings(group, key.slice(ACRONYM_GROUP_PREFIX.length), policy);
   }

@@ -6,6 +6,7 @@ import type { Place } from "./place";
 import type { ProfileAdoptionPatch } from "./presenters/styleGroupOptions";
 import type { WorkspaceStore } from "./queueStore";
 import type { ResolutionOption } from "./resolutions";
+import { isScanned } from "./reviewItem";
 import type { DocumentOnlyReviewController } from "./useDocumentOnlyReview";
 import { useStyleQueue } from "./useStyleQueue";
 import { useSubstanceItems } from "./useSubstanceItems";
@@ -53,7 +54,7 @@ export function useWorkspaceQueues(options: WorkspaceQueuesOptions) {
   function select(key: string, resolution: ResolutionOption): void {
     const item = store.getSnapshot().items.find((entry) => entry.key === key);
     if (item === undefined) return;
-    if (item.engine === "style") styleQueue.dispatch(item, resolution);
+    if (isScanned(item)) styleQueue.dispatch(item, resolution);
     else if (item.engine === "substance")
       substance.dispatch(item, resolution, typedRef.current[key]);
     else tone.onResolution(item, resolution);

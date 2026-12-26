@@ -80,6 +80,11 @@ tolerance but over the ceiling, so only an isolated run is a fair measurement.
 Every budget is enforced by `npm run test`. `npm run test:coverage` records timings and does not enforce them (owner's
 decision, 2026-12-26): instrumentation about doubles the time, and two budgets failed CI there by 3 and 11 ms while
 passing in the normal run.
+With the expert-report checks (2026-12-26, same computer), the same test run alone six times read 125, 125, 140, 141,
+156 and 172 ms of CPU (118–124 ms wall): a median of 140.5 ms, with one run over the 166 ms ceiling. The CPU clock
+moves in steps of about 16 ms, so single runs vary by that much. The synthetic document no longer repeats words by
+chance; the previous commit read 125–126 ms of CPU on the new text. The capitals rule was then trimmed, and alone it takes
+about the 25 ms it took before this stage.
 
 ### Bundle
 

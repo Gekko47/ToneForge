@@ -9,6 +9,7 @@ import type { VariantScanner } from "./types";
 import { ABBREVIATIONS_ADAPTER } from "./abbreviations";
 import { CAPITALISATION_ADAPTER } from "./capitalisation";
 import { CITATION_ADAPTER } from "./citationVariants";
+import { NAME_ADAPTER } from "./nameForms";
 import { NUMBER_DATE_ADAPTER } from "./numberDateVariants";
 import { SPELLING_ADAPTER } from "./spelling/findSpellingVariants";
 import { TYPOGRAPHY_ADAPTER } from "./typographyVariants";
@@ -23,6 +24,7 @@ export const VARIANT_ADAPTERS: readonly VariantFamilyAdapter[] = [
   CAPITALISATION_ADAPTER,
   ABBREVIATIONS_ADAPTER,
   CITATION_ADAPTER,
+  NAME_ADAPTER,
 ];
 
 /** Stable scanner registry identity, derived from the registered adapters. */

@@ -8354,3 +8354,54 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   65 further notes, all invented), [`noteReader.test.ts`](../tests/unit/word/noteReader.test.ts),
   [`footnoteItems.test.tsx`](../tests/unit/workspace/footnoteItems.test.tsx) and
   [`privacyDataFlow.test.tsx`](../tests/integration/privacyDataFlow.test.tsx).
+
+## ADR-0186 — Style checks for expert reports compare the report with itself
+
+- **Status**: Accepted (2026-12-26), as part of the plan the owner approved. Tested with invented text only: no Word
+  host and no real report was used, and no host gate is closed.
+- **Context**: Expert reports are the main use. Leftover notes, party names, source labels, sources missing from the
+  list, and abbreviations with no profile were not checked. "Project Manager" was reported as two separate words.
+- **Decision**:
+  1. **The new checks need no profile** and compare the report with itself. Company names, first use and the
+     forms of words, labels and counts have a profile setting. Leftovers and sources do not: neither is a matter of
+     house style.
+  2. **Reported only** where a change needs judgement: leftovers, first use, sources and notes on quotations.
+     A label is changed only in its label; an exhibit's own reference is never altered.
+  3. **Company names** are grouped only when they share every word before the company ending. Two names are one party
+     only when the author says so, by choosing a form.
+  4. **A source list cut short is not compared**, because every later source would look unlisted.
+  5. **A supplied starting profile**, "UK expert report", is an ordinary profile. One press creates it and makes it the
+     profile in use; every choice is on the page. It is not a claim that a report meets any court rule.
+  6. **"As written" is a new choice** for negative numbers, ranges and large amounts, because good reports hold "£8.2
+     million" beside "£8,200,000". Existing defaults are unchanged.
+  7. A heading such as "Appendix A" is left out of the comparison of heading numbers.
+- **Consequences**:
+  - Quiet is preferred to complete. What each check leaves out is listed in
+    [`completion-outcomes.md`](completion-outcomes.md#new-style-checks).
+  - With "En dash" chosen for ranges, the existing range rule still reads "1 August 2021 to 31 March 2022" as a range.
+    The starting profile avoids this; the rule is not changed here.
+  - The synthetic document used for timing repeated words ("the the") by chance. It no longer does, so its timings are
+    not directly comparable with earlier ones.
+- **Evidence**: the tests named in [`completion-outcomes.md`](completion-outcomes.md#new-style-checks).
+
+## ADR-0187 — Dates and sums are Substance, and need no AI, provider or permission
+
+- **Status**: Accepted (2026-12-26), as part of the plan the owner approved. Tested with invented text only: no Word
+  host and no real report was used, and no host gate is closed.
+- **Context**: A wrong sum does more harm to an expert's standing than most faults, and a computer can work it out.
+  Substance refused to start without a provider and permission, so none was checked.
+- **Decision**:
+  1. [`checkFigures.ts`](../src/rules/figures/checkFigures.ts) works out dates, sums, table totals and the figures of a
+     claim, and runs with the Style scan. It is a rule like any other: no prompt, no provider, nothing sent.
+     **No permission is used or implied**, and Substance's own permission still covers everything sent.
+  2. **It is shown as Substance**, because it concerns what the report says. Its findings are marked "Worked out on this
+     computer" and are scanned again after an edit, as Style's are. `isScanned` in
+     [`reviewItem.ts`](../src/taskpane/workspace/reviewItem.ts) is the one test for that.
+  3. **It says what the working comes to, never which figure is right**, and offers no change.
+  4. Differences within the precision shown are rounding. Claimed against assessed is not a conflict.
+  5. Working that could be read more than one way is counted under _What was checked_, never guessed.
+- **Consequences**:
+  - The consistency engine (C1–C10) is unchanged and still needs a provider.
+  - A date or sum in a caption is reported although the caption is protected. No change is offered.
+- **Evidence**: [`checkFigures.test.ts`](../tests/unit/rules/figures/checkFigures.test.ts) and
+  [`localSubstance.test.tsx`](../tests/unit/workspace/localSubstance.test.tsx).

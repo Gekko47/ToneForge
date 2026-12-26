@@ -14,6 +14,13 @@ model, so treat behaviour in your copy of Word as unconfirmed.
    restarted, one typed among automatic ones, and a reference to a paragraph that does not exist. Repair
    numbering in Word, because changing one list can renumber the report. If your version of Word cannot give the
    numbers, _What was checked_ says so.
+
+   It also points out notes left in the text ("[TBC]", a doubled word), an abbreviation used before it is spelled
+   out, a company or source written in more than one way, and a document cited but missing from your list, or listed
+   but never cited. Dates and sums are worked out again on your computer and listed under **Substance**: a date that
+   does not exist or falls on another weekday, a total, percentage or table that does not add up. ToneForge gives its
+   working and never says which figure is right.
+
 3. To add **Tone** (how it sounds) or **Substance** (what it says), connect an AI provider, press **Allow** for
    each one, then press **Send N words and review**. The panel shows where the text goes first. You can untick an
    engine to leave it out.
@@ -34,6 +41,11 @@ model, so treat behaviour in your copy of Word as unconfirmed.
    may have changed; **Re-check** looks again. Re-checks that
    need the AI send only the changed text, and only after you have pressed Send once; **Stop AI re-checks** ends
    that.
+
+To start a house style, open the style profile page and press **Start from UK expert report**. It creates a profile
+with common choices for a report used in legal proceedings and puts it in use. Every choice is on the page and can be
+changed. It does not show that a report meets any court's rules. To insist on one form of a hyphenated word, add it to
+your preferred terms.
 
 **Copy review log**, in the _Open_ menu, copies what you decided. Decisions are kept while the task pane stays
 open and are not saved with the document.
@@ -62,7 +74,7 @@ same sentence; neither replaces the other.
 
 ## Privacy
 
-Style stays on your computer. Tone and Substance send the exact text of the reviewed passages to the provider you
+Style, and Substance's check of dates and sums, stay on your computer. Tone and the rest of Substance send the exact text of the reviewed passages to the provider you
 choose, only after you allow that feature and press Send. ToneForge does not store your document text or the
 provider's answers. What the provider keeps is governed by its own terms. You can withdraw each permission in
 **AI providers and features**. See [privacy and security](privacy-security.md).

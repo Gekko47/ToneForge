@@ -1,0 +1,124 @@
+/**
+ * "the Project Manager" beside "the project manager": one role, so one group (ST-16).
+ *
+ * Read before single words, so a role is not reported once for each word in it.
+ */
+import { STOP_WORDS } from "./capitalisationLexicon";
+import type { CapitalisationEmit, Range, WordToken } from "./capitalisationText";
+
+export const PHRASE_GROUP_PREFIX = "capitalisation:phrase:";
+
+export interface PhraseText {
+  readonly nodeIndex: number;
+  readonly text: string;
+  readonly tokens: readonly WordToken[];
+  /** Spans another group has claimed; matched phrases are added. */
+  readonly ranges: Range[];
+  readonly opensSentence: (start: number) => boolean;
+}
+
+const LONGEST = 3;
+/** With one of these before it, "Project Manager" is the role and not somebody's title. */
+const DETERMINER = /^(?:the|an?|his|her|their|its|this|each|that|.*['’]s|.*s['’])$/iu;
+const TITLE = /^\p{Lu}\p{Ll}+$/u;
+const LOWER = /^\p{Ll}+$/u;
+
+interface Phrase extends Range {
+  readonly key: string;
+  readonly form: "title" | "lower";
+  readonly determined: boolean;
+}
+
+const spaced = (text: string, left: WordToken | undefined, right: WordToken | undefined) =>
+  left !== undefined &&
+  right !== undefined &&
+  /^[ \u00a0]$/u.test(text.slice(left.end, right.start));
+
+function phraseAt(entry: PhraseText, at: number, length: number, form: RegExp): Phrase | null {
+  const { text, tokens } = entry;
+  const words = tokens.slice(at, at + length);
+  const [first] = words;
+  const last = words[words.length - 1];
+  if (first === undefined || last === undefined || words.length < length) return null;
+  const fits = words.every(
+    (word, i) =>
+      form.test(word.text) &&
+      !STOP_WORDS.has(word.text.toLowerCase()) &&
+      (i === 0 || spaced(text, words[i - 1], word)),
+  );
+  if (!fits || entry.opensSentence(first.start)) return null;
+  const before = tokens[at - 1];
+  return {
+    key: words.map((word) => word.text.toLowerCase()).join(" "),
+    form: form === TITLE ? "title" : "lower",
+    determined: spaced(text, before, first) && DETERMINER.test(before?.text ?? ""),
+    start: first.start,
+    end: last.end,
+  };
+}
+
+/** Most words open with a plain small letter, so that is settled without a pattern. */
+function opensWithCapital(word: WordToken | undefined): boolean {
+  if (word === undefined) return false;
+  const code = word.text.charCodeAt(0);
+  return code <= 127 ? code >= 65 && code <= 90 : /^\p{Lu}/u.test(word.text);
+}
+
+/** Whole runs of capitalised words: "Project Manager", but not part of "Acme Project Manager". */
+function titled(entry: PhraseText): Phrase[] {
+  const { text, tokens } = entry;
+  const found: Phrase[] = [];
+  let at = 0;
+  while (at < tokens.length) {
+    let length = 0;
+    while (
+      opensWithCapital(tokens[at + length]) &&
+      (length === 0 || spaced(text, tokens[at + length - 1], tokens[at + length]))
+    ) {
+      length += 1;
+    }
+    const phrase = length >= 2 && length <= LONGEST ? phraseAt(entry, at, length, TITLE) : null;
+    if (phrase !== null) found.push(phrase);
+    at += Math.max(length, 1);
+  }
+  return found;
+}
+
+export function emitPhraseGroups(entries: readonly PhraseText[], emit: CapitalisationEmit): void {
+  const seen = new Map<string, { entry: PhraseText; phrase: Phrase }[]>();
+  const note = (entry: PhraseText, phrase: Phrase): void => {
+    if (entry.ranges.some((range) => phrase.start < range.end && range.start < phrase.end)) return;
+    const list = seen.get(phrase.key) ?? [];
+    list.push({ entry, phrase });
+    seen.set(phrase.key, list);
+  };
+  entries.forEach((entry) => titled(entry).forEach((phrase) => note(entry, phrase)));
+  if (seen.size === 0) return;
+
+  const firstWords = new Map<string, Set<number>>();
+  seen.forEach((_list, key) => {
+    const words = key.split(" ");
+    const lengths = firstWords.get(words[0] ?? "") ?? new Set<number>();
+    firstWords.set(words[0] ?? "", lengths.add(words.length));
+  });
+  entries.forEach((entry) =>
+    entry.tokens.forEach((token, at) =>
+      firstWords.get(token.text)?.forEach((length) => {
+        const phrase = phraseAt(entry, at, length, LOWER);
+        if (phrase !== null && seen.has(phrase.key)) note(entry, phrase);
+      }),
+    ),
+  );
+
+  seen.forEach((list, key) => {
+    const written = (form: Phrase["form"]) => list.filter(({ phrase }) => phrase.form === form);
+    const [title, lower] = [written("title"), written("lower")];
+    const named = [title, lower].every((uses) => uses.some(({ phrase }) => phrase.determined));
+    if (!named && (title.length < 2 || lower.length < 2)) return;
+    list.forEach(({ entry, phrase }) => {
+      const { start, end, form } = phrase;
+      emit(entry.nodeIndex, `${PHRASE_GROUP_PREFIX}${key}`, form, start, end);
+      entry.ranges.push({ start, end });
+    });
+  });
+}

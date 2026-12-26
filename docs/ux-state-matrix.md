@@ -278,6 +278,9 @@ One page holds four lens tabs over one store. The list stays mounted while a fin
 | Consent withdrawn | Work stops and that lens's results are cleared                                         | Nothing                      |
 | Grant held        | **Stop AI re-checks**                                                                  | Changed passages on re-check |
 
+Dates and sums (ADR-0187) are listed under **All** and **Substance** in every one of these states, marked "Worked out on
+this computer", because they come from the Style scan. Withdrawing consent does not clear them.
+
 ## Review selection result (findings UX)
 
 | State               | What the pane shows                                                                                   |

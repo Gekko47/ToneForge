@@ -1563,3 +1563,21 @@ Never run in Word. Use a copy of a report with footnotes and endnotes, and repea
 7. Restart numbering in a section. Record what the findings call its notes; this is a known limit.
 
 Record the Word version, the number of notes and the time the scan took with the switch off and on.
+
+## Open gate — expert-report checks on this computer (ADR-0186, ADR-0187)
+
+Never run in Word. Use a copy of a finished report with a list of documents, company names, tables with totals and
+exhibits. Connect no AI provider and allow no AI feature.
+
+1. Press **Review document**. Read every finding and record which are wrong; a finished report should give few.
+2. Add "[TBC]", a doubled word, "Acme Ltd" where the report says "Acme Limited", and "Cl. 5" where it says "clause 5".
+   Each is listed once, under **Style**, with the right number of places.
+3. Change one table figure so that its total is wrong, and give one date the wrong weekday. Both are listed under
+   **Substance**, marked "Worked out on this computer", and **Go to** selects the right words.
+4. Correct the date. The finding goes when the document is scanned again.
+5. Cite an exhibit that is not in the list. It is reported, and _What was checked_ gives the number of sources compared.
+6. Choose one form of the label in step 2 and apply it. Only the label changes, as a tracked change.
+7. On the style profile page, press **Start from UK expert report**, then review again. Record any finding you disagree
+   with.
+
+Record the Word version, the length of the report, the time the scan took, and the wrong and missed findings.

@@ -17,7 +17,8 @@ export interface CoverageCounts {
 
 export interface CoverageNoticeProps {
   examined: number;
-  total: number;
+  /** Left out where the whole is not known: no total and no "everything" is then claimed. */
+  total?: number | undefined;
   counts?: CoverageCounts | undefined;
   /** Region label; defaults to "Coverage" for the single-lens page. */
   ariaLabel?: string | undefined;
@@ -60,11 +61,13 @@ export default function CoverageNotice({
 }: CoverageNoticeProps): React.ReactNode {
   const styles = useStyles();
   const lines = COUNT_LINES.filter((entry) => (counts?.[entry.key] ?? 0) > 0);
-  const clean = lines.length === 0 && examined >= total;
+  const clean = total !== undefined && lines.length === 0 && examined >= total;
   return (
     <section className={styles.root} aria-label={ariaLabel}>
       <h3 className={styles.heading}>{ariaLabel}</h3>
-      <p className={styles.line}>{`Examined ${examined} of ${total} parts.`}</p>
+      {total === undefined ? null : (
+        <p className={styles.line}>{`Examined ${examined} of ${total} parts.`}</p>
+      )}
       {lines.map((entry) => (
         <p key={entry.key} className={styles.line}>
           {`${counts?.[entry.key] ?? 0} ${entry.label}`}

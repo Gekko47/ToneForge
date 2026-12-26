@@ -58,6 +58,9 @@ const CLASSIFICATION_LABEL: Readonly<Record<Classification, string>> = {
   possible_inconsistency: "Possible inconsistency",
 };
 
+const FIGURE_SUMMARY = "The working and the figure given do not agree.";
+const FIGURE_REASON = "A reader who checks one sum and finds it wrong will doubt the rest.";
+
 const SEVERITY_PRIORITY: Readonly<
   Record<DeterministicFinding["severity"], ReviewItem["priority"]>
 > = {
@@ -270,6 +273,8 @@ function itemFor(
   actions: StyleItemActions,
 ): ReviewItem {
   const classification = classificationOf(finding);
+  // Dates and sums concern what the report says, so they are listed under Substance.
+  const isFigure = finding.category.startsWith("figures.");
   const passage = passageOf(finding, actions.place);
   const beside = comparedNote(finding, STYLE_RESOLUTION_IDS.goToNote);
   const label = passage.label;
@@ -285,14 +290,15 @@ function itemFor(
   ];
   return {
     key: occurrenceKey(finding),
-    engine: "style",
+    engine: isFigure ? "substance" : "style",
     itemClass: finding.category,
     priority: SEVERITY_PRIORITY[finding.severity],
     confidence: classification === "possible_inconsistency" ? "moderate" : "high",
     headline: finding.message,
-    summary: CLASSIFICATION_SUMMARY[classification],
+    ...(isFigure ? { confidenceLabel: "Worked out on this computer" } : {}),
+    summary: isFigure ? FIGURE_SUMMARY : CLASSIFICATION_SUMMARY[classification],
     ...(reason === undefined ? {} : { notice: reason }),
-    whyItMatters: "Consistent wording helps readers trust the document.",
+    whyItMatters: isFigure ? FIGURE_REASON : "Consistent wording helps readers trust the document.",
     passages: [passage, ...beside.passages],
     location: locationOfPassage(passage),
     ...(finding.range.unit === "character"

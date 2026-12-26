@@ -14,12 +14,13 @@ import type { DeterministicFinding } from "./contracts";
 /**
  * The variant families mask quoted spans and mark protected paragraphs
  * read-only, so their differences may be reported there. Usage conventions do
- * neither. Numbering and references are never rewritten, so a caption's number may
+ * neither. Numbering, references and sums are never rewritten, so a caption's number may
  * be reported too.
  */
 function readsProtectedText(finding: DeterministicFinding): boolean {
   return (
     finding.category.startsWith("integrity.") ||
+    finding.category.startsWith("figures.") ||
     (finding.category.startsWith("language.variant.") &&
       finding.category !== "language.variant.usage")
   );

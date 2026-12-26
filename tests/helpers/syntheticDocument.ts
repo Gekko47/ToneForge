@@ -179,7 +179,12 @@ function capitaliseFirst(text: string): string {
 function makeSentence(random: () => number, length: number): string {
   const words = Array.from({ length: 1 }, () => pick(WORD_BANK, random));
   const target = Math.max(4, length);
-  while (words.length < target) words.push(pick(WORD_BANK, random));
+  while (words.length < target) {
+    const word = pick(WORD_BANK, random);
+    // English does not write "the the"; the next word in the bank is always a different one.
+    const repeated = word === words[words.length - 1];
+    words.push(repeated ? (WORD_BANK[WORD_BANK.indexOf(word) + 1] ?? "and") : word);
+  }
   words[0] = capitaliseFirst(words[0] ?? "the");
   return `${words.join(" ")}.`;
 }

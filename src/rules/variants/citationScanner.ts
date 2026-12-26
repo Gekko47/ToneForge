@@ -6,6 +6,7 @@
  * URL-scheme hits carry `skipUrlExemption` so the tally counts the presentation
  * form itself.
  */
+import { scanLegalLabels } from "./legalLabels";
 import type { VariantScanner, VariantScannerHitOptions } from "./types";
 
 export const CITATION_GROUP = {
@@ -137,6 +138,7 @@ function scanCitationText(text: string, emit: CitationEmit): void {
     emit,
     { skipUrlExemption: true },
   );
+  scanLegalLabels(text, emit);
 }
 
 /** The registered citation scanner. */

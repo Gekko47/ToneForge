@@ -111,7 +111,7 @@ export default function StartPanel({
   const { shown } = send;
   return (
     <section className={styles.stack} aria-label="AI run panel">
-      <p className={styles.note}>Style, how it is written, is checked on this computer.</p>
+      <p className={styles.note}>Style, dates and sums are checked on this computer.</p>
       {rows.map((row) => (
         <React.Fragment key={row.id}>
           <Row row={row} onManage={onManage} />

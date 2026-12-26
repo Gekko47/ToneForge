@@ -1,14 +1,5 @@
 import React from "react";
-import {
-  Button,
-  Dropdown,
-  Field,
-  Input,
-  MessageBar,
-  Option,
-  makeStyles,
-  tokens,
-} from "@fluentui/react-components";
+import { Button, Dropdown, Field, Input, MessageBar, Option } from "@fluentui/react-components";
 import type { DeterministicStyleProfile } from "../../core/domain/StyleProfile";
 import {
   createEmptyProfile,
@@ -23,6 +14,10 @@ import {
   saveProfileRecord,
   setActiveProfile,
 } from "../../core/state/index";
+import {
+  createExpertReportProfile,
+  EXPERT_REPORT_NAME,
+} from "../../core/domain/expertReportProfile";
 import { editableProfile, updateDraft, type ProfileRecord } from "../../core/domain/ProfileRecord";
 import { revisionProfiles, selectAllProfiles } from "../../core/state/profileSelectors";
 import VersionDiff from "./VersionDiff";
@@ -38,16 +33,11 @@ import {
 } from "./profileDraft";
 
 export { buildCandidate, profileToValues, sameEditableSnapshot, validateValues };
-import { DisclosurePanel, StickyActionBar, useConfirmDialog } from "./common";
+import { StickyActionBar, useConfirmDialog } from "./common";
+import RevisionHistoryDisclosure from "./RevisionHistoryDisclosure";
 import type { WordCapabilities } from "../../word/capabilityProbe";
 import { SECTION_COPY } from "../copy/sectionCopy";
 import { useShellAnnouncementOnChange, useShellAnnouncer } from "../shell/announcementContext";
-
-const useEditorNoteStyles = makeStyles({
-  root: {
-    marginTop: tokens.spacingVerticalL,
-  },
-});
 
 interface ProfileEditorState {
   baseProfile: StyleProfile;
@@ -108,30 +98,6 @@ export interface ProfileEditorProps {
   /** When this profile was saved, if the save itself remounted the editor. */
   initialSavedAt?: string | null;
   onSaved?: (at: string | null) => void;
-}
-
-function RevisionHistoryDisclosure({
-  history,
-  onRestore,
-}: {
-  history: readonly StyleProfile[];
-  onRestore: (snapshot: StyleProfile) => void;
-}): React.ReactNode {
-  const styles = useEditorNoteStyles();
-  return (
-    <DisclosurePanel title="Revision history" className={styles.root}>
-      <ul className="tf-editor-list">
-        {history.map((snapshot, index) => (
-          <li key={`${snapshot.id}-${snapshot.updatedAt}-${index}`}>
-            {formatRevision(snapshot.revision)} — {new Date(snapshot.updatedAt).toLocaleString()}{" "}
-            <Button onClick={() => onRestore(snapshot)}>
-              {`Restore ${formatRevision(snapshot.revision)}`}
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </DisclosurePanel>
-  );
 }
 
 export default function ProfileEditor({
@@ -375,6 +341,17 @@ export default function ProfileEditor({
       record = updateDraft(record, validation.profile, updatedAt).record;
       saveProfileRecord(record);
     }
+    adoptRecord(record, updatedAt);
+  }
+
+  /** Create the supplied starting profile and use it, as one press (ST-22). */
+  async function startFromExpertReport(): Promise<void> {
+    if (!(await confirmDiscardChanges())) return;
+    const now = new Date().toISOString();
+    adoptRecord(createProfileRecord(EXPERT_REPORT_NAME, now, createExpertReportProfile()), now);
+  }
+
+  function adoptRecord(record: ProfileRecord, updatedAt: string): void {
     setActiveProfile(record.id);
     onRecordSaved?.(record);
     onSaved?.(updatedAt);
@@ -387,7 +364,7 @@ export default function ProfileEditor({
       baseProfile: profile,
       draftBaseProfile: profile,
       savedProfile: profile,
-      recordId: record?.id ?? null,
+      recordId: record.id,
       profiles: selectAllProfiles(loadState()),
       history: revisionProfiles(record),
       values: profileToValues(profile),
@@ -467,6 +444,7 @@ export default function ProfileEditor({
           Reset changes
         </Button>
         <Button onClick={() => void createNewProfile()}>New profile</Button>
+        <Button onClick={() => void startFromExpertReport()}>Start from UK expert report</Button>
       </div>
 
       <div className="tf-editor-actions tf-editor-actions-spaced">

@@ -11,6 +11,9 @@
  */
 import { z } from "zod";
 
+/** The most entries any list setting holds. */
+export const LIST_SETTING_MAX = 200;
+
 /** Sparse `variants.units` section (Batch 20). Defaults live in `resolveVariants`. */
 export const UnitsVariantsSchema = z
   .object({
@@ -40,6 +43,8 @@ export type CapitalisationVariants = z.infer<typeof CapitalisationVariantsSchema
 export const AbbreviationsVariantsSchema = z
   .object({
     internalConsistency: z.boolean().optional(),
+    firstUse: z.boolean().optional(),
+    known: z.array(z.string().trim().min(1)).max(LIST_SETTING_MAX).optional(),
   })
   .strict();
 export type AbbreviationsVariants = z.infer<typeof AbbreviationsVariantsSchema>;
@@ -60,7 +65,7 @@ export type SpellingFamily = (typeof SPELLING_PREFERENCE_FAMILIES)[number];
 export const SpellingFamilySchema = z.enum(SPELLING_PREFERENCE_FAMILIES);
 export const SpellingPreferenceSchema = z.enum(["a", "b"]);
 export type SpellingPreference = z.infer<typeof SpellingPreferenceSchema>;
-export const SPELLING_EXCEPTIONS_MAX = 200;
+export const SPELLING_EXCEPTIONS_MAX = LIST_SETTING_MAX;
 export const SPELLING_PREFERRED_MAX_KEYS = 9;
 
 /** Sparse `variants.spelling` section (Batch 27). Defaults live in `resolveVariants`. */
@@ -127,6 +132,11 @@ export const UsageVariantsSchema = z
   .strict();
 export type UsageVariants = z.infer<typeof UsageVariantsSchema>;
 
+/** Sparse `variants.names` section. Defaults live in `resolveVariants`. */
+export const NamesVariantsSchema = z
+  .object({ internalConsistency: z.boolean().optional() })
+  .strict();
+
 /** The sparse persisted root. Family sections are added by later batches. */
 export const StyleProfileVariantsSchema = z
   .object({
@@ -138,6 +148,7 @@ export const StyleProfileVariantsSchema = z
     spelling: SpellingVariantsSchema.optional(),
     citation: CitationVariantsSchema.optional(),
     usage: UsageVariantsSchema.optional(),
+    names: NamesVariantsSchema.optional(),
   })
   .strict();
 export type StyleProfileVariants = z.infer<typeof StyleProfileVariantsSchema>;
@@ -166,6 +177,10 @@ export interface ResolvedCapitalisationVariants {
 /** The resolved/default abbreviation settings rules and the editor read. */
 export interface ResolvedAbbreviationsVariants {
   readonly internalConsistency: boolean;
+  /** Whether each abbreviation must be spelled out where it is first used. */
+  readonly firstUse: boolean;
+  /** Abbreviations the author's readers know. */
+  readonly known: readonly string[];
 }
 
 /** The resolved/default spelling settings rules and the editor read. */
@@ -200,6 +215,7 @@ export interface ResolvedStyleVariants {
   readonly spelling: ResolvedSpellingVariants;
   readonly citation: ResolvedCitationVariants;
   readonly usage: ResolvedUsageVariants;
+  readonly names: { readonly internalConsistency: boolean };
 }
 
 export interface VariantsSource {
@@ -208,6 +224,12 @@ export interface VariantsSource {
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function stringList(value: unknown): readonly string[] {
+  return Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === "string")
+    : [];
 }
 
 function usageToggle(value: unknown): UsageToggle {
@@ -231,6 +253,7 @@ export function resolveVariants(profile: VariantsSource): ResolvedStyleVariants 
   const spelling = isPlainRecord(root.spelling) ? root.spelling : undefined;
   const citation = isPlainRecord(root.citation) ? root.citation : undefined;
   const usage = isPlainRecord(root.usage) ? root.usage : undefined;
+  const names = isPlainRecord(root.names) ? root.names : undefined;
   const citationStyle = citation?.style;
   const serialComma = punctuation?.serialComma;
   const spellingPreferred: Partial<Record<SpellingFamily, SpellingPreference>> = {};
@@ -244,9 +267,7 @@ export function resolveVariants(profile: VariantsSource): ResolvedStyleVariants 
       }
     });
   }
-  const spellingExceptions = Array.isArray(spelling?.exceptions)
-    ? spelling.exceptions.filter((value): value is string => typeof value === "string")
-    : [];
+  const spellingExceptions = stringList(spelling?.exceptions);
   return {
     ...root,
     units: {
@@ -273,6 +294,8 @@ export function resolveVariants(profile: VariantsSource): ResolvedStyleVariants 
         typeof abbreviations?.internalConsistency === "boolean"
           ? abbreviations.internalConsistency
           : true,
+      firstUse: typeof abbreviations?.firstUse === "boolean" ? abbreviations.firstUse : true,
+      known: stringList(abbreviations?.known),
     },
     spelling: {
       internalConsistency:
@@ -296,6 +319,10 @@ export function resolveVariants(profile: VariantsSource): ResolvedStyleVariants 
       firstPerson: usageToggle(usage?.firstPerson),
       fragmentsInLists: usageToggle(usage?.fragmentsInLists),
       passive: usagePassive(usage?.passive),
+    },
+    names: {
+      internalConsistency:
+        typeof names?.internalConsistency === "boolean" ? names.internalConsistency : true,
     },
   } as unknown as ResolvedStyleVariants;
 }

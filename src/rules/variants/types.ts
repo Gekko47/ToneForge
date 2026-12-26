@@ -187,7 +187,7 @@ export interface VariantRulePolicyView {
     | {
         readonly numbers?:
           | {
-              readonly rangeStyle?: "enDash" | "hyphen" | "to" | undefined;
+              readonly rangeStyle?: "enDash" | "hyphen" | "to" | "asWritten" | undefined;
             }
           | undefined;
       }

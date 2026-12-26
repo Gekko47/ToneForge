@@ -9,6 +9,9 @@ It finds statements in one document that cannot both be right. Users see
 **Substance**; the code says `consistency`. The map is
 `src/analysis/consistency/README.md`.
 
+Dates and sums shown under Substance do not come from here. They are the rule `figures/workedAgain`
+(`src/rules/figures/checkFigures.ts`), run with the Style scan and no model (ADR-0187).
+
 ## Flow
 
 ```text

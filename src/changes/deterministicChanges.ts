@@ -26,6 +26,7 @@
  * asserted in a unit test with no host and no mock.
  */
 
+import { REPORT_ONLY_CHECKS } from "./reportOnlyChecks";
 import { v4 as uuidv4 } from "uuid";
 import {
   ChangeSchema,
@@ -130,35 +131,19 @@ export const DETERMINISTIC_REPORTED_ONLY_CATEGORIES: ReadonlySet<string> = new S
   "language.number.spelling",
   "language.currency.representation",
   "language.delimiterPairing", // A8: an unclosed delimiter has no one right place to close it.
-  "integrity.reference",
-  "integrity.numbering",
-  "integrity.notes",
+  ...REPORT_ONLY_CHECKS,
   /*
    * A10: a list item that deviates from the list's own majority convention.
    * Which item is the standard — or whether to bring the majority down to the
    * minority — is the author's decision, so nothing is rewritten.
    */
   "language.listPunctuation",
-  /* Variant families are report-only; serial comma stays so under ADR-0154 R4. */
-  "language.variant.spelling",
-  "language.variant.units",
-  "language.variant.numbers",
-  "language.variant.typography",
-  "language.variant.punctuation.serialComma",
-  "language.variant.capitalisation",
-  "language.variant.abbreviation",
-  "language.variant.citation",
-  "language.variant.usage",
   /* Formatting peer consistency is a uniformity signal, never rewritten. */
   "formatting.variant.paragraph",
   "formatting.variant.heading",
   "formatting.variant.caption",
   "formatting.variant.table",
-  /*
-   * A4: the clock convention. `9 pm` and `21:00` are not two spellings of one
-   * string — converting between them decides which half of the day the time is
-   * in, which is the author's fact and not the house's to rewrite.
-   */
+  // A4: converting `9 pm` and `21:00` decides a fact, not a spelling.
   "language.time.format",
   /*
    * How large an amount is written. Abbreviating `4,200,000` as `4.2m` does not

@@ -1200,7 +1200,8 @@ export function findNumberIssues(options: LanguageCheckOptions): Finding[] {
       (after !== undefined && /[-–—]/u.test(after) && /\d/u.test(text[right + 1] ?? ""))
     );
   };
-  [...text.matchAll(rangePattern)].forEach((match) => {
+  const ranges = numbers.rangeStyle === "asWritten" ? [] : [...text.matchAll(rangePattern)];
+  ranges.forEach((match) => {
     const start = match.index;
     if (start === undefined) return;
     const found = match[0];
@@ -1293,10 +1294,8 @@ export function findNumberIssues(options: LanguageCheckOptions): Finding[] {
         }),
       );
     });
-  } else {
-    // `\d{2,}` or a lone digit followed by a decimal point — `(1.5)` is a figure
-    // whatever its size; `(1)` is a reference, and `(5)` is not distinguishable
-    // from one.
+  } else if (numbers.negativeNumber === "minus") {
+    // `(1.5)` is a figure whatever its size; `(1)` and `(5)` may be references.
     [...text.matchAll(/\((\d{2,}(?:[.,]\d+)?|\d+[.,]\d+)\)/gu)].forEach((match) => {
       const start = match.index;
       if (start === undefined) return;
@@ -1698,6 +1697,7 @@ export function findCurrencyIssues(options: LanguageCheckOptions): Finding[] {
   const markerBefore = new RegExp(`(?:${CURRENCY_SYMBOLS})|(?:${CURRENCY_CODES})$`, "u");
 
   currencyAmounts(text, markerBefore).forEach(({ run, runStart, suffix }) => {
+    if (currency.magnitude === "asWritten") return;
     const digits = run.replace(/\D/gu, "").length;
     const abbreviated = suffix !== undefined;
     if (currency.magnitude === "full" && abbreviated) {

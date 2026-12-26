@@ -29,7 +29,7 @@ export interface SpellingPair {
   readonly b: string;
 }
 
-export type SpellingLexicalFamily = SpellingFamily | "irregular";
+export type SpellingLexicalFamily = SpellingFamily | "irregular" | "trade";
 
 export interface SpellingMapEntry {
   readonly family: SpellingLexicalFamily;
@@ -132,6 +132,7 @@ export const SPELLING_FAMILY_NAMES: Readonly<Record<string, string>> = {
   aeoe: "ae/oe / e",
   compound: "hyphenation",
   irregular: "irregular",
+  trade: "hyphenation",
 };
 
 /** Apply the source token's case pattern to a lowercase counterpart. */
@@ -171,6 +172,7 @@ export function buildSpellingMap(
   stemsByFamily: Readonly<Record<SpellingFamily, readonly SpellingStem[]>>,
   compounds: readonly SpellingPair[],
   irregular: readonly SpellingPair[],
+  trade: readonly SpellingPair[] = [],
 ): ReadonlyMap<string, SpellingMapEntry> {
   const map = new Map<string, SpellingMapEntry>();
   (Object.keys(stemsByFamily) as SpellingFamily[]).forEach((family) => {
@@ -193,6 +195,9 @@ export function buildSpellingMap(
   });
   irregular.forEach((pair) => {
     addEntries(map, "irregular", `spelling:irregular:${pair.key}`, pair.a, pair.b);
+  });
+  trade.forEach((pair) => {
+    addEntries(map, "trade", `spelling:trade:${pair.key}`, pair.a, pair.b);
   });
   return map;
 }

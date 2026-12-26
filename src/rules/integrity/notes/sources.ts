@@ -86,9 +86,12 @@ export function documentsIn(text: string): NamedDocument[] {
   });
 }
 
+/** A book, a case or a web page, which has no exhibit number or date to compare. */
+export const namesPublished = (text: string): boolean => PUBLISHED.test(text);
+
 /** Whether a note names where something came from. */
 export function namesSource(text: string): boolean {
-  if (PUBLISHED.test(text)) return true;
+  if (namesPublished(text)) return true;
   const exhibit = exhibitsIn(text).length > 0;
   return documentsIn(text).some(
     ({ date, reference }) => date !== null || reference !== null || exhibit,

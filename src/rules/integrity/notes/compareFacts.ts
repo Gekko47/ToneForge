@@ -10,26 +10,8 @@ import {
   type NoteDifference,
   type PartResult,
 } from "./context";
-import { compareNoteDates, datesIn, figuresIn, sameFigure, type Figure } from "./figures";
+import { compareNoteDates, datesIn, figuresIn, sameFigure, writtenFigure } from "./figures";
 import { compareQuotations, holdsWords, quotedIn, stretchesOf } from "./quoted";
-
-const PREFIX: Readonly<Record<string, string>> = { GBP: "£", USD: "$", EUR: "€" };
-
-/** The worked answer, written the way the note writes its own. */
-function written(value: number, like: Figure): string {
-  const symbol = PREFIX[like.unit];
-  const places = Number.isInteger(Math.round(value * 100) / 100) ? 0 : 2;
-  const number = value.toLocaleString("en-GB", {
-    // Pence take two places: £8.50, but 8.5%.
-    minimumFractionDigits: symbol === undefined ? 0 : places,
-    maximumFractionDigits: places,
-  });
-  if (symbol !== undefined) return `${symbol}${number}`;
-  if (like.unit === "") return number;
-  if (like.unit === "%") return `${number}%`;
-  if (/^[\p{Lu}]{3}$/u.test(like.unit)) return `${like.unit} ${number}`;
-  return `${number} ${like.unit}${like.unit.length > 2 ? "s" : ""}`;
-}
 
 /** Working with no answer beside it is set against the figure in the text. */
 function checkUnanswered({ note, name, text, stretch }: NoteContext): PartResult {
@@ -48,7 +30,7 @@ function checkUnanswered({ note, name, text, stretch }: NoteContext): PartResult
   const sameKind = figuresIn(note.text).some(({ unit }) => unit === only?.stated.unit);
   if (only === undefined || own.length > 1 || !sameKind) return UNCLEAR;
   return differs({
-    message: `${name} comes to ${written(only.worked, only.stated)}; the text gives ${only.stated.raw}.`,
+    message: `${name} comes to ${writtenFigure(only.worked, only.stated)}; the text gives ${only.stated.raw}.`,
     inText: only.stated,
   });
 }
@@ -63,7 +45,7 @@ export function checkCalculation(context: NoteContext): PartResult {
       ? []
       : [
           {
-            message: `${name} shows ${result.raw}, but its sum comes to ${written(worked, result)}.`,
+            message: `${name} shows ${result.raw}, but its sum comes to ${writtenFigure(worked, result)}.`,
             inNote: result,
             inText: inSpan(text, context.stretch, figuresIn).find((f) => sameFigure(f, result)),
           },

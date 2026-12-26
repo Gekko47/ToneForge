@@ -20,6 +20,14 @@
  * not do on this host.
  */
 
+import {
+  PERCENTAGE_SPACING_OPTIONS,
+  NEGATIVE_NUMBER_OPTIONS,
+  RANGE_STYLE_OPTIONS,
+  CURRENCY_REPRESENTATION_OPTIONS,
+  CURRENCY_SPACING_OPTIONS,
+  CURRENCY_MAGNITUDE_OPTIONS,
+} from "./numberSettingOptions";
 import React from "react";
 import {
   Button,
@@ -55,9 +63,7 @@ import {
   UnitProfileSchema,
   type AbbreviationProfile,
   type CapitalisationProfile,
-  type CurrencyProfile,
   type DeterministicStyleProfile,
-  type NumberProfile,
   type TerminologyRule,
   type UnitProfile,
   DATE_SHAPE_IDS,
@@ -522,38 +528,6 @@ const TIME_MERIDIEM_CASE_OPTIONS: readonly (readonly [string, string])[] = [
 const TIME_FORMAT_OPTIONS: readonly (readonly [string, string])[] = [
   ["12", "12-hour — 9 pm"],
   ["24", "24-hour — 21:00"],
-];
-const PERCENTAGE_SPACING_OPTIONS: readonly (readonly [
-  NumberProfile["percentageSpacing"],
-  string,
-])[] = [
-  ["space", "Space — 50 %"],
-  ["tight", "Tight — 50%"],
-];
-const NEGATIVE_NUMBER_OPTIONS: readonly (readonly [NumberProfile["negativeNumber"], string])[] = [
-  ["minus", "Minus sign — -5"],
-  ["parenthesis", "Parentheses — (5)"],
-];
-const RANGE_STYLE_OPTIONS: readonly (readonly [NumberProfile["rangeStyle"], string])[] = [
-  ["enDash", "En dash — 5–10"],
-  ["hyphen", "Hyphen — 5-10"],
-  ["to", "The word to — 5 to 10"],
-];
-const CURRENCY_REPRESENTATION_OPTIONS: readonly (readonly [
-  CurrencyProfile["representation"],
-  string,
-])[] = [
-  ["symbol", "Symbol — £100"],
-  ["code", "Code — GBP 100"],
-];
-const CURRENCY_SPACING_OPTIONS: readonly (readonly [CurrencyProfile["symbolSpacing"], string])[] = [
-  ["space", "Space — £ 100"],
-  ["tight", "Tight — £100"],
-];
-const CURRENCY_MAGNITUDE_OPTIONS: readonly (readonly [CurrencyProfile["magnitude"], string])[] = [
-  ["full", "In full — 4,200,000"],
-  ["thousands", "Abbreviated — 4.2k"],
-  ["millions", "Abbreviated — 4.2m"],
 ];
 const UNIT_VALUE_SPACING_OPTIONS: readonly (readonly [UnitProfile["valueSpacing"], string])[] = [
   ["space", "Space — 10 kg"],

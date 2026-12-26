@@ -19,7 +19,8 @@ export const LIST_SHEET_TITLES: Readonly<Record<ListSheetKind, string>> = {
 export interface CheckedCoverage {
   label: string;
   examined: number;
-  total: number;
+  /** Left out where the whole is not known, so nothing claims it was all examined. */
+  total?: number | undefined;
   counts?: CoverageCounts | undefined;
   notes?: readonly string[] | undefined;
 }

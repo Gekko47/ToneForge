@@ -55,6 +55,11 @@ const FAMILY_RULES: Readonly<Record<VariantFamily, RuleInfo>> = {
     category: "language.variant.usage",
     profilePath: "variants.usage.contractions",
   },
+  names: {
+    ruleId: "language/variantNames",
+    category: "language.variant.names",
+    profilePath: "variants.names.internalConsistency",
+  },
 };
 
 const USAGE_PROFILE_PATHS: Readonly<Record<string, string>> = {

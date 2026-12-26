@@ -5,6 +5,7 @@
  * module-scope patterns and the single scanner over them. Re-exported helpers
  * keep the original import surface stable.
  */
+import { scanCounts } from "./countForms";
 import type { VariantScanner } from "./types";
 import {
   ORDINAL_PAIRS,
@@ -97,6 +98,7 @@ const CURRENCY_PATTERNS: readonly {
   },
 ];
 
+const SCALED = /^[ \u00a0]?(?:thousand|million|billion|bn|mn|[km%])(?![\p{L}\p{N}])/iu;
 const NUMERIC_ORDINAL_PATTERN = /(?<![\p{L}\p{N}_])(\d+)(?:st|nd|rd|th)(?![\p{L}\p{N}_])/giu;
 const ORDINAL_WORD_PATTERN = new RegExp(
   `\\b(?:${ORDINAL_PAIRS.map(([word]) => word)
@@ -223,6 +225,8 @@ export const NUMBER_DATE_SCANNER: VariantScanner = {
       if (overlapsClaimed(start, end)) return;
       const parsed = parseNumberText(found[0]);
       if (parsed === null || parsed.integerDigits.length < 4 || isYearLike(parsed)) return;
+      // "£1.845 million" is a decimal, not one thousand eight hundred and forty-five.
+      if (parsed.thousands === "dot" && SCALED.test(text.slice(end, end + 12))) return;
       emit("numbers:separator-thousands", parsed.thousands, start, end);
       if (parsed.decimal !== "none") {
         emit("numbers:separator-decimal", parsed.decimal, start, end);
@@ -254,5 +258,6 @@ export const NUMBER_DATE_SCANNER: VariantScanner = {
     });
     currencyHits(text).forEach((hit) => emit("numbers:currency", hit.formId, hit.start, hit.end));
     ordinalHits(text).forEach((hit) => emit("numbers:ordinal", hit.formId, hit.start, hit.end));
+    scanCounts(text, emit);
   },
 };

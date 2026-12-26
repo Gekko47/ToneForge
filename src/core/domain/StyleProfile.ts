@@ -301,9 +301,9 @@ export const NumberProfileSchema = z.object({
    */
   numberWordThreshold: z.number().int().nonnegative().nullable().default(null),
   /** How a negative number is written. */
-  negativeNumber: z.enum(["minus", "parenthesis"]).default("minus"),
+  negativeNumber: z.enum(["minus", "parenthesis", "asWritten"]).default("minus"),
   /** Whether ranges use an en dash, a hyphen, or `to`. */
-  rangeStyle: z.enum(["enDash", "hyphen", "to"]).default("enDash"),
+  rangeStyle: z.enum(["enDash", "hyphen", "to", "asWritten"]).default("enDash"),
 });
 export type NumberProfile = z.infer<typeof NumberProfileSchema>;
 
@@ -355,7 +355,7 @@ export const CurrencyProfileSchema = z.object({
   /** Space between the symbol or code and the amount. */
   symbolSpacing: z.enum(["space", "tight"]).default("tight"),
   /** How large amounts are abbreviated: `4.2m` versus `4,200,000`. */
-  magnitude: z.enum(["full", "thousands", "millions"]).default("full"),
+  magnitude: z.enum(["full", "thousands", "millions", "asWritten"]).default("full"),
 });
 export type CurrencyProfile = z.infer<typeof CurrencyProfileSchema>;
 

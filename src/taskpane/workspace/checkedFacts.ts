@@ -9,7 +9,14 @@ import {
 } from "../settings/providerComposition";
 import type { CheckedCoverage, CheckedFacts } from "./components/ListSheets";
 import type { ToneView } from "../../analysis/tone/presentation/viewModel";
-import { footnoteNotes, styleNotes, substanceNotes, toneNotes } from "./coverageNotes";
+import {
+  figureNotes,
+  footnoteNotes,
+  sourceNotes,
+  styleNotes,
+  substanceNotes,
+  toneNotes,
+} from "./coverageNotes";
 import type { ToneResult } from "./useWorkspaceShellState";
 
 export interface CheckedInput {
@@ -60,6 +67,7 @@ export function checkedFacts(input: CheckedInput): CheckedFacts {
       notes: [
         ...styleNotes(style),
         ...footnoteNotes(input.style.notes, profile !== null),
+        ...sourceNotes(input.style.sources),
         ...protectedNotes(input.style.comparedProtectedParagraphs ?? 0),
       ],
     });
@@ -75,6 +83,14 @@ export function checkedFacts(input: CheckedInput): CheckedFacts {
         skipped: tone.adjudicationsSkipped + tone.adjudicationsCapped,
       },
       notes: toneNotes(tone),
+    });
+  }
+  const figures = input.style?.figures;
+  if (figures !== undefined) {
+    coverage.push({
+      label: "Substance: dates and sums",
+      examined: figures.dates + figures.sums + figures.tableTotals,
+      notes: figureNotes(figures),
     });
   }
   if (input.substance !== null) coverage.push(substanceCoverage(input.substance));

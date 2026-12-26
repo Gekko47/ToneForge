@@ -40,7 +40,7 @@ import {
 } from "../../rules/language";
 import { scanFormattingIssues } from "./formattingScan";
 import type { DeterministicClassification, Finding } from "../../core/domain/Finding";
-import { VARIANT_RULES } from "./rules/variantRules";
+import { VARIANT_PROFILE_PATHS, VARIANT_RULES } from "./rules/variantRules";
 import { FORMATTING_RULES } from "./rules/formattingRules";
 import { INTEGRITY_RULES } from "./rules/integrityRules";
 
@@ -492,23 +492,7 @@ export const PROFILE_FIELD_PATHS: readonly string[] = [
   "structure.reportEmptyHeadings",
   "structure.reportUnknownStyles",
 
-  // Style variant families (Batches 20+; sparse optional sections).
-  "variants.units.internalConsistency",
-  "variants.units.systemMix",
-  "variants.numbers.internalConsistency",
-  "variants.punctuation.serialComma",
-  "variants.capitalisation.internalConsistency",
-  "variants.abbreviations.internalConsistency",
-  "variants.spelling.internalConsistency",
-  "variants.spelling.enforceLocale",
-  "variants.spelling.exceptions",
-  "variants.spelling.preferred",
-  "variants.citation.style",
-  "variants.citation.internalConsistency",
-  "variants.usage.contractions",
-  "variants.usage.firstPerson",
-  "variants.usage.fragmentsInLists",
-  "variants.usage.passive",
+  ...VARIANT_PROFILE_PATHS,
 ];
 
 /**

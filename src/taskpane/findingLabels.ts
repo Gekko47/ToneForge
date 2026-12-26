@@ -225,6 +225,11 @@ export const FINDING_LABELS: Readonly<Record<string, FindingLabel>> = {
     parent: "Language",
     categories: { "language.variant.citation": "Citation presentation" },
   },
+  "language/variantNames": {
+    name: "Company names",
+    parent: "Language",
+    categories: { "language.variant.names": "Company name" },
+  },
   "language/usageConventions": {
     name: "Usage conventions",
     parent: "Language",
@@ -265,6 +270,31 @@ export const FINDING_LABELS: Readonly<Record<string, FindingLabel>> = {
     name: "Footnote against text",
     parent: "Document structure",
     categories: { "integrity.notes": "Footnote against text" },
+  },
+  "integrity/unfinished": {
+    name: "Unfinished text",
+    parent: "Document structure",
+    categories: { "integrity.unfinished": "Unfinished text" },
+  },
+  "integrity/sourceList": {
+    name: "Sources against the list",
+    parent: "Document structure",
+    categories: { "integrity.sources": "Source against the list" },
+  },
+  "figures/workedAgain": {
+    name: "Dates and sums",
+    parent: "Substance",
+    categories: {
+      "figures.date": "Date",
+      "figures.sum": "Sum",
+      "figures.table": "Table total",
+      "figures.claim": "Figure for the claim",
+    },
+  },
+  "integrity/abbreviationFirstUse": {
+    name: "Abbreviations not spelled out",
+    parent: "Language",
+    categories: { "integrity.abbreviationFirstUse": "Abbreviation not spelled out" },
   },
   "formatting.variant.paragraph": { name: "Paragraph consistency", parent: "Document formatting" },
   "formatting.variant.heading": { name: "Heading consistency", parent: "Document formatting" },
