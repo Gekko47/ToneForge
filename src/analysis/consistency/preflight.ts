@@ -13,7 +13,7 @@
  * A user cannot consent to sending text they were not told would be sent.
  */
 
-import { previewStatements } from "./indexedEngine";
+import { previewStatements } from "./statements";
 
 export interface ConsistencyPreflight {
   /** Words the extraction pass will process. */

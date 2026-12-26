@@ -118,11 +118,10 @@ export {
 
 export {
   ConsistencyRunCancelled,
-  previewStatements,
   runConsistencyReview,
-  segmentDocument,
   type ConsistencyRunOptions,
 } from "./indexedEngine";
+export { previewStatements, segmentDocument } from "./statements";
 
 export {
   buildAliasIndex,

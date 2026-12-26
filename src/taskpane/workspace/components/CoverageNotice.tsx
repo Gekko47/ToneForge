@@ -60,7 +60,7 @@ export default function CoverageNotice({
 }: CoverageNoticeProps): React.ReactNode {
   const styles = useStyles();
   const lines = COUNT_LINES.filter((entry) => (counts?.[entry.key] ?? 0) > 0);
-  const clean = lines.length === 0;
+  const clean = lines.length === 0 && examined >= total;
   return (
     <section className={styles.root} aria-label={ariaLabel}>
       <h3 className={styles.heading}>{ariaLabel}</h3>

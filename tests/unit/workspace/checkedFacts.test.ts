@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
+import type { ConsistencyReport } from "../../../src/analysis/consistency/contracts/report";
 import type { DeterministicReviewReport } from "../../../src/analysis/deterministic/contracts";
-import { checkedFacts } from "../../../src/taskpane/workspace/checkedFacts";
+import {
+  checkedFacts,
+  coverageWarning,
+  substanceReadNothing,
+} from "../../../src/taskpane/workspace/checkedFacts";
 
 function styleNotes(comparedProtectedParagraphs: number): readonly string[] {
   const style = {
@@ -33,5 +38,40 @@ describe("what was checked: protected paragraphs", () => {
 
   it("says nothing when none were protected", () => {
     expect(styleNotes(0)).toEqual([]);
+  });
+});
+
+describe("what was checked: a document Substance could not read (FE-4)", () => {
+  const input = (considered: number, total: number) => ({
+    style: null,
+    tone: null,
+    toneView: null,
+    finishedAt: null,
+    substance: {
+      coverage: {
+        complete: false,
+        statementsConsidered: considered,
+        statementsTotal: total,
+        blockOverflowSkipped: 0,
+        unresolved: 0,
+        budgetExceeded: 0,
+        decisionParseFailed: false,
+        limitations: [],
+      },
+    } as unknown as ConsistencyReport,
+  });
+
+  it("says so, with 0 of the total and the next step", () => {
+    const nothing = input(0, 12);
+    expect(coverageWarning(nothing)).toBe(
+      "Substance could not read this document. Check the AI provider in Settings, then run it again.",
+    );
+    expect(checkedFacts(nothing).coverage[0]).toMatchObject({ examined: 0, total: 12 });
+    expect(substanceReadNothing(nothing.substance)).toBe(true);
+  });
+
+  it("does not say so when part was read, or there was nothing to read", () => {
+    expect(coverageWarning(input(7, 12))).toBe("Substance did not check everything.");
+    expect(substanceReadNothing(input(0, 0).substance)).toBe(false);
   });
 });

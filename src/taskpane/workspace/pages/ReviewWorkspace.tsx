@@ -8,7 +8,7 @@ import { useSyncExternalStore } from "react";
 import { Button, makeStyles, tokens } from "@fluentui/react-components";
 import { LoadingState } from "../../components/common/LoadingState";
 import { useShellAnnouncementOnChange } from "../../shell/announcementContext";
-import { checkedFacts, coverageWarning } from "../checkedFacts";
+import { checkedFacts, coverageWarning, substanceReadNothing } from "../checkedFacts";
 import { OutcomeLine } from "../components/DecisionFooter";
 import LensTabs, { LENSES, type Lens } from "../components/LensTabs";
 import ListSheet, { LIST_SHEET_TITLES, type ListSheetKind } from "../components/ListSheets";
@@ -221,7 +221,7 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
     all: style.report !== null,
     style: style.report !== null,
     tone: toneResult !== null,
-    substance: consistencyResult !== null,
+    substance: consistencyResult !== null && !substanceReadNothing(consistencyResult),
   }[lens];
 
   const empty = emptyMessage({

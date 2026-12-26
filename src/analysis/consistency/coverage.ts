@@ -1,11 +1,18 @@
 /** Turn what a Substance run did into the coverage it may claim. */
 import { ConsistencyCoverageSchema, type ConsistencyCoverage } from "./contracts";
 import type { UnreadBatch } from "./extraction";
+import { countStatements } from "./statements";
 
 /** Name the sections the model never usably answered for. */
 export function unreadSections(unread: readonly UnreadBatch[]): string {
   const names = new Set(unread.map(({ batch }) => batch.sectionTitle || "the opening text"));
   return `Not read, so not checked: ${[...names].join(", ")}.`;
+}
+
+/** How many statements were in the sections the model did answer for. */
+export function statementsRead(total: number, unread: readonly UnreadBatch[]): number {
+  const missed = unread.reduce((sum, { batch }) => sum + countStatements(batch.paragraphs), 0);
+  return Math.max(0, total - missed);
 }
 
 /**
@@ -18,7 +25,7 @@ export function unreadSections(unread: readonly UnreadBatch[]): string {
  * of health.
  */
 export function coverage(
-  statementsTotal: number,
+  statements: { readonly read: number; readonly total: number },
   maxAdjudications: number,
   blockers: string[],
   quarantinedClaims: number,
@@ -89,8 +96,8 @@ export function coverage(
       retrieval.blockOverflowSkipped === 0 &&
       quarantinedClaims === 0 &&
       !work.decisionParseFailed,
-    statementsConsidered: statementsTotal,
-    statementsTotal,
+    statementsConsidered: statements.read,
+    statementsTotal: statements.total,
     comparisonsMade: retrieval.comparisonsMade,
     blockOverflowSkipped: retrieval.blockOverflowSkipped,
     adjudicationsUsed: work.adjudicationsUsed,

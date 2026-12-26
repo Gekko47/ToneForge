@@ -103,8 +103,17 @@ export function checkedFacts(input: CheckedInput): CheckedFacts {
   };
 }
 
+/** True when Substance ran on a document and took in none of it. */
+export function substanceReadNothing(report: ConsistencyReport | null): boolean {
+  if (report === null) return false;
+  return report.coverage.statementsTotal > 0 && report.coverage.statementsConsidered === 0;
+}
+
 /** The first engine that did not read everything, in one sentence. */
 export function coverageWarning(input: CheckedInput): string | null {
+  if (substanceReadNothing(input.substance)) {
+    return "Substance could not read this document. Check the AI provider in Settings, then run it again.";
+  }
   const tone = input.tone?.report.coverage;
   if (tone !== undefined && !tone.complete) {
     const share =
