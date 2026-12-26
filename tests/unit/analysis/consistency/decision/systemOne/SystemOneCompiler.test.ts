@@ -80,6 +80,12 @@ describe("R5 decision: SystemOneCompiler", () => {
     expect(request.maxTokens).toBe(4096);
   });
 
+  it("asks for the answer values the mapper accepts", () => {
+    const { systemPrompt } = compile(createPlan());
+    expect(systemPrompt).toContain('binary: true, false or "unclear"');
+    expect(systemPrompt).not.toMatch(/yes\/no/);
+  });
+
   it("includes all questions in the prompt", () => {
     const plan = createPlan();
     const request = compile(plan);

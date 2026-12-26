@@ -21,11 +21,29 @@ import type { EvaluationAnswer } from "@/analysis/consistency/contracts/evaluati
 const RawAnswerSchema = z.object({
   questionId: z.string(),
   answer: z.union([z.boolean(), z.string(), z.number()]),
-  confidence: z.number().optional(),
-  reasoning: z.string().optional(),
+  confidence: z.number().nullish(),
+  reasoning: z.string().nullish(),
 });
 
 type RawAnswer = z.infer<typeof RawAnswerSchema>;
+
+const BINARY_WORDS: Readonly<Record<string, boolean>> = {
+  true: true,
+  yes: true,
+  false: false,
+  no: false,
+};
+
+/** Read a word the model wrote for a permitted value; anything else is left as it came. */
+function readAnswer(question: DecisionQuestion, answer: RawAnswer["answer"]): RawAnswer["answer"] {
+  if (typeof answer !== "string") return answer;
+  const word = answer.trim().toLowerCase();
+  if (question.kind === "binary") return BINARY_WORDS[word] ?? answer;
+  if (question.kind === "choice") {
+    return question.options.find((option) => option.toLowerCase() === word) ?? answer;
+  }
+  return answer;
+}
 
 /** System One response mapper. */
 export class SystemOneResponseMapper {
@@ -76,61 +94,62 @@ export class SystemOneResponseMapper {
 
   /** Map a raw answer to a typed EvaluationAnswer. */
   private mapAnswer(question: DecisionQuestion, raw: RawAnswer): EvaluationAnswer {
+    const answer = readAnswer(question, raw.answer);
     const confidence =
       typeof raw.confidence === "number" && raw.confidence >= 0 && raw.confidence <= 1
         ? raw.confidence
         : 0.5;
 
     // Validate answer type matches question type
-    if (question.kind === "binary" && typeof raw.answer !== "boolean") {
+    if (question.kind === "binary" && typeof answer !== "boolean") {
       return this.unclearAnswer(
         question.id,
-        `Expected boolean for binary question, got ${typeof raw.answer}`,
+        `Expected boolean for binary question, got ${typeof answer}`,
       );
     }
-    if (question.kind === "choice" && typeof raw.answer !== "string") {
+    if (question.kind === "choice" && typeof answer !== "string") {
       return this.unclearAnswer(
         question.id,
-        `Expected string for choice question, got ${typeof raw.answer}`,
+        `Expected string for choice question, got ${typeof answer}`,
       );
     }
-    if (question.kind === "score" && typeof raw.answer !== "number") {
+    if (question.kind === "score" && typeof answer !== "number") {
       return this.unclearAnswer(
         question.id,
-        `Expected number for score question, got ${typeof raw.answer}`,
+        `Expected number for score question, got ${typeof answer}`,
       );
     }
 
     // Validate choice is in options
     if (
       question.kind === "choice" &&
-      typeof raw.answer === "string" &&
-      !question.options.includes(raw.answer)
+      typeof answer === "string" &&
+      !question.options.includes(answer)
     ) {
       return this.unclearAnswer(
         question.id,
-        `Choice "${raw.answer}" not in options: ${question.options.join(", ")}`,
+        `Choice "${answer}" not in options: ${question.options.join(", ")}`,
       );
     }
 
     // Validate score is in range
     if (
       question.kind === "score" &&
-      typeof raw.answer === "number" &&
-      (raw.answer < question.min || raw.answer > question.max)
+      typeof answer === "number" &&
+      (answer < question.min || answer > question.max)
     ) {
       return this.unclearAnswer(
         question.id,
-        `Score ${raw.answer} out of range [${question.min}, ${question.max}]`,
+        `Score ${answer} out of range [${question.min}, ${question.max}]`,
       );
     }
 
     return {
       question: question.id,
-      answer: raw.answer,
+      answer,
       confidence,
       provenance: "system_one",
-      reasoning: raw.reasoning,
+      reasoning: raw.reasoning ?? undefined,
     };
   }
 

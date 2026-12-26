@@ -2,7 +2,7 @@
  * System One compiler (R5, original §20).
  *
  * Compiles a DecisionPlan into a model request:
- * - binary → yes/no probability
+ * - binary → true, false or unclear
  * - choice → bounded choice distribution
  * - score → ordered score
  *
@@ -18,6 +18,7 @@
 
 import type { DecisionPlan, ProjectedClaimState } from "@/analysis/consistency/contracts/plan";
 import { redactSensitiveText } from "@/shared/utils/redaction";
+import { SYSTEM_ONE_SYSTEM_PROMPT } from "./systemPrompt";
 
 /** Compile options. Raw text requires an explicit boolean opt-in. */
 export interface CompileOptions {
@@ -44,24 +45,14 @@ export class SystemOneCompiler {
         "SystemOneCompiler.compile requires includeRawText: true — raw document text must not leave the add-in without explicit user opt-in",
       );
     }
-    const systemPrompt = this.buildSystemPrompt();
     const prompt = this.buildPrompt(plan);
 
     return {
       prompt,
-      systemPrompt,
+      systemPrompt: SYSTEM_ONE_SYSTEM_PROMPT,
       temperature: 0.1, // Low temperature for consistent decisions
       maxTokens: 4096,
     };
-  }
-
-  /** Build the system prompt. */
-  private buildSystemPrompt(): string {
-    return `You are a consistency decision model for construction delay expert reports.
-Your task is to answer typed questions about claim comparisons.
-Each question is one of: binary (yes/no), choice (from options), or score (numeric range).
-Answer only the questions asked. Do not add explanations unless requested.
-Output format: JSON array of answers matching the question order.`;
   }
 
   /** Build the user prompt from the plan. */
@@ -172,7 +163,7 @@ Output format: JSON array of answers matching the question order.`;
       parts.push("");
     });
 
-    parts.push("Answer as JSON array: [{questionId, answer, confidence, reasoning?}]");
+    parts.push("Answer every question above as one JSON array.");
 
     return parts.join("\n");
   }

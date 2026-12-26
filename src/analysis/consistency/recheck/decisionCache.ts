@@ -12,7 +12,7 @@ import type {
 import type { CompileOptions } from "../decision/systemOne/SystemOneCompiler";
 
 /** Change when the adjudication or confirmation prompts change. */
-export const CONSISTENCY_DECISION_CACHE_VERSION = "decision-v1";
+export const CONSISTENCY_DECISION_CACHE_VERSION = "decision-v2";
 const MAX_ENTRIES = 1024;
 
 type Answer = ConsistencyDecisionEvaluation["answers"][number];
