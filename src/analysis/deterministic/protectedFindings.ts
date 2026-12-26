@@ -6,7 +6,9 @@
  * protected paragraph are suppressed.
  */
 import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
-import { excludedFromConsistency } from "../../rules/protection";
+import type { GovernanceProfile } from "../../core/domain/GovernanceProfile";
+import { excludedFromConsistency, quotationsByNode } from "../../rules/protection";
+import { isInsideQuotation, keepsQuotations, protectsQuotations } from "../../rules/quotationGuard";
 import type { DeterministicFinding } from "./contracts";
 
 /**
@@ -68,17 +70,54 @@ function findingTouchesProtectedSpan(
   return false;
 }
 
+/** The paragraphs that hold a quotation, with where its words are. */
+function quotingParagraphs(nodes: readonly DocumentNode[], policy: GovernanceProfile) {
+  if (!protectsQuotations(policy)) return [];
+  return [...quotationsByNode(nodes)].flatMap(([{ text = "", sourceRange }, quotations]) => {
+    const start = sourceRange?.startOffset;
+    if (start === undefined || quotations.spans.length === 0) return [];
+    return [{ text, start, end: start + text.length, quotations }];
+  });
+}
+
+/** Whether a finding's fix leaves every quotation as it is, as the apply gate will ask. */
+export function quotationCheck(
+  nodes: readonly DocumentNode[],
+  policy: GovernanceProfile,
+): (finding: DeterministicFinding) => boolean {
+  const quoting = quotingParagraphs(nodes, policy);
+  return ({ range, expected }) =>
+    (range.unit ?? "character") !== "character" ||
+    quoting.every((paragraph) => {
+      if (range.start > paragraph.end || range.end < paragraph.start) return true;
+      const start = range.start - paragraph.start;
+      const end = range.end - paragraph.start;
+      // A fix that runs into the next paragraph cannot be judged from one of them.
+      if (start < 0 || end > paragraph.text.length) {
+        return range.start >= paragraph.end || range.end <= paragraph.start;
+      }
+      const text = typeof expected === "string" ? expected : "";
+      return keepsQuotations(paragraph.quotations, { start, end, text });
+    });
+}
+
 /** A filter keeping the findings these nodes allow. */
 export function keptOutsideProtectedText(
   nodes: readonly DocumentNode[],
+  policy: GovernanceProfile,
 ): (finding: DeterministicFinding) => boolean {
+  const quoting = quotingParagraphs(nodes, policy);
+  const isQuoted = ({ range }: DeterministicFinding): boolean =>
+    (range.unit ?? "character") === "character" &&
+    quoting.some(({ start, quotations }) =>
+      isInsideQuotation(quotations, range.start - start, range.end - start),
+    );
   const protectedNodes = nodes.filter((node) => !node.includedInGovernance);
   const unreadNodes = protectedNodes.filter(excludedFromConsistency);
   return (finding) =>
-    !findingTouchesProtectedSpan(
-      finding,
-      readsProtectedText(finding) ? unreadNodes : protectedNodes,
-    );
+    readsProtectedText(finding)
+      ? !findingTouchesProtectedSpan(finding, unreadNodes)
+      : !findingTouchesProtectedSpan(finding, protectedNodes) && !isQuoted(finding);
 }
 
 /** How many protected paragraphs were still compared for consistency. */

@@ -23,6 +23,12 @@ import {
   NON_BREAKING_SPACE,
   isThousandsGroupMark,
 } from "../shared/utils/text";
+import {
+  isBetweenWordChars,
+  isDigitAdjacent,
+  isSingleQuoteMark,
+  opensQuote,
+} from "../shared/utils/quoteDirection";
 import { isNumericRangeDash } from "../shared/utils/rangeContext";
 
 export interface TypographyCheckOptions {
@@ -151,27 +157,6 @@ function makeFinding(params: {
   };
 }
 
-function isBetweenWordChars(text: string, start: number, end: number): boolean {
-  const before = start > 0 ? (text[start - 1] ?? "") : "";
-  const after = end < text.length ? (text[end] ?? "") : "";
-  return before.length > 0 && after.length > 0 && /\w/.test(before) && /\w/.test(after);
-}
-
-/**
- * Whether a quote sits against a digit (GA-6).
- *
- * `5'9"` is feet and inches, not a quoted word: the marks are unit
- * abbreviations, and rewriting them to curly glyphs would corrupt a measurement.
- * `isBetweenWordChars` cannot tell the difference — `\w` counts a digit as a word
- * character — so the quote checks apply this separate, digit-specific exclusion
- * before they report anything.
- */
-function isDigitAdjacent(text: string, start: number, end: number): boolean {
-  const before = start > 0 ? (text[start - 1] ?? "") : "";
-  const after = end < text.length ? (text[end] ?? "") : "";
-  return /\d/u.test(before) || /\d/u.test(after);
-}
-
 /**
  * How this house represents a dash.
  *
@@ -290,18 +275,16 @@ function checkDoubleQuotes(text: string, rules: TypographyRules): Finding[] {
   const findings: Finding[] = [];
 
   if (rules.doubleQuotes === "curly") {
-    /*
-     * Opening and closing are different glyphs, and a single-character match
-     * cannot know which it is (G3). The run of straight quotes alternates open,
-     * close, open, … so a running toggle decides which glyph this one wants. A
-     * quote skipped as a measurement mark (GA-6) does not advance the toggle, so
-     * `5'9" and "hello"` still reads the second pair as an opening and a closing.
-     */
-    let opens = true;
+    // Opening and closing are different glyphs, chosen from context (ADR-0176).
     findMatches(text, /"/g).forEach((m) => {
       if (isDigitAdjacent(text, m.start, m.end)) return;
+      const opens = opensQuote(
+        text,
+        m.start,
+        `"${LEFT_DOUBLE_QUOTE}${RIGHT_DOUBLE_QUOTE}`,
+        (at) => !isDigitAdjacent(text, at, at + 1),
+      );
       const expected = opens ? LEFT_DOUBLE_QUOTE : RIGHT_DOUBLE_QUOTE;
-      opens = !opens;
       findings.push(
         makeFinding({
           category: "typography.doubleQuotes",
@@ -338,14 +321,12 @@ function checkSingleQuotes(text: string, rules: TypographyRules): Finding[] {
   const findings: Finding[] = [];
 
   if (rules.singleQuotes === "curly") {
-    // The same open/close alternation as the double quotes (G3), over the run of
-    // straight single quotes that are not apostrophes.
-    let opens = true;
     findMatches(text, /'/g).forEach((m) => {
-      if (isBetweenWordChars(text, m.start, m.end)) return;
-      if (isDigitAdjacent(text, m.start, m.end)) return;
+      if (!isSingleQuoteMark(text, m.start)) return;
+      const opens = opensQuote(text, m.start, `'${LEFT_SINGLE_QUOTE}${RIGHT_SINGLE_QUOTE}`, (at) =>
+        isSingleQuoteMark(text, at),
+      );
       const expected = opens ? LEFT_SINGLE_QUOTE : RIGHT_SINGLE_QUOTE;
-      opens = !opens;
       findings.push(
         makeFinding({
           category: "typography.singleQuotes",
@@ -738,9 +719,9 @@ function checkSlashSpacing(text: string, rules: TypographyRules): Finding[] {
 function checkSpaceBeforeParenthesis(text: string, rules: TypographyRules): Finding[] {
   if (!rules.spaceBeforeParenthesis) return [];
   const findings: Finding[] = [];
-  // The capture is the gap, so the range is measured from the group rather than
-  // from the match — the match starts one character early on the word.
-  [...text.matchAll(/\S([ \t]*)(?=[([])/g)].forEach((match) => {
+  // The capture is the gap; the match starts one character early, on the word.
+  // A bracket straight after another bracket or an opening quote follows no word.
+  [...text.matchAll(/[^\s([{“‘]([ \t]*)(?=[([])/g)].forEach((match) => {
     const [whole, gap] = match;
     const start = match.index;
     if (start === undefined || whole === undefined || gap === undefined) return;

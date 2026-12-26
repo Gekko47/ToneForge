@@ -122,7 +122,7 @@ describe("profile-aware Review workspace", () => {
 
     expect(screen.queryByText(/Showing consistency checks only/)).toBeNull();
     const summary = await openDocumentStyle();
-    expect(within(summary).getByText("Your profile expects straight.")).toBeInTheDocument();
+    expect(within(summary).getByText("Your profile expects Straight.")).toBeInTheDocument();
     expect(within(summary).getByText("Conflicts with profile")).toBeInTheDocument();
     expect((await screen.findAllByText(/Use straight double quote/)).length).toBeGreaterThan(0);
 
@@ -139,7 +139,7 @@ describe("profile-aware Review workspace", () => {
     });
 
     const summary = await openDocumentStyle();
-    expect(screen.getByText("Your profile expects straight.")).toBeInTheDocument();
+    expect(screen.getByText("Your profile expects Straight.")).toBeInTheDocument();
     const row = within(summary).getByText("Double quotation marks").closest("li");
     expect(row).not.toBeNull();
     await user.click(

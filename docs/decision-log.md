@@ -6659,7 +6659,7 @@ so it survives a repair that throws.
 
 ## ADR-0156 — A half-open range is made inclusive at the `Range.set` boundary
 
-- **Status**: Accepted (2026-10-17)
+- **Status**: Superseded by ADR-0174 (2026-12-25). Accepted 2026-10-17.
 - **Context**: Findings and `Change` ranges are half-open `[start, end)` — the span is
   `end - start` characters, documented since Stage 14
   ([`docs/stages/14-house-style-rules.md`](stages/14-house-style-rules.md)). Every
@@ -8029,3 +8029,223 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
 - **Consequences**: More differences are reported. _What was checked_ counts these paragraphs and says
   they were compared for consistency only and are never changed.
 - **Evidence**: `tests/unit/rules/variants/documentDifferences.test.ts`.
+
+## ADR-0174 — A range is read back before it is written, whichever way `end` counts
+
+- **Status**: Accepted (2026-12-25). Supersedes ADR-0156. Exercised by an agent on one desktop Word
+  build; no host gate is closed.
+- **Context**: Applying "color" → "colour" in real Word left "colourr", with a readback warning
+  after the tracked change was already in the document. Measured in that document on Word
+  16.0.20625.20254, `Range.set` reads `end` as exclusive, so the inclusive translation of ADR-0156
+  replaced only "colo". ADR-0156 records the opposite observation (a finding on `"` replaced `"a`).
+  Other hosts and builds are not measured, so neither reading is assumed.
+  The adapter never checked what a range covered before writing to it.
+- **Decision**:
+  1. [`selectVerifiedRange`](../src/word/verifiedRange.ts) narrows a fresh body range with the
+     exclusive bounds, then the inclusive ones, loads `text`, and returns the first that equals the
+     planned span. Only the spelling of a paragraph mark is normalised. Otherwise it returns nothing.
+  2. The revision adapter refuses an unresolved target with a message that carries no document text,
+     and resolves every non-collapsed character target in the atomic preflight, so one refuses the
+     whole plan before any write. It resolves again at write time.
+  3. Finding navigation selects nothing when unresolved.
+  4. `toWordRangeBounds` is removed. A collapsed range is passed through unchecked, as before.
+- **Consequences**:
+  - Positive: a span is replaced or deleted only when Word reports that exact text for it.
+  - Cost: up to two extra syncs per change at preflight and again at write.
+  - A host that reports text under neither reading gets a refusal where it used to get a write.
+  - **Not covered**: an insertion point has no text to check, so where Word places it is unverified.
+    Identical text at the wrong position would pass the check. Text that a tracked deletion leaves
+    in `body.text` may be reported differently by `Range.text`, which would refuse the change.
+- **Evidence**: [`tests/unit/word/verifiedRange.test.ts`](../tests/unit/word/verifiedRange.test.ts);
+  [`tests/unit/word/revisionAdapter.verifiedRange.test.ts`](../tests/unit/word/revisionAdapter.verifiedRange.test.ts).
+  These model both readings and are not host evidence; the live run and procedure are in
+  [`docs/manual-verification.md`](manual-verification.md) (ADR-0051).
+
+## ADR-0175 — A paragraph's node text is read in the same view as its offsets
+
+- **Status**: Accepted (2026-12-25). Exercised by an agent on one desktop Word
+  build; no host gate is closed.
+- **Context**: In real Word, `Paragraph.text` still includes text a tracked revision marked as
+  deleted, while a node's `sourceRange` offsets are accept-all offsets. The variant tally checks
+  that both slices agree, so every word after a deletion in that paragraph was dropped on rescan:
+  two "organize" were skipped this way. The tally's check is right; the node text was wrong.
+- **Decision**:
+  1. [`toAcceptAllParagraph`](../src/word/paragraphView.ts) places a paragraph and, when the
+     document has revisions, takes its text from the accept-all view. Both
+     `analysisAcquisition` and `getStructuredSnapshot` use it.
+  2. Protection is read from that text. The fallback node id and `FormattingSnapshot` paragraph
+     text stay raw, because they are compared with live `Paragraph.text`.
+  3. The host's own text is kept when the two views match, when the offsets cannot place the
+     paragraph, and when the slice is not a whole paragraph made only by deleting from that text.
+- **Consequences**:
+  - Positive: words after a tracked deletion are examined, at offsets that slice to them.
+  - **Not covered**: where a deletion takes a paragraph mark with it, the offset walk can still
+    misplace the next paragraph. Its raw text is kept, so its findings are still dropped.
+- **Evidence**:
+  [`tests/unit/word/analysisAcquisitionRevisedText.test.ts`](../tests/unit/word/analysisAcquisitionRevisedText.test.ts).
+  Its host double is not Word evidence (ADR-0051).
+
+## ADR-0176 — A curly quote's direction is read from context, not by alternating
+
+- **Status**: Accepted (2026-12-25). Supersedes the G3 rule that the straight quotes left in a
+  document alternate open and close. Exercised by an agent on one desktop Word
+  build; no host gate is closed.
+- **Context**: After only the first mark of 'draft' was fixed, the rescan saw one straight mark,
+  took it as the first and wrote an opening glyph over the closing one, with no warning because the
+  text matched the plan. One unpaired quote flipped every later one, and a possessive such as dogs'
+  became an opening quote.
+- **Decision**: [`opensQuote`](../src/shared/utils/quoteDirection.ts) opens a mark that follows
+  nothing, a space or break, an opening bracket or a dash, looking back past neighbouring quote
+  marks, and otherwise closes it. A mark with blank space on both sides is paired by counting the
+  marks before it in its paragraph, curly ones included. Apostrophes and measurement marks are
+  still excluded (GA-6).
+- **Consequences**: after a dash, a mark followed by a space, closing punctuation or nothing closes,
+  so interrupted speech reads correctly.
+- **Evidence**: [`tests/unit/rules/quoteDirection.test.ts`](../tests/unit/rules/quoteDirection.test.ts).
+
+## ADR-0177 — A tracked deletion is never written as OOXML
+
+- **Status**: Accepted (2026-12-25). Exercised by an agent on one desktop Word
+  build; no host gate is closed.
+- **Context**: A `deleteRange` was written with `insertOoxml` and an empty `<w:ins>` run. Word
+  turned the run into an inserted space: deleting the space in "50 %" left "50 %". Measured on Word
+  16.0.20625 with Track Changes on, `range.delete()` and `range.insertText("", "Replace")` each
+  give one tracked deletion and no insertion.
+- **Decision**: the adapter deletes with `insertText("", "Replace")`, and
+  [`revisionOoxml`](../src/word/revisionOoxml.ts) builds no markup for a deletion.
+- **Consequences**: a deletion is authored as the signed-in user, not under the ToneForge name.
+- **Evidence**: [`tests/unit/word/revisionAdapter.verifiedRange.test.ts`](../tests/unit/word/revisionAdapter.verifiedRange.test.ts);
+  its double models the measured space and is not host evidence (ADR-0051).
+
+## ADR-0178 — A table's cell boundaries are not text
+
+- **Status**: Accepted (2026-12-25). Exercised by an agent on one desktop Word
+  build; no host gate is closed.
+- **Context**: Word's body text separates table cells with a tab. The tab rule reported each
+  boundary, and applying the fix put a stray space at the end of a cell.
+- **Decision**: a tab that no paragraph node holds is a boundary. The deterministic text rules read
+  it as a line break, and a finding whose range covers one is dropped
+  ([`ruleScope`](../src/analysis/deterministic/ruleScope.ts)). `typography.ts` is unchanged by this.
+- **Consequences**: without paragraph offsets a boundary cannot be told from a typed tab, so both
+  are reported as before. If a host's offsets did not line up with its body text, a typed tab would
+  go unreported rather than be written over.
+- **Evidence**: [`tests/unit/analysis/deterministic/tableCellBoundaries.test.ts`](../tests/unit/analysis/deterministic/tableCellBoundaries.test.ts).
+
+## ADR-0179 — The pane offers only what apply accepts, and keeps what the user saves
+
+- **Status**: Accepted (2026-12-25). Exercised by an agent on one desktop Word
+  build; no host gate is closed.
+- **Context**: The review and the apply gate disagreed about what may change. Fixes that would drop
+  a number, link or acronym were offered and always refused. With quotation protection off, fixes in
+  a quoting paragraph were offered and refused, because apply was never given the author's policy.
+  Separately, the Tone profile page announced publish, recall and discard without saving them, and a
+  first save or a profile switch remounted the shell and sent the user to Home.
+- **Decision**:
+  1. The preservation test moved unchanged to
+     [`droppedLiterals`](../src/shared/utils/preservation.ts), and both sides use it.
+     [`withholdRefusedFix`](../src/analysis/deterministic/refusedFixes.ts) reports such a finding
+     without a fix and says why. The gate itself is not loosened.
+  2. A review records its `governancePolicyRevision`.
+     [`applyGovernance`](../src/reformat/applyGovernance.ts) binds the plan to it and passes the
+     author's policy to apply. A different revision is refused; with no policy, strict protection stays.
+     The policy version is part of the scan key, so saving governance scans again.
+  3. The Tone page saves every record action before announcing it. Its edits amend one draft revision
+     for each visit (`amendDraft`), and it shows a draft in preference to the published version.
+  4. Navigation is held above both shells, and the profile shell is no longer keyed by profile id.
+  5. A refusal clears the last success message, and _Go to_ reports when Word cannot select.
+- **Consequences**:
+  - "EU" → "European Union" and "3000" → "3,000" are now edits to make in Word. Allowing them needs
+    a decision about the preservation check.
+  - Tone and Substance replacements did not receive the policy until ADR-0180.
+- **Evidence**: [`refusedFixes.test.ts`](../tests/unit/analysis/deterministic/refusedFixes.test.ts),
+  [`findingApply.test.tsx`](../tests/unit/workspace/findingApply.test.tsx),
+  [`goToPassage.test.ts`](../tests/unit/taskpane/goToPassage.test.ts),
+  [`SemanticStyle.saving.test.tsx`](../tests/unit/taskpane/pages/SemanticStyle.saving.test.tsx) and
+  [`PaneRouterProfileSave.test.tsx`](../tests/unit/taskpane/pages/PaneRouterProfileSave.test.tsx).
+
+## ADR-0180 — Protection reads curly quotes, and a governance rule decides what is offered
+
+- **Status**: Accepted (2026-12-25). Exercised by an agent on one desktop Word
+  build, except the Tone and Substance paths; no host gate is closed.
+- **Context**: Quotation protection matched only straight double marks, while Word types curly ones,
+  so most quotations were editable. A governance rule with auto-fix off was never given to the
+  review, so its fixes were still offered. Tone and Substance replacements ignored the author's
+  protection choices. The style editor opened the published version over a newer draft, and after a
+  profile switch its revision panel, including Publish, still acted on the previous profile.
+- **Decision**:
+  1. [`detectQuotedRanges`](../src/rules/protection.ts) reads straight, curly and half-converted
+     double pairs, and is the only detector. A curly quotation protects its whole paragraph, exactly
+     as a straight one did.
+  2. A rule with auto-fix off withholds the fix, with the rule named
+     ([`withheldByRule`](../src/core/domain/withheldByRule.ts)), and the planner refuses it as well.
+     A `typography` rule also covers `language.variant.typography`. A mandatory rule keeps a fix out
+     of any batch; pressing that one fix is its approval.
+  3. `applyApprovedSemanticRevision` and `applyValueAlignment` take the policy in force. Without one,
+     strict protection stays.
+  4. Editors show [`editableProfile`](../src/core/domain/ProfileRecord.ts), the newest draft. The style
+     page reads its record from the store, and the editor follows it unless it holds unsaved edits.
+- **Consequences**:
+  - Any paragraph with a curly double quotation got no fixes while protection was on. ADR-0181
+    replaced that part of decision 1.
+  - **Not covered**: single quotation marks, and a quotation that runs over several paragraphs.
+- **Evidence**: [`protection.test.ts`](../tests/unit/rules/protection.test.ts),
+  [`governanceRules.test.ts`](../tests/unit/analysis/deterministic/governanceRules.test.ts),
+  [`semanticReviewApply.test.ts`](../tests/integration/semanticReviewApply.test.ts),
+  [`valueAlignmentApply.test.ts`](../tests/integration/valueAlignmentApply.test.ts),
+  [`DeterministicStyle.draft.test.tsx`](../tests/unit/taskpane/pages/DeterministicStyle.draft.test.tsx) and
+  [`PaneRouterProfileSave.test.tsx`](../tests/unit/taskpane/pages/PaneRouterProfileSave.test.tsx).
+
+## ADR-0181 — Quotation protection covers the quoted words, not the paragraph
+
+- **Status**: Accepted (2026-12-25), at the owner's request. Amends ADR-0180, decision 1. Exercised by
+  an agent on one desktop Word build, for a spelling choice only; no host gate is closed.
+- **Context**: One quotation anywhere stopped every fix in its paragraph. Once curly marks counted,
+  that was most paragraphs with speech, a title or a scare quote.
+- **Decision**:
+  1. A quotation no longer marks its paragraph as protected, so the paragraph is reviewed like any
+     other. A caption keeps its own protection, with or without a quotation in it.
+  2. [`quotationGuard`](../src/rules/quotationGuard.ts) asks one question of an edit: does every
+     quotation still hold exactly the words it held? The apply gate asks it of each text change, and
+     the review asks it before it offers a fix.
+  3. The marks are not the quoted words, so a mark may be restyled. Marks nested inside a quotation
+     are part of it.
+  4. A rewrite of a sentence or paragraph passes when it carries each quotation over word for word.
+  5. It fails closed: a change that cannot be placed in the paragraph's text, or that runs out of it,
+     is refused when the paragraph holds a quotation. So is a character-formatting change.
+     Paragraph styles and list levels are allowed.
+- **Consequences**:
+  - Turning quotation protection off still lifts all of this.
+  - Single marks and quotations over several paragraphs were not covered until ADR-0182.
+- **Evidence**: [`quotationGuard.test.ts`](../tests/unit/rules/quotationGuard.test.ts),
+  [`quotations.test.ts`](../tests/unit/analysis/deterministic/quotations.test.ts),
+  [`protectionApply.test.ts`](../tests/unit/word/protectionApply.test.ts),
+  [`semanticReviewApply.test.ts`](../tests/integration/semanticReviewApply.test.ts) and
+  [`valueAlignmentApply.test.ts`](../tests/integration/valueAlignmentApply.test.ts).
+
+## ADR-0182 — Single marks quote like double ones, through every paragraph up to the closing mark
+
+- **Status**: Accepted (2026-12-26), at the owner's request. Extends ADR-0181. Exercised by an agent
+  on one desktop Word build, for a spelling choice only; no host gate is closed.
+- **Context**: Only double marks were read, and only inside one paragraph. A closing single mark is
+  the same character as an apostrophe, so it cannot be told apart by the mark alone.
+- **Decision**:
+  1. [`readQuotations`](../src/shared/utils/quotations.ts) is the only detector. It reads paragraphs
+     in document order, for both kinds of mark, straight or curly. Style, the Tone and Substance
+     masks, reference checks and the apply gate all use it, through `quotationsByNode`.
+  2. A quotation runs from its opening mark to its closing mark, and every paragraph between is
+     quoted. An opening mark repeated at the start of each paragraph continues it.
+  3. An opening mark with no closing mark quotes nothing. A heading ends one left open, so a stray
+     mark cannot reach the next section.
+  4. A single mark inside a word, before a dropped letter (’tis, ’90s) or with no opening mark before
+     it is an apostrophe. After a word such as `dogs` it is doubtful: a later, clearer closing mark
+     wins, and without one the doubtful mark closes the quotation.
+  5. An edit is judged against every paragraph its quotation runs through, so removing a closing mark
+     is refused.
+- **Consequences**:
+  - A doubtful mark can protect too much: in `‘yes’ and the dogs’ bowl` the quotation runs to `dogs’`.
+  - A single-quoted passage that repeats its opening mark in each paragraph, and has a doubtful mark
+    in the first, is protected in that paragraph only up to the doubtful mark.
+  - Tone and Substance no longer measure single-quoted words, as they never did double-quoted ones.
+- **Evidence**: [`quotations.test.ts`](../tests/unit/shared/utils/quotations.test.ts),
+  [`quotationGuard.test.ts`](../tests/unit/rules/quotationGuard.test.ts) and
+  [the review's `quotations.test.ts`](../tests/unit/analysis/deterministic/quotations.test.ts).

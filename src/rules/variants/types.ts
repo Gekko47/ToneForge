@@ -8,6 +8,7 @@
 import { z } from "zod";
 import { VARIANT_FAMILIES, type VariantFamily } from "../../shared/utils/variantKey";
 import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
+import type { GovernanceProfile } from "../../core/domain/GovernanceProfile";
 import type { StyleProfileVariants } from "../../core/domain/StyleProfileVariants";
 
 export type { VariantFamily };
@@ -127,7 +128,7 @@ export interface VariantOccurrence {
    * derives it from the node text; adapters use it for quote orientation.
    */
   readonly prevChar?: string | undefined;
-  /** The paragraph may be reported on but never changed. */
+  /** In a caption or between quotation marks: reported on but never changed. */
   readonly readOnly?: boolean | undefined;
 }
 
@@ -151,6 +152,8 @@ export const VariantOccurrenceSchema = z
 
 /** The minimal rule-context shape the tally needs (structurally compatible). */
 export interface VariantTallyContext {
+  /** Whose quotations are protected; without it, all of them are. */
+  readonly policy?: VariantRulePolicyView | undefined;
   readonly context: {
     readonly identity: {
       readonly fullText: string;
@@ -172,6 +175,7 @@ export interface VariantTallyContext {
 
 /** The minimal resolved-policy view a variant rule body or adapter reads. */
 export interface VariantRulePolicyView {
+  readonly governance?: GovernanceProfile | undefined;
   /**
    * True only for the transient document-only policy (Batch 13 / D5). When set,
    * family expectation adapters return `{ mode: "silent" }` instead of reading

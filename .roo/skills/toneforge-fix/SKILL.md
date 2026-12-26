@@ -27,7 +27,12 @@ Known causes in this codebase, worth checking first:
 
 | Symptom                                              | Look at                                                                                                            |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| One character too many selected or replaced          | A half-open range not passed through `toWordRangeBounds` (`src/shared/office/officeHelpers.ts`)                    |
+| One character too many or too few selected           | An offset span not resolved by `selectVerifiedRange` (`src/word/verifiedRange.ts`)                                 |
+| A deletion leaves a space behind                     | `insertOoxml` with an empty run; delete with `insertText("", "Replace")` (ADR-0177)                                |
+| A quote is replaced with the wrong direction         | `src/shared/utils/quoteDirection.ts`                                                                               |
+| A finding sits on a table cell boundary              | `src/analysis/deterministic/ruleScope.ts`                                                                          |
+| A rescan misses words later in an edited paragraph   | Node text and offsets in different views (`src/word/paragraphView.ts`)                                             |
+| A fix is offered and then always refused             | Review and apply disagree: `src/shared/utils/preservation.ts`, `src/reformat/applyGovernance.ts` (ADR-0179)        |
 | A decision, status or skip is lost after an edit     | Item keys that contain text offsets (`src/taskpane/occurrenceIdentity.ts`, `src/taskpane/workspace/queueStore.ts`) |
 | An old result replaces a newer one                   | A missing abort or run-identity check after an `await`                                                             |
 | The header, Home and list disagree on a count        | More than one source for it instead of the workspace store                                                         |

@@ -5,6 +5,7 @@ import {
   type ValueAlignmentProposal,
 } from "../../../analysis/consistency/alignment/valueAlignment";
 import type { ConsistencyIssue } from "../../../analysis/consistency/contracts/report";
+import type { GovernanceProfile } from "../../../core/domain/GovernanceProfile";
 import { applyValueAlignment } from "../../../reformat/valueAlignmentApply";
 import { getStructuredSnapshot } from "../../../word/documentReader";
 
@@ -22,11 +23,12 @@ export async function proposeValueAlignment(
 
 export async function applyProposedValue(
   proposal: Extract<ValueAlignmentProposal, { ok: true }>,
+  governance?: GovernanceProfile,
 ): Promise<{ applied: boolean; refusal: string | null }> {
   const snapshot = await getStructuredSnapshot();
   const fullText = snapshot.analysisText ?? snapshot.fullText ?? "";
   const span = locateValueSpan(fullText, proposal.quote, proposal.originalText);
   if (!span.ok) return { applied: false, refusal: span.reason };
-  const result = await applyValueAlignment(proposal);
+  const result = await applyValueAlignment(proposal, governance);
   return { applied: result.verified, refusal: result.refusal };
 }

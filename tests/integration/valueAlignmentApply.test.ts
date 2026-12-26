@@ -4,6 +4,8 @@
  * `semanticReviewApply.test.ts`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createGovernanceProfile } from "../../src/core/domain/GovernanceProfile";
+import { createEmptyProfile } from "../../src/core/domain/StyleProfile";
 import { hashDocument } from "../../src/word/documentReader";
 import type { WordCapabilities } from "../../src/word/capabilityProbe";
 import type { ConsistencyIssue } from "../../src/analysis/consistency/contracts/report";
@@ -152,7 +154,10 @@ function makeRange(whole = false) {
     get end() {
       return whole ? documentText.length : (appliedRange?.end ?? 0);
     },
-    text: "",
+    get text() {
+      if (whole) return documentText;
+      return documentText.slice(appliedRange?.start ?? 0, appliedRange?.end ?? 0);
+    },
     insertText: vi.fn((text: string) => {
       const start = whole ? 0 : (appliedRange?.start ?? 0);
       const end = whole ? documentText.length : (appliedRange?.end ?? 0);
@@ -220,6 +225,12 @@ function installOffice(): void {
     BreakType: { NextParagraph: 0, LineBreak: 1, PageBreak: 2 },
     InsertLocation: { Before: 0, After: 1, Start: 2, End: 3 },
   };
+}
+
+/** The default policy, with quotation protection as given. */
+function policy(protectQuotedText: boolean) {
+  const base = createGovernanceProfile(createEmptyProfile("House"));
+  return { ...base, protection: { ...base.protection, protectQuotedText } };
 }
 
 const issue: ConsistencyIssue = {
@@ -308,5 +319,23 @@ describe("applying an aligned value", () => {
       refusal: PROTECTED_REFUSAL,
     });
     expect(documentText).toBe(ORIGINAL);
+  });
+
+  it("changes a value beside a quotation, and inside it only when the policy allows", async () => {
+    const { applyValueAlignment, QUOTED_REFUSAL } =
+      await import("../../src/reformat/valueAlignmentApply");
+    const inside = `${KEPT} \u201c${OTHER}\u201d`;
+    documentText = inside;
+    const made = proposal();
+    const refused = { verified: false, refusal: QUOTED_REFUSAL };
+    const written = { verified: true, refusal: null };
+
+    expect(await applyValueAlignment(made)).toEqual(refused);
+    expect(await applyValueAlignment(made, policy(true))).toEqual(refused);
+    expect(documentText).toBe(inside);
+    expect(await applyValueAlignment(made, policy(false))).toEqual(written);
+
+    documentText = `${KEPT} \u201cFine.\u201d ${OTHER}`;
+    expect(await applyValueAlignment(proposal(), policy(true))).toEqual(written);
   });
 });

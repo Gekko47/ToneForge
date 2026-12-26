@@ -6,7 +6,9 @@
  * window validation and exemption masks are recomputed for every run so a
  * changed view can never reuse stale offsets.
  */
-import { excludedFromConsistency } from "../protection";
+import type { ParagraphQuotations } from "../../shared/utils/quotations";
+import { excludedFromConsistency, quotationsByNode } from "../protection";
+import { isInsideQuotation, protectsQuotations } from "../quotationGuard";
 import {
   buildNodeExemptionIndex,
   configuredExceptionSet,
@@ -87,6 +89,7 @@ function mapHit(
   scanner: VariantScanner,
   record: NodeHitRecord,
   hit: VariantScannerHit,
+  protectedQuotations: ParagraphQuotations | undefined,
 ): VariantOccurrence | null {
   const node = ruleContext.examinedNodes[record.index];
   if (node === undefined) return null;
@@ -126,7 +129,11 @@ function mapHit(
     formId: hit.formId,
     groupKey: hit.groupKey,
     family: scanner.family,
-    ...(node.includedInGovernance === false ? { readOnly: true } : {}),
+    ...(node.includedInGovernance === false ||
+    (protectedQuotations !== undefined &&
+      isInsideQuotation(protectedQuotations, hit.start, hit.end))
+      ? { readOnly: true }
+      : {}),
     ...(hit.start > 0 ? { prevChar: nodeText.charAt(hit.start - 1) } : {}),
   };
 }
@@ -206,6 +213,8 @@ export function collectVariantTally(
   options: VariantTallyOptions = {},
 ): VariantTally {
   const records = scanNodes(ruleContext, scanners);
+  const quotationsOf = quotationsByNode(ruleContext.examinedNodes);
+  const protectQuotations = protectsQuotations(ruleContext.policy?.governance);
   const exceptionSets = new Map<VariantFamily, ReadonlySet<string>>();
   const exemptionIndexes = new Map<number, NodeExemptionIndex>();
 
@@ -219,8 +228,15 @@ export function collectVariantTally(
   records.forEach((record) => {
     const node = ruleContext.examinedNodes[record.index];
     if (node === undefined) return;
+    const quotations = quotationsOf.get(node);
     record.hits.forEach(({ scanner, hit }) => {
-      const mapped = mapHit(ruleContext, scanner, record, hit);
+      const mapped = mapHit(
+        ruleContext,
+        scanner,
+        record,
+        hit,
+        protectQuotations ? quotations : undefined,
+      );
       if (mapped === null) {
         unsupportedCount += 1;
         return;
@@ -232,7 +248,7 @@ export function collectVariantTally(
       }
       let index = exemptionIndexes.get(record.index);
       if (index === undefined) {
-        index = buildNodeExemptionIndex(node.text ?? "");
+        index = buildNodeExemptionIndex(node.text ?? "", quotations);
         exemptionIndexes.set(record.index, index);
       }
       const quoteGlyph =

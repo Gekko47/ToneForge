@@ -20,6 +20,7 @@ import {
   SemanticStyleProfileSchema,
   type SemanticStyleProfile,
 } from "../../../core/domain/SemanticStyleProfile";
+import type { GovernanceProfile } from "../../../core/domain/GovernanceProfile";
 import { applyApprovedSemanticRevision } from "../../../reformat/semanticApply";
 import { readSelectionScope, type SelectionScope } from "../../../word/selectionScope";
 
@@ -157,6 +158,8 @@ export async function applyAuthorReplacement(input: {
   replacement: string;
   /** "ai" when the wording started as a model suggestion. */
   source?: "ai" | "user";
+  /** The policy in force; without it every protected paragraph stays protected. */
+  governance?: GovernanceProfile | undefined;
 }): Promise<ApplyOutcome> {
   const current = await readSelectionScope();
   const { anchor } = input.target.scope;
@@ -164,6 +167,7 @@ export async function applyAuthorReplacement(input: {
     return { applied: false, refusal: PASSAGE_MOVED };
   }
   const result = await applyApprovedSemanticRevision({
+    governance: input.governance,
     revision: {
       original: input.target.original,
       revised: input.replacement,

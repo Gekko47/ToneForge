@@ -39,6 +39,7 @@ import { buildDiagnosticReport } from "../semantic/diagnosticReport";
 import { emitTelemetry } from "../../analysis/semantic/telemetry";
 import type { SemanticReviewSession } from "../../core/domain/SemanticReviewSession";
 import { applyApprovedSemanticRevision } from "../../reformat/semanticApply";
+import { activeProtection } from "../activeGovernance";
 import {
   loadSemanticProfileRecord,
   loadState,
@@ -594,6 +595,7 @@ export default function SemanticReview({
     setStage("apply");
     try {
       const outcome = await applyApprovedSemanticRevision({
+        governance: activeProtection(),
         revision: {
           original: scope.anchor.selectedText,
           revised: revisedText,
@@ -601,10 +603,8 @@ export default function SemanticReview({
           anchor: scope.anchor,
           coversWholeParagraph: scope.coversWholeParagraph,
           rationale: result.rationale,
-          // The gate's hard verdict and the session's applicability are both
-          // required, so the revision that reaches the adapter carries the same
-          // answer the Apply button was gated on. A soft concern the user has
-          // acknowledged is not carried: it was never a reason to refuse the write.
+          // The same answer the Apply button was gated on. A soft concern the user
+          // has acknowledged was never a reason to refuse the write.
           actionable: applyConcern !== null && !applyConcern.hard && isApplicable(liveSession),
           ...(result.refusalReason === undefined ? {} : { refusalReason: result.refusalReason }),
         },

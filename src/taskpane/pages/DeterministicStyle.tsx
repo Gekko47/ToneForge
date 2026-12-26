@@ -6,8 +6,8 @@ import ProfileRecordSection from "../components/ProfileRecordSection";
 import { StepFlow } from "../components/common/StatePill";
 import { profileStages } from "./profileStages";
 import { readActiveGovernanceContext } from "../activeGovernance";
+import { usePersistedState } from "../state/usePersistedState";
 import { saveProfileRecord } from "../../core/state/persistence";
-import type { ProfileRecord } from "../../core/domain/ProfileRecord";
 import type { WordCapabilities } from "../../word/capabilityProbe";
 
 export interface DeterministicStyleProps {
@@ -20,40 +20,21 @@ export interface DeterministicStyleProps {
    * same evidence the review used.
    */
   capabilities?: WordCapabilities | null;
+  /** Held by the router, because the first save remounts this page. */
+  savedAt?: string | null;
+  onSaved?: (at: string | null) => void;
 }
 
 export default function DeterministicStyle({
   onBack,
   capabilities = null,
+  savedAt = null,
+  onSaved,
 }: DeterministicStyleProps): React.ReactNode {
-  const [record, setRecord] = React.useState<ProfileRecord | null>(
-    readActiveGovernanceContext().record,
-  );
-
-  // Re-read rather than patch local state. `saveProfileRecord` rewrites the
-  // governance profile's wrapped style, so a record held in a React copy would
-  // go stale the moment anything else touched the store.
-  function refreshFromStore(): void {
-    setRecord(readActiveGovernanceContext().record);
-  }
-
-  React.useEffect(() => {
-    refreshFromStore();
-  }, []);
-
-  // Both writers below re-read rather than patching local state. `saveProfileRecord`
-  // rewrites the governance profile's wrapped style, so a policy held in a React
-  // copy would silently go stale after any record edit.
-  function applyRecord(next: ProfileRecord): void {
-    saveProfileRecord(next);
-    refreshFromStore();
-  }
-
-  // The editor persists the record itself, so the page re-reads it rather than
-  // keeping a copy that could overwrite the freshly saved draft later.
-  function refreshRecord(_saved: ProfileRecord): void {
-    refreshFromStore();
-  }
+  // Read from the store on every write. A copy held here kept showing the last
+  // profile after another was chosen, so Publish acted on the wrong one.
+  usePersistedState();
+  const { record } = readActiveGovernanceContext();
 
   return (
     <div data-page="profile">
@@ -66,8 +47,13 @@ export default function DeterministicStyle({
         be offering a transition it cannot perform.
       */}
       <StepFlow stages={profileStages(record)}>
-        {record !== null && <ProfileRecordSection record={record} onChange={applyRecord} />}
-        <ProfileEditor onRecordSaved={refreshRecord} capabilities={capabilities} />
+        {record !== null && <ProfileRecordSection record={record} onChange={saveProfileRecord} />}
+        <ProfileEditor
+          draftRevision={record?.draft?.revision}
+          capabilities={capabilities}
+          initialSavedAt={savedAt}
+          {...(onSaved === undefined ? {} : { onSaved })}
+        />
       </StepFlow>
     </div>
   );

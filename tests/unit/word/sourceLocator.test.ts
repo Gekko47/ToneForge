@@ -5,6 +5,11 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { navigateToFinding } from "../../../src/word/sourceLocator";
 import { type Finding } from "../../../src/core/domain/Finding";
+import { serveRangeText, type EndConvention } from "../../helpers/statefulWord";
+
+const BODY_TEXT = "The quick brown fox jumps over the lazy dog";
+let servedText = BODY_TEXT;
+let convention: EndConvention = "inclusive";
 
 let rangeMock: {
   load: ReturnType<typeof vi.fn>;
@@ -14,18 +19,25 @@ let rangeMock: {
 };
 
 function mockOffice(_findings: Finding[] = []): void {
+  servedText = BODY_TEXT;
+  convention = "inclusive";
   rangeMock = {
     load: vi.fn(),
     set: vi.fn(),
     select: vi.fn(),
     highlight: { color: "" },
   };
+  Object.defineProperty(rangeMock, "text", {
+    get: () =>
+      (serveRangeText({ set: rangeMock.set }, () => servedText, convention) as { text?: string })
+        .text,
+  });
   (globalThis as { Word?: unknown }).Word = {
     run: vi.fn(<T>(func: (context: unknown) => Promise<T>): Promise<T> =>
       func({
         document: {
           body: {
-            text: "The quick brown fox jumps over the lazy dog",
+            text: BODY_TEXT,
             load: vi.fn(),
             getRange: vi.fn(() => rangeMock),
             getTrackedChanges: vi.fn(() => ({
@@ -97,6 +109,22 @@ describe("navigateToFinding", () => {
     // The finding range is end-exclusive [5, 15); `Range.set` wants the inclusive
     // last character position, so the end is 14, not 15.
     expect(rangeMock.set).toHaveBeenCalledWith({ start: 5, end: 14 });
+  });
+
+  it("selects the same characters on a host whose end is exclusive", async () => {
+    convention = "exclusive";
+    const result = await navigateToFinding({ finding: makeFinding() });
+    expect(result).toMatchObject({ navigated: true, method: "offsets" });
+    expect(rangeMock.set).toHaveBeenLastCalledWith({ start: 5, end: 15 });
+    expect(rangeMock.select).toHaveBeenCalledTimes(1);
+  });
+
+  it("selects nothing when no reading of the bounds returns the finding's text", async () => {
+    convention = "never";
+    const result = await navigateToFinding({ finding: makeFinding() });
+    expect(result).toMatchObject({ navigated: false, method: "unsupported" });
+    expect(result.message).toContain("did not select its exact text");
+    expect(rangeMock.select).not.toHaveBeenCalled();
   });
 
   it("navigates to a finding via character offsets", async () => {
@@ -249,6 +277,7 @@ describe("navigateToFinding", () => {
       getRange: () => deletedRange,
     };
     const word = (globalThis as unknown as { Word: { run: ReturnType<typeof vi.fn> } }).Word;
+    servedText = rawText;
     word.run.mockImplementation(async (func: (context: unknown) => Promise<unknown>) =>
       func({
         document: {

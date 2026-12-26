@@ -9,6 +9,7 @@
 
 import type { DocumentNode } from "../core/domain/DocumentSnapshot";
 import type { GovernanceProfile } from "../core/domain/GovernanceProfile";
+import { quotationsIn, readQuotations, type ParagraphQuotations } from "../shared/utils/quotations";
 
 export interface ProtectionFinding {
   nodeId: string;
@@ -29,28 +30,25 @@ export interface ProtectionFinding {
  * The protection reason a paragraph carries, or `undefined` when it is ordinary.
  *
  * Shared by analysis acquisition and `documentReader.getStructuredSnapshot` so
- * the live node graph the apply gate checks classifies quoted text and captions
- * exactly as the analysis graph does. A quoted span wins over a caption style:
- * the paragraph's text is someone else's words either way.
+ * the live node graph the apply gate checks classifies captions exactly as the
+ * analysis graph does. A quotation protects only its own words, so it is checked
+ * against each edit in `quotationGuard.ts` instead (ADR-0181).
  */
 export function paragraphProtectionReason(paragraph: {
-  text?: string | undefined;
   styleName?: string | undefined;
-}): "quoted-text" | "caption" | undefined {
-  if (/"(?:[^"\\]|\\.)*"/.test(paragraph.text ?? "")) return "quoted-text";
+}): "caption" | undefined {
   if (/^(?:caption|figure|table)\b/i.test(paragraph.styleName ?? "")) return "caption";
   return undefined;
 }
 
 /** Reasons that stop a change to a paragraph but still let consistency be read. */
-const READABLE_REASONS: ReadonlySet<string> = new Set(["quoted-text", "caption"]);
+const READABLE_REASONS: ReadonlySet<string> = new Set(["caption"]);
 
 /**
  * Whether consistency checks must skip this node altogether.
  *
- * A caption, or a paragraph holding a quotation, is read so its differences can
- * be reported; the quoted words stay masked and the apply gate still refuses any
- * change to the paragraph. Every other protection keeps the node unread.
+ * A caption is read so its differences can be reported, and the apply gate still
+ * refuses any change to it. Every other protection keeps the node unread.
  */
 export function excludedFromConsistency(node: {
   includedInGovernance?: boolean | undefined;
@@ -59,25 +57,54 @@ export function excludedFromConsistency(node: {
   return node.includedInGovernance === false && !READABLE_REASONS.has(node.protectionReason ?? "");
 }
 
-/** Shown wherever a reported difference sits in a paragraph ToneForge may not change. */
-export const READ_ONLY_PARAGRAPH_REASON =
-  "This is a caption or a paragraph with a quotation, so ToneForge will not change it. Edit it in Word.";
+/** Shown wherever a reported difference sits in text ToneForge may not change. */
+export const READ_ONLY_TEXT_REASON =
+  "This is in a caption or inside quotation marks, so ToneForge will not change it. Edit it in Word.";
 
-const QUOTED_TEXT_PATTERN = /("(?:[^"\\]|\\.)*")/g;
-
+/** The quotations in one paragraph read by itself, for text that has no neighbours. */
 export function detectQuotedRanges(text: string): ProtectionFinding[] {
-  const findings: ProtectionFinding[] = [];
-  for (const match of text.matchAll(QUOTED_TEXT_PATTERN)) {
-    const startOffset = match.index;
-    findings.push({
-      nodeId: "",
-      protectionReason: "quoted-text",
-      nodeType: "text",
-      startOffset,
-      endOffset: startOffset + match[0].length,
-    });
-  }
-  return findings;
+  return quotationsIn(text).spans.map(({ start, end }) => ({
+    nodeId: "",
+    protectionReason: "quoted-text",
+    nodeType: "text",
+    startOffset: start,
+    endOffset: end,
+  }));
+}
+
+/** The document's running text; a node of any other type is read by itself. */
+const FLOWING_TYPES: ReadonlySet<string> = new Set(["paragraph", "listItem", "heading", "caption"]);
+
+const QUOTATIONS = new WeakMap<
+  readonly DocumentNode[],
+  ReadonlyMap<DocumentNode, ParagraphQuotations>
+>();
+
+/**
+ * The quotations in every node, read in document order so that one which runs
+ * over several paragraphs is found in each of them (ADR-0182).
+ */
+export function quotationsByNode(
+  nodes: readonly DocumentNode[],
+): ReadonlyMap<DocumentNode, ParagraphQuotations> {
+  const known = QUOTATIONS.get(nodes);
+  if (known !== undefined) return known;
+  const flowing = nodes.filter((node) => FLOWING_TYPES.has(node.type));
+  const read = readQuotations(
+    flowing.map(({ text = "", type }) => ({ text, alone: type === "heading" })),
+  );
+  const byNode = new Map(
+    nodes.map((node) => [
+      node,
+      quotationsIn(FLOWING_TYPES.has(node.type) ? "" : (node.text ?? "")),
+    ]),
+  );
+  flowing.forEach((node, index) => {
+    const quotations = read[index];
+    if (quotations !== undefined) byNode.set(node, quotations);
+  });
+  QUOTATIONS.set(nodes, byNode);
+  return byNode;
 }
 
 /** Detect caption nodes. */

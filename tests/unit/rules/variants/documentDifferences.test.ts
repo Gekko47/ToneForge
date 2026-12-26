@@ -8,7 +8,7 @@ import { buildResolution } from "../../../../src/rules/variants/resolutions";
 import { buildStyleSummaryRows } from "../../../../src/taskpane/workspace/presenters/styleGroupSummary";
 import { makeNode, makeRuleContext } from "./fixtures";
 
-type Passage = string | { text: string; reason: "quoted-text" | "caption" | "user-locked" };
+type Passage = string | { text: string; reason: "caption" | "user-locked" };
 
 /** The no-profile Style review over paragraphs, some of them protected. */
 async function review(passages: readonly Passage[]) {
@@ -72,7 +72,7 @@ describe("differences a single use of each form shows", () => {
   });
 });
 
-describe("captions and paragraphs with quotations", () => {
+describe("captions and quotations", () => {
   const captions: Passage[] = [
     { text: "Figure 1: Ground floor", reason: "caption" },
     { text: "Figure 2: First floor", reason: "caption" },
@@ -106,7 +106,7 @@ describe("captions and paragraphs with quotations", () => {
   it("compares the text around a quotation and leaves the quoted words out", async () => {
     const passages: Passage[] = [
       "We organise the books.",
-      { text: 'They organize "a colour scheme" today.', reason: "quoted-text" },
+      'They organize "a colour scheme" today.',
       "The color is set.",
     ];
     expect(await formsOf(passages, "spelling:ise:organ")).toHaveLength(2);

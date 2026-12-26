@@ -9,7 +9,7 @@
  */
 import { v4 as uuidv4 } from "uuid";
 import type { DeterministicClassification, Finding, Range } from "../../core/domain/Finding";
-import { READ_ONLY_PARAGRAPH_REASON } from "../protection";
+import { READ_ONLY_TEXT_REASON } from "../protection";
 import { decideGroup } from "./decide";
 import type { VariantGroupTally } from "./tally";
 import type { VariantOccurrence } from "./types";
@@ -69,7 +69,7 @@ export function makeVariantFinding(
         : { safeBatchKey: spec.safeBatchKey }),
       correctionAvailable: false,
       correctionReason:
-        occurrence.readOnly === true ? READ_ONLY_PARAGRAPH_REASON : spec.correctionReason,
+        occurrence.readOnly === true ? READ_ONLY_TEXT_REASON : spec.correctionReason,
     },
   };
 }

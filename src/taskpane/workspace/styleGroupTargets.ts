@@ -5,12 +5,14 @@
  * occurrence's exact range and node, so this builds a minimal schema-valid
  * finding only for navigation. It never becomes a plan or a change.
  */
+import { v4 as uuidv4 } from "uuid";
 import { FindingSchema, type Finding } from "../../core/domain/Finding";
 import type { VariantOccurrence } from "../../rules/variants";
 
 export function occurrenceTargetFinding(occurrence: VariantOccurrence): Finding {
   return FindingSchema.parse({
-    id: "00000000-0000-4000-8000-000000000023",
+    // Unique per passage: the navigation guard ignores a repeated identity.
+    id: uuidv4(),
     kind: "deterministic",
     category: "language.variant.target",
     range: {

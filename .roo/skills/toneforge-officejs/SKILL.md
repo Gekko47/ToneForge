@@ -25,8 +25,10 @@ const text = await runInWord(async (context) => {
 - `load()` queues and `sync()` executes. Read nothing before both. Load everything
   first and sync once, rather than syncing in a loop.
 - Proxy objects do not outlive their `runInWord` callback. Return plain data.
-- `range.set({ start, end })` treats `end` as the **last character**, while findings
-  and changes are half-open. Always convert with `toWordRangeBounds` (ADR-0156).
+- Findings and changes are half-open, and how `range.set({ start, end })` reads `end`
+  is not established. Resolve an offset span with `selectVerifiedRange`
+  (`src/word/verifiedRange.ts`), which reads the text back before anything uses the
+  range (ADR-0174).
 - Types are in `src/types/office.d.ts`. Extend that file; do not add
   `@types/office.js`. Confirm a member and its requirement set in the Microsoft
   documentation (the `microsoft-learn` MCP server) before declaring it: a name the

@@ -1,12 +1,18 @@
 /** Put the lifted consistency report into the queue and act on its cards. */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { groupConsistencyIssues, toFinding } from "../../analysis/consistency";
+import type { Finding } from "../../core/domain/Finding";
+import {
+  groupConsistencyIssues,
+  toFinding,
+  type ConsistencyIssueGroup,
+} from "../../analysis/consistency";
 import type {
   ConsistencyIssue,
   ConsistencyReport,
 } from "../../analysis/consistency/contracts/report";
 import { quotedValues } from "../../analysis/consistency/verification/valueReparse";
 import { goToFinding } from "../findingNavigation";
+import { goToPassage } from "./goToPassage";
 import { copyText } from "./copyText";
 import { DISMISSED, SKIPPED, type ReportOutcome } from "./outcome";
 import { buildSubstanceItems, leadOf, type StatementSide } from "./presenters/substanceItems";
@@ -17,11 +23,11 @@ import { useSubstanceReplacement, type SubstanceReplacement } from "./useSubstan
 import { useValueAlignment } from "./useValueAlignment";
 import { useSubstanceRecheck } from "./useSubstanceRecheck";
 
-/** Move to one statement; the engine names no side, so the author's click does. */
-async function goToStatement(issue: ConsistencyIssue, side: StatementSide): Promise<void> {
+/** Where one statement is; the engine names no side, so the author's click does. */
+function statementTarget(issue: ConsistencyIssue, side: StatementSide): Finding | undefined {
   const suggestedNodeId = issue.nodeIds[side === "left" ? 0 : 1];
-  if (suggestedNodeId === undefined) return;
-  await goToFinding(toFinding({ ...issue, suggestedNodeId }, () => crypto.randomUUID()));
+  if (suggestedNodeId === undefined) return undefined;
+  return toFinding({ ...issue, suggestedNodeId }, () => crypto.randomUUID());
 }
 
 export interface SubstanceQueue {
@@ -63,6 +69,10 @@ export function useSubstanceItems(
       store.clear("substance");
       return;
     }
+    const goTo = (group: ConsistencyIssueGroup, side: StatementSide): void => {
+      const target = statementTarget(leadOf(group), side);
+      if (target !== undefined) void goToPassage(target, group.key, outcomeRef.current);
+    };
     const presenter = buildSubstanceItems(groupConsistencyIssues(report.issues), {
       chosen: (group) => chosen[group.key] ?? null,
       values: valuesOf,
@@ -86,7 +96,7 @@ export function useSubstanceItems(
         });
         forget(group.key);
       },
-      fixMyself: (group, side) => void goToStatement(leadOf(group), side),
+      fixMyself: goTo,
       makeMatch: (group) => apply(group.key),
       notConflict: (group) => {
         store.setStatus(group.key, "notAnIssue", "Not a conflict.");
@@ -95,7 +105,7 @@ export function useSubstanceItems(
       edited: (group) => edited.has(group.key),
       ...(canRecheckWithAi ? { recheckWithAi: () => recheckWithAiRef.current?.() } : {}),
       recheck: (group) => recheckNow(leadOf(group), group.key),
-      goTo: (group, side) => void goToStatement(leadOf(group), side),
+      goTo,
       replace: (group, side) => {
         const lead = leadOf(group);
         const [excerpt, keep] =
@@ -109,7 +119,10 @@ export function useSubstanceItems(
             keep,
             ...(lead.suggestedText === undefined ? {} : { possibleWording: lead.suggestedText }),
           },
-          () => goToStatement(lead, side),
+          async () => {
+            const target = statementTarget(lead, side);
+            if (target !== undefined) await goToFinding(target);
+          },
         );
       },
       skip: (group) => {

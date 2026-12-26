@@ -25,7 +25,7 @@ import { setupStatusFromState } from "../setupStatus";
 import { applyProfileAdoptionPatch } from "../../core/state/profileAdoption";
 import { selectActiveProfile } from "../../core/state/profileSelectors";
 import { usePersistedState } from "../state/usePersistedState";
-import { usePageNavigation } from "../usePageNavigation";
+import { usePageNavigation, type PageNavigation } from "../usePageNavigation";
 import { routeLabel, type TaskPaneDestination } from "../routes";
 import { deriveAnnouncement } from "../state/announcement";
 import {
@@ -91,19 +91,9 @@ export function resolveGovernanceProfile(
 /**
  * The app shell, which renders with or without a profile.
  *
- * **Why this is not a gate.** With no active profile this used to return a
- * `NoProfileSetup` component whose `navigate` collapsed every destination except
- * Settings, Troubleshooting, and home back to home â€” where home *was* the profile
- * editor. The header's other items were therefore visible and inert, and the
- * only way to reach the AI consent, the theme control, or the Semantic tab was
- * to create a profile first. That is a worse first run than an honest one: the
- * user cannot read what they are agreeing to before agreeing to it, and a user
- * whose document is too short to sample had no way to create the blank profile
- * that would unblock them.
- *
- * The prerequisite is unchanged and still enforced â€” scanning and applying need a
- * deterministic profile â€” but it is now stated on the Home page as a warning
- * with a link, rather than enforced by making half the app unreachable.
+ * **Why this is not a gate.** A user must be able to read what they are agreeing
+ * to, and create a blank profile, before any profile exists. Scanning against a
+ * profile and applying still need one, which Home states with a link.
  */
 /** The consistency projection Troubleshooting reads, shared by both shells. */
 function consistencyPanelSummary(result: ConsistencyReport | null) {
@@ -120,6 +110,13 @@ function consistencyPanelSummary(result: ConsistencyReport | null) {
 export interface PaneRouterProps {
   /** The page this pane opens on. Defaults to the landing page. */
   initialPage?: PaneInitialPage;
+}
+
+interface PaneShellProps {
+  navigation: PageNavigation;
+  /** When the profile page last saved, kept while the shells swap. */
+  profileSavedAt: string | null;
+  onProfileSaved: (at: string | null) => void;
 }
 
 interface TaskpaneArrivalCallbacks {
@@ -220,6 +217,14 @@ export default function PaneRouter({ initialPage = "landing" }: PaneRouterProps)
   // must swap the review to the new revision without a task-pane reload.
   const persisted = usePersistedState();
   const activeProfile = selectActiveProfile(persisted);
+  // Held above both shells: saving the first profile swaps them, and must not
+  // move the user off the page they are on.
+  const navigation = usePageNavigation(initialPage);
+  const [profileSavedAt, setProfileSavedAt] = useState<string | null>(null);
+  useEffect(() => {
+    if (navigation.page !== "profile") setProfileSavedAt(null);
+  }, [navigation.page]);
+  const shell = { navigation, profileSavedAt, onProfileSaved: setProfileSavedAt };
 
   // The host can move the selection at any moment. Keeping this subscription at
   // the router level keeps the navigation guard truthful across both shells and
@@ -242,13 +247,9 @@ export default function PaneRouter({ initialPage = "landing" }: PaneRouterProps)
     <AnnouncementProvider>
       <WorkspaceStoreProvider>
         {!activeProfile ? (
-          <PaneShellWithoutProfile activeProfile={activeProfile} initialPage={initialPage} />
+          <PaneShellWithoutProfile activeProfile={activeProfile} {...shell} />
         ) : (
-          <PaneShellWithProfile
-            key={activeProfile.id}
-            activeProfile={activeProfile}
-            initialPage={initialPage}
-          />
+          <PaneShellWithProfile activeProfile={activeProfile} {...shell} />
         )}
       </WorkspaceStoreProvider>
     </AnnouncementProvider>
@@ -268,12 +269,11 @@ export default function PaneRouter({ initialPage = "landing" }: PaneRouterProps)
  */
 function PaneShellWithoutProfile({
   activeProfile,
-  initialPage,
-}: {
-  activeProfile: StyleProfile | null;
-  initialPage: PaneInitialPage;
-}): React.ReactNode {
-  const { page, navigate, parent, goToParent } = usePageNavigation(initialPage);
+  navigation,
+  profileSavedAt,
+  onProfileSaved,
+}: PaneShellProps & { activeProfile: StyleProfile | null }): React.ReactNode {
+  const { page, navigate, parent, goToParent } = navigation;
   const persisted = usePersistedState();
   const { consistencyResult, workspaceSummary, requestScan } = useWorkspaceContext();
   const arrival = useTaskpaneArrival(navigate, { onScan: requestScan });
@@ -363,7 +363,11 @@ function PaneShellWithoutProfile({
     return (
       <AppShell header={header}>
         <Suspense fallback={<LoadingState label="Loading profile editor…" />}>
-          <DeterministicStyle onBack={leaveProfileEditor} />
+          <DeterministicStyle
+            onBack={leaveProfileEditor}
+            savedAt={profileSavedAt}
+            onSaved={onProfileSaved}
+          />
         </Suspense>
       </AppShell>
     );
@@ -468,11 +472,10 @@ function PaneShellWithoutProfile({
 
 function PaneShellWithProfile({
   activeProfile,
-  initialPage,
-}: {
-  activeProfile: StyleProfile;
-  initialPage: PaneInitialPage;
-}): React.ReactNode {
+  navigation,
+  profileSavedAt,
+  onProfileSaved,
+}: PaneShellProps & { activeProfile: StyleProfile }): React.ReactNode {
   const [caps, setCaps] = useState<WordCapabilities | null>(null);
   // Persisted state is read through the store, not `loadState()`, so a consent
   // toggle or provider connection saved in Settings is visible here in the same
@@ -491,10 +494,7 @@ function PaneShellWithProfile({
   /**
    * Whether the pane watches the document on its own.
    *
-   * Persisted and defaulted on, but previously never read anywhere — the
-   * observer started unconditionally, so the setting was a stored intention
-   * with no effect. Turning it off now actually stops the automatic scans while
-   * keeping the observer constructible for an on-demand scan.
+   * Turning it off stops the automatic scans, not a scan on demand.
    */
   const autoScan = persisted.settings.autoScan;
   const activeGovernanceProfile = resolveGovernanceProfile(persisted, activeProfile);
@@ -503,7 +503,7 @@ function PaneShellWithProfile({
     activeSemanticProfileRecord === null
       ? null
       : { name: activeSemanticProfileRecord.name, revision: activeSemanticProfileRecord.revision };
-  const { page, navigate, parent, goToParent } = usePageNavigation(initialPage);
+  const { page, navigate, parent, goToParent } = navigation;
   useRouteStatusAnnouncement(routeLabel(page));
   useEffect(() => () => resetFindingNavigation(), [page]);
   const [status, setStatus] = useState<DocumentObserverStatus | null>(null);
@@ -532,10 +532,8 @@ function PaneShellWithProfile({
    * What the reader needs is the reason, which the banner already carries — and
    * this repeat exists so a collapsed banner never hides it.
    *
-   * Derived from the current coverage report rather than stored. It used to be
-   * written only by `onRescan`, so a scope the new scan had resolved, or that the
-   * policy no longer required, stayed on screen for the rest of the session: the
-   * note named blockers the run no longer had.
+   * Derived from the current coverage report rather than stored, so it cannot
+   * name a blocker the latest scan has resolved.
    */
   const remainingScopes = [
     ...new Set((status?.deterministicCoverage?.blockers ?? []).map((blocker) => blocker.scope)),
@@ -574,16 +572,7 @@ function PaneShellWithProfile({
     }
     setSemanticReviewStatus(null);
   }, [page]);
-  /**
-   * One live region for the whole pane.
-   *
-   * The observer, the apply path, and the consistency review each have their own
-   * message, and each of them used to render its own `role="status"` element, so
-   * two of them could speak in the same tick. The visible messages stay visible;
-   * only the announcement is consolidated here, and the priority order that
-   * decides which sentence wins lives in `deriveAnnouncement` where it is
-   * testable on its own.
-   */
+  /** One live region for the pane; `deriveAnnouncement` picks the sentence. */
   const announcement = useShellAnnouncement();
   const announceOwned = useShellAnnouncer();
   const activeProfileKey = `${activeProfile.id}:${activeProfile.revision}`;
@@ -608,6 +597,9 @@ function PaneShellWithProfile({
       .catch(() => setCaps(null));
   }, []);
 
+  // What the observer said about another profile is not about this one.
+  useEffect(() => setStatus(null), [activeProfile.id]);
+
   useEffect(() => {
     const observer = createDocumentObserver({
       // No `debounceMs`: the observer's own default is the single place this is
@@ -623,9 +615,7 @@ function PaneShellWithProfile({
     // The workspace runs its own review, so the observer only reports changes.
     if (onWorkspaceRef.current) observer.setReviewSuspended(signalContentChange);
     /*
-     * `startObserver` is gated on the preference rather than the observer being
-     * created: the observer object itself is what an on-demand scan drives, so
-     * with auto-scan off the pane keeps a handle it can still scan with on
+     * With auto-scan off the pane keeps the observer, so it can still scan on
      * demand, and simply does not subscribe to document events.
      */
     if (autoScan) observer.startObserver();
@@ -689,10 +679,13 @@ function PaneShellWithProfile({
       hostUnavailable: status?.hostUnavailable ?? false,
     });
     if (sentence === lastAnnounced.current) return;
+    // A first save mounts this shell. "Profile saved." is spoken first; the
+    // standing host message, also in the banner, waits until the page is left.
+    if (profileSavedAt !== null && sentence !== null && sentence === hostBlocker) return;
     lastAnnounced.current = sentence;
     if (sentence === null) announcement.clear();
     else announceOwned(sentence);
-  }, [status, hostBlocker, announcement, announceOwned]);
+  }, [status, hostBlocker, profileSavedAt, announcement, announceOwned]);
 
   if (
     page === "llm-settings" ||
@@ -740,7 +733,12 @@ function PaneShellWithProfile({
           ) : page === "general-settings" ? (
             <GeneralSettings onBack={goToParent} parent={parent} />
           ) : page === "profile" ? (
-            <DeterministicStyle onBack={goToParent} capabilities={caps} />
+            <DeterministicStyle
+              onBack={goToParent}
+              capabilities={caps}
+              savedAt={profileSavedAt}
+              onSaved={onProfileSaved}
+            />
           ) : page === "governance-policy" ? (
             <GovernancePolicy onBack={goToParent} onOpenProfile={() => navigate("profile")} />
           ) : page === "workspace" ||

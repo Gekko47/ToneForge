@@ -56,13 +56,13 @@ function policyWith(overrides: Partial<GovernanceProfile["protection"]>): Govern
   });
 }
 
-function planFor(nodeId: string, text: string) {
+function planFor(nodeId: string, text: string, start = 0) {
   const change = ChangeSchema.parse({
     id: uuidv4(),
     type: "replaceText",
     range: {
-      start: 0,
-      end: 2,
+      start,
+      end: start + 2,
       unit: "character",
       target: { kind: "paragraph", index: 0, nodeId },
     },
@@ -81,21 +81,21 @@ function planFor(nodeId: string, text: string) {
 describe("apply-time protection from the live structured snapshot", () => {
   const quotedText = 'He said "leave it alone".';
 
-  it("refuses a change in a quoted paragraph under the default policy", async () => {
+  it("refuses a change to quoted words, and only those, under the default policy", async () => {
     installParagraphHost(quotedText, "Normal");
     const snapshot = await getStructuredSnapshot();
     const paragraph = snapshot.nodes.find((node) => node.type === "paragraph");
-    expect(paragraph?.protectionReason).toBe("quoted-text");
+    const refused = (start: number) =>
+      validatePlanBeforeApply(
+        planFor(paragraph?.nodeId ?? "", quotedText, start),
+        false,
+        snapshot.nodes,
+        undefined,
+        policyWith({}),
+      ).some((problem) => problem.includes("targets protected range: quoted-text"));
 
-    const problems = validatePlanBeforeApply(
-      planFor(paragraph?.nodeId ?? "", quotedText),
-      false,
-      snapshot.nodes,
-      undefined,
-      policyWith({}),
-    );
-
-    expect(problems.some((problem) => problem.includes("targets protected range"))).toBe(true);
+    expect(refused(quotedText.indexOf("leave"))).toBe(true);
+    expect(refused(0)).toBe(false);
   });
 
   it("accepts the same change only when quoted-text protection is off", async () => {
@@ -104,7 +104,7 @@ describe("apply-time protection from the live structured snapshot", () => {
     const paragraph = snapshot.nodes.find((node) => node.type === "paragraph");
 
     const problems = validatePlanBeforeApply(
-      planFor(paragraph?.nodeId ?? "", quotedText),
+      planFor(paragraph?.nodeId ?? "", quotedText, quotedText.indexOf("leave")),
       false,
       snapshot.nodes,
       undefined,

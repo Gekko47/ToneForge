@@ -11,6 +11,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { hashText } from "../../src/shared/utils/text";
+import { createGovernanceProfile } from "../../src/core/domain/GovernanceProfile";
+import { createEmptyProfile } from "../../src/core/domain/StyleProfile";
 import { hashDocument } from "../../src/word/documentReader";
 import type { WordCapabilities } from "../../src/word/capabilityProbe";
 import type { SemanticSelectionAnchor } from "../../src/core/domain/SemanticReviewSession";
@@ -151,7 +153,10 @@ function makeRange(whole = false) {
     get end() {
       return whole ? documentText.length : (appliedRange?.end ?? 0);
     },
-    text: "",
+    get text() {
+      if (whole) return documentText;
+      return documentText.slice(appliedRange?.start ?? 0, appliedRange?.end ?? 0);
+    },
     insertText: vi.fn((text: string) => {
       const start = whole ? 0 : (appliedRange?.start ?? 0);
       const end = whole ? documentText.length : (appliedRange?.end ?? 0);
@@ -244,6 +249,12 @@ function revision(overrides: Partial<ApprovedSemanticRevision> = {}): ApprovedSe
   };
 }
 
+/** The default policy, with quotation protection as given. */
+function policy(protectQuotedText: boolean) {
+  const base = createGovernanceProfile(createEmptyProfile("House"));
+  return { ...base, protection: { ...base.protection, protectQuotedText } };
+}
+
 const originalGlobals = {
   Office: (globalThis as { Office?: unknown }).Office,
   Word: (globalThis as { Word?: unknown }).Word,
@@ -311,6 +322,28 @@ describe("applying an approved semantic revision", () => {
     expect(result.results[0]?.error).toMatch(/protected range/i);
     // Nothing was written: the refusal is the point, not the reporting.
     expect(documentText).toBe(ORIGINAL);
+  });
+
+  it("rewrites around a quotation, and inside it only when the policy allows", async () => {
+    const { applyApprovedSemanticRevision, QUOTATION_REFUSAL } =
+      await import("../../src/reformat/semanticApply");
+    const original = "They said \u201cthe pour is done\u201d and then they left.";
+    const around = "They said \u201cthe pour is done\u201d and left.";
+    const inside = "They said \u201cthe pour is over\u201d and left.";
+    const apply = async (revised: string, governance?: ReturnType<typeof policy>) => {
+      documentText = original;
+      const captured = { ...anchor(), endOffset: original.length };
+      const result = await applyApprovedSemanticRevision({
+        revision: revision({ original, revised, anchor: captured }),
+        governance,
+      });
+      return [result.refusal, documentText];
+    };
+
+    expect(await apply(inside)).toEqual([QUOTATION_REFUSAL, original]);
+    expect(await apply(inside, policy(true))).toEqual([QUOTATION_REFUSAL, original]);
+    expect(await apply(around, policy(true))).toEqual([null, around]);
+    expect(await apply(inside, policy(false))).toEqual([null, inside]);
   });
 
   it("refuses when the document moved between capture and apply", async () => {

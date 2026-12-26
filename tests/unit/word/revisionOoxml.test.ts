@@ -79,19 +79,10 @@ describe("buildTrackedRevisionOoxml", () => {
     expect(xml).toContain("xml:space=" + DQ + "preserve" + DQ);
   });
 
-  it("routes deleteRange through Replace handling with empty inserted content", () => {
-    const xml = buildTrackedRevisionOoxml(
-      change({
-        type: "deleteRange",
-        payload: {},
-        precondition: { kind: "text", expectedText: "old" },
-      }),
-      ctx(),
-    );
+  it("returns null for deleteRange, which has no OOXML form", () => {
+    const xml = buildTrackedRevisionOoxml(change({ type: "deleteRange", payload: {} }), ctx());
 
-    expect(xml).toContain("<w:ins");
-    expect(xml).not.toContain("<w:del");
-    expect(xml).toContain("xml:space=" + DQ + "preserve" + DQ);
+    expect(xml).toBeNull();
   });
 
   it("returns null for formatting-only changes", () => {
@@ -145,20 +136,6 @@ describe("buildTrackedRevisionOoxml", () => {
     expect(xml).toContain(">new</w:t>");
     expect(xml).not.toContain("<w:del");
     expect(xml).not.toContain("old</w:delText>");
-  });
-
-  it("produces only w:ins (no del) for deleteRange", () => {
-    const xml = buildTrackedRevisionOoxml(
-      change({
-        type: "deleteRange",
-        payload: {},
-        precondition: { kind: "text", expectedText: "remove me" },
-      }),
-      ctx(),
-    );
-
-    expect(xml).toContain("<w:ins");
-    expect(xml).not.toContain("<w:del");
   });
 
   it("escapes XML special characters in text content", () => {

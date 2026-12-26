@@ -66,7 +66,7 @@ const USAGE_PROFILE_PATHS: Readonly<Record<string, string>> = {
 
 const SERIAL_COMMA_GROUP = "typography:serial-comma";
 
-export function ruleInfoFor(summary: VariantGroupSummary): RuleInfo {
+export function ruleInfoFor(summary: Pick<VariantGroupSummary, "family" | "groupKey">): RuleInfo {
   if (summary.family === "typography" && summary.groupKey === SERIAL_COMMA_GROUP) {
     return {
       ruleId: "language/variantSerialComma",

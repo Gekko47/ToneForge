@@ -7,8 +7,7 @@
  * evidence can still be located.
  */
 
-import { detectQuotedRanges } from "../../rules/protection";
-import type { ExclusionReason, OffsetRange } from "./types";
+import type { ExclusionReason } from "./types";
 
 const NODE_TYPE_REASONS: Readonly<Record<string, ExclusionReason>> = {
   header: "header",
@@ -65,19 +64,4 @@ export function blockExclusionReasons(input: {
   if (styleReason !== null) reasons.push(styleReason);
   if (input.text.trim().length === 0) reasons.push("empty");
   return reasons;
-}
-
-/**
- * Inline quotation spans within one block, node-relative and zero-based.
- *
- * Uses the protection engine's one quote detector so a block mask and a
- * protection finding never disagree about what is a quotation.
- */
-export function detectMaskedRanges(text: string): OffsetRange[] {
-  const ranges: OffsetRange[] = [];
-  for (const finding of detectQuotedRanges(text)) {
-    if (finding.startOffset === undefined || finding.endOffset === undefined) continue;
-    ranges.push({ start: finding.startOffset, end: finding.endOffset });
-  }
-  return ranges;
 }

@@ -3,6 +3,7 @@ import React, { useCallback, useState } from "react";
 import { env } from "../../core/config/env";
 import { loadState } from "../../core/state/persistence";
 import { selectActiveProfile } from "../../core/state/profileSelectors";
+import { activeProtection } from "../activeGovernance";
 import { grantFeatureConsent } from "../settings/aiConsentActions";
 import {
   generalProviderNameFromState,
@@ -116,6 +117,7 @@ export function useSubstanceReplacement(
             target,
             replacement,
             source: suggested ? "ai" : "user",
+            governance: activeProtection(),
           });
           if (outcome.applied) {
             store.setStatus(key, "fixed", "Your replacement was applied.");

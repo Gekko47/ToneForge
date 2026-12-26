@@ -19,12 +19,13 @@ import {
   buildParagraphNodeId,
 } from "../core/domain/DocumentSnapshot";
 import type { StyleProfile } from "../core/domain/StyleProfile";
-import { alignRawToReviewed, hashText } from "../shared/utils/text";
+import { hashText } from "../shared/utils/text";
 import { describeError, logger } from "../shared/utils/logger";
 import { runInWord } from "../shared/office/officeHelpers";
 import { supportsWordApiDesktop14 } from "../shared/office/requirements";
 import { isProtectedNode, paragraphProtectionReason } from "../rules/protection";
 import { hashDocument, readBodyTextViews } from "./documentReader";
+import { toAcceptAllParagraph } from "./paragraphView";
 import { normalizeAlignment, stylesOf, underlineFlag } from "./formattingReader";
 import {
   createAnalysisContext,
@@ -1319,7 +1320,6 @@ function buildSnapshot(
       text,
     });
     const sourcePath = `body/paragraph/${index}`;
-    const protectionReason = paragraphProtectionReason({ text, styleName });
     /*
      * Two coordinate spaces, kept explicit.
      *
@@ -1343,23 +1343,14 @@ function buildSnapshot(
     }
     if (rawEnd === undefined) rawEnd = rawStart + text.length;
     rawCursor = rawEnd;
-    const mappedStart = alignRawToReviewed(acquired.fullText, acquired.rawText, rawStart);
-    const mappedEnd = alignRawToReviewed(acquired.fullText, acquired.rawText, rawEnd);
-    let startOffset: number;
-    let endOffset: number;
-    if (mappedStart >= 0 && mappedEnd >= mappedStart) {
-      startOffset = Math.min(mappedStart, acquired.fullText.length);
-      endOffset = Math.min(mappedEnd, acquired.fullText.length);
-    } else {
-      const locatedStart = acquired.fullText.indexOf(text, analysisCursor);
-      startOffset = locatedStart >= 0 ? locatedStart : analysisCursor;
-      endOffset = Math.min(startOffset + text.length, acquired.fullText.length);
-    }
+    const view = toAcceptAllParagraph(text, acquired, rawStart, rawEnd, analysisCursor);
+    const { startOffset, endOffset } = view;
+    const protectionReason = paragraphProtectionReason({ styleName });
     analysisCursor = Math.max(analysisCursor, endOffset);
     nodes.push({
       nodeId,
       type: heading ? "heading" : isListItem === true ? "listItem" : "paragraph",
-      text,
+      text: view.text,
       sourcePath,
       sourceRange: {
         nodeId,
@@ -1372,7 +1363,7 @@ function buildSnapshot(
       },
       // Protection is applied from the policy in `acquireAnalysisContext`, after
       // this snapshot is built. Hard-coding `editable: false` here prevented a
-      // policy that turns quoted-text or caption protection off from loosening it.
+      // policy that turns caption protection off from loosening it.
       editable: true,
       includedInGovernance: true,
       includedInAIReview: true,

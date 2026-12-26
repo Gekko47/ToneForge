@@ -3,7 +3,7 @@
  * go (findings UX §4.2, §5.3). After a successful decision the sheet advances.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useShellAnnouncer } from "../shell/announcementContext";
+import { useOptionalShellAnnouncement, useShellAnnouncer } from "../shell/announcementContext";
 import type { ListSheetKind } from "./components/ListSheets";
 import type { Outcome, ReportOutcome } from "./outcome";
 import type { WorkspaceStore } from "./queueStore";
@@ -64,6 +64,7 @@ export function useSheetNavigation({
     null,
   );
   const announce = useShellAnnouncer();
+  const silence = useOptionalShellAnnouncement()?.clear;
   const live = useRef({ items, openKey, sheet, onLeave });
   live.current = { items, openKey, sheet, onLeave };
 
@@ -178,9 +179,15 @@ export function useSheetNavigation({
 
   const report = useCallback<ReportOutcome>(
     (next) => {
+      if (next === null) {
+        setOutcome((current) => (current?.refused === true ? null : current));
+        return;
+      }
       setOutcome(next);
-      // A refusal is an alert on screen; speaking it again would repeat it.
-      if (next.refused !== true) announce(next.text);
+      // A refusal is an alert on screen; speaking it again would repeat it. What
+      // was last said is about an earlier decision, so it goes.
+      if (next.refused === true) silence?.();
+      else announce(next.text);
       if (next.refused === true || live.current.openKey !== next.key) return;
       const candidates = openItems(next.key);
       const at = candidates.findIndex((item) => item.key === next.key);
@@ -190,7 +197,7 @@ export function useSheetNavigation({
       live.current.onLeave();
       setOpenKey(following?.key ?? null);
     },
-    [announce, openItems],
+    [announce, silence, openItems],
   );
 
   const undo = useCallback(

@@ -590,15 +590,12 @@ describe("findNumberIssues", () => {
   /*
    * A separator inside a chain of digits is not a range.
    *
-   * `2026-05-31` satisfies the range pattern three times over, and each match
-   * looked exactly like `10-20`. Under an en-dash profile the rule therefore
-   * reported three range deviations on an ISO date and offered to rewrite its
-   * hyphens — corrupting a date that `findDateIssues` in the same file is
-   * simultaneously reporting as the wrong shape. Reported, never corrected.
+   * Each separator in `10-20-30` looks exactly like a range, and only the author
+   * knows what the chain is. Reported, never corrected.
    */
   it("reports but does not correct a separator inside a digit chain", () => {
     const findings = findNumberIssues({
-      text: "Signed on 2026-05-31.",
+      text: "Combination 10-20-30.",
       rules: profile({ numbers: { rangeStyle: "enDash" } }),
     });
 

@@ -28,3 +28,8 @@ export function readActiveGovernanceContext(): ActiveGovernanceContext {
     policy: record === null ? null : selectGovernancePolicy(state, record.id),
   };
 }
+
+/** The policy apply must read now, or undefined so that everything stays protected. */
+export function activeProtection(): GovernanceProfile | undefined {
+  return readActiveGovernanceContext().policy ?? undefined;
+}

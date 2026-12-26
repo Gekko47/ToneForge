@@ -171,6 +171,26 @@ export function updateDraft(
 }
 
 /**
+ * Fold an edit into the newest draft revision instead of adding another.
+ *
+ * Only for an editor that saves each control as it changes, and only for a
+ * revision it made itself while it stayed open: no review can have cited that
+ * number yet. Anything else becomes an ordinary new revision.
+ */
+export function amendDraft(
+  record: ProfileRecord,
+  next: StyleProfile,
+  now: string,
+): RecordTransition {
+  const last = record.revisions.at(-1);
+  if (last?.action !== "draft-updated" || last.revision !== record.draft?.revision) {
+    return updateDraft(record, next, now);
+  }
+  const revisions = record.revisions.slice(0, -1);
+  return updateDraft({ ...record, revisions, nextRevision: last.revision }, next, now);
+}
+
+/**
  * Publish the current draft in place and activate it.
  *
  * Publishing does **not** create a new revision. The draft already carries a
@@ -349,6 +369,11 @@ export function effectiveProfile(record: ProfileRecord): StyleProfile | null {
     if (active) return materialiseProfile(record, active.profile);
   }
   return record.draft;
+}
+
+/** The profile an editor shows: the newest draft, so an edit never starts from older text. */
+export function editableProfile(record: ProfileRecord): StyleProfile | null {
+  return record.draft ?? effectiveProfile(record);
 }
 
 /**

@@ -145,7 +145,7 @@ describe("analysis acquisition coordinate spaces", () => {
     });
   });
 
-  it("suppresses deterministic findings in a protected paragraph after a tracked deletion", async () => {
+  it("keeps findings beside a quotation after a tracked deletion", async () => {
     __resetRefusedCapabilities();
     __resetPageSetupRefusal();
     installTrackedDeletionHost();
@@ -155,20 +155,23 @@ describe("analysis acquisition coordinate spaces", () => {
       capabilities: OFF_CAPABILITIES,
     });
     const paragraphNode = context.snapshot.nodes.find((node) => node.type === "paragraph");
-    expect(paragraphNode?.protectionReason).toBe("quoted-text");
-    expect(paragraphNode?.includedInGovernance).toBe(false);
+    expect(paragraphNode?.includedInGovernance).toBe(true);
 
     const report = await runDeterministicReview({ context });
 
-    // Both would be reported in an unprotected paragraph: the straight double
-    // quotes and the double hyphen standing in for an em dash.
-    expect(report.findings.some((finding) => finding.category === "typography.doubleQuotes")).toBe(
-      false,
+    // The marks and the double hyphen are the author's; the quoted words are not.
+    const found = report.findings.map((finding) =>
+      REVIEWED.slice(finding.range.start, finding.range.end),
     );
-    expect(report.findings.some((finding) => finding.category === "typography.emDash")).toBe(false);
+    expect(found.filter((text) => text === '"')).toHaveLength(2);
+    expect(found.some((text) => text.includes("--"))).toBe(true);
+    const words = REVIEWED.indexOf("leave");
+    expect(
+      report.findings.filter(({ range }) => range.start >= words && range.end <= words + 14),
+    ).toEqual([]);
   });
 
-  it("refuses a change whose analysis-view range overlaps the protected paragraph", async () => {
+  it("refuses a change whose analysis-view range is inside the quotation", async () => {
     __resetRefusedCapabilities();
     __resetPageSetupRefusal();
     installTrackedDeletionHost();
@@ -180,8 +183,8 @@ describe("analysis acquisition coordinate spaces", () => {
     const change = ChangeSchema.parse({
       id: uuidv4(),
       type: "replaceText",
-      range: { start: 0, end: 2, unit: "character" },
-      payload: { text: "He" },
+      range: { start: 9, end: 14, unit: "character" },
+      payload: { text: "let" },
       rationale: "test coordinate overlap",
       reversible: true,
       source: "deterministic",

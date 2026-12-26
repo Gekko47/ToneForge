@@ -111,6 +111,7 @@ export { SERIAL_COMMA_GROUP, SERIAL_COMMA_SCANNER, scanSerialComma } from "./ser
 export { VARIANT_ADAPTERS, VARIANT_SCANNERS } from "./registry";
 export {
   buildResolution,
+  formLabelOf,
   mergeResolutionFindings,
   type BuildResolutionOptions,
   type VariantManualEdit,

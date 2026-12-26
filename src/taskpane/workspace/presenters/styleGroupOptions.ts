@@ -11,6 +11,7 @@ import {
   type VariantOccurrence,
 } from "../../../rules/variants";
 import type { ChangePreview, ManualEdit, ResolutionOption } from "../resolutions";
+import { formLabel } from "./styleGroupSummary";
 
 /** A canonical profile patch proposed by `update_profile`. */
 export interface ProfileAdoptionPatch {
@@ -113,11 +114,6 @@ export function targetFormOf(summary: VariantGroupSummary, optionId: string): st
   return expectation.mode === "single" ? expectation.formId : undefined;
 }
 
-function formName(summary: VariantGroupSummary, formId: string | undefined): string | undefined {
-  if (formId === undefined) return undefined;
-  return summary.forms.find((form) => form.formId === formId)?.label ?? formId;
-}
-
 /** One option per form, at most four, following the profile before the rest. */
 function formOptions(summary: VariantGroupSummary): SummaryOption[] {
   const seen = new Set<string>();
@@ -139,7 +135,8 @@ function changeOption(
   passageOf: (documentStart: number) => number | undefined,
 ): ResolutionOption {
   const manual = manualFor(summary, option, occurrences, passageOf);
-  const form = formName(summary, targetFormOf(summary, option.id));
+  const formId = targetFormOf(summary, option.id);
+  const form = formId === undefined ? undefined : formLabel(summary, formId);
   const changes = option.available
     ? buildResolution(summary, option.id, occurrences).findings.flatMap((finding) => {
         const passage = passageOf(finding.range.start);

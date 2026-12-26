@@ -1,12 +1,9 @@
 import React from "react";
-// Button import removed — the "Use this style" section that was its only
-// consumer was removed (R13).
-// DisclosurePanel import removed — the "Sample diagnostics" section that was its
-// only consumer in this file was removed (R12).
 import SemanticProfileEditor from "../components/SemanticProfileEditor";
 import { Breadcrumb } from "../shell";
 import { parentRoute } from "../routes";
 import { StepFlow } from "../components/common/StatePill";
+import { freeName } from "./freeName";
 import { profileStages } from "./profileStages";
 import SemanticProfilePicker from "../components/SemanticProfilePicker";
 import ProfileRecordSection from "../components/ProfileRecordSection";
@@ -26,7 +23,12 @@ import { selectKindRecordList } from "../../core/state/profileSelectors";
 import { generalRegistryFromState, isGeneralRoleConfigured } from "../settings/providerComposition";
 import type { CapturedSample } from "../../style/sampleCapture";
 import { learnStyleDraft, type LearnStyleEvidence } from "../../style/learnStyle";
-import { updateDraft, effectiveProfile, type ProfileRecord } from "../../core/domain/ProfileRecord";
+import {
+  amendDraft,
+  editableProfile,
+  updateDraft,
+  type ProfileRecord,
+} from "../../core/domain/ProfileRecord";
 import { createEmptyProfile, type StyleProfile } from "../../core/domain/StyleProfile";
 import type { SemanticStyleProfile } from "../../core/domain/SemanticStyleProfile";
 import type { SemanticGateInput } from "../semantic/gates";
@@ -37,13 +39,9 @@ import { syncSemanticRibbon } from "../../commands/ribbonState";
 /**
  * The semantic style page: what the writing should sound like, and how you know.
  *
- * **Separate from Semantic Review, and not as a subsection of it.** The old tab
- * carried the profile, the measured context and the rewrite in one page, and the
- * rewrite was the page's headline — so the thing the product is for read as a
- * feature of style management. They are two decisions with two different costs:
- * learning a style sends a sample once and is then local, while a review sends
- * the user's own paragraph on every press. Putting them behind one heading made
- * the second look like the first.
+ * **Separate from Semantic Review, and not as a subsection of it.** They are two
+ * decisions with two different costs: learning a style sends a sample once and is
+ * then local, while a review sends the user's own paragraph on every press.
  *
  * **Learning does not activate.** Identification is a transient preview, and
  * importing it creates a draft. The user can inspect and edit that draft before
@@ -82,7 +80,6 @@ export default function SemanticStyle({
   const [learnStatus, setLearnStatus] = React.useState<string | null>(null);
   const [learnError, setLearnError] = React.useState<string | null>(null);
   const [learning, setLearning] = React.useState(false);
-  // diagnosticsOpen state removed — the "Sample diagnostics" section was removed (R12).
   /*
    * The record section's own sentence, folded in here so it shares the page's
    * one derived announcement. The record section never renders its own region:
@@ -92,23 +89,15 @@ export default function SemanticStyle({
   /**
    * The profile lifecycle control, so importing a style can move the user to
    * the draft they can review and publish.
-   *
-   * A ref rather than a scroll-into-view on a queried element: the section is
-   * rendered conditionally, and a query would have to re-run on every render to
-   * stay honest about which one is mounted.
    */
   const publishRef = React.useRef<HTMLDivElement>(null);
+  /** The draft revision this visit to the page made, if any. */
+  const visit = React.useRef<{ id: string; revision: number } | null>(null);
   /*
    * The identified style, held apart from every profile.
    *
-   * Identification is its own stage: it reads a sample and produces a voice, and
-   * it stops there. Writing the result straight into a record made the two stages
-   * one, so a user who identified a style they did not want had already created a
-   * profile to hold it — and the only way back was to delete the profile.
-   *
-   * Holding it here is also what makes the next step possible: the identifier is
-   * going to find more than one voice in the same body of text, and a list of
-   * candidates cannot be expressed as "whichever record is selected".
+   * Identification reads a sample and produces a voice, and stops there, so a
+   * style the user does not want leaves no profile behind.
    */
   const [identified, setIdentified] = React.useState<{
     semantic: SemanticStyleProfile;
@@ -117,7 +106,7 @@ export default function SemanticStyle({
 
   const state = initial.state;
   const settings = state.settings;
-  const profile: StyleProfile | null = record === null ? null : effectiveProfile(record);
+  const profile: StyleProfile | null = record && editableProfile(record);
   const evidence = record === null ? null : loadSemanticSampleEvidence(record.id);
 
   /*
@@ -139,6 +128,13 @@ export default function SemanticStyle({
     setRecords(selectKindRecordList(loadState(), "semantic"));
   }
 
+  /** Save what the record section did. It announces only once this returns. */
+  function applyRecord(next: ProfileRecord): void {
+    saveSemanticProfileRecord(next);
+    setRecord(next);
+    refreshRecords();
+  }
+
   function selectProfile(id: string): void {
     setActiveSemanticProfile(id);
     setActiveId(id);
@@ -152,14 +148,17 @@ export default function SemanticStyle({
    * Learning needs a sample that passes the quality gate, so without this the
    * page is unreachable for anyone whose document is too short — and the only
    * route in runs a model over their prose. The `kind` is passed explicitly
-   * because the record rewrites it on save anyway, and a default of
-   * "deterministic" would be a typo waiting to happen.
+   * because the default is "deterministic".
    */
   function createBlankProfile(): void {
-    const created = createSemanticProfileRecord(
+    const name = freeName(
       "New semantic style",
+      records.map((entry) => entry.name),
+    );
+    const created = createSemanticProfileRecord(
+      name,
       new Date().toISOString(),
-      createEmptyProfile("New semantic style", 1, "semantic"),
+      createEmptyProfile(name, 1, "semantic"),
     );
     setRecord(created);
     setActiveId(created.id);
@@ -194,15 +193,17 @@ export default function SemanticStyle({
      * published and discarded has no draft, and returning here dropped every edit
      * made to it — the editor showed a profile that could not be saved.
      */
-    const base = target.draft ?? effectiveProfile(target);
+    const base = editableProfile(target);
     if (base === null) return;
-    // Through `updateDraft`, not around it: the record is the audit trail, and it
-    // assigns the revision number and the timestamp that make the edit attributable.
-    const { record: updated } = updateDraft(
+    // Each control saves as it changes, so one visit's edits share one revision.
+    const own = visit.current;
+    const mine = own?.id === target.id && own.revision === target.draft?.revision;
+    const { record: updated, revision } = (mine ? amendDraft : updateDraft)(
       target,
       { ...base, semantic },
       new Date().toISOString(),
     );
+    visit.current = { id: target.id, revision: revision.revision };
     // The semantic writer, so the edit cannot land in the deterministic record
     // under the same id and quietly diverge from it.
     saveSemanticProfileRecord(updated);
@@ -213,10 +214,7 @@ export default function SemanticStyle({
    * Identify the style of a sample the user chose, and stop there.
    *
    * This is the first of two stages. It reads the sample and produces a voice,
-   * and it writes nothing: no record, no evidence, no active profile. The old
-   * path created a record here, which made identification and profile creation
-   * one step — so a user who identified a style they did not want had already
-   * made a profile to hold it, and the only way back was to delete it.
+   * and it writes nothing: no record, no evidence, no active profile.
    *
    * The evidence is carried in state alongside the voice rather than persisted,
    * because it describes a sample that has not been committed to anything yet.
@@ -251,10 +249,7 @@ export default function SemanticStyle({
    * Discard the identified style, and nothing else.
    *
    * Nothing is written, because nothing was: identification holds its result in
-   * component state, so a mis-identified sample costs one press and leaves no
-   * record behind to clean up. The old path emptied the semantic half of a
-   * record here, which meant a user who identified a style they did not want had
-   * to have created a profile first.
+   * component state.
    */
   function clearIdentified(): void {
     setIdentified(null);
@@ -319,10 +314,14 @@ export default function SemanticStyle({
    * and importing a voice is not that decision.
    */
   function createImportedRecord(): ProfileRecord {
-    const created = createSemanticProfileRecord(
+    const name = freeName(
       "Identified semantic style",
+      records.map((entry) => entry.name),
+    );
+    const created = createSemanticProfileRecord(
+      name,
       new Date().toISOString(),
-      createEmptyProfile("Identified semantic style", 1, "semantic"),
+      createEmptyProfile(name, 1, "semantic"),
       { activate: false },
     );
     /*
@@ -433,7 +432,7 @@ export default function SemanticStyle({
           onDelete={deleteProfile}
         />
 
-        {record === null || profile === null ? (
+        {record === null ? (
           <section aria-labelledby="no-profile-heading">
             <h2 id="no-profile-heading">No semantic profile is active</h2>
             <p className="tf-sub">
@@ -462,7 +461,13 @@ export default function SemanticStyle({
             the one that protects their prose, and conflating them locks out
             exactly the user who declined.
           */}
-            <SemanticProfileEditor semantic={profile.semantic} onSave={persistSemantic} />
+            {profile === null ? (
+              <p className="tf-sub">
+                This profile has no draft or published version. Recall a revision below to edit it.
+              </p>
+            ) : (
+              <SemanticProfileEditor semantic={profile.semantic} onSave={persistSemantic} />
+            )}
             {/* Publishing this draft also activates it; no separate activation action is shown. */}
             {evidence !== null && (
               <section aria-labelledby="evidence-heading">
@@ -480,8 +485,6 @@ export default function SemanticStyle({
                 </p>
               </section>
             )}
-            {/* "Sample diagnostics" section removed (R12). Measured metrics are available on
-              the Deterministic Style tab. */}
             {/*
             The semantic record's own revision history, which existed but were never
             rendered here: the section was wired only on the deterministic Profile
@@ -497,7 +500,7 @@ export default function SemanticStyle({
             <div ref={publishRef}>
               <ProfileRecordSection
                 record={record}
-                onChange={setRecord}
+                onChange={applyRecord}
                 onAnnounce={(message) => {
                   setLearnStatus(null);
                   setRecordAnnouncement(message);
@@ -505,8 +508,6 @@ export default function SemanticStyle({
                 onPublished={(published) => {
                   setActiveId(published.id);
                   setActiveSemanticProfile(published.id);
-                  setRecord(published);
-                  refreshRecords();
                 }}
               />
             </div>
@@ -516,6 +517,3 @@ export default function SemanticStyle({
     </div>
   );
 }
-
-// count/rate/percent helpers removed — they were only used by the "Sample
-// diagnostics" section, which was removed (R12).

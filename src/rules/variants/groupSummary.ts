@@ -8,9 +8,12 @@
  */
 import { z } from "zod";
 import type { DeterministicClassification, Finding } from "../../core/domain/Finding";
+import { ruleForSource } from "../../core/domain/GovernanceProfile";
 import type { ResolvedPolicy } from "../../core/domain/ResolvedPolicy";
-import { rendersGroupExactly, type VariantFamilyAdapter } from "./adapter";
+import { withheldByRule } from "../../core/domain/withheldByRule";
+import { renderOccurrence, rendersGroupExactly, type VariantFamilyAdapter } from "./adapter";
 import { decideGroup } from "./decide";
+import { ruleInfoFor } from "./resolutionRules";
 import type { VariantGroupTally, VariantTally } from "./tally";
 import {
   VariantFamilySchema,
@@ -129,7 +132,7 @@ function renderCounts(
       manualCount += 1;
       return;
     }
-    const rendered = adapter.render(occurrence, targetFormId);
+    const rendered = renderOccurrence(adapter, occurrence, targetFormId);
     if ("exact" in rendered) changeCount += 1;
     else manualCount += 1;
   });
@@ -280,7 +283,9 @@ function isSafeOneClick(
     (occurrence) => occurrence.formId !== expectation.formId,
   );
   if (targets.length === 0) return false;
-  return targets.every((occurrence) => "exact" in adapter.render(occurrence, expectation.formId));
+  return targets.every(
+    (occurrence) => "exact" in renderOccurrence(adapter, occurrence, expectation.formId),
+  );
 }
 
 function summariseOneGroup(
@@ -305,10 +310,19 @@ function summariseOneGroup(
     example: form.example,
   }));
   const shownTotal = displayed.reduce((sum, form) => sum + form.count, 0);
-  const resolutions: ResolutionOption[] = [
+  const rule = ruleForSource(policy.rules, ruleInfoFor(group).category);
+  const withheld = withheldByRule(rule);
+  const changes: ResolutionOption[] = [
     followProfileOption(group, adapter, expectation),
     followDocumentOption(group, adapter, decision.dominant),
     ...adoptFormOptions(group, adapter, expectation, decision.dominant),
+  ];
+  const resolutions: ResolutionOption[] = [
+    ...changes.map((option) =>
+      withheld === null || !option.available
+        ? option
+        : { ...option, available: false, unavailableReason: withheld },
+    ),
     updateProfileOption(adapter, decision.dominant, group.groupKey),
   ];
   return {
@@ -324,7 +338,10 @@ function summariseOneGroup(
     nonExemptCount: decision.nonExemptCount,
     exemptCount: group.exemptCount,
     resolutions,
-    safeOneClick: isSafeOneClick(group, adapter, decision.status, expectation, findings),
+    safeOneClick:
+      withheld === null &&
+      rule?.severity !== "mandatory" &&
+      isSafeOneClick(group, adapter, decision.status, expectation, findings),
   };
 }
 

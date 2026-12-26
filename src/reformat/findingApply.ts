@@ -6,6 +6,8 @@
  */
 import type { DeterministicReviewReport } from "../analysis/deterministic/contracts";
 import { planChanges } from "../changes/planner";
+import type { GovernanceProfile } from "../core/domain/GovernanceProfile";
+import { applyGovernance, approvedByAuthor, planGovernance } from "./applyGovernance";
 import { applyReviewedPlan } from "./orchestrator";
 
 export const FINDING_GONE = "That finding is no longer in the review.";
@@ -15,6 +17,8 @@ export const APPLY_FAILED = "The change could not be applied. Edit it in Word or
 export interface FindingApplyRequest {
   readonly report: DeterministicReviewReport;
   readonly findingIds: readonly string[];
+  /** The policy in force; without it every protected paragraph stays protected. */
+  readonly governance?: GovernanceProfile | undefined;
 }
 
 export interface FindingApplyOutcome {
@@ -38,7 +42,7 @@ export async function applyReportFindings(
   if (findings.length !== wanted.size || findings.length === 0) return refuse(FINDING_GONE);
   const identity = report.documentIdentity;
   const plan = planChanges({
-    findings,
+    findings: approvedByAuthor(findings),
     docHash: identity.contentHash,
     baseDocId: identity.documentId,
     currentDocHash: identity.contentHash,
@@ -47,12 +51,14 @@ export async function applyReportFindings(
     structuralHash: identity.structuralHash,
     profileId: report.profileId,
     profileRevision: report.profileRevision,
+    ...planGovernance(request),
   });
   if (plan.changes.length === 0) return refuse(NOTHING_TO_CHANGE);
   const result = await applyReviewedPlan({
     plan,
     coverage: { complete: report.coverage.complete },
     skipRemainingFindingsRefresh: true,
+    ...applyGovernance(request.governance),
   });
   const changedCount = result.results.filter((entry) => entry.applied).length;
   if (result.applied && result.verified) return { verified: true, changedCount, refusal: null };

@@ -53,18 +53,3 @@ export async function runInWord<T>(func: (context: Office.Context) => Promise<T>
 export function context(): Office.Context | null {
   return getOffice()?.Context ?? null;
 }
-
-/**
- * Translate an end-exclusive character range into the bounds `Range.set` wants.
- *
- * Findings and `Change` ranges carry a half-open `[start, end)` pair — the span
- * is `end - start` characters. Word's `range.set({ start, end })` treats `end` as
- * the position of the *last* character of the span, so feeding the exclusive end
- * selected one character too many: a finding on `"` highlighted and replaced
- * `"a`. A collapsed range (`start === end`, an insertion point) is passed through
- * unchanged, because Word reads equal bounds as an empty range. Every
- * `range.set({ start, end })` call on a half-open range goes through here.
- */
-export function toWordRangeBounds(start: number, end: number): { start: number; end: number } {
-  return { start, end: end > start ? end - 1 : end };
-}
