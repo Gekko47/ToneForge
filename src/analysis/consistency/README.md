@@ -52,7 +52,8 @@ The windowed pairwise engine is gone; retrieval is indexed by subject.
    reason and the planner produces no change from it. The confidence score is
    unvalidated presentation metadata, not permission to rewrite prose.
 5. **Coverage is honest.** `complete` is true only when nothing was skipped.
-   A capped run says what it skipped.
+   Limits are codes with counts; the page holds the sentences (ADR-0183). A
+   section that was not read is named and not counted as considered.
 6. **Redaction is all-or-nothing.** No class-level redaction is implemented for
    consistency extraction: nothing is sent unless the run opts out of redaction,
    in which case exact statement text is sent to the provider.

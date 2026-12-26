@@ -8,6 +8,9 @@ explains why. It never rewrites anything on its own.
 structure → section purpose → segments → local measurement and model profiling → document-first baseline
 (with an optional profile overlay) → departures → adjudication → report.
 
+A value measured locally is never replaced by the model's answer. Where they disagree the measurement stands, its
+confidence drops one step, and What was checked shows how many passages were affected.
+
 ## What is sent
 
 Eligible body text, in batches, to the configured provider, only after both consent gates. Quoted ranges are

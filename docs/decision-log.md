@@ -8249,3 +8249,43 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
 - **Evidence**: [`quotations.test.ts`](../tests/unit/shared/utils/quotations.test.ts),
   [`quotationGuard.test.ts`](../tests/unit/rules/quotationGuard.test.ts) and
   [the review's `quotations.test.ts`](../tests/unit/analysis/deterministic/quotations.test.ts).
+
+## ADR-0183 — What an engine may say after a model has answered
+
+- **Status**: Accepted (2026-12-26), as part of the plan the owner approved. Tested with scripted answers
+  only: no model was called and no host gate is closed.
+- **Context**: A review of the prompts and their readers found that answers were thrown away, parties
+  merged, sections lost without a word, and engine notes shown in internal terms (F1 to F12 in
+  [`completion-outcomes.md`](completion-outcomes.md)).
+- **Decision**:
+  1. **A measurement stands.** Where Tone measured a value locally, a model that disagrees does not
+     replace it. The disagreement is kept, confidence drops one step, and the count is shown.
+  2. **An id belongs to its section.** Ids and codes a model makes up are scoped to the part of the
+     document it was reading. Parties join across sections by name, never by id.
+  3. **A lost part is named.** Long sections are read in parts of about 6,000 characters. A part that
+     fails or cannot be read is listed as unread and left out of the count of statements considered.
+     The run fails only when nothing was answered, and stops after three failures in a row.
+  4. **A cut-off reply is not an answer.** It is asked again once in two halves. Decision questions go
+     about ten at a time.
+  5. **A second model has four results**: agreed, disagreed, could not tell, not available. An
+     unreadable reply is not disagreement.
+  6. **Document text is data in every prompt**, through
+     [`documentData`](../src/shared/utils/documentData.ts).
+  7. **Every question and label carries its meaning**, worded to match what the code does with the
+     answer. "partial" is a possible conflict, and one model's word still never confirms one.
+  8. **Engines report codes and counts; the page holds the words.**
+     [`coverageNotes.ts`](../src/taskpane/workspace/coverageNotes.ts) has one sentence for each.
+  9. **A live measurement is started by a person.** `npm run measure:live` sends only documents whose
+     own file approves the provider, after someone types `send`, up to a fixed number of requests.
+- **Consequences**:
+  - More Substance findings may appear, because answers once thrown away now count. How many are right
+    is unknown until a model is measured.
+  - Longer prompts, and more requests on long documents.
+  - Editing a long section can move the later part boundaries, so those parts are sent again.
+  - Session records and cached answers from before this change are not read.
+  - Withdrawing same-provider confirmation still stands, so people with one provider get none.
+- **Evidence**: the tests named in [`completion-outcomes.md`](completion-outcomes.md#evidence), and
+  [`questionMeanings.test.ts`](../tests/unit/analysis/consistency/decision/questionMeanings.test.ts),
+  [`canonicalIdentity.test.ts`](../tests/unit/analysis/consistency/extraction/canonicalIdentity.test.ts),
+  [`documentData.test.ts`](../tests/unit/ai/prompts/documentData.test.ts) and
+  [`measureLive.test.ts`](../tests/unit/scripts/measureLive.test.ts).

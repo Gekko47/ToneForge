@@ -4,7 +4,8 @@ What must be true before ToneForge is finished, from how the engines behave to h
 each point is proved.
 
 This file sets the bar. [`ROADMAP.md`](../ROADMAP.md) holds the current status and wins if the two differ. The "Today"
-columns are a snapshot of commit `6ca2a73`, taken on 2026-12-26.
+columns are a snapshot of commit `6ca2a73`, taken on 2026-12-26, except where step 1 of the [order of work](#order-of-work)
+changed them.
 
 **Contents:** [Purpose](#purpose) · [How completion is decided](#how-completion-is-decided) · [Style](#style) ·
 [Tone](#tone) · [Substance](#substance) · [Reading the whole report](#reading-the-whole-report) ·
@@ -33,13 +34,13 @@ standard. Other documents still work, but do not decide whether the project is c
   the date, commit, documents, AI model, result and checker are recorded. A code change alone never closes one.
 - Automated tests alone never prove behaviour in Word, AI quality or ease of use.
 
-| State             | Meaning                                           |
-| ----------------- | ------------------------------------------------- |
-| Met               | Pass test run and recorded. No outcome is Met yet |
-| Built, not proven | The code exists; the pass test has not been run   |
-| Partly built      | Some of it exists; the gap is named               |
-| Not built         | Does not exist                                    |
-| Needs a decision  | Waiting for the owner                             |
+| State             | Meaning                                               |
+| ----------------- | ----------------------------------------------------- |
+| Met               | Pass test run and recorded. See [Evidence](#evidence) |
+| Built, not proven | The code exists; the pass test has not been run       |
+| Partly built      | Some of it exists; the gap is named                   |
+| Not built         | Does not exist                                        |
+| Needs a decision  | Waiting for the owner                                 |
 
 ### Test documents
 
@@ -296,7 +297,7 @@ says numbering was not checked.
 | ---- | ----------------------------------------------------------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------- |
 | EN-1 | Each difference has one owner; related findings link without merging                                  | Built, not proven         | The worked document shows no difference twice                               |
 | EN-2 | One Send covers both AI engines, and one engine failing does not lose the others                      | Built, not proven         | Stopping any one engine leaves the others' results in place                 |
-| EN-3 | Partial, sampled, cancelled or failed runs never read as clean, and unread parts are named            | Partly built: fault F10   | Every way of stopping short is forced once, and none reads as clean         |
+| EN-3 | Partial, sampled, cancelled or failed runs never read as clean, and unread parts are named            | Built, not proven         | Every way of stopping short is forced once, and none reads as clean         |
 | EN-4 | Every change is previewed, tracked, exact and read back; a refused change alters nothing and says why | Built, not proven in Word | 200 changes in Word: 0 wrong text, all tracked, one Undo reverses each      |
 | EN-5 | Re-checks send only changed text                                                                      | Built, not proven         | Editing one paragraph sends that paragraph and its comparison partners only |
 
@@ -310,25 +311,28 @@ the add-in keeps no document text (RL-2).
 
 ### Outcomes
 
-| ID    | Outcome                                                                                                          | Today                        | Passes when                                                                                                                                 |
-| ----- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| AI-1  | Each prompt states exactly the answer format its reader accepts                                                  | Not built: F1                | For every question type, each answer the prompt permits is accepted and mapped correctly; "yes" and "no" work                               |
-| AI-2  | People and things keep one identity across sections                                                              | Not built: F2                | Two parties with the same made-up ID stay separate; one party with two spellings joins. 0 wrong merges on the test set                      |
-| AI-3  | One bad item loses only that item                                                                                | Not built: F3                | One bad fact among ten keeps nine, counts one, and says so on screen                                                                        |
-| AI-4  | Any length of section is read or named as unread                                                                 | Not built: F4                | A 10,000-word section is split and finishes. A forced time-out names the section                                                            |
-| AI-5  | Cut-off replies are noticed and retried in smaller parts                                                         | Not built: F5                | Cut a reply at 25, 50 and 75%: no answer is lost silently                                                                                   |
-| AI-6  | Second-check results are truthful: agreed, disagreed, unclear or unavailable                                     | Partly built: F6             | Each of the four replies gives its own result and its own wording                                                                           |
-| AI-7  | A local measurement is never overwritten; a disagreement is shown and lowers confidence                          | Not built: F7                | Conflicting values keep the measured one                                                                                                    |
-| AI-8  | Document text is always marked as data                                                                           | Partly built: Tone only (F8) | 20 planted instructions across all prompts and three live runs: 0 obeyed                                                                    |
-| AI-9  | Questions and labels are defined, with one example each way, and fit delay, quantum and technical expert reports | Partly built: F9             | Two people reading only the prompt agree on 90% of 50 cases; targets are met on each report type                                            |
-| AI-10 | Prompts are measured on a live model, and re-measured when a prompt or model changes                             | Not built: F12               | A recorded run per approved model meets the targets above. A changed prompt cannot ship without a new run                                   |
-| AI-11 | Results are repeatable                                                                                           | Partly built: not measured   | Three runs on the same document agree on at least 90% of findings; every prompt, including Selection and learning, sets its own temperature |
-| AI-12 | Only tested models are offered as recommended, and a model that cannot follow the format is refused clearly      | Not built: F12               | A listed model has a recorded pass; an unsuitable one shows one plain message                                                               |
+| ID    | Outcome                                                                                                          | Today                                            | Passes when                                                                                                                                 |
+| ----- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| AI-1  | Each prompt states exactly the answer format its reader accepts                                                  | Met: [evidence](#evidence)                       | For every question type, each answer the prompt permits is accepted and mapped correctly; "yes" and "no" work                               |
+| AI-2  | People and things keep one identity across sections                                                              | Built, not proven: test set not run              | Two parties with the same made-up ID stay separate; one party with two spellings joins. 0 wrong merges on the test set                      |
+| AI-3  | One bad item loses only that item                                                                                | Met: [evidence](#evidence)                       | One bad fact among ten keeps nine, counts one, and says so on screen                                                                        |
+| AI-4  | Any length of section is read or named as unread                                                                 | Met: [evidence](#evidence)                       | A 10,000-word section is split and finishes. A forced time-out names the section                                                            |
+| AI-5  | Cut-off replies are noticed and retried in smaller parts                                                         | Met: [evidence](#evidence)                       | Cut a reply at 25, 50 and 75%: no answer is lost silently                                                                                   |
+| AI-6  | Second-check results are truthful: agreed, disagreed, unclear or unavailable                                     | Met: [evidence](#evidence)                       | Each of the four replies gives its own result and its own wording                                                                           |
+| AI-7  | A local measurement is never overwritten; a disagreement is shown and lowers confidence                          | Met: [evidence](#evidence)                       | Conflicting values keep the measured one                                                                                                    |
+| AI-8  | Document text is always marked as data                                                                           | Built, not proven: live runs not done            | 20 planted instructions across all prompts and three live runs: 0 obeyed                                                                    |
+| AI-9  | Questions and labels are defined, with one example each way, and fit delay, quantum and technical expert reports | Built, not proven                                | Two people reading only the prompt agree on 90% of 50 cases; targets are met on each report type                                            |
+| AI-10 | Prompts are measured on a live model, and re-measured when a prompt or model changes                             | Partly built: the tool exists, no model measured | A recorded run per approved model meets the targets above. A changed prompt cannot ship without a new run                                   |
+| AI-11 | Results are repeatable                                                                                           | Built, not proven: not measured                  | Three runs on the same document agree on at least 90% of findings; every prompt, including Selection and learning, sets its own temperature |
+| AI-12 | Only tested models are offered as recommended, and a model that cannot follow the format is refused clearly      | Not built: F12                                   | A listed model has a recorded pass; an unsuitable one shows one plain message                                                               |
 
 ### Known faults
 
 Found by reviewing the code on 2026-12-26. **Ran** means the real code was run with made-up answers. **Read** means found by
 reading the code. No AI provider was called, so how often a live model triggers these is unknown.
+
+F1 to F11 are fixed ([ADR-0183](decision-log.md)). F12 has a tool, `npm run measure:live`, which has not been run on a
+model. F13 is open until EN-6. The table describes the code before the fixes.
 
 | #   | Fault                                                                                                                                                                                                                                     | Effect                                                                          | How found |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | --------- |
@@ -350,23 +354,41 @@ reading the code. No AI provider was called, so how often a live model triggers 
 
 Every engine result has one visible form.
 
-| ID    | When the engine says                                 | The user sees                                                                                  | Today             |
-| ----- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------- |
-| FE-1  | Finding                                              | Same quote, place, group count and engine in list, sheet and Word selection                    | Built, not proven |
-| FE-2  | Nothing found, all read                              | "Nothing found", with what was checked                                                         | Built, not proven |
-| FE-3  | Nothing found, part unread                           | Never "Nothing found" alone: names the unread part and offers a retry                          | Partly built      |
-| FE-4  | Read nothing                                         | "Substance could not read this document", 0 of N, and the next step                            | Not built: F10    |
-| FE-5  | Confidence: direct, second model, or unconfirmed     | One plain phrase each. No percentages, because they are uncalibrated                           | Partly built: F6  |
-| FE-6  | Hidden below a threshold                             | Counted under What was checked                                                                 | Not built         |
-| FE-7  | Provider failure, time-out, refusal or no connection | What happened and one next step; Style results stay                                            | Built, not proven |
-| FE-8  | Document changed                                     | Findings marked out of date and changes blocked until re-checked                               | Built, not proven |
-| FE-9  | Cannot be changed safely                             | No change button; the reason and Show in document                                              | Built, not proven |
-| FE-10 | Any limit or count                                   | Plain words only, with no internal terms                                                       | Not built: F11    |
-| FE-11 | Profile changed                                      | The setting visibly alters the next review, and every setting on screen is used by an engine   | Partly built      |
-| FE-12 | Notes or numbering not checked                       | "Footnotes: not checked", with the switch beside it; or "Numbering: Word could not provide it" | Not built         |
+| ID    | When the engine says                                 | The user sees                                                                                  | Today                      |
+| ----- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------- |
+| FE-1  | Finding                                              | Same quote, place, group count and engine in list, sheet and Word selection                    | Built, not proven          |
+| FE-2  | Nothing found, all read                              | "Nothing found", with what was checked                                                         | Built, not proven          |
+| FE-3  | Nothing found, part unread                           | Never "Nothing found" alone: names the unread part and offers a retry                          | Partly built               |
+| FE-4  | Read nothing                                         | "Substance could not read this document", 0 of N, and the next step                            | Met: [evidence](#evidence) |
+| FE-5  | Confidence: direct, second model, or unconfirmed     | One plain phrase each. No percentages, because they are uncalibrated                           | Met: [evidence](#evidence) |
+| FE-6  | Hidden below a threshold                             | Counted under What was checked                                                                 | Met: [evidence](#evidence) |
+| FE-7  | Provider failure, time-out, refusal or no connection | What happened and one next step; Style results stay                                            | Built, not proven          |
+| FE-8  | Document changed                                     | Findings marked out of date and changes blocked until re-checked                               | Built, not proven          |
+| FE-9  | Cannot be changed safely                             | No change button; the reason and Show in document                                              | Built, not proven          |
+| FE-10 | Any limit or count                                   | Plain words only, with no internal terms                                                       | Met: [evidence](#evidence) |
+| FE-11 | Profile changed                                      | The setting visibly alters the next review, and every setting on screen is used by an engine   | Partly built               |
+| FE-12 | Notes or numbering not checked                       | "Footnotes: not checked", with the switch beside it; or "Numbering: Word could not provide it" | Not built                  |
 
 **Passes when:** a table lists every engine state and count, and an automated test follows each one from the engine to the
 screen. The test fails if one has no wording, or if a profile setting has no engine that reads it.
+
+### Evidence
+
+Automated pass tests, run on 2026-12-26 on branch `fix/engine-ai-accuracy`, by Claude, with invented text and scripted
+answers. No AI model and no Word host was used, so these close only outcomes about how the code handles an answer.
+
+| ID    | Commit    | Test                                                                                                   |
+| ----- | --------- | ------------------------------------------------------------------------------------------------------ |
+| AI-1  | `908b1e1` | `decision/systemOne/decisionRequests.test.ts`                                                          |
+| AI-3  | `26b9fc2` | `extraction/readResponse.test.ts`, `coverageNotes.test.ts`                                             |
+| AI-4  | `d052f79` | `extraction/longSections.test.ts`                                                                      |
+| AI-5  | `1420b87` | `extraction/longSections.test.ts`, `decision/systemOne/decisionRequests.test.ts`, `truncation.test.ts` |
+| AI-6  | `ab3ca3b` | `verification/` tests, `coverageNotes.test.ts`                                                         |
+| AI-7  | `4b4eaa7` | `tone/model/mergeObservations.test.ts`, `toneEngine.test.ts`                                           |
+| FE-4  | `f61bc64` | `checkedFacts.test.ts`, `longSections.test.ts`                                                         |
+| FE-5  | `ab3ca3b` | `verification/` tests, `coverageNotes.test.ts`                                                         |
+| FE-6  | `bee1758` | `coverageNotes.test.ts`                                                                                |
+| FE-10 | `22dbf67` | `coverageNotes.test.ts`, for the limits and counts of all three engines                                |
 
 ## Interface
 
