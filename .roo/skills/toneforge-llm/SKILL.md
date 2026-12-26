@@ -73,4 +73,6 @@ override it, and text the author edits is checked again.
 Use `MockAdapter` with `{ provider: "mock" }`. Test a gate by asserting that it throws
 and that the provider was never called. `tests/integration/privacyDataFlow.test.tsx`
 covers what may leave the add-in; extend it when adding a path. `npm run smoke:llm`
-makes a real call using the developer's own key, so run it only when asked.
+uses a stand-in provider and proves nothing about a model. `npm run measure:live` makes
+real calls with the developer's own key: only the owner starts it
+(`docs/calibration-protocol.md`). A changed prompt makes its last result out of date.
