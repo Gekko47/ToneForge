@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { LlmProvider } from "../../../../../src/ai/providers/LlmProvider";
 import { CONSISTENCY_CONFIRMATION_CAP } from "../../../../../src/analysis/consistency/constants";
 import type { ConsistencyIssue } from "../../../../../src/analysis/consistency/contracts";
 import {
   confirmationPrompt,
+  emptyVerificationCounters,
   evidenceGate,
   quotedValues,
   valuesAgreeOnReparse,
@@ -164,10 +165,28 @@ describe("G3 confirmation", () => {
     expect(result.issues[0]?.verification?.label).not.toMatch(/second model|independent/);
   });
 
-  it.each(["no", "unclear"])("demotes when the second model says %s", async (answer) => {
-    const result = await grade(judged, second(answer));
-    expect(result.counters.confirmationDisagreed).toBe(1);
-    expect(result.issues[0]?.verification?.tier).toBe("possible");
+  it.each([
+    ["yes", "confirmationCorroborated", "confirmed by a second model"],
+    [" NO ", "confirmationDisagreed", "not confirmed: a second model disagreed"],
+    ["Unclear", "confirmationUnclear", "not confirmed: a second model could not tell"],
+    ["perhaps", "confirmationUnavailable", "not confirmed"],
+  ] as const)("gives the reply %j its own result and words", async (answer, counter, label) => {
+    const { issues, counters } = await grade(judged, second(answer));
+    expect(counters).toEqual({ ...emptyVerificationCounters(), [counter]: 1 });
+    expect(issues[0]?.verification?.label).toBe(label);
+  });
+
+  it("asks once more for a reply it cannot read, within the cap", async () => {
+    const replies = ["I think so.", '{"contradiction":"yes"}'];
+    const complete = vi.fn(async () => ({ text: replies.shift() ?? "", model: "other-model" }));
+    const result = await grade(judged, { name: "general", complete });
+    expect(result.counters.confirmationCorroborated).toBe(1);
+    expect(complete).toHaveBeenCalledTimes(2);
+
+    const unreadable = second("perhaps");
+    const many = Array.from({ length: CONSISTENCY_CONFIRMATION_CAP }, () => judged);
+    await verifyIssues(many, { document: DOCUMENT, provider: unreadable, adjudicator });
+    expect(unreadable.calls).toHaveLength(CONSISTENCY_CONFIRMATION_CAP);
   });
 
   it("stops calling at the cap", async () => {

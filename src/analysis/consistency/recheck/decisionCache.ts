@@ -13,11 +13,11 @@ import type { CompileOptions } from "../decision/systemOne/SystemOneCompiler";
 import { MISSING_ANSWER } from "../decision/systemOne/SystemOneResponseMapper";
 
 /** Change when the adjudication or confirmation prompts change. */
-export const CONSISTENCY_DECISION_CACHE_VERSION = "decision-v3";
+export const CONSISTENCY_DECISION_CACHE_VERSION = "decision-v4";
 const MAX_ENTRIES = 1024;
 
 type Answer = ConsistencyDecisionEvaluation["answers"][number];
-export type CachedConfirmation = "corroborated" | "disagreed";
+export type CachedConfirmation = "corroborated" | "disagreed" | "unclear";
 
 export interface DecisionCache {
   readonly answers: SessionCache<string, { answer: Answer; metadata: DecisionProviderMetadata }>;

@@ -4,7 +4,7 @@
  */
 import { CONSISTENCY_CONFIRMATION_CAP } from "../constants";
 import type { ConsistencyIssue, ConsistencyVerification } from "../contracts";
-import { confirmationPass, type ConfirmationContext } from "./confirmationPass";
+import { confirmationPass, type Confirmation, type ConfirmationContext } from "./confirmationPass";
 import { evidenceGate } from "./evidenceGate";
 import { valuesAgreeOnReparse } from "./valueReparse";
 
@@ -18,6 +18,7 @@ export interface VerificationCounters {
   valueReparseOverrides: number;
   confirmationUnavailable: number;
   confirmationDisagreed: number;
+  confirmationUnclear: number;
   confirmationCapped: number;
   confirmationCorroborated: number;
 }
@@ -27,14 +28,28 @@ export const emptyVerificationCounters = (): VerificationCounters => ({
   valueReparseOverrides: 0,
   confirmationUnavailable: 0,
   confirmationDisagreed: 0,
+  confirmationUnclear: 0,
   confirmationCapped: 0,
   confirmationCorroborated: 0,
 });
+
+const COUNTER: Readonly<Record<Confirmation, keyof VerificationCounters>> = {
+  corroborated: "confirmationCorroborated",
+  disagreed: "confirmationDisagreed",
+  unclear: "confirmationUnclear",
+  unavailable: "confirmationUnavailable",
+};
 
 const GRADES: Readonly<Record<ConsistencyVerification["tier"], ConsistencyVerification>> = {
   direct: { tier: "direct", confidence: "high", label: "found by direct comparison" },
   second_model: { tier: "second_model", confidence: "high", label: "confirmed by a second model" },
   possible: { tier: "possible", confidence: "low", label: "not confirmed" },
+};
+
+/** Why a finding a second model was asked about is not confirmed. */
+const UNCONFIRMED: Readonly<Partial<Record<Confirmation, string>>> = {
+  disagreed: "not confirmed: a second model disagreed",
+  unclear: "not confirmed: a second model could not tell",
 };
 
 export interface VerificationContext extends ConfirmationContext {
@@ -54,7 +69,7 @@ export async function verifyIssues(
       counters.unverifiedEvidence += 1;
       continue;
     }
-    let tier: ConsistencyVerification["tier"] = "possible";
+    let grade = GRADES.possible;
     const modelJudged =
       issue.whyConfidence?.some((row) => row.provenance === "system_one") === true;
     if (valuesAgreeOnReparse(issue.checkId, issue.evidence.left, issue.evidence.right)) {
@@ -62,19 +77,21 @@ export async function verifyIssues(
     } else if (evidence === "ambiguous") {
       // Shown, but as unconfirmed: the counter is for withheld issues only.
     } else if (!modelJudged) {
-      tier = "direct";
+      grade = GRADES.direct;
     } else if (confirmations >= CONSISTENCY_CONFIRMATION_CAP) {
       counters.confirmationCapped += 1;
     } else {
-      confirmations += 1;
-      const outcome = await confirmationPass(issue, context);
-      if (outcome === "corroborated") {
-        tier = "second_model";
-        counters.confirmationCorroborated += 1;
-      } else if (outcome === "disagreed") counters.confirmationDisagreed += 1;
-      else counters.confirmationUnavailable += 1;
+      const { outcome, calls } = await confirmationPass(
+        issue,
+        context,
+        CONSISTENCY_CONFIRMATION_CAP - confirmations,
+      );
+      confirmations += calls;
+      counters[COUNTER[outcome]] += 1;
+      if (outcome === "corroborated") grade = GRADES.second_model;
+      else grade = { ...GRADES.possible, label: UNCONFIRMED[outcome] ?? GRADES.possible.label };
     }
-    verified.push({ ...issue, verification: GRADES[tier] });
+    verified.push({ ...issue, verification: grade });
   }
   return { issues: verified, counters };
 }

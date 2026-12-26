@@ -148,6 +148,7 @@ export const ConsistencyCoverageSchema = z.object({
   valueReparseOverrides: z.number().int().min(0).optional(),
   confirmationUnavailable: z.number().int().min(0).optional(),
   confirmationDisagreed: z.number().int().min(0).optional(),
+  confirmationUnclear: z.number().int().min(0).optional(),
   confirmationCapped: z.number().int().min(0).optional(),
   confirmationCorroborated: z.number().int().min(0).optional(),
 });
