@@ -8317,3 +8317,40 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
 - **Evidence**: [`automaticNumbering.test.ts`](../tests/unit/rules/integrity/automaticNumbering.test.ts) (40
   planted breaks and five correct reports, all invented) and
   [`numberingReader.test.ts`](../tests/unit/word/numberingReader.test.ts).
+
+## ADR-0185 — Footnotes are read only when the user asks, and never changed or sent
+
+- **Status**: Accepted (2026-12-26), as part of the plan the owner approved. Tested with a host double and
+  invented notes only: no Word host was used and no host gate is closed.
+- **Context**: Expert reports put sources, sums and exhibit references in footnotes, and no engine read them. A
+  scope setting called "Footnotes and endnotes" could be switched on and did nothing (F13). The owner asked for a
+  consistency check that the user turns on, not a footnote manager.
+- **Decision**:
+  1. **A new switch, off by default**: `scope.checkNotesAgainstText`. `includeFootnotesEndnotes` is deleted and not
+     migrated, because a tick on a setting that did nothing is not permission to read.
+  2. **It permits reading only.** It works with "Never change footnotes and endnotes" set, and there is no code
+     that writes to a note. It is not permission to send: sending notes needs its own decision when the AI
+     comparison of explanations is built.
+  3. **Notes stay apart from the text**, in `AnalysisContext.notes` and never in `nodes`, so no Style rule can
+     restyle one. Tone and Substance read the document by another route that has no notes in it.
+  4. [`noteReader.ts`](../src/word/noteReader.ts) reads them inside the acquisition, gated on WordApi 1.5. A
+     refusal costs this check and never the scan.
+  5. [`noteCheck.ts`](../src/rules/integrity/notes/noteCheck.ts) decides what each note is for and compares each part
+     by its type. A note is counted as matching only when every part of it was compared and agreed. Otherwise it is
+     "could not be compared".
+  6. A finding says what each place gives, never which is right, and shows both.
+- **Consequences**:
+  - A note's number is its position. Where Word restarts numbering in each section, or uses its own marks, the
+    number shown and pointers such as "note 12" will be wrong.
+  - Quiet is preferred to complete. A document's date counts only where it is written as that document's date, and
+    figures only where both passages are plainly about one thing, so some real differences are missed.
+  - Rounding is allowed for: £3.4m less £2.1m may be shown as £1.2m.
+  - Names, document titles and the meaning of explanations are not compared.
+  - The scan notices an edit to the text but not one made only in a note.
+  - The switch sits in Governance, so it needs a Style profile until the interface changes.
+  - Two more requests to Word per scan while it is on. The cost in Word is not measured; the comparison of 500 notes
+    in 50,000 words is held to 150 ms.
+- **Evidence**: [`noteCheck.test.ts`](../tests/unit/rules/integrity/noteCheck.test.ts) (70 planted, 100 matching and
+  65 further notes, all invented), [`noteReader.test.ts`](../tests/unit/word/noteReader.test.ts),
+  [`footnoteItems.test.tsx`](../tests/unit/workspace/footnoteItems.test.tsx) and
+  [`privacyDataFlow.test.tsx`](../tests/integration/privacyDataFlow.test.tsx).

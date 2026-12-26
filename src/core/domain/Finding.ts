@@ -216,6 +216,19 @@ export const DeterministicFindingMetadataSchema = z.object({
    * back to a neutral sentence that does not assert a host limitation (C7).
    */
   correctionReason: z.string().trim().min(1).optional(),
+  /** The note this passage was compared with, shown beside it. */
+  compared: z
+    .object({
+      label: z.string().trim().min(1),
+      excerpt: z.string().max(240),
+      /** The differing words, as offsets into `excerpt`. */
+      mark: z.tuple([z.number().int().nonnegative(), z.number().int().nonnegative()]).optional(),
+      note: z.object({
+        kind: z.enum(["footnote", "endnote"]),
+        index: z.number().int().nonnegative(),
+      }),
+    })
+    .optional(),
 });
 export type DeterministicFindingMetadata = z.infer<typeof DeterministicFindingMetadataSchema>;
 

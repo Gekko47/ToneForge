@@ -2,7 +2,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sampleFinding } from "../../fixtures/sampleDocs";
 
-const mocks = vi.hoisted(() => ({ navigateToFinding: vi.fn() }));
+const mocks = vi.hoisted(() => ({ navigateToFinding: vi.fn(), navigateToNote: vi.fn() }));
+vi.mock("../../../src/word/noteReader", () => ({ navigateToNote: mocks.navigateToNote }));
 vi.mock("../../../src/word/sourceLocator", () => ({
   navigateToFinding: mocks.navigateToFinding,
 }));
@@ -31,5 +32,23 @@ describe("going to a passage", () => {
     await goToPassage(finding, "key-1", report);
 
     expect(report.mock.calls).toEqual([[null], [null]]);
+  });
+  it("goes to the note a passage was compared with, and says so when Word refuses", async () => {
+    mocks.navigateToNote.mockResolvedValue({ navigated: false, message: "internal detail" });
+    const report = vi.fn();
+    const note = { kind: "footnote", index: 2 } as const;
+    const finding = {
+      ...sampleFinding(),
+      deterministic: {
+        profilePath: "integrity.notes",
+        compared: { label: "Footnote 3", excerpt: "See Figure 9.", note },
+      },
+    };
+
+    await goToPassage(finding, "key-1", report, false, true);
+
+    expect(mocks.navigateToNote).toHaveBeenCalledWith(note);
+    expect(mocks.navigateToFinding).not.toHaveBeenCalled();
+    expect(report).toHaveBeenLastCalledWith({ key: "key-1", refused: true, text: CANNOT_SELECT });
   });
 });

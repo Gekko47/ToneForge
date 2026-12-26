@@ -188,6 +188,18 @@ export const DeterministicFindingGroupSchema = z.object({
 });
 export type DeterministicFindingGroup = z.infer<typeof DeterministicFindingGroupSchema>;
 
+/** What became of each footnote and endnote. "off" means the user has not asked for them. */
+export const NoteCoverageSchema = z.object({
+  status: z.enum(["off", "unavailable", "read"]),
+  read: z.number().int().nonnegative(),
+  matches: z.number().int().nonnegative(),
+  differs: z.number().int().nonnegative(),
+  unclear: z.number().int().nonnegative(),
+  /** The part of `unclear` whose purpose was not recognised. */
+  unidentified: z.number().int().nonnegative(),
+});
+export type NoteCoverage = z.infer<typeof NoteCoverageSchema>;
+
 /** Counts, split the way the Review UI groups them (spec §22). */
 export const DeterministicReviewSummarySchema = z.object({
   total: z.number().int().nonnegative().default(0),
@@ -237,6 +249,8 @@ export type DeterministicReviewSummary = z.infer<typeof DeterministicReviewSumma
  * for another, which is why the review session binds both.
  */
 export const DeterministicReviewReportSchema = z.object({
+  /** How far notes were compared with the text. Absent on a report built without a scan. */
+  notes: NoteCoverageSchema.optional(),
   /** A literal, not a free string: this report *is* the deterministic one. */
   reviewType: z.literal("deterministic"),
   /** Protected captions and quoting paragraphs that were compared for consistency only. */

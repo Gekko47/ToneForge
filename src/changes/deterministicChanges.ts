@@ -129,10 +129,10 @@ export const DETERMINISTIC_REPORTED_ONLY_CATEGORIES: ReadonlySet<string> = new S
   "language.date.ambiguous",
   "language.number.spelling",
   "language.currency.representation",
-  // A8: an unclosed delimiter has no one right place to close it; report only.
-  "language.delimiterPairing",
+  "language.delimiterPairing", // A8: an unclosed delimiter has no one right place to close it.
   "integrity.reference",
   "integrity.numbering",
+  "integrity.notes",
   /*
    * A10: a list item that deviates from the list's own majority convention.
    * Which item is the standard — or whether to bring the majority down to the

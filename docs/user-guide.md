@@ -50,6 +50,12 @@ same sentence; neither replaces the other.
 - **No external fact checking.** Substance compares the document with itself. It cannot tell you that a statement
   is true.
 - **No automatic rewriting.**
+- **It does not read footnotes unless you ask.** In **Governance**, turn on **Check footnotes against the text**. It
+  needs a Style profile. Each footnote and endnote is then compared with the sentence that holds its mark: sums,
+  sources, references, quotations and pointers to other notes. This happens on your computer. Notes are never
+  changed and never sent. Whether an explanation means the same as the text is not checked. After editing only a
+  note, press **Review document** again. _What was checked_ says how many notes matched, differed or could not be
+  compared.
 - **It may not read everything.** Headers, footers, notes and comments are not sent to a provider. Large documents
   may be sampled by Tone, and each panel says what was and was not examined.
 - **It can be wrong** and can miss things. How often has not yet been measured on real documents.

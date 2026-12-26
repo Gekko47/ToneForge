@@ -6,6 +6,7 @@
  * provider handles cross this boundary.
  */
 
+import type { DocumentNote } from "../core/domain/DocumentNote";
 import type { DocumentNode, DocumentSnapshot } from "../core/domain/DocumentSnapshot";
 import type { GovernanceProfile } from "../core/domain/GovernanceProfile";
 import type { StyleProfile } from "../core/domain/StyleProfile";
@@ -137,6 +138,11 @@ export interface AnalysisContext {
   readonly nodes: readonly DocumentNode[];
   readonly snapshot: DocumentSnapshot;
   readonly formatting: FormattingSnapshot;
+  /**
+   * Footnotes and endnotes, apart from `nodes` so that no engine restyles or sends them.
+   * Absent when the user has not asked for them; null when Word could not provide them.
+   */
+  readonly notes?: readonly DocumentNote[] | null | undefined;
   readonly profile: StyleProfile;
   readonly capabilities: AnalysisCapabilities;
   readonly policy: GovernanceProfile;
@@ -146,6 +152,7 @@ export interface AnalysisContext {
 export function createAnalysisContext(input: {
   snapshot: DocumentSnapshot;
   formatting: FormattingSnapshot;
+  notes?: readonly DocumentNote[] | null | undefined;
   profile: StyleProfile;
   policy: GovernanceProfile;
   capabilities: AnalysisCapabilities;
@@ -170,6 +177,7 @@ export function createAnalysisContext(input: {
     nodes: snapshot.nodes,
     snapshot,
     formatting: input.formatting,
+    ...(input.notes === undefined ? {} : { notes: input.notes }),
     profile: input.profile,
     capabilities: input.capabilities,
     policy: input.policy,

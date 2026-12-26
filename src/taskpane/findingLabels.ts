@@ -261,6 +261,11 @@ export const FINDING_LABELS: Readonly<Record<string, FindingLabel>> = {
     parent: "Document structure",
     categories: { "integrity.numbering": "Numbering" },
   },
+  "integrity/notes": {
+    name: "Footnote against text",
+    parent: "Document structure",
+    categories: { "integrity.notes": "Footnote against text" },
+  },
   "formatting.variant.paragraph": { name: "Paragraph consistency", parent: "Document formatting" },
   "formatting.variant.heading": { name: "Heading consistency", parent: "Document formatting" },
   "formatting.variant.caption": { name: "Caption consistency", parent: "Document formatting" },

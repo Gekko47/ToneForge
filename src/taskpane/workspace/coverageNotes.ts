@@ -14,6 +14,7 @@ import type {
 import type {
   CoverageBlocker,
   DeterministicCoverage,
+  NoteCoverage,
   ScopeKind,
 } from "../../analysis/deterministic/contracts";
 import type { UncheckedRead } from "../../analysis/analysisContext";
@@ -181,4 +182,28 @@ export function styleNotes(coverage: DeterministicCoverage): string[] {
     );
   }
   return notes;
+}
+
+/** The label of the switch, which this sentence sends the author to. */
+export const NOTE_SWITCH = "Check footnotes against the text";
+
+/** What became of the footnotes and endnotes. */
+export function footnoteNotes(notes: NoteCoverage | undefined, hasProfile: boolean): string[] {
+  if (notes === undefined) return [];
+  if (notes.status === "off") {
+    const first = hasProfile ? "Turn on" : "Add a Style profile, then turn on";
+    return [`Footnotes: not checked. ${first} \u201c${NOTE_SWITCH}\u201d in Governance.`];
+  }
+  if (notes.status === "unavailable") {
+    return ["Footnotes: not checked, because Word could not provide them."];
+  }
+  if (notes.read === 0) return ["Footnotes: none in this document."];
+  const counts = [
+    `${notes.matches} ${notes.matches === 1 ? "matches" : "match"}`,
+    `${notes.differs} ${notes.differs === 1 ? "differs" : "differ"}`,
+    `${notes.unclear} could not be compared`,
+  ];
+  const unknown =
+    notes.unidentified === 0 ? "" : ` The purpose of ${notes.unidentified} was not recognised.`;
+  return [`Footnotes and endnotes: ${notes.read} read. ${counts.join(", ")}.${unknown}`];
 }

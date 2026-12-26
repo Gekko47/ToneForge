@@ -206,7 +206,7 @@ compares values, dates, units and scope. AI is asked only about pairs that code 
 | SB-6  | Summary, body, findings and conclusions agree                                        | Partly built: relies on AI linking them                       | A figure changed only in the summary is found, and so is a conclusion with no matching finding                                   |
 | SB-7  | Assumptions, scope, limits and scenarios carry through                               | Partly built                                                  | A dropped assumption, scope limit or scenario is found in 80% of planted cases                                                   |
 | SB-8  | Each question asked is answered                                                      | Not built                                                     | Of ten questions asked, the two unanswered are named and the eight answered are not                                              |
-| SB-9  | Facts in tables, captions and notes are compared with the text, or named as not read | Partly built: notes are not read                              | A table figure that differs from the text is found; every unread area is named                                                   |
+| SB-9  | Facts in tables, captions and notes are compared with the text, or named as not read | Partly built: notes only when asked, meaning not compared     | A table figure that differs from the text is found; every unread area is named                                                   |
 | SB-10 | Real differences of period, scenario, party or rounding stay quiet                   | Built, not proven                                             | 40 explained differences give at most 2 findings                                                                                 |
 | SB-11 | Both statements are quoted exactly; the tool never says which is right               | Built, not proven                                             | Both quotes match the document exactly every time; no wording picks a winner                                                     |
 | SB-12 | Once the author decides, the other value is changed exactly and re-checked           | Built, not proven                                             | The chosen value is written exactly, only where approved, and the conflict clears on re-check                                    |
@@ -242,12 +242,19 @@ TN-16 looks at certainty inside one section. SB-17 compares the same opinion acr
 
 ## Reading the whole report
 
-Both checks are required. EN-7 is built, not proven in Word. EN-6 is not built.
+Both checks are required. EN-7 is built, not proven in Word. EN-6 is partly built: the meaning of explanatory notes is
+not compared.
 
 ### EN-6: footnotes against the text
 
 This is a consistency check, not a footnote manager. It never changes, restyles or rewords a note, and Style and Tone do
 not review notes.
+
+**Today:** partly built. On 70 invented notes every type was recognised, all 40 wrong sources, calculations, references and
+pointers were found, and none of 100 invented matching notes was reported (`noteCheck.test.ts`, 2026-12-26). The rules were
+adjusted on those notes. On wording written afterwards, the first run found all 20 faults but also reported 6 of 20 matching
+notes; after a fix, none of 25 new ones was reported. Still open: comparing what explanatory notes mean, which needs AI;
+names and document titles; real reports; and any version of Word.
 
 - **Turned on by the user:** one switch, "Check footnotes against the text", in Protection (today's Governance page until the new interface exists). Off by default. Its line reads
   "Notes are read, never changed."
@@ -336,7 +343,8 @@ Found by reviewing the code on 2026-12-26. **Ran** means the real code was run w
 reading the code. No AI provider was called, so how often a live model triggers these is unknown.
 
 F1 to F11 are fixed ([ADR-0183](decision-log.md)). F12 has a tool, `npm run measure:live`, which has not been run on a
-model. F13 is open until EN-6. The table describes the code before the fixes.
+model. F13 is
+fixed: the empty setting is gone and EN-6's switch replaces it ([ADR-0185](decision-log.md)). The table describes the code before the fixes.
 
 | #   | Fault                                                                                                                                                                                                                                     | Effect                                                                          | How found |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | --------- |
@@ -358,20 +366,20 @@ model. F13 is open until EN-6. The table describes the code before the fixes.
 
 Every engine result has one visible form.
 
-| ID    | When the engine says                                 | The user sees                                                                                  | Today                      |
-| ----- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------- |
-| FE-1  | Finding                                              | Same quote, place, group count and engine in list, sheet and Word selection                    | Built, not proven          |
-| FE-2  | Nothing found, all read                              | "Nothing found", with what was checked                                                         | Built, not proven          |
-| FE-3  | Nothing found, part unread                           | Never "Nothing found" alone: names the unread part and offers a retry                          | Partly built               |
-| FE-4  | Read nothing                                         | "Substance could not read this document", 0 of N, and the next step                            | Met: [evidence](#evidence) |
-| FE-5  | Confidence: direct, second model, or unconfirmed     | One plain phrase each. No percentages, because they are uncalibrated                           | Met: [evidence](#evidence) |
-| FE-6  | Hidden below a threshold                             | Counted under What was checked                                                                 | Met: [evidence](#evidence) |
-| FE-7  | Provider failure, time-out, refusal or no connection | What happened and one next step; Style results stay                                            | Built, not proven          |
-| FE-8  | Document changed                                     | Findings marked out of date and changes blocked until re-checked                               | Built, not proven          |
-| FE-9  | Cannot be changed safely                             | No change button; the reason and Show in document                                              | Built, not proven          |
-| FE-10 | Any limit or count                                   | Plain words only, with no internal terms                                                       | Met: [evidence](#evidence) |
-| FE-11 | Profile changed                                      | The setting visibly alters the next review, and every setting on screen is used by an engine   | Partly built               |
-| FE-12 | Notes or numbering not checked                       | "Footnotes: not checked", with the switch beside it; or "Numbering: Word could not provide it" | Not built                  |
+| ID    | When the engine says                                 | The user sees                                                                                  | Today                                                               |
+| ----- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| FE-1  | Finding                                              | Same quote, place, group count and engine in list, sheet and Word selection                    | Built, not proven                                                   |
+| FE-2  | Nothing found, all read                              | "Nothing found", with what was checked                                                         | Built, not proven                                                   |
+| FE-3  | Nothing found, part unread                           | Never "Nothing found" alone: names the unread part and offers a retry                          | Partly built                                                        |
+| FE-4  | Read nothing                                         | "Substance could not read this document", 0 of N, and the next step                            | Met: [evidence](#evidence)                                          |
+| FE-5  | Confidence: direct, second model, or unconfirmed     | One plain phrase each. No percentages, because they are uncalibrated                           | Met: [evidence](#evidence)                                          |
+| FE-6  | Hidden below a threshold                             | Counted under What was checked                                                                 | Met: [evidence](#evidence)                                          |
+| FE-7  | Provider failure, time-out, refusal or no connection | What happened and one next step; Style results stay                                            | Built, not proven                                                   |
+| FE-8  | Document changed                                     | Findings marked out of date and changes blocked until re-checked                               | Built, not proven                                                   |
+| FE-9  | Cannot be changed safely                             | No change button; the reason and Show in document                                              | Built, not proven                                                   |
+| FE-10 | Any limit or count                                   | Plain words only, with no internal terms                                                       | Met: [evidence](#evidence)                                          |
+| FE-11 | Profile changed                                      | The setting visibly alters the next review, and every setting on screen is used by an engine   | Partly built                                                        |
+| FE-12 | Notes or numbering not checked                       | "Footnotes: not checked", with the switch beside it; or "Numbering: Word could not provide it" | Partly built: says where the switch is, but has no switch beside it |
 
 **Passes when:** a table lists every engine state and count, and an automated test follows each one from the engine to the
 screen. The test fails if one has no wording, or if a profile setting has no engine that reads it.

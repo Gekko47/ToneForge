@@ -1546,3 +1546,20 @@ cross-references, and repeat on every supported version.
 6. In Word on the web, check whether cross-references are read or named as not checked.
 
 Record the Word version, the numbers on the page and the numbers in the findings.
+
+## Open gate — footnotes against the text (EN-6, ADR-0185)
+
+Never run in Word. Use a copy of a report with footnotes and endnotes, and repeat on every supported version.
+
+1. Leave **Check footnotes against the text** off and press **Review document**. There are no footnote findings, and
+   _What was checked_ says footnotes were not checked.
+2. In **Governance**, turn it on, with **Never change footnotes and endnotes** also on, and save. The counts in _What
+   was checked_ add up to the number of notes in the document.
+3. Change a figure in one note so that it differs from its sentence, and point another at a figure that does not
+   exist. Both are reported, with the right note number, sentence and marked words.
+4. Press **Go to** on each passage. Word selects the words in the text, then the note itself.
+5. Put a tracked deletion before a mark, and a note inside a table. The finding still names the right sentence.
+6. Compare the notes with the original. None has changed, and no tracked change was made.
+7. Restart numbering in a section. Record what the findings call its notes; this is a known limit.
+
+Record the Word version, the number of notes and the time the scan took with the switch off and on.

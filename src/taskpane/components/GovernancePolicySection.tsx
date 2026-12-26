@@ -20,6 +20,7 @@ import {
 import { updateGovernancePolicy } from "../../core/state/persistence";
 import { useConfirmDialog } from "./common/ConfirmDialog";
 import { useToaster } from "./common/useToast";
+import { NoteCheckSwitch } from "./NoteCheckSwitch";
 import { SECTION_COPY } from "../copy/sectionCopy";
 
 /**
@@ -146,8 +147,7 @@ type MandatoryScope =
  *
  * `key` is narrowed to the *boolean* scope flags rather than `keyof ScopePolicy`.
  * `ScopePolicy` also carries `mandatoryScopes`, which is a list, and letting a
- * checkbox bind to it produced a control typed `boolean` rendering a list — a
- * compile error here, and in a looser build a checkbox that toggled nothing.
+ * checkbox bind to it would render a list in a control typed `boolean`.
  */
 const SCOPE_FLAGS: ReadonlyArray<{
   key: BooleanScopeFlag;
@@ -156,7 +156,6 @@ const SCOPE_FLAGS: ReadonlyArray<{
 }> = [
   { key: "includeHeadersFooters", label: "Headers and footers", widens: false },
   { key: "includeComments", label: "Comments", widens: false },
-  { key: "includeFootnotesEndnotes", label: "Footnotes and endnotes", widens: false },
   { key: "includeTextBoxes", label: "Text boxes", widens: false },
   { key: "includeShapes", label: "Shapes", widens: false },
   { key: "includeSmartArt", label: "SmartArt", widens: false },
@@ -576,14 +575,15 @@ export default function GovernancePolicySection({
       <section aria-labelledby="policy-protection-heading">
         <h3 id="policy-protection-heading">Protection</h3>
         <p className="tf-sub">{SECTION_COPY["governance.protection"].thesis}</p>
+        <NoteCheckSwitch
+          checked={draft.scope.checkNotesAgainstText}
+          onChange={(checked) =>
+            patch({ scope: { ...draft.scope, checkNotesAgainstText: checked } })
+          }
+        />
         {/*
-          The explanation is visible text, not a `title`.
-
-          A tooltip is not a marker: it is invisible until hovered, absent on
-          touch, and absent from the accessibility tree. The marker is an inline
-          sentence inside the same paragraph the checkbox points
-          `aria-describedby` at, so the reason and the marking reach the eye and a
-          screen reader together.
+          The explanation is visible text, not a `title`: a tooltip is invisible until
+          hovered and absent on touch. The checkbox points `aria-describedby` at it.
         */}
         {PROTECTION_FLAGS.map((flag) => (
           <div key={flag.key}>

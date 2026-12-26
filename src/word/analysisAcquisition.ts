@@ -31,6 +31,8 @@ import {
   unreadNumbering,
   type NumberingRead,
 } from "./numberingReader";
+import { placeNotes, readNotes, type NotesRead } from "./noteReader";
+import { describeOfficeRefusal } from "./officeRefusal";
 import { readParagraphOffsets } from "./paragraphOffsets";
 import { normalizeAlignment, stylesOf, underlineFlag } from "./formattingReader";
 import {
@@ -632,6 +634,8 @@ interface AcquiredScope {
   paragraphOffsets: Array<{ start: number; end: number } | null>;
   /** The numbers Word shows, and its cross-references (EN-7). */
   numbering: NumberingRead;
+  /** Null unless the user asked for notes to be checked (EN-6). */
+  notes: NotesRead | null;
 }
 
 /**
@@ -733,6 +737,7 @@ async function acquireScope(
   plan: AcquisitionLoadPlan,
   maxChars: number,
   capabilities: AnalysisCapabilities,
+  checkNotes: boolean,
 ): Promise<AcquiredScope> {
   const scope = await runInWord(async (context) => {
     const body = context.document.body;
@@ -781,6 +786,8 @@ async function acquireScope(
     syncCount += offsets.syncs;
     const numbering = await readNumbering(context, paragraphItems);
     syncCount += numbering.syncs;
+    const notes = checkNotes ? await readNotes(context, paragraphItems) : null;
+    syncCount += notes?.syncs ?? 0;
 
     /*
      * List levels, per-paragraph and only where a list exists.
@@ -973,6 +980,7 @@ async function acquireScope(
       syncCount,
       paragraphOffsets,
       numbering,
+      notes,
       tableItems: plan.tableCollection
         ? tableItems.map((table) => ({
             style: readStructural(true, () => table.style) ?? undefined,
@@ -1107,25 +1115,6 @@ export function __resetRefusedCapabilities(): void {
   refusedCapabilities = null;
 }
 
-/**
- * Surface the request Office.js refused, not just the plan we asked for.
- *
- * When a rich scope is rejected the fallback logs `plan.paragraphProperties`,
- * which cannot say whether the rejected name was a paragraph property or a
- * structural collection (`tables`, `sections`, a header body). Office.js names
- * the actual `load(...)` call in `debugInfo`, so the next run names the cause.
- * Keys avoid the redaction patterns; values still pass credential redaction.
- */
-function describeOfficeRefusal(error: unknown): Record<string, string> {
-  const debugInfo = (error as { debugInfo?: { errorLocation?: unknown; statement?: unknown } })
-    .debugInfo;
-  if (!debugInfo || typeof debugInfo !== "object") return {};
-  const context: Record<string, string> = {};
-  if (typeof debugInfo.errorLocation === "string") context.officeLocation = debugInfo.errorLocation;
-  if (typeof debugInfo.statement === "string") context.officeStatement = debugInfo.statement;
-  return context;
-}
-
 /** Acquire the complete analysis scope in one Word request transaction. */
 export async function acquireAnalysisContext(
   options: AnalysisAcquisitionOptions,
@@ -1149,9 +1138,10 @@ export async function acquireAnalysisContext(
     richScopeRefusedFor(options.capabilities),
     policy.scope,
   );
+  const { checkNotesAgainstText } = policy.scope;
   let acquired: AcquiredScope;
   try {
-    acquired = await acquireScope(plan, maxChars, options.capabilities);
+    acquired = await acquireScope(plan, maxChars, options.capabilities, checkNotesAgainstText);
   } catch (error: unknown) {
     // The probe can be wrong: a requirement set can be added by the host after
     // the probe ran, and a property family we believed was safe can still be
@@ -1164,7 +1154,7 @@ export async function acquireAnalysisContext(
     });
     rememberRefusal(options.capabilities);
     plan = planAcquisitionLoads(options.capabilities, true, policy.scope);
-    acquired = await acquireScope(plan, maxChars, options.capabilities);
+    acquired = await acquireScope(plan, maxChars, options.capabilities, checkNotesAgainstText);
   }
 
   // The plan travels with the acquired scope. The builders read properties
@@ -1230,6 +1220,7 @@ export async function acquireAnalysisContext(
   return createAnalysisContext({
     snapshot: { ...snapshot, nodes: governedNodes },
     formatting,
+    notes: placeNotes(acquired.notes, governedNodes),
     profile: options.profile,
     policy,
     capabilities: options.capabilities,

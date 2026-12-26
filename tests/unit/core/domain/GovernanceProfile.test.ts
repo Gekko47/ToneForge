@@ -20,7 +20,7 @@ describe("ScopePolicySchema", () => {
     expect(result.includeBody).toBe(true);
     expect(result.includeHeadersFooters).toBe(false);
     expect(result.includeComments).toBe(false);
-    expect(result.includeFootnotesEndnotes).toBe(false);
+    expect(result.checkNotesAgainstText).toBe(false);
     expect(result.includeTextBoxes).toBe(false);
     expect(result.includeShapes).toBe(false);
     expect(result.includeSmartArt).toBe(false);

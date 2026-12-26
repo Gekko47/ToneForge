@@ -9,7 +9,7 @@ import {
 } from "../settings/providerComposition";
 import type { CheckedCoverage, CheckedFacts } from "./components/ListSheets";
 import type { ToneView } from "../../analysis/tone/presentation/viewModel";
-import { styleNotes, substanceNotes, toneNotes } from "./coverageNotes";
+import { footnoteNotes, styleNotes, substanceNotes, toneNotes } from "./coverageNotes";
 import type { ToneResult } from "./useWorkspaceShellState";
 
 export interface CheckedInput {
@@ -59,6 +59,7 @@ export function checkedFacts(input: CheckedInput): CheckedFacts {
       },
       notes: [
         ...styleNotes(style),
+        ...footnoteNotes(input.style.notes, profile !== null),
         ...protectedNotes(input.style.comparedProtectedParagraphs ?? 0),
       ],
     });
@@ -83,7 +84,13 @@ export function checkedFacts(input: CheckedInput): CheckedFacts {
         label: "Last scan",
         value: input.finishedAt === null ? "Not yet" : new Date(input.finishedAt).toLocaleString(),
       },
-      { label: "Scope", value: "Body text. Headers, footers, notes and comments are left out." },
+      {
+        label: "Scope",
+        value:
+          input.style?.notes?.status === "read"
+            ? "Body text, with notes compared to it. Headers, footers and comments are left out."
+            : "Body text. Headers, footers, notes and comments are left out.",
+      },
       {
         label: "Style profile",
         value: profile === null ? "None" : `${profile.name} · r${profile.revision}`,

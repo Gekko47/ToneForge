@@ -30,6 +30,7 @@ import {
   type NavigationGuard,
   type NavigationOutcome,
 } from "../word/navigationGuard";
+import { navigateToNote } from "../word/noteReader";
 import { navigateToFinding } from "../word/sourceLocator";
 import type { Finding } from "../core/domain/Finding";
 
@@ -55,12 +56,12 @@ let lastOutcome: NavigationOutcome | null = null;
 const guard: NavigationGuard = createNavigationGuard({
   navigate: async (request, signal) => {
     /*
-     * The finding is looked up from the request rather than captured in a
-     * closure, so a queued request navigates to what it asked for and not to
-     * whatever the newest caller happened to be holding.
+     * The destination is looked up from the request, so a queued request
+     * navigates to what it asked for and not to whatever the newest caller
+     * happened to be holding.
      */
-    const finding = findingsByRequestId.get(request.requestId);
-    if (finding === undefined) {
+    const go = journeys.get(request.requestId);
+    if (go === undefined) {
       return { moved: false, message: "That finding is no longer available." };
     }
     if (signal.aborted) {
@@ -69,7 +70,7 @@ const guard: NavigationGuard = createNavigationGuard({
       // pretending to stop it afterwards.
       return { moved: false, message: "Navigation was superseded." };
     }
-    const result = await navigateToFinding({ finding });
+    const result = await go();
     return { moved: result.navigated, message: result.message };
   },
   onOutcome: (outcome) => {
@@ -77,24 +78,27 @@ const guard: NavigationGuard = createNavigationGuard({
   },
 });
 
-/** The findings the in-flight and queued attempts are for. */
-const findingsByRequestId = new Map<string, Finding>();
+type Compared = NonNullable<Finding["deterministic"]>["compared"];
+type Journey = () => Promise<{ navigated: boolean; message: string }>;
+
+/** Where the in-flight and queued attempts are going. */
+const journeys = new Map<string, Journey>();
 
 /** Monotonic, so two attempts at the same finding are never the same attempt. */
 let attempt = 0;
 
-export async function goToFinding(finding: Finding): Promise<GoToOutcome> {
+async function travel(identity: string, go: Journey): Promise<GoToOutcome> {
   attempt += 1;
-  const requestId = `go-to-${finding.id}-${attempt}`;
-  findingsByRequestId.set(requestId, finding);
+  const requestId = `go-to-${identity}-${attempt}`;
+  journeys.set(requestId, go);
 
   const outcome = await guard.request({
     requestId,
     kind: "finding",
-    identity: finding.id,
+    identity,
   });
 
-  findingsByRequestId.delete(requestId);
+  journeys.delete(requestId);
 
   return {
     moved: outcome.moved,
@@ -102,6 +106,15 @@ export async function goToFinding(finding: Finding): Promise<GoToOutcome> {
     superseded: outcome.failure === "aborted" || outcome.failure === "stale",
     refused: outcome.failure === "failed",
   };
+}
+
+export async function goToFinding(finding: Finding): Promise<GoToOutcome> {
+  return travel(finding.id, async () => navigateToFinding({ finding }));
+}
+
+/** Goes to a footnote or endnote through the same guard, so the two cannot race. */
+export async function goToNote(note: NonNullable<Compared>["note"]): Promise<GoToOutcome> {
+  return travel(`note:${note.kind}:${note.index}`, async () => navigateToNote(note));
 }
 
 /**
@@ -118,7 +131,7 @@ export function reportHostMoved(): void {
 /** Abandon everything in flight or queued. For a pane that is going away. */
 export function resetFindingNavigation(): void {
   guard.reset();
-  findingsByRequestId.clear();
+  journeys.clear();
   lastOutcome = null;
 }
 

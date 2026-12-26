@@ -126,6 +126,8 @@ export function useStyleQueue(options: StyleQueueOptions): StyleQueue {
         if (first !== undefined) applyExact(first, findings);
       },
       goTo: (finding) => goTo(finding, occurrenceKey(finding)),
+      goToNote: (finding) =>
+        void goToPassage(finding, occurrenceKey(finding), latest.current.onOutcome, false, true),
       skip: (finding) => skip(occurrenceKey(finding)),
       ignore: (finding) => dismiss(occurrenceKey(finding)),
       applyChoice: (group, optionId) => {

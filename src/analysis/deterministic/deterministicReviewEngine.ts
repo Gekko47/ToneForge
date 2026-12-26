@@ -41,6 +41,7 @@ import { allRules, ruleByCategory, type DeterministicRule, type RuleGroup } from
 import * as ruleMetadata from "./ruleMetadata";
 import { breakAtCells, cellBoundaries, clearOfCells, restrictedRuleContext } from "./ruleScope";
 import { withholdRefusedFixes } from "./refusedFixes";
+import { noteCoverage } from "./noteReview";
 import { buildVariantReport } from "./variantReport";
 
 /**
@@ -469,8 +470,8 @@ function buildReport(input: {
   return DeterministicReviewReportSchema.parse({
     reviewType: "deterministic",
     comparedProtectedParagraphs: countComparedProtected(input.context.nodes),
-    // The schema keeps only the four identity fields.
-    documentIdentity: input.context.identity,
+    notes: noteCoverage(input.context),
+    documentIdentity: input.context.identity, // The schema keeps only the four identity fields.
     profileId: input.profile.id,
     profileRevision: input.profile.revision,
     governancePolicyRevision: input.policy.governance.version,
@@ -483,5 +484,4 @@ function buildReport(input: {
   });
 }
 
-/** Re-exported so a caller needs one import rather than two; defined in `contracts.ts`. */
 export type { DeterministicReviewReport } from "./contracts";

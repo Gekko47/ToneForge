@@ -13,12 +13,14 @@ import {
   STYLE_GROUP_ITEM_CLASS,
   type StyleGroupItemActions,
 } from "./styleGroupItems";
+import { comparedNote } from "./comparedNote";
 import { spanPassage } from "./passages";
 
 export const STYLE_RESOLUTION_IDS = {
   accept: "style-accept",
   acceptAll: "style-accept-all",
   goTo: "style-go-to",
+  goToNote: "style-go-to-note",
   skip: "style-skip",
   ignore: "style-ignore",
 } as const;
@@ -27,6 +29,8 @@ export interface StyleItemActions extends StyleGroupItemActions {
   accept?: (finding: DeterministicFinding) => void;
   acceptAllOfType?: (group: DeterministicFindingGroup) => void;
   goTo?: (finding: DeterministicFinding) => void;
+  /** Go to the footnote the passage was compared with. */
+  goToNote?: (finding: DeterministicFinding) => void;
   skip?: (finding: DeterministicFinding) => void;
   ignore?: (finding: DeterministicFinding) => void;
   /** Section and surrounding words for a span, when the structure is known. */
@@ -267,6 +271,7 @@ function itemFor(
 ): ReviewItem {
   const classification = classificationOf(finding);
   const passage = passageOf(finding, actions.place);
+  const beside = comparedNote(finding, STYLE_RESOLUTION_IDS.goToNote);
   const label = passage.label;
   const reason = noFixReason(finding);
   const rows = [
@@ -288,7 +293,7 @@ function itemFor(
     summary: CLASSIFICATION_SUMMARY[classification],
     ...(reason === undefined ? {} : { notice: reason }),
     whyItMatters: "Consistent wording helps readers trust the document.",
-    passages: [passage],
+    passages: [passage, ...beside.passages],
     location: locationOfPassage(passage),
     ...(finding.range.unit === "character"
       ? {
@@ -298,7 +303,7 @@ function itemFor(
           },
         }
       : {}),
-    resolutions: resolutionsFor(finding, report, actions),
+    resolutions: [...resolutionsFor(finding, report, actions), ...beside.resolutions],
     recheck: { mode: "live" },
     related: [],
     details: { title: "Technical details", rows },
@@ -346,6 +351,9 @@ export function buildStyleItems(
       }
       case STYLE_RESOLUTION_IDS.goTo:
         actions.goTo?.(finding);
+        return;
+      case STYLE_RESOLUTION_IDS.goToNote:
+        actions.goToNote?.(finding);
         return;
       case STYLE_RESOLUTION_IDS.skip:
         actions.skip?.(finding);
