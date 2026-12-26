@@ -10,8 +10,12 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getStructuredSnapshot } from "../../word/documentReader";
-import { createGovernanceProfile } from "../../core/domain/GovernanceProfile";
+import {
+  createGovernanceProfile,
+  type GovernanceProfile,
+} from "../../core/domain/GovernanceProfile";
 import { resolveResolvedPolicy, type ResolvedPolicy } from "../../core/domain/ResolvedPolicy";
+import type { StyleProfile } from "../../core/domain/StyleProfile";
 import { loadState } from "../../core/state/persistence";
 import {
   selectActiveProfile,
@@ -35,6 +39,8 @@ export interface DocumentOnlyReviewController {
   rescan: () => Promise<DeterministicReviewReport | null>;
   /** Scan again only if the text is no longer what the report was made from. */
   refresh: () => Promise<void>;
+  /** The governance policy in force now; none for the profile-free checks. */
+  governance: () => GovernanceProfile | undefined;
 }
 
 function messageOf(cause: unknown): string {
@@ -49,15 +55,21 @@ function messageOf(cause: unknown): string {
  * must observe the revision it just saved, not the policy the page started
  * with.
  */
-function activeResolvedPolicy(): ResolvedPolicy {
+function activeStandard(): { profile: StyleProfile; governance: GovernanceProfile } | null {
   const state = loadState();
   const profile = selectActiveProfile(state, "deterministic");
-  if (profile === null) throw new Error("The active style profile could not be found.");
+  if (profile === null) return null;
   const record = selectActiveRecord(state, "deterministic");
   const governance =
     (record === null ? null : selectGovernancePolicy(state, record.id)) ??
     createGovernanceProfile(profile);
-  return resolveResolvedPolicy(profile, governance);
+  return { profile, governance };
+}
+
+function activeResolvedPolicy(): ResolvedPolicy {
+  const active = activeStandard();
+  if (active === null) throw new Error("The active style profile could not be found.");
+  return resolveResolvedPolicy(active.profile, active.governance);
 }
 
 async function runActiveProfileScan(options: {
@@ -76,7 +88,7 @@ type ReviewMode = "document-only" | "profile";
 /** The last finished scan, held above the page so returning need not re-read. */
 export interface StyleScan {
   readonly report: DeterministicReviewReport;
-  /** Mode and profile revision the report was made under. */
+  /** Mode, profile revision and policy version the report was made under. */
   readonly key: string;
   /** The last explicit scan request the report answers. */
   readonly request: number;
@@ -93,8 +105,10 @@ export interface StyleScanStore {
 
 function scanKey(mode: ReviewMode): string {
   if (mode === "document-only") return mode;
-  const profile = selectActiveProfile(loadState(), "deterministic");
-  return `${mode}:${profile?.id ?? ""}:${profile?.revision ?? 0}`;
+  const active = activeStandard();
+  if (active === null) return mode;
+  const { profile, governance } = active;
+  return `${mode}:${profile.id}:${profile.revision}:${governance.version}`;
 }
 
 function useDeterministicReview(
@@ -209,7 +223,12 @@ function useDeterministicReview(
     }
   }, [rescan]);
 
-  return { status, report, error, retry, rescan, refresh };
+  const governance = useCallback(
+    () => (mode === "profile" ? activeStandard()?.governance : undefined),
+    [mode],
+  );
+
+  return { status, report, error, retry, rescan, refresh, governance };
 }
 
 export function useDocumentOnlyReview(): DocumentOnlyReviewController {

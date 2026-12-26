@@ -1177,14 +1177,12 @@ export function findNumberIssues(options: LanguageCheckOptions): Finding[] {
    * is how an unrelated separator test ended up reporting this.
    */
   const rangePattern = /(?<=\d)\s*(?:[-–—]|to)\s*(?=\d)/gu;
+  /* A date's separators are not ranges; `findDateIssues` reports the date once. */
+  const dates = [...text.matchAll(/\b\d{4}([-–—])\d{1,2}\1\d{1,2}\b/gu)];
+  const insideDate = (at: number): boolean =>
+    dates.some((date) => at >= date.index && at < date.index + date[0].length);
   /*
    * Whether this match is one separator in a longer chain of digits.
-   *
-   * `2026-05-31` matches three times over — `2026-`, `-05`, `-31` — and each
-   * match is individually indistinguishable from a range. The rule therefore
-   * reported three range deviations on an ISO date and offered to rewrite its
-   * hyphens as en dashes, corrupting a date that another rule in this same file
-   * (`findDateIssues`) is simultaneously reporting as the wrong date *shape*.
    *
    * A chain is detected by looking outward: a separator is part of one when
    * either side's digit run is itself continued by another separator. A
@@ -1206,7 +1204,7 @@ export function findNumberIssues(options: LanguageCheckOptions): Finding[] {
     const start = match.index;
     if (start === undefined) return;
     const found = match[0];
-    if (isIdentifierRangeContext(text, start, start + found.length)) return;
+    if (insideDate(start) || isIdentifierRangeContext(text, start, start + found.length)) return;
     const foundTo = /(^|\s)to(\s|$)/u.test(found);
     const foundDash = found.includes("-") ? "-" : found.includes("–") ? "–" : "—";
     /*

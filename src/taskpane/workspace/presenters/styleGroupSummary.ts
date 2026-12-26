@@ -1,11 +1,12 @@
 /**
  * Document style summary rows and copy for Style group decisions (Batch 23).
  *
- * Pure presentation helpers: no rule engine, no store and no UI import. The
+ * Pure presentation helpers: no analysis engine, no store and no UI import. The
  * summary sorts non-consistent rows first and states what the document uses and
  * what the profile expects in plain language.
  */
 import type { DeterministicReviewReport } from "../../../analysis/deterministic/contracts";
+import { formLabelOf } from "../../../rules/variants";
 import type {
   ExemptionReason,
   VariantGroupStatus,
@@ -60,7 +61,9 @@ export interface StyleSummaryRow {
 }
 
 export function formLabel(summary: VariantGroupSummary, formId: string): string {
-  return summary.forms.find((form) => form.formId === formId)?.label ?? formId;
+  return (
+    summary.forms.find((form) => form.formId === formId)?.label ?? formLabelOf(summary, formId)
+  );
 }
 
 export function groupOccurrences(

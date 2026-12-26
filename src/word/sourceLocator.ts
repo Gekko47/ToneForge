@@ -8,11 +8,12 @@
  * shared/utils. It must never import ai or ui, and it must not mutate text.
  */
 
-import { runInWord, toWordRangeBounds } from "../shared/office/officeHelpers";
+import { runInWord } from "../shared/office/officeHelpers";
 import { logger } from "../shared/utils/logger";
 import { alignReviewedToRaw, locateInRawView, reviewedToRawOffset } from "../shared/utils/text";
 import type { Finding } from "../core/domain/Finding";
 import { readBodyTextViews, resolveSourceRange } from "./documentReader";
+import { selectVerifiedRange } from "./verifiedRange";
 
 export interface NavigateOptions {
   finding: Finding;
@@ -118,8 +119,7 @@ export async function navigateToFinding(options: NavigateOptions): Promise<Navig
         };
       }
 
-      const range = body.getRange("Whole") as NavigableRange;
-      if (typeof range.set !== "function") {
+      if (typeof body.getRange("Whole").set !== "function") {
         return {
           navigated: false,
           method: "unsupported" as const,
@@ -193,12 +193,20 @@ export async function navigateToFinding(options: NavigateOptions): Promise<Navig
         targetEnd = located + expected.length;
       }
 
-      /*
-       * The finding's offsets are end-exclusive; `Range.set` wants the inclusive
-       * position of the last character. Without the translation the highlight ran
-       * one character long — a finding on `"` selected `"a`.
-       */
-      range.set(toWordRangeBounds(targetStart, targetEnd));
+      const range = (await selectVerifiedRange(
+        context,
+        body,
+        views.rawText,
+        targetStart,
+        targetEnd,
+      )) as NavigableRange | undefined;
+      if (range === undefined) {
+        return {
+          navigated: false,
+          method: "unsupported" as const,
+          message: `Finding ${finding.id} could not be selected: Word did not select its exact text.`,
+        };
+      }
       if (typeof range.select !== "function") {
         return {
           navigated: false,

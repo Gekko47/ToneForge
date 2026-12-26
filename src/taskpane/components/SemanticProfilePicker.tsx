@@ -17,7 +17,7 @@ import { Button } from "@fluentui/react-components";
 import { useConfirmDialog } from "./common/ConfirmDialog";
 import { SECTION_COPY } from "../copy/sectionCopy";
 import type { ProfileSummary } from "../../core/state/profileSelectors";
-import type { ProfileRecord } from "../../core/domain/ProfileRecord";
+import { effectiveProfile, type ProfileRecord } from "../../core/domain/ProfileRecord";
 
 export interface SemanticProfilePickerProps {
   /** Every semantic profile, newest activity first. */
@@ -40,6 +40,7 @@ export default function SemanticProfilePicker({
   onDelete,
 }: SemanticProfilePickerProps): React.ReactNode {
   const { confirm, dialog } = useConfirmDialog();
+  const inUse = activeRecord === null ? null : effectiveProfile(activeRecord);
 
   /*
    * Deleting a profile is destructive and irreversible, so it confirms first
@@ -118,7 +119,9 @@ export default function SemanticProfilePicker({
 
       {activeRecord !== null && (
         <p className="tf-sub">
-          Active: {activeRecord.name}, revision {activeRecord.draft?.revision ?? 0}.
+          {inUse === null
+            ? `${activeRecord.name} has no draft or published version yet.`
+            : `Active: ${activeRecord.name}, revision ${inUse.revision}.`}
         </p>
       )}
     </section>

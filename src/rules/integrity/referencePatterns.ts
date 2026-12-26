@@ -7,7 +7,6 @@
  * rules/protection only.
  */
 import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
-import { detectQuotedRanges } from "../protection";
 
 export type TargetKind =
   "heading" | "appendix" | "schedule" | "figure" | "table" | "chart" | "plate";
@@ -84,15 +83,6 @@ export function sourceSpan(node: DocumentNode): Span | null {
 
 export function overlaps(span: Span, start: number, end: number): boolean {
   return start < span.end && end > span.start;
-}
-
-export function quotedSpans(text: string): Span[] {
-  return detectQuotedRanges(text)
-    .map((finding) => ({
-      start: finding.startOffset ?? -1,
-      end: finding.endOffset ?? -1,
-    }))
-    .filter((span) => span.start >= 0 && span.end > span.start);
 }
 
 export function overlapsQuoted(quotes: readonly Span[], start: number, end: number): boolean {

@@ -6,14 +6,9 @@
 
 import { runInWord } from "../shared/office/officeHelpers";
 import { supportsWordApiDesktop14 } from "../shared/office/requirements";
-import {
-  alignRawToReviewed,
-  splitParagraphs,
-  splitSentences,
-  countWords,
-  hashText,
-} from "../shared/utils/text";
+import { splitParagraphs, splitSentences, countWords, hashText } from "../shared/utils/text";
 import { paragraphProtectionReason } from "../rules/protection";
+import { toAcceptAllParagraph } from "./paragraphView";
 import {
   DocumentSnapshotSchema,
   type DocumentSnapshot as DocumentSnapshotSchemaType,
@@ -434,8 +429,7 @@ export async function getStructuredSnapshot(
     let analysisCursor = 0;
     let rawCursor = 0;
     const nodes: DocumentNode[] = items.map((paragraph, index) => {
-      const node = buildParagraphNode(paragraph, index, fromCollection);
-      const text = node.text ?? "";
+      const text = typeof paragraph.text === "string" ? paragraph.text : "";
       /*
        * Two coordinate spaces, kept explicit. `sourceRange.startOffset`/
        * `endOffset` are accept-all analysis offsets so they compare directly
@@ -451,18 +445,15 @@ export async function getStructuredSnapshot(
       }
       if (rawEnd === undefined) rawEnd = rawStart + text.length;
       rawCursor = rawEnd;
-      const mappedStart = alignRawToReviewed(fullText, rawText, rawStart);
-      const mappedEnd = alignRawToReviewed(fullText, rawText, rawEnd);
-      let startOffset: number;
-      let endOffset: number;
-      if (mappedStart >= 0 && mappedEnd >= mappedStart) {
-        startOffset = Math.min(mappedStart, fullText.length);
-        endOffset = Math.min(mappedEnd, fullText.length);
-      } else {
-        const locatedStart = fullText.indexOf(text, analysisCursor);
-        startOffset = locatedStart >= 0 ? locatedStart : analysisCursor;
-        endOffset = Math.min(startOffset + text.length, fullText.length);
-      }
+      const view = toAcceptAllParagraph(
+        text,
+        { fullText, rawText },
+        rawStart,
+        rawEnd,
+        analysisCursor,
+      );
+      const { startOffset, endOffset } = view;
+      const node = buildParagraphNode(paragraph, index, view.text);
       analysisCursor = Math.max(analysisCursor, endOffset);
       return {
         ...node,
@@ -519,8 +510,8 @@ export async function getStructuredSnapshot(
   });
 }
 
-function buildParagraphNode(paragraph: WordParagraphView, index: number, fromCollection: boolean) {
-  const text = typeof paragraph.text === "string" ? paragraph.text : "";
+/** `text` is the accept-all reading; the fallback id is built from the host's raw text. */
+function buildParagraphNode(paragraph: WordParagraphView, index: number, text: string) {
   /*
    * An unread style is an empty string, not `"Normal"`. Fabricating the default
    * style presented "not read" as a real value and fed the protection check a
@@ -540,12 +531,12 @@ function buildParagraphNode(paragraph: WordParagraphView, index: number, fromCol
     paragraph.styleBuiltIn ?? styleName,
   );
   const nodeType = headingMatch ? "heading" : paragraph.isListItem ? "listItem" : "paragraph";
-  const protectionReason = paragraphProtectionReason({ text, styleName });
+  const protectionReason = paragraphProtectionReason({ styleName });
   const sourcePath = `body/paragraph/${index}`;
   const nodeId = buildParagraphNodeId({
     ...(paragraph.uniqueLocalId ? { uniqueLocalId: paragraph.uniqueLocalId } : {}),
     index,
-    text,
+    text: paragraph.text ?? "",
   });
   return DocumentNodeSchema.parse({
     nodeId,
@@ -561,7 +552,6 @@ function buildParagraphNode(paragraph: WordParagraphView, index: number, fromCol
     includedInGovernance: true,
     includedInAIReview: true,
     ...(protectionReason === undefined ? {} : { protectionReason }),
-    ...(fromCollection ? {} : {}),
   });
 }
 

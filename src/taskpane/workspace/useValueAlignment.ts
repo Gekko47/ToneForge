@@ -1,7 +1,8 @@
 /** Prepare and apply *Change section 2 to 14 weeks* for the chosen value. */
 import { useCallback, useRef, useState } from "react";
 import type { ConsistencyIssue } from "../../analysis/consistency/contracts/report";
-import { goToFinding } from "../findingNavigation";
+import { activeProtection } from "../activeGovernance";
+import { goToPassage } from "./goToPassage";
 import { toFinding } from "../../analysis/consistency";
 import { messageOf, type ReportOutcome } from "./outcome";
 import type { AlignmentState } from "./presenters/substanceOptions";
@@ -97,7 +98,7 @@ export function useValueAlignment(
       if (held === undefined || !held.proposal.ok) return;
       const { proposal, issue, keep } = held;
       const refuse = (text: string): void => outcomeRef.current?.({ key, refused: true, text });
-      void applyProposedValue(proposal)
+      void applyProposedValue(proposal, activeProtection())
         .then((outcome) => {
           if (!outcome.applied) {
             refuse(outcome.refusal ?? "The change could not be applied.");
@@ -110,7 +111,13 @@ export function useValueAlignment(
             key,
             text: changedSentence(1),
             wrote: true,
-            view: () => void goToFinding(toFinding(target, () => crypto.randomUUID())),
+            view: () =>
+              void goToPassage(
+                toFinding(target, () => crypto.randomUUID()),
+                key,
+                outcomeRef.current,
+                true,
+              ),
           });
         })
         .catch((error: unknown) => refuse(messageOf(error, "The change could not be applied.")));

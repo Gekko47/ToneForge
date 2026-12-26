@@ -246,6 +246,8 @@ export const DeterministicReviewReportSchema = z.object({
   }),
   profileId: z.string().uuid(),
   profileRevision: z.number().int().positive(),
+  /** The governance policy version the review ran under, so apply can refuse another. */
+  governancePolicyRevision: z.number().int().positive().optional(),
   findings: z.array(DeterministicFindingSchema).default([]),
   groups: z.array(DeterministicFindingGroupSchema).default([]),
   /** Typed group summaries from the shared variant tally (Batch 18). */

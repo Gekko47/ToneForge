@@ -303,9 +303,8 @@ describe("revisionAdapter", () => {
 
       expect(results[0]?.applied).toBe(true);
       expect(getRange).toHaveBeenCalledWith("Whole");
-      // The change range is end-exclusive [0, 5); `Range.set` wants the inclusive
-      // last character position, so the end is 4, not 5.
-      expect(rangeMock.set).toHaveBeenCalledWith({ start: 0, end: 4 });
+      // This double reads `end` as exclusive, so the planned [0, 5) verifies as is.
+      expect(rangeMock.set).toHaveBeenCalledWith({ start: 0, end: 5 });
     });
 
     it("reports out-of-bounds ranges as per-change failures", async () => {

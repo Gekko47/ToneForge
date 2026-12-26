@@ -11,7 +11,8 @@
 import type { DocumentSnapshot, DocumentNode } from "../../core/domain/DocumentSnapshot";
 import type { FormattingParagraph, FormattingSnapshot } from "../../formatting/formattingSnapshot";
 import { hashText } from "../../shared/utils/text";
-import { blockExclusionReasons, detectMaskedRanges } from "./exclusions";
+import { quotationsByNode } from "../../rules/protection";
+import { blockExclusionReasons } from "./exclusions";
 import {
   DocumentStructureSchema,
   type DocumentStructure,
@@ -124,6 +125,7 @@ export function buildStructure(input: BuildStructureInput): DocumentStructure {
     return section;
   };
 
+  const quotations = quotationsByNode(snapshot.nodes);
   snapshot.nodes.forEach((node) => {
     if (CONTAINER_NODE_TYPES.has(node.type)) return;
     const mapped = mappedRange(node, fullText);
@@ -152,7 +154,7 @@ export function buildStructure(input: BuildStructureInput): DocumentStructure {
         analysisEnd,
       ),
       eligibility: { eligible: reasons.length === 0, reasons },
-      maskedRanges: detectMaskedRanges(text),
+      maskedRanges: (quotations.get(node)?.spans ?? []).map(({ start, end }) => ({ start, end })),
     };
     blocks.push(block);
 

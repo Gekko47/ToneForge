@@ -133,7 +133,7 @@ describe("analysis context acquisition", () => {
     expect(wordRun).toHaveBeenCalledTimes(1);
   });
 
-  it("follows the policy for quoted text instead of hard-coding immutability", async () => {
+  it("keeps a paragraph with a quotation in the review, whatever the policy", async () => {
     officeFor('He said "hello"', 1);
     const profile = createEmptyProfile("Test");
     const protectedContext = await acquireAnalysisContext({
@@ -149,14 +149,9 @@ describe("analysis context acquisition", () => {
     const paragraph = (context: typeof protectedContext) =>
       context.nodes.find((node) => node.type === "paragraph");
 
-    expect(paragraph(protectedContext)).toMatchObject({
-      editable: false,
-      includedInGovernance: false,
-      protectionReason: "quoted-text",
-    });
-    expect(paragraph(allowedContext)).toMatchObject({
-      editable: true,
-      includedInGovernance: true,
+    [protectedContext, allowedContext].forEach((context) => {
+      expect(paragraph(context)).toMatchObject({ editable: true, includedInGovernance: true });
+      expect(paragraph(context)?.protectionReason).toBeUndefined();
     });
   });
 

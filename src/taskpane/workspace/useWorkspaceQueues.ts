@@ -32,6 +32,7 @@ export function useWorkspaceQueues(options: WorkspaceQueuesOptions) {
     store,
     place: options.place,
     rescan: style.rescan,
+    governance: style.governance,
     adoptProfile: options.adoptProfile,
     canUpdateProfile: options.canUpdateProfile,
     onOutcome,

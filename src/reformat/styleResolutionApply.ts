@@ -10,15 +10,19 @@
 import type { DeterministicReviewReport } from "../analysis/deterministic/contracts";
 import { planChanges } from "../changes/planner";
 import type { Finding } from "../core/domain/Finding";
+import type { GovernanceProfile } from "../core/domain/GovernanceProfile";
 import type { ChangePlan } from "../core/domain/ChangePlan";
 import type { ProfilePatch } from "../rules/variants/types";
 import { buildResolution, type VariantManualEdit } from "../rules/variants/resolutions";
+import { applyGovernance, approvedByAuthor, planGovernance } from "./applyGovernance";
 import { applyReviewedPlan, type ApplyReviewedPlanResult } from "./orchestrator";
 
 export interface StyleResolutionRequest {
   readonly report: DeterministicReviewReport;
   readonly groupKey: string;
   readonly optionId: string;
+  /** The policy in force; without it every protected paragraph stays protected. */
+  readonly governance?: GovernanceProfile | undefined;
 }
 
 export interface StyleResolutionPlan {
@@ -74,7 +78,7 @@ export function planStyleResolution(request: StyleResolutionRequest): StyleResol
   }
   const identity = report.documentIdentity;
   const plan = planChanges({
-    findings: resolution.findings,
+    findings: approvedByAuthor(resolution.findings),
     docHash: identity.contentHash,
     baseDocId: identity.documentId,
     currentDocHash: identity.contentHash,
@@ -83,6 +87,7 @@ export function planStyleResolution(request: StyleResolutionRequest): StyleResol
     structuralHash: identity.structuralHash,
     profileId: report.profileId,
     profileRevision: report.profileRevision,
+    ...planGovernance(request),
   });
   return {
     plan,
@@ -114,6 +119,7 @@ export async function applyStyleResolution(
     plan: planned.plan,
     coverage: { complete: request.report.coverage.complete },
     skipRemainingFindingsRefresh: true,
+    ...applyGovernance(request.governance),
   });
   const changedCount = result.results.filter((entry) => entry.applied).length;
   const verified = result.applied && result.verified;

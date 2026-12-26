@@ -14,7 +14,6 @@ import {
   buildResolution,
   mergeResolutionFindings,
 } from "../../../../src/rules/variants/resolutions";
-import { planDeterministicChange } from "../../../../src/changes/deterministicChanges";
 import {
   DeterministicReviewReportSchema,
   DeterministicReviewSummarySchema,
@@ -87,30 +86,15 @@ describe("buildResolution", () => {
     expect(buildResolution(summary, "update_profile", occurrences).profilePatch).toBeUndefined();
   });
 
-  it("builds exact number changes whose planned result scans as one form", () => {
-    const text = "The figures are 1,000 and 2,000 and 3000.";
-    const { groups, occurrences } = fixture(text);
+  it("offers no change that apply would refuse for removing a figure", () => {
+    const { groups, occurrences } = fixture("The figures are 1,000 and 2,000 and 3000.");
     const summary = groupFor(groups, "numbers:separator-thousands");
+    const option = summary.resolutions.find((entry) => entry.id === "follow_document");
+    expect(option).toMatchObject({ changeCount: 0, manualCount: 1 });
     const resolution = buildResolution(summary, "follow_document", occurrences);
-    expect(resolution.manual).toEqual([]);
-    expect(resolution.findings).toHaveLength(1);
-    expect(resolution.findings[0]?.expected).toBe("3,000");
-    expect(resolution.findings[0]?.category).toBe("language.variant.numbers");
-
-    const finding = resolution.findings[0] as Finding;
-    const changes = planDeterministicChange(finding);
-    expect(changes).toHaveLength(1);
-    expect(changes[0]?.type).toBe("replaceText");
-    const change = changes[0]!;
-    const payload = change.payload as { text?: string };
-    expect(payload.text).toBe("3,000");
-    const nextText =
-      text.slice(0, change.range.start) + (payload.text ?? "") + text.slice(change.range.end);
-    const forms = new Set<string>();
-    NUMBER_DATE_ADAPTER.scanner.scan(nextText, (groupKey, formId) => {
-      if (groupKey === "numbers:separator-thousands") forms.add(formId);
-    });
-    expect([...forms]).toEqual(["comma"]);
+    expect(resolution.findings).toEqual([]);
+    expect(resolution.manual).toHaveLength(1);
+    expect(resolution.manual[0]?.reason).toContain("“3000”");
   });
 
   it("builds follow_profile changes for the single profile form and marks them policy violations", () => {
@@ -202,8 +186,8 @@ describe("buildResolution", () => {
   });
 
   it("keeps one finding per range when merging with an existing policy finding", () => {
-    const { groups, occurrences } = fixture("The figures are 1,000 and 2,000 and 3000.");
-    const summary = groupFor(groups, "numbers:separator-thousands");
+    const { groups, occurrences } = fixture("The route is 5 km, 6 km and 7 kilometres.");
+    const summary = groupFor(groups, "units:kilometre");
     const resolution = buildResolution(summary, "follow_document", occurrences);
     const resolutionFinding = resolution.findings[0]!;
     const existing: Finding = {
@@ -325,10 +309,10 @@ describe("applyStyleResolution crossing", () => {
       verified: true,
       results: [{ changeId: "change-1", applied: true }],
     });
-    const report = reportFor("The figures are 1,000 and 2,000 and 3000.");
+    const report = reportFor("The route is 5 km, 6 km and 7 kilometres.");
     const outcome = await applyStyleResolution({
       report,
-      groupKey: "numbers:separator-thousands",
+      groupKey: "units:kilometre",
       optionId: "follow_document",
     });
     expect(mocks.applyReviewedPlan).toHaveBeenCalledTimes(1);
@@ -349,10 +333,10 @@ describe("applyStyleResolution crossing", () => {
       verificationError: "Tracked editing is disabled. Enable it in Settings before applying.",
       results: [{ changeId: "change-1", applied: false, error: "Tracked editing is disabled." }],
     });
-    const report = reportFor("The figures are 1,000 and 2,000 and 3000.");
+    const report = reportFor("The route is 5 km, 6 km and 7 kilometres.");
     const outcome = await applyStyleResolution({
       report,
-      groupKey: "numbers:separator-thousands",
+      groupKey: "units:kilometre",
       optionId: "follow_document",
     });
     expect(outcome.verified).toBe(false);

@@ -26,8 +26,7 @@ const mocks = vi.hoisted(() => ({
   /*
    * The watcher is mocked so these tests can decide, deliberately, whether the
    * host reports cursor movement. What it does with each answer is covered in
-   * `selectionWatcher.test.ts`; what the *page* does is covered here, and the two
-   * cannot be answered in the same test without a real Word host.
+   * `selectionWatcher.test.ts`; what the *page* does is covered here.
    */
   watchDocumentSelection: vi.fn(),
   stopWatchingDocumentSelection: vi.fn(),
@@ -56,6 +55,7 @@ vi.mock("../../../../src/core/state/persistence", () => ({
   loadState: () => mocks.state as never,
   loadSemanticProfileRecord: (id: string) =>
     (mocks.state["semanticProfileRecords"] as Record<string, unknown>)[id] ?? null,
+  loadProfileRecord: () => null,
   saveSemanticReviewOutcome: mocks.saveSemanticReviewOutcome,
 }));
 

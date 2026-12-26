@@ -439,7 +439,7 @@ function TerminologyRow({
         <Input value={source} onChange={(_event, data) => commitSource(data.value)} />
       </Field>
       {withReplacement ? (
-        <Field label="Replacement" hint="Blank means the term is flagged, never rewritten.">
+        <Field label="Replacement" hint="Blank means the term is flagged, and Fix deletes it.">
           <Input value={replacement} onChange={(_event, data) => commitReplacement(data.value)} />
         </Field>
       ) : null}
@@ -985,7 +985,7 @@ export default function DeterministicStyleSections({
             Banned terms
           </h4>
           <p className="tf-sub" id="tf-banned-terms-hint">
-            One per line. Flagged, never rewritten.
+            One per line. Flagged; Fix deletes the word as a tracked change.
           </p>
           <Textarea
             aria-labelledby="tf-banned-terms-heading"

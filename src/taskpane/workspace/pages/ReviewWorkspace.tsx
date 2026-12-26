@@ -21,7 +21,7 @@ import { placeIn } from "../place";
 import { profilePatchForGroup } from "../presenters/styleGroupItems";
 import { buildStyleSummaryRows } from "../presenters/styleGroupSummary";
 import { buildReviewLog } from "../reviewLog";
-import type { ReportOutcome } from "../outcome";
+import { LOG_COPIED, LOG_NOT_COPIED, type ReportOutcome } from "../outcome";
 import SheetContent from "../SheetContent";
 import { isResolvedStatus, type EngineId, type ItemStatus } from "../statuses";
 import { useWorkspaceStyleReview } from "../useDocumentOnlyReview";
@@ -118,7 +118,7 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
   const onOutcome = useCallback<ReportOutcome>(
     (outcome) => {
       report(outcome);
-      if (outcome.wrote !== true) return;
+      if (outcome?.wrote !== true) return;
       void refresh();
       check();
     },
@@ -292,7 +292,7 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
                   statuses: snapshot.statuses,
                   notes: snapshot.notes,
                 }),
-              );
+              ).then((copied) => report(copied ? LOG_COPIED : LOG_NOT_COPIED));
             }}
           />
           <ListStrip

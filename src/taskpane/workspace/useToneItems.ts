@@ -1,9 +1,11 @@
 /** Put the tone result into the workspace queue and dispatch its resolutions. */
 import { useEffect, useMemo, useRef } from "react";
+import type { Finding } from "../../core/domain/Finding";
 import { toToneFindings } from "../../analysis/tone/bridge";
 import type { ToneIssue } from "../../analysis/tone/contracts/issue";
 import { buildToneView, type ToneView } from "../../analysis/tone/presentation/viewModel";
 import { goToFinding } from "../findingNavigation";
+import { goToPassage } from "./goToPassage";
 import { buildToneItems } from "./presenters/toneItems";
 import { DISMISSED, SKIPPED, type ReportOutcome } from "./outcome";
 import type { WorkspaceStore } from "./queueStore";
@@ -34,21 +36,28 @@ export function useToneItems(
       store.clear("tone");
       return;
     }
-    const goTo = async (issue: ToneIssue): Promise<void> => {
+    const targetOf = (issue: ToneIssue): Finding | undefined => {
       const { findings } = toToneFindings(
         { ...result.report, issues: [issue] },
         { fullText: result.fullText, blocks: result.blocks, identity: () => crypto.randomUUID() },
       );
-      const [finding] = findings;
-      if (finding !== undefined) await goToFinding(finding);
+      return findings[0];
+    };
+    const goTo = (issue: ToneIssue): void => {
+      const target = targetOf(issue);
+      if (target !== undefined) void goToPassage(target, issue.id, outcomeRef.current);
+    };
+    const select = async (issue: ToneIssue): Promise<void> => {
+      const target = targetOf(issue);
+      if (target !== undefined) await goToFinding(target);
     };
     const presenter = buildToneItems(view, {
-      fixMyself: (issue) => void goTo(issue),
+      fixMyself: goTo,
       ...(onReplace === undefined
         ? {}
-        : { replace: (issue: ToneIssue) => onReplace(issue, () => goTo(issue)) }),
+        : { replace: (issue: ToneIssue) => onReplace(issue, () => select(issue)) }),
       goTo: (issue, passage) =>
-        void goTo(passage === 0 ? issue : { ...issue, evidence: issue.comparisonEvidence }),
+        goTo(passage === 0 ? issue : { ...issue, evidence: issue.comparisonEvidence }),
       skip: (issue) => {
         store.setStatus(issue.id, "acknowledged");
         outcomeRef.current?.({ key: issue.id, text: SKIPPED, undo: true });

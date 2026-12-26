@@ -20,7 +20,6 @@ import { deterministicProfileOf, type StyleProfile } from "../../core/domain/Sty
 import { resolveResolvedPolicy, type ResolvedPolicy } from "../../core/domain/ResolvedPolicy";
 import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
 import type { Finding } from "../../core/domain/Finding";
-import type { AnalysisContext } from "../analysisContext";
 import { unifyFindings } from "../unifiedFindings";
 import {
   asDeterministicFinding,
@@ -40,6 +39,8 @@ import {
 import { buildDeterministicCoverage } from "./coverage";
 import { allRules, ruleByCategory, type DeterministicRule, type RuleGroup } from "./ruleRegistry";
 import * as ruleMetadata from "./ruleMetadata";
+import { breakAtCells, cellBoundaries, clearOfCells, restrictedRuleContext } from "./ruleScope";
+import { withholdRefusedFixes } from "./refusedFixes";
 import { buildVariantReport } from "./variantReport";
 
 /**
@@ -208,13 +209,8 @@ export async function runDeterministicReview(
   const { context } = options;
 
   /*
-   * The profile and policy checks come first, before anything about the text.
-   *
-   * They used to sit below the empty-document early return, so an empty document
-   * skipped them entirely: a semantic profile produced a report attributed to a
-   * deterministic standard the user never chose, and a `resolvedPolicy` resolved
-   * from a *different* profile was applied without complaint. The document's
-   * emptiness says nothing about which profile is legitimate.
+   * The profile and policy checks come first, before anything about the text: an
+   * empty document says nothing about which profile is legitimate.
    */
   assertDeterministicProfile(context.profile);
   const policy =
@@ -289,13 +285,17 @@ export async function runDeterministicReview(
   const examinedNodes = allNodesExamined
     ? context.nodes
     : context.nodes.filter((node) => examinedNodeIdSet.has(node.nodeId));
+  const cells = cellBoundaries(context.text, context.nodes);
   const ruleContext: DeterministicRuleContext = {
     /*
      * Rules see only what this run examined. A narrowed review that still handed
      * them the full document text and every acquired node would produce findings
      * outside the examined scope while reporting that scope as partial.
      */
-    context: allNodesExamined ? context : restrictedRuleContext(context, examinedNodes),
+    context: breakAtCells(
+      allNodesExamined ? context : restrictedRuleContext(context, examinedNodes),
+      cells,
+    ),
     profile,
     policy,
     examinedNodes,
@@ -328,7 +328,9 @@ export async function runDeterministicReview(
       ),
   )
     .filter((finding) => findingWithinExaminedScope(finding, examinedNodes, allNodesExamined))
-    .filter(keptOutsideProtectedText(context.nodes));
+    .filter(keptOutsideProtectedText(context.nodes, policy.governance))
+    .filter(clearOfCells(cells))
+    .map(withholdRefusedFixes(policy, context.nodes));
   const findings = narrowAll(unifyFindings({ deterministic: scopedFindings, formatting: [] }));
 
   return buildReport({
@@ -340,70 +342,6 @@ export async function runDeterministicReview(
     examinedNodeIds,
     ruleContext,
   });
-}
-
-/**
- * A context whose text and nodes are limited to the examined span.
- *
- * When the examined nodes carry document offsets, unexamined characters are
- * replaced with spaces so offsets stay document-absolute and no rule can match
- * text outside the run's scope.
- */
-function restrictedRuleContext(
-  context: AnalysisContext,
-  examinedNodes: readonly DocumentNode[],
-): AnalysisContext {
-  const ranges = examinedNodes.flatMap((node) => {
-    const source = node.sourceRange;
-    if (
-      source?.startOffset === undefined ||
-      source.endOffset === undefined ||
-      source.endOffset <= source.startOffset
-    ) {
-      return [];
-    }
-    return [
-      {
-        start: Math.max(0, Math.min(context.text.length, source.startOffset)),
-        end: Math.max(0, Math.min(context.text.length, source.endOffset)),
-      },
-    ];
-  });
-  const restrictedText =
-    ranges.length > 0
-      ? context.text
-          .split("")
-          .map((character, index) =>
-            ranges.some((range) => index >= range.start && index < range.end) ? character : " ",
-          )
-          .join("")
-      : examinedNodes
-          .map((node) => node.text ?? "")
-          .filter((text) => text.length > 0)
-          .join("\n");
-  const examinedIds = new Set(examinedNodes.map((node) => node.nodeId));
-  const examinedSourcePaths = new Set(examinedNodes.map((node) => node.sourcePath));
-  const inScope = (item: {
-    nodeId?: string | undefined;
-    sourcePath?: string | undefined;
-  }): boolean =>
-    (item.nodeId !== undefined && examinedIds.has(item.nodeId)) ||
-    (item.sourcePath !== undefined && examinedSourcePaths.has(item.sourcePath));
-  const restrictedFormatting = {
-    ...context.formatting,
-    text: restrictedText,
-    fullText: restrictedText,
-    paragraphs: context.formatting.paragraphs.filter((paragraph) => inScope(paragraph)),
-    tables: (context.formatting.tables ?? []).filter((table) => inScope(table)),
-    sections: (context.formatting.sections ?? []).filter((section) => inScope(section)),
-    headersFooters: (context.formatting.headersFooters ?? []).filter((item) => inScope(item)),
-  };
-  return {
-    ...context,
-    text: restrictedText,
-    nodes: examinedNodes,
-    formatting: restrictedFormatting,
-  };
 }
 
 /** Whether a finding lands inside the nodes or source ranges this run examined. */
@@ -535,6 +473,7 @@ function buildReport(input: {
     documentIdentity: input.context.identity,
     profileId: input.profile.id,
     profileRevision: input.profile.revision,
+    governancePolicyRevision: input.policy.governance.version,
     findings: input.findings,
     groups: groupFindings(input.findings, protectedNodeIds),
     variantGroups: variantReport?.variantGroups ?? [],

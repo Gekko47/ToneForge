@@ -13,7 +13,7 @@ import {
 
 const mocks = vi.hoisted(() => ({
   provider: undefined as unknown,
-  goTo: vi.fn(async () => undefined),
+  goTo: vi.fn(async () => ({ moved: true, refused: false })),
   apply: vi.fn(),
   suggest: vi.fn(),
 }));

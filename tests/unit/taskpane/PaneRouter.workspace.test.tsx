@@ -216,9 +216,8 @@ describe("PaneRouter workspace route", () => {
     expect(await showSkipped(user)).toBeInTheDocument();
 
     mocks.state = baseState(true);
+    // The profile arrives while the review is open, and the pane stays there.
     act(() => storeHarness.notify());
-    await findHome();
-    await openDestination("Review document");
     expect(
       await screen.findByRole("heading", { level: 1, name: "Review document" }, LAZY_PAGE),
     ).toBeInTheDocument();

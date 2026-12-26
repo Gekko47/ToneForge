@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   blockExclusionReasons,
-  detectMaskedRanges,
   styleExclusionReason,
 } from "../../../../src/analysis/structure/exclusions";
 
@@ -75,14 +74,5 @@ describe("structure exclusion reasons", () => {
       "style:Quote",
       "empty",
     ]);
-  });
-
-  it("returns inline quote spans node-relative and keeps the block eligible", () => {
-    const text = 'He said "alpha" then "beta" here.';
-    expect(detectMaskedRanges(text)).toEqual([
-      { start: 8, end: 15 },
-      { start: 21, end: 27 },
-    ]);
-    expect(detectMaskedRanges("No quotations.")).toEqual([]);
   });
 });

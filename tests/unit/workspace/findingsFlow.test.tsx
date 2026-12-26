@@ -164,7 +164,7 @@ beforeEach(() => {
   window.localStorage.clear();
   seedProfile();
   mocks.text = DOUBLED;
-  mocks.goToFinding.mockReset();
+  mocks.goToFinding.mockReset().mockResolvedValue({ moved: true, refused: false });
   mocks.propose.mockReset();
   mocks.propose.mockResolvedValue({
     ok: true,

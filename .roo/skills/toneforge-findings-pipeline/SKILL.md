@@ -18,7 +18,7 @@ findings → labels, grouping → coverage gate
 
 ## Invariants
 
-1. Ranges are half-open `[start, end)`; only `toWordRangeBounds` converts them.
+1. Ranges are half-open `[start, end)`; only `selectVerifiedRange` turns them into a Word range.
 2. Planning is pure: no Office, store or model.
 3. `actionable: false` produces no change. Do not invent one to improve a count.
 4. A conflict, stale plan, failed precondition or protected range is an explicit
@@ -39,7 +39,7 @@ findings → labels, grouping → coverage gate
 | Staleness        | `src/changes/staleGuard.ts`                      | The document changed since planning       |
 | Revision overlap | `src/changes/revisionOverlap.ts`                 | A tracked revision already owns the range |
 | Approval         | `src/changes/approvalPolicy.ts`                  | Explicit approval is missing              |
-| Protection       | `src/rules/protection.ts` and the orchestrator   | The range is protected                    |
+| Protection       | `src/rules/protection.ts`, `quotationGuard.ts`   | Protected range, or quoted words change   |
 | Preservation     | `src/analysis/semantic/preservationValidator.ts` | A protected fact would be lost            |
 
 ## The reviewed crossings into apply

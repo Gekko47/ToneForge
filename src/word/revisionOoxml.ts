@@ -87,7 +87,8 @@ function insMarkup(id: number, ctx: RevisionMarkupContext, text: string): string
 
 /**
  * Build the single `<w:p>` body paragraph carrying the tracked revision runs,
- * or `null` for formatting-only changes.
+ * or `null` for deletions and formatting-only changes. A deletion has no
+ * markup: an empty `<w:ins>` run reaches the document as an inserted space.
  *
  * `replaceText` emits **only** the `<w:ins>` of the new text. It is inserted
  * with `InsertLocation.replace`, which already removes the target range — and
@@ -105,13 +106,6 @@ function buildRevisionParagraph(change: Change, ctx: RevisionMarkupContext): str
     case "replaceText": {
       const newText = String(change.payload.text ?? "");
       return "<w:p>" + insMarkup(ctx.nextId(), ctx, newText) + "</w:p>";
-    }
-    case "deleteRange": {
-      // Route through Replace with empty inserted content so the target range
-      // is replaced by nothing (a deletion). This creates the tracked deletion
-      // via the replace mechanism, preserving the signed-in user as the author,
-      // rather than emitting a second delMarkup which would double-track.
-      return "<w:p>" + insMarkup(ctx.nextId(), ctx, "") + "</w:p>";
     }
     default:
       return null;
@@ -190,7 +184,8 @@ export function wrapInFlatOpcPackage(bodyXml: string): string {
 /**
  * Build the OOXML markup for a tracked revision of this change.
  *
- * Returns `null` for formatting-only changes — those stay on the native
+ * Returns `null` for deletions, which the adapter writes with `insertText`, and
+ * for formatting-only changes — those stay on the native
  * formatting setters and are authored as the signed-in user (documented
  * limitation; see the plan's "Risks and honest limits").
  *

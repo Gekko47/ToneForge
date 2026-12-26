@@ -23,7 +23,7 @@ import {
   saveProfileRecord,
   setActiveProfile,
 } from "../../core/state/index";
-import { effectiveProfile, updateDraft, type ProfileRecord } from "../../core/domain/ProfileRecord";
+import { editableProfile, updateDraft, type ProfileRecord } from "../../core/domain/ProfileRecord";
 import { revisionProfiles, selectAllProfiles } from "../../core/state/profileSelectors";
 import VersionDiff from "./VersionDiff";
 import DeterministicStyleSections from "./DeterministicStyleSections";
@@ -41,7 +41,7 @@ export { buildCandidate, profileToValues, sameEditableSnapshot, validateValues }
 import { DisclosurePanel, StickyActionBar, useConfirmDialog } from "./common";
 import type { WordCapabilities } from "../../word/capabilityProbe";
 import { SECTION_COPY } from "../copy/sectionCopy";
-import { useShellAnnouncementOnChange } from "../shell/announcementContext";
+import { useShellAnnouncementOnChange, useShellAnnouncer } from "../shell/announcementContext";
 
 const useEditorNoteStyles = makeStyles({
   root: {
@@ -64,25 +64,6 @@ interface ProfileEditorState {
   error: string | null;
 }
 
-// The `term: replacement` parser lives in `settings/terminologyText` so the
-// governance policy editor cannot ship a second, subtly different one.
-
-/*
- * The layout objects that used to live here are gone (S6).
- *
- * `sectionStyle` and `sectionHeadingStyle` were the D-5 defect in miniature: an
- * inline `fontSize: 20` that no theme token could reach, no stylesheet rule could
- * override on load order, and the lint guard did not catch — it bans colour
- * literals, and a font size is not a colour. The border had already been fixed
- * once, from a pasted `#edebe9` to `var(--tf-border)`, and the fix only reached
- * that one declaration because the other three lived in JavaScript where the
- * stylesheet could not see them.
- *
- * The action rows now use `.tf-editor-actions` in `taskpane.css`; the unused
- * panel, grid and single-button rules were deleted with the dead legacy CSS
- * (S15-F08).
- */
-
 function dropdownValue(optionValue: string | undefined): string | null {
   return typeof optionValue === "string" ? optionValue : null;
 }
@@ -91,7 +72,7 @@ function initialContext(): ProfileEditorState {
   const state = loadState();
   const recordId = state.activeProfileId;
   const record = recordId ? loadProfileRecord(recordId) : null;
-  const persisted = record ? effectiveProfile(record) : null;
+  const persisted = record ? editableProfile(record) : null;
   const profile =
     persisted ?? selectAllProfiles(state)[0] ?? createEmptyProfile("Untitled style profile");
 
@@ -111,18 +92,11 @@ function initialContext(): ProfileEditorState {
   };
 }
 
-/*
- * `option` is gone.
- *
- * It existed to build the `IDropdownOption` list for the Typography panel, which
- * moved into `DeterministicStyleSections` — there, a closed set is rendered by
- * `EnumSelect` as plain `[value, label]` pairs and needs no Fluent option object.
- * The House style panel's `TextField`s and `Toggle` never used it.
- */
-
 export interface ProfileEditorProps {
   /** Called after a save so the page can refresh its own record state. */
   onRecordSaved?: (record: ProfileRecord) => void;
+  /** The stored draft's revision; a recall or discard elsewhere on the page changes it. */
+  draftRevision?: number | undefined;
   /**
    * The probed capabilities, forwarded to the deterministic sections.
    *
@@ -131,6 +105,9 @@ export interface ProfileEditorProps {
    * permanent answer here, so no section could ever carry its marking.
    */
   capabilities?: WordCapabilities | null;
+  /** When this profile was saved, if the save itself remounted the editor. */
+  initialSavedAt?: string | null;
+  onSaved?: (at: string | null) => void;
 }
 
 function RevisionHistoryDisclosure({
@@ -159,9 +136,15 @@ function RevisionHistoryDisclosure({
 
 export default function ProfileEditor({
   onRecordSaved,
+  draftRevision,
   capabilities = null,
+  initialSavedAt = null,
+  onSaved,
 }: ProfileEditorProps = {}): React.ReactNode {
-  const [context, setContext] = React.useState<ProfileEditorState>(initialContext);
+  const [context, setContext] = React.useState<ProfileEditorState>(() => ({
+    ...initialContext(),
+    savedAt: initialSavedAt,
+  }));
   const { confirm, dialog } = useConfirmDialog();
   const {
     baseProfile,
@@ -188,6 +171,20 @@ export default function ProfileEditor({
   const derivedDirty = !sameEditableSnapshot(draftProfile, savedProfile ?? draftBaseProfile);
   const savedMessage = savedAt !== null && error === null ? "Profile saved." : null;
   useShellAnnouncementOnChange(savedMessage);
+  const announce = useShellAnnouncer();
+  // The save that remounted this editor could not speak for itself.
+  React.useEffect(() => {
+    if (initialSavedAt !== null) announce("Profile saved.");
+  }, []);
+
+  // Follow the stored draft, but never over edits the user has not saved.
+  React.useEffect(() => {
+    if (derivedDirty) return;
+    setContext((prev) => {
+      const stored = initialContext();
+      return stored.savedProfile?.revision === prev.savedProfile?.revision ? prev : stored;
+    });
+  }, [draftRevision]);
 
   async function confirmDiscardChanges(): Promise<boolean> {
     if (!derivedDirty) return true;
@@ -304,7 +301,7 @@ export default function ProfileEditor({
 
   async function selectProfile(profileId: string): Promise<void> {
     const record = loadProfileRecord(profileId);
-    const selected = record ? effectiveProfile(record) : null;
+    const selected = record ? editableProfile(record) : null;
     if (!selected) {
       return;
     }
@@ -380,8 +377,9 @@ export default function ProfileEditor({
     }
     setActiveProfile(record.id);
     onRecordSaved?.(record);
+    onSaved?.(updatedAt);
 
-    const profile = record.draft ?? effectiveProfile(record);
+    const profile = editableProfile(record);
     if (!profile) return;
 
     setContext((prev) => ({

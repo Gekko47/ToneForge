@@ -214,7 +214,7 @@ describe("getStructuredSnapshot", () => {
     }
   });
 
-  it("tags quoted paragraphs with the quoted-text protection reason", async () => {
+  it("does not mark a whole paragraph as protected for a quotation in it", async () => {
     const text = 'He said "leave it alone".';
     setWord({
       run: async (func: (context: unknown) => Promise<unknown>) =>
@@ -244,7 +244,8 @@ describe("getStructuredSnapshot", () => {
 
     const snapshot = await getStructuredSnapshot();
     const paragraph = snapshot.nodes.find((node) => node.type === "paragraph");
-    expect(paragraph?.protectionReason).toBe("quoted-text");
+    expect(paragraph?.text).toBe(text);
+    expect(paragraph?.protectionReason).toBeUndefined();
   });
 
   it("tags caption-styled paragraphs with the caption protection reason", async () => {

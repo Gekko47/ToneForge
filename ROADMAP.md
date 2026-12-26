@@ -459,7 +459,7 @@ true`, `Office.context.diagnostics.version` is `"16.0.20625.20232"`, and break
 
 ### Findings labels, range bounds, and reviewed/raw relocation — 2026-10-19
 
-Recorded under ADR-0155 and ADR-0156. Current baseline: **4447 tests pass**
+Recorded under ADR-0155 and ADR-0156 (since superseded by ADR-0174). Current baseline: **4447 tests pass**
 across **286 files**, global coverage **93.83% lines/statements**, **84.45%
 branches**, and **95.80% functions**; all thirteen stages of `npm run verify`
 are green, build and manifest included.
@@ -471,11 +471,11 @@ are green, build and manifest included.
   camelCase leaf renders as a sentence rather than a run-together word. A test
   requires a name for every rule and category and refuses an entry for one that
   does not exist.
-- **A half-open range is made inclusive at the `Range.set` boundary** (ADR-0156).
-  Findings and `Change` ranges are `[start, end)`; Word's `range.set` reads `end`
-  as the position of the last character. Both `Range.set` sites now route through
-  [`toWordRangeBounds()`](src/shared/office/officeHelpers.ts), so a one-character
-  finding no longer selects two.
+- **A range is read back before it is written** (ADR-0174, superseding ADR-0156).
+  Findings and `Change` ranges are `[start, end)`; how Word's `range.set` reads
+  `end` is not established. [`selectVerifiedRange`](src/word/verifiedRange.ts)
+  tries both readings and keeps only a range whose text matches, otherwise
+  nothing is selected or changed. Shared by navigation and apply.
 - **A reviewed offset is reconciled into the raw view before relocation.** The
   accept-all view omits tracked deletions the raw view still holds, so a repeated
   needle (`"`) could drift onto an earlier live quote and the intended one was
@@ -490,9 +490,11 @@ are green, build and manifest included.
   returns in place of an omitted key. A valid response was refused, the repair
   path ran, and a review cost three model calls. `.nullish()` accepts both.
 
-Open: the Word-host gate remains open per ADR-0051. The `Range.set` inclusive
-reading is evidenced on the reporting host and pinned by a unit test; the
-`word-host-evidence` gate is the human step in
+Open: the Word-host gate remains open per ADR-0051. The ADR-0174 range check
+was exercised by an agent on one desktop Word build, where `end` measured as
+exclusive, and insertions, deletions and quotation marks were then exercised
+on the same build (ADR-0175 to ADR-0182). No other host was exercised.
+The run and procedure are in
 [`docs/manual-verification.md`](docs/manual-verification.md).
 
 ### Phase dependency graph

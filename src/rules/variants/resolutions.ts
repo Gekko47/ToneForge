@@ -10,9 +10,10 @@
  */
 import { v4 as uuidv4 } from "uuid";
 import type { DeterministicClassification, Finding } from "../../core/domain/Finding";
-import { READ_ONLY_PARAGRAPH_REASON } from "../protection";
+import { READ_ONLY_TEXT_REASON } from "../protection";
 import type { ProfilePatch, VariantFamily, VariantOccurrence } from "./types";
 import {
+  renderOccurrence,
   rendersGroupExactly,
   type VariantFamilyAdapter,
   type VariantRenderContext,
@@ -67,6 +68,15 @@ function groupOccurrences(
       occurrence.family === summary.family &&
       occurrence.exempt === undefined,
   );
+}
+
+/** A form's name for the author, also when the document never uses that form. */
+export function formLabelOf(
+  summary: Pick<VariantGroupSummary, "family" | "groupKey">,
+  formId: string,
+  adapter: VariantFamilyAdapter | undefined = adapterFor(summary.family, VARIANT_ADAPTERS),
+): string {
+  return adapter?.formLabel?.(formId, summary.groupKey) ?? formId;
 }
 
 function targetForm(summary: VariantGroupSummary, optionId: string): string | null {
@@ -126,7 +136,7 @@ function resolutionFinding(input: {
     classification,
     rendersExactly: adapter !== undefined && rendersGroupExactly(adapter, summary.groupKey),
   });
-  const targetLabel = adapter?.formLabel?.(targetFormId, summary.groupKey) ?? targetFormId;
+  const targetLabel = formLabelOf(summary, targetFormId, adapter);
   return {
     id: uuidv4(),
     kind: "deterministic",
@@ -178,10 +188,10 @@ function buildForTarget(input: {
     if (occurrence.formId === targetFormId) return;
     const rendered =
       occurrence.readOnly === true
-        ? { manual: READ_ONLY_PARAGRAPH_REASON }
+        ? { manual: READ_ONLY_TEXT_REASON }
         : adapter === undefined
           ? { manual: "No renderer is available for this style family." }
-          : adapter.render(occurrence, targetFormId, context);
+          : renderOccurrence(adapter, occurrence, targetFormId, context);
     if ("exact" in rendered) {
       findings.push(
         resolutionFinding({

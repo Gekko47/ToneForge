@@ -9,7 +9,8 @@
  */
 
 import { mayReplaceNumber } from "./authorisedValueChange";
-import { runInWord, toWordRangeBounds } from "../shared/office/officeHelpers";
+import { runInWord } from "../shared/office/officeHelpers";
+import { isTargetSelectable, selectVerifiedRange, UNSELECTABLE_TARGET } from "./verifiedRange";
 import { ChangePlanSchema, type ChangePlan } from "../core/domain/ChangePlan";
 import { type Change, type ChangeRange } from "../core/domain/Change";
 import { matchesChangePrecondition, validateChangePreconditions } from "../changes/preconditions";
@@ -29,6 +30,8 @@ import { type WordCapabilities } from "./capabilityProbe";
 import { resolveBreakEnums } from "./breakEnums";
 import { underlineFlag } from "./formattingReader";
 import { isProtectedNode } from "../rules/protection";
+import { changeKeepsQuotations, protectsQuotations } from "../rules/quotationGuard";
+import { droppedLiterals } from "../shared/utils/preservation";
 import type { DocumentNode } from "../core/domain/DocumentSnapshot";
 import type { GovernanceProfile } from "../core/domain/GovernanceProfile";
 
@@ -178,12 +181,6 @@ function orderChanges(changes: readonly Change[]): Change[] {
     remaining.splice(remaining.indexOf(next), 1);
   }
   return ordered;
-}
-
-function preservationLiterals(text: string): string[] {
-  const matches =
-    text.match(/(?:https?:\/\/\S+|\b\d{4}-\d{2}-\d{2}\b|\b\d+(?:\.\d+)?%?\b|\b[A-Z]{2,}\b)/g) ?? [];
-  return Array.from(new Set(matches));
 }
 
 export interface RevisionResult {
@@ -473,16 +470,15 @@ export async function applyChangePlan(
         change.precondition?.kind === "text" &&
         (change.range.unit === undefined || change.range.unit === "character") &&
         (change.precondition.expectedText.length > 0 || change.range.start === change.range.end);
-      if (verifiedByText) {
-        /*
-         * A located text target is verified by construction: it was found by
-         * the recorded text. A second read would only re-measure the same bytes.
-         */
-        preconditionResults.push({ change, matches: true });
-      } else {
-        const preResult = await verifyLivePrecondition(change);
-        preconditionResults.push({ change, ...preResult });
+      // A located text target needs no second read: it was found by the recorded text.
+      let result = verifiedByText ? { matches: true } : await verifyLivePrecondition(change);
+      if (
+        result.matches &&
+        !(await isTargetSelectable({ ...change.range, start: located.start, end: located.end }))
+      ) {
+        result = { matches: false, reason: UNSELECTABLE_TARGET };
       }
+      preconditionResults.push({ change, ...result });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       preconditionResults.push({ change, matches: false, reason: message });
@@ -853,21 +849,7 @@ async function applySingleChange(change: Change): Promise<void> {
       case "deleteRange": {
         requireVerifiedCapability(change.id, "supportsReplaceText", "deleteRange");
         const range = await getRangeByChange(context, change.range);
-        if (
-          STAGE_01_CAPABILITIES?.supportsInsertOoxml === true &&
-          typeof range.insertOoxml === "function"
-        ) {
-          let nextId = 1;
-          const markup = buildTrackedRevisionOoxml(change, {
-            author: TONE_FORGE_REVISION_AUTHOR,
-            date: new Date().toISOString(),
-            nextId: () => nextId++,
-          });
-          if (markup !== null) {
-            range.insertOoxml!(markup, resolveInsertLocation());
-            break;
-          }
-        }
+        // Never OOXML: Word turns its empty inserted run into a space.
         range.insertText("", "Replace");
         break;
       }
@@ -1024,9 +1006,9 @@ function resolveInsertLocation(): Office.InsertLocation {
 /**
  * Resolve a Range by character offset within the document body.
  *
- * Uses the documented Word JavaScript API: `body.getRange("Whole")` returns
- * a Range covering the entire body, then `range.set({ start, end })`
- * (WordApiDesktop 1.4) narrows it to the planner's character offsets.
+ * Character offsets are narrowed with `range.set({ start, end })`
+ * (WordApiDesktop 1.4) and checked against the text before anything is written
+ * (`./verifiedRange`).
  * Bounds are validated against the loaded body text before narrowing so
  * out-of-range plans fail with a clear per-change error instead of a host
  * exception.
@@ -1067,15 +1049,10 @@ async function getRangeByChange(
   if (range.unit === "section") {
     throw new Error("Section-unit changes are not yet resolvable by the Word adapter");
   }
-  const whole = body.getRange("Whole");
-  /*
-   * The change's offsets are raw coordinates — the analysis locates them in
-   * `body.text`, the same space `range.set()` counts, so no view translation is
-   * needed. The plan's range is half-open and `Range.set` counts the same way
-   * (`end` is one past the last character), so it is handed over unchanged.
-   */
-  whole.set(toWordRangeBounds(range.start, range.end));
-  return whole;
+  // Offsets are raw `body.text` coordinates, where the analysis located them.
+  const verified = await selectVerifiedRange(context, body, text, range.start, range.end);
+  if (!verified) throw new Error(UNSELECTABLE_TARGET);
+  return verified;
 }
 
 /** A change's target located in the live document, in `body.text` offsets. */
@@ -1559,17 +1536,16 @@ export function validatePlanBeforeApply(
         problems.push(
           `Change ${change.id} targets protected range: ${protectedNode.protectionReason ?? protectedNode.type}`,
         );
+      } else if (
+        protectsQuotations(policy) &&
+        !resolvedNodes.every((node) => changeKeepsQuotations(change, node, nodes))
+      ) {
+        problems.push(`Change ${change.id} targets protected range: quoted-text`);
       }
     });
   }
   plan.changes.forEach((change) => {
-    /*
-     * Either kind of precondition carries the text the document is expected to
-     * hold: a `text` precondition states it outright, and a `node` precondition —
-     * which is what a paragraph-unit write must use — states it as
-     * `expectedText`. Reading only the first kind would have made the check skip
-     * every paragraph-unit write, which is the shape the semantic path prefers.
-     */
+    // Both kinds carry the expected text; a paragraph-unit write uses `node`.
     const original =
       change.precondition?.kind === "text"
         ? change.precondition.expectedText
@@ -1578,8 +1554,8 @@ export function validatePlanBeforeApply(
           : undefined;
     const proposed = change.type === "deleteRange" ? "" : change.payload["text"];
     if (typeof original !== "string" || typeof proposed !== "string") return;
-    const missing = preservationLiterals(original).filter(
-      (literal) => !proposed.includes(literal) && !mayReplaceNumber(change, literal),
+    const missing = droppedLiterals(original, proposed).filter(
+      (literal) => !mayReplaceNumber(change, literal),
     );
     if (missing.length > 0) {
       problems.push(`Change ${change.id} would remove preserved content: ${missing.join(", ")}`);

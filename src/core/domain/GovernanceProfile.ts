@@ -459,6 +459,8 @@ export const GovernanceRuleSchema = z.object({
  */
 export function sourceMatchesCategory(source: string, category: string): boolean {
   if (source === category) return true;
+  // The document-wide quote and dash checks are typography to the author.
+  if (source === "typography" && category === "language.variant.typography") return true;
   return !source.includes(".") && category.startsWith(`${source}.`);
 }
 
@@ -480,11 +482,8 @@ export function ruleForSource(
  */
 export function scopeForSource(source: GovernanceRule["source"]): GovernanceRule["scope"] {
   /*
-   * No `houseStyle.` branch: `GOVERNANCE_RULE_SOURCES` is a closed list and no
-   * entry begins with `houseStyle.` — the legacy `houseStyle.capitalization.titleCase`
-   * category was deleted under E7 (ADR-0129) and never was a governance source.
-   * A branch no source can reach is a claim of coverage the function does not
-   * provide, which is the defect this module's doc comment above warns about.
+   * No `houseStyle.` branch: no entry in the closed `GOVERNANCE_RULE_SOURCES`
+   * begins with it (ADR-0129), so the branch would claim coverage it lacks.
    */
   if (source === "typography") return "typography";
   if (source === "formatting") return "formatting";

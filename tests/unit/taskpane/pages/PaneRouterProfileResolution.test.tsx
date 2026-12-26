@@ -216,6 +216,14 @@ describe("Dashboard profile resolution", () => {
     ).toBeInTheDocument();
     const regionBefore = document.querySelector('[data-shell-announcement="true"]');
     expect(regionBefore).not.toBeNull();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Open navigation" }));
+    await user.click(
+      within(screen.getByRole("navigation", { name: "Task pane navigation" })).getByRole("button", {
+        name: "Home",
+      }),
+    );
+    await findHome();
 
     const profile = StyleProfileSchema.parse(createEmptyProfile("Transition profile"));
     const record = createRecord(profile.id, profile.name, profile.createdAt, profile);

@@ -1448,3 +1448,84 @@ add-in-to-provider path).
 6. A screen reader speaks each outcome while a sheet is open.
 7. _Fix it myself_ and _Go to_ select the right passage; a quick fix is one tracked change.
 8. Word on Mac and Word on the web.
+
+## Open gate — the range is read back before a write (ADR-0174)
+
+**Partly exercised by an agent, not closed.** Use a throwaway copy of a document, and record the host,
+build and result of each step. Repeat per host.
+
+Agent-assisted run, 2026-12-25, desktop Word 16.0.20625.20254 on Windows, temporary add-in document,
+no style profile, driven through the pane's own buttons:
+
+- `Range.set` measured: `end` is exclusive. For "color", the exclusive bounds read back `color` and
+  the inclusive ones `colo`. Equal bounds read back as empty.
+- Seven tracked replacements in five applies, each with the exact deletion and insertion and no
+  warning: `color` → `colour` twice, `–` → `—` twice, `organize`, `analyze` and `finalized` once each.
+  They ran after earlier tracked changes. The rest of the text and the original view were unchanged.
+- _Go to_ selected exactly `color`, and exactly one `"`.
+- Not exercised in that run: steps 6, 7 and 9, a quotation mark, deletions and a British profile.
+
+Second agent-assisted run, same day, host and driver, with a British style profile made in the pane:
+
+- Defects found and then retested: a deletion left an inserted space (ADR-0177), a closing single
+  quote was written as an opening one (ADR-0176), table cell boundaries were offered as tabs
+  (ADR-0178), and words after a tracked change were missed on rescan (ADR-0175), including in the
+  final paragraph, whose range ends one past `body.text`.
+- Exact after the fixes: insertions (also beside tracked deletions, in the final paragraph, and
+  with _Fix all_), deletions, straight-to-curly apostrophes, single quotes and one closing double
+  quote, spelling groups across table cells and the final paragraph. Word's own accept-all gave the
+  text the pane showed, and reject-all restored the original.
+- Refusals changed nothing: a document edited after the scan, tracked editing off, and step 9, which
+  was forced by shifting `Range.set` in the page rather than met naturally.
+- _Go to_ selected each of five passages in one group.
+- Not exercised: a paragraph mark inside a deletion, Tone, Substance and selection review with a
+  model, ribbon and context-menu commands, Word on Mac and Word on the web.
+
+Third agent-assisted run, same day, host and driver, for ADR-0179:
+
+- The first profile save stayed on the profile page and announced "Profile saved."
+- An ISO date and a banned acronym were reported once each without a fix, the acronym with its reason.
+  `centre(((annex)))` became `centre (((annex)))`, and the spelling choice named the British form.
+- With quotation protection on, a double space beside `"yes"` was not offered. After it was turned off
+  in Governance the review ran again by itself, and the fix was applied exactly.
+- After an edit made behind the pane, a fix was refused, the text was unchanged and the earlier success
+  message was gone. _Go to_ reported a failure forced by making `Word.run` reject, then selected `very`.
+- _Copy review log_ confirmed, and a published Tone profile was still published after a reload.
+- Not exercised live: Tone recall, restore and discard, and switching between two style profiles.
+
+Fourth agent-assisted run, same day, host and driver, for ADR-0180:
+
+- With protection on, a banned word and a double space inside “…” were not offered; the same faults in
+  the next paragraph were.
+- A typography rule with auto-fix off kept the findings, removed their fixes and named the rule. With
+  auto-fix on, the fix was applied exactly.
+- The style editor reopened on a draft newer than the published version. After a switch between two
+  profiles the revision panel and _Publish draft_ acted on the chosen one, and a recall showed at once.
+- Not exercised live: Tone and Substance replacements under a policy with protection off.
+
+Fifth agent-assisted run, same day, host and driver, for ADR-0181, with no style profile:
+
+- In `They said “the color is fine” about the color today.` the quoted `color` was counted as not
+  checked. The other was offered, and applied as exactly one deletion and one insertion.
+- Not exercised live: restyling the marks, a rewrite that carries a quotation over, and the refusals.
+
+Sixth agent-assisted run, 2026-12-26, same host and driver, for ADR-0182, with no style profile:
+
+- A ‘…’ quotation over three paragraphs held `color` once in each. All three were counted as quoted;
+  the one after the closing mark was offered and applied as one deletion and one insertion.
+- Not exercised live: double marks over several paragraphs, repeated opening marks, and the refusals.
+
+1. New blank document. Type `The color is red. The flavor is mild.` and press Enter.
+2. Choose a profile whose spelling is British, run Review, open the "color" → "colour" finding.
+   Select it in the document: exactly `color` must be highlighted.
+3. Apply. Expected: the text reads `The colour is red.`, never `colourr` or `colou`. Show tracked
+   changes: the deletion is `color` and the insertion `colour`. No readback warning.
+4. Repeat for "flavor" → "flavour", now after an earlier tracked change.
+5. One-character target: type `He said "yes" today.` on a new line, apply a quote-style finding on
+   one quote. Only that quote changes.
+6. Put a finding's target in the last paragraph with no trailing Enter, and apply it.
+7. A finding that inserts text (a missing full stop or comma): the text appears at the right place
+   and no neighbouring character is lost.
+8. A group of several findings in one apply: every change is exact.
+9. If any apply reports "Word did not select the exact text to change", confirm the document is
+   unchanged and record the host: neither reading of `end` matched there.

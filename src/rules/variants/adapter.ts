@@ -7,6 +7,7 @@
  * Batch 20 adds the first family.
  */
 import type { ResolvedPolicy } from "../../core/domain/ResolvedPolicy";
+import { droppedLiterals, keptTextReason } from "../../shared/utils/preservation";
 import type {
   ProfilePatch,
   VariantFamily,
@@ -70,6 +71,19 @@ export interface VariantRoundTripSample {
 /** Whether the adapter asserts its renderer is lossless for one group. */
 export function rendersGroupExactly(adapter: VariantFamilyAdapter, groupKey: string): boolean {
   return adapter.exactRenderForGroup?.(groupKey) ?? adapter.exactRender;
+}
+
+/** Render one occurrence, by hand when apply would refuse what the change removes. */
+export function renderOccurrence(
+  adapter: VariantFamilyAdapter,
+  occurrence: VariantOccurrence,
+  targetFormId: string,
+  context?: VariantRenderContext,
+): ReturnType<VariantFamilyAdapter["render"]> {
+  const rendered = adapter.render(occurrence, targetFormId, context);
+  if ("manual" in rendered) return rendered;
+  const dropped = droppedLiterals(occurrence.text, rendered.text);
+  return dropped.length === 0 ? rendered : { manual: keptTextReason(dropped) };
 }
 
 /**

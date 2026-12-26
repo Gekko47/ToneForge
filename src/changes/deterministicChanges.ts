@@ -366,7 +366,7 @@ function typographyReplacement(finding: Finding): string | null {
    * `expected` first, the message second.
    *
    * Every typography rule now writes the corrected text into `expected` — the
-   * quote glyph chosen by parity (G3), the separator, the ellipsis form (C1) — so
+   * quote glyph chosen from context (ADR-0176), the separator, the ellipsis form (C1) — so
    * the planner reads the value the rule computed rather than re-deriving it. The
    * message-parse branches below survive as a fallback for a finding that carries
    * no `expected`, so a caller supplying only a message still plans.

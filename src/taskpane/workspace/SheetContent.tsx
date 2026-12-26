@@ -158,7 +158,9 @@ export default function SheetContent({
             notice={item.notice}
             blocked={blocked()}
             outcome={
-              navigation.outcome?.refused === true && navigation.outcome.key !== item.key
+              navigation.outcome?.refused === true &&
+              navigation.outcome.anywhere !== true &&
+              navigation.outcome.key !== item.key
                 ? null
                 : navigation.outcome
             }

@@ -35,7 +35,7 @@ Work through the passes the diff touches, most dangerous first.
   from incomplete coverage? Is each refusal explicit and shown?
 - Can a double click, a second decision, or a re-scan during a write apply twice or
   to the wrong text?
-- Are ranges half-open everywhere, and converted with `toWordRangeBounds`?
+- Are ranges half-open everywhere, and resolved with `selectVerifiedRange`?
 - Is `replacesValue` still set only by `src/reformat/valueAlignmentApply.ts`, from the
   author's choice and never from model output?
 

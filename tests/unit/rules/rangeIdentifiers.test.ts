@@ -17,13 +17,8 @@ describe("findNumberIssues range context", () => {
     expect(rangeFindings(text)).toEqual([]);
   });
 
-  it("reports an ISO date separator as uncorrectable and not batchable", () => {
-    const ranges = rangeFindings("The date is 2024-08-09.");
-    expect(ranges).toHaveLength(2);
-    ranges.forEach((finding) => {
-      expect(finding.deterministic?.correctionAvailable).toBe(false);
-      expect(finding.deterministic?.safeBatchKey).toBeUndefined();
-    });
+  it("leaves an ISO date to the date rule, which reports it once", () => {
+    expect(rangeFindings("The date is 2024-08-09.")).toEqual([]);
   });
 
   it("still corrects an ordinary range alongside guarded identifiers", () => {

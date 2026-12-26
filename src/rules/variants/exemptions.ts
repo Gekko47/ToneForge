@@ -6,7 +6,7 @@
  * findings. Ranges are built once per node and merged so an overlap test is a
  * binary search, never a nested loop.
  */
-import { detectQuotedRanges } from "../protection";
+import { quotationsIn, type ParagraphQuotations } from "../../shared/utils/quotations";
 import type { ExemptionReason } from "./types";
 
 export interface ExemptionRange {
@@ -52,19 +52,6 @@ function addPatternRanges(
   });
 }
 
-function addQuotedRanges(text: string, output: RangeCandidate[]): void {
-  detectQuotedRanges(text).forEach((finding) => {
-    const { startOffset, endOffset } = finding;
-    if (startOffset === undefined || endOffset === undefined || endOffset <= startOffset) return;
-    output.push({
-      start: startOffset,
-      end: endOffset,
-      reason: "quoted",
-      priority: REASON_PRIORITY.quoted,
-    });
-  });
-}
-
 function mergeRanges(candidates: readonly RangeCandidate[]): ExemptionRange[] {
   const sorted = [...candidates].sort(
     (left, right) =>
@@ -102,10 +89,17 @@ function mergeRanges(candidates: readonly RangeCandidate[]): ExemptionRange[] {
   return merged;
 }
 
-/** Build the merged, sorted mask ranges for one node's text. */
-export function buildNodeExemptionIndex(text: string): NodeExemptionIndex {
-  const candidates: RangeCandidate[] = [];
-  addQuotedRanges(text, candidates);
+/** Build the merged, sorted mask ranges for one node's text and its quotations. */
+export function buildNodeExemptionIndex(
+  text: string,
+  quotations: ParagraphQuotations = quotationsIn(text),
+): NodeExemptionIndex {
+  const candidates: RangeCandidate[] = quotations.spans.map(({ start, end }) => ({
+    start,
+    end,
+    reason: "quoted",
+    priority: REASON_PRIORITY.quoted,
+  }));
   addPatternRanges(text, URL_PATTERN, "url", candidates);
   addPatternRanges(text, EMAIL_PATTERN, "email", candidates);
   addPatternRanges(text, CODE_PATTERN, "code", candidates);

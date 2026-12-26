@@ -10,12 +10,21 @@ export interface Outcome {
   /** The document changed, so the reviews of it need looking at again. */
   readonly wrote?: boolean | undefined;
   readonly view?: (() => void) | undefined;
+  /** A refusal shown whichever finding is open, not only beside its own. */
+  readonly anywhere?: boolean | undefined;
 }
 
-export type ReportOutcome = (outcome: Outcome) => void;
+/** `null` takes away a refusal that no longer applies. */
+export type ReportOutcome = (outcome: Outcome | null) => void;
 
 export const SKIPPED = "Skipped.";
 export const DISMISSED = "Dismissed for this session.";
+export const LOG_COPIED: Outcome = { key: "review-log", text: "Review log copied." };
+export const LOG_NOT_COPIED: Outcome = {
+  key: "review-log",
+  refused: true,
+  text: "Word did not allow copying, so the review log was not copied.",
+};
 export const REPLACED = "Replacement applied, tracked in Word.";
 
 export function messageOf(cause: unknown, fallback: string): string {

@@ -44,10 +44,7 @@ function substanceCoverage(report: ConsistencyReport): CheckedCoverage {
 /** Says which protected paragraphs were read, so "protected" is not taken as "unread". */
 function protectedNotes(count: number): string[] {
   if (count === 0) return [];
-  const subject =
-    count === 1
-      ? "1 caption or paragraph with a quotation is protected"
-      : `${count} captions or paragraphs with quotations are protected`;
+  const subject = count === 1 ? "1 caption is protected" : `${count} captions are protected`;
   return [`${subject}: compared for consistency only, and never changed.`];
 }
 

@@ -26,9 +26,9 @@ function styleNotes(comparedProtectedParagraphs: number): readonly string[] {
 describe("what was checked: protected paragraphs", () => {
   it("says they are protected and were only compared", () => {
     expect(styleNotes(3)).toEqual([
-      "3 captions or paragraphs with quotations are protected: compared for consistency only, and never changed.",
+      "3 captions are protected: compared for consistency only, and never changed.",
     ]);
-    expect(styleNotes(1)[0]).toMatch(/^1 caption or paragraph with a quotation is protected/);
+    expect(styleNotes(1)[0]).toMatch(/^1 caption is protected/);
   });
 
   it("says nothing when none were protected", () => {

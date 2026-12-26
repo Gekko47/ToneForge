@@ -47,6 +47,21 @@ describe("detectQuotedRanges", () => {
     const findings = detectQuotedRanges('"first" and "second"');
     expect(findings).toHaveLength(2);
   });
+
+  it.each([
+    ["curly marks, which Word types", "He said \u201cyes\u201d and left.", "\u201cyes\u201d"],
+    ["a pair half converted at the start", 'He said \u201cyes" and left.', '\u201cyes"'],
+    ["a pair half converted at the end", 'He said "yes\u201d and left.', '"yes\u201d'],
+  ])("detects %s", (_name, text, quoted) => {
+    const [found, ...others] = detectQuotedRanges(text);
+    expect(others).toEqual([]);
+    expect(text.slice(found!.startOffset, found!.endOffset)).toBe(quoted);
+  });
+
+  it.each(["It\u2019s the dogs\u2019 bowl.", "A 5\u201d pipe.", "An unclosed \u201cmark."])(
+    "leaves %s alone",
+    (text) => expect(detectQuotedRanges(text)).toEqual([]),
+  );
 });
 
 describe("detectCaptionNodes", () => {

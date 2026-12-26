@@ -2,9 +2,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DeterministicFinding } from "../../analysis/deterministic/contracts";
 import type { DeterministicReviewReport } from "../../analysis/deterministic/contracts";
-import type { VariantOccurrence } from "../../rules/variants";
-import { goToFinding } from "../findingNavigation";
+import type { GovernanceProfile } from "../../core/domain/GovernanceProfile";
+import type { Finding } from "../../core/domain/Finding";
 import { occurrenceKey } from "../occurrenceIdentity";
+import { goToPassage } from "./goToPassage";
 import { DISMISSED, SKIPPED, messageOf, type ReportOutcome } from "./outcome";
 import type { Place } from "./place";
 import { buildStyleItems } from "./presenters/styleItems";
@@ -22,6 +23,8 @@ export interface StyleQueueOptions {
   store: WorkspaceStore;
   place: Place | undefined;
   rescan: () => Promise<DeterministicReviewReport | null>;
+  /** The policy in force now, so apply honours what the author unprotected. */
+  governance: () => GovernanceProfile | undefined;
   adoptProfile: (groupKey: string, patch: ProfileAdoptionPatch) => void;
   canUpdateProfile: boolean;
   onOutcome: ReportOutcome;
@@ -95,6 +98,8 @@ export function useStyleQueue(options: StyleQueueOptions): StyleQueue {
       store.setStatus(key, "acknowledged");
       latest.current.onOutcome({ key, text: SKIPPED, undo: true });
     };
+    const goTo = (finding: Finding, key: string, anywhere = false): void =>
+      void goToPassage(finding, key, latest.current.onOutcome, anywhere);
     const applyExact = (
       finding: DeterministicFinding,
       findings: readonly DeterministicFinding[],
@@ -102,14 +107,16 @@ export function useStyleQueue(options: StyleQueueOptions): StyleQueue {
       void write(
         occurrenceKey(finding),
         findings.map(occurrenceKey),
-        () => applyFindings({ report, findingIds: findings.map((entry) => entry.id) }),
-        () => void goToFinding(finding),
+        async () =>
+          applyFindings({
+            report,
+            findingIds: findings.map((entry) => entry.id),
+            governance: latest.current.governance(),
+          }),
+        () => goTo(finding, occurrenceKey(finding), true),
       );
     };
     const byId = new Map(report.findings.map((finding) => [finding.id, finding]));
-    const view = (occurrence: VariantOccurrence | undefined) => (): void => {
-      if (occurrence !== undefined) void goToFinding(occurrenceTargetFinding(occurrence));
-    };
     const presenter = buildStyleItems(report, {
       ...(place === undefined ? {} : { place }),
       accept: (finding) => applyExact(finding, [finding]),
@@ -118,7 +125,7 @@ export function useStyleQueue(options: StyleQueueOptions): StyleQueue {
         const [first] = findings;
         if (first !== undefined) applyExact(first, findings);
       },
-      goTo: (finding) => void goToFinding(finding),
+      goTo: (finding) => goTo(finding, occurrenceKey(finding)),
       skip: (finding) => skip(occurrenceKey(finding)),
       ignore: (finding) => dismiss(occurrenceKey(finding)),
       applyChoice: (group, optionId) => {
@@ -128,8 +135,16 @@ export function useStyleQueue(options: StyleQueueOptions): StyleQueue {
         void write(
           group.groupKey,
           [group.groupKey],
-          () => applyStyleGroupResolution({ report, groupKey: group.groupKey, optionId }),
-          view(first),
+          async () =>
+            applyStyleGroupResolution({
+              report,
+              groupKey: group.groupKey,
+              optionId,
+              governance: latest.current.governance(),
+            }),
+          () => {
+            if (first !== undefined) goTo(occurrenceTargetFinding(first), group.groupKey, true);
+          },
         );
       },
       ...(canUpdateProfile
@@ -139,7 +154,8 @@ export function useStyleQueue(options: StyleQueueOptions): StyleQueue {
             },
           }
         : {}),
-      goToOccurrence: (_group, occurrence) => view(occurrence)(),
+      goToOccurrence: (group, occurrence) =>
+        goTo(occurrenceTargetFinding(occurrence), group.groupKey),
       skipGroup: (group) => skip(group.groupKey),
       ignoreGroup: (group) => dismiss(group.groupKey),
     });

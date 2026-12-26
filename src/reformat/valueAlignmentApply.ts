@@ -7,12 +7,18 @@ import { v4 as uuidv4 } from "uuid";
 import { ChangeSchema, type Change } from "../core/domain/Change";
 import { createChangePlan } from "../core/domain/ChangePlan";
 import type { DocumentNode } from "../core/domain/DocumentSnapshot";
+import type { GovernanceProfile } from "../core/domain/GovernanceProfile";
+import { isProtectedNode, quotationsByNode } from "../rules/protection";
+import { keepsQuotations, protectsQuotations } from "../rules/quotationGuard";
 import { PARTIAL_SELECTION_REFUSAL, supportsRangedReplacement } from "../word/rangeResolution";
 import { getStructuredSnapshot } from "../word/documentReader";
+import { applyGovernance } from "./applyGovernance";
 import { applyReviewedPlan } from "./orchestrator";
 
 export const TABLE_REFUSAL = "This value is in a table. Edit it in Word.";
 export const PROTECTED_REFUSAL = "This passage is protected, so it cannot be changed here.";
+export const QUOTED_REFUSAL =
+  "This value is inside quotation marks, so ToneForge will not change it. Edit it in Word.";
 export const MOVED_REFUSAL = "The document changed. Nothing has been written; try again.";
 
 export interface ValueAlignmentWrite {
@@ -39,6 +45,7 @@ function onlyOnce(haystack: string, needle: string): number | null {
 export function findValueTarget(
   nodes: readonly DocumentNode[],
   write: ValueAlignmentWrite,
+  governance?: GovernanceProfile,
 ): { start: number } | { refusal: string } {
   // Container nodes repeat their children, so only the passages themselves count.
   const holders = nodes.filter(
@@ -48,7 +55,7 @@ export function findValueTarget(
   const [node, ...others] = holders;
   if (node === undefined || others.length > 0) return { refusal: MOVED_REFUSAL };
   if (node.type === "table" || node.type === "tableCell") return { refusal: TABLE_REFUSAL };
-  if (!node.editable || node.protectionReason !== undefined) {
+  if (isProtectedNode(node, [], governance)) {
     return { refusal: PROTECTED_REFUSAL };
   }
   const quoteAt = onlyOnce(node.text ?? "", write.quote);
@@ -56,7 +63,16 @@ export function findValueTarget(
   if (quoteAt === null || valueAt === null || node.sourceRange?.startOffset === undefined) {
     return { refusal: MOVED_REFUSAL };
   }
-  return { start: node.sourceRange.startOffset + quoteAt + valueAt };
+  const start = quoteAt + valueAt;
+  const edit = { start, end: start + write.originalText.length, text: write.replacementText };
+  const quotations = quotationsByNode(nodes).get(node);
+  if (
+    protectsQuotations(governance) &&
+    (quotations === undefined || !keepsQuotations(quotations, edit))
+  ) {
+    return { refusal: QUOTED_REFUSAL };
+  }
+  return { start: node.sourceRange.startOffset + start };
 }
 
 export function buildValueAlignmentChange(
@@ -85,9 +101,11 @@ export function buildValueAlignmentChange(
 
 export async function applyValueAlignment(
   write: ValueAlignmentWrite,
+  /** The policy in force; without it every protected paragraph stays protected. */
+  governance?: GovernanceProfile,
 ): Promise<ValueAlignmentApplyResult> {
   const snapshot = await getStructuredSnapshot();
-  const target = findValueTarget(snapshot.nodes, write);
+  const target = findValueTarget(snapshot.nodes, write, governance);
   if ("refusal" in target) return refuse(target.refusal);
   if (!(await supportsRangedReplacement())) return refuse(PARTIAL_SELECTION_REFUSAL);
 
@@ -98,8 +116,13 @@ export async function applyValueAlignment(
     documentId,
     contentHash: snapshot.contentHash,
     structuralHash: snapshot.structuralHash,
+    ...(governance === undefined ? {} : { governancePolicyRevision: governance.version }),
   });
-  const result = await applyReviewedPlan({ plan, skipRemainingFindingsRefresh: true });
+  const result = await applyReviewedPlan({
+    plan,
+    skipRemainingFindingsRefresh: true,
+    ...applyGovernance(governance),
+  });
   if (result.verified) return { verified: true, refusal: null };
   return refuse(result.verificationError ?? MOVED_REFUSAL);
 }

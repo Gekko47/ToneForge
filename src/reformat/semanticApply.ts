@@ -31,8 +31,9 @@
  * - `approvalState: "approved"`, because the user pressed Apply. The approval
  *   requirement is not removed — it is what the button is.
  * - No conflicts, and no governance rules. There is one change, so there is
- *   nothing to conflict with, and governance policy governs the deterministic
- *   rule set rather than an individual author's paragraph.
+ *   nothing to conflict with, and the rules govern the deterministic rule set
+ *   rather than an individual author's paragraph. The policy's protection
+ *   choices do apply, so the gate protects what the author protects (ADR-0180).
  * **One contract, and this module no longer sees a `Finding` at all.** The
  * `Finding`-based pair (`applySemanticRewrite` / `buildSemanticRewriteChange`) coexisted
  * with the approved-revision one through P7 so the page could be deleted first without
@@ -44,6 +45,7 @@
 import { v4 as uuidv4 } from "uuid";
 import { ChangeSchema, type Change, type ChangeRange } from "../core/domain/Change";
 import { createChangePlan, type ChangePlan } from "../core/domain/ChangePlan";
+import type { GovernanceProfile } from "../core/domain/GovernanceProfile";
 import type { SemanticSelectionAnchor } from "../core/domain/SemanticReviewSession";
 import { wordParagraphNodeId, type DocumentNode } from "../core/domain/DocumentSnapshot";
 import {
@@ -56,8 +58,13 @@ import {
   supportsRangedReplacement,
 } from "../word/rangeResolution";
 import { getStructuredSnapshot } from "../word/documentReader";
+import { changeKeepsQuotations, protectsQuotations } from "../rules/quotationGuard";
 import { logger } from "../shared/utils/logger";
+import { applyGovernance } from "./applyGovernance";
 import { applyReviewedPlan, type ApplyReviewedPlanResult } from "./orchestrator";
+
+export const QUOTATION_REFUSAL =
+  "This would change words inside quotation marks, so nothing was written. Edit it in Word.";
 
 /**
  * What the user approved, and what it was approved against.
@@ -97,6 +104,8 @@ export interface ApprovedSemanticRevision {
 
 export interface SemanticRevisionApplyOptions {
   revision: ApprovedSemanticRevision;
+  /** The policy in force; without it every protected paragraph stays protected. */
+  governance?: GovernanceProfile | undefined;
   /** Optional cap on the document read used to resolve the target. */
   maxChars?: number;
 }
@@ -217,6 +226,15 @@ export async function applyApprovedSemanticRevision(
   }
 
   const change = buildSemanticRevisionChange(revision, resolved);
+  // The gate asks again; asking here gives the author a sentence instead of its code.
+  const target = snapshot.nodes.find((node) => node.nodeId === resolved.nodeId);
+  if (
+    target !== undefined &&
+    protectsQuotations(options.governance) &&
+    !changeKeepsQuotations(change, target, snapshot.nodes)
+  ) {
+    return { ...emptyResult(revision.anchor.documentId, QUOTATION_REFUSAL), preservation };
+  }
   // Schema version 2, because the change carries the exact precondition the version
   // requires. A version 1 plan would parse and then be refused by the adapter, which
   // reads as a host problem rather than as a missing contract.
@@ -225,12 +243,16 @@ export async function applyApprovedSemanticRevision(
     documentId: revision.anchor.documentId,
     contentHash: snapshot.contentHash,
     structuralHash: snapshot.structuralHash,
+    ...(options.governance === undefined
+      ? {}
+      : { governancePolicyRevision: options.governance.version }),
   });
 
   const result = await applyReviewedPlan({
     plan,
     ...(options.maxChars === undefined ? {} : { maxChars: options.maxChars }),
     skipRemainingFindingsRefresh: true,
+    ...applyGovernance(options.governance),
   });
 
   return {

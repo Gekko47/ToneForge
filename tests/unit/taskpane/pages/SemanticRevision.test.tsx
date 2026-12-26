@@ -57,6 +57,7 @@ vi.mock("../../../../src/core/state/persistence", () => ({
   loadState: () => mocks.state as never,
   loadSemanticProfileRecord: (id: string) =>
     (mocks.state["semanticProfileRecords"] as Record<string, unknown>)[id] ?? null,
+  loadProfileRecord: () => null,
   saveSemanticReviewOutcome: mocks.saveSemanticReviewOutcome,
 }));
 
@@ -242,6 +243,7 @@ describe("the revision box", () => {
     await userEvent.click(screen.getByRole("button", { name: "Apply revision" }));
 
     expect(mocks.applyApprovedSemanticRevision).toHaveBeenCalledWith({
+      governance: undefined,
       revision: expect.objectContaining({ revised: wording, source: "user" }),
     });
   });

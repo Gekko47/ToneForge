@@ -45,6 +45,8 @@ export interface GoToOutcome {
    * contradict what the pane just did.
    */
   superseded: boolean;
+  /** True when Word refused, as opposed to already showing the passage. */
+  refused: boolean;
 }
 
 /** The latest outcome, for tests and for a surface that wants to render it. */
@@ -98,6 +100,7 @@ export async function goToFinding(finding: Finding): Promise<GoToOutcome> {
     moved: outcome.moved,
     message: outcome.message,
     superseded: outcome.failure === "aborted" || outcome.failure === "stale",
+    refused: outcome.failure === "failed",
   };
 }
 

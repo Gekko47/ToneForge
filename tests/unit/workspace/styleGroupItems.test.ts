@@ -40,6 +40,25 @@ function choice(item: ReviewItem, optionId: string): ResolutionOption {
 }
 
 describe("styleGroupItems presenter", () => {
+  it("names a profile form the document never uses", () => {
+    const group = summary({
+      groupKey: "spelling:our:color",
+      family: "spelling",
+      forms: [{ formId: "b", label: "-or", count: 4, share: 1, example: "color" }],
+      dominant: "b",
+      profileExpectation: { mode: "single", formId: "a" },
+      status: "profile_conflict",
+      resolutions: [option("follow_profile", "Change 4 occurrences to match your profile", 4)],
+    });
+    const [item] = buildStyleGroupItems(
+      reportWith([group], occurrencesFor(group, [["b", 4]])),
+      actions(),
+    ).items;
+
+    expect(choice(item!, "follow_profile").shortLabel).not.toMatch(/ to a$/);
+    expect(choice(item!, "follow_profile").shortLabel).toMatch(/^Change 4 to .{2,}/);
+  });
+
   it("builds a decision card with counts, manual edits, exempt summary and no dead ends", () => {
     const group = summary({
       exemptCount: 1,

@@ -1,8 +1,10 @@
-/** Best-effort clipboard copy; without clipboard access the text stays on screen. */
-export async function copyText(text: string): Promise<void> {
+/** Copy to the clipboard, answering whether the host allowed it. */
+export async function copyText(text: string): Promise<boolean> {
   try {
-    await navigator.clipboard?.writeText(text);
+    if (navigator.clipboard === undefined) return false;
+    await navigator.clipboard.writeText(text);
+    return true;
   } catch {
-    // Nothing to recover: the visible summary is still there.
+    return false;
   }
 }

@@ -5,7 +5,7 @@
  * `examinedNodes` using module-scope regexes from `referencePatterns.ts`. Only
  * heading, caption and body paragraph nodes are classified; other node types
  * are excluded with a reason. Nodes without a usable `sourceRange` are counted
- * unsupported and never guessed. Quoted ranges (`detectQuotedRanges`), nodes
+ * unsupported and never guessed. Quoted ranges (`quotationsByNode`), nodes
  * outside governance and references followed within three tokens by `of the`,
  * `of <Capitalised>` or `in the <Capitalised>` are exempt. Missing targets are
  * always `possible_inconsistency` because numbering may be auto-generated;
@@ -14,6 +14,7 @@
  * correctable.
  */
 import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
+import { quotationsByNode } from "../protection";
 import {
   REFERENCE_WORD_RE,
   SUPPORTED_NODE_TYPES,
@@ -23,7 +24,6 @@ import {
   overlapsQuoted,
   parseReferenceLabel,
   parseReferenceRange,
-  quotedSpans,
   referenceWordInfo,
   sourceSpan,
   type ReferenceLabel,
@@ -55,6 +55,7 @@ export {
 export function scanInternalReferences(
   examinedNodes: readonly DocumentNode[],
 ): InternalReferenceScanResult {
+  const quotations = quotationsByNode(examinedNodes);
   const targets: TargetRecord[] = [];
   const references: ReferenceRecord[] = [];
   const excluded = new Map<string, { nodeType: string; count: number; reason: string }>();
@@ -92,7 +93,7 @@ export function scanInternalReferences(
       return;
     }
     supportedNodes += 1;
-    const quotes = quotedSpans(text);
+    const quotes = quotations.get(node)?.spans ?? [];
     let ownTargetSpan: Span | null = null;
     if (node.type === "heading" || node.type === "caption") {
       const target = extractTarget(node.type, text);
