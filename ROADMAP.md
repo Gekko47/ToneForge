@@ -655,6 +655,8 @@ Supporting documents retain historical or design detail, but status and plan
 claims must point here. The following are compatibility evidence and guides,
 not competing sources of truth:
 
+- [`docs/completion-outcomes.md`](docs/completion-outcomes.md) — the outcomes and pass
+  tests that complete the project. It sets the bar; this file holds the status.
 - [`docs/project-state.md`](docs/project-state.md) — evidence index and stage-gate
   notes; authoritative statuses are the table in this file.
 - [`docs/architecture.md`](docs/architecture.md) — current module boundaries and
