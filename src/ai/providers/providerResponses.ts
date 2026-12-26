@@ -17,6 +17,8 @@ export const ChatCompletionsResponseSchema = z.object({
       message: z.object({
         content: z.string(),
       }),
+      /** Read for one known value and never a reason to refuse the answer. */
+      finish_reason: z.unknown(),
     }),
   ),
   model: z.string().optional(),
@@ -45,6 +47,7 @@ const AnthropicContentBlockSchema = z
 
 export const AnthropicResponseSchema = z.object({
   content: z.array(AnthropicContentBlockSchema),
+  stop_reason: z.unknown(),
   model: z.string().optional(),
   usage: z
     .object({

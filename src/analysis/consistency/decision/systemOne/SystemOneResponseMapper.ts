@@ -27,12 +27,18 @@ const RawAnswerSchema = z.object({
 
 type RawAnswer = z.infer<typeof RawAnswerSchema>;
 
+/** Why a question the reply never answered is unclear: it was not asked successfully. */
+export const MISSING_ANSWER = "Missing from model response";
+
 const BINARY_WORDS: Readonly<Record<string, boolean>> = {
   true: true,
   yes: true,
   false: false,
   no: false,
 };
+
+const isUnclear = (answer: RawAnswer["answer"]): boolean =>
+  typeof answer === "string" && answer.trim().toLowerCase() === "unclear";
 
 /** Read a word the model wrote for a permitted value; anything else is left as it came. */
 function readAnswer(question: DecisionQuestion, answer: RawAnswer["answer"]): RawAnswer["answer"] {
@@ -68,7 +74,7 @@ export class SystemOneResponseMapper {
       const raw = rawAnswers?.find((r) => r.questionId === question.id);
       if (raw === undefined) {
         // Missing answer → unclear at 0 confidence
-        answers.push(this.unclearAnswer(question.id, "Missing from model response"));
+        answers.push(this.unclearAnswer(question.id, MISSING_ANSWER));
         continue;
       }
 
@@ -99,6 +105,11 @@ export class SystemOneResponseMapper {
       typeof raw.confidence === "number" && raw.confidence >= 0 && raw.confidence <= 1
         ? raw.confidence
         : 0.5;
+
+    // The model declining to say is an answer, not a malformed one.
+    if (question.kind === "binary" && isUnclear(answer)) {
+      return { question: question.id, answer: "unclear", confidence, provenance: "system_one" };
+    }
 
     // Validate answer type matches question type
     if (question.kind === "binary" && typeof answer !== "boolean") {

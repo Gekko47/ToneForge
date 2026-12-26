@@ -32,7 +32,7 @@ import {
   type ExpertReportClaim,
   type QuarantinedClaim,
 } from "../contracts";
-import type { ExtractionBatch } from "./batch";
+import { batchHalves, type ExtractionBatch } from "./batch";
 import {
   extractOneBatch,
   extractionCancellationError,
@@ -81,6 +81,11 @@ export interface ExtractionResult {
 export interface UnreadBatch {
   readonly batch: ExtractionBatch;
   readonly reason: string;
+}
+
+interface ReadBatch {
+  readonly batch: ExtractionBatch;
+  readonly outcome: BatchOutcome;
 }
 
 /** After this many failed calls in a row the provider is taken to be down. */
@@ -192,10 +197,26 @@ export async function extractClaims(
     }
   };
 
-  let outcomes: BatchOutcome[];
+  /** Read a batch; when its reply was cut off, read each half once instead. */
+  const readInHalvesIfCut = async (
+    batch: ExtractionBatch,
+    signal: AbortSignal,
+  ): Promise<ReadBatch[]> => {
+    const outcome = await readBatch(batch, signal);
+    const halves = outcome.kind === "cut-off" ? batchHalves(batch) : [];
+    if (halves.length === 0) return [{ batch, outcome }];
+    const read: ReadBatch[] = [];
+    await halves.reduce(async (previous, half) => {
+      await previous;
+      read.push({ batch: half, outcome: await readBatch(half, signal) });
+    }, Promise.resolve());
+    return read;
+  };
+
+  let outcomes: ReadBatch[][];
   try {
     outcomes = await runPool(
-      batches.map((batch) => (signal: AbortSignal) => readBatch(batch, signal)),
+      batches.map((batch) => (signal: AbortSignal) => readInHalvesIfCut(batch, signal)),
       { concurrency, ...(opts.signal === undefined ? {} : { signal: opts.signal }) },
     );
   } catch (error: unknown) {
@@ -207,15 +228,14 @@ export async function extractClaims(
   }
 
   // No answer at all is a provider problem, not an empty result.
-  if (firstFailure !== undefined && outcomes.every((outcome) => outcome.kind === "unanswered")) {
+  const read = outcomes.flat();
+  if (firstFailure !== undefined && read.every(({ outcome }) => outcome.kind === "unanswered")) {
     throw firstFailure;
   }
 
   let droppedLinks = 0;
   const sectionPromises: Record<string, string> = {};
-  outcomes.forEach((outcome, index) => {
-    const batch = batches[index];
-    if (batch === undefined) return;
+  read.forEach(({ batch, outcome }) => {
     if (outcome.kind !== "parsed") {
       unread.push({ batch, reason: outcome.reason });
       return;

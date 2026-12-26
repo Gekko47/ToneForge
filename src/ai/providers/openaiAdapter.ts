@@ -15,6 +15,7 @@
 import { GatewayRoutedAdapter, type GatewayAdapterOptions } from "./gatewayAdapter";
 import { ChatCompletionsResponseSchema, invalidProviderResponse } from "./providerResponses";
 import type { LlmRequest, LlmResponse } from "./LlmProvider";
+import { stoppedAtLimit } from "./truncation";
 import {
   ProviderConnectionSchema,
   type ProviderConnection,
@@ -55,6 +56,7 @@ export class OpenAiAdapter extends GatewayRoutedAdapter {
       text: json.choices[0]?.message.content ?? "",
       model: json.model ?? this.connection.selectedModel ?? "unknown",
       usage,
+      ...(stoppedAtLimit(json.choices[0]?.finish_reason) ? { truncated: true } : {}),
     };
   }
 }

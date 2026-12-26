@@ -14,6 +14,7 @@
 import { GatewayRoutedAdapter, type GatewayAdapterOptions } from "./gatewayAdapter";
 import { AnthropicResponseSchema, invalidProviderResponse } from "./providerResponses";
 import type { LlmRequest, LlmResponse } from "./LlmProvider";
+import { stoppedAtLimit } from "./truncation";
 import {
   ProviderConnectionSchema,
   type ProviderConnection,
@@ -59,6 +60,7 @@ export class AnthropicAdapter extends GatewayRoutedAdapter {
       text,
       model: json.model ?? this.connection.selectedModel ?? "unknown",
       usage,
+      ...(stoppedAtLimit(json.stop_reason) ? { truncated: true } : {}),
     };
   }
 }

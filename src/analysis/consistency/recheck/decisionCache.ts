@@ -10,6 +10,7 @@ import type {
   DecisionProviderMetadata,
 } from "../decision/ConsistencyDecisionProvider";
 import type { CompileOptions } from "../decision/systemOne/SystemOneCompiler";
+import { MISSING_ANSWER } from "../decision/systemOne/SystemOneResponseMapper";
 
 /** Change when the adjudication or confirmation prompts change. */
 export const CONSISTENCY_DECISION_CACHE_VERSION = "decision-v2";
@@ -116,7 +117,8 @@ export function cachedDecisions(
       );
       fresh.answers.forEach((answer) => {
         const key = keys.get(answer.question);
-        if (key !== undefined) {
+        // A question the reply never reached is asked again next time.
+        if (key !== undefined && answer.reasoning !== MISSING_ANSWER) {
           cache.answers.set(key, { answer, metadata: fresh.providerMetadata });
         }
       });

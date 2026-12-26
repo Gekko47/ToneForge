@@ -60,6 +60,21 @@ function sectionParts(
   return parts;
 }
 
+/** A batch in two halves, or nothing when it holds a single paragraph. */
+export function batchHalves(batch: ExtractionBatch): ExtractionBatch[] {
+  if (batch.paragraphs.length < 2) return [];
+  const half = Math.ceil(batch.paragraphs.length / 2);
+  return [
+    { ...batch, batchId: `${batch.batchId}-a`, paragraphs: batch.paragraphs.slice(0, half) },
+    {
+      ...batch,
+      batchId: `${batch.batchId}-b`,
+      paragraphs: batch.paragraphs.slice(half),
+      continued: true,
+    },
+  ];
+}
+
 /**
  * A Markdown heading marker: one to six `#` marks, a space, then the
  * title. Headings are carried into the run text as Markdown markers

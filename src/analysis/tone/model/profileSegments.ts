@@ -6,6 +6,7 @@
  * and nothing here logs or reports document text.
  */
 import type { LlmProvider } from "../../../ai/providers/LlmProvider";
+import { looksTruncated } from "../../../ai/providers/truncation";
 import { runPool } from "../../../shared/utils/boundedPool";
 import type { SectionFunction } from "../../structure/types";
 import {
@@ -20,7 +21,7 @@ import { measuredDimensions } from "../measure/measuredDimensions";
 import { batchSegments, type ToneBatch } from "../segment/batcher";
 import type { ToneSegment } from "../segment/segmenter";
 import { rebindSegment, toneCacheKey, type ToneModelCache } from "./cache";
-import { callToneModel, looksTruncated, type ModelCallOptions } from "./callModel";
+import { callToneModel, type ModelCallOptions } from "./callModel";
 import { mergeObservations } from "./mergeObservations";
 import { buildProfilePrompt, type SegmentContext } from "./prompts";
 import { parseProfileResponse, type ModelSegment } from "./responseSchema";

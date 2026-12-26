@@ -67,10 +67,3 @@ export async function callToneModel(
     ...(options.signal === undefined ? {} : { signal: options.signal }),
   });
 }
-
-/** A response that used its whole budget, or stopped mid-object. */
-export function looksTruncated(response: LlmResponse, maxTokens: number): boolean {
-  if ((response.usage?.outputTokens ?? 0) >= maxTokens) return true;
-  const body = response.text.trim().replace(/`+$/, "").trim();
-  return body.length > 0 && body.includes("{") && !body.endsWith("}");
-}

@@ -163,6 +163,48 @@ describe("a section the provider does not answer for", () => {
   });
 });
 
+describe("a section whose reply is cut off", () => {
+  const claimAt = (index: number) => ({
+    claimClass: "FACT_ASSERTION",
+    predicate: `fact ${index}`,
+    speaker: { id: "e", name: "Expert" },
+    polarity: "positive",
+    evidence: { paragraphId: `p-1-${index}`, exactText: `Fact ${index}.` },
+  });
+  const TEXT = "## Delay\n\nFact 0.\n\nFact 1.\n\nFact 2.\n\nFact 3.";
+  const idsIn = (request: LlmRequest): number[] =>
+    [...request.prompt.matchAll(/^\[p-1-(\d)\]/gm)].map((match) => Number(match[1]));
+
+  it.each([0.25, 0.5, 0.75])("is read in halves when it stops at %d", async (share) => {
+    let calls = 0;
+    const result = await run(
+      provider(async (request) => {
+        calls += 1;
+        const whole = answer(idsIn(request).map(claimAt));
+        if (calls > 1) return whole;
+        return { ...whole, text: whole.text.slice(0, Math.floor(whole.text.length * share)) };
+      }),
+      TEXT,
+    );
+    expect(calls).toBe(3);
+    expect(result.claims.map((claim) => claim.predicate.text)).toEqual([
+      "fact 0",
+      "fact 1",
+      "fact 2",
+      "fact 3",
+    ]);
+    expect(result.unread).toEqual([]);
+  });
+
+  it("is named as unread when it cannot be divided", async () => {
+    const result = await run(
+      provider(async () => ({ text: '{"claims": [', model: "m" })),
+      "## Delay\n\nFact 0.",
+    );
+    expect(result.unread.map(({ reason }) => reason)).toEqual(["the reply was cut off"]);
+  });
+});
+
 describe("how long a section is waited for", () => {
   afterEach(() => vi.useRealTimers());
 

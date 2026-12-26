@@ -11,6 +11,7 @@
 
 import { LlmError, type LlmProvider, type LlmRequest } from "../../../ai/providers/LlmProvider";
 import { requestTimeoutMs } from "../../../ai/providers/requestTimeout";
+import { looksTruncated } from "../../../ai/providers/truncation";
 import { withRetry } from "../../../ai/providers/retry";
 import { startWithProviderCall } from "../../../shared/utils/providerCallScheduler";
 import { extractionCacheKey, type CachedExtractionBatch, type ExtractionCache } from "../constants";
@@ -21,11 +22,13 @@ import { readExtractionResponse } from "./readResponse";
 
 /**
  * `rejected`: the model answered with something unreadable. `unanswered`: the
- * provider gave no answer after every retry.
+ * provider gave no answer after every retry. `cut-off`: the answer stopped
+ * before it was finished, so what it holds is not the whole batch.
  */
 export type BatchOutcome =
   | { kind: "rejected"; reason: string }
   | { kind: "unanswered"; reason: string }
+  | { kind: "cut-off"; reason: string }
   | ({ kind: "parsed" } & CachedExtractionBatch);
 
 export interface BatchExtractionSettings {
@@ -156,6 +159,7 @@ export async function extractOneBatch(
     usage: response.usage,
     retryCount: settings.maxRetries ?? DEFAULT_MAX_RETRIES,
   });
+  if (looksTruncated(response)) return { kind: "cut-off", reason: "the reply was cut off" };
   const parsed = readExtractionResponse(response.text);
   if (!parsed.ok) return { kind: "rejected", reason: parsed.reason };
   const modelId = extractionModelId(response.model, settings.model);

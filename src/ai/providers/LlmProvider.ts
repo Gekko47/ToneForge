@@ -46,6 +46,8 @@ export interface LlmAttemptTiming {
 export interface LlmResponse {
   text: string;
   model: string;
+  /** True when the provider said it stopped at its output limit. */
+  truncated?: boolean;
   usage?: {
     inputTokens?: number;
     outputTokens?: number;
