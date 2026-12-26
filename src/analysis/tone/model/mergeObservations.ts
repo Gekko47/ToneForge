@@ -1,28 +1,22 @@
 /**
- * Merge measured and model observations for one segment (decisions Part B).
+ * Merge measured and model observations for one segment (ADR-0183).
  *
- * A known model value wins. Agreement with the measured value raises
- * confidence to high; disagreement caps the model's own confidence at
- * moderate. The result carries all sixteen dimensions in registry order.
+ * A measured value is never overwritten. The model fills the fields code did
+ * not measure. Where both answered, agreement raises confidence to high;
+ * disagreement keeps the measured value, records the model's beside it and
+ * lowers the confidence. The result carries all sixteen dimensions in registry
+ * order.
  */
 import { TONE_MAX_EVIDENCE_SPANS } from "../constants";
 import { TONE_DIMENSION_IDS, type ToneDimensionId } from "../contracts/dimensions";
 import type { ConfidenceLabel, ObservedDimension } from "../contracts/observation";
-import type { ObservedValue } from "../contracts/observedFields";
 import type { ModelDimension } from "./responseSchema";
 
-function hybridConfidence(
-  measured: readonly ObservedValue[],
-  model: ModelDimension,
-): ConfidenceLabel {
-  const shared = model.values.flatMap((value) => {
-    const other = measured.find((entry) => entry.field === value.field);
-    return other === undefined ? [] : [other.value === value.value];
-  });
-  if (shared.length === 0) return model.confidence;
-  if (shared.every(Boolean)) return "high";
-  return model.confidence === "high" ? "moderate" : model.confidence;
-}
+const ONE_LOWER: Readonly<Record<ConfidenceLabel, ConfidenceLabel>> = {
+  high: "moderate",
+  moderate: "low",
+  low: "low",
+};
 
 function mergeOne(
   dimension: ToneDimensionId,
@@ -41,16 +35,33 @@ function mergeOne(
       }
     );
   }
-  const base = measured?.applicable === true ? measured : undefined;
-  const answered = new Set(model.values.map((value) => value.field));
-  const kept = (base?.values ?? []).filter((value) => !answered.has(value.field));
+  if (measured?.applicable !== true) {
+    return {
+      dimension,
+      values: model.values,
+      applicable: true,
+      origin: "model",
+      confidence: model.confidence,
+      evidence: model.evidence.slice(0, TONE_MAX_EVIDENCE_SPANS),
+    };
+  }
+  const measuredFields = new Map(measured.values.map((entry) => [entry.field, entry.value]));
+  const added = model.values.filter((entry) => !measuredFields.has(entry.field));
+  const shared = model.values.filter((entry) => measuredFields.has(entry.field));
+  const disputed = shared.filter((entry) => measuredFields.get(entry.field) !== entry.value);
   return {
     dimension,
-    values: [...kept, ...model.values],
+    values: [...measured.values, ...added],
     applicable: true,
-    origin: base === undefined ? "model" : "hybrid",
-    confidence: base === undefined ? model.confidence : hybridConfidence(base.values, model),
-    evidence: [...model.evidence, ...(base?.evidence ?? [])].slice(0, TONE_MAX_EVIDENCE_SPANS),
+    origin: "hybrid",
+    confidence:
+      disputed.length > 0
+        ? ONE_LOWER[measured.confidence]
+        : shared.length > 0
+          ? "high"
+          : model.confidence,
+    evidence: [...model.evidence, ...measured.evidence].slice(0, TONE_MAX_EVIDENCE_SPANS),
+    ...(disputed.length > 0 ? { disputed } : {}),
   };
 }
 
