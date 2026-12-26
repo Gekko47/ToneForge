@@ -1,12 +1,13 @@
 /** Turn what a Substance run did into the coverage it may claim. */
 import { ConsistencyCoverageSchema, type ConsistencyCoverage } from "./contracts";
+import type { ConsistencyLimitation } from "./contracts/report";
 import type { UnreadBatch } from "./extraction";
 import { countStatements } from "./statements";
 
 /** Name the sections the model never usably answered for. */
-export function unreadSections(unread: readonly UnreadBatch[]): string {
+export function unreadSections(unread: readonly UnreadBatch[]): ConsistencyLimitation {
   const names = new Set(unread.map(({ batch }) => batch.sectionTitle || "the opening text"));
-  return `Not read, so not checked: ${[...names].join(", ")}.`;
+  return { code: "section_unread", count: names.size, sections: [...names] };
 }
 
 /** How many statements were in the sections the model did answer for. */
@@ -27,7 +28,7 @@ export function statementsRead(total: number, unread: readonly UnreadBatch[]): n
 export function coverage(
   statements: { readonly read: number; readonly total: number },
   maxAdjudications: number,
-  blockers: string[],
+  blockers: readonly ConsistencyLimitation[],
   quarantinedClaims: number,
   retrieval: {
     comparisonsMade: number;
@@ -57,32 +58,14 @@ export function coverage(
   },
 ): ConsistencyCoverage {
   const limitations = [...blockers];
-  if (quarantinedClaims > 0) {
-    limitations.push(
-      `${quarantinedClaims} claim(s) were quarantined because their evidence could not be validated and were not compared.`,
-    );
-  }
-  if (retrieval.blockOverflowSkipped > 0) {
-    limitations.push(
-      `${retrieval.blockOverflowSkipped} comparison(s) were skipped by the per-subject cap.`,
-    );
-  }
-  if (work.budgetExceeded > 0) {
-    limitations.push(
-      `${work.budgetExceeded} comparison(s) exceeded the adjudication budget and remained unresolved.`,
-    );
-  }
-  const unresolvedResidue = Math.max(0, work.unresolved - work.budgetExceeded);
-  if (unresolvedResidue > 0) {
-    limitations.push(
-      `${unresolvedResidue} comparison(s) remained unresolved without a usable decision answer.`,
-    );
-  }
-  if (work.decisionParseFailed) {
-    limitations.push(
-      "The decision model response could not be parsed as JSON; unanswered comparisons remained unresolved.",
-    );
-  }
+  const note = (code: ConsistencyLimitation["code"], count: number): void => {
+    if (count > 0) limitations.push({ code, count });
+  };
+  note("quote_not_found", quarantinedClaims);
+  note("comparison_cap", retrieval.blockOverflowSkipped);
+  note("decision_cap", work.budgetExceeded);
+  note("undecided", work.unresolved - work.budgetExceeded);
+  note("decision_unreadable", work.decisionParseFailed ? 1 : 0);
   return ConsistencyCoverageSchema.parse({
     // `complete` is a discovery claim (ADR-0066): true only when nothing was
     // skipped and nothing was left unreviewed. Informational summaries are

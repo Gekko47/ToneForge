@@ -287,6 +287,9 @@ export async function runToneReview(
         .length,
       noDominantBaseline: baselines.noDominantBaseline,
       cancelled,
+      disputedPassages: observations.filter(({ dimensions }) =>
+        dimensions.some(({ disputed }) => (disputed?.length ?? 0) > 0),
+      ).length,
     }),
     issues,
     summary: summarise(issues),

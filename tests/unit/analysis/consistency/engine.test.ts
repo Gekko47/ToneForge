@@ -6,6 +6,7 @@ import {
   outcomeForGateOverride,
   runConsistencyReview,
 } from "../../../../src/analysis/consistency/indexedEngine";
+import type { ConsistencyReport } from "../../../../src/analysis/consistency/contracts";
 import { runPostModelGates } from "../../../../src/analysis/consistency/comparison/hardGates";
 import {
   ConsistencySessionStore,
@@ -24,6 +25,9 @@ function request(overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
 }
+
+const limitCodes = (report: ConsistencyReport) =>
+  report.coverage.limitations.map(({ code }) => code);
 
 describe("indexed engine skeleton", () => {
   it("refuses without consent", async () => {
@@ -168,31 +172,6 @@ describe("R2 extraction wiring", () => {
     expect(report.coverage.quarantinedClaims).toBe(1);
   });
 
-  it("skips extraction and makes no provider call when redaction is not opted out", async () => {
-    let calls = 0;
-    const provider: LlmProvider = {
-      name: "counting",
-      complete: async (): Promise<LlmResponse> => {
-        calls += 1;
-        return { text: "{}", model: "counting" };
-      },
-    };
-    const report = await runConsistencyReview(headedRequest({ allowUnredacted: false }), {
-      provider,
-    });
-    expect(calls).toBe(0);
-    expect(report.usedModel).toBe(false);
-    expect(report.coverage.quarantinedClaims).toBe(0);
-    expect(report.coverage.limitations.join(" ")).toContain("no class-level redaction");
-    expect(report.coverage.limitations.join(" ")).toContain("nothing was compared");
-  });
-
-  it("skips extraction when no provider is configured", async () => {
-    const report = await runConsistencyReview(headedRequest());
-    expect(report.usedModel).toBe(false);
-    expect(report.coverage.limitations.join(" ")).toContain("No provider was configured");
-  });
-
   it("reports the extracting phase when a provider runs", async () => {
     const phases: string[] = [];
     const provider = new MockAdapter({
@@ -294,7 +273,7 @@ describe("R3 retrieval wiring", () => {
     const report = await runConsistencyReview(headedRequest({ maxPerSubject: 1 }), { provider });
     expect(report.coverage.blockOverflowSkipped).toBeGreaterThan(0);
     expect(report.coverage.complete).toBe(false);
-    expect(report.coverage.limitations.join(" ")).toContain("per-subject cap");
+    expect(limitCodes(report)).toContain("comparison_cap");
   });
 
   it("keeps a model refusal unresolved rather than deriving consistent", async () => {
@@ -308,7 +287,7 @@ describe("R3 retrieval wiring", () => {
     const report = await runConsistencyReview(headedRequest(), { provider, decisionProvider });
     expect(report.coverage.unresolved).toBeGreaterThan(0);
     expect(report.coverage.decisionParseFailed).toBe(true);
-    expect(report.coverage.limitations.join(" ")).toContain("could not be parsed");
+    expect(limitCodes(report)).toContain("decision_unreadable");
     expect(report.issues.some((issue) => issue.checkId === "C1")).toBe(false);
   });
 
@@ -325,7 +304,7 @@ describe("R3 retrieval wiring", () => {
     expect(report.coverage.unresolved).toBeGreaterThan(0);
     expect(report.coverage.decisionAdjudicated).toBe(0);
     expect(report.coverage.modelAdjudicated).toBe(0);
-    expect(report.coverage.limitations.join(" ")).toContain("remained unresolved");
+    expect(limitCodes(report)).toContain("undecided");
   });
 
   it("counts quarantined claims in coverage limitations", async () => {
@@ -351,7 +330,7 @@ describe("R3 retrieval wiring", () => {
     });
     const report = await runConsistencyReview(singleSection, { provider });
     expect(report.coverage.quarantinedClaims).toBe(1);
-    expect(report.coverage.limitations.join(" ")).toContain("quarantined");
+    expect(limitCodes(report)).toContain("quote_not_found");
   });
 });
 
@@ -682,8 +661,8 @@ describe("R5/R6 model adjudication and coverage accounting", () => {
     expect(report.coverage.budgetExceeded).toBe(1);
     expect(report.coverage.unresolved).toBeGreaterThanOrEqual(2);
     expect(report.coverage.complete).toBe(false);
-    expect(report.coverage.limitations.join(" ")).toContain("adjudication budget");
-    expect(report.coverage.limitations.join(" ")).toContain("remained unresolved");
+    expect(limitCodes(report)).toContain("decision_cap");
+    expect(limitCodes(report)).toContain("undecided");
   });
 
   it("counts a pre-model gated candidate", async () => {

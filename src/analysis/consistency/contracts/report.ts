@@ -84,6 +84,30 @@ export type ConsistencyIssue = z.infer<typeof ConsistencyIssueSchema>;
 
 export type ConsistencyVerification = z.infer<typeof ConsistencyVerificationSchema>;
 
+/** Why part of the document was not checked. The page holds the wording. */
+export const CONSISTENCY_LIMITATION_CODES = [
+  "no_provider",
+  "sending_not_allowed",
+  "section_unread",
+  "quote_not_found",
+  "comparison_cap",
+  "decision_cap",
+  "undecided",
+  "no_decision_model",
+  "decision_failed",
+  "decision_unreadable",
+] as const;
+
+export const ConsistencyLimitationSchema = z.object({
+  code: z.enum(CONSISTENCY_LIMITATION_CODES),
+  /** How many statements, comparisons or sections it affected. */
+  count: z.number().int().min(1),
+  /** The headings of the sections it affected, where it names any. */
+  sections: z.array(z.string().trim().min(1)).optional(),
+});
+
+export type ConsistencyLimitation = z.infer<typeof ConsistencyLimitationSchema>;
+
 /**
  * What the run covered, and what it did not.
  *
@@ -102,7 +126,7 @@ export const ConsistencyCoverageSchema = z.object({
   adjudicationsUsed: z.number().int().min(0),
   adjudicationsAvailable: z.number().int().min(0),
   perCheck: z.record(z.string(), z.number().int().min(0)),
-  limitations: z.array(z.string()),
+  limitations: z.array(ConsistencyLimitationSchema),
   modelAdjudicated: z.number().int().min(0),
   /**
    * Claims the evidence validator quarantined because their

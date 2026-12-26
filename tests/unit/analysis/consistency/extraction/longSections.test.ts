@@ -165,7 +165,9 @@ describe("a section the provider does not answer for", () => {
     expect(report.coverage.complete).toBe(false);
     expect(report.coverage.statementsTotal).toBe(3);
     expect(report.coverage.statementsConsidered).toBe(2);
-    expect(report.coverage.limitations.join(" ")).toContain("Quantum");
+    expect(report.coverage.limitations).toEqual([
+      { code: "section_unread", count: 1, sections: ["Quantum"] },
+    ]);
   });
 });
 

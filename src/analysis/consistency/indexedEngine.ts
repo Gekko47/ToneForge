@@ -55,6 +55,7 @@ import {
   getDerivationReasonCodes,
   type DeterministicResolution,
 } from "./comparison";
+import type { ConsistencyLimitation } from "./contracts/report";
 import { coverage, statementsRead, unreadSections } from "./coverage";
 import { segmentDocument } from "./statements";
 import { buildIssue } from "./issues";
@@ -251,7 +252,7 @@ export async function runConsistencyReview(
     (options.decisionFallbackPolicy === "general_model" ? options.provider : undefined);
 
   // Genuine limitations that make the run incomplete.
-  const blockers: string[] = [];
+  const blockers: ConsistencyLimitation[] = [];
   const issues: ConsistencyIssue[] = [];
   let claimsSeen: ReturnType<typeof normaliseClaims> = [];
   const explained: ExplainedDifference[] = [];
@@ -279,13 +280,9 @@ export async function runConsistencyReview(
   };
 
   if (options.provider === undefined) {
-    blockers.push(
-      "No provider was configured for the run, so no claims were extracted and nothing was compared.",
-    );
+    blockers.push({ code: "no_provider", count: 1 });
   } else if (!request.allowUnredacted) {
-    blockers.push(
-      "Extraction was skipped: no class-level redaction is implemented, so document text was not sent unless you opt out of redaction for this run; nothing was compared.",
-    );
+    blockers.push({ code: "sending_not_allowed", count: 1 });
   } else {
     options.onProgress?.({
       phase: "extracting",
@@ -513,7 +510,7 @@ export async function runConsistencyReview(
           if (options.signal?.aborted === true) {
             throw new ConsistencyRunCancelled("cancelled");
           }
-          blockers.push("Decision adjudication failed: the decision provider threw an error.");
+          blockers.push({ code: "decision_failed", count: 1 });
         }
 
         // The first pass's parse-failure flag is captured before the expansion
@@ -769,9 +766,7 @@ export async function runConsistencyReview(
       // stays unresolved, and the run says so rather than reporting a clean
       // bill of health it did not earn.
       if (pendingModel.length > 0) {
-        blockers.push(
-          "Decision adjudication was skipped: no decision model is bound and the fallback policy is 'unresolved', so the unresolved comparisons were left unresolved.",
-        );
+        blockers.push({ code: "no_decision_model", count: pendingModel.length });
       }
       pendingModel.forEach(() => {
         unresolvedCount++;

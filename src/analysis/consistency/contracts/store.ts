@@ -14,7 +14,7 @@ import { z } from "zod";
  */
 
 /** Schema version of the persisted store and audit record. Bumped on every shape change. */
-export const CONSISTENCY_STORE_VERSION = 2;
+export const CONSISTENCY_STORE_VERSION = 3;
 
 /** What the store holds for one document revision. */
 export const ConsistencyStoreRecordSchema = z.object({

@@ -128,7 +128,7 @@ describe("consistency contracts", () => {
       adjudicationsUsed: 0,
       adjudicationsAvailable: 60,
       perCheck: {},
-      limitations: ["skeleton"],
+      limitations: [{ code: "no_provider", count: 1 }],
       modelAdjudicated: 0,
     });
     expect(coverage.complete).toBe(false);

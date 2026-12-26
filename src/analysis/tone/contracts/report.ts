@@ -29,6 +29,29 @@ export type ToneReportSection = z.infer<typeof ToneReportSectionSchema>;
 
 const countMap = z.record(z.string(), z.number().int().nonnegative()).default({});
 
+/** Why part of the document was not judged. The page holds the wording. */
+export const TONE_LIMITATION_CODES = [
+  "cancelled",
+  "sampled",
+  "too_short",
+  "send_failed",
+  "answer_unreadable",
+  "quote_not_found",
+  "answer_cut_short",
+  "minor_not_listed",
+  "not_checked_again",
+  "measurement_kept",
+] as const;
+
+export const ToneLimitationSchema = z
+  .object({
+    code: z.enum(TONE_LIMITATION_CODES),
+    /** How many passages, answers, quotes or differences it affected. */
+    count: z.number().int().positive(),
+  })
+  .strict();
+export type ToneLimitation = z.infer<typeof ToneLimitationSchema>;
+
 export const ToneCoverageSchema = z
   .object({
     complete: z.boolean().default(false),
@@ -49,7 +72,7 @@ export const ToneCoverageSchema = z
     sectionsOmitted: z.number().int().nonnegative().default(0),
     edgePairCoverageLimited: z.boolean().default(false),
     noDominantBaseline: z.array(ToneDimensionIdSchema).default([]),
-    limitations: z.array(z.string().trim().min(1)).default([]),
+    limitations: z.array(ToneLimitationSchema).default([]),
   })
   .strict();
 export type ToneCoverage = z.infer<typeof ToneCoverageSchema>;

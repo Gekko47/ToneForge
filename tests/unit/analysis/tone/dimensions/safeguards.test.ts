@@ -81,7 +81,7 @@ describe("tone safeguards", () => {
     }));
     const report = await run(documentWith(prose(150, "none")), provider);
     expect(report.issues.filter((issue) => issue.dimension === "T5")).toEqual([]);
-    expect(report.coverage.limitations.join(" ")).toContain("did not match the document");
+    expect(report.coverage.limitations.map(({ code }) => code)).toContain("quote_not_found");
   });
 
   it("counts answers it cannot read", async () => {
@@ -107,7 +107,10 @@ describe("tone safeguards", () => {
     });
     expect(report.coverage.segmentsSampled).toBeGreaterThan(0);
     expect(report.coverage.complete).toBe(false);
-    expect(report.coverage.limitations).toContain("Only a sample of the document was reviewed.");
+    expect(report.coverage.limitations).toContainEqual({
+      code: "sampled",
+      count: report.coverage.segmentsSampled,
+    });
   });
 
   it("sends nothing without consent", async () => {

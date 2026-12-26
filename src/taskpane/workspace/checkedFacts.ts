@@ -9,6 +9,7 @@ import {
 } from "../settings/providerComposition";
 import type { CheckedCoverage, CheckedFacts } from "./components/ListSheets";
 import type { ToneView } from "../../analysis/tone/presentation/viewModel";
+import { substanceNotes, toneNotes } from "./coverageNotes";
 import type { ToneResult } from "./useWorkspaceShellState";
 
 export interface CheckedInput {
@@ -21,23 +22,16 @@ export interface CheckedInput {
 
 function substanceCoverage(report: ConsistencyReport): CheckedCoverage {
   const { coverage } = report;
-  const withheld = coverage.unverifiedEvidence ?? 0;
   return {
     label: "Substance coverage",
     examined: coverage.statementsConsidered,
     total: coverage.statementsTotal,
     counts: {
-      skipped: coverage.blockOverflowSkipped + coverage.unresolved + coverage.budgetExceeded,
+      // `unresolved` already counts the comparisons over the limit.
+      skipped: coverage.blockOverflowSkipped + coverage.unresolved,
       failed: coverage.decisionParseFailed ? 1 : 0,
     },
-    notes: [
-      ...coverage.limitations,
-      ...(withheld > 0
-        ? [
-            `${withheld} possible conflict${withheld === 1 ? "" : "s"} could not be verified and ${withheld === 1 ? "is" : "are"} not shown.`,
-          ]
-        : []),
-    ],
+    notes: substanceNotes(coverage),
   };
 }
 
@@ -76,7 +70,7 @@ export function checkedFacts(input: CheckedInput): CheckedFacts {
         failed: tone.segmentsFailed + tone.segmentsUnparseable,
         skipped: tone.adjudicationsSkipped + tone.adjudicationsCapped,
       },
-      notes: tone.limitations,
+      notes: toneNotes(tone),
     });
   }
   if (input.substance !== null) coverage.push(substanceCoverage(input.substance));

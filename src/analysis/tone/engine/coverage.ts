@@ -15,7 +15,12 @@ import {
 } from "../constants";
 import type { ToneDimensionId } from "../contracts/dimensions";
 import type { ToneIssue } from "../contracts/issue";
-import type { ToneCoverage, ToneReportLimits, ToneReportSummary } from "../contracts/report";
+import type {
+  ToneCoverage,
+  ToneLimitation,
+  ToneReportLimits,
+  ToneReportSummary,
+} from "../contracts/report";
 import type { ProfileCoverage } from "../model/profileSegments";
 import type { SamplingResult } from "../segment/sampler";
 import type { SegmentationResult } from "../segment/segmenter";
@@ -29,23 +34,26 @@ export interface CoverageInput {
   readonly sectionsWithUnknownFunction: number;
   readonly noDominantBaseline: readonly ToneDimensionId[];
   readonly cancelled: boolean;
+  /** Passages where the model disagreed with a measurement, which was kept. */
+  readonly disputedPassages: number;
 }
 
 export function buildCoverage(input: CoverageInput): ToneCoverage {
   const { segmentation, sampling, profile, adjudication } = input;
-  const limitations: string[] = [];
-  const note = (when: boolean, message: string): void => {
-    if (when) limitations.push(message);
+  const limitations: ToneLimitation[] = [];
+  const note = (code: ToneLimitation["code"], count: number): void => {
+    if (count > 0) limitations.push({ code, count });
   };
-  note(input.cancelled, "The review was cancelled before it finished.");
-  note(sampling.sampled, "Only a sample of the document was reviewed.");
-  note(segmentation.skippedSegments > 0, "Some passages were too short to assess.");
-  note(profile.segmentsFailed > 0, "Some passages could not be sent to the provider.");
-  note(profile.segmentsUnparseable > 0, "Some answers could not be read.");
-  note(profile.invalidExcerpts > 0, "Some quotes did not match the document and were dropped.");
-  note(profile.truncatedBatches > 0, "Some answers were cut short and asked again.");
-  note(input.candidatesCapped > 0, "Some smaller differences were not listed.");
-  note(adjudication.capped + adjudication.skipped > 0, "Some differences were not checked again.");
+  note("cancelled", input.cancelled ? 1 : 0);
+  note("sampled", sampling.sampled ? Math.max(1, sampling.segments.length) : 0);
+  note("too_short", segmentation.skippedSegments);
+  note("send_failed", profile.segmentsFailed);
+  note("answer_unreadable", profile.segmentsUnparseable);
+  note("quote_not_found", profile.invalidExcerpts);
+  note("answer_cut_short", profile.truncatedBatches);
+  note("minor_not_listed", input.candidatesCapped);
+  note("not_checked_again", adjudication.capped + adjudication.skipped);
+  note("measurement_kept", input.disputedPassages);
   const complete =
     !input.cancelled &&
     !sampling.sampled &&

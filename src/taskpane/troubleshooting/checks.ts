@@ -118,14 +118,14 @@ export interface TroubleshootingInput {
    * A projection of the report rather than the report itself. The registry is
    * pure and takes state, not engine objects, and every field it needs is here:
    * whether a model was consulted, whether the comparison was exhaustive, and
-   * the engine's own sentences about what it left out — quoted rather than
-   * reworded, so the number of skipped comparisons is the engine's number.
+   * the sentences the review page shows about what was left out, so the two
+   * places never disagree.
    */
   consistency: {
     usedModel: boolean;
     /** False when some cross-window pairs were never compared. */
     complete: boolean;
-    /** The engine's own limitation sentences, verbatim. */
+    /** What the run left out, in the sentences shown under What was checked. */
     limitations: readonly string[];
     /**
      * Candidates the decision model left unresolved, or that had no model to
@@ -443,7 +443,7 @@ const CHECKS: readonly TroubleshootingCheck[] = [
         // review still carries a limit, and reading it is what the run offers.
         return "A provider is configured and sending your text is already allowed, so nothing in LLM Settings accounts for this run consulting no model. The cross-report checks were left unadjudicated on this pass; the deterministic comparisons ran and are unaffected. Read the limitation stated with the results before treating the review as a clean bill of health.";
       }
-      return "This is a bound on the engine, not a setting you can raise. Every statement was still examined — what was skipped is a counted set of comparisons between statements in different windows, and the exact count is stated above the findings.";
+      return "Run Substance again if a section was not read. The other limits are fixed and cannot be raised. What was left out is counted under What was checked.";
     },
     remedyTarget: (input) =>
       input.consistency?.usedModel === false && modelBlockedBySettings(input)

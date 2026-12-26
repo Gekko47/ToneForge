@@ -74,4 +74,10 @@ describe("what was checked: a document Substance could not read (FE-4)", () => {
     expect(coverageWarning(input(7, 12))).toBe("Substance did not check everything.");
     expect(substanceReadNothing(input(0, 0).substance)).toBe(false);
   });
+
+  it("counts a comparison over the limit once", () => {
+    const report = input(7, 12);
+    Object.assign(report.substance.coverage, { unresolved: 5, budgetExceeded: 3 });
+    expect(checkedFacts(report).coverage[0]?.counts?.skipped).toBe(5);
+  });
 });

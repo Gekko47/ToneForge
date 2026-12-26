@@ -18,7 +18,6 @@ import DebuggingPanel from "../components/DebuggingPanel";
 import AppHeader from "./AppHeader";
 import { AppShell } from "../shell";
 import { LoadingState } from "../components/common/LoadingState";
-import type { ConsistencyReport } from "../../analysis/consistency";
 import { reportHostMoved, resetFindingNavigation } from "../findingNavigation";
 import { acceptBlockerReason } from "../reviewGate";
 import { setupStatusFromState } from "../setupStatus";
@@ -47,6 +46,7 @@ const SemanticStyle = lazy(() => import("../pages/SemanticStyle"));
 const Home = lazy(() => import("../pages/Home"));
 const WorkspaceRoute = lazy(() => import("../workspace/WorkspaceRoute"));
 import type { HomeState } from "../pages/homeState";
+import { consistencyPanelSummary } from "../workspace/coverageNotes";
 import { WorkspaceStoreProvider, useWorkspaceContext } from "../workspace/WorkspaceStoreProvider";
 
 function isWorkspacePage(page: TaskPaneDestination): boolean {
@@ -95,18 +95,6 @@ export function resolveGovernanceProfile(
  * to, and create a blank profile, before any profile exists. Scanning against a
  * profile and applying still need one, which Home states with a link.
  */
-/** The consistency projection Troubleshooting reads, shared by both shells. */
-function consistencyPanelSummary(result: ConsistencyReport | null) {
-  if (result === null) return null;
-  return {
-    usedModel: result.usedModel,
-    complete: result.coverage.complete,
-    limitations: result.coverage.limitations,
-    unresolved: result.coverage.unresolved,
-    decisionParseFailed: result.coverage.decisionParseFailed,
-  };
-}
-
 export interface PaneRouterProps {
   /** The page this pane opens on. Defaults to the landing page. */
   initialPage?: PaneInitialPage;
