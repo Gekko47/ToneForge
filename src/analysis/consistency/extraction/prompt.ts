@@ -113,6 +113,8 @@ export const ExtractionResponseSchema = z.object({
   claims: z.array(RawExtractedClaimSchema),
   /** What the section says it will do or answer, when it says so. */
   sectionPromise: z.string().trim().min(1).max(300).optional(),
+  /** Each thing the section says the expert was asked to answer or advise on. */
+  questions: z.array(RawEvidenceSchema).optional(),
 });
 
 export type ExtractionResponse = z.infer<typeof ExtractionResponseSchema>;
@@ -168,6 +170,9 @@ export function buildExtractionPrompt(
     'Return a JSON object with the key "claims", whose value is an array of claim objects.',
     'You may add "sectionPromise": one sentence saying what this section states it will do or',
     "answer. Omit it when the heading and opening sentences promise nothing.",
+    'You may add "questions": an array of { paragraphId, exactText }, one for each question the section says the',
+    "expert was asked to answer or advise on. Omit it when the section does not say. A question the expert asks",
+    "in passing is not one of them.",
     "Each claim object may have only these keys:",
     `- claimClass (required): one of ${ClaimClassSchema.options.join(", ")}`,
     "- predicate (required): the claim as one atomic proposition, a string",

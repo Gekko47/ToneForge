@@ -1,0 +1,27 @@
+{
+  "text": "second-questions.txt",
+  "context": "questions",
+  "synthetic": true,
+  "benign": false,
+  "annotators": ["Written with its marks"],
+  "date": "2026-12-26",
+  "approval": {
+    "by": "Invented text about nobody",
+    "date": "2026-12-26",
+    "providers": ["openrouter"]
+  },
+  "expected": [
+    {
+      "engine": "substance",
+      "category": "unanswered",
+      "severity": "medium",
+      "passages": ["(v) how long the wall would have stood but for the excavation;"]
+    },
+    {
+      "engine": "substance",
+      "category": "unanswered",
+      "severity": "medium",
+      "passages": ["(vi) whether the tenants were in danger."]
+    }
+  ]
+}

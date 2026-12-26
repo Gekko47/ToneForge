@@ -20,6 +20,8 @@ export interface RunPanelInput {
   modelName: string;
   /** Measured document word count, or null before the local size read. */
   wordCount: number | null;
+  /** Notes that would be sent with the text. */
+  notes?: number | undefined;
   /** ISO timestamp of the latest recorded grant, if one exists. */
   allowedAt?: string | undefined;
 }
@@ -49,6 +51,8 @@ export interface RunPanelModel {
 
 const DISCLOSURE = "Exact text is sent, nothing is stored.";
 const EXCLUSIONS = "Body text only: headers, footers, notes and comments are left out.";
+const withNotes = (notes: number): string =>
+  `Body text and ${notes} explanatory ${notes === 1 ? "note" : "notes"}: headers, footers, other notes and comments are left out.`;
 const DURATION = "Duration depends on the provider.";
 
 function formatWordCount(words: number): string {
@@ -115,7 +119,7 @@ export function deriveRunPanelState(input: RunPanelInput): RunPanelModel {
     primary,
     destinationLine,
     disclosure: DISCLOSURE,
-    exclusions: EXCLUSIONS,
+    exclusions: (input.notes ?? 0) > 0 ? withNotes(input.notes ?? 0) : EXCLUSIONS,
     durationLine: DURATION,
   };
 }

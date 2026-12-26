@@ -1,0 +1,189 @@
+{
+  "text": "denials.txt",
+  "context": "denials",
+  "synthetic": true,
+  "benign": false,
+  "annotators": ["Written with its marks"],
+  "date": "2026-12-26",
+  "approval": {
+    "by": "Invented text about nobody",
+    "date": "2026-12-26",
+    "providers": ["openrouter"]
+  },
+  "expected": [
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The harbour crane had been inspected before the lift.",
+        "At the time of the lift the harbour crane had not been inspected."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "Ms Farrow told the skipper about the fog warning.",
+        "The skipper was never told about the fog warning."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The bakery ovens were fitted with a cut-out switch.",
+        "The bakery ovens had no cut-out switch."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The greenhouse glass was toughened.",
+        "None of the greenhouse glass was toughened."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The training manual was kept in the control room.",
+        "There was no training manual in the control room."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The tank was emptied before the welding began.",
+        "Welding began without the tank having been emptied."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The supplier delivered the bearings by 4 June.",
+        "The supplier failed to deliver the bearings by 4 June."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "A second key was held by the caretaker.",
+        "The caretaker did not hold a second key."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The night watchman recorded the temperature every hour.",
+        "No hourly record of the temperature was made by the night watchman."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The chapel floor was level when it was laid.",
+        "The chapel floor was never level, even when it was laid."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The ferry carried enough life jackets for every passenger.",
+        "There were not enough life jackets on the ferry for every passenger."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The pump operator could see the pressure gauge.",
+        "The pressure gauge was out of the pump operator's sight."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The orchard was sprayed in the second week of April.",
+        "Nothing was sprayed in the orchard during the second week of April."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The council gave permission for the taller fence.",
+        "The council refused permission for the taller fence."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The stable door was open when the fire crew arrived.",
+        "The fire crew arrived to find the stable door shut."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": ["The timber was treated against rot.", "The timber was untreated."]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": ["The bus had passed its annual test.", "The bus had failed its annual test."]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The archive boxes were labelled by year.",
+        "The archive boxes carried no labels."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The mill race was dry throughout August.",
+        "Water ran in the mill race throughout August."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The guide rope reached the lower platform.",
+        "The guide rope stopped short of the lower platform."
+      ]
+    }
+  ]
+}

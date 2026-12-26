@@ -1,0 +1,59 @@
+{
+  "text": "questions.txt",
+  "context": "questions",
+  "synthetic": true,
+  "benign": false,
+  "annotators": ["Written with its marks"],
+  "date": "2026-12-26",
+  "approval": {
+    "by": "Invented text about nobody",
+    "date": "2026-12-26",
+    "providers": ["openrouter"]
+  },
+  "expected": [
+    {
+      "engine": "substance",
+      "category": "unanswered",
+      "severity": "medium",
+      "passages": ["Did the seller know of the grounding?"]
+    },
+    {
+      "engine": "substance",
+      "category": "unanswered",
+      "severity": "medium",
+      "passages": ["Any other matter that bears on seaworthiness."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": [
+        "A competent surveyor tapping the hull would, in my judgement, have heard the change in note at once."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["In my view the keel bolts had another five years in them."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["I found the engine to be tired but serviceable."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["I would not have taken her to Cowes in anything above a light wind."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["Allowing for the damage, I value the yacht at £41,000."]
+    }
+  ]
+}

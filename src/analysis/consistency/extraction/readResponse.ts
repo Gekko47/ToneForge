@@ -10,6 +10,7 @@ import { z } from "zod";
 import { parseModelJson } from "../../../ai/providers/modelJson";
 import {
   ExtractionResponseSchema,
+  RawEvidenceSchema,
   RawExtractedClaimSchema,
   type ExtractionResponse,
   type RawExtractedClaim,
@@ -19,7 +20,11 @@ export type ReadExtraction =
   | { ok: true; response: ExtractionResponse; refusedClaims: readonly string[] }
   | { ok: false; reason: string };
 
-const EnvelopeSchema = z.object({ claims: z.array(z.unknown()), sectionPromise: z.unknown() });
+const EnvelopeSchema = z.object({
+  claims: z.array(z.unknown()),
+  sectionPromise: z.unknown(),
+  questions: z.array(z.unknown()).nullish().catch(null),
+});
 
 /** The same value with every `null` property and array item left out. */
 function withoutNulls(value: unknown): unknown {
@@ -76,10 +81,15 @@ export function readExtractionResponse(text: string): ReadExtraction {
     };
   }
   const promise = ExtractionResponseSchema.shape.sectionPromise.safeParse(envelope.sectionPromise);
+  const questions = (envelope.questions ?? []).flatMap((item) => {
+    const quote = RawEvidenceSchema.safeParse(item);
+    return quote.success ? [quote.data] : [];
+  });
   return {
     ok: true,
     response: {
       claims,
+      ...(questions.length === 0 ? {} : { questions }),
       ...(promise.success && promise.data !== undefined ? { sectionPromise: promise.data } : {}),
     },
     refusedClaims,

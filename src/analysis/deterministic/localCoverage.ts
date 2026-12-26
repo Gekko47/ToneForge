@@ -12,6 +12,17 @@ export const NoteCoverageSchema = z.object({
   unclear: count,
   /** The part of `unclear` whose purpose was not recognised. */
   unidentified: count,
+  /** Notes only a reader can compare. Substance may ask about them, with its own permission. */
+  explanations: z
+    .array(
+      z.object({
+        kind: z.enum(["footnote", "endnote"]),
+        index: count,
+        text: z.string(),
+        sentence: z.string(),
+      }),
+    )
+    .optional(),
 });
 export type NoteCoverage = z.infer<typeof NoteCoverageSchema>;
 

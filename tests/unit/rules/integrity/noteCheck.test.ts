@@ -54,6 +54,19 @@ describe("checkNotes on wording the rules were not written for", () => {
   });
 });
 
+describe("notes only a reader can compare", () => {
+  it("names the sentence for an explanation, and for no other kind of note", () => {
+    const { results } = run([
+      { text: "The survey covered every room.", note: "The cellar could not be opened that day." },
+      { text: "The cost was £900.", note: "Being 3 × £300 = £900." },
+    ]);
+    expect(results.map(({ explains }) => explains)).toEqual([
+      "The survey covered every room.",
+      undefined,
+    ]);
+  });
+});
+
 describe("checkNotes, case by case", () => {
   const only = (text: string, note: string) => {
     const { results, findings } = run([{ text, note }]);

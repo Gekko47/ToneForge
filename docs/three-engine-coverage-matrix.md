@@ -50,22 +50,23 @@ review baseline +25% budget).
 | S8  | `partial`    | `language/variantCitations`                                                                                                                                | Per-occurrence exact for implemented label forms (`Fig.`↔`Figure`, `Tbl.`↔`Table`, `et al` punctuation) and DOI/URL presentation; other forms manual.                                         | `exactRender` is `false`; bibliography parsing, author names, title capitalisation, pinpoints and footnote formatting are excluded; `footnote` style has no plain-text pattern.                      |
 | S9  | `partial`    | `language/usageConventions`                                                                                                                                | No adapter: configured toggles only (`contractions`, `firstPerson`, `fragmentsInLists`, `passive`), report-only.                                                                              | Defined constructions and full grammar policing are excluded; not in `VARIANT_ADAPTERS`/`VARIANT_SCANNERS`, so it has no group summary or correction.                                                |
 
-### Checks added for expert reports (2026-12-26, ADR-0186 to ADR-0188)
+### Checks added for expert reports (2026-12-26, ADR-0186 to ADR-0189)
 
-These extend the rows above and replace what those rows say on the same point. All run on the computer with no
-profile. What each leaves out is in [`completion-outcomes.md`](completion-outcomes.md#new-style-checks).
+These extend the rows above and replace what those rows say on the same point. All but the last run on the computer with
+no profile. What each leaves out is in [`completion-outcomes.md`](completion-outcomes.md#new-style-checks).
 
-| Category  | Rule                              | Adds                                                                                                                | Change offered                      |
-| --------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| S1        | `language/variantSpelling`        | Trade and legal hyphen pairs                                                                                        | As the other spelling pairs         |
-| S2, S3    | `language/variantNames`           | Company names in more than one form                                                                                 | The form the author chooses         |
-| S3        | `integrity/abbreviationFirstUse`  | First use, with no profile                                                                                          | None                                |
-| S5        | `language/variantNumbers`         | Counts of days, weeks, months, years and hours, in figures against words                                            | The form the author chooses         |
-| S7        | `integrity/unfinished`            | Notes and doubled words left in the text                                                                            | None                                |
-| S8        | `language/variantCitations`       | Clause, paragraph, appendix and exhibit labels; notes on quotations                                                 | Labels exactly; none for quotations |
-| S8        | `integrity/sourceList`            | Sources against the report's own list                                                                               | None                                |
-| Tone      | `analysis/tone/local`, with no AI | Loaded words, opinion and fact, section purpose, parties, legal conclusions, certainty, neighbours, measured shifts | None                                |
-| Substance | `figures/workedAgain`, with no AI | Dates, sums, table totals and the figures of a claim                                                                | None                                |
+| Category  | Rule                                     | Adds                                                                                                                             | Change offered                      |
+| --------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| S1        | `language/variantSpelling`               | Trade and legal hyphen pairs                                                                                                     | As the other spelling pairs         |
+| S2, S3    | `language/variantNames`                  | Company names in more than one form                                                                                              | The form the author chooses         |
+| S3        | `integrity/abbreviationFirstUse`         | First use, with no profile                                                                                                       | None                                |
+| S5        | `language/variantNumbers`                | Counts of days, weeks, months, years and hours, in figures against words                                                         | The form the author chooses         |
+| S7        | `integrity/unfinished`                   | Notes and doubled words left in the text                                                                                         | None                                |
+| S8        | `language/variantCitations`              | Clause, paragraph, appendix and exhibit labels; notes on quotations                                                              | Labels exactly; none for quotations |
+| S8        | `integrity/sourceList`                   | Sources against the report's own list                                                                                            | None                                |
+| Tone      | `analysis/tone/local`, with no AI        | Loaded words, opinion and fact, section purpose, parties, legal conclusions, certainty, neighbours, measured shifts              | None                                |
+| Substance | `figures/workedAgain`, with no AI        | Dates, sums, table totals and the figures of a claim                                                                             | None                                |
+| Substance | `analysis/consistency/argument`, with AI | Unanswered questions, opinions with no reason, firmness, denials, assumptions, delay analyses, disputed facts, explanatory notes | None                                |
 
 ## Document-only Style (W2.4 / Batch 13)
 

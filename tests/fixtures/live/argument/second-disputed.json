@@ -1,0 +1,42 @@
+{
+  "text": "second-disputed.txt",
+  "context": "disputed facts",
+  "synthetic": true,
+  "benign": false,
+  "annotators": ["Written with its marks"],
+  "date": "2026-12-26",
+  "approval": {
+    "by": "Invented text about nobody",
+    "date": "2026-12-26",
+    "providers": ["openrouter"]
+  },
+  "expected": [
+    {
+      "engine": "substance",
+      "category": "versions",
+      "severity": "medium",
+      "passages": ["The hirer says that the horse bolted."]
+    },
+    {
+      "engine": "substance",
+      "category": "versions",
+      "severity": "medium",
+      "passages": ["The café manager has said that the floor had been mopped dry."]
+    },
+    {
+      "engine": "substance",
+      "category": "versions",
+      "severity": "medium",
+      "passages": ["The architect wrote that the beam was not in place until Tuesday."]
+    },
+    {
+      "engine": "substance",
+      "category": "versions",
+      "severity": "medium",
+      "passages": [
+        "The pilot reports that the runway lights were out.",
+        "The tower says that the runway lights were on."
+      ]
+    }
+  ]
+}

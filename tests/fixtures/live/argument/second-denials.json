@@ -1,0 +1,150 @@
+{
+  "text": "second-denials.txt",
+  "context": "denials",
+  "synthetic": true,
+  "benign": false,
+  "annotators": ["Written with its marks"],
+  "date": "2026-12-26",
+  "approval": {
+    "by": "Invented text about nobody",
+    "date": "2026-12-26",
+    "providers": ["openrouter"]
+  },
+  "expected": [
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The scaffold tag was up to date on the morning of the fall.",
+        "The scaffold carried an out-of-date tag on the morning of the fall."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": ["Both lifeboats were launched.", "Only one of the lifeboats was launched."]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The nurse checked the drip at midnight.",
+        "The midnight check of the drip was missed."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The marquee pegs were driven to their full depth.",
+        "Half of the marquee pegs had been driven only part of the way."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The cheese was kept below five degrees.",
+        "The cheese was kept at nine degrees or more."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The referee saw the tackle.",
+        "The referee was unsighted when the tackle was made."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": ["The coach stopped at the red light.", "The coach went through the red light."]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The cottage has mains drainage.",
+        "The cottage drains to a septic tank, there being no mains connection."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "Mr Vale signed for the parcel.",
+        "The signature for the parcel is not that of Mr Vale."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The incubator alarm sounded at 3 am.",
+        "The incubator alarm stayed silent at 3 am."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The slipway was gritted before dawn.",
+        "No grit had been put on the slipway before dawn."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": ["The hay was dry when it was baled.", "The hay was baled wet."]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The choir had permission to use the vestry.",
+        "The choir used the vestry without permission."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The van was empty when it was weighed.",
+        "The van was weighed with its load on board."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The ice on the pond would bear a child.",
+        "The ice on the pond could not have taken the weight of a child."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "denial",
+      "severity": "medium",
+      "passages": [
+        "The recipe was followed exactly.",
+        "The cook departed from the recipe in two respects."
+      ]
+    }
+  ]
+}

@@ -3,9 +3,9 @@ import type { LlmProvider, LlmResponse } from "../../../../src/ai/providers/LlmP
 import { MockAdapter } from "../../../../src/ai/providers/mockAdapter";
 import {
   ConsistencyRunCancelled,
-  outcomeForGateOverride,
   runConsistencyReview,
 } from "../../../../src/analysis/consistency/indexedEngine";
+import { outcomeForGateOverride } from "../../../../src/analysis/consistency/outcomes";
 import type { ConsistencyReport } from "../../../../src/analysis/consistency/contracts";
 import { runPostModelGates } from "../../../../src/analysis/consistency/comparison/hardGates";
 import {

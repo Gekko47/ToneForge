@@ -28,5 +28,8 @@ export function noteCoverage(context: AnalysisContext): NoteCoverage {
     differs: count("differs"),
     unclear: count("unclear"),
     unidentified: results.filter(({ type }) => type === "unidentified").length,
+    explanations: results.flatMap(({ note: { kind, index, text }, explains }) =>
+      explains === undefined ? [] : [{ kind, index, text, sentence: explains }],
+    ),
   };
 }

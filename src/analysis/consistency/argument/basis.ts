@@ -1,0 +1,92 @@
+/** SB-15: the facts and reasons behind each opinion, and any opinion with none found. */
+import type { ArgumentFinding } from "../contracts/argument";
+import { compare } from "./ask";
+import { findingKey, type ArgumentCheckPlan, type ArgumentInput } from "./check";
+import { oneOf, overlap } from "./related";
+import { isClosing, isOwnOpinion, placeOf, type ReportSentence } from "./sentences";
+
+const MOST_REASONS = 15;
+/** Sentences on either side that usually hold the reason. */
+const NEAR = 3;
+
+/**
+ * Words that give a reason. "Because" and "due to" are left to the AI: in "it failed
+ * because it ran dry" they are the opinion, not its basis.
+ */
+const GIVES_A_REASON =
+  /\w: \w|\b(?:based on|on the basis (?:of|that)|for (?:these|the following) reasons|given that|having (?:regard to|reviewed|inspected|considered)|(?:shown|demonstrated|evidenced|confirmed|recorded) (?:by|in)|(?:see|as) (?:figure|table|appendix|exhibit|paragraph)s? )/i;
+const GIVES_THE_REASON = /^(?:This is because|The reasons? (?:is|are|for this)|My reasons? )/i;
+
+/** The same opinion said twice needs its basis given once. */
+const RESTATED = 0.75;
+const restates = (a: ReportSentence, b: ReportSentence): boolean =>
+  Math.min(a.roots.size, b.roots.size) >= 3 && overlap(a, b) >= RESTATED;
+
+export function planBasis(
+  input: ArgumentInput,
+  questions: readonly ReportSentence[],
+): ArgumentCheckPlan<{ findings: ArgumentFinding[]; opinions: number }> {
+  const asked = new Set(questions);
+  const { sentences } = input;
+  const opinions = sentences.filter((sentence) => !asked.has(sentence) && isOwnOpinion(sentence));
+  const linked = new Set(
+    sentences.flatMap(({ claims, id }) =>
+      claims.some(({ links = [] }) =>
+        links.some(({ type }) => type === "supported_by" || type === "derived_from"),
+      )
+        ? [id]
+        : [],
+    ),
+  );
+  const near = (opinion: ReportSentence): ReportSentence[] =>
+    // Sentences are numbered from 1, in order.
+    sentences
+      .slice(Math.max(0, opinion.order - 1 - NEAR), opinion.order + NEAR)
+      .filter((sentence) => sentence.sectionId === opinion.sectionId && sentence !== opinion);
+  const hasReason = (opinion: ReportSentence): boolean =>
+    linked.has(opinion.id) ||
+    GIVES_A_REASON.test(opinion.text) ||
+    near(opinion).some(
+      ({ order, text }) => order === opinion.order + 1 && GIVES_THE_REASON.test(text),
+    );
+
+  const groups: ReportSentence[][] = [];
+  opinions.forEach((opinion) => {
+    const group = groups.find((members) => members.some((member) => restates(member, opinion)));
+    if (group === undefined) groups.push([opinion]);
+    else group.push(opinion);
+  });
+  const open = groups
+    .filter((group) => !group.some(hasReason))
+    .map((group) => {
+      const [first] = group;
+      const lead = group.find((member) => !isClosing(member)) ?? (first as ReportSentence);
+      const inGroup = oneOf(group);
+      const mayBeReason = (sentence: ReportSentence): boolean =>
+        !inGroup(sentence) && !asked.has(sentence);
+      const options = [
+        ...new Set([
+          ...near(lead).filter(mayBeReason),
+          ...input.related(lead, mayBeReason, { limit: MOST_REASONS }),
+        ]),
+      ].slice(0, MOST_REASONS);
+      return { lead, reasons: compare(`basis-${lead.id}`, "basis", lead.text, options) };
+    });
+  return {
+    tasks: open.flatMap(({ reasons }) => reasons.tasks),
+    read: (given) => ({
+      opinions: groups.length,
+      findings: open
+        .filter(({ reasons }) => input.complete && reasons.matches(given)?.length === 0)
+        .map(({ lead }) => ({
+          key: findingKey("noBasis", lead.text),
+          check: "noBasis",
+          priority: "medium",
+          headline: "No reason found for this opinion",
+          summary: "No fact, document or reasoning was found in the report that this rests on.",
+          whyItMatters: "The reader must be able to see how you reached each opinion.",
+          places: [placeOf(lead)],
+        })),
+    }),
+  };
+}

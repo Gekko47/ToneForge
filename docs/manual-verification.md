@@ -1596,3 +1596,20 @@ Never run in Word. Use a copy of a finished expert report. Connect no AI provide
 7. Edit a paragraph. The Tone list follows after the next scan, and typing never stalls.
 
 Record the Word version, the length of the report, and the wrong and missed findings.
+
+## Open gate — questions, reasons and assumptions (ADR-0189)
+
+Never run in Word or with a live model. It sends the document to your AI provider, so use a report you may send.
+
+1. Turn on **Check footnotes against the text**, allow **Substance** and read the line beside **Send**. It says how many
+   explanatory notes are included. Turn the switch off, and it says that notes are left out.
+2. Press **Send**. Open **Questions and answers**. Each question in your instructions is listed. Record any that is
+   missing, is not a question, or has the wrong answer beside it.
+3. Press **Go to** on a question, on its answer, and on a passage near the end of the report. Word selects the exact words.
+4. Mark one row **Not answered** and another **It is answered**. The rows and the list follow.
+5. Open **Assumptions**. Record any that is missing, and any whose use is wrong.
+6. Read every finding and record which you disagree with. Then weaken one opinion in the body ("may have"), press
+   **Re-check with AI**, and see whether the summary is now reported.
+7. Withdraw the Substance permission. The findings and both lists go; dates and sums stay.
+
+Record the Word version, the model, the length of the report, the number of requests and the time taken.

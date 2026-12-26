@@ -92,6 +92,12 @@ about the 25 ms it took before this stage.
 A 50,000-word document made of invented reports, median of five runs, 2026-12-26: 163 ms alone and 243 ms beside other
 tests. It runs apart from the Style scan. The test allows 250 ms with the usual tolerance of 2. Word is not measured.
 
+### Questions, reasons and assumptions
+
+An invented 50,000-word report that reaches every limit, one run, 2026-12-26: 0.26 s on the computer, 49 requests and about
+507,000 characters sent, beyond what Substance sent before. 240 comparisons are asked for and the rest are counted under
+_What was checked_. The provider's own time is not measured, nor is Word.
+
 ### Bundle
 
 | Initial entry | Now (bytes) | 2026-12-19 baseline |  Change |

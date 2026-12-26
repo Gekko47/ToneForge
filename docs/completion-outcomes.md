@@ -224,18 +224,27 @@ compares values, dates, units and scope. AI is asked only about pairs that code 
 | SB-2  | Conflicting dates, durations and order of events are found                           | Built, not proven                                             | Planted date, duration and sequence conflicts meet the Substance targets, including across distant sections                      |
 | SB-3  | Conflicting names, roles and attributes are found                                    | Built, not proven                                             | Planted name, role and attribute conflicts meet the Substance targets, including across distant sections                         |
 | SB-4  | Terms are used as defined, and status is stated one way                              | Partly built: some proven conflicts are hidden by a threshold | A term used against its definition and two opposite statuses are found; no proven conflict is hidden                             |
-| SB-5  | A statement and its direct denial are found                                          | Not built                                                     | 20 statements with direct denials: at least 16 found, and 0 of 20 look-alikes reported                                           |
-| SB-6  | Summary, body, findings and conclusions agree                                        | Partly built: relies on AI linking them                       | A figure changed only in the summary is found, and so is a conclusion with no matching finding                                   |
-| SB-7  | Assumptions, scope, limits and scenarios carry through                               | Partly built                                                  | A dropped assumption, scope limit or scenario is found in 80% of planted cases                                                   |
-| SB-8  | Each question asked is answered                                                      | Not built                                                     | Of ten questions asked, the two unanswered are named and the eight answered are not                                              |
-| SB-9  | Facts in tables, captions and notes are compared with the text, or named as not read | Partly built: notes only when asked, meaning not compared     | A table figure that differs from the text is found; every unread area is named                                                   |
+| SB-5  | A statement and its direct denial are found                                          | Built, not proven: no live model yet                          | 20 statements with direct denials: at least 16 found, and 0 of 20 look-alikes reported                                           |
+| SB-6  | Summary, body, findings and conclusions agree                                        | Built, not proven: no live model yet                          | A figure changed only in the summary is found, and so is a conclusion with no matching finding                                   |
+| SB-7  | Assumptions, scope, limits and scenarios carry through                               | Partly built: assumptions done, scope and scenarios as before | A dropped assumption, scope limit or scenario is found in 80% of planted cases                                                   |
+| SB-8  | Each question asked is answered                                                      | Built, not proven: no live model yet                          | Of ten questions asked, the two unanswered are named and the eight answered are not                                              |
+| SB-9  | Facts in tables, captions and notes are compared with the text, or named as not read | Partly built: notes only when asked                           | A table figure that differs from the text is found; every unread area is named                                                   |
 | SB-10 | Real differences of period, scenario, party or rounding stay quiet                   | Built, not proven                                             | 40 explained differences give at most 2 findings                                                                                 |
 | SB-11 | Both statements are quoted exactly; the tool never says which is right               | Built, not proven                                             | Both quotes match the document exactly every time; no wording picks a winner                                                     |
 | SB-12 | Once the author decides, the other value is changed exactly and re-checked           | Built, not proven                                             | The chosen value is written exactly, only where approved, and the conflict clears on re-check                                    |
 
 ### New Substance checks
 
-All are required. **Today:** SB-13 and SB-20 are built, not proven; the rest are not built. `checkFigures.test.ts` finds
+All are required. **Today:** SB-13 to SB-17 and SB-19 to SB-21 are built, not proven. SB-18 and SB-22 are not built.
+
+**SB-5, SB-14 to SB-17, SB-19 and SB-21** ([ADR-0189](decision-log.md)) work in two halves. Code picks the sentences to
+compare and AI says whether they stand in one named relation. Only the code's half has been measured, on invented reports
+and with a stand-in for the AI that always answers correctly. On wording kept back from the checks, 38 of 48 planted
+problems were reported and nothing else was (`heldBack.test.ts`, 2026-12-26). SB-19 found 1 of 3 and SB-21 1 of 4 there, so
+their 80% is **not** met. How often a real model answers correctly is unknown, so none of these pass tests is met. The
+marked-up reports in `tests/fixtures/live/argument` are ready for that run.
+
+**SB-13 and SB-20.** `checkFigures.test.ts` finds
 all 40 planted slips and every planted claim error, and is quiet on its look-alikes and five finished reports
 (2026-12-26), all invented by the same hand as the checks. On wording kept back from them, 14 of 22 slips in dates,
 sums, tables and sources were found ([test record](test-record.md)), so 95% is **not** met beyond their own tests. Intervals in working days or given as "about", tables with
@@ -268,18 +277,19 @@ TN-16 looks at certainty inside one section. SB-17 compares the same opinion acr
 
 ## Reading the whole report
 
-Both checks are required. EN-7 is built, not proven in Word. EN-6 is partly built: the meaning of explanatory notes is
-not compared.
+Both checks are required. EN-7 is built, not proven in Word. EN-6 is built, not proven: AI compares what
+explanatory notes mean, and no live model has been tried.
 
 ### EN-6: footnotes against the text
 
 This is a consistency check, not a footnote manager. It never changes, restyles or rewords a note, and Style and Tone do
 not review notes.
 
-**Today:** partly built. On 70 invented notes every type was recognised, all 40 wrong sources, calculations, references and
+**Today:** built, not proven. On 70 invented notes every type was recognised, all 40 wrong sources, calculations, references and
 pointers were found, and none of 100 invented matching notes was reported (`noteCheck.test.ts`, 2026-12-26). The rules were
 adjusted on those notes. On wording written afterwards, the first run found all 20 faults but also reported 6 of 20 matching
-notes; after a fix, none of 25 new ones was reported. Still open: comparing what explanatory notes mean, which needs AI;
+notes; after a fix, none of 25 new ones was reported. What explanatory notes mean is compared by AI, with
+Substance's own permission (ADR-0189); that has not been measured with a live model. Still open:
 names and document titles; real reports; and any version of Word.
 
 - **Turned on by the user:** one switch, "Check footnotes against the text", in Protection (today's Governance page until the new interface exists). Off by default. Its line reads

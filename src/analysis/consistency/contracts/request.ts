@@ -17,7 +17,22 @@ export const ConsistencyDocumentSchema = z.object({
   revision: z.string().trim().min(1),
   text: z.string(),
   sections: z.array(z.string()),
+  /** Notes to hold against their sentences, only when the author asked for notes to be read. */
+  notes: z
+    .array(
+      z.object({
+        kind: z.enum(["footnote", "endnote"]),
+        index: z.number().int().min(0),
+        text: z.string().trim().min(1),
+        sentence: z.string().trim().min(1),
+      }),
+    )
+    .optional(),
 });
+
+export type NoteWithSentence = NonNullable<
+  z.infer<typeof ConsistencyDocumentSchema>["notes"]
+>[number];
 
 export type ConsistencyDocument = z.infer<typeof ConsistencyDocumentSchema>;
 

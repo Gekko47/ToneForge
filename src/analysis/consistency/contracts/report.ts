@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ArgumentReportSchema } from "./argument";
 import { ComparisonViewSchema, ExplainedDifferenceSchema } from "./comparison";
 import { XCoverageCategorySchema } from "./coverageCategories";
 import { ConsistencyCheckIdSchema } from "./checkIds";
@@ -96,6 +97,8 @@ export const CONSISTENCY_LIMITATION_CODES = [
   "no_decision_model",
   "decision_failed",
   "decision_unreadable",
+  "argument_unanswered",
+  "argument_cap",
 ] as const;
 
 export const ConsistencyLimitationSchema = z.object({
@@ -193,6 +196,8 @@ export const ConsistencyReportSchema = z.object({
   usedModel: z.boolean(),
   /** Differences considered and not raised (Batch 49). */
   explained: z.array(ExplainedDifferenceSchema).optional(),
+  /** Questions, opinions, reasons and assumptions (ADR-0189). */
+  argument: ArgumentReportSchema.optional(),
   startedAt: z.string(),
   finishedAt: z.string(),
 });

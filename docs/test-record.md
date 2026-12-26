@@ -120,3 +120,63 @@ each miss marked.
 - **Accepting** a finding lasts until the pane closes. The profile setting for legal conclusions lasts.
 - **No replacement is offered** on these findings: press **Go to** and edit in Word.
 - **A section with an unusual heading** is not judged by its purpose, and _What was checked_ says so.
+
+## C4: how the report holds together, with AI
+
+**No live model has been used.** Code picks which sentences to compare and AI judges them. The tests use a stand-in that
+always judges correctly, so they show what the code does and nothing about how well a real model judges.
+
+### Known to work, with a perfect judge
+
+| Check                           | Works for                                                                                                                    |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Questions (SB-8, SB-14)         | Ten questions: the two with no answer named, the eight others not. Each row opens its passage, and the author can correct it |
+| Denials (SB-5)                  | 20 of 20 planted, including opposite words such as damp and dry                                                              |
+| Opinions with no reason (SB-15) | 10 of 10 planted                                                                                                             |
+| Assumptions (SB-16)             | 10 of 10 planted: changed, or with nothing resting on them. The list shows who made each one and where it is used            |
+| Firmness (SB-17)                | 10 of 10 planted overstatements in a summary                                                                                 |
+| Delay reports (SB-19)           | 9 of 9 planted: windows that do not add up, two programmes or data dates, two methods                                        |
+| Disputed facts (SB-21)          | 5 of 5 planted: two accounts and an opinion on only one                                                                      |
+| Explanatory notes (EN-6)        | Sent only with the note switch **and** Substance's permission. A note in conflict is reported and **Go to** opens it         |
+| When something goes wrong       | Unreadable, missing or cut-off answers, a limit reached or a section not read: counted, and never reported as missing        |
+| Permission                      | Without it no request is built. Withdrawing it removes the findings and the lists                                            |
+| Speed                           | 0.26 s on the computer for 50,000 words, and at most about 50 more requests                                                  |
+
+The two new lists were also viewed in a browser at 320 px, light and dark, with invented rows: nothing overflows or is cut off.
+
+### On fresh wording, with a perfect judge
+
+| Check                   | Problems found | Wrongly reported |
+| ----------------------- | -------------- | ---------------- |
+| Denials                 | 15 of 16       |                  |
+| Firmness                | 7 of 8         |                  |
+| Assumptions             | 7 of 7         |                  |
+| Opinions with no reason | 5 of 8         |                  |
+| Questions               | 2 of 2         |                  |
+| Delay reports           | 1 of 3         |                  |
+| Disputed facts          | 1 of 4         |                  |
+| **All**                 | **38 of 48**   | **0**            |
+
+An earlier fresh set was found much less often and had three answered questions reported as unanswered. Its causes were
+fixed, so only the second set, run once, is counted. "Wrongly reported" cannot show what a real model would get wrong.
+The reports are in [`tests/fixtures/live/argument`](../tests/fixtures/live/argument), ready for a live run.
+
+### Fault found and fixed
+
+**Go to** for a Substance finding selected the wrong words in Word. Its positions were counted in ToneForge's own copy of
+the text, which has extra characters between paragraphs, so the error grew through the report. It now finds the exact
+quotation. The other Substance checks had the same fault before this stage.
+
+### Gaps
+
+- **How well AI judges is unknown.** This is the largest gap in the project's Substance checks. It needs your live run.
+- **A plain fact that AI labels as your opinion** may be reported as having no reason.
+- **Delay reports** are read by set phrases for the method, the programme revision and the data date. Other wording is missed.
+- **Disputed facts** depend on words such as "says" or "maintains". "Wrote" and "reports" are missed unless AI labels the
+  sentence as a party's position. The reasons for the version chosen are not checked, and nor is a range of opinion.
+- **Opinions in unusual words** ("to my mind", "was avoidable") are missed unless AI labels them.
+- **An assumption that changes in quite different words** may not be compared in a long report.
+- **Repeated sentences:** where the same sentence appears twice, **Go to** may open the earlier one.
+- **Long reports** reach the limit of 240 comparisons. Opinions with no reason are asked about last, so they are the first
+  to be left out. _What was checked_ gives the number.
+- **Corrections** last until the pane closes.

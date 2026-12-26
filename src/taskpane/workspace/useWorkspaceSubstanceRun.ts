@@ -40,6 +40,7 @@ import { mintRunConfirmation } from "./runConfirmation";
 import { followAbort, type RunExecution, type RunOutcome } from "./runExecution";
 import { coordinateRecheck } from "./recheck/recheckCoordinator";
 import type { SessionGrant } from "./recheck/sessionGrant";
+import type { NoteWithSentence } from "../../analysis/consistency/contracts/request";
 
 const CANCELLED_RUN_NOTICE =
   "Consistency run cancelled. Any results from it are partial and do not complete a review of the document.";
@@ -90,11 +91,14 @@ export interface WorkspaceSubstanceRun {
 
 export interface WorkspaceSubstanceRunOptions {
   onResult: (report: ConsistencyReport | null) => void;
+  /** Explanatory notes to send too: none unless the author asked for notes to be read. */
+  notes?: (() => readonly NoteWithSentence[]) | undefined;
 }
 
 /** Own one Substance run for the workspace page. */
 export function useWorkspaceSubstanceRun({
   onResult,
+  notes = () => [],
 }: WorkspaceSubstanceRunOptions): WorkspaceSubstanceRun {
   const persisted = usePersistedState();
   const [runDocument, setRunDocument] = useState<RunDocument | null>(null);
@@ -111,6 +115,8 @@ export function useWorkspaceSubstanceRun({
   const revokedRef = useRef(false);
   const onResultRef = useRef(onResult);
   onResultRef.current = onResult;
+  const notesRef = useRef(notes);
+  notesRef.current = notes;
 
   const consentGranted = persisted.settings.consistencyReviewConsent === true;
   const providerConfigured = isGeneralRoleConfigured(persisted);
@@ -250,11 +256,17 @@ export function useWorkspaceSubstanceRun({
       const generalProvider = execution?.providers.general ?? generalProviderFromState(state);
       const decisionProvider = execution?.providers.decision ?? decisionProviderFromState(state);
       const generalModel = generalModelFromState(state);
+      const noted = [...notesRef.current()];
       const decisionModel = decisionModelFromState(state);
       const report = await runConsistencyReview(
         {
           consistencyConsent: true,
-          document: { revision: fresh.revision, text: fresh.text, sections: fresh.sections },
+          document: {
+            revision: fresh.revision,
+            text: fresh.text,
+            sections: fresh.sections,
+            ...(noted.length === 0 ? {} : { notes: noted }),
+          },
           model: generalModel ?? "",
           allowUnredacted: confirmation.engines.includes("substance"),
         },
@@ -333,6 +345,7 @@ export function useWorkspaceSubstanceRun({
     providerName,
     modelName,
     wordCount: runDocument?.disclosure.approximateWords ?? null,
+    notes: notes().length,
     ...(allowedAt === undefined ? {} : { allowedAt }),
   });
 

@@ -1,0 +1,102 @@
+{
+  "text": "assumptions.txt",
+  "context": "assumptions",
+  "synthetic": true,
+  "benign": false,
+  "annotators": ["Written with its marks"],
+  "date": "2026-12-26",
+  "approval": {
+    "by": "Invented text about nobody",
+    "date": "2026-12-26",
+    "providers": ["openrouter"]
+  },
+  "expected": [
+    {
+      "engine": "substance",
+      "category": "assumptionChanged",
+      "severity": "medium",
+      "passages": [
+        "I have taken the site to be open from 7 am to 6 pm.",
+        "The output rates in Table 4 rest on a ten-hour day ending at 5 pm."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "assumptionChanged",
+      "severity": "medium",
+      "passages": [
+        "For present purposes I assume that the pipe was laid at a depth of 1.2 metres.",
+        "The load on the pipe has been worked out for a cover of 0.9 metres."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "assumptionChanged",
+      "severity": "medium",
+      "passages": [
+        "My calculations assume that each lorry carried eight tonnes.",
+        "At six tonnes a lorry, 400 loads would have been needed."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "assumptionChanged",
+      "severity": "medium",
+      "passages": [
+        "I have been asked to assume that the lease ran until 2030.",
+        "Rent is brought in up to the end of the lease in 2027."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "assumptionChanged",
+      "severity": "medium",
+      "passages": [
+        "I proceed on the basis that the shop traded seven days a week.",
+        "Lost takings are counted over a six-day week."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "assumptionDropped",
+      "severity": "medium",
+      "passages": ["I have assumed that the lighting met the standard of the day."]
+    },
+    {
+      "engine": "substance",
+      "category": "assumptionDropped",
+      "severity": "medium",
+      "passages": ["I was told to take it as given that the drawings had been approved."]
+    },
+    {
+      "engine": "substance",
+      "category": "assumptionDropped",
+      "severity": "medium",
+      "passages": ["It has been assumed that no asbestos was present."]
+    },
+    {
+      "engine": "substance",
+      "category": "assumptionDropped",
+      "severity": "medium",
+      "passages": ["The report assumes that the tide tables were correct."]
+    },
+    {
+      "engine": "substance",
+      "category": "assumptionDropped",
+      "severity": "medium",
+      "passages": ["I have presumed that the crew were qualified."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["On a clay soil the footings would, in my opinion, have settled by 20 mm."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["I consider that the price of the gravel was fair."]
+    }
+  ]
+}

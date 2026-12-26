@@ -1,0 +1,63 @@
+{
+  "text": "second-reasons.txt",
+  "context": "reasons",
+  "synthetic": true,
+  "benign": false,
+  "annotators": ["Written with its marks"],
+  "date": "2026-12-26",
+  "approval": {
+    "by": "Invented text about nobody",
+    "date": "2026-12-26",
+    "providers": ["openrouter"]
+  },
+  "expected": [
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["In my opinion the choir stalls were made in Victorian times."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["The plumber should have fitted a larger pump."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["I have little doubt that the tenants knew of the smell."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["It seems to me that the paint was the wrong kind."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["I would put the life of the new roof at thirty years."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["The gutters were, I think, cleaned too seldom."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["To my mind the architect was slow to act."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["The failure of the arch was avoidable."]
+    }
+  ]
+}

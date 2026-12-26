@@ -37,6 +37,11 @@ model, so treat behaviour in your copy of Word as unconfirmed.
      suggested rewrite is offered only inside that view, and only when you ask.
    - **Substance:** say which statement is right. Where the value can be changed exactly, you see the result and
      make the change; otherwise fix it yourself or write a replacement.
+   - **Substance, how the report holds together:** it also lists a question you were asked with no answer found, an
+     opinion with no reason found, an opinion held more firmly in the summary than in the body, an assumption that
+     changes or that nothing rests on, a statement denied elsewhere, a delay analysis whose windows, programme or method
+     do not agree, and a disputed fact with no opinion on one account. Press **Go to** and edit in Word. AI can misread
+     a sentence, so press **It is answered** or **Not an issue** when it has.
    - **Acknowledge and skip** and **Not an issue** leave the document alone. **Undo** reverses the last one, and
      the **Skipped** view has **Reopen**.
 6. Changes are made as tracked changes. With tracked editing off, ToneForge offers to turn it on and does not
@@ -54,6 +59,10 @@ your preferred terms.
 To adjust the Tone checks on your computer, open the tone profile and then **Expert reports**. You can allow a word,
 choose which sections should hold no opinion, and say that your instructions ask for legal conclusions. **Words to avoid
 for tone** adds your own.
+
+After Substance has run, **Questions and answers** below the list shows each question you were asked and where it is
+answered. Correct it with **It is answered**, **Not answered** or **Not a question**. **Assumptions** shows each one,
+whether you were instructed to make it, and where it is relied on. Corrections last until the pane closes.
 
 **Copy review log**, in the _Open_ menu, copies what you decided. Decisions are kept while the task pane stays
 open and are not saved with the document.
@@ -73,10 +82,12 @@ same sentence; neither replaces the other.
 - **It does not read footnotes unless you ask.** In **Governance**, turn on **Check footnotes against the text**. It
   needs a Style profile. Each footnote and endnote is then compared with the sentence that holds its mark: sums,
   sources, references, quotations and pointers to other notes. This happens on your computer. Notes are never
-  changed and never sent. Whether an explanation means the same as the text is not checked. After editing only a
-  note, press **Review document** again. _What was checked_ says how many notes matched, differed or could not be
+  changed. Whether an explanation can be right together with its sentence needs AI. If you have also allowed
+  **Substance**, those explanatory notes are sent with the text, and the line beside **Send** says how many. After
+  editing only a note, press **Review document** again. _What was checked_ says how many notes matched, differed or could not be
   compared.
-- **It may not read everything.** Headers, footers, notes and comments are not sent to a provider. Large documents
+- **It may not read everything.** Headers, footers and comments are not sent to a provider, nor are notes
+  except as described above. Large documents
   may be sampled by Tone, and each panel says what was and was not examined.
 - **It can be wrong** and can miss things. How often has not yet been measured on real documents.
 

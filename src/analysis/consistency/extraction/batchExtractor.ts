@@ -36,10 +36,10 @@ import { batchHalves, type ExtractionBatch } from "./batch";
 import {
   extractOneBatch,
   extractionCancellationError,
-  isTransient,
   type BatchExtractionSettings,
   type BatchOutcome,
 } from "./batchRunner";
+import { isTransient } from "../callProvider";
 import type { RawEvidence } from "./prompt";
 
 /** What the extractor needs beyond the batches. */
@@ -74,6 +74,8 @@ export interface ExtractionResult {
   droppedLinks?: number;
   /** What each section said it would do, by section title. */
   sectionPromises?: Readonly<Record<string, string>>;
+  /** Where the report says what the expert was asked. */
+  questions?: readonly { readonly start: number; readonly end: number }[];
   /** Text the model never usably answered for; nothing in it was checked. */
   unread: UnreadBatch[];
 }
@@ -235,6 +237,7 @@ export async function extractClaims(
 
   let droppedLinks = 0;
   const sectionPromises: Record<string, string> = {};
+  const questions: { start: number; end: number }[] = [];
   read.forEach(({ batch, outcome }) => {
     if (outcome.kind !== "parsed") {
       unread.push({ batch, reason: outcome.reason });
@@ -243,6 +246,12 @@ export async function extractClaims(
     // A section states its aims where it opens, so a later part is not asked.
     const promise = batch.continued === true ? undefined : outcome.response.sectionPromise;
     if (promise !== undefined) sectionPromises[batch.sectionTitle] = promise;
+    (outcome.response.questions ?? []).forEach((quote) => {
+      const located = locateEvidence(document.documentId, batch, quote);
+      if ("failure" in located) return;
+      const { startOffset: start, endOffset: end } = located.anchor;
+      questions.push({ start, end });
+    });
     outcome.refusedClaims.forEach((reason, refused) => {
       quarantined.push({
         claimId: `${batch.batchId}-refused-${refused + 1}`,
@@ -316,6 +325,7 @@ export async function extractClaims(
     quarantined,
     unread,
     sectionPromises,
+    questions,
     ...(droppedLinks > 0 ? { droppedLinks } : {}),
   };
 }

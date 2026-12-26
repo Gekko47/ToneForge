@@ -1,0 +1,139 @@
+/** Findings that name their places and leave the decision to the author -> `ReviewItem`s. */
+import type { ReviewItem, ReviewPassage } from "../reviewItem";
+import type { ResolutionOption } from "../resolutions";
+
+const GO_TO = "placed-go-to";
+const SKIP = "placed-skip";
+const ACCEPT = "placed-accept";
+const AGAIN = "placed-again";
+
+/** No section is known for a passage with this label. */
+export const UNPLACED = "This passage";
+
+export interface PlacedFinding<P> {
+  readonly key: string;
+  readonly headline: string;
+  readonly summary: string;
+  readonly whyItMatters: string;
+  readonly places: readonly P[];
+  /** What "Not an issue" is called for this finding. */
+  readonly acceptLabel?: string | undefined;
+}
+
+export interface PlacedActions<F, P> {
+  goTo: (finding: F, place: P) => void;
+  skip: (finding: F) => void;
+  accept: (finding: F) => void;
+  /** Send again, offered where the words have changed since they were read. */
+  again?: ((finding: F) => boolean) | undefined;
+  sendAgain?: (() => void) | undefined;
+}
+
+export type PlacedLook = Pick<
+  ReviewItem,
+  "engine" | "itemClass" | "priority" | "confidence" | "confidenceLabel" | "recheck" | "notice"
+>;
+
+function locationOf(passages: readonly ReviewPassage[]): string {
+  const sections = [
+    ...new Set(
+      passages.flatMap(({ role, label }) =>
+        role === "compared" || label === UNPLACED ? [] : [label],
+      ),
+    ),
+  ];
+  const [first] = sections;
+  if (first === undefined) return "In the text";
+  const more = sections.length - 1;
+  return more === 0 ? first : `${first} and ${more} more ${more === 1 ? "section" : "sections"}`;
+}
+
+function resolutionsOf<P>(finding: PlacedFinding<P>, again: boolean): ResolutionOption[] {
+  const goTo = finding.places.map((_place, index): ResolutionOption => ({
+    id: `${GO_TO}:${index}`,
+    kind: "edit",
+    label: "Go to",
+    description: "Move to this passage in the document.",
+    placement: "passage",
+    passage: index,
+    enabled: true,
+  }));
+  return [
+    {
+      id: GO_TO,
+      kind: "edit",
+      label: "Go to",
+      description: "Move to the first passage and edit it in Word.",
+      placement: "decision",
+      passage: 0,
+      enabled: true,
+    },
+    ...(again
+      ? [
+          {
+            id: AGAIN,
+            kind: "decide",
+            label: "Re-check with AI",
+            description: "Send the document again to check this and the other findings.",
+            placement: "decision",
+            enabled: true,
+          } satisfies ResolutionOption,
+        ]
+      : []),
+    ...goTo,
+    {
+      id: SKIP,
+      kind: "acknowledge",
+      label: "Acknowledge and skip",
+      description: "Mark this as seen and leave it unchanged.",
+      placement: "quiet",
+      enabled: true,
+    },
+    {
+      id: ACCEPT,
+      kind: "notIssue",
+      label: finding.acceptLabel ?? "Not an issue",
+      description: "Dismiss this for the whole document, for this session.",
+      placement: "quiet",
+      enabled: true,
+    },
+  ];
+}
+
+export function buildPlacedItems<P, F extends PlacedFinding<P>>(
+  findings: readonly F[],
+  look: (finding: F) => PlacedLook,
+  passageOf: (place: P) => ReviewPassage,
+  actions: PlacedActions<F, P>,
+) {
+  const byKey = new Map(findings.map((finding) => [finding.key, finding]));
+  const items = findings.map((finding): ReviewItem => {
+    const passages = finding.places.map(passageOf);
+    const { key, headline, summary, whyItMatters } = finding;
+    return {
+      ...look(finding),
+      key,
+      headline,
+      summary,
+      whyItMatters,
+      passages,
+      location: locationOf(passages),
+      resolutions: resolutionsOf(finding, actions.again?.(finding) === true),
+      related: [],
+    };
+  });
+  return {
+    items,
+    onResolution: (item: ReviewItem, resolution: ResolutionOption): void => {
+      const finding = byKey.get(item.key);
+      if (finding === undefined) return;
+      if (resolution.id === SKIP) actions.skip(finding);
+      else if (resolution.id === ACCEPT) actions.accept(finding);
+      else if (resolution.id === AGAIN) actions.sendAgain?.();
+      else {
+        const place = finding.places[resolution.passage ?? 0];
+        if (place !== undefined) actions.goTo(finding, place);
+      }
+    },
+  };
+}

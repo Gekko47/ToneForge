@@ -284,6 +284,19 @@ this computer", because they come from the Style scan. Withdrawing consent does 
 The Tone findings made with no AI (ADR-0188) are listed the same way under **All** and **Tone**, marked "Found on this
 computer". With only these, an empty Tone tab shows the panel for the AI review and never says that nothing was found.
 
+Substance's findings on questions, reasons and assumptions (ADR-0189) are marked "Found by AI", or "Found by comparison"
+where the words alone show it. They go when consent is withdrawn. **Questions and answers** and **Assumptions** open from
+below the list on **All** and **Substance**:
+
+| State                           | What the sheet shows                                               |
+| ------------------------------- | ------------------------------------------------------------------ |
+| Answer found                    | "Answered", up to three passages and "and N more"                  |
+| None found, report read whole   | "No answer found", and a finding                                   |
+| No usable reply, or part unread | "Could not tell", and no finding                                   |
+| Corrected by the author         | The new state, "marked by you"; **Not a question** removes the row |
+| Word cannot select the passage  | The reason at the top of the sheet                                 |
+| None listed                     | No link. _What was checked_ says that no questions were found      |
+
 ## Review selection result (findings UX)
 
 | State               | What the pane shows                                                                                   |

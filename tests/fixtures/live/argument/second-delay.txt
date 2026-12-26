@@ -1,0 +1,21 @@
+# 3. How I went about it
+
+I chose the longest path method for this report.
+
+The baseline I relied on is version 3 of the programme.
+
+# 5. Period by period
+
+Window A lost 21 days.
+
+Window B lost 14 days.
+
+Window C lost 6 days.
+
+Taken together, windows A to C lost 47 days.
+
+# 6. Outcome
+
+To find the delay I put each event into the programme and noted the change in the end date.
+
+The slippage was read from programme version 5.

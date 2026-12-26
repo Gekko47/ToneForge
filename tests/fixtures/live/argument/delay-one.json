@@ -1,0 +1,39 @@
+{
+  "text": "delay-one.txt",
+  "context": "delay",
+  "synthetic": true,
+  "benign": false,
+  "annotators": ["Written with its marks"],
+  "date": "2026-12-26",
+  "approval": {
+    "by": "Invented text about nobody",
+    "date": "2026-12-26",
+    "providers": ["openrouter"]
+  },
+  "expected": [
+    {
+      "engine": "substance",
+      "category": "windows",
+      "severity": "medium",
+      "passages": ["Across all windows the critical delay adds up to 38 days."]
+    },
+    {
+      "engine": "substance",
+      "category": "method",
+      "severity": "medium",
+      "passages": [
+        "The delay has been assessed by a time impact analysis.",
+        "The as-built programme was collapsed by taking out each event in turn."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "programme",
+      "severity": "medium",
+      "passages": [
+        "The programme I worked from is Rev 7 of the contractor's programme.",
+        "Each event was measured against revision 9 of the programme."
+      ]
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import { CONSISTENCY_EXTRACTION_PROMPT_VERSION } from "../../src/analysis/consis
 import { CONSISTENCY_DEFAULT_MAX_ADJUDICATIONS } from "../../src/analysis/consistency/contracts";
 import { QUESTION_SET_VERSION } from "../../src/analysis/consistency/decision/questionRegistry";
 import { QUESTIONS_PER_REQUEST } from "../../src/analysis/consistency/decision/systemOne/planParts";
+import { RELATIONS_VERSION } from "../../src/analysis/consistency/argument/relations";
 import { buildExtractionBatches } from "../../src/analysis/consistency/extraction/batch";
 import { runConsistencyReview } from "../../src/analysis/consistency/indexedEngine";
 import { buildStructure } from "../../src/analysis/structure/buildStructure";
@@ -32,13 +33,18 @@ export interface SetPlan {
   readonly calls: number;
 }
 
+/** Questions, reasons and assumptions: 49 requests on 50,000 words, where every limit is reached. */
+const RELATING = 50;
+
 function callsFor(document: PreparedDocument, engine: MeasuredEngine, second: boolean): number {
   if (engine === "tone") {
     const { full } = buildTonePreflight(segmentStructure(buildStructure(document.tone)));
     return full.batches + Math.ceil(full.adjudicationCap / ADJUDICATION_BATCH_SIZE);
   }
   const deciding = Math.ceil(CONSISTENCY_DEFAULT_MAX_ADJUDICATIONS / QUESTIONS_PER_REQUEST);
-  return buildExtractionBatches(document.substance).length + deciding + (second ? 10 : 0);
+  return (
+    buildExtractionBatches(document.substance).length + deciding + RELATING + (second ? 10 : 0)
+  );
 }
 
 export function planSet(documents: readonly PreparedDocument[], settings: RunSettings): SetPlan {
@@ -58,6 +64,7 @@ export function planSet(documents: readonly PreparedDocument[], settings: RunSet
 export const PROMPT_VERSIONS = Object.freeze({
   substanceReading: CONSISTENCY_EXTRACTION_PROMPT_VERSION,
   substanceQuestions: QUESTION_SET_VERSION,
+  substanceRelations: RELATIONS_VERSION,
   tone: String(TONE_PROMPT_VERSION),
 });
 
@@ -109,18 +116,30 @@ async function substance(
   );
   return {
     state: stateOf(report.coverage.complete, report.coverage.statementsConsidered),
-    findings: report.issues.map((issue) => ({
-      engine: "substance",
-      category: SUBSTANCE_CATEGORY,
-      severity: SEVERITY[issue.severity],
-      location: place(
-        [issue.ranges?.left, issue.ranges?.right].flatMap((range) =>
-          range === undefined ? [] : [document.locate.substance(range.start)],
+    findings: [
+      ...(report.argument?.findings ?? []).map(({ check, priority, places }) => ({
+        engine: "substance" as const,
+        category: check,
+        severity: priority,
+        location: place(
+          places.flatMap(({ compared, note, start }) =>
+            compared === true || note !== undefined ? [] : [document.locate.substance(start)],
+          ),
         ),
-      ),
-      tier: issue.verification?.tier ?? "possible",
-      presentedAsConflict: issue.comparison?.verdictClass === "conflict",
-    })),
+      })),
+      ...report.issues.map((issue) => ({
+        engine: "substance" as const,
+        category: SUBSTANCE_CATEGORY,
+        severity: SEVERITY[issue.severity],
+        location: place(
+          [issue.ranges?.left, issue.ranges?.right].flatMap((range) =>
+            range === undefined ? [] : [document.locate.substance(range.start)],
+          ),
+        ),
+        tier: issue.verification?.tier ?? "possible",
+        presentedAsConflict: issue.comparison?.verdictClass === "conflict",
+      })),
+    ],
   };
 }
 

@@ -70,7 +70,11 @@ between paragraphs, and a JSON file beside it:
 
 A document whose `approval` does not name the provider is never sent. Each passage must be found in one paragraph only.
 A Substance finding is right when it is in the same paragraphs as a marked conflict, whichever check found it. A Tone
-finding must also name the same quality.
+finding must also name the same quality, and a finding about questions, reasons or assumptions the same check, such as
+`"category": "noBasis"`. The checks are named in [`argument.ts`](../src/analysis/consistency/contracts/argument.ts).
+
+[`tests/fixtures/live/argument`](../tests/fixtures/live/argument) holds fifteen invented reports marked up for those checks, one
+report type for each. They measure how well a model answers, and count as no evidence about real reports.
 
 ```powershell
 node --env-file=.env scripts/measure-live.mjs --set C:\path\to\documents --model <model id>

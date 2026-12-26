@@ -14,7 +14,9 @@ import { quotedValues } from "../../analysis/consistency/verification/valueRepar
 import { goToFinding } from "../findingNavigation";
 import { goToPassage } from "./goToPassage";
 import { copyText } from "./copyText";
+import { useArgumentItems } from "./useArgumentItems";
 import { DISMISSED, SKIPPED, type ReportOutcome } from "./outcome";
+import { isArgument } from "./presenters/argumentItems";
 import { buildSubstanceItems, leadOf, type StatementSide } from "./presenters/substanceItems";
 import type { WorkspaceStore } from "./queueStore";
 import type { ReviewItem } from "./reviewItem";
@@ -53,6 +55,7 @@ export function useSubstanceItems(
   const replacement = useSubstanceReplacement(store, onOutcome);
   const alignment = useValueAlignment(store, onOutcome);
   const { states, propose, apply, forget } = alignment;
+  const argument = useArgumentItems(report, store, recheckWithAi, onOutcome);
   // The caller's functions are new on every render; the items must not rebuild for them.
   const recheckWithAiRef = useRef(recheckWithAi);
   recheckWithAiRef.current = recheckWithAi;
@@ -133,8 +136,9 @@ export function useSubstanceItems(
         void copyText(summary);
       },
     });
-    dispatchRef.current = presenter.onResolution;
-    store.setItems("substance", presenter.items);
+    dispatchRef.current = (item, resolution) =>
+      (isArgument(item) ? argument : presenter).onResolution(item, resolution);
+    store.setItems("substance", [...presenter.items, ...argument.items]);
   }, [
     report,
     store,
@@ -147,6 +151,7 @@ export function useSubstanceItems(
     propose,
     apply,
     forget,
+    argument,
   ]);
 
   const dispatch = useCallback<SubstanceQueue["dispatch"]>((item, resolution, typed) => {

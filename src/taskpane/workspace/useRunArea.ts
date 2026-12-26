@@ -5,6 +5,7 @@ import type { RunBarProps, RunFailure, RunLine } from "./components/RunBar";
 import type { EngineRow } from "./components/StartPanel";
 import { AI_ENGINES, useCombinedRun, type RunEntry } from "./useCombinedRun";
 import type { AiRunRecord, ToneResult } from "./useWorkspaceShellState";
+import type { DocumentOnlyReviewController } from "./useDocumentOnlyReview";
 import { useWorkspaceSubstanceRun } from "./useWorkspaceSubstanceRun";
 import { TONE_EMPTY_NOTICE, useWorkspaceToneRun } from "./useWorkspaceToneRun";
 
@@ -29,6 +30,7 @@ export interface RunAreaOptions {
   aiRun: AiRunRecord | null;
   onRun: (record: AiRunRecord) => void;
   onOpenSettings: () => void;
+  style?: Pick<DocumentOnlyReviewController, "report" | "governance"> | undefined;
 }
 
 function reviewedLine(record: AiRunRecord): string {
@@ -39,20 +41,28 @@ function reviewedLine(record: AiRunRecord): string {
 }
 
 export function useRunArea(options: RunAreaOptions) {
-  const { lens, report, toneResult } = options;
-  const substance = useWorkspaceSubstanceRun({ onResult: options.onReport });
+  const { lens, report, toneResult, style } = options;
+  /* The switch is read again at Send, so notes are never sent after it is turned off. */
+  const explanatory = () =>
+    style?.governance()?.scope.checkNotesAgainstText === true
+      ? (style.report?.notes?.explanations ?? [])
+      : [];
+  const substance = useWorkspaceSubstanceRun({ onResult: options.onReport, notes: explanatory });
   const tone = useWorkspaceToneRun(options.onToneResult, toneResult?.report.revision ?? null);
   const controllers = { tone, substance };
   const combined = useCombinedRun(controllers, lens, (engine) => {
     options.onRun({ words: controllers[engine].words, at: new Date().toISOString() });
   });
 
+  /* One line covers the whole Send, so it must name the notes whichever engine shows it. */
+  const sendsNotes = combined.selected.substance && substance.runPanel.phase === "ready";
+  const { exclusions } = substance.runPanel;
   const rows: EngineRow[] = AI_ENGINES.map((id) => ({
     id,
     label: FEATURES[id].label,
     about: FEATURES[id].about,
     disclosure: aiFeatureDescriptor(FEATURES[id].feature).disclosure,
-    model: controllers[id].runPanel,
+    model: { ...controllers[id].runPanel, ...(sendsNotes ? { exclusions } : {}) },
     words: controllers[id].words,
     included: combined.selected[id],
     onInclude: (on) => combined.select(id, on),

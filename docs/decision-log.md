@@ -8430,3 +8430,34 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
 - **Evidence**: [`localTone.test.ts`](../tests/unit/analysis/tone/local/localTone.test.ts),
   [`freshTone.test.ts`](../tests/unit/analysis/tone/local/freshTone.test.ts) and
   [`localTone.test.tsx`](../tests/unit/workspace/localTone.test.tsx).
+
+## ADR-0189 — Substance follows questions, reasons and assumptions
+
+- **Status**: Accepted (2026-12-26), as part of the plan the owner approved. Tested with invented text and scripted answers
+  only: no Word host, live model or real report was used, and no gate is closed.
+- **Context**: The ten existing checks compare values and statements. They cannot say that a question was left unanswered,
+  an opinion has no reason, or a summary is firmer than the body. Those need meaning, so they need AI.
+- **Decision**:
+  1. [`argument/`](../src/analysis/consistency/argument/reviewArgument.ts) runs after the existing checks, in the same
+     review. It uses the same permission, the same **Send** and the same provider. No new permission is implied.
+  2. **AI is asked one kind of question:** which of these sentences stand in one named relation to this one. Each relation
+     has a meaning and an example each way. AI writes no wording that is shown.
+  3. **Code chooses what is compared**, by the words sentences share. Lists of phrases put likely ones first and do not keep
+     the rest from being asked about. Sums, programme revisions and data dates are compared by code alone.
+  4. **Not found is said only when the whole report was read** and every comparison was answered. Otherwise the state is
+     "could not tell", and nothing is reported.
+  5. Limits are 240 comparisons in a review and 60 sentences for one check. What is left out is counted.
+  6. Findings are advisory and offer no change to the text. None says who is right or that a rule was broken.
+  7. **Explanatory notes** are sent only when the author has switched on the note check and also allowed Substance. The run
+     panel says how many. The switch is read again at Send.
+  8. The author can correct the list of questions. Corrections are kept for the session only.
+  9. **Go to** now finds a Substance quotation by its exact words, because its offsets count in the engine's own text.
+- **Consequences**:
+  - A review sends more: about 50 further requests at most.
+  - The engine reads questions as well as statements, so the reading prompt and its answer shape have new versions.
+  - Accuracy with a real model is unknown until the owner runs `npm run measure:live`.
+- **Evidence**: [`planted.test.ts`](../tests/unit/analysis/consistency/argument/planted.test.ts),
+  [`heldBack.test.ts`](../tests/unit/analysis/consistency/argument/heldBack.test.ts),
+  [`ask.test.ts`](../tests/unit/analysis/consistency/argument/ask.test.ts),
+  [`argumentPane.test.tsx`](../tests/unit/workspace/argumentPane.test.tsx) and
+  [`sourceLocator.test.ts`](../tests/unit/word/sourceLocator.test.ts).

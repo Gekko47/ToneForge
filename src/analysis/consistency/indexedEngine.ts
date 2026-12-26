@@ -58,6 +58,8 @@ import {
 import type { ConsistencyLimitation } from "./contracts/report";
 import { coverage, statementsRead, unreadSections } from "./coverage";
 import { segmentDocument } from "./statements";
+import { outcomeForGateOverride, stateForDOutcome } from "./outcomes";
+import { reviewArgument, type ArgumentReview } from "./argument/reviewArgument";
 import { buildIssue } from "./issues";
 import { verifyIssues, type AdjudicatorIdentity } from "./verification";
 import { attachComparisons, explainedDifference } from "./presentation/comparisonView";
@@ -168,55 +170,6 @@ async function assertCurrent(options: ConsistencyRunOptions, revision: string): 
 }
 
 /**
- * Map a post-model gate override to its D-outcome.
- *
- * A gate rejection's override is the proven state, not an ambiguity.
- */
-export function outcomeForGateOverride(
-  overrideState: "consistent" | "conflict" | "not_comparable" | null,
-): DOutcome {
-  switch (overrideState) {
-    case "conflict":
-      return "D-CONFLICT";
-    case "consistent":
-      return "D-CONSISTENT";
-    case "not_comparable":
-      return "D-NOT-COMPARABLE";
-    default:
-      return "D-AMBIGUOUS";
-  }
-}
-
-/**
- * Map a derived D-outcome to the candidate's final state.
- *
- * Only D-CONFLICT is a contradiction. Every D-DIFFERENT-* outcome is a
- * legitimate difference — a different basis, period, scenario, attribution,
- * scope, or measurement basis — which is not a conflict and must not be
- * reported as one. That is the false positive the 16-outcome derivation exists
- * to prevent, so the default is `not_comparable`, never `conflict`.
- */
-function stateForDOutcome(
-  dOutcome: DOutcome,
-): "consistent" | "conflict" | "not_comparable" | "unresolved" {
-  switch (dOutcome) {
-    case "D-CONFLICT":
-      return "conflict";
-    case "D-CONSISTENT":
-      return "consistent";
-    case "D-NOT-COMPARABLE":
-      return "not_comparable";
-    case "D-INSUFFICIENT-EVIDENCE":
-    case "D-AMBIGUOUS":
-      return "unresolved";
-    default:
-      // D-DIFFERENT-*, D-QUALIFIED-POSITION, D-UPDATED-POSITION: a real
-      // difference, not a contradiction.
-      return "not_comparable";
-  }
-}
-
-/**
  * Run the review.
  *
  * R0: parses the request (failing closed on consent), segments the document,
@@ -257,6 +210,7 @@ export async function runConsistencyReview(
   let claimsSeen: ReturnType<typeof normaliseClaims> = [];
   const explained: ExplainedDifference[] = [];
   let adjudicator: AdjudicatorIdentity | undefined;
+  let argument: ArgumentReview | undefined;
   const evidenceHashes = new Set<string>();
   let quarantinedClaims = 0;
   let read = 0;
@@ -774,6 +728,35 @@ export async function runConsistencyReview(
     }
 
     work.unresolved = unresolvedCount;
+
+    options.onProgress?.({
+      phase: "consolidating",
+      fraction: 0.95,
+      message: "Following questions, reasons and assumptions…",
+    });
+    await assertCurrent(options, request.document.revision);
+    argument = await reviewArgument(
+      {
+        batches,
+        claims: resolved.claims,
+        questions: extraction.questions ?? [],
+        notes: request.document.notes ?? [],
+        complete: extraction.unread.length === 0,
+      },
+      {
+        provider: options.provider,
+        includeRawText: request.allowUnredacted,
+        model: options.generalModel ?? request.model,
+        signal: options.signal,
+        cache: options.decisionCache?.relations,
+      },
+    ).catch((error: unknown) => {
+      if (options.signal?.aborted === true) throw new ConsistencyRunCancelled("cancelled");
+      throw error;
+    });
+    const { unanswered, skipped } = argument;
+    if (unanswered > 0) blockers.push({ code: "argument_unanswered", count: unanswered });
+    if (skipped > 0) blockers.push({ code: "argument_cap", count: skipped });
   }
 
   const verified = await verifyIssues(issues, {
@@ -789,6 +772,7 @@ export async function runConsistencyReview(
     revision: request.document.revision,
     issues: attachComparisons(verified.issues, claimsSeen),
     explained,
+    ...(argument === undefined ? {} : { argument: argument.report }),
     coverage: {
       ...coverage(
         { read, total: statements.length },

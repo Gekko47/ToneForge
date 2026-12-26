@@ -127,6 +127,22 @@ describe("navigateToFinding", () => {
     expect(rangeMock.select).not.toHaveBeenCalled();
   });
 
+  it("finds a Substance quotation by its words, because its offsets count in other text", async () => {
+    const quoted = (actual: string): Finding =>
+      makeFinding({
+        kind: "consistency",
+        actual,
+        range: { start: 16, end: 21, unit: "character" },
+      });
+    await navigateToFinding({ finding: quoted("brown") });
+    expect(rangeMock.set).toHaveBeenLastCalledWith({ start: 10, end: 14 });
+    expect(rangeMock.select).toHaveBeenCalledTimes(1);
+
+    const gone = await navigateToFinding({ finding: quoted("green") });
+    expect(gone.navigated).toBe(false);
+    expect(rangeMock.select).toHaveBeenCalledTimes(1);
+  });
+
   it("navigates to a finding via character offsets", async () => {
     const finding = makeFinding({ nodeIds: [] });
     const result = await navigateToFinding({ finding });

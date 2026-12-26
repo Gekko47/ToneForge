@@ -1,0 +1,75 @@
+{
+  "text": "reasons.txt",
+  "context": "reasons",
+  "synthetic": true,
+  "benign": false,
+  "annotators": ["Written with its marks"],
+  "date": "2026-12-26",
+  "approval": {
+    "by": "Invented text about nobody",
+    "date": "2026-12-26",
+    "providers": ["openrouter"]
+  },
+  "expected": [
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["The caretaker ought to have left the building sooner."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["In my opinion the second floor windows were of poor quality."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["I have formed the view that the insurers were notified too late."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["The lift should never have been installed."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["My firm conclusion is that the cleaners had been badly trained."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["I regard the choice of carpet as a serious mistake."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["I think it likely that the owner had been warned about the boiler."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["The rebuilding will, in my estimation, take fourteen months."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["I have no doubt that the kitchen was a second seat of fire."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["In my professional opinion the extinguishers were out of date."]
+    }
+  ]
+}

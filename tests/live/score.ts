@@ -57,7 +57,7 @@ function annotated(run: EngineRun, provider: string, model: string): AnnotatedDo
       .filter((entry) => entry.engine === engine)
       .map(({ category, severity, passages }) => ({
         engine,
-        category: engine === "substance" ? SUBSTANCE_CATEGORY : (category ?? ""),
+        category: category ?? (engine === "substance" ? SUBSTANCE_CATEGORY : ""),
         severity,
         location: expectedPlace(document, passages),
       })),
@@ -189,7 +189,7 @@ export function renderScores(
     `- Commit: ${facts.commit}`,
     `- Provider and model: ${facts.provider}, ${settings.model}`,
     `- Second model: ${settings.secondModel ?? "none"}`,
-    `- Prompt versions: Substance ${PROMPT_VERSIONS.substanceReading} and questions ${PROMPT_VERSIONS.substanceQuestions}, Tone ${PROMPT_VERSIONS.tone}`,
+    `- Prompt versions: Substance ${PROMPT_VERSIONS.substanceReading}, questions ${PROMPT_VERSIONS.substanceQuestions} and ${PROMPT_VERSIONS.substanceRelations}, Tone ${PROMPT_VERSIONS.tone}`,
     `- Runs of each document: ${settings.runs}. Requests sent: ${facts.requests}`,
     `- Documents: ${[...documents.keys()].sort().join(", ")}`,
     "",

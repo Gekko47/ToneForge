@@ -2,18 +2,22 @@
 import React from "react";
 import { SheetFrame } from "./ReviewSheet";
 import CoverageNotice, { type CoverageCounts } from "./CoverageNotice";
+import { AssumptionList, QuestionList, type ArgumentListsProps } from "./ArgumentLists";
 import ExplainedDifferences, { type ExplainedEntry } from "./ExplainedDifferences";
 import StyleDocumentSummary, { type StyleDocumentSummaryProps } from "./StyleDocumentSummary";
 import ToneOverview, { type ToneOverviewProps } from "./ToneOverview";
 import { useSheetStyles } from "./sheetStyles";
 
-export type ListSheetKind = "checked" | "minor" | "explained" | "style";
+export type ListSheetKind =
+  "checked" | "minor" | "explained" | "style" | "questions" | "assumptions";
 
 export const LIST_SHEET_TITLES: Readonly<Record<ListSheetKind, string>> = {
   checked: "What was checked",
   minor: "Minor differences",
   explained: "Checked and explained",
   style: "Document style",
+  questions: "Questions and answers",
+  assumptions: "Assumptions",
 };
 
 export interface CheckedCoverage {
@@ -67,6 +71,9 @@ export interface ListSheetProps {
   checked: CheckedFacts;
   explained: readonly ExplainedEntry[];
   documentStyle: StyleDocumentSummaryProps;
+  argument: ArgumentListsProps;
+  /** Why the last "Go to" on this sheet did not work. */
+  refusal: string | null;
   /** The minor findings, rendered by the page with the same rows as the list. */
   minor: React.ReactNode;
 }
@@ -77,13 +84,23 @@ export default function ListSheet({
   checked,
   explained,
   documentStyle,
+  argument,
+  refusal,
   minor,
 }: ListSheetProps): React.ReactNode {
+  const styles = useSheetStyles();
   return (
     <SheetFrame title={LIST_SHEET_TITLES[kind]} backLabel="Back" onBack={onBack} focusKey={kind}>
+      {refusal === null ? null : (
+        <p role="alert" className={styles.note}>
+          {refusal}
+        </p>
+      )}
       {kind === "checked" ? <WhatWasChecked {...checked} /> : null}
       {kind === "explained" ? <ExplainedDifferences entries={explained} /> : null}
       {kind === "style" ? <StyleDocumentSummary {...documentStyle} /> : null}
+      {kind === "questions" ? <QuestionList {...argument} /> : null}
+      {kind === "assumptions" ? <AssumptionList {...argument} /> : null}
       {kind === "minor" ? minor : null}
     </SheetFrame>
   );

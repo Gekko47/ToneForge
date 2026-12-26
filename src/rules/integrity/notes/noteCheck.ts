@@ -39,6 +39,8 @@ export interface NoteResult {
   readonly note: DocumentNote;
   readonly type: NoteType;
   readonly outcome: NoteOutcome;
+  /** The sentence an explanatory note explains, when nothing in the two differs already. */
+  readonly explains?: string | undefined;
 }
 
 export interface NoteCheck {
@@ -228,7 +230,17 @@ export function checkNotes(
     );
     findings.push(...reported);
     const placed = outcome !== "differs" || reported.length > 0;
-    return { note: context.note, type, outcome: placed ? outcome : "unclear" };
+    const { start, end } = context.sentence;
+    const explains =
+      outcome !== "differs" && context.parts.includes("explanation")
+        ? context.text.slice(start, end).trim()
+        : "";
+    return {
+      note: context.note,
+      type,
+      outcome: placed ? outcome : "unclear",
+      ...(explains === "" ? {} : { explains }),
+    };
   });
   return { results, findings };
 }

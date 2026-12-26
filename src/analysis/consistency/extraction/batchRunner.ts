@@ -9,11 +9,10 @@
  * persisted or logged with document text.
  */
 
-import { LlmError, type LlmProvider, type LlmRequest } from "../../../ai/providers/LlmProvider";
+import { LlmError, type LlmProvider } from "../../../ai/providers/LlmProvider";
 import { requestTimeoutMs } from "../../../ai/providers/requestTimeout";
 import { looksTruncated } from "../../../ai/providers/truncation";
-import { withRetry } from "../../../ai/providers/retry";
-import { startWithProviderCall } from "../../../shared/utils/providerCallScheduler";
+import { callProvider, DEFAULT_MAX_RETRIES, type CallSettings } from "../callProvider";
 import { extractionCacheKey, type CachedExtractionBatch, type ExtractionCache } from "../constants";
 import { consistencyDebugLog } from "../debugLog";
 import type { ExtractionBatch } from "./batch";
@@ -31,23 +30,9 @@ export type BatchOutcome =
   | { kind: "cut-off"; reason: string }
   | ({ kind: "parsed" } & CachedExtractionBatch);
 
-export interface BatchExtractionSettings {
+export interface BatchExtractionSettings extends CallSettings {
   cache?: ExtractionCache | undefined;
   model: string;
-  /** A fixed wait per call; without one the wait grows with the prompt. */
-  timeoutMs?: number | undefined;
-  maxRetries?: number | undefined;
-  baseDelayMs?: number | undefined;
-  maxDelayMs?: number | undefined;
-}
-
-const DEFAULT_MAX_RETRIES = 3;
-const DEFAULT_BASE_DELAY_MS = 250;
-const DEFAULT_MAX_DELAY_MS = 4000;
-
-/** Only transient provider failures are retryable. */
-export function isTransient(err: unknown): boolean {
-  return err instanceof LlmError && err.retryable;
 }
 
 /** The batch's own section identity and paragraph text, never the whole doc. */
@@ -112,45 +97,7 @@ export async function extractOneBatch(
     timeoutMs,
     signalAborted: signal.aborted,
   });
-  // Race each attempt against its own timeout: a hung provider must not block
-  // the run indefinitely. The attempt controller links the timeout and the
-  // caller signal to the in-flight request, so a timeout actually aborts it.
-  // Caller cancellation is non-retryable; an internal timeout is retryable
-  // (ADR-0011), and withRetry stops retrying when the caller aborts mid-backoff.
-  const response = await withRetry(
-    () => {
-      const attemptController = new AbortController();
-      const onCallerAbort = (): void => attemptController.abort(signal.reason);
-      if (signal.aborted) {
-        attemptController.abort(signal.reason);
-      } else {
-        signal.addEventListener("abort", onCallerAbort, { once: true });
-      }
-      let timeoutId: ReturnType<typeof setTimeout> | undefined;
-      const request: LlmRequest = { prompt, temperature: 0, signal: attemptController.signal };
-      const timeout = new Promise<never>((_, reject) => {
-        startWithProviderCall(provider, request, () => {
-          timeoutId = setTimeout(() => {
-            attemptController.abort(new Error(`Provider timed out after ${timeoutMs}ms`));
-            reject(new LlmError(`Provider timed out after ${timeoutMs}ms`, provider.name, true));
-          }, timeoutMs);
-        });
-      });
-      // Clear the timer and detach the caller listener whether the provider won
-      // the race or the timeout fired, so nothing is left behind.
-      return Promise.race([provider.complete(request), timeout]).finally(() => {
-        if (timeoutId !== undefined) clearTimeout(timeoutId);
-        signal.removeEventListener("abort", onCallerAbort);
-      });
-    },
-    {
-      maxRetries: settings.maxRetries ?? DEFAULT_MAX_RETRIES,
-      baseDelayMs: settings.baseDelayMs ?? DEFAULT_BASE_DELAY_MS,
-      maxDelayMs: settings.maxDelayMs ?? DEFAULT_MAX_DELAY_MS,
-      isRetryable: isTransient,
-      signal,
-    },
-  );
+  const response = await callProvider(provider, { prompt, temperature: 0 }, settings, signal);
   consistencyDebugLog("extraction-response", {
     batchId: batch.batchId,
     provider: provider.name,

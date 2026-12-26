@@ -85,8 +85,11 @@ function installConsent(consent: boolean): void {
   });
 }
 
-function Harness({ onResult }: { onResult: (report: ConsistencyReport | null) => void }) {
-  const run = useWorkspaceSubstanceRun({ onResult });
+function Harness({
+  onResult,
+  notes,
+}: Parameters<typeof useWorkspaceSubstanceRun>[0]): React.ReactNode {
+  const run = useWorkspaceSubstanceRun({ onResult, notes });
   return (
     <div>
       <span data-testid="phase">{run.runPanel.phase}</span>
@@ -154,6 +157,29 @@ describe("useWorkspaceSubstanceRun preflight freshness", () => {
     await user.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => expect(mocks.runConsistencyReview).toHaveBeenCalledTimes(2));
     expect(onResult).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends notes only when it is given some, read again at Send", async () => {
+    const user = userEvent.setup();
+    const onResult = vi.fn();
+    mocks.getStructuredSnapshot.mockResolvedValue(SNAPSHOT_ONE);
+    mockMatchingEngine();
+    const note = { kind: "footnote" as const, index: 0, text: "A note.", sentence: "One two." };
+    let given = [note];
+    render(<Harness onResult={onResult} notes={() => given} />);
+    await waitForReady();
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(onResult).toHaveBeenCalledTimes(1));
+
+    given = [];
+    await waitForReady();
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(onResult).toHaveBeenCalledTimes(2));
+    const documents = mocks.runConsistencyReview.mock.calls.map(
+      ([request]) => (request as { document: { notes?: unknown } }).document,
+    );
+    expect(documents[0]).toMatchObject({ notes: [note] });
+    expect(documents[1]).not.toHaveProperty("notes");
   });
 
   it("clears a stale preflight on a stale error so the next Send succeeds", async () => {

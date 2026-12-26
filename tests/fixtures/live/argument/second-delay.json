@@ -1,0 +1,39 @@
+{
+  "text": "second-delay.txt",
+  "context": "delay",
+  "synthetic": true,
+  "benign": false,
+  "annotators": ["Written with its marks"],
+  "date": "2026-12-26",
+  "approval": {
+    "by": "Invented text about nobody",
+    "date": "2026-12-26",
+    "providers": ["openrouter"]
+  },
+  "expected": [
+    {
+      "engine": "substance",
+      "category": "windows",
+      "severity": "medium",
+      "passages": ["Taken together, windows A to C lost 47 days."]
+    },
+    {
+      "engine": "substance",
+      "category": "method",
+      "severity": "medium",
+      "passages": [
+        "I chose the longest path method for this report.",
+        "To find the delay I put each event into the programme and noted the change in the end date."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "programme",
+      "severity": "medium",
+      "passages": [
+        "The baseline I relied on is version 3 of the programme.",
+        "The slippage was read from programme version 5."
+      ]
+    }
+  ]
+}

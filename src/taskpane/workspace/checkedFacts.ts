@@ -11,6 +11,7 @@ import type { CheckedCoverage, CheckedFacts } from "./components/ListSheets";
 import type { LocalToneReport } from "../../analysis/tone/local/localTone";
 import type { ToneView } from "../../analysis/tone/presentation/viewModel";
 import {
+  argumentNotes,
   figureNotes,
   localToneNotes,
   footnoteNotes,
@@ -41,7 +42,7 @@ function substanceCoverage(report: ConsistencyReport): CheckedCoverage {
       skipped: coverage.blockOverflowSkipped + coverage.unresolved,
       failed: coverage.decisionParseFailed ? 1 : 0,
     },
-    notes: substanceNotes(coverage),
+    notes: [...argumentNotes(report.argument), ...substanceNotes(coverage)],
   };
 }
 

@@ -34,6 +34,8 @@ const MARKED: MarkedDocument = {
       severity: "high",
       passages: ["was 42 days", "was 57 days"],
     },
+    // The stand-in calls this the expert's opinion, and the text gives no reason for it.
+    { engine: "substance", category: "noBasis", severity: "medium", passages: ["was 57 days"] },
   ],
   intentionalVariation: [],
 };
@@ -156,11 +158,11 @@ describe("a measuring run, with a stand-in for the provider", () => {
     }
   }
 
-  it("finds the marked conflict through the real engine, adapter and gateway", async () => {
+  it("finds the marked conflict and the opinion with no reason through the real engine, adapter and gateway", async () => {
     const { runs, sent } = await rehearse(50);
     expect(runs.map((run) => run.findings.map((finding) => finding.location))).toEqual([
-      ["p2+p4"],
-      ["p2+p4"],
+      ["p4", "p2+p4"],
+      ["p4", "p2+p4"],
     ]);
     expect(sent).toBeGreaterThanOrEqual(4);
     expect(scoreRuns(runs, SETTINGS)[0]).toMatchObject({

@@ -32,6 +32,9 @@ The windowed pairwise engine is gone; retrieval is indexed by subject.
   derivation, hard gates, confidence engine with intervals (R4, R6).
 - `decision/` — provider interface, plan compiler, context expansion,
   question registry, `systemOne/` adapter triple (R5).
+- `argument/` — questions, reasons, firmness, denials, assumptions, delay analyses,
+  disputed facts and explanatory notes. Code picks the sentences; AI answers one kind
+  of question (`argument/relations.ts`). See ADR-0189.
 - `persistence/` — `ConsistencyStore` interface, `IndexedDbStore`,
   `MemoryStore`, schema versioning, WebCrypto field encryption with an ephemeral
   session-only data key, TTL wipe helpers (R7). The store is not wired into the

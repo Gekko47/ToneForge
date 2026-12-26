@@ -22,6 +22,8 @@ export type CachedConfirmation = "corroborated" | "disagreed" | "unclear";
 export interface DecisionCache {
   readonly answers: SessionCache<string, { answer: Answer; metadata: DecisionProviderMetadata }>;
   readonly confirmations: SessionCache<string, CachedConfirmation>;
+  /** Which sentences stood in a relation (ADR-0189). */
+  readonly relations: SessionCache<string, readonly number[]>;
   clear(): void;
 }
 
@@ -30,12 +32,15 @@ export function createDecisionCache(): DecisionCache {
   const confirmations: DecisionCache["confirmations"] = createSessionCache({
     maxEntries: MAX_ENTRIES,
   });
+  const relations: DecisionCache["relations"] = createSessionCache({ maxEntries: MAX_ENTRIES });
   return {
     answers,
     confirmations,
+    relations,
     clear: () => {
       answers.clear();
       confirmations.clear();
+      relations.clear();
     },
   };
 }

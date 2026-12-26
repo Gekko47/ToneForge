@@ -1,0 +1,75 @@
+{
+  "text": "second-firmness.txt",
+  "context": "firmness",
+  "synthetic": true,
+  "benign": false,
+  "annotators": ["Written with its marks"],
+  "date": "2026-12-26",
+  "approval": {
+    "by": "Invented text about nobody",
+    "date": "2026-12-26",
+    "providers": ["openrouter"]
+  },
+  "expected": [
+    {
+      "engine": "substance",
+      "category": "strength",
+      "severity": "medium",
+      "passages": [
+        "The cargo was overheated.",
+        "I lean towards the view that the cargo was overheated."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "strength",
+      "severity": "medium",
+      "passages": [
+        "The loose rug caused the fall.",
+        "The fall was in all probability caused by the loose rug."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "strength",
+      "severity": "medium",
+      "passages": ["The seed was old.", "It may be that the seed was old."]
+    },
+    {
+      "engine": "substance",
+      "category": "strength",
+      "severity": "medium",
+      "passages": [
+        "The captain slowed too late.",
+        "Subject to seeing the engine log, the captain slowed too late."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "strength",
+      "severity": "medium",
+      "passages": ["The letter was opened.", "There are signs that the letter was opened."]
+    },
+    {
+      "engine": "substance",
+      "category": "strength",
+      "severity": "medium",
+      "passages": ["The fence was too low.", "The fence was arguably too low."]
+    },
+    {
+      "engine": "substance",
+      "category": "strength",
+      "severity": "medium",
+      "passages": ["The clock had been altered.", "I suspect that the clock had been altered."]
+    },
+    {
+      "engine": "substance",
+      "category": "strength",
+      "severity": "medium",
+      "passages": [
+        "The dam leaked in May.",
+        "I am only moderately confident that the dam leaked in May."
+      ]
+    }
+  ]
+}

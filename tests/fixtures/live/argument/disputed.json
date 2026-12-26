@@ -1,0 +1,54 @@
+{
+  "text": "disputed.txt",
+  "context": "disputed facts",
+  "synthetic": true,
+  "benign": false,
+  "annotators": ["Written with its marks"],
+  "date": "2026-12-26",
+  "approval": {
+    "by": "Invented text about nobody",
+    "date": "2026-12-26",
+    "providers": ["openrouter"]
+  },
+  "expected": [
+    {
+      "engine": "substance",
+      "category": "versions",
+      "severity": "medium",
+      "passages": ["The farmer insists that the gate stood open."]
+    },
+    {
+      "engine": "substance",
+      "category": "versions",
+      "severity": "medium",
+      "passages": ["The gardener says the ladder was on the lawn."]
+    },
+    {
+      "engine": "substance",
+      "category": "versions",
+      "severity": "medium",
+      "passages": ["The buyer maintains that the mare was lame on arrival."]
+    },
+    {
+      "engine": "substance",
+      "category": "versions",
+      "severity": "medium",
+      "passages": ["Mrs Dunn recalls that the lights were off."]
+    },
+    {
+      "engine": "substance",
+      "category": "versions",
+      "severity": "medium",
+      "passages": [
+        "The tenant told me that the heating failed in November.",
+        "The agent told me that the heating worked all winter."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["With the ladder on gravel, I would expect the feet to slip as they did."]
+    }
+  ]
+}

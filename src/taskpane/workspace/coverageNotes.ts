@@ -6,6 +6,7 @@
  * sentence, and `coverageNotes.test.ts` fails if a new count has neither a
  * sentence nor a recorded reason for leaving it out.
  */
+import type { ArgumentReport } from "../../analysis/consistency/contracts/argument";
 import type {
   ConsistencyCoverage,
   ConsistencyLimitation,
@@ -54,6 +55,10 @@ const SUBSTANCE_LIMITS: Readonly<
     "The AI provider stopped answering before unclear comparisons were settled. Run Substance again.",
   decision_unreadable: () =>
     "The AI's answer could not be read. Run Substance again, or choose another model.",
+  argument_unanswered: ({ count }) =>
+    `${many(count, "comparison")} of questions, reasons or assumptions got no usable answer. Run Substance again to retry.`,
+  argument_cap: ({ count }) =>
+    `${many(count, "comparison", WAS)} of questions, reasons or assumptions not made because the review reached its limit.`,
 };
 
 type SubstanceCount = Extract<
@@ -88,6 +93,24 @@ export function substanceNotes(coverage: ConsistencyCoverage): string[] {
     return count > 0 ? [say(count)] : [];
   });
   return [...coverage.limitations.map((limit) => SUBSTANCE_LIMITS[limit.code](limit)), ...counts];
+}
+
+/** Questions, reasons, assumptions and notes, whether or not anything was found. */
+export function argumentNotes(argument: ArgumentReport | undefined): string[] {
+  if (argument === undefined) return [];
+  const { questions, opinions, assumptions, notes } = argument;
+  const answered = questions.filter(({ state }) => state === "answered").length;
+  return [
+    questions.length === 0
+      ? "Questions: none were found in your instructions."
+      : `Questions: ${answered} of ${questions.length} have an answer.`,
+    `Reasons were looked for behind ${many(opinions, "opinion")}, and ${many(assumptions.length, "assumption", WAS)} followed.`,
+    ...(notes.sent === 0
+      ? []
+      : [
+          `Explanatory notes: ${notes.compared} of ${notes.sent} were compared with their sentence.`,
+        ]),
+  ];
 }
 
 /** The consistency projection Troubleshooting reads. */

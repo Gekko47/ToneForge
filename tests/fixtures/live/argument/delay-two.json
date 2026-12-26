@@ -1,0 +1,30 @@
+{
+  "text": "delay-two.txt",
+  "context": "delay",
+  "synthetic": true,
+  "benign": false,
+  "annotators": ["Written with its marks"],
+  "date": "2026-12-26",
+  "approval": {
+    "by": "Invented text about nobody",
+    "date": "2026-12-26",
+    "providers": ["openrouter"]
+  },
+  "expected": [
+    {
+      "engine": "substance",
+      "category": "programme",
+      "severity": "medium",
+      "passages": [
+        "My analysis is struck at a data date of 30 April 2021.",
+        "The analysis was run with the data date set to 31 May 2021."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["The claimant's expert used a windows analysis, which I do not accept."]
+    }
+  ]
+}

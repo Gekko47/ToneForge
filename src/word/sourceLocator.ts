@@ -13,6 +13,7 @@ import { logger } from "../shared/utils/logger";
 import { alignReviewedToRaw, locateInRawView, reviewedToRawOffset } from "../shared/utils/text";
 import type { Finding } from "../core/domain/Finding";
 import { readBodyTextViews, resolveSourceRange } from "./documentReader";
+import { quotedSpan } from "./quotedSpan";
 import { selectVerifiedRange } from "./verifiedRange";
 
 export interface NavigateOptions {
@@ -41,7 +42,7 @@ interface NavigableRange extends Office.Range {
  */
 export async function navigateToFinding(options: NavigateOptions): Promise<NavigateResult> {
   const { finding, highlight = true } = options;
-  const { start, end, unit } = finding.range;
+  const { unit } = finding.range;
 
   try {
     const outcome = await runInWord(async (context) => {
@@ -111,6 +112,7 @@ export async function navigateToFinding(options: NavigateOptions): Promise<Navig
        */
       const views = await readBodyTextViews(context);
 
+      const { start, end } = quotedSpan(views.fullText, finding) ?? { start: 0, end: -1 };
       if (end > views.fullText.length || end < start) {
         return {
           navigated: false,

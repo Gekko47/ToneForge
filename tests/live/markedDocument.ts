@@ -32,7 +32,10 @@ export const MarkedDocumentSchema = z
       z
         .object({
           engine: z.enum(["tone", "substance"]),
-          /** The tone quality, such as `T5`. A Substance conflict is matched by its place alone. */
+          /**
+           * The tone quality, such as `T5`, or a Substance check, such as `noBasis`. A Substance
+           * difference with none is a conflict, matched by its place alone.
+           */
           category: Text.optional(),
           severity: z.enum(["informational", "low", "medium", "high"]),
           /** Exact words, each found once in the text: both sides for Substance. */
