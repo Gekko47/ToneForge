@@ -87,6 +87,11 @@ moves in steps of about 16 ms, so single runs vary by that much. The synthetic d
 chance; the previous commit read 125–126 ms of CPU on the new text. The capitals rule was then trimmed, and alone it takes
 about the 25 ms it took before this stage.
 
+### Tone on this computer
+
+A 50,000-word document made of invented reports, median of five runs, 2026-12-26: 163 ms alone and 243 ms beside other
+tests. It runs apart from the Style scan. The test allows 250 ms with the usual tolerance of 2. Word is not measured.
+
 ### Bundle
 
 | Initial entry | Now (bytes) | 2026-12-19 baseline |  Change |

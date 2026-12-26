@@ -194,4 +194,8 @@ export type ReviewItem = z.infer<typeof ReviewItemSchema>;
  * item is scanned again after an edit, and never needs a provider.
  */
 export const isScanned = (item: ReviewItem): boolean =>
-  item.engine === "style" || item.itemClass.startsWith("figures.");
+  item.engine === "style" || item.itemClass.startsWith("figures.") || isLocalTone(item);
+
+export const LOCAL_TONE_CLASS = "tone-local.";
+export const isLocalTone = (item: ReviewItem): boolean =>
+  item.itemClass.startsWith(LOCAL_TONE_CLASS);

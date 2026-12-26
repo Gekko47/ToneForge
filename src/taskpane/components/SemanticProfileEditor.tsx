@@ -45,6 +45,8 @@ import {
 } from "../../core/domain/SemanticStyleProfile";
 import { SECTION_COPY } from "../copy/sectionCopy";
 import { DisclosurePanel } from "./common";
+import ExpertToneFields from "./semantic/ExpertToneFields";
+import { LinesField } from "./semantic/LinesField";
 
 export interface SemanticProfileEditorProps {
   /** The semantic half of the profile being edited. */
@@ -298,54 +300,6 @@ function NumberField(props: {
           const parsed = toNumber(draft, props.value, props.min, props.max);
           if (parsed !== props.value) props.onChange(parsed);
         }}
-      />
-    </Field>
-  );
-}
-
-/**
- * A multiline list field, committed on blur.
- *
- * **The raw draft is what the user sees, not the normalised value.** Committing on
- * every keystroke round-tripped the text through trim/filter, so a blank line
- * entered to separate two entries and the space typed at the end of a line both
- * vanished mid-typing — the caret jumped and the list the user was building
- * reshaped itself under them. Normalisation happens once, on blur, which is where
- * the existing trimming, empty-line filtering and item limit apply.
- *
- * Draft state and its reset follow `NumberField`, so the two text-entry patterns
- * in this editor cannot drift.
- */
-function LinesField(props: {
-  id: string;
-  label: string;
-  rows: number;
-  maxLength?: number;
-  value: readonly string[];
-  limit: number;
-  onChange: (next: string[]) => void;
-}): React.ReactNode {
-  const joined = props.value.join("\n");
-  const [draft, setDraft] = React.useState(joined);
-  React.useEffect(() => setDraft(joined), [joined]);
-  const commit = (): void => {
-    const lines = draft
-      .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0)
-      .slice(0, props.limit);
-    if (lines.join("\n") === joined) return;
-    props.onChange(lines);
-  };
-  return (
-    <Field label={props.label}>
-      <Textarea
-        id={props.id}
-        rows={props.rows}
-        maxLength={props.maxLength}
-        value={draft}
-        onChange={(_event, data) => setDraft(data.value)}
-        onBlur={commit}
       />
     </Field>
   );
@@ -950,6 +904,17 @@ export default function SemanticProfileEditor({
           onChange={(next) =>
             edit((draft) => {
               draft.technicality.abbreviationTendency = next;
+            })
+          }
+        />
+      </Section>
+
+      <Section title="Expert reports" summary="Used by the Tone checks that need no AI">
+        <ExpertToneFields
+          settings={semantic.lexicalPreferences}
+          onChange={(next) =>
+            edit((draft) => {
+              Object.assign(draft.lexicalPreferences, next);
             })
           }
         />

@@ -281,6 +281,9 @@ One page holds four lens tabs over one store. The list stays mounted while a fin
 Dates and sums (ADR-0187) are listed under **All** and **Substance** in every one of these states, marked "Worked out on
 this computer", because they come from the Style scan. Withdrawing consent does not clear them.
 
+The Tone findings made with no AI (ADR-0188) are listed the same way under **All** and **Tone**, marked "Found on this
+computer". With only these, an empty Tone tab shows the panel for the AI review and never says that nothing was found.
+
 ## Review selection result (findings UX)
 
 | State               | What the pane shows                                                                                   |

@@ -25,6 +25,12 @@ lens and actions, and synthetic fixtures ([engine overview](../../../docs/tone-e
 - Make the document the default baseline and the populated profile an explicit
   overlay, with no per-run baseline-mode choice.
 
+## Without AI
+
+[`local/`](local/localTone.ts) needs no provider or consent (ADR-0188). `reviewToneLocally` takes the shared structure
+and returns findings and counts; `voice.ts` decides which words are the author's own, and every other file there goes
+through it. Nothing in `local/` may import a provider or `model/`.
+
 ## Boundaries
 
 - `analysis/tone` consumes `core/domain`, `shared/utils`, `analysis/structure`,

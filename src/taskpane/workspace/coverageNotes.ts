@@ -20,6 +20,7 @@ import type {
   SourceCoverage,
 } from "../../analysis/deterministic/contracts";
 import type { UncheckedRead } from "../../analysis/analysisContext";
+import type { LocalToneReport } from "../../analysis/tone/local/localTone";
 import type { ToneCoverage, ToneLimitation } from "../../analysis/tone/contracts/report";
 
 /** "1 passage was", "3 passages were". */
@@ -181,6 +182,26 @@ export function styleNotes(coverage: DeterministicCoverage): string[] {
   if (groups > 0) {
     notes.push(
       `${many(groups, "group")} of checks ${groups === 1 ? "needs" : "need"} a Style profile.`,
+    );
+  }
+  return notes;
+}
+
+/** The part of Tone that needs no AI. */
+export function localToneNotes(report: LocalToneReport): string[] {
+  const { paragraphs, unnamedSections, noNorm } = report;
+  if (paragraphs === 0) return ["On this computer: no paragraphs of prose were found."];
+  const notes = [
+    `On this computer: ${many(paragraphs, "paragraph")} compared for loaded words, opinion and fact, certainty and sudden changes.`,
+  ];
+  if (unnamedSections > 0) {
+    notes.push(
+      `The purpose of ${many(unnamedSections, "section")} was not clear from the heading, so opinion was not questioned there as out of place.`,
+    );
+  }
+  if (noNorm > 0) {
+    notes.push(
+      `The document has no usual form for ${noNorm} measured tone ${noNorm === 1 ? "quality" : "qualities"}, so nothing was compared on ${noNorm === 1 ? "it" : "them"}.`,
     );
   }
   return notes;

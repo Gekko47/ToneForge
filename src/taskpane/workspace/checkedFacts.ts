@@ -8,9 +8,11 @@ import {
   isGeneralRoleConfigured,
 } from "../settings/providerComposition";
 import type { CheckedCoverage, CheckedFacts } from "./components/ListSheets";
+import type { LocalToneReport } from "../../analysis/tone/local/localTone";
 import type { ToneView } from "../../analysis/tone/presentation/viewModel";
 import {
   figureNotes,
+  localToneNotes,
   footnoteNotes,
   sourceNotes,
   styleNotes,
@@ -23,6 +25,7 @@ export interface CheckedInput {
   style: DeterministicReviewReport | null;
   substance: ConsistencyReport | null;
   tone: ToneResult | null;
+  localTone?: LocalToneReport | null;
   toneView: ToneView | null;
   finishedAt: string | null;
 }
@@ -70,6 +73,13 @@ export function checkedFacts(input: CheckedInput): CheckedFacts {
         ...sourceNotes(input.style.sources),
         ...protectedNotes(input.style.comparedProtectedParagraphs ?? 0),
       ],
+    });
+  }
+  if (input.localTone !== null && input.localTone !== undefined) {
+    coverage.push({
+      label: "Tone: on this computer",
+      examined: input.localTone.paragraphs,
+      notes: localToneNotes(input.localTone),
     });
   }
   if (input.tone !== null) {

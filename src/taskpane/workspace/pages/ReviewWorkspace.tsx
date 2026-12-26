@@ -32,6 +32,7 @@ import { useCloseOnLensChange, useSheetNavigation } from "../useSheetNavigation"
 import { useWorkspaceQueues } from "../useWorkspaceQueues";
 import type { AiRunRecord, ToneResult } from "../useWorkspaceShellState";
 import { useWorkspaceStale } from "../useWorkspaceStale";
+import { useLocalTone } from "../useLocalTone";
 import { emptyMessage, IN_VIEW } from "../listView";
 import { latest, openCountsOf, usePublishedSummary } from "../usePublishedSummary";
 import { useTrackedEditingSwitch } from "../useTrackedEditingSwitch";
@@ -98,6 +99,7 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
     [stale.structure],
   );
 
+  const localTone = useLocalTone(stale.structure);
   const items = useRelatedItems(snapshot.items, consistencyResult);
   const lensItems = useMemo(
     () => orderItems(items.filter((item) => lens === "all" || item.engine === lens)),
@@ -136,6 +138,7 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
     style,
     place,
     toneResult,
+    localTone,
     consistencyResult,
     recheckSubstanceWithAi: area.substance.recheck,
     adoptProfile,
@@ -210,6 +213,7 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
     style: style.report,
     substance: consistencyResult,
     tone: toneResult,
+    localTone,
     toneView: tone.view,
     finishedAt,
   };

@@ -8,6 +8,7 @@
  */
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createWorkspaceStore, type WorkspaceStore } from "./queueStore";
+import { isLocalTone } from "./reviewItem";
 import { useWorkspaceShellState, type WorkspaceShellState } from "./useWorkspaceShellState";
 
 export interface WorkspaceContextValue extends WorkspaceShellState {
@@ -42,9 +43,10 @@ export function WorkspaceStoreProvider({ children }: WorkspaceStoreProviderProps
       });
     };
   }, [store]);
-  // Cleared results take their cards, and the excerpts on them, with them.
+  // Cleared results take their cards, and the excerpts on them, with them. What this
+  // computer found needed no permission, so it stays.
   useEffect(() => {
-    if (shell.toneResult === null) store.clear("tone");
+    if (shell.toneResult === null) store.clear("tone", isLocalTone);
   }, [shell.toneResult, store]);
 
   const value = useMemo<WorkspaceContextValue>(() => ({ store, ...shell }), [store, shell]);

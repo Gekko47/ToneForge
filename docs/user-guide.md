@@ -20,8 +20,11 @@ model, so treat behaviour in your copy of Word as unconfirmed.
    but never cited. Dates and sums are worked out again on your computer and listed under **Substance**: a date that
    does not exist or falls on another weekday, a total, percentage or table that does not add up. ToneForge gives its
    working and never says which figure is right.
+   Part of **Tone** also runs on your computer. It asks about loaded words, an opinion worded as fact or placed in a
+   factual section, legal conclusions, uneven words for the parties, uneven certainty, and a sudden change between
+   paragraphs. Quotations and what a party is reported to say are left out. Each is a question for you.
 
-3. To add **Tone** (how it sounds) or **Substance** (what it says), connect an AI provider, press **Allow** for
+3. To add the rest of **Tone** (how it sounds) or **Substance** (what it says), connect an AI provider, press **Allow** for
    each one, then press **Send N words and review**. The panel shows where the text goes first. You can untick an
    engine to leave it out.
 4. Work through the list. **All**, **Style**, **Tone** and **Substance** are tabs over the same findings, with
@@ -29,7 +32,8 @@ model, so treat behaviour in your copy of Word as unconfirmed.
 5. Decide. After each decision the next finding opens, and the line at the bottom says what happened.
    - **Style:** press the button that names the change. Where an exact, safe change exists, the same button is
      on the list row. Where two forms are in use, choose one first.
-   - **Tone:** press **Fix it myself** and edit the passage, then **Re-check**; or **Write a replacement**. A
+   - **Tone:** for a finding marked _Found on this computer_, press **Go to** and edit it in Word. For the rest, press
+     **Fix it myself** and edit the passage, then **Re-check**; or **Write a replacement**. A
      suggested rewrite is offered only inside that view, and only when you ask.
    - **Substance:** say which statement is right. Where the value can be changed exactly, you see the result and
      make the change; otherwise fix it yourself or write a replacement.
@@ -46,6 +50,10 @@ To start a house style, open the style profile page and press **Start from UK ex
 with common choices for a report used in legal proceedings and puts it in use. Every choice is on the page and can be
 changed. It does not show that a report meets any court's rules. To insist on one form of a hyphenated word, add it to
 your preferred terms.
+
+To adjust the Tone checks on your computer, open the tone profile and then **Expert reports**. You can allow a word,
+choose which sections should hold no opinion, and say that your instructions ask for legal conclusions. **Words to avoid
+for tone** adds your own.
 
 **Copy review log**, in the _Open_ menu, copies what you decided. Decisions are kept while the task pane stays
 open and are not saved with the document.
@@ -74,7 +82,8 @@ same sentence; neither replaces the other.
 
 ## Privacy
 
-Style, and Substance's check of dates and sums, stay on your computer. Tone and the rest of Substance send the exact text of the reviewed passages to the provider you
+Style, Substance's check of dates and sums, and the Tone findings marked _Found on this computer_ stay on your computer.
+The rest of Tone and Substance send the exact text of the reviewed passages to the provider you
 choose, only after you allow that feature and press Send. ToneForge does not store your document text or the
 provider's answers. What the provider keeps is governed by its own terms. You can withdraw each permission in
 **AI providers and features**. See [privacy and security](privacy-security.md).

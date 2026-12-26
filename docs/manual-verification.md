@@ -1581,3 +1581,18 @@ exhibits. Connect no AI provider and allow no AI feature.
    with.
 
 Record the Word version, the length of the report, the time the scan took, and the wrong and missed findings.
+
+## Open gate — tone checks on this computer (ADR-0188)
+
+Never run in Word. Use a copy of a finished expert report. Connect no AI provider and allow no AI feature.
+
+1. Press **Review document** and open **Tone**. Read every finding and record which you disagree with.
+2. In your own words add "The delay was egregious." Put the same word inside a quotation. Only the first is listed.
+3. Put "In my opinion the contractor was slow." in the chronology, and then in the opinion section. Only the first is
+   listed as out of place.
+4. Press **Go to** on three findings. Each selects the right words.
+5. Write "the contractor was negligent". Open the finding and press **Within my instructions**. It goes for the whole report.
+6. In the tone profile open **Expert reports**, allow "egregious", and check that its finding goes.
+7. Edit a paragraph. The Tone list follows after the next scan, and typing never stalls.
+
+Record the Word version, the length of the report, and the wrong and missed findings.

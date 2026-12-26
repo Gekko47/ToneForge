@@ -8405,3 +8405,28 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   - A date or sum in a caption is reported although the caption is protected. No change is offered.
 - **Evidence**: [`checkFigures.test.ts`](../tests/unit/rules/figures/checkFigures.test.ts) and
   [`localSubstance.test.tsx`](../tests/unit/workspace/localSubstance.test.tsx).
+
+## ADR-0188 — Part of Tone needs no AI, provider or permission
+
+- **Status**: Accepted (2026-12-26), as part of the plan the owner approved. Tested with invented text only: no Word
+  host, live model or real report was used, and no host gate is closed.
+- **Context**: Tone measured much on the computer, but would not start without a provider and permission. An expert's
+  own advocacy, an opinion worded as fact, or a sudden change of tone can be found without either.
+- **Decision**:
+  1. [`localTone.ts`](../src/analysis/tone/local/localTone.ts) reads the structure the pane already took after the Style
+     scan. It builds no prompt, calls no provider and sends nothing. **No permission is used or implied**:
+     `toneReviewConsent` and the per-run confirmation still cover everything sent.
+  2. Findings are listed under Tone, marked "Found on this computer", and offer no change to the text. Withdrawing
+     permission removes the AI findings and keeps these.
+  3. **Only the author's own words are judged.** Quotations and what a party is reported as saying are left out.
+  4. Each is a question. It never says that the expert is wrong, biased or in breach of a rule.
+  5. When the AI review has run, its own comparison replaces the local measured one, so a passage is not listed twice.
+  6. With only this part run, the pane never says that Tone found nothing.
+  7. Three optional fields in the tone profile adjust it: words to allow, sections that should hold no opinion, and
+     whether the instructions ask for legal conclusions. Older profiles read as before, so no migration is needed.
+- **Consequences**:
+  - Measured voice (T2) is not raised here: on sound invented reports it was only noise.
+  - Wording outside the lists is missed. The scores are in [`test-record.md`](test-record.md).
+- **Evidence**: [`localTone.test.ts`](../tests/unit/analysis/tone/local/localTone.test.ts),
+  [`freshTone.test.ts`](../tests/unit/analysis/tone/local/freshTone.test.ts) and
+  [`localTone.test.tsx`](../tests/unit/workspace/localTone.test.tsx).

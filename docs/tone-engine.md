@@ -3,6 +3,13 @@
 Tone finds passages whose tone differs from the rest of the document, or from the author's tone profile, and
 explains why. It never rewrites anything on its own.
 
+## On this computer (ADR-0188)
+
+`src/analysis/tone/local/` runs after the Style scan with no provider, permission or prompt. It reads only the author's
+own words and asks about loaded words, opinion and fact, each section's purpose, how the parties are treated, legal
+conclusions, certainty, sudden changes between neighbours, and measured shifts. Its limits are in the
+[test record](test-record.md). When the AI review has run, that review's comparison replaces the local measured shifts.
+
 ## Pipeline
 
 structure → section purpose → segments → local measurement and model profiling → document-first baseline
@@ -13,7 +20,7 @@ confidence drops one step, and What was checked shows how many passages were aff
 
 ## What is sent
 
-Eligible body text, in batches, to the configured provider, only after both consent gates. Quoted ranges are
+By the AI review: eligible body text, in batches, to the configured provider, only after both consent gates. Quoted ranges are
 marked as quotations. Headers, footers, notes and comments are not read.
 
 ## Acting on a difference

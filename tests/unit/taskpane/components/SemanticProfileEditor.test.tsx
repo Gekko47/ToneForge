@@ -248,4 +248,26 @@ describe("SemanticProfileEditor", () => {
 
     expect(screen.queryByText(/carried from an earlier style profile/i)).toBeNull();
   });
+
+  it("sets which words to allow, and which sections hold no opinion", async () => {
+    const onSave = vi.fn();
+    render(<SemanticProfileEditor semantic={SEMANTIC} onSave={onSave} />);
+    openAllSections();
+    const saved = (): SemanticStyleProfile["lexicalPreferences"] =>
+      (onSave.mock.lastCall?.[0] as SemanticStyleProfile).lexicalPreferences;
+
+    const allow = screen.getByLabelText("Words to allow (one per line)");
+    await userEvent.type(allow, "clearly");
+    fireEvent.blur(allow);
+    expect(saved()).toMatchObject({ toneAllow: ["clearly"], toneAvoid: ["very"] });
+
+    expect(screen.getByRole("checkbox", { name: "Chronology" })).toBeChecked();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Chronology" }));
+    expect(saved().factualSections).toEqual(["background", "instructions", "evidence_considered"]);
+
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "My instructions ask for legal conclusions" }),
+    );
+    expect(saved().legalConclusionsExpected).toBe(true);
+  });
 });

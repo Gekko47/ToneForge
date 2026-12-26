@@ -72,3 +72,51 @@ fixed and the sentences became tests, so only the last set, run once, is counted
 
 The steps are in [manual verification](manual-verification.md). Most useful to know: any finding you disagree with, and any
 slip you know is there that was not listed. Both can be added to the tests.
+
+## C3: tone that needs no AI
+
+### Known to work
+
+| Check                          | Works for                                                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| Loaded words (TN-11)           | 40 planted uses, such as "egregious", "it is submitted" and "my client". None in quotations or what a party is reported to say |
+| Opinion and fact (TN-12)       | An opinion with no "in my opinion", one phrase used for two jobs, and a recorded fact given as an opinion                      |
+| Each section's job (TN-13)     | Opinion in a chronology, background, instructions or evidence section; a new point in the summary; a vague limit               |
+| Even treatment (TN-14)         | One side "explains" while the other "claims": one finding, both sides shown. Balanced reports stay quiet                       |
+| Legal conclusions (TN-15)      | "negligent", "in breach", "liable" in the expert's own voice. One press accepts them for the whole report                      |
+| Certainty (TN-16)              | Different levels of certainty for the same point within one section                                                            |
+| Sudden changes (TN-4)          | A jump between neighbouring paragraphs, including those of 15 to 40 words                                                      |
+| Measured shifts (TN-1)         | Formality, firmness, qualification, uncertainty and word choice, against the rest of the document                              |
+| With no provider or permission | Findings are listed under Tone and nothing is sent. Withdrawing permission keeps them                                          |
+| Profile settings               | Words to avoid, words to allow, sections that hold no opinion, and instructions that ask for legal conclusions                 |
+| Speed                          | 163 ms alone, 243 ms beside other tests, on 50,000 words outside Word. It runs after Style is shown                            |
+
+### On fresh wording
+
+| Check                                        | Slips found  | Correct passages wrongly reported |
+| -------------------------------------------- | ------------ | --------------------------------- |
+| Loaded words                                 | 4 of 10      |                                   |
+| Opinion worded as fact                       | 4 of 8       |                                   |
+| Opinion in the wrong section                 | 3 of 5       |                                   |
+| Legal conclusions                            | 3 of 5       |                                   |
+| Parties, certainty and sudden changes        | 7 of 7       |                                   |
+| Vague limits, mixed phrases, fact as opinion | 3 of 3       |                                   |
+| **All**                                      | **24 of 38** | **0 of 25**                       |
+
+Two earlier sets found 14 and 17 of 38, with 1 of 20 and 2 of 25 false findings. Both were used to improve the checks, so
+only the last set, run once, is counted. It is in [`freshToneHeldBack.ts`](../tests/fixtures/freshToneHeldBack.ts), with
+each miss marked.
+
+### Gaps
+
+- **Loaded words outside the list:** "inconceivable", "turned a blind eye", "do not bear scrutiny", "a complete
+  shambles". You can add words to your tone profile.
+- **Opinion worded as fact:** causes stated plainly, such as "the lift dropped because …", and "was not adjusted
+  properly". About half are missed.
+- **Legal conclusions:** "contravened the 1998 Regulations", and what a contract clause does or does not protect.
+- **Not built:** the AI half of telling fact from opinion (TN-12) and of certainty (TN-16).
+- **Parties:** the same party under a role and a name is counted as one only when the report defines it in brackets.
+- **Measured shifts** need enough text to know what is usual. The invented reports are short, so this is the least tested.
+- **Accepting** a finding lasts until the pane closes. The profile setting for legal conclusions lasts.
+- **No replacement is offered** on these findings: press **Go to** and edit in Word.
+- **A section with an unusual heading** is not judged by its purpose, and _What was checked_ says so.

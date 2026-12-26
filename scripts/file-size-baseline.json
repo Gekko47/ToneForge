@@ -35,7 +35,7 @@
   "src/taskpane/components/GovernancePolicySection.tsx": 707,
   "src/taskpane/components/ProfileEditor.tsx": 585,
   "src/taskpane/components/semantic/SelectedTextStyle.tsx": 462,
-  "src/taskpane/components/SemanticProfileEditor.tsx": 1041,
+  "src/taskpane/components/SemanticProfileEditor.tsx": 1006,
   "src/taskpane/pages/SemanticReview.tsx": 922,
   "src/taskpane/pages/SemanticStyle.tsx": 519,
   "src/taskpane/shell/PaneRouter.tsx": 838,
