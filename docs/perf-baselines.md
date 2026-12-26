@@ -77,6 +77,10 @@ The existing deterministic review is three separate runs of that test alone (abo
 132.9 ms baseline plus 25%. In one run alongside the other suites it read 188 ms of CPU, within the guard's 2×
 tolerance but over the ceiling, so only an isolated run is a fair measurement.
 
+Every budget is enforced by `npm run test`. `npm run test:coverage` records timings and does not enforce them (owner's
+decision, 2026-12-26): instrumentation about doubles the time, and two budgets failed CI there by 3 and 11 ms while
+passing in the normal run.
+
 ### Bundle
 
 | Initial entry | Now (bytes) | 2026-12-19 baseline |  Change |

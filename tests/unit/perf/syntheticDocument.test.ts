@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   SYNTHETIC_PRESETS,
@@ -33,6 +33,8 @@ function snapshotFromDoc(doc: ReturnType<typeof buildSyntheticDocument>) {
 function nodeStyles(doc: ReturnType<typeof buildSyntheticDocument>): string[] {
   return doc.formatting.paragraphs.map((paragraph) => paragraph.styleName ?? "");
 }
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe("buildSyntheticDocument", () => {
   it("is deterministic per seed and differs across seeds", () => {
@@ -144,11 +146,17 @@ describe("performance budget helpers", () => {
   });
 
   it("expectWithinBudget passes within tolerance and names the stage on failure", () => {
+    vi.stubEnv("npm_lifecycle_event", "test");
     expect(() => expectWithinBudget(10, 100, 2, "structure map")).not.toThrow();
     expect(() => expectWithinBudget(200, 100, 2, "structure map")).not.toThrow();
     expect(() => expectWithinBudget(250, 100, 2, "structure map")).toThrow(
       /structure map.*median 250\.00 ms.*budget 100\.00 ms.*tolerance \(200\.00 ms\)/,
     );
+  });
+
+  it("records but does not enforce in the coverage run", () => {
+    vi.stubEnv("npm_lifecycle_event", "test:coverage");
+    expect(() => expectWithinBudget(10_000, 1, 2, "coverage run")).not.toThrow();
   });
 
   it("honours TF_PERF=skip locally", () => {

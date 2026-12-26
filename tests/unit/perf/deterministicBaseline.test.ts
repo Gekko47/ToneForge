@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildSyntheticDocument, countWords } from "../../helpers/syntheticDocument";
-import { expectWithinBudget, perfGuardsSkipped } from "../../helpers/perfBudget";
+import { expectWithinBudget, isCoverageRun, perfGuardsSkipped } from "../../helpers/perfBudget";
 import {
   createAnalysisContext,
   type AnalysisCapabilities,
@@ -141,7 +141,7 @@ describe("deterministic review baseline on the synthetic 50,000-word fixture", (
      * worker; the coverage stage records the measurement, while the
      * non-instrumented `npm run test` stage enforces the budget guard.
      */
-    if (process.env.npm_lifecycle_event === "test:coverage") {
+    if (isCoverageRun()) {
       console.warn(
         "[deterministic-baseline] coverage-instrumented run: median recorded; budget assertion runs in `npm run test`",
       );
