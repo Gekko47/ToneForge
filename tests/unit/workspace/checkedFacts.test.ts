@@ -15,6 +15,8 @@ function styleNotes(comparedProtectedParagraphs: number): readonly string[] {
       requestedScopes: ["body"],
       unsupportedScopes: [],
       excludedScopes: [],
+      protectedScopes: [],
+      blockers: [],
       skippedRuleGroups: [],
     },
   } as unknown as DeterministicReviewReport;

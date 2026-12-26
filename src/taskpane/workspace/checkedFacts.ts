@@ -9,7 +9,7 @@ import {
 } from "../settings/providerComposition";
 import type { CheckedCoverage, CheckedFacts } from "./components/ListSheets";
 import type { ToneView } from "../../analysis/tone/presentation/viewModel";
-import { substanceNotes, toneNotes } from "./coverageNotes";
+import { styleNotes, substanceNotes, toneNotes } from "./coverageNotes";
 import type { ToneResult } from "./useWorkspaceShellState";
 
 export interface CheckedInput {
@@ -57,7 +57,10 @@ export function checkedFacts(input: CheckedInput): CheckedFacts {
         excluded: style.excludedScopes.length,
         skipped: style.skippedRuleGroups.length,
       },
-      notes: protectedNotes(input.style.comparedProtectedParagraphs ?? 0),
+      notes: [
+        ...styleNotes(style),
+        ...protectedNotes(input.style.comparedProtectedParagraphs ?? 0),
+      ],
     });
   }
   if (input.tone !== null) {

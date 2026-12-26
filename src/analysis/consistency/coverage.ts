@@ -61,7 +61,7 @@ export function coverage(
   const note = (code: ConsistencyLimitation["code"], count: number): void => {
     if (count > 0) limitations.push({ code, count });
   };
-  note("quote_not_found", quarantinedClaims);
+  note("statement_unusable", quarantinedClaims);
   note("comparison_cap", retrieval.blockOverflowSkipped);
   note("decision_cap", work.budgetExceeded);
   note("undecided", work.unresolved - work.budgetExceeded);

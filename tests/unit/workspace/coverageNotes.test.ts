@@ -5,11 +5,21 @@ import {
   type ConsistencyCoverage,
 } from "../../../src/analysis/consistency/contracts/report";
 import {
+  CoverageBlockerSchema,
+  DeterministicCoverageSchema,
+  SCOPE_KINDS,
+  type DeterministicCoverage,
+} from "../../../src/analysis/deterministic/contracts";
+import {
   TONE_LIMITATION_CODES,
   ToneCoverageSchema,
   type ToneCoverage,
 } from "../../../src/analysis/tone/contracts/report";
-import { substanceNotes, toneNotes } from "../../../src/taskpane/workspace/coverageNotes";
+import {
+  styleNotes,
+  substanceNotes,
+  toneNotes,
+} from "../../../src/taskpane/workspace/coverageNotes";
 
 const substance = (extra: Partial<ConsistencyCoverage> = {}): ConsistencyCoverage =>
   ConsistencyCoverageSchema.parse({
@@ -27,6 +37,9 @@ const substance = (extra: Partial<ConsistencyCoverage> = {}): ConsistencyCoverag
   });
 const tone = (extra: Partial<ToneCoverage> = {}): ToneCoverage => ToneCoverageSchema.parse(extra);
 
+const style = (extra: Partial<DeterministicCoverage> = {}): DeterministicCoverage =>
+  DeterministicCoverageSchema.parse({ coverageFingerprint: "f", ...extra });
+
 /** Counts with no sentence of their own, and where the reader sees them instead. */
 const SUBSTANCE_ELSEWHERE: Readonly<Record<string, string>> = {
   complete: "the warning above the list",
@@ -34,7 +47,7 @@ const SUBSTANCE_ELSEWHERE: Readonly<Record<string, string>> = {
   statementsTotal: "Examined N of M",
   limitations: "one sentence for each code",
   blockOverflowSkipped: "comparison_cap",
-  quarantinedClaims: "quote_not_found",
+  quarantinedClaims: "statement_unusable",
   budgetExceeded: "decision_cap",
   unresolved: "undecided",
   decisionParseFailed: "decision_unreadable",
@@ -65,6 +78,20 @@ const TONE_ELSEWHERE: Readonly<Record<string, string>> = {
   eligibleCharacters: "work done, not a limit",
   segmentsCached: "work done, not a limit",
   adjudicationsRun: "work done, not a limit",
+};
+
+const STYLE_ELSEWHERE: Readonly<Record<string, string>> = {
+  requestedScopes: "Examined N of M",
+  examinedScopes: "Examined N of M",
+  complete: "the warning above the list",
+  coverageFingerprint: "not a count",
+  textCharactersExamined: "work done, not a limit",
+  paragraphsExamined: "work done, not a limit",
+  headingsExamined: "work done, not a limit",
+  listsExamined: "work done, not a limit",
+  tablesExamined: "work done, not a limit",
+  sectionsExamined: "work done, not a limit",
+  headersFootersExamined: "work done, not a limit",
 };
 
 const INTERNAL =
@@ -112,6 +139,23 @@ describe("every engine count is on screen, or says where it is (FE-6)", () => {
     const notes = toneNotes(tone({ [key]: value }));
     expect(notes, `${key} has no wording`).toHaveLength(1);
     expect(notes[0]).toContain("3");
+    plain(notes[0]);
+  });
+
+  it.each(Object.keys(DeterministicCoverageSchema.shape))("Style: %s", (key) => {
+    if (STYLE_ELSEWHERE[key] !== undefined) return;
+    const value = {
+      skippedRuleGroups: [{ group: "g", reason: "r" }],
+      blockers: [{ scope: "tables", reason: "r", cause: "truncatedAnalysisWindow" }],
+    }[key] ?? [...SCOPE_KINDS.slice(5)];
+    const notes = styleNotes(style({ [key]: value }));
+    expect(notes, `${key} has no wording`).toHaveLength(1);
+    plain(notes[0]);
+  });
+
+  it.each(CoverageBlockerSchema.shape.cause.options)("Style blocker: %s", (cause) => {
+    const notes = styleNotes(style({ blockers: [{ scope: "tables", reason: "r", cause }] }));
+    expect(notes).toHaveLength(1);
     plain(notes[0]);
   });
 

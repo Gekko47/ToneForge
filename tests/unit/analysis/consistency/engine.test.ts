@@ -330,7 +330,7 @@ describe("R3 retrieval wiring", () => {
     });
     const report = await runConsistencyReview(singleSection, { provider });
     expect(report.coverage.quarantinedClaims).toBe(1);
-    expect(limitCodes(report)).toContain("quote_not_found");
+    expect(limitCodes(report)).toContain("statement_unusable");
   });
 });
 

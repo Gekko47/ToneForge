@@ -89,7 +89,7 @@ export const CONSISTENCY_LIMITATION_CODES = [
   "no_provider",
   "sending_not_allowed",
   "section_unread",
-  "quote_not_found",
+  "statement_unusable",
   "comparison_cap",
   "decision_cap",
   "undecided",

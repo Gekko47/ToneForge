@@ -11,6 +11,11 @@ import type {
   ConsistencyLimitation,
   ConsistencyReport,
 } from "../../analysis/consistency/contracts/report";
+import type {
+  CoverageBlocker,
+  DeterministicCoverage,
+  ScopeKind,
+} from "../../analysis/deterministic/contracts";
 import type { ToneCoverage, ToneLimitation } from "../../analysis/tone/contracts/report";
 
 /** "1 passage was", "3 passages were". */
@@ -31,8 +36,8 @@ const SUBSTANCE_LIMITS: Readonly<
   sending_not_allowed: () => "You have not allowed text to be sent, so nothing was compared.",
   section_unread: ({ count, sections = [] }) =>
     `Not read, so not checked: ${sections.join(", ") || many(count, "section")}. Run Substance again to retry.`,
-  quote_not_found: ({ count }) =>
-    `${many(count, "statement", WAS)} left out because the quote did not match the document.`,
+  statement_unusable: ({ count }) =>
+    `${many(count, "statement", WAS)} left out because the AI's answer could not be used.`,
   comparison_cap: ({ count }) =>
     `${many(count, "comparison", WAS)} not made because one subject has too many statements.`,
   decision_cap: ({ count }) =>
@@ -123,6 +128,49 @@ export function toneNotes(coverage: ToneCoverage): string[] {
   if (coverage.adjudicationsDismissed > 0) {
     notes.push(
       `${many(coverage.adjudicationsDismissed, "difference", WAS)} dropped after a second look.`,
+    );
+  }
+  return notes;
+}
+
+const SCOPES: Readonly<Record<ScopeKind, string>> = {
+  body: "body text",
+  headings: "headings",
+  lists: "lists",
+  tables: "tables",
+  sections: "sections",
+  headersFooters: "headers and footers",
+  textBoxes: "text boxes",
+  fields: "fields",
+  contentControls: "content controls",
+  shapes: "shapes",
+};
+
+const STYLE_CAUSES: Readonly<Record<CoverageBlocker["cause"], (scopes: string) => string>> = {
+  unsupportedByHost: (scopes) => `This version of Word could not provide: ${scopes}.`,
+  excludedByPolicy: (scopes) => `Left out by your settings: ${scopes}.`,
+  protected: (scopes) => `Protected by your settings, so not checked: ${scopes}.`,
+  truncatedAnalysisWindow: () => "The document is too long, so only the first part was checked.",
+};
+
+export function styleNotes(coverage: DeterministicCoverage): string[] {
+  const causes = Object.keys(STYLE_CAUSES) as CoverageBlocker["cause"][];
+  const scopes: Partial<Record<CoverageBlocker["cause"], readonly ScopeKind[]>> = {
+    unsupportedByHost: coverage.unsupportedScopes,
+    excludedByPolicy: coverage.excludedScopes,
+    protected: coverage.protectedScopes,
+  };
+  const notes = causes.flatMap((cause) => {
+    const blocked = coverage.blockers.filter((blocker) => blocker.cause === cause);
+    const named = new Set([...(scopes[cause] ?? []), ...blocked.map(({ scope }) => scope)]);
+    return named.size === 0
+      ? []
+      : [STYLE_CAUSES[cause]([...named].map((scope) => SCOPES[scope]).join(", "))];
+  });
+  const groups = coverage.skippedRuleGroups.length;
+  if (groups > 0) {
+    notes.push(
+      `${many(groups, "group")} of checks ${groups === 1 ? "needs" : "need"} a Style profile.`,
     );
   }
   return notes;
