@@ -36,6 +36,7 @@ import type { ExtractionBatch } from "./batch";
 import {
   extractOneBatch,
   extractionCancellationError,
+  isTransient,
   type BatchExtractionSettings,
   type BatchOutcome,
 } from "./batchRunner";
@@ -55,7 +56,7 @@ export interface ExtractionCallOptions {
   maxRetries?: number;
   baseDelayMs?: number;
   maxDelayMs?: number;
-  /** Maximum wait per provider call before it is abandoned. Default 30s. */
+  /** Maximum wait per provider call before it is abandoned. Grows with the prompt by default. */
   timeoutMs?: number;
   /** In-memory session cache for validated batch responses; never persisted. */
   cache?: ExtractionCache;
@@ -73,9 +74,17 @@ export interface ExtractionResult {
   droppedLinks?: number;
   /** What each section said it would do, by section title. */
   sectionPromises?: Readonly<Record<string, string>>;
+  /** Text the model never usably answered for; nothing in it was checked. */
+  unread: UnreadBatch[];
 }
 
-const DEFAULT_TIMEOUT_MS = 30_000;
+export interface UnreadBatch {
+  readonly batch: ExtractionBatch;
+  readonly reason: string;
+}
+
+/** After this many failed calls in a row the provider is taken to be down. */
+const MAX_CONSECUTIVE_FAILURES = 3;
 
 type EvidenceLocation = { anchor: EvidenceAnchor } | { failure: string };
 
@@ -129,9 +138,10 @@ function locateEvidence(
  * scheduled provider. Claims receive provisional ids in extraction order —
  * which is document order, because outcomes merge in batch order — and their
  * evidence is resolved to proven anchors. A batch whose output is rejected, or
- * a claim whose evidence cannot be located, is quarantined with the reason;
- * the run continues, because one bad section must not hide the rest of the
- * document. A validated batch response may be served from the in-memory
+ * one whose calls keep failing, is
+ * named as unread; a claim whose evidence cannot be located is quarantined with
+ * the reason. The run continues either way, because one bad section must not
+ * hide the rest of the document. It fails only when no batch was answered. A validated batch response may be served from the in-memory
  * session cache without a provider call.
  */
 export async function extractClaims(
@@ -143,9 +153,9 @@ export async function extractClaims(
   const now = opts.now ?? (() => new Date().toISOString());
   const claims: ExpertReportClaim[] = [];
   const quarantined: QuarantinedClaim[] = [];
+  const unread: UnreadBatch[] = [];
   let provisional = 0;
 
-  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const concurrency = opts.concurrency ?? CONSISTENCY_EXTRACTION_CONCURRENCY;
   const model = opts.model ?? "";
   const signalAborted = (): boolean => opts.signal?.aborted === true;
@@ -158,19 +168,34 @@ export async function extractClaims(
   const settings: BatchExtractionSettings = {
     cache: opts.cache,
     model,
-    timeoutMs,
+    timeoutMs: opts.timeoutMs,
     maxRetries: opts.maxRetries,
     baseDelayMs: opts.baseDelayMs,
     maxDelayMs: opts.maxDelayMs,
   };
 
+  let firstFailure: unknown;
+  let failuresInARow = 0;
+  const readBatch = async (batch: ExtractionBatch, signal: AbortSignal): Promise<BatchOutcome> => {
+    if (failuresInARow >= MAX_CONSECUTIVE_FAILURES) {
+      return { kind: "unanswered", reason: "the provider had stopped answering" };
+    }
+    try {
+      const outcome = await extractOneBatch(scheduledProvider, batch, settings, signal);
+      failuresInARow = 0;
+      return outcome;
+    } catch (error: unknown) {
+      if (signal.aborted || !isTransient(error)) throw error;
+      firstFailure ??= error;
+      failuresInARow += 1;
+      return { kind: "unanswered", reason: "the provider did not answer" };
+    }
+  };
+
   let outcomes: BatchOutcome[];
   try {
     outcomes = await runPool(
-      batches.map(
-        (batch) => (signal: AbortSignal) =>
-          extractOneBatch(scheduledProvider, batch, settings, signal),
-      ),
+      batches.map((batch) => (signal: AbortSignal) => readBatch(batch, signal)),
       { concurrency, ...(opts.signal === undefined ? {} : { signal: opts.signal }) },
     );
   } catch (error: unknown) {
@@ -181,19 +206,22 @@ export async function extractClaims(
     throw error;
   }
 
+  // No answer at all is a provider problem, not an empty result.
+  if (firstFailure !== undefined && outcomes.every((outcome) => outcome.kind === "unanswered")) {
+    throw firstFailure;
+  }
+
   let droppedLinks = 0;
   const sectionPromises: Record<string, string> = {};
   outcomes.forEach((outcome, index) => {
     const batch = batches[index];
     if (batch === undefined) return;
-    if (outcome.kind === "rejected") {
-      quarantined.push({
-        claimId: batch.batchId,
-        reason: `batch ${batch.batchId} output was rejected: ${outcome.reason}`,
-      });
+    if (outcome.kind !== "parsed") {
+      unread.push({ batch, reason: outcome.reason });
       return;
     }
-    const promise = outcome.response.sectionPromise;
+    // A section states its aims where it opens, so a later part is not asked.
+    const promise = batch.continued === true ? undefined : outcome.response.sectionPromise;
     if (promise !== undefined) sectionPromises[batch.sectionTitle] = promise;
     outcome.refusedClaims.forEach((reason, refused) => {
       quarantined.push({
@@ -266,6 +294,7 @@ export async function extractClaims(
   return {
     claims,
     quarantined,
+    unread,
     sectionPromises,
     ...(droppedLinks > 0 ? { droppedLinks } : {}),
   };

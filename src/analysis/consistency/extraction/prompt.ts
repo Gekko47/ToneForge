@@ -163,7 +163,7 @@ export function buildExtractionPrompt(
   return [
     "You are extracting structured claims from one section of a construction expert report.",
     "",
-    `Section: ${batch.sectionTitle || "(opening text)"}`,
+    `Section: ${batch.sectionTitle || "(opening text)"}${batch.continued === true ? " (continued)" : ""}`,
     `Section path: ${batch.sectionPath.join(" > ") || "(root)"}`,
     "",
     "Follow these ten rules exactly:",

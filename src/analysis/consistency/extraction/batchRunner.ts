@@ -10,6 +10,7 @@
  */
 
 import { LlmError, type LlmProvider, type LlmRequest } from "../../../ai/providers/LlmProvider";
+import { requestTimeoutMs } from "../../../ai/providers/requestTimeout";
 import { withRetry } from "../../../ai/providers/retry";
 import { startWithProviderCall } from "../../../shared/utils/providerCallScheduler";
 import { extractionCacheKey, type CachedExtractionBatch, type ExtractionCache } from "../constants";
@@ -18,13 +19,20 @@ import type { ExtractionBatch } from "./batch";
 import { buildExtractionPrompt } from "./prompt";
 import { readExtractionResponse } from "./readResponse";
 
+/**
+ * `rejected`: the model answered with something unreadable. `unanswered`: the
+ * provider gave no answer after every retry.
+ */
 export type BatchOutcome =
-  { kind: "rejected"; reason: string } | ({ kind: "parsed" } & CachedExtractionBatch);
+  | { kind: "rejected"; reason: string }
+  | { kind: "unanswered"; reason: string }
+  | ({ kind: "parsed" } & CachedExtractionBatch);
 
 export interface BatchExtractionSettings {
   cache?: ExtractionCache | undefined;
   model: string;
-  timeoutMs: number;
+  /** A fixed wait per call; without one the wait grows with the prompt. */
+  timeoutMs?: number | undefined;
   maxRetries?: number | undefined;
   baseDelayMs?: number | undefined;
   maxDelayMs?: number | undefined;
@@ -35,7 +43,7 @@ const DEFAULT_BASE_DELAY_MS = 250;
 const DEFAULT_MAX_DELAY_MS = 4000;
 
 /** Only transient provider failures are retryable. */
-function isRetryable(err: unknown): boolean {
+export function isTransient(err: unknown): boolean {
   return err instanceof LlmError && err.retryable;
 }
 
@@ -93,7 +101,7 @@ export async function extractOneBatch(
     }
   }
   const prompt = buildExtractionPrompt(batch, { includeRawText: true });
-  const timeoutMs = settings.timeoutMs;
+  const timeoutMs = settings.timeoutMs ?? requestTimeoutMs(prompt.length);
   consistencyDebugLog("extraction-request", {
     batchId: batch.batchId,
     provider: provider.name,
@@ -136,7 +144,7 @@ export async function extractOneBatch(
       maxRetries: settings.maxRetries ?? DEFAULT_MAX_RETRIES,
       baseDelayMs: settings.baseDelayMs ?? DEFAULT_BASE_DELAY_MS,
       maxDelayMs: settings.maxDelayMs ?? DEFAULT_MAX_DELAY_MS,
-      isRetryable,
+      isRetryable: isTransient,
       signal,
     },
   );

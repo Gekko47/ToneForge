@@ -12,6 +12,7 @@ import {
   type LlmRequest,
   type LlmResponse,
 } from "@/ai/providers/LlmProvider";
+import { requestTimeoutMs } from "@/ai/providers/requestTimeout";
 import { consistencyDebugLog } from "../../debugLog";
 import type {
   ConsistencyDecisionProvider,
@@ -27,8 +28,6 @@ import { SystemOneResponseMapper } from "@/analysis/consistency/decision/systemO
 import { QUESTION_SET_VERSION } from "@/analysis/consistency/decision/questionRegistry";
 import { startWithProviderCall } from "../../../../shared/utils/providerCallScheduler";
 
-const DEFAULT_TIMEOUT_MS = 30_000;
-
 /** System One decision provider implementation. */
 export class SystemOneDecisionProvider implements ConsistencyDecisionProvider {
   readonly name = "system-one";
@@ -37,7 +36,7 @@ export class SystemOneDecisionProvider implements ConsistencyDecisionProvider {
     private readonly provider: LlmProvider,
     private readonly compiler: SystemOneCompiler = new SystemOneCompiler(),
     private readonly mapper: SystemOneResponseMapper = new SystemOneResponseMapper(),
-    private readonly timeoutMs: number = DEFAULT_TIMEOUT_MS,
+    private readonly fixedTimeoutMs?: number,
   ) {}
 
   async evaluate(
@@ -49,6 +48,7 @@ export class SystemOneDecisionProvider implements ConsistencyDecisionProvider {
 
     // Compile the plan into a model request behind the includeRawText gate.
     const request = this.compiler.compile(plan, options);
+    const timeoutMs = this.fixedTimeoutMs ?? requestTimeoutMs(request.prompt.length);
 
     // One internal controller links the timeout and the caller signal to the
     // in-flight provider request, so a timeout actually cancels it.
@@ -65,7 +65,7 @@ export class SystemOneDecisionProvider implements ConsistencyDecisionProvider {
     consistencyDebugLog("decision-request", {
       provider: this.provider.name,
       questionCount: plan.questions.length,
-      timeoutMs: this.timeoutMs,
+      timeoutMs,
       signalAborted: signal?.aborted === true,
     });
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
@@ -73,15 +73,15 @@ export class SystemOneDecisionProvider implements ConsistencyDecisionProvider {
       startWithProviderCall(this.provider, llmRequest, () => {
         timeoutId = setTimeout(() => {
           timedOut = true;
-          controller.abort(new Error(`Decision provider timed out after ${this.timeoutMs}ms`));
+          controller.abort(new Error(`Decision provider timed out after ${timeoutMs}ms`));
           reject(
             new LlmError(
-              `Decision provider timed out after ${this.timeoutMs}ms`,
+              `Decision provider timed out after ${timeoutMs}ms`,
               this.provider.name,
               true,
             ),
           );
-        }, this.timeoutMs);
+        }, timeoutMs);
       });
     });
 
@@ -112,7 +112,7 @@ export class SystemOneDecisionProvider implements ConsistencyDecisionProvider {
       }
       if (timedOut) {
         throw new LlmError(
-          `Decision provider timed out after ${this.timeoutMs}ms`,
+          `Decision provider timed out after ${timeoutMs}ms`,
           this.provider.name,
           true,
         );

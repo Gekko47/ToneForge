@@ -28,10 +28,8 @@ import {
   CONSISTENCY_DEFAULT_MAX_ADJUDICATIONS,
   CONSISTENCY_DEFAULT_MAX_PER_SUBJECT,
   CONSISTENCY_STORE_VERSION,
-  ConsistencyCoverageSchema,
   ConsistencyReportSchema,
   parseConsistencyReviewRequest,
-  type ConsistencyCoverage,
   type ConsistencyIssue,
   type ConsistencyReport,
   type ConsistencyStatement,
@@ -58,6 +56,7 @@ import {
   getDerivationReasonCodes,
   type DeterministicResolution,
 } from "./comparison";
+import { coverage, unreadSections } from "./coverage";
 import { buildIssue } from "./issues";
 import { verifyIssues, type AdjudicatorIdentity } from "./verification";
 import { attachComparisons, explainedDifference } from "./presentation/comparisonView";
@@ -224,107 +223,6 @@ export function segmentDocument(text: string): ConsistencyStatement[] {
 }
 
 /**
- * What a run covered, and what it did not.
- *
- * `complete` is a discovery claim, not a type requirement (ADR-0066): it is
- * true only when nothing was skipped and nothing was left unreviewed. A run
- * that hit a budget cap reports `complete: false` with the skipped counts in
- * `limitations`, and the UI renders the limitation rather than a clean bill
- * of health.
- */
-function coverage(
-  statementsTotal: number,
-  maxAdjudications: number,
-  blockers: string[],
-  quarantinedClaims: number,
-  retrieval: {
-    comparisonsMade: number;
-    blockOverflowSkipped: number;
-    perCheck: Readonly<Record<string, number>>;
-  } = { comparisonsMade: 0, blockOverflowSkipped: 0, perCheck: {} },
-  work: {
-    deterministicResolved: number;
-    decisionAdjudicated: number;
-    unresolved: number;
-    gated: number;
-    reviewBandSuppressed: number;
-    budgetExceeded: number;
-    adjudicationsUsed: number;
-    modelAdjudicated: number;
-    decisionParseFailed: boolean;
-  } = {
-    deterministicResolved: 0,
-    decisionAdjudicated: 0,
-    unresolved: 0,
-    gated: 0,
-    reviewBandSuppressed: 0,
-    budgetExceeded: 0,
-    adjudicationsUsed: 0,
-    modelAdjudicated: 0,
-    decisionParseFailed: false,
-  },
-): ConsistencyCoverage {
-  const limitations = [...blockers];
-  if (quarantinedClaims > 0) {
-    limitations.push(
-      `${quarantinedClaims} claim(s) were quarantined because their evidence could not be validated and were not compared.`,
-    );
-  }
-  if (retrieval.blockOverflowSkipped > 0) {
-    limitations.push(
-      `${retrieval.blockOverflowSkipped} comparison(s) were skipped by the per-subject cap.`,
-    );
-  }
-  if (work.budgetExceeded > 0) {
-    limitations.push(
-      `${work.budgetExceeded} comparison(s) exceeded the adjudication budget and remained unresolved.`,
-    );
-  }
-  const unresolvedResidue = Math.max(0, work.unresolved - work.budgetExceeded);
-  if (unresolvedResidue > 0) {
-    limitations.push(
-      `${unresolvedResidue} comparison(s) remained unresolved without a usable decision answer.`,
-    );
-  }
-  if (work.decisionParseFailed) {
-    limitations.push(
-      "The decision model response could not be parsed as JSON; unanswered comparisons remained unresolved.",
-    );
-  }
-  return ConsistencyCoverageSchema.parse({
-    // `complete` is a discovery claim (ADR-0066): true only when nothing was
-    // skipped and nothing was left unreviewed. Informational summaries are
-    // notes, not limitations, so they must not force `complete` false — only a
-    // genuine blocker, unresolved work, a hit budget, a skipped comparison, a
-    // quarantined claim, or a decision parse failure does.
-    complete:
-      blockers.length === 0 &&
-      work.unresolved === 0 &&
-      work.budgetExceeded === 0 &&
-      retrieval.blockOverflowSkipped === 0 &&
-      quarantinedClaims === 0 &&
-      !work.decisionParseFailed,
-    statementsConsidered: statementsTotal,
-    statementsTotal,
-    comparisonsMade: retrieval.comparisonsMade,
-    blockOverflowSkipped: retrieval.blockOverflowSkipped,
-    adjudicationsUsed: work.adjudicationsUsed,
-    adjudicationsAvailable: maxAdjudications,
-    perCheck: { ...retrieval.perCheck },
-    limitations,
-    modelAdjudicated: work.modelAdjudicated,
-    quarantinedClaims,
-    deterministicResolved: work.deterministicResolved,
-    decisionAdjudicated: work.decisionAdjudicated,
-    unresolved: work.unresolved,
-    gated: work.gated,
-    reviewBandSuppressed: work.reviewBandSuppressed,
-    budgetExceeded: work.budgetExceeded,
-    decisionParseFailed: work.decisionParseFailed,
-  });
-}
-
-/**
  * Map a post-model gate override to its D-outcome.
  *
  * A gate rejection's override is the proven state, not an ambiguity.
@@ -450,15 +348,15 @@ export async function runConsistencyReview(
       message: "Extracting claims…",
     });
     await assertCurrent(options, request.document.revision);
+    const batches = buildExtractionBatches(request.document);
     consistencyDebugLog("run-start", {
       provider: options.provider?.name ?? "none",
       decisionProvider: decisionProvider?.name ?? "none",
       statementCount: statements.length,
-      batchCount: buildExtractionBatches(request.document).length,
+      batchCount: batches.length,
       allowUnredacted: request.allowUnredacted,
       signalAborted: options.signal?.aborted === true,
     });
-    const batches = buildExtractionBatches(request.document);
     let extraction: ExtractionResult;
     try {
       extraction = await extractClaims(
@@ -489,6 +387,7 @@ export async function runConsistencyReview(
       text: request.document.text,
       claims: extraction.claims,
     });
+    if (extraction.unread.length > 0) blockers.push(unreadSections(extraction.unread));
     quarantinedClaims = resolved.registry.quarantined.length + extraction.quarantined.length;
     Object.values(resolved.registry.anchors).forEach((anchor) => {
       evidenceHashes.add(anchor.evidenceHash);

@@ -250,13 +250,13 @@ describe("Pass A local extraction", () => {
     expect(result.quarantined[0]?.reason).toContain("is not in batch batch-1");
   });
 
-  it("rejects malformed JSON output and counts the rejection", async () => {
+  it("rejects malformed JSON output and names the section unread", async () => {
     const provider = new MockAdapter({ defaultResponse: "not json" });
     const result = await extract(provider);
     expect(result.claims).toEqual([]);
-    expect(result.quarantined).toHaveLength(1);
-    expect(result.quarantined[0]?.claimId).toBe("batch-1");
-    expect(result.quarantined[0]?.reason).toContain("not valid JSON");
+    expect(result.unread).toHaveLength(1);
+    expect(result.unread[0]?.batch.batchId).toBe("batch-1");
+    expect(result.unread[0]?.reason).toContain("not valid JSON");
   });
 
   it("rejects output that does not match the extraction schema", async () => {
@@ -265,8 +265,8 @@ describe("Pass A local extraction", () => {
     });
     const result = await extract(provider);
     expect(result.claims).toEqual([]);
-    expect(result.quarantined[0]?.claimId).toBe("batch-1");
-    expect(result.quarantined[0]?.reason).toContain("did not match the extraction schema");
+    expect(result.unread[0]?.batch.batchId).toBe("batch-1");
+    expect(result.unread[0]?.reason).toContain("did not match the extraction schema");
   });
 
   it("accepts a batch whose model returned no claims", async () => {

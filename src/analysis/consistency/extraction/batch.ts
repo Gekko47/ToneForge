@@ -4,7 +4,8 @@
  * The document is batched by its own structure — headings and
  * paragraphs — never by arbitrary character windows, so a long
  * report becomes one prompt per section rather than one enormous
- * prompt. Every paragraph gets a stable id, `p-<section>-<paragraph>`,
+ * prompt. A long section becomes several, divided between paragraphs
+ * and each carrying the section's title. Every paragraph gets a stable id, `p-<section>-<paragraph>`,
  * and its exact character span in the document text, so a claim's
  * quoted evidence can be located and proven against the document
  * afterwards.
@@ -32,6 +33,31 @@ export interface ExtractionBatch {
   sectionTitle: string;
   sectionPath: string[];
   paragraphs: ExtractionParagraph[];
+  /** True for the second and later parts of a section too long for one prompt. */
+  continued?: true;
+}
+
+/** The most section text one prompt carries; a longer paragraph is sent alone. */
+export const EXTRACTION_BATCH_MAX_CHARS = 6_000;
+
+/** Divide a section's paragraphs, in order, into parts of at most `maxChars`. */
+function sectionParts(
+  paragraphs: readonly ExtractionParagraph[],
+  maxChars: number,
+): ExtractionParagraph[][] {
+  const parts: ExtractionParagraph[][] = [];
+  let size = 0;
+  paragraphs.forEach((paragraph) => {
+    const current = parts.at(-1);
+    if (current === undefined || size + paragraph.text.length > maxChars) {
+      parts.push([paragraph]);
+      size = paragraph.text.length;
+    } else {
+      current.push(paragraph);
+      size += paragraph.text.length;
+    }
+  });
+  return parts;
 }
 
 /**
@@ -86,15 +112,16 @@ export function buildExtractionBatches(document: ConsistencyDocument): Extractio
 
   const closeSection = (): void => {
     closeParagraph();
-    if (paragraphs.length > 0) {
+    sectionParts(paragraphs, EXTRACTION_BATCH_MAX_CHARS).forEach((part, index) => {
       batches.push({
-        batchId: `batch-${sectionIndex}`,
+        batchId: index === 0 ? `batch-${sectionIndex}` : `batch-${sectionIndex}-part-${index + 1}`,
         sectionId: `section-${sectionIndex}`,
         sectionTitle,
         sectionPath: [...sectionPath],
-        paragraphs: [...paragraphs],
+        paragraphs: part,
+        ...(index === 0 ? {} : { continued: true as const }),
       });
-    }
+    });
     paragraphs.length = 0;
     paragraphIndex = 0;
   };
