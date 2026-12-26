@@ -24,7 +24,7 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { basename, dirname, resolve } from "node:path";
+import { dirname, resolve, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
@@ -747,7 +747,7 @@ async function findXmlRegistrationConflict(manifestId, deps = {}) {
   if (!Array.isArray(entries)) return null;
   for (const entry of entries) {
     if (!entry || typeof entry.manifestPath !== "string") continue;
-    if (basename(entry.manifestPath).toLowerCase() !== XML_MANIFEST_PATH) continue;
+    if (win32.basename(entry.manifestPath).toLowerCase() !== XML_MANIFEST_PATH) continue;
     let entryId = typeof entry.id === "string" ? entry.id : "";
     if (entryId.length === 0) {
       // Legacy registrations were keyed by manifest path, so

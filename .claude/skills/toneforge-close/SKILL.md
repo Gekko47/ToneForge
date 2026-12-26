@@ -14,7 +14,7 @@ If nothing is named above, infer it from the branch and diff, and state it.
    unrelated or unfinished work rather than sweeping it in.
 2. **Run the narrow checks** for the changed files and fix what fails.
 3. **Run `npm run verify` once.** It takes several minutes, so run it in the
-   background. The result is in `build/verification/summary.json`. If a stage
+   background. The result is in `summary.json` under `build/verification/`. If a stage
    fails, fix it with `toneforge-fix` and run it again. Do not continue on a
    partial or failed run.
 4. **Record it where it belongs:**
