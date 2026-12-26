@@ -98,6 +98,12 @@ An invented 50,000-word report that reaches every limit, one run, 2026-12-26: 0.
 507,000 characters sent, beyond what Substance sent before. 240 comparisons are asked for and the rest are counted under
 _What was checked_. The provider's own time is not measured, nor is Word.
 
+### Requirements and earlier reports
+
+An invented 50,000-word report, one run beside other tests, 2026-12-26: the checklist took 39 ms. Comparing it with an
+earlier version in which every sentence is alike took 0.8 s. The comparison runs only while its sheet is open, so typing
+does not wait for it. Word is not measured.
+
 ### Bundle
 
 | Initial entry | Now (bytes) | 2026-12-19 baseline |  Change |

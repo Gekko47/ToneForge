@@ -3,13 +3,22 @@ import React from "react";
 import { SheetFrame } from "./ReviewSheet";
 import CoverageNotice, { type CoverageCounts } from "./CoverageNotice";
 import { AssumptionList, QuestionList, type ArgumentListsProps } from "./ArgumentLists";
+import EarlierReport, { type EarlierReportProps } from "./EarlierReport";
 import ExplainedDifferences, { type ExplainedEntry } from "./ExplainedDifferences";
+import RequirementList, { type RequirementListProps } from "./RequirementList";
 import StyleDocumentSummary, { type StyleDocumentSummaryProps } from "./StyleDocumentSummary";
 import ToneOverview, { type ToneOverviewProps } from "./ToneOverview";
 import { useSheetStyles } from "./sheetStyles";
 
 export type ListSheetKind =
-  "checked" | "minor" | "explained" | "style" | "questions" | "assumptions";
+  | "checked"
+  | "minor"
+  | "explained"
+  | "style"
+  | "questions"
+  | "assumptions"
+  | "requirements"
+  | "earlier";
 
 export const LIST_SHEET_TITLES: Readonly<Record<ListSheetKind, string>> = {
   checked: "What was checked",
@@ -18,6 +27,8 @@ export const LIST_SHEET_TITLES: Readonly<Record<ListSheetKind, string>> = {
   style: "Document style",
   questions: "Questions and answers",
   assumptions: "Assumptions",
+  requirements: "Report requirements",
+  earlier: "Compare with an earlier report",
 };
 
 export interface CheckedCoverage {
@@ -65,13 +76,20 @@ function WhatWasChecked({ facts, coverage, toneView }: CheckedFacts): React.Reac
   );
 }
 
+/** The sheets about the report as a whole. */
+export interface ReportSheets {
+  argument: ArgumentListsProps;
+  requirements: RequirementListProps;
+  earlier: EarlierReportProps;
+}
+
 export interface ListSheetProps {
   kind: ListSheetKind;
   onBack: () => void;
   checked: CheckedFacts;
   explained: readonly ExplainedEntry[];
   documentStyle: StyleDocumentSummaryProps;
-  argument: ArgumentListsProps;
+  report: ReportSheets;
   /** Why the last "Go to" on this sheet did not work. */
   refusal: string | null;
   /** The minor findings, rendered by the page with the same rows as the list. */
@@ -84,7 +102,7 @@ export default function ListSheet({
   checked,
   explained,
   documentStyle,
-  argument,
+  report,
   refusal,
   minor,
 }: ListSheetProps): React.ReactNode {
@@ -99,8 +117,10 @@ export default function ListSheet({
       {kind === "checked" ? <WhatWasChecked {...checked} /> : null}
       {kind === "explained" ? <ExplainedDifferences entries={explained} /> : null}
       {kind === "style" ? <StyleDocumentSummary {...documentStyle} /> : null}
-      {kind === "questions" ? <QuestionList {...argument} /> : null}
-      {kind === "assumptions" ? <AssumptionList {...argument} /> : null}
+      {kind === "questions" ? <QuestionList {...report.argument} /> : null}
+      {kind === "assumptions" ? <AssumptionList {...report.argument} /> : null}
+      {kind === "requirements" ? <RequirementList {...report.requirements} /> : null}
+      {kind === "earlier" ? <EarlierReport {...report.earlier} /> : null}
       {kind === "minor" ? minor : null}
     </SheetFrame>
   );

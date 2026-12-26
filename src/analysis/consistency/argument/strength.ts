@@ -11,7 +11,7 @@ const LIKELY =
   /\b(?:(?<!un)likely|probabl[ey]|on (?:the|a) balance of probabilities|in all likelihood|on balance|more likely than not)\b/i;
 
 /** 0 possible, 1 likely, 2 said with no doubt expressed. */
-function firmness(text: string): { level: 0 | 1 | 2; words?: string } {
+export function firmness(text: string): { level: 0 | 1 | 2; words?: string } {
   const possible = POSSIBLE.exec(text);
   if (possible !== null) return { level: 0, words: possible[0] };
   const likely = LIKELY.exec(text);

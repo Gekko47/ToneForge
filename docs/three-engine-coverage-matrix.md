@@ -50,10 +50,10 @@ review baseline +25% budget).
 | S8  | `partial`    | `language/variantCitations`                                                                                                                                | Per-occurrence exact for implemented label forms (`Fig.`↔`Figure`, `Tbl.`↔`Table`, `et al` punctuation) and DOI/URL presentation; other forms manual.                                         | `exactRender` is `false`; bibliography parsing, author names, title capitalisation, pinpoints and footnote formatting are excluded; `footnote` style has no plain-text pattern.                      |
 | S9  | `partial`    | `language/usageConventions`                                                                                                                                | No adapter: configured toggles only (`contractions`, `firstPerson`, `fragmentsInLists`, `passive`), report-only.                                                                              | Defined constructions and full grammar policing are excluded; not in `VARIANT_ADAPTERS`/`VARIANT_SCANNERS`, so it has no group summary or correction.                                                |
 
-### Checks added for expert reports (2026-12-26, ADR-0186 to ADR-0189)
+### Checks added for expert reports (2026-12-26, ADR-0186 to ADR-0190)
 
-These extend the rows above and replace what those rows say on the same point. All but the last run on the computer with
-no profile. What each leaves out is in [`completion-outcomes.md`](completion-outcomes.md#new-style-checks).
+These extend the rows above and replace what those rows say on the same point. All but `analysis/consistency/argument` run
+on the computer with no profile. What each leaves out is in [`completion-outcomes.md`](completion-outcomes.md#new-style-checks).
 
 | Category  | Rule                                     | Adds                                                                                                                             | Change offered                      |
 | --------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
@@ -67,6 +67,8 @@ no profile. What each leaves out is in [`completion-outcomes.md`](completion-out
 | Tone      | `analysis/tone/local`, with no AI        | Loaded words, opinion and fact, section purpose, parties, legal conclusions, certainty, neighbours, measured shifts              | None                                |
 | Substance | `figures/workedAgain`, with no AI        | Dates, sums, table totals and the figures of a claim                                                                             | None                                |
 | Substance | `analysis/consistency/argument`, with AI | Unanswered questions, opinions with no reason, firmness, denials, assumptions, delay analyses, disputed facts, explanatory notes | None                                |
+| Substance | `analysis/requirements`, with no AI      | What the chosen rules ask a report to contain                                                                                    | None                                |
+| Substance | `analysis/earlier`, with no AI           | Changes since an earlier report or joint statement                                                                               | None                                |
 
 ## Document-only Style (W2.4 / Batch 13)
 

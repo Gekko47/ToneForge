@@ -36,7 +36,7 @@ import { useLocalTone } from "../useLocalTone";
 import { emptyMessage, IN_VIEW } from "../listView";
 import { latest, openCountsOf, usePublishedSummary } from "../usePublishedSummary";
 import { useTrackedEditingSwitch } from "../useTrackedEditingSwitch";
-import { useArgumentLists } from "../useArgumentLists";
+import { useReportSheets } from "../useReportSheets";
 import { isMinor, orderItems } from "../words";
 import type { ReviewWorkspaceProps } from "./ReviewWorkspaceProps";
 export type { ReviewWorkspaceProps };
@@ -145,7 +145,7 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
     canUpdateProfile: onUpdateProfile !== undefined,
     onOutcome,
   });
-  const argument = useArgumentLists(consistencyResult, store, snapshot.statuses, onOutcome);
+  const { sheets, links } = useReportSheets(stale, consistencyResult, store, navigation, onOutcome);
   const { select, substance, tone, toneReplacement, writing } = queues;
   closeRef.current = queues.closePanels;
 
@@ -336,9 +336,7 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
             {minor.length > 0 ? link("minor", minor.length) : null}
             {lens !== "style" && explained.length > 0 ? link("explained", explained.length) : null}
             {lens === "all" || lens === "substance"
-              ? (["questions", "assumptions"] as const).map((kind) =>
-                  argument[kind].length > 0 ? link(kind, argument[kind].length) : null,
-                )
+              ? links.map(({ kind, count }) => link(kind, count))
               : null}
             {(lens === "all" || lens === "style") && styleRows.length > 0 ? link("style") : null}
             {link("checked")}
@@ -384,7 +382,7 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
           onBack={navigation.back}
           checked={checkedFacts(coverageInput)}
           explained={explained}
-          argument={argument}
+          report={sheets}
           refusal={navigation.outcome?.refused === true ? navigation.outcome.text : null}
           documentStyle={{
             rows: styleRows,

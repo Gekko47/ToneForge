@@ -13,8 +13,9 @@ import {
   type LocalToneReport,
   type TonePlace,
 } from "../../analysis/tone/local/localTone";
-import { FindingSchema, type Finding } from "../../core/domain/Finding";
+import type { Finding } from "../../core/domain/Finding";
 import { usePersistedState } from "../state/usePersistedState";
+import { placeFinding } from "./placeFinding";
 import { activeTonePolicy } from "./useWorkspaceToneRun";
 
 export function useLocalTone(structure: DocumentStructure | null): LocalToneReport | null {
@@ -48,20 +49,5 @@ export function useLocalTone(structure: DocumentStructure | null): LocalToneRepo
 }
 
 /** What "Go to" needs to find one place in Word. */
-export function placeAsFinding(finding: LocalToneFinding, place: TonePlace): Finding {
-  return FindingSchema.parse({
-    id: crypto.randomUUID(),
-    kind: "semantic",
-    category: `tone.${finding.check}`,
-    range: { start: place.start, end: place.end, unit: "character" },
-    message: finding.headline,
-    severity: "info",
-    evidence: place.text,
-    ruleId: `tone:${finding.check}`,
-    actionable: false,
-    advisoryReason: "Tone differences are for the author to judge.",
-    nodeIds: [place.nodeId],
-    source: "deterministic",
-    actual: place.text,
-  });
-}
+export const placeAsFinding = (finding: LocalToneFinding, place: TonePlace): Finding =>
+  placeFinding(`tone.${finding.check}`, finding.headline, place);

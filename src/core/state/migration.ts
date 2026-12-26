@@ -4,6 +4,7 @@
  */
 
 import { z } from "zod";
+import { storedReportRules } from "../domain/reportRules";
 import { StyleProfileSchema, type StyleProfile } from "../domain/StyleProfile";
 import { GovernanceProfileSchema, type GovernanceProfile } from "../domain/GovernanceProfile";
 import { effectiveProfile, type ProfileRecord } from "../domain/ProfileRecord";
@@ -928,16 +929,15 @@ function normalizeSettings(raw: unknown): PersistedState["settings"] {
     llmProvider: isProviderId(stored.llmProvider)
       ? stored.llmProvider
       : DEFAULT_SETTINGS.llmProvider,
-    // Consent flags are re-derived from strict booleans rather than spread
-    // through. Everything else here is a preference and a wrong value is merely
-    // wrong; a consent flag gates whether raw document text leaves the add-in, so
-    // a stored `"yes"` or `1` must read as a refusal rather than as permission.
-    // Anything that is not literally `true` becomes `false`.
+    // A consent flag gates whether raw document text leaves the add-in, so anything
+    // stored that is not literally `true`, such as "yes" or 1, reads as a refusal.
+    // Everything else here is a preference, and a wrong value is merely wrong.
     consistencyReviewConsent: stored.consistencyReviewConsent === true,
     semanticOptIn: stored.semanticOptIn === true,
     toneReviewConsent: stored.toneReviewConsent === true,
     aiConsentRecord: parseAiConsentRecord(stored.aiConsentRecord),
     ...(stored.firstRunTipsDismissed === true ? { firstRunTipsDismissed: true } : {}),
+    ...storedReportRules(stored.reportRules),
     // A stored `false` is a real choice — the user turned auto-scanning off —
     // so this cannot be `stored.autoScan !== false`, which would turn it back
     // on. Anything other than a strict `false` keeps the default.

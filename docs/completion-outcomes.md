@@ -235,7 +235,7 @@ compares values, dates, units and scope. AI is asked only about pairs that code 
 
 ### New Substance checks
 
-All are required. **Today:** SB-13 to SB-17 and SB-19 to SB-21 are built, not proven. SB-18 and SB-22 are not built.
+All are required. **Today:** SB-13 to SB-22 are built, not proven.
 
 **SB-5, SB-14 to SB-17, SB-19 and SB-21** ([ADR-0189](decision-log.md)) work in two halves. Code picks the sentences to
 compare and AI says whether they stand in one named relation. Only the code's half has been measured, on invented reports
@@ -243,6 +243,12 @@ and with a stand-in for the AI that always answers correctly. On wording kept ba
 problems were reported and nothing else was (`heldBack.test.ts`, 2026-12-26). SB-19 found 1 of 3 and SB-21 1 of 4 there, so
 their 80% is **not** met. How often a real model answers correctly is unknown, so none of these pass tests is met. The
 marked-up reports in `tests/fixtures/live/argument` are ready for that run.
+
+**SB-18 and SB-22** ([ADR-0190](decision-log.md)) use no AI. SB-18 names each of its 25 items, with its rule, when that
+item is taken out of a complete invented report (`checkRequirements.test.ts`, 2026-12-26). On unusual wording kept back
+from it, it recognises 4 of 26, so a report that says these things in its own way will see "Not found" too often. SB-22
+finds all 30 planted changes and stays quiet on 15 rewordings (`compareReports.test.ts`). On changes kept back from it,
+the first run found 12 of 16, so 90% is **not** met beyond its own tests. Neither has been run in Word.
 
 **SB-13 and SB-20.** `checkFigures.test.ts` finds
 all 40 planted slips and every planted claim error, and is quiet on its look-alikes and five finished reports
@@ -659,7 +665,6 @@ would mostly measure the faults.
 
 ## Open decisions
 
-- Which court or arbitration rules the requirements checklist (SB-18) covers first.
 - Whether _Not an issue_ lasts after the pane is closed (UX-7 in [`decisions.md`](../plans/decisions.md)).
 - Production key custody (RL-3).
 - Whether Word on Mac is supported.

@@ -64,6 +64,16 @@ After Substance has run, **Questions and answers** below the list shows each que
 answered. Correct it with **It is answered**, **Not answered** or **Not a question**. **Assumptions** shows each one,
 whether you were instructed to make it, and where it is relied on. Corrections last until the pane closes.
 
+**Report requirements**, below the list, shows whether your report has what the rules ask for. Tick the rules that apply:
+Practice Direction 35, the CIArb Protocol or the IBA Rules. Each item is _Found_, with the passage, or _Not found_, with the
+rule. It runs on your computer and knows only the usual ways of saying these things, so look yourself and press **It is
+there** where it is. For a statement of truth or a declaration it shows any wording that is missing. It does not show that
+a report meets the rules.
+
+**Compare with an earlier report** asks you for a Word file: your earlier report, or a joint statement. It lists changed
+figures, dates and conclusions, with both passages, and asks whether your report explains each one. The file is read on your
+computer. It is never sent or saved, and is dropped when you press **Remove** or close the pane.
+
 **Copy review log**, in the _Open_ menu, copies what you decided. Decisions are kept while the task pane stays
 open and are not saved with the document.
 

@@ -42,6 +42,7 @@ import {
   type SemanticReviewOutcome,
   type SemanticSampleEvidence,
 } from "../domain/SemanticReviewSession";
+import { ReportRuleSetSchema } from "../domain/reportRules";
 import { AiConsentRecordSchema } from "./aiConsentRecord";
 import { CURRENT_STATE_VERSION, migrate } from "./migration";
 
@@ -171,6 +172,7 @@ const StateSchema = z.object({
       // v16: metadata-only latest grant/revoke per feature; never a gate.
       aiConsentRecord: AiConsentRecordSchema.default({}),
       firstRunTipsDismissed: z.boolean().optional(),
+      reportRules: z.array(ReportRuleSetSchema).optional(),
       /**
        * v15. What happens when the consistency decision LLM is unavailable.
        *
@@ -205,11 +207,9 @@ const StateSchema = z.object({
    * Keyed by `connectionId` (not by provider id) so two separate connections to
    * the same provider can coexist — one for the general LLM, one for the
    * consistency decision LLM. This is the only provider structure that may be
-   * persisted, and it has no field capable of holding a credential.
+   * persisted, and it has no field capable of holding a credential. Optional for
+   * the reason given above.
    */
-  // Optional rather than defaulted: a v7 record has no such field, and making it
-  // required in the inferred type would break every existing state fixture.
-  // `migrate()` always populates it, so callers never see `undefined` at runtime.
   providerConnections: z.record(z.string().min(1), ProviderConnectionSchema).optional(),
 });
 

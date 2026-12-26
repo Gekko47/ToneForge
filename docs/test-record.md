@@ -180,3 +180,49 @@ quotation. The other Substance checks had the same fault before this stage.
 - **Long reports** reach the limit of 240 comparisons. Opinions with no reason are asked about last, so they are the first
   to be left out. _What was checked_ gives the number.
 - **Corrections** last until the pane closes.
+
+## C5: requirements and earlier reports
+
+Neither check uses AI.
+
+### Known to work
+
+| Check                   | Works for                                                                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Requirements (SB-18)    | 25 items across Practice Direction 35, the CIArb Protocol and the IBA Rules. Each one taken out of a complete report is named with its rule |
+| Set wording             | A statement of truth or declaration with a missing or changed sentence, whatever its numbering and quotation marks                          |
+| Not taken for an answer | 18 of 18 look-alikes, headings with nothing under them, and a contents page                                                                 |
+| Earlier report (SB-22)  | 30 of 30 planted changes to figures, dates, conclusions and firmness, and opinions left out. Quiet on 15 rewordings                         |
+| The same report twice   | Nothing reported for any of the five finished reports                                                                                       |
+| Reading a Word file     | Headings, tables, split words and tracked changes. Refuses files that have a password, are damaged, are not Word or are far too large       |
+| Privacy                 | Nothing from the earlier file is sent, stored or logged, or kept after **Remove** or closing                                                |
+| On screen               | Both sheets were viewed in a browser at 320 px, one in light and one in dark. Nothing is cut off                                            |
+
+### On fresh wording
+
+| Check                            | Result                                                            |
+| -------------------------------- | ----------------------------------------------------------------- |
+| Requirements, in unusual wording | **4 of 26** recognised                                            |
+| Changes since an earlier report  | 12 of 16 found on the first run, and 13 after one fault was fixed |
+| Rewording alone                  | 0 of 8 reported                                                   |
+
+### Gaps
+
+- **The checklist knows only the usual phrases.** The kept-back wording was chosen to be unusual, so a real report should do
+  better, but how much better is unknown. A wrong "Not found" is likely. The sheet says so, and **It is there** corrects it.
+- **"Found" means that words were found**, not that they are enough. The passage is shown so that you can judge.
+- **The CIArb and IBA wording** was read from copies on other sites. Check both against the publishers' own before release.
+- **Other rules** (criminal and family courts, Scotland, and arbitration bodies' own rules) are not included.
+- **Changes that are missed:** "half" to "a third", and opposites the comparison does not know, such as "avoidable" and
+  "inevitable" or "met" and "fell short of".
+- **Dates with no year** are compared as numbers, so the change is found but shown as "2, now 9".
+- **New opinions** that were not in the earlier report are not listed. Nor does it look for your explanation of a change.
+- **Opinions worded differently** with no change seen are counted, not listed.
+- **AI is not used** to compare the two reports. The plan allows it with its own permission; it has not been built.
+- **Choosing a file inside Word** has not been tried.
+- **Corrections** last until the pane closes.
+
+## Left out of earlier stages
+
+- The AI half of TN-12 (fact, opinion, assumption and instruction) and TN-16 (certainty) has not been built.
+- The new interface and the single profile (Part D) wait for the owner's word.

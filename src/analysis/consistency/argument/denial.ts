@@ -5,7 +5,7 @@ import { findingKey, MOST_FOLLOWED, type ArgumentCheckPlan, type ArgumentInput }
 import { oneOf, overlap, remember } from "./related";
 import { isAssumption, isPartyAccount, partyOf, placeOf, type ReportSentence } from "./sentences";
 
-const DENIES =
+export const DENIES =
   /\b(?:not|no|never|none|neither|nor|without|nobody|nothing|cannot|failed to|fails to|refused to|absence of|lack of|free (?:of|from)|un(?!der|it|til|ion|iv|less)\w{3,})\b|n[’']t\b/i;
 
 /** Party accounts are compared only with the same party's. */

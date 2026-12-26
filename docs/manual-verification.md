@@ -1613,3 +1613,20 @@ Never run in Word or with a live model. It sends the document to your AI provide
 7. Withdraw the Substance permission. The findings and both lists go; dates and sums stay.
 
 Record the Word version, the model, the length of the report, the number of requests and the time taken.
+
+## Open gate — requirements and earlier reports (ADR-0190)
+
+Never run in Word. Use a copy of a finished report and an earlier version of it. No AI provider is needed.
+
+1. Open **Report requirements** and tick **Practice Direction 35**. Record every item that is _Not found_ but is in the
+   report, with the words your report uses. These are the most useful results of this step.
+2. Read the passage shown for each _Found_ item. Press **This is not it** on any that is wrong, and record it.
+3. Change one word of the statement of truth. After the next scan it says that the wording is not the same.
+4. Close and open the pane. The rules are still ticked, and your corrections are gone.
+5. Open **Compare with an earlier report** and choose the earlier file. Record whether Word lets the pane open a file.
+6. Read every change. Record any that is only rewording, and any real change that is missing.
+7. Press **Go to** on three changes. Word selects the present words.
+8. Choose a file with a password, and a PDF. Each is refused with a reason.
+9. Press **Remove**. Nothing of the earlier report is left on screen.
+
+Record the Word version, the length of both reports and how long the comparison took.

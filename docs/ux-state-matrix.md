@@ -297,6 +297,20 @@ below the list on **All** and **Substance**:
 | Word cannot select the passage  | The reason at the top of the sheet                                 |
 | None listed                     | No link. _What was checked_ says that no questions were found      |
 
+**Report requirements** and **Compare with an earlier report** (ADR-0190) open from the same place once the document has been
+scanned. Neither needs a provider or permission.
+
+| State                 | What the sheet shows                                                             |
+| --------------------- | -------------------------------------------------------------------------------- |
+| No rules ticked       | The three sets of rules, and nothing else                                        |
+| Rules ticked          | _To check_, _Needed only in some reports_ and _Found_, with a note on its limits |
+| Set wording differs   | The wording found, and the sentences that are missing                            |
+| No earlier file       | **Choose a Word file**, and that it is never sent or saved                       |
+| Reading               | **Reading…**, and the button is off                                              |
+| File cannot be read   | Why, in one sentence, with the button ready to use again                         |
+| Compared              | The file name, the counts, and each change with both passages                    |
+| Document edited since | The comparison is made again while the sheet is open                             |
+
 ## Review selection result (findings UX)
 
 | State               | What the pane shows                                                                                   |

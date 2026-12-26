@@ -8461,3 +8461,31 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   [`ask.test.ts`](../tests/unit/analysis/consistency/argument/ask.test.ts),
   [`argumentPane.test.tsx`](../tests/unit/workspace/argumentPane.test.tsx) and
   [`sourceLocator.test.ts`](../tests/unit/word/sourceLocator.test.ts).
+
+## ADR-0190 — Requirements and earlier reports are checked with no AI
+
+- **Status**: Accepted (2026-12-26), as part of the plan the owner approved. Tested with invented text only: no Word host or
+  real report was used, and no gate is closed.
+- **Context**: An expert's report must contain certain things (Practice Direction 35, paragraphs 3.1 to 3.3), and a change of
+  view must be explained (2.5 and 9.8). ToneForge checked neither. The second needs a file that is not open in Word.
+- **Decision**:
+  1. **The author chooses the rules**: Practice Direction 35, the CIArb Protocol, the IBA Rules, or any of them together. The
+     choice is stored in settings with no change of state version; what is found is not stored.
+  2. **All rule wording is in one file**, [`rules.ts`](../src/analysis/requirements/rules.ts), with its source and the date it
+     was read. It must be read again before each release.
+  3. **The checklist says "Found" with the passage, or "Not found" with the rule.** It never says that a report complies. It
+     recognises usual wording only, says so on screen, and lets the author correct any row.
+  4. **An item that is not always needed** says when it is, and is kept apart from the rest.
+  5. **A .docx is read by the browser's own unzipping and XML reading**, so no library is added. Word's own way of opening a
+     second file needs `WordApiHiddenDocument 1.3`, which not every version of Word has.
+  6. **The earlier report is held in memory only**, by one hook, and is never sent, stored or logged.
+  7. **A change is a question.** Both passages are shown, and the author is asked whether the change is explained.
+  8. The comparison runs only while its sheet is open.
+- **Consequences**:
+  - Both work with no provider or permission.
+  - The checklist will say "Not found" about things a report says in its own way.
+  - Comparing meaning with AI would need its own permission and its own decision.
+- **Evidence**: [`checkRequirements.test.ts`](../tests/unit/analysis/requirements/checkRequirements.test.ts),
+  [`compareReports.test.ts`](../tests/unit/analysis/earlier/compareReports.test.ts),
+  [`readDocx.test.ts`](../tests/unit/analysis/earlier/readDocx.test.ts) and
+  [`reportSheets.test.tsx`](../tests/unit/workspace/reportSheets.test.tsx).
