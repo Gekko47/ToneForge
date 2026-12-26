@@ -8289,3 +8289,31 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   [`canonicalIdentity.test.ts`](../tests/unit/analysis/consistency/extraction/canonicalIdentity.test.ts),
   [`documentData.test.ts`](../tests/unit/ai/prompts/documentData.test.ts) and
   [`measureLive.test.ts`](../tests/unit/scripts/measureLive.test.ts).
+
+## ADR-0184 — The numbers Word shows are read, checked and never changed
+
+- **Status**: Accepted (2026-12-26), as part of the plan the owner approved. Tested with a host double only: no
+  Word host was used and no host gate is closed.
+- **Context**: Expert reports number their paragraphs automatically, and only typed numbers were checked. List
+  support was judged by a write method (`listFormat.set`), so a Word that can show numbers could be treated as
+  one that cannot. Captions arrive as protected paragraphs, so their numbers were never checked in Word either.
+- **Decision**:
+  1. [`numberingReader.ts`](../src/word/numberingReader.ts) reads each paragraph's shown number and each
+     cross-reference field inside the acquisition's transaction, gated on WordApi 1.3 and 1.4. A refusal costs
+     those checks and never the scan.
+  2. [`automaticNumbering.ts`](../src/rules/integrity/automaticNumbering.ts) owns breaks in the sequence. The
+     existing reference rule owns "paragraph 4.12 does not exist" and figure and table numbers.
+  3. **Nothing is renumbered.** Each finding names the place and a likely cause; the author repairs it in Word.
+  4. **What cannot be read is said**, through `uncheckedReads`. It does not make the scan incomplete.
+  5. A caption's number may be reported although the caption is protected. No change is offered.
+- **Consequences**:
+  - "Clause" is not checked against automatic numbers, because it nearly always names the contract. Neither is a
+    number far above the report's own, or one that follows the name of another document.
+  - An unnumbered paragraph is reported only when it shares a specific style with both neighbours. Under Normal,
+    List Paragraph or Body Text it is missed, because a continuing paragraph looks the same.
+  - A new list that starts at 1 inside a section is taken as a quoted list if the section's own numbers resume.
+  - One more request to Word per scan, and up to three more where the report has cross-references. The cost in
+    Word is not measured.
+- **Evidence**: [`automaticNumbering.test.ts`](../tests/unit/rules/integrity/automaticNumbering.test.ts) (40
+  planted breaks and five correct reports, all invented) and
+  [`numberingReader.test.ts`](../tests/unit/word/numberingReader.test.ts).

@@ -122,6 +122,9 @@ export const DeterministicCoverageSchema = z.object({
   complete: z.boolean().default(false),
   blockers: z.array(CoverageBlockerSchema).default([]),
 
+  /** Checks that did not run because Word could not give the facts. */
+  uncheckedReads: z.array(z.enum(["numbering", "crossReferences"])).default([]),
+
   /**
    * Rule groups the run skipped, with the reason in the user's terms.
    *

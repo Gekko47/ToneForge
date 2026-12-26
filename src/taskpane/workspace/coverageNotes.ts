@@ -16,6 +16,7 @@ import type {
   DeterministicCoverage,
   ScopeKind,
 } from "../../analysis/deterministic/contracts";
+import type { UncheckedRead } from "../../analysis/analysisContext";
 import type { ToneCoverage, ToneLimitation } from "../../analysis/tone/contracts/report";
 
 /** "1 passage was", "3 passages were". */
@@ -153,6 +154,11 @@ const STYLE_CAUSES: Readonly<Record<CoverageBlocker["cause"], (scopes: string) =
   truncatedAnalysisWindow: () => "The document is too long, so only the first part was checked.",
 };
 
+const UNCHECKED_READS: Readonly<Record<UncheckedRead, string>> = {
+  numbering: "Numbering: not checked, because Word could not provide it.",
+  crossReferences: "Cross-references: not checked, because Word could not provide them.",
+};
+
 export function styleNotes(coverage: DeterministicCoverage): string[] {
   const causes = Object.keys(STYLE_CAUSES) as CoverageBlocker["cause"][];
   const scopes: Partial<Record<CoverageBlocker["cause"], readonly ScopeKind[]>> = {
@@ -167,6 +173,7 @@ export function styleNotes(coverage: DeterministicCoverage): string[] {
       ? []
       : [STYLE_CAUSES[cause]([...named].map((scope) => SCOPES[scope]).join(", "))];
   });
+  notes.push(...coverage.uncheckedReads.map((read) => UNCHECKED_READS[read]));
   const groups = coverage.skippedRuleGroups.length;
   if (groups > 0) {
     notes.push(

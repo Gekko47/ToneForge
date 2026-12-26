@@ -14,18 +14,22 @@
  * correctable.
  */
 import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
-import { quotationsByNode } from "../protection";
+import { excludedFromConsistency, quotationsByNode } from "../protection";
+import { parseNumberLabel } from "./numberLabels";
 import {
   REFERENCE_WORD_RE,
   SUPPORTED_NODE_TYPES,
   extractTarget,
+  followsAnotherDocument,
   isExternalReference,
   overlaps,
   overlapsQuoted,
   parseReferenceLabel,
   parseReferenceRange,
+  readAs,
   referenceWordInfo,
   sourceSpan,
+  startsAppendix,
   type ReferenceLabel,
   type Span,
 } from "./referencePatterns";
@@ -37,6 +41,7 @@ import {
   gapFindings,
   indexTargets,
   missingFindings,
+  type AutomaticTargets,
   type InternalReferenceFinding,
   type InternalReferenceScanResult,
   type ReferenceRecord,
@@ -58,6 +63,8 @@ export function scanInternalReferences(
   const quotations = quotationsByNode(examinedNodes);
   const targets: TargetRecord[] = [];
   const references: ReferenceRecord[] = [];
+  const automatic: AutomaticTargets = { labels: new Set(), highest: 0 };
+  let part = 0;
   const excluded = new Map<string, { nodeType: string; count: number; reason: string }>();
   let supportedNodes = 0;
   let exemptProtectedNodes = 0;
@@ -68,6 +75,8 @@ export function scanInternalReferences(
   let fieldNodes = 0;
 
   examinedNodes.forEach((node) => {
+    const type = readAs(node);
+    if (startsAppendix(node)) part += 1;
     if (!SUPPORTED_NODE_TYPES.has(node.type)) {
       const existing = excluded.get(node.type);
       if (existing === undefined) {
@@ -82,7 +91,7 @@ export function scanInternalReferences(
       if (node.type === "field") fieldNodes += 1;
       return;
     }
-    if (node.includedInGovernance === false) {
+    if (excludedFromConsistency(node)) {
       exemptProtectedNodes += 1;
       return;
     }
@@ -95,8 +104,13 @@ export function scanInternalReferences(
     supportedNodes += 1;
     const quotes = quotations.get(node)?.spans ?? [];
     let ownTargetSpan: Span | null = null;
-    if (node.type === "heading" || node.type === "caption") {
-      const target = extractTarget(node.type, text);
+    const shown = parseNumberLabel(node.numbering?.label ?? "");
+    if (shown !== null) {
+      automatic.labels.add(shown.display.toLowerCase());
+      automatic.highest = Math.max(automatic.highest, Number.parseInt(shown.display, 10) || 0);
+    }
+    if (type === "heading" || type === "caption") {
+      const target = extractTarget(type, text);
       if (target === null) {
         if (text.trim().length > 0) autoNumberedTargetNodes += 1;
       } else {
@@ -106,6 +120,7 @@ export function scanInternalReferences(
         } else {
           targets.push({
             ...target,
+            part,
             nodeId: node.nodeId,
             documentStart: span.start + target.start,
             documentEnd: span.start + target.end,
@@ -140,6 +155,7 @@ export function scanInternalReferences(
         documentStart: span.start + wordStart,
         documentEnd: span.start + end,
         evidence: text.slice(wordStart, end),
+        namesAnotherDocument: followsAnotherDocument(text, wordStart),
       });
     });
   });
@@ -148,7 +164,7 @@ export function scanInternalReferences(
   const findings = [
     ...duplicateFindings(index.duplicates),
     ...gapFindings(index.unique),
-    ...missingFindings(references, index.byKind),
+    ...missingFindings(references, index.byKind, automatic),
   ].sort(compareFindings);
 
   return {

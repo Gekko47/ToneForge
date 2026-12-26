@@ -73,6 +73,19 @@ export const DocumentNodeSchema = z.object({
   includedInGovernance: z.boolean().default(true),
   includedInAIReview: z.boolean().default(true),
   protectionReason: z.string().optional(),
+  /** The number Word shows before the paragraph. Absent when it shows none, or was not read. */
+  numbering: z
+    .object({
+      label: z.string().trim().min(1),
+      level: z.number().int().nonnegative(),
+      /** Word's list identity, which tells two separate lists apart. */
+      listId: z.number().int().optional(),
+    })
+    .optional(),
+  /** Cross-reference fields in the paragraph: what each shows, and what its target is now. */
+  crossReferences: z
+    .array(z.object({ shown: z.string().min(1), current: z.string().min(1) }))
+    .optional(),
 });
 
 export type DocumentNode = z.infer<typeof DocumentNodeSchema>;

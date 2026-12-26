@@ -22,10 +22,16 @@ import type { StyleProfile } from "../core/domain/StyleProfile";
 import { hashText } from "../shared/utils/text";
 import { describeError, logger } from "../shared/utils/logger";
 import { runInWord } from "../shared/office/officeHelpers";
-import { supportsWordApiDesktop14 } from "../shared/office/requirements";
 import { isProtectedNode, paragraphProtectionReason } from "../rules/protection";
 import { hashDocument, readBodyTextViews } from "./documentReader";
 import { toAcceptAllParagraph } from "./paragraphView";
+import {
+  numberingFields,
+  readNumbering,
+  unreadNumbering,
+  type NumberingRead,
+} from "./numberingReader";
+import { readParagraphOffsets } from "./paragraphOffsets";
 import { normalizeAlignment, stylesOf, underlineFlag } from "./formattingReader";
 import {
   createAnalysisContext,
@@ -624,6 +630,8 @@ interface AcquiredScope {
   pageSetupRefused: boolean;
   /** Per-paragraph range offsets, indexed by paragraph index. */
   paragraphOffsets: Array<{ start: number; end: number } | null>;
+  /** The numbers Word shows, and its cross-references (EN-7). */
+  numbering: NumberingRead;
 }
 
 /**
@@ -768,64 +776,11 @@ async function acquireScope(
     sectionItems.forEach((section) => section.load?.(["body/text"]));
     await context.sync();
 
-    /*
-     * Paragraph offsets from the Word range API.
-     *
-     * `Paragraph.getRange("Whole")` (WordApi 1.1) returns the paragraph's own range
-     * with `start`/`end` offsets in the raw body text — the same coordinate space
-     * `Range.set`/`Range.select` count. This replaces the `indexOf` reconstruction
-     * that previously searched for each paragraph's text in `rawText`, which could
-     * mislocate a paragraph whose text appeared earlier in the document.
-     *
-     * The read is isolated per paragraph: a host that refuses `getRange` for one
-     * paragraph costs that paragraph's offsets, not the whole scan. Paragraphs
-     * without served offsets fall back to `indexOf` in `buildSnapshot`.
-     */
-    let paragraphOffsets: Array<{ start: number; end: number } | null> = [];
-    if (supportsWordApiDesktop14(context)) {
-      const rangeProxies: Array<{ start?: number; end?: number } | null> = [];
-      paragraphItems.forEach((paragraph) => {
-        if (typeof paragraph.getRange !== "function") {
-          rangeProxies.push(null);
-          return;
-        }
-        try {
-          const range = paragraph.getRange("Whole");
-          range?.load?.(["start", "end"]);
-          rangeProxies.push(range);
-        } catch {
-          rangeProxies.push(null);
-        }
-      });
-      let offsetsSynced = false;
-      try {
-        await context.sync();
-        syncCount++;
-        offsetsSynced = true;
-      } catch (syncError) {
-        logger.warn("Paragraph offset sync failed; offsets will be unavailable", {
-          ...describeError(syncError),
-        });
-      }
-      /*
-       * A failed sync leaves every proxy unpopulated, so none of them can be
-       * trusted: map them all to null and let `buildSnapshot` fall back to
-       * `indexOf`. Each read is guarded too, so one unreadable offset costs that
-       * paragraph's offsets rather than the whole scan.
-       */
-      paragraphOffsets = offsetsSynced
-        ? rangeProxies.map((range) => {
-            try {
-              if (range && typeof range.start === "number" && typeof range.end === "number") {
-                return { start: range.start, end: range.end };
-              }
-            } catch {
-              // One unreadable offset costs that paragraph's offsets, not the scan.
-            }
-            return null;
-          })
-        : rangeProxies.map(() => null);
-    }
+    const offsets = await readParagraphOffsets(context, paragraphItems);
+    const paragraphOffsets = offsets.offsets;
+    syncCount += offsets.syncs;
+    const numbering = await readNumbering(context, paragraphItems);
+    syncCount += numbering.syncs;
 
     /*
      * List levels, per-paragraph and only where a list exists.
@@ -1017,6 +972,7 @@ async function acquireScope(
       styleItems: materialisedStyles,
       syncCount,
       paragraphOffsets,
+      numbering,
       tableItems: plan.tableCollection
         ? tableItems.map((table) => ({
             style: readStructural(true, () => table.style) ?? undefined,
@@ -1266,6 +1222,7 @@ export async function acquireAnalysisContext(
     // to `unsupportedByHost`, and a scope ToneForge chose not to read is not
     // something a different Word would serve.
     notAttempted: [...plan.notAttempted],
+    uncheckedReads: unreadNumbering(acquired.numbering),
     incremental: false,
     incrementalReason:
       "No verified Word changed-range event; conservative full rescan is supported.",
@@ -1367,6 +1324,7 @@ function buildSnapshot(
       editable: true,
       includedInGovernance: true,
       includedInAIReview: true,
+      ...numberingFields(acquired.numbering, index),
       ...(protectionReason === undefined ? {} : { protectionReason }),
     });
   });

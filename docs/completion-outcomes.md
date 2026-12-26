@@ -242,7 +242,7 @@ TN-16 looks at certainty inside one section. SB-17 compares the same opinion acr
 
 ## Reading the whole report
 
-Both checks are required and neither is built.
+Both checks are required. EN-7 is built, not proven in Word. EN-6 is not built.
 
 ### EN-6: footnotes against the text
 
@@ -275,6 +275,10 @@ pointers are found in 95% of cases, and conflicting explanations in 80%. At most
 switch off, 0 notes are read. In every run, 0 notes are changed.
 
 ### EN-7: automatic numbering
+
+**Today:** built, not proven. 40 invented breaks are found and five invented correct reports give no findings
+(`automaticNumbering.test.ts`, 2026-12-26). Whether the numbers match what Word shows has not been checked in any
+version of Word.
 
 Read the number Word actually shows for each heading and paragraph, and check:
 

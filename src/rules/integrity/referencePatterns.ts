@@ -31,6 +31,7 @@ export const SUPPORTED_NODE_TYPES: ReadonlySet<string> = new Set([
   "heading",
   "caption",
   "paragraph",
+  "listItem",
 ] satisfies readonly string[]);
 
 export const REFERENCE_KINDS: readonly TargetKind[] = [
@@ -57,7 +58,10 @@ const SCHEDULE_HEADING_RE = /^(\s*)Schedule\s+(\d+)(?=[\s.:)\-\u2013\u2014]|$)/i
 const PAREN_LETTER_HEADING_RE = /^(\s*)\(([A-Za-z])\)(?=[\s.:)]|$)/u;
 const NUMERIC_HEADING_RE = /^(\s*)(\d+(?:\.\d+)*)\.?(?=\s|$|[):])/u;
 const LETTER_HEADING_RE = /^(\s*)([A-Za-z])\.(?=\s|$)/u;
-const CAPTION_TARGET_RE = /^(\s*)(Figure|Table|Chart|Plate)\s+(\d+)(?=[\s.:)\-\u2013\u2014]|$)/iu;
+const CAPTION_TARGET_RE =
+  /^(\s*)(Figure|Table|Chart|Plate)\s+((?:[A-Z]\.?)?\d+(?:\.\d+)*)(?![-\u2013]\d)(?=[\s.:)\-\u2013\u2014]|$)/iu;
+/** A caption repeated because its table runs on is not a second caption. */
+const CONTINUED_RE = /\bcont(?:inued|['\u2019]?d)?\b/iu;
 export const REFERENCE_WORD_RE =
   /(?<![\p{L}\p{N}_])(sections?|paragraphs?|paras?\.?|clauses?|appendi(?:x|ces)|schedules?|figures?|tables?|charts?)(?![\p{L}\p{N}_])/giu;
 const CONNECTOR_RE = /^\s*(to|and|[\u2013\u2014-])\s*/iu;
@@ -125,7 +129,7 @@ function matchHeadingTarget(text: string): TargetSpec | null {
 
 function matchCaptionTarget(text: string): TargetSpec | null {
   const match = CAPTION_TARGET_RE.exec(text);
-  if (match === null) return null;
+  if (match === null || CONTINUED_RE.test(text)) return null;
   const kind = (match[2] ?? "").toLowerCase() as TargetKind;
   const display = match[3] ?? "";
   return targetSpec(kind, display, (match[0]?.length ?? 0) - display.length);
@@ -247,6 +251,32 @@ export function parseReferenceRange(
     labels: expandReferenceRange(first, second, connector[1] ?? ""),
     end: second.end,
   };
+}
+
+const APPENDIX_START_RE = /^\s*(?:appendix|annex|schedule|exhibit)\b/iu;
+
+/** Whether this heading starts an appendix, where numbering may begin again. */
+export function startsAppendix(node: DocumentNode): boolean {
+  return (
+    APPENDIX_START_RE.test(node.numbering?.label ?? "") ||
+    (node.type === "heading" && APPENDIX_START_RE.test(node.text ?? ""))
+  );
+}
+
+/**
+ * How this rule reads a node. Word gives a caption as a protected paragraph; its
+ * number is read, and nothing here can change it.
+ */
+export function readAs(node: DocumentNode): string {
+  return node.type === "paragraph" && node.protectionReason === "caption" ? "caption" : node.type;
+}
+
+const OTHER_DOCUMENT_RE =
+  /(?<!\bthis\s)\b(?:act|agreement|contract|conditions|directions?|exhibit|guidance|judgment|letter|order|protocol|regulations?|report|statement|subcontract|sub-contract)\b[^.;]{0,12}$/iu;
+
+/** Whether the words just before a reference name another document. */
+export function followsAnotherDocument(text: string, start: number): boolean {
+  return OTHER_DOCUMENT_RE.test(text.slice(Math.max(0, start - 60), start));
 }
 
 export function isExternalReference(text: string, end: number): boolean {

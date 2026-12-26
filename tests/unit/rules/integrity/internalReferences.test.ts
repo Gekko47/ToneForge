@@ -256,7 +256,6 @@ describe("internal reference integrity — findings", () => {
       { type: "table", text: "Section 5" },
       { type: "footnote", text: "Section 5" },
       { type: "textBox", text: "Section 5" },
-      { type: "listItem", text: "See section 5." },
       heading("Introduction"),
       { text: "Protected", includedInGovernance: false },
     ]);
@@ -277,7 +276,6 @@ describe("internal reference integrity — findings", () => {
       "field",
       "footnote",
       "header",
-      "listItem",
       "table",
       "textBox",
     ]);

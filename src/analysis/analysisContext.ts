@@ -78,6 +78,8 @@ export interface AnalysisCapabilities {
   hostVersion: string | null;
 }
 
+export type UncheckedRead = "numbering" | "crossReferences";
+
 export interface AcquisitionDiagnostics {
   runId: string;
   acquisitionReadCount: number;
@@ -98,6 +100,11 @@ export interface AcquisitionDiagnostics {
    * sending the reader to a different Word for a decision ToneForge made.
    */
   notAttempted: string[];
+  /**
+   * Checks Word could not supply the facts for. Kept apart from `unsupported`, which
+   * decides whether a scan is complete: a missing number is stated, not a failed scan.
+   */
+  uncheckedReads?: readonly UncheckedRead[];
   /**
    * Whether acquisition itself examined only part of the document.
    *

@@ -10,7 +10,10 @@ model, so treat behaviour in your copy of Word as unconfirmed.
 
 1. Open the task pane and press **Review document**.
 2. **Style** runs at once, on your computer. It needs no setup. With a style profile it also checks your house
-   style and the conventions the document mixes.
+   style and the conventions the document mixes. It also follows the numbers Word shows: one skipped, repeated or
+   restarted, one typed among automatic ones, and a reference to a paragraph that does not exist. Repair
+   numbering in Word, because changing one list can renumber the report. If your version of Word cannot give the
+   numbers, _What was checked_ says so.
 3. To add **Tone** (how it sounds) or **Substance** (what it says), connect an AI provider, press **Allow** for
    each one, then press **Send N words and review**. The panel shows where the text goes first. You can untick an
    engine to leave it out.

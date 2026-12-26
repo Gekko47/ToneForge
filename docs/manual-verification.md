@@ -1529,3 +1529,20 @@ Sixth agent-assisted run, 2026-12-26, same host and driver, for ADR-0182, with n
 8. A group of several findings in one apply: every change is exact.
 9. If any apply reports "Word did not select the exact text to change", confirm the document is
    unchanged and record the host: neither reading of `end` matched there.
+
+## Open gate — automatic numbering and cross-references (EN-7, ADR-0184)
+
+Never run in Word. Use a report with automatic paragraph numbers, lettered lists, numbered captions and
+cross-references, and repeat on every supported version.
+
+1. Press **Review document** on a correctly numbered report. There are no numbering findings, and
+   _What was checked_ does not say that numbering was not checked.
+2. Turn off the number of one paragraph. The next number is not reported as skipped, because Word renumbers; the
+   paragraph itself is reported when it has the same style as its neighbours.
+3. Set one list to start two numbers later. The gap is reported, with the numbers Word shows on the page.
+4. Insert a paragraph above a cross-reference's target and do not update fields. The reference is reported with
+   its old and new number. Press F9 and check again: it is gone.
+5. Delete a cross-reference's target and update fields. "Error! Reference source not found." is reported.
+6. In Word on the web, check whether cross-references are read or named as not checked.
+
+Record the Word version, the numbers on the page and the numbers in the findings.

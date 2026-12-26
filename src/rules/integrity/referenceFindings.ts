@@ -23,6 +23,8 @@ export const INTERNAL_REFERENCE_CORRECTION_REASON =
   "Internal references are report-only; check the target or renumber in Word.";
 
 export interface TargetRecord extends TargetSpec {
+  /** Counts appendices passed, because numbering may begin again in each. */
+  readonly part: number;
   readonly nodeId: string;
   readonly documentStart: number;
   readonly documentEnd: number;
@@ -36,6 +38,14 @@ export interface ReferenceRecord {
   readonly documentStart: number;
   readonly documentEnd: number;
   readonly evidence: string;
+  readonly namesAnotherDocument: boolean;
+}
+
+/** The numbers Word shows automatically, as something a reference can point at. */
+export interface AutomaticTargets {
+  readonly labels: Set<string>;
+  /** The highest first part, such as 7 when the last section is 7.4. */
+  highest: number;
 }
 
 export interface InternalReferenceCoverage {
@@ -134,14 +144,14 @@ export function indexTargets(targets: readonly TargetRecord[]): TargetIndex {
       byKey = new Map();
       byKind.set(target.kind, byKey);
     }
-    const key = `${target.kind}\u0000${target.key}`;
+    const key = `${target.part}\u0000${target.kind}\u0000${target.key}`;
     if (seen.has(key)) {
       duplicates.push(target);
       return;
     }
     seen.add(key);
     unique.push(target);
-    byKey.set(target.key, target);
+    if (!byKey.has(target.key)) byKey.set(target.key, target);
   });
   return { sorted, unique, duplicates, byKind };
 }
@@ -166,7 +176,7 @@ export function gapFindings(unique: readonly TargetRecord[]): InternalReferenceF
   unique.forEach((target) => {
     const parts = numericParts(target.display);
     if (parts === null) return;
-    const key = `${target.kind}\u0000${parts.prefix}`;
+    const key = `${target.kind}\u0000${parts.prefix}\u0000${target.part}`;
     const existing = sequences.get(key);
     if (existing === undefined) sequences.set(key, [target]);
     else existing.push(target);
@@ -207,23 +217,50 @@ export function gapFindings(unique: readonly TargetRecord[]): InternalReferenceF
   return findings;
 }
 
+/**
+ * Whether an automatic numbering scheme is good evidence that a number is missing.
+ *
+ * "Clause" nearly always names the contract, and a number far above the report's own
+ * belongs to another document, so neither is reported on this evidence alone.
+ */
+function outsideAutomatic(
+  reference: ReferenceRecord,
+  key: string,
+  automatic: AutomaticTargets,
+): boolean {
+  const first = Number.parseInt(key, 10);
+  if (reference.wordLabel === "Clause" || reference.namesAnotherDocument) return true;
+  if (Number.isNaN(first)) return true;
+  return first > automatic.highest + (key.includes(".") ? 0 : 5);
+}
+
 export function missingFindings(
   references: readonly ReferenceRecord[],
   byKind: ReadonlyMap<TargetKind, Map<string, TargetRecord>>,
+  automatic: AutomaticTargets,
 ): InternalReferenceFinding[] {
   const findings: InternalReferenceFinding[] = [];
   references.forEach((reference) => {
-    const targets = byKind.get(reference.targetKind);
-    if (targets === undefined || targets.size === 0) return;
+    const typed = byKind.get(reference.targetKind);
+    const numbered = reference.targetKind === "heading" && automatic.labels.size > 0;
+    if ((typed === undefined || typed.size === 0) && !numbered) return;
+    const targets = typed ?? new Map<string, TargetRecord>();
     reference.labels.forEach((label) => {
-      if (targets.has(label.key)) return;
+      const key = label.key.replace(/^\(|\)$/gu, "");
+      if (targets.has(label.key) || (numbered && automatic.labels.has(key))) return;
+      if (numbered && outsideAutomatic(reference, key, automatic)) return;
       const hint = hintFor(label.key, targets);
       findings.push(
         makeFinding({
           nodeId: reference.nodeId,
           start: reference.documentStart,
           end: reference.documentEnd,
-          message: missingMessage(reference.targetKind, reference.wordLabel, label.display),
+          message: missingMessage(
+            reference.targetKind,
+            reference.wordLabel,
+            label.display,
+            numbered,
+          ),
           evidence: reference.evidence,
           classification: "possible_inconsistency",
           ...(hint === null ? {} : { explanation: hint }),
@@ -283,9 +320,15 @@ export function targetMessage(kind: TargetKind, display: string): string {
   return `${KIND_LABELS[kind]} ${display} is duplicated.`;
 }
 
-export function missingMessage(targetKind: TargetKind, wordLabel: string, display: string): string {
+export function missingMessage(
+  targetKind: TargetKind,
+  wordLabel: string,
+  display: string,
+  numbered = false,
+): string {
   if (targetKind === "heading") {
-    return `${wordLabel} ${display} is mentioned but no heading numbered ${display} was found`;
+    const noun = wordLabel.startsWith("Para") && numbered ? "paragraph" : "heading";
+    return `${wordLabel} ${display} is mentioned but no ${noun} numbered ${display} was found`;
   }
   if (targetKind === "appendix") {
     return `Appendix ${display} is mentioned but no appendix labelled ${display} was found`;

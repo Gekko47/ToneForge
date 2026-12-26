@@ -147,6 +147,7 @@ describe("every engine count is on screen, or says where it is (FE-6)", () => {
     const value = {
       skippedRuleGroups: [{ group: "g", reason: "r" }],
       blockers: [{ scope: "tables", reason: "r", cause: "truncatedAnalysisWindow" }],
+      uncheckedReads: ["numbering"],
     }[key] ?? [...SCOPE_KINDS.slice(5)];
     const notes = styleNotes(style({ [key]: value }));
     expect(notes, `${key} has no wording`).toHaveLength(1);
@@ -157,6 +158,13 @@ describe("every engine count is on screen, or says where it is (FE-6)", () => {
     const notes = styleNotes(style({ blockers: [{ scope: "tables", reason: "r", cause }] }));
     expect(notes).toHaveLength(1);
     plain(notes[0]);
+  });
+
+  it("names what Word could not give (FE-12)", () => {
+    expect(styleNotes(style({ uncheckedReads: ["numbering", "crossReferences"] }))).toEqual([
+      "Numbering: not checked, because Word could not provide it.",
+      "Cross-references: not checked, because Word could not provide them.",
+    ]);
   });
 
   it("names the sections that were not read, and how to retry", () => {

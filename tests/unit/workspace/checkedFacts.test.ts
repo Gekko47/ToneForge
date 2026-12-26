@@ -18,6 +18,7 @@ function styleNotes(comparedProtectedParagraphs: number): readonly string[] {
       protectedScopes: [],
       blockers: [],
       skippedRuleGroups: [],
+      uncheckedReads: [],
     },
   } as unknown as DeterministicReviewReport;
   const facts = checkedFacts({
