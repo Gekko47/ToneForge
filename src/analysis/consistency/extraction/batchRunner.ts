@@ -10,17 +10,16 @@
  */
 
 import { LlmError, type LlmProvider, type LlmRequest } from "../../../ai/providers/LlmProvider";
-import { parseModelJson } from "../../../ai/providers/modelJson";
 import { withRetry } from "../../../ai/providers/retry";
 import { startWithProviderCall } from "../../../shared/utils/providerCallScheduler";
-import { extractionCacheKey, type ExtractionCache } from "../constants";
+import { extractionCacheKey, type CachedExtractionBatch, type ExtractionCache } from "../constants";
 import { consistencyDebugLog } from "../debugLog";
 import type { ExtractionBatch } from "./batch";
-import { buildExtractionPrompt, ExtractionResponseSchema, type ExtractionResponse } from "./prompt";
+import { buildExtractionPrompt } from "./prompt";
+import { readExtractionResponse } from "./readResponse";
 
 export type BatchOutcome =
-  | { kind: "rejected"; reason: string }
-  | { kind: "parsed"; response: ExtractionResponse; modelId: string };
+  { kind: "rejected"; reason: string } | ({ kind: "parsed" } & CachedExtractionBatch);
 
 export interface BatchExtractionSettings {
   cache?: ExtractionCache | undefined;
@@ -38,46 +37,6 @@ const DEFAULT_MAX_DELAY_MS = 4000;
 /** Only transient provider failures are retryable. */
 function isRetryable(err: unknown): boolean {
   return err instanceof LlmError && err.retryable;
-}
-
-type ParsedResponse = { ok: true; response: ExtractionResponse } | { ok: false; reason: string };
-
-/**
- * Parse one provider response, or say why it was rejected.
- *
- * The response is untrusted model output: it must be valid JSON and it must
- * match the strict extraction schema. Anything else is rejected with a reason
- * that names the first offending field, so the quarantine record is
- * diagnosable on its own.
- */
-function parseExtractionResponse(text: string): ParsedResponse {
-  // The shared parser tolerates fences and surrounding prose, so a valid
-  // response wrapped in ```json is accepted rather than quarantined.
-  const tolerant = parseModelJson(text, ExtractionResponseSchema);
-  if (tolerant !== null) {
-    return { ok: true, response: tolerant };
-  }
-  // It did not parse. Re-run the strict path to name the first offending
-  // field, so the quarantine record stays diagnosable on its own.
-  let json: unknown;
-  try {
-    json = JSON.parse(text);
-  } catch (err) {
-    return {
-      ok: false,
-      reason: `the response was not valid JSON: ${(err as Error).message}`,
-    };
-  }
-  const parsed = ExtractionResponseSchema.safeParse(json);
-  const firstIssue = parsed.success ? undefined : parsed.error.issues.at(0);
-  const detail =
-    firstIssue === undefined
-      ? "no issues were reported"
-      : `${firstIssue.path.join(".")}: ${firstIssue.message}`;
-  return {
-    ok: false,
-    reason: `the response did not match the extraction schema: ${detail}`,
-  };
 }
 
 /** The batch's own section identity and paragraph text, never the whole doc. */
@@ -130,7 +89,7 @@ export async function extractOneBatch(
         provider: provider.name,
         model: cached.modelId,
       });
-      return { kind: "parsed", response: cached.response, modelId: cached.modelId };
+      return { kind: "parsed", ...cached };
     }
   }
   const prompt = buildExtractionPrompt(batch, { includeRawText: true });
@@ -189,11 +148,10 @@ export async function extractOneBatch(
     usage: response.usage,
     retryCount: settings.maxRetries ?? DEFAULT_MAX_RETRIES,
   });
-  const parsed = parseExtractionResponse(response.text);
+  const parsed = readExtractionResponse(response.text);
   if (!parsed.ok) return { kind: "rejected", reason: parsed.reason };
   const modelId = extractionModelId(response.model, settings.model);
-  if (settings.cache !== undefined && cacheKey !== undefined) {
-    settings.cache.set(cacheKey, { response: parsed.response, modelId });
-  }
-  return { kind: "parsed", response: parsed.response, modelId };
+  const read = { response: parsed.response, refusedClaims: parsed.refusedClaims, modelId };
+  if (settings.cache !== undefined && cacheKey !== undefined) settings.cache.set(cacheKey, read);
+  return { kind: "parsed", ...read };
 }

@@ -96,10 +96,9 @@ export function parseModelJsonArray<T extends z.ZodTypeAny>(
  * dropping the ones that do not.
  *
  * `parseModelJsonArray` is all-or-nothing: one malformed element discards the
- * whole array. That is the right contract for extraction, where a partial
- * result is worse than a clear refusal. It is the wrong contract for a
- * question-answering response, where one unreadable answer should not throw
- * away the answers the model did give.
+ * whole array. That is the wrong contract for a question-answering response,
+ * where one unreadable answer should not throw away the answers the model did
+ * give.
  *
  * Returns `null` only when the payload is not a JSON array (directly or wrapped
  * in an object), so the caller can still tell "not a response" from "a response

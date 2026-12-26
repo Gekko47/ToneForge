@@ -195,6 +195,12 @@ export async function extractClaims(
     }
     const promise = outcome.response.sectionPromise;
     if (promise !== undefined) sectionPromises[batch.sectionTitle] = promise;
+    outcome.refusedClaims.forEach((reason, refused) => {
+      quarantined.push({
+        claimId: `${batch.batchId}-refused-${refused + 1}`,
+        reason: `a claim in batch ${batch.batchId} did not match the extraction schema: ${reason}`,
+      });
+    });
     const batchClaims: LabelledClaim[] = [];
     outcome.response.claims.forEach((raw) => {
       provisional += 1;
