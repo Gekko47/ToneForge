@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { buildProfilePromptV2 } from "../../../src/ai/prompts/profilePrompts";
 import { EMPTY_ANALYSIS_MESSAGE } from "../../../src/analysis/semantic/semanticStyleExtraction";
-import type { LlmSemanticProvider } from "../../../src/ai/providers/LlmProvider";
+import type { LlmRequest, LlmSemanticProvider } from "../../../src/ai/providers/LlmProvider";
 import { buildStyleProfile } from "../../../src/style/profiler";
 import { captureFromText } from "../../../src/style/sampleCapture";
 
@@ -66,6 +66,16 @@ const v2Response = {
 
 describe("buildStyleProfile on the V2 prompt", () => {
   const v2 = { includeRawText: true as const };
+
+  it("asks for the steadiest answer, so learning twice gives the same profile", async () => {
+    const profile = vi.fn(async (_request: LlmRequest) => ({
+      text: JSON.stringify(v2Response),
+      model: "test",
+    }));
+    const registry = { name: "test", complete: profile, profile, review: profile };
+    await buildStyleProfile(captureFromText(sampleText), { ...v2, registry });
+    expect(profile.mock.calls[0]?.[0].temperature).toBe(0);
+  });
 
   function registryReturning(payload: unknown): LlmSemanticProvider {
     const respond = async () => ({ text: JSON.stringify(payload), model: "test" });

@@ -1,3 +1,5 @@
+import { DOCUMENT_DATA_RULE } from "@/shared/utils/documentData";
+
 /**
  * What the decision model is told before it sees any question.
  *
@@ -6,6 +8,7 @@
  */
 export const SYSTEM_ONE_SYSTEM_PROMPT = `You compare statements taken from one expert report prepared for legal proceedings.
 Answer each typed question about the two statements it names, using only what is given.
+${DOCUMENT_DATA_RULE}
 Permitted answer values:
 - binary: true, false or "unclear"
 - choice: one of the listed options, spelled as listed

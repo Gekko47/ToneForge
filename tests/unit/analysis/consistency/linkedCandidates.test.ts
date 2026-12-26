@@ -112,7 +112,7 @@ describe("link-aware candidates", () => {
     );
 
     const silent = await run({ checks: ["C9"], statements });
-    expect(silent.prompts).toContain("Section promises: Report\n");
+    expect(silent.prompts).toContain('"Section promises: Report"');
   });
 });
 

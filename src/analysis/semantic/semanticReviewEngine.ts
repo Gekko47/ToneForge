@@ -740,9 +740,9 @@ async function callProvider(
 ): Promise<{ response: LlmResponse; parsed: ParsedResponse }> {
   const response = await registry.review({
     prompt,
+    temperature: 0,
     signal,
-    // Omitted rather than defaulted here, so a provider that has no such limit
-    // keeps its own behaviour instead of being told a number we invented.
+    // Omitted rather than defaulted, so a provider with no such limit is told none.
     ...(maxTokens === undefined ? {} : { maxTokens }),
   });
   return { response, parsed: SemanticReviewResponseSchema.safeParse(parseJson(response.text)) };

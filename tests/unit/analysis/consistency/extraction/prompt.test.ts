@@ -28,6 +28,7 @@ import {
   TemporalContextSchema,
   type ConsistencyDocument,
 } from "../../../../../src/analysis/consistency/contracts";
+import { sentSection } from "../../../../helpers/promptData";
 
 /**
  * R2 prompt tests: the prompt is gated on the raw-text
@@ -78,8 +79,11 @@ describe("the extraction prompt", () => {
     const prompt = buildExtractionPrompt(firstBatch(), {
       includeRawText: true,
     });
-    expect(prompt).toContain("Section: Programme");
-    expect(prompt).toContain("[p-1-0] The contractor reported a six-week delay.");
+    expect(sentSection(prompt)).toEqual({
+      section: "Programme",
+      path: ["Programme"],
+      paragraphs: [{ paragraphId: "p-1-0", text: "The contractor reported a six-week delay." }],
+    });
   });
 
   it("declares the claim class vocabulary so the model cannot invent values", () => {
@@ -154,8 +158,7 @@ describe("the extraction prompt", () => {
       throw new Error("the opening document has no batches");
     }
     const prompt = buildExtractionPrompt(opening, { includeRawText: true });
-    expect(prompt).toContain("Section: (opening text)");
-    expect(prompt).toContain("Section path: (root)");
+    expect(sentSection(prompt)).toMatchObject({ section: "(opening text)", path: [] });
   });
 });
 

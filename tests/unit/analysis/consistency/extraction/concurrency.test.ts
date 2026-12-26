@@ -8,6 +8,7 @@ import {
 import { buildExtractionBatches } from "../../../../../src/analysis/consistency/extraction/batch";
 import { extractClaims } from "../../../../../src/analysis/consistency/extraction/batchExtractor";
 import type { ConsistencyDocument } from "../../../../../src/analysis/consistency/contracts";
+import { sentSection } from "../../../../helpers/promptData";
 
 /**
  * Batch 15 / W2.6: extraction batches run through the bounded pool with the
@@ -67,7 +68,7 @@ class DelayedProvider implements LlmProvider {
     this.active += 1;
     this.maxActive = Math.max(this.maxActive, this.active);
     try {
-      const title = /^Section: (.+)$/m.exec(request.prompt)?.[1]?.trim() ?? "";
+      const title = sentSection(request.prompt).section;
       const delay = DELAYS_MS[title] ?? 0;
       await new Promise<void>((resolve) => setTimeout(resolve, delay));
       const index = SECTIONS.findIndex((section) => section.title === title);

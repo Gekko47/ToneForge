@@ -17,7 +17,7 @@ export const CONSISTENCY_EXTRACTION_CONCURRENCY = 2;
 export const CONSISTENCY_DECISION_CONCURRENCY = 2;
 
 /** Versions that invalidate cached extraction responses when they change. */
-export const CONSISTENCY_EXTRACTION_PROMPT_VERSION = "extraction-v2";
+export const CONSISTENCY_EXTRACTION_PROMPT_VERSION = "extraction-v3";
 export const CONSISTENCY_EXTRACTION_SCHEMA_VERSION = "extraction-schema-v2";
 
 /** Bounded in-memory batch cache size; never persisted. */

@@ -38,6 +38,7 @@ import {
   ScenarioTypeSchema,
   TemporalContextSchema,
 } from "../contracts";
+import { DOCUMENT_DATA_RULE, documentData } from "../../../shared/utils/documentData";
 import { ClaimLinkTypeSchema } from "../contracts/claimLinks";
 import type { ExtractionBatch } from "./batch";
 
@@ -155,16 +156,11 @@ export function buildExtractionPrompt(
       "buildExtractionPrompt requires includeRawText: true — raw document text must not leave the add-in without explicit user opt-in",
     );
   }
-  const hierarchy = batch.paragraphs
-    .map((paragraph) => `[${paragraph.paragraphId}] ${paragraph.text}`)
-    .join("\n");
   const partyFields = fieldNames(PartyRefSchema);
   const dateFields = fieldNames(DateValueSchema);
   return [
     "You are extracting structured claims from one section of a construction expert report.",
-    "",
-    `Section: ${batch.sectionTitle || "(opening text)"}${batch.continued === true ? " (continued)" : ""}`,
-    `Section path: ${batch.sectionPath.join(" > ") || "(root)"}`,
+    DOCUMENT_DATA_RULE,
     "",
     "Follow these ten rules exactly:",
     ...PROMPT_RULES,
@@ -202,7 +198,12 @@ export function buildExtractionPrompt(
     "Do not invent ids, offsets, or hashes: ToneForge assigns them after validation.",
     "Return the JSON object and nothing else — no prose before or after it.",
     "",
-    "Section text:",
-    hierarchy,
+    "The section, with its title, the headings above it, and its paragraphs:",
+    documentData({
+      section: batch.sectionTitle || "(opening text)",
+      ...(batch.continued === true ? { continued: true } : {}),
+      path: batch.sectionPath,
+      paragraphs: batch.paragraphs.map(({ paragraphId, text }) => ({ paragraphId, text })),
+    }),
   ].join("\n");
 }

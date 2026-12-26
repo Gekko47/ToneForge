@@ -11,6 +11,7 @@ import {
 } from "../../../../../src/analysis/consistency/extraction/batch";
 import { extractClaims } from "../../../../../src/analysis/consistency/extraction/batchExtractor";
 import { runConsistencyReview } from "../../../../../src/analysis/consistency";
+import { sentSection } from "../../../../helpers/promptData";
 
 const paragraph = (index: number): string =>
   `Paragraph ${index} records progress. ${"The works continued on site. ".repeat(30)}`.trim();
@@ -77,8 +78,10 @@ describe("long sections", () => {
       { concurrency: 1 },
     );
     expect(prompts.length).toBeGreaterThan(1);
-    expect(prompts[0]).toContain("Section: Delay\n");
-    expect(prompts[1]).toContain("Section: Delay (continued)\n");
+    const [first, second] = prompts.map(sentSection);
+    expect(first).toMatchObject({ section: "Delay" });
+    expect(first).not.toHaveProperty("continued");
+    expect(second).toMatchObject({ section: "Delay", continued: true });
     expect(result.sectionPromises).toEqual({ Delay: "promise 1" });
   });
 });
@@ -91,7 +94,7 @@ describe("a section the provider does not answer for", () => {
   it("names it and keeps the others", async () => {
     const result = await run(
       provider((request) =>
-        request.prompt.includes("Section: Quantum")
+        sentSection(request.prompt).section === "Quantum"
           ? down()
           : Promise.resolve(
               answer([
@@ -100,9 +103,10 @@ describe("a section the provider does not answer for", () => {
                   predicate: "a fact",
                   speaker: { id: "e", name: "Expert" },
                   polarity: "positive",
-                  evidence: request.prompt.includes("Section: Delay")
-                    ? { paragraphId: "p-1-0", exactText: "Late." }
-                    : { paragraphId: "p-3-0", exactText: "Both." },
+                  evidence:
+                    sentSection(request.prompt).section === "Delay"
+                      ? { paragraphId: "p-1-0", exactText: "Late." }
+                      : { paragraphId: "p-3-0", exactText: "Both." },
                 },
               ]),
             ),
@@ -152,7 +156,7 @@ describe("a section the provider does not answer for", () => {
       },
       {
         provider: provider((request) =>
-          request.prompt.includes("Section: Quantum")
+          sentSection(request.prompt).section === "Quantum"
             ? Promise.reject(new LlmError("timed out", "scripted", true, undefined, 0))
             : Promise.resolve(answer([])),
         ),
@@ -173,7 +177,7 @@ describe("a section whose reply is cut off", () => {
   });
   const TEXT = "## Delay\n\nFact 0.\n\nFact 1.\n\nFact 2.\n\nFact 3.";
   const idsIn = (request: LlmRequest): number[] =>
-    [...request.prompt.matchAll(/^\[p-1-(\d)\]/gm)].map((match) => Number(match[1]));
+    sentSection(request.prompt).paragraphs.map(({ paragraphId }) => Number(paragraphId.at(-1)));
 
   it.each([0.25, 0.5, 0.75])("is read in halves when it stops at %d", async (share) => {
     let calls = 0;

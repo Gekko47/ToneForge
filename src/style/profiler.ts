@@ -66,6 +66,7 @@ export async function buildStyleProfile(
     () =>
       registry.profile({
         prompt,
+        temperature: 0,
         ...(opts.signal ? { signal: opts.signal } : {}),
       }),
     {

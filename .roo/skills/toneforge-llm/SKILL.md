@@ -34,8 +34,10 @@ The old deviation and rewrite engines were removed (ADR-0055). Do not bring them
 
 1. Check consent, then build the prompt. Every builder throws unless
    `includeRawText === true`, so without consent no prompt exists.
-2. Encode document text as delimited data. Never place it among the instructions.
-3. Bound it: input size, number of calls, and concurrency.
+2. Carry document text with `documentData` and state `DOCUMENT_DATA_RULE`
+   (`src/shared/utils/documentData.ts`). Never place it among the instructions.
+3. Bound it: input size, number of calls, and concurrency. Wait `requestTimeoutMs`, and
+   check the reply with `looksTruncated` (both in `src/ai/providers/`).
 4. Pass the `AbortSignal` through. A caller's abort is not retried; an internal
    timeout may be, through `withRetry`. Start the timeout when the call starts, not
    while it waits in a queue.

@@ -17,6 +17,7 @@
  */
 
 import type { DecisionPlan, ProjectedClaimState } from "@/analysis/consistency/contracts/plan";
+import { documentData } from "@/shared/utils/documentData";
 import { redactSensitiveText } from "@/shared/utils/redaction";
 import { SYSTEM_ONE_SYSTEM_PROMPT } from "./systemPrompt";
 
@@ -67,17 +68,6 @@ export class SystemOneCompiler {
     parts.push(`Allow unredacted: ${plan.allowUnredacted}`);
     parts.push("");
 
-    // Build a map from candidateId to projected state for context lookup
-    const stateByCandidate = new Map(plan.projectedStates.map((s) => [s.candidateId, s]));
-
-    // Expanded context, keyed by candidate, from the single expansion pass.
-    const expandedByCandidate = new Map<string, string[]>();
-    plan.expandedContext.forEach((entry) => {
-      const list = expandedByCandidate.get(entry.candidateId) ?? [];
-      list.push(`    [${entry.kind}] ${this.evidence(entry.content, plan)}`);
-      expandedByCandidate.set(entry.candidateId, list);
-    });
-
     plan.questions.forEach((question) => {
       parts.push(`Question ${question.id} (${question.kind}):`);
       parts.push(`  Subject: ${question.subjectId}`);
@@ -88,84 +78,93 @@ export class SystemOneCompiler {
       } else if (question.kind === "score") {
         parts.push(`  Range: ${question.min} to ${question.max}`);
       }
-
-      // Include the full projected state, deterministic answers, and diff
-      // contents for this question's candidate.
-      const state = stateByCandidate.get(question.subjectId);
-      if (state !== undefined) {
-        parts.push("  Context:");
-        parts.push(`    Check: ${state.checkId}`);
-        if (state.promise !== undefined) {
-          parts.push(`    Section promises: ${this.evidence(state.promise, plan)}`);
-        }
-        parts.push("    Left state:");
-        this.formatClaimState(state.left, plan).forEach((line) => parts.push(`      ${line}`));
-        parts.push("    Right state:");
-        this.formatClaimState(state.right, plan).forEach((line) => parts.push(`      ${line}`));
-
-        parts.push("    Deterministic answers:");
-        if (state.deterministicAnswers.length === 0) {
-          parts.push("      (none)");
-        } else {
-          state.deterministicAnswers.forEach((answer) => {
-            parts.push(
-              `      ${answer.question}=${answer.holds} (${this.evidence(answer.reason, plan)})`,
-            );
-          });
-        }
-
-        parts.push("    Unresolved questions:");
-        if (state.unresolvedQuestions.length === 0) {
-          parts.push("      (none)");
-        } else {
-          state.unresolvedQuestions.forEach((unresolved) => {
-            parts.push(`      ${unresolved.question}: ${this.evidence(unresolved.reason, plan)}`);
-          });
-        }
-
-        parts.push("    Diff matches:");
-        if (state.diff.matches.length === 0) {
-          parts.push("      (none)");
-        } else {
-          state.diff.matches.forEach((match) => {
-            parts.push(`      ${match.field}: ${this.evidence(match.value, plan)}`);
-          });
-        }
-
-        parts.push("    Diff differences:");
-        if (state.diff.differences.length === 0) {
-          parts.push("      (none)");
-        } else {
-          state.diff.differences.forEach((difference) => {
-            parts.push(
-              `      ${difference.field}: ${this.evidence(difference.left, plan)} vs ${this.evidence(difference.right, plan)}`,
-            );
-          });
-        }
-
-        parts.push("    Diff unknowns:");
-        if (state.diff.unknowns.length === 0) {
-          parts.push("      (none)");
-        } else {
-          state.diff.unknowns.forEach((unknown) => {
-            parts.push(`      ${unknown.field}: ${this.evidence(unknown.reason, plan)}`);
-          });
-        }
-      }
-
-      // Expanded context retrieved for this candidate, if any.
-      const expanded = expandedByCandidate.get(question.subjectId);
-      if (expanded !== undefined && expanded.length > 0) {
-        parts.push("  Expanded context:");
-        expanded.forEach((line) => parts.push(line));
-      }
-
-      parts.push("");
     });
 
+    parts.push("");
+    parts.push("What is known about each subject:");
+    parts.push(documentData(this.contextBySubject(plan)));
     parts.push("Answer every question above as one JSON array.");
 
     return parts.join("\n");
+  }
+
+  /** Each subject's two statements and what code already found, stated once. */
+  private contextBySubject(plan: DecisionPlan): Record<string, string[]> {
+    const subjects = [...new Set(plan.questions.map((question) => question.subjectId))];
+    return Object.fromEntries(
+      subjects.map((subjectId) => [subjectId, this.subjectContext(subjectId, plan)]),
+    );
+  }
+
+  private subjectContext(subjectId: string, plan: DecisionPlan): string[] {
+    const parts: string[] = [];
+    const state = plan.projectedStates.find((entry) => entry.candidateId === subjectId);
+    if (state !== undefined) {
+      parts.push(`Check: ${state.checkId}`);
+      if (state.promise !== undefined) {
+        parts.push(`Section promises: ${this.evidence(state.promise, plan)}`);
+      }
+      parts.push("Left state:");
+      this.formatClaimState(state.left, plan).forEach((line) => parts.push(`  ${line}`));
+      parts.push("Right state:");
+      this.formatClaimState(state.right, plan).forEach((line) => parts.push(`  ${line}`));
+
+      parts.push("Deterministic answers:");
+      if (state.deterministicAnswers.length === 0) {
+        parts.push("  (none)");
+      } else {
+        state.deterministicAnswers.forEach((answer) => {
+          parts.push(
+            `  ${answer.question}=${answer.holds} (${this.evidence(answer.reason, plan)})`,
+          );
+        });
+      }
+
+      parts.push("Unresolved questions:");
+      if (state.unresolvedQuestions.length === 0) {
+        parts.push("  (none)");
+      } else {
+        state.unresolvedQuestions.forEach((unresolved) => {
+          parts.push(`  ${unresolved.question}: ${this.evidence(unresolved.reason, plan)}`);
+        });
+      }
+
+      parts.push("Diff matches:");
+      if (state.diff.matches.length === 0) {
+        parts.push("  (none)");
+      } else {
+        state.diff.matches.forEach((match) => {
+          parts.push(`  ${match.field}: ${this.evidence(match.value, plan)}`);
+        });
+      }
+
+      parts.push("Diff differences:");
+      if (state.diff.differences.length === 0) {
+        parts.push("  (none)");
+      } else {
+        state.diff.differences.forEach((difference) => {
+          parts.push(
+            `  ${difference.field}: ${this.evidence(difference.left, plan)} vs ${this.evidence(difference.right, plan)}`,
+          );
+        });
+      }
+
+      parts.push("Diff unknowns:");
+      if (state.diff.unknowns.length === 0) {
+        parts.push("  (none)");
+      } else {
+        state.diff.unknowns.forEach((unknown) => {
+          parts.push(`  ${unknown.field}: ${this.evidence(unknown.reason, plan)}`);
+        });
+      }
+    }
+
+    plan.expandedContext
+      .filter((entry) => entry.candidateId === subjectId)
+      .forEach((entry) => {
+        parts.push(`Expanded context [${entry.kind}] ${this.evidence(entry.content, plan)}`);
+      });
+    return parts;
   }
 
   /** Serialize the projected claim state the model needs for this question. */
