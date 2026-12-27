@@ -87,27 +87,20 @@ export function buildPaneHeader(data: PaneHeaderData): React.ReactNode {
         />
       );
     case "profile":
+    case "semantic-style": {
+      // One profile, whichever half is set, so both tabs name the same one.
+      const inUse = data.profile ?? data.semanticProfile;
       return (
         <PaneHeader
           title={title}
           markers={styleHeaderMarkers({
-            profileName: data.profile?.name ?? null,
-            profileRevision: data.profile?.revision ?? null,
+            profileName: inUse?.name ?? null,
+            profileRevision: inUse?.revision ?? null,
             hasDraft: false,
           })}
         />
       );
-    case "semantic-style":
-      return (
-        <PaneHeader
-          title={title}
-          markers={styleHeaderMarkers({
-            profileName: data.semanticProfile?.name ?? null,
-            profileRevision: data.semanticProfile?.revision ?? null,
-            hasDraft: false,
-          })}
-        />
-      );
+    }
     case "governance-policy":
       return <PaneHeader title={title} markers={data.governanceMarkers} />;
     case "llm-settings":

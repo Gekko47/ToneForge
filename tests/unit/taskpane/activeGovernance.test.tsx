@@ -6,16 +6,16 @@ import GovernancePolicy from "../../../src/taskpane/pages/GovernancePolicy";
 
 const mocks = vi.hoisted(() => ({
   loadState: vi.fn(),
-  loadProfileRecord: vi.fn(),
+  selectActiveRecord: vi.fn(),
   savePolicy: vi.fn(),
 }));
 
 vi.mock("../../../src/core/state/persistence", () => ({
   loadState: () => mocks.loadState(),
-  loadProfileRecord: (id: string) => mocks.loadProfileRecord(id),
 }));
 
 vi.mock("../../../src/core/state/profileSelectors", () => ({
+  selectActiveRecord: (state: unknown) => mocks.selectActiveRecord(state),
   selectGovernancePolicy: (state: { governanceProfiles?: Record<string, unknown> }, id: string) =>
     state.governanceProfiles?.[id] ?? null,
 }));
@@ -48,13 +48,13 @@ function installStore(options: {
     governanceProfiles:
       options.policy === undefined ? {} : { [options.activeProfileId ?? ""]: options.policy },
   });
-  mocks.loadProfileRecord.mockReturnValue(options.record ?? null);
+  mocks.selectActiveRecord.mockReturnValue(options.record ?? null);
 }
 
 describe("readActiveGovernanceContext", () => {
   beforeEach(() => {
     mocks.loadState.mockReset();
-    mocks.loadProfileRecord.mockReset();
+    mocks.selectActiveRecord.mockReset();
   });
 
   it("returns the record and the policy that governs it", () => {
@@ -83,7 +83,7 @@ describe("readActiveGovernanceContext", () => {
 
     const context = readActiveGovernanceContext();
 
-    expect(mocks.loadProfileRecord).toHaveBeenCalledWith("p1");
+    expect(mocks.loadState).toHaveBeenCalledTimes(1);
     expect(context.policy?.id).toBe("g1");
   });
 
@@ -94,8 +94,6 @@ describe("readActiveGovernanceContext", () => {
 
     expect(context.record).toBeNull();
     expect(context.policy).toBeNull();
-    // Nothing to govern, so the record store is not read at all.
-    expect(mocks.loadProfileRecord).not.toHaveBeenCalled();
   });
 
   it("reports no policy when the active id has no record", () => {
@@ -111,7 +109,7 @@ describe("readActiveGovernanceContext", () => {
 describe("GovernancePolicy page", () => {
   beforeEach(() => {
     mocks.loadState.mockReset();
-    mocks.loadProfileRecord.mockReset();
+    mocks.selectActiveRecord.mockReset();
     mocks.savePolicy.mockReset();
   });
 
@@ -135,6 +133,15 @@ describe("GovernancePolicy page", () => {
     expect(screen.queryByRole("region", { name: "Governance policy editor" })).toBeNull();
     expect(screen.getByRole("heading", { name: "No profile yet" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add a profile" })).toBeTruthy();
+  });
+
+  it("says everything is protected while a profile has no style, and how to change that", () => {
+    installStore({ activeProfileId: "p1", record: { id: "p1", name: "Forensic" } });
+
+    render(<GovernancePolicy onOpenProfile={() => undefined} />);
+
+    expect(screen.getByRole("heading", { name: "Everything is protected" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Set the style" })).toBeTruthy();
   });
 
   it("keeps a saved policy in place instead of re-reading the stale store", async () => {

@@ -17,6 +17,7 @@ the rules; these are the procedures.
 | Version and migration chain    | `src/core/state/migration.ts`                                                    |
 | Consent record, consent writer | `src/core/state/aiConsentRecord.ts`, `src/taskpane/settings/aiConsentActions.ts` |
 | Profile draft, publish, audit  | `src/core/domain/ProfileRecord.ts`                                               |
+| Which halves a profile holds   | `src/core/domain/profileHalves.ts`                                               |
 | Snapshot deltas, record schema | `src/core/domain/profileSnapshot.ts`, `src/core/domain/profileRecordSchema.ts`   |
 | Sparse style variants          | `src/core/domain/StyleProfileVariants.ts`                                        |
 | Connection without a secret    | `src/core/domain/ProviderConnection.ts`                                          |

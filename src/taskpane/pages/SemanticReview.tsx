@@ -38,12 +38,8 @@ import { emitTelemetry } from "../../analysis/semantic/telemetry";
 import type { SemanticReviewSession } from "../../core/domain/SemanticReviewSession";
 import { applyApprovedSemanticRevision } from "../../reformat/semanticApply";
 import { activeProtection } from "../activeGovernance";
-import {
-  loadSemanticProfileRecord,
-  loadState,
-  saveSemanticReviewOutcome,
-} from "../../core/state/persistence";
-import { effectiveProfile } from "../../core/domain/ProfileRecord";
+import { loadState, saveSemanticReviewOutcome } from "../../core/state/persistence";
+import { selectActiveProfile } from "../../core/state/profileSelectors";
 import { generalRegistryFromState, isGeneralRoleConfigured } from "../settings/providerComposition";
 import { env } from "../../core/config/env";
 import type { TaskpaneNavigation } from "../../shared/office/taskpaneNavigation";
@@ -247,9 +243,7 @@ export default function SemanticReview({
 
   const state = loadState();
   const settings = state.settings;
-  const activeSemanticId = state.activeSemanticProfileId;
-  const record = activeSemanticId === null ? null : loadSemanticProfileRecord(activeSemanticId);
-  const profile = record === null ? null : effectiveProfile(record);
+  const profile = selectActiveProfile(state, "semantic");
 
   /**
    * Reading the selection when the pane is summoned, with no button press.
@@ -882,7 +876,7 @@ export default function SemanticReview({
       />
 
       <div className="tf-actions">
-        <Button onClick={onOpenSemanticStyle}>Open tone profile</Button>
+        <Button onClick={onOpenSemanticStyle}>Set the tone</Button>
       </div>
     </div>
   );

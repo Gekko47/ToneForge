@@ -20,10 +20,10 @@ import type { AnnouncementController } from "../../../../src/taskpane/settings/u
 
 const mocks = vi.hoisted(() => ({
   learnStyleDraft: vi.fn(),
-  saveSemanticProfileRecord: vi.fn(),
+  saveProfileRecord: vi.fn(),
   saveSemanticSampleEvidence: vi.fn(),
-  createSemanticProfileRecord: vi.fn(),
-  setActiveSemanticProfile: vi.fn(),
+  createProfileRecord: vi.fn(),
+  setActiveProfile: vi.fn(),
   isRemoteProviderConfigured: vi.fn(() => true),
   getDocumentSnapshot: vi.fn(),
   getSelectionText: vi.fn(async () => ""),
@@ -37,14 +37,15 @@ vi.mock("../../../../src/style/learnStyle", () => ({
 
 vi.mock("../../../../src/core/state/persistence", () => ({
   loadState: () => mocks.state as never,
-  loadSemanticProfileRecord: (id: string) =>
-    (mocks.state["semanticProfileRecords"] as Record<string, unknown>)[id] ?? null,
+  loadProfileRecord: (id: string) =>
+    (mocks.state["profileRecords"] as Record<string, unknown>)[id] ?? null,
   loadSemanticSampleEvidence: () => null,
-  saveSemanticProfileRecord: mocks.saveSemanticProfileRecord,
+  saveProfileRecord: mocks.saveProfileRecord,
   saveSemanticSampleEvidence: mocks.saveSemanticSampleEvidence,
-  createSemanticProfileRecord: mocks.createSemanticProfileRecord,
-  setActiveSemanticProfile: mocks.setActiveSemanticProfile,
-  removeSemanticProfile: vi.fn(),
+  createProfileRecord: mocks.createProfileRecord,
+  setActiveProfile: mocks.setActiveProfile,
+  createProfileRecordFrom: vi.fn(),
+  removeProfile: vi.fn(),
 }));
 
 vi.mock("../../../../src/word/documentReader", () => ({
@@ -93,8 +94,8 @@ function semanticState(semanticOptIn = true): Record<string, unknown> {
       semanticOptIn,
     },
     providerConnections: [],
-    activeSemanticProfileId: PROFILE_ID,
-    semanticProfileRecords: {
+    activeProfileId: PROFILE_ID,
+    profileRecords: {
       [PROFILE_ID]: createRecord(
         PROFILE_ID,
         "Learned semantic style",
@@ -123,7 +124,7 @@ function renderPage() {
  * publish action that follows it has to start from nothing.
  */
 function noProfileState(): Record<string, unknown> {
-  return { ...semanticState(), activeSemanticProfileId: null, semanticProfileRecords: {} };
+  return { ...semanticState(), activeProfileId: null, profileRecords: {} };
 }
 
 /**
@@ -173,7 +174,7 @@ function stubLearnedSample(source = "pasted_text" as const): void {
   });
   // Seeded, because importing an identified style with no record yet creates
   // one, and the page needs a real record back to render the editor.
-  mocks.createSemanticProfileRecord.mockReturnValue(
+  mocks.createProfileRecord.mockReturnValue(
     createRecord(
       LEARNED_ID,
       "Learned semantic style",
@@ -188,10 +189,10 @@ describe("the Semantic Style page", () => {
   beforeEach(() => {
     mocks.state = semanticState();
     mocks.learnStyleDraft.mockReset();
-    mocks.saveSemanticProfileRecord.mockReset();
+    mocks.saveProfileRecord.mockReset();
     mocks.saveSemanticSampleEvidence.mockReset();
-    mocks.createSemanticProfileRecord.mockReset();
-    mocks.setActiveSemanticProfile.mockReset();
+    mocks.createProfileRecord.mockReset();
+    mocks.setActiveProfile.mockReset();
     mocks.isRemoteProviderConfigured.mockReturnValue(true);
     mocks.announced.mockReset();
   });
@@ -223,7 +224,7 @@ describe("the Semantic Style page", () => {
       expect(
         screen.getByRole("heading", { level: 2, name: /^tone settings$/i }),
       ).toBeInTheDocument();
-      expect(screen.queryByRole("heading", { name: /no tone profile is in use/i })).toBeNull();
+      expect(screen.queryByRole("heading", { name: /no profile is in use/i })).toBeNull();
     });
 
     it("explains why learning is blocked when consent is missing, and names the control", () => {
@@ -401,17 +402,17 @@ describe("the Semantic Style page", () => {
       // The whole point of the split. The old path created a record here, so a
       // user who identified a style they did not want had already made a
       // profile to hold it, and the only way back was to delete it.
-      expect(mocks.createSemanticProfileRecord).not.toHaveBeenCalled();
-      expect(mocks.saveSemanticProfileRecord).not.toHaveBeenCalled();
+      expect(mocks.createProfileRecord).not.toHaveBeenCalled();
+      expect(mocks.saveProfileRecord).not.toHaveBeenCalled();
       expect(mocks.saveSemanticSampleEvidence).not.toHaveBeenCalled();
-      expect(mocks.setActiveSemanticProfile).not.toHaveBeenCalled();
+      expect(mocks.setActiveProfile).not.toHaveBeenCalled();
     });
 
     it("keeps the no-profile guidance concise and actionable", () => {
       mocks.state = noProfileState();
       renderPage();
 
-      expect(screen.getByText("No tone profiles yet.")).toBeInTheDocument();
+      expect(screen.getByText("No profiles yet.")).toBeInTheDocument();
       expect(
         screen.getByText("Start blank above, or learn one from a sample."),
       ).toBeInTheDocument();
@@ -419,20 +420,19 @@ describe("the Semantic Style page", () => {
 
     it("names the semantic profile that will become active", async () => {
       const state = semanticState();
-      (state["semanticProfileRecords"] as Record<string, unknown>)[SECOND_PROFILE_ID] =
-        createRecord(
-          SECOND_PROFILE_ID,
-          "Second voice",
-          "2026-10-02T09:00:00.000Z",
-          createEmptyProfile("Second voice", 1, "semantic"),
-          "semantic",
-        );
+      (state["profileRecords"] as Record<string, unknown>)[SECOND_PROFILE_ID] = createRecord(
+        SECOND_PROFILE_ID,
+        "Second voice",
+        "2026-10-02T09:00:00.000Z",
+        createEmptyProfile("Second voice", 1, "semantic"),
+        "semantic",
+      );
       mocks.state = state;
       renderPage();
 
       await userEvent.click(screen.getByRole("button", { name: "Use Second voice" }));
 
-      expect(mocks.setActiveSemanticProfile).toHaveBeenCalledWith(SECOND_PROFILE_ID);
+      expect(mocks.setActiveProfile).toHaveBeenCalledWith(SECOND_PROFILE_ID);
     });
 
     it("shows what it identified, without a profile existing", async () => {
@@ -446,9 +446,7 @@ describe("the Semantic Style page", () => {
       // even though no profile was created — and the page still says there is
       // nothing to review against, because identification is not a profile.
       expect(await screen.findByRole("heading", { name: /what was learned/i })).toBeInTheDocument();
-      expect(
-        screen.getByRole("heading", { name: /no tone profile is in use/i }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: /no profile is in use/i })).toBeInTheDocument();
     });
 
     it("does not put the identified voice into the editor", async () => {
@@ -487,7 +485,7 @@ describe("the Semantic Style page", () => {
       // The old path emptied the semantic half of a record here, which meant a
       // user who identified a style they did not want had to have created a
       // profile first.
-      expect(mocks.saveSemanticProfileRecord).not.toHaveBeenCalled();
+      expect(mocks.saveProfileRecord).not.toHaveBeenCalled();
       expect(screen.getByText(/discarded. nothing was saved/i)).toBeInTheDocument();
       // The section goes with it, because there is nothing left to show.
       expect(screen.queryByRole("heading", { name: /what was learned/i })).toBeNull();
@@ -511,8 +509,8 @@ describe("the Semantic Style page", () => {
       // The second stage. The identified voice is carried into a record through
       // the same write path the editor uses, so the import is auditable like any
       // other edit rather than landing beside the revision trail.
-      await waitFor(() => expect(mocks.saveSemanticProfileRecord).toHaveBeenCalledTimes(1));
-      const saved = mocks.saveSemanticProfileRecord.mock.calls[0]![0] as {
+      await waitFor(() => expect(mocks.saveProfileRecord).toHaveBeenCalledTimes(1));
+      const saved = mocks.saveProfileRecord.mock.calls[0]![0] as {
         draft: { semantic: { tone: { primary: string } } } | null;
       };
       expect(saved.draft?.semantic.tone.primary).toBe("forensic");
@@ -548,8 +546,8 @@ describe("the Semantic Style page", () => {
       await userEvent.click(screen.getByRole("button", { name: /import identified style/i }));
 
       // A record already exists, so importing must not create a second one.
-      await waitFor(() => expect(mocks.saveSemanticProfileRecord).toHaveBeenCalledTimes(1));
-      expect(mocks.createSemanticProfileRecord).not.toHaveBeenCalled();
+      await waitFor(() => expect(mocks.saveProfileRecord).toHaveBeenCalledTimes(1));
+      expect(mocks.createProfileRecord).not.toHaveBeenCalled();
     });
 
     it("imports into a new record that stays inactive until it is published", async () => {
@@ -564,13 +562,12 @@ describe("the Semantic Style page", () => {
       // review is a decision the user makes on purpose — importing a voice is
       // not that decision. Publishing is the second press that activates it, so
       // the record is created inactive and the active profile is left alone.
-      await waitFor(() => expect(mocks.createSemanticProfileRecord).toHaveBeenCalledTimes(1));
-      expect(mocks.createSemanticProfileRecord.mock.calls[0]![3]).toEqual({ activate: false });
-      expect(mocks.setActiveSemanticProfile).not.toHaveBeenCalled();
+      await waitFor(() => expect(mocks.createProfileRecord).toHaveBeenCalledTimes(1));
+      expect(mocks.setActiveProfile).not.toHaveBeenCalled();
 
       // And the page says so, rather than leaving the user to discover it by
       // noticing that their reviews still use the old voice.
-      expect(screen.getByText(/not in use yet. selection still uses/i)).toBeInTheDocument();
+      expect(screen.getByText(/not in use yet. publish it/i)).toBeInTheDocument();
     });
 
     // Importing leaves the draft unpublished; the next state transition is

@@ -68,6 +68,7 @@ const storeHarness = vi.hoisted(() => {
 vi.mock("../../../../src/core/state/persistence", () => ({
   loadState: () => mocks.loadState(),
   loadProfileRecord: (id: string) => mocks.loadState().profileRecords[id] ?? null,
+  loadSemanticSampleEvidence: () => null,
   saveState: vi.fn(),
   ignoreFinding: vi.fn(),
   restoreFinding: vi.fn(),
@@ -133,8 +134,6 @@ function emptyState() {
     version: 7,
     profileRecords: {} as Record<string, unknown>,
     activeProfileId: null,
-    semanticProfileRecords: {},
-    activeSemanticProfileId: null,
     ignoredFindings: [],
     reviewedFindings: [],
     governanceProfiles: {},

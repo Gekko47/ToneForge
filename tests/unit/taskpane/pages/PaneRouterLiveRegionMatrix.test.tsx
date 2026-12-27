@@ -28,7 +28,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../../../../src/core/state/persistence", () => ({
   loadState: () => mocks.state,
-  loadSemanticProfileRecord: () => null,
   loadProfileRecord: (id: string) => {
     const records = mocks.state?.["profileRecords"] as Record<string, unknown> | undefined;
     return records?.[id] ?? null;
@@ -83,10 +82,9 @@ vi.mock("../../../../src/taskpane/pages/DeterministicStyle", () => ({
   },
 }));
 
+import { LAZY_PAGE } from "../../../helpers/places";
 import PaneRouter from "../../../../src/taskpane/shell/PaneRouter";
 import { __resetPersistedStore } from "../../../../src/taskpane/state/usePersistedState";
-
-const LAZY_PAGE = { timeout: 5000 } as const;
 
 function baseState(withProfile: boolean): Record<string, unknown> {
   const profile = StyleProfileSchema.parse(createEmptyProfile("Matrix profile"));
@@ -99,8 +97,6 @@ function baseState(withProfile: boolean): Record<string, unknown> {
     version: 15,
     profileRecords: withProfile ? { [record.id]: record } : {},
     activeProfileId: withProfile ? record.id : null,
-    semanticProfileRecords: {},
-    activeSemanticProfileId: null,
     ignoredFindings: [],
     reviewedFindings: [],
     governanceProfiles: withProfile ? { [record.id]: governance } : {},

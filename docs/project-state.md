@@ -129,8 +129,8 @@ supersede the canonical status table in [`ROADMAP.md`](../ROADMAP.md).
 - `manifest.xml` is present and validated; the earlier audit claim that it was
   missing was stale.
 - `loadState()` invokes migration before schema parsing; the current state schema
-  and storage key are version 17 (`ToneForge.State.v17`, ADR-0169), migrated
-  from v0-v16, removing legacy API-key fields, preserving consent, seeding
+  and storage key are version 18 (`ToneForge.State.v18`, ADR-0194), migrated
+  from v0-v17, joining the saved Style and Tone profiles, removing legacy API-key fields, preserving consent, seeding
   governance profiles/history for new profiles, folding the pre-v7 profile
   structures into one record per profile, purging the superseded storage
   records, and dropping the settings that gated nothing (ADR-0059, ADR-0060).

@@ -18,7 +18,6 @@ vi.mock("../../../../src/core/state/persistence", async (importOriginal) => {
     loadState: vi.fn(() => ({
       ...actual.loadState(),
       activeProfileId: null,
-      activeSemanticProfileId: null,
       settings: { llmProvider: "mock", openAiCredentialMode: "broker", semanticOptIn: false },
     })),
   };

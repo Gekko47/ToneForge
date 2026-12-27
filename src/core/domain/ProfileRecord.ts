@@ -109,7 +109,7 @@ export function createRecord(
   name: string,
   now: string,
   seed?: StyleProfile,
-  kind: ProfileKind = "deterministic",
+  kind: ProfileKind = seed?.kind ?? "deterministic",
 ): ProfileRecord {
   const base = ProfileRecordSchema.parse({
     id,
@@ -126,8 +126,8 @@ export function createRecord(
   });
   if (!seed) return base;
 
-  // The kind is forced onto the seed rather than read from it, so a record and
-  // the profile it holds can never disagree about which half they belong to.
+  // Forced onto the seed, so a new record and its first profile agree. Later the
+  // profile's own kind is the one that counts: a draft can gain the other half.
   const profile = StyleProfileSchema.parse({ ...seed, id, revision: 1, kind, updatedAt: now });
   const entry: ProfileRevision = {
     revision: 1,

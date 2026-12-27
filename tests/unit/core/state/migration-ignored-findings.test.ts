@@ -36,8 +36,6 @@ function v11(ignoredFindings: unknown): Record<string, unknown> {
     version: CURRENT_STATE_VERSION,
     profileRecords: {},
     activeProfileId: null,
-    semanticProfileRecords: {},
-    activeSemanticProfileId: null,
     ignoredFindings,
     governanceProfiles: {},
     governanceHistory: {},

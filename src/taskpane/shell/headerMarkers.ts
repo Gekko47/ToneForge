@@ -143,7 +143,7 @@ export function styleHeaderMarkers(input: StyleHeaderInput): PaneMarker[] {
        * hides below 370px, and a bare profile name says nothing about which
        * revision of it is in force.
        */
-      title: `Style profile: ${input.profileName}, revision ${input.profileRevision ?? "—"}.`,
+      title: `Profile: ${input.profileName}, revision ${input.profileRevision ?? "—"}.`,
     });
   }
 

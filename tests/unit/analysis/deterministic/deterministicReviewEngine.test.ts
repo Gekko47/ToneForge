@@ -149,8 +149,9 @@ describe("runDeterministicReview", () => {
     expect(report.summary.byCategoryGroup.language).toBeGreaterThan(0);
   });
 
-  it("produces a report that validates against its own schema", async () => {
-    const report = await runDeterministicReview({ context: contextFor("A test -- here.") });
+  it("produces a valid report, also for a profile that holds a tone too", async () => {
+    const both = StyleProfileSchema.parse({ ...PROFILE, kind: "combined" });
+    const report = await runDeterministicReview({ context: contextFor("A test -- here.", both) });
     expect(() => DeterministicReviewReportSchema.parse(report)).not.toThrow();
   });
 
@@ -163,10 +164,7 @@ describe("runDeterministicReview", () => {
   });
 
   it("refuses a semantic profile", async () => {
-    const semantic = StyleProfileSchema.parse({
-      ...createEmptyProfile("Semantic"),
-      kind: "semantic",
-    });
+    const semantic = StyleProfileSchema.parse(createEmptyProfile("Semantic", 1, "semantic"));
     await expect(runDeterministicReview({ context: contextFor("text", semantic) })).rejects.toThrow(
       /deterministic profile/,
     );

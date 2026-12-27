@@ -355,7 +355,32 @@ On 27 December 2026 the pane was used in Word 16.0 on Windows, with NVDA and the
 - **Profile is still two editors with two histories**, and keeps older words such as Publish and Recall. That is the next
   stage.
 
+## D2: one profile for style, tone and protection
+
+Tested on 27 December 2026 with automated tests, and in a browser with made-up saved data from the version before.
+
+### Known to work
+
+| What               | Works for                                                                                                             |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Joining            | A Style and a Tone profile in use become one, with every setting, version and history entry of both                   |
+| Other cases        | Only one of the two; none chosen; unpublished changes on one side; two with the same id; a record that cannot be read |
+| The old copy       | Kept when writing fails or the new copy does not read back the same                                                   |
+| Size               | The largest case tested uses 122,900 of the 262,144 bytes allowed                                                     |
+| Permissions        | None changes in the move                                                                                              |
+| Tone with no style | Style says it is not set, Protection says everything is protected, and saving a style completes the profile           |
+| Using several      | Choose, add with the same style, and delete. The page says which is in use, and focus stays by the list               |
+| Layout             | Style, Tone and Protection at 320 and 600 px, light and dark: no sideways scroll                                      |
+
+### Gaps
+
+- **Not tried in Word**, where profiles are kept in the Office account, and **not tried with real saved profiles**.
+- **No screen reader was run on this stage.**
+- **An older version of the add-in cannot read the joined copy.**
+- **The two editors remain**, with the older words Publish, Activate, Restore and Recall. In the Tone list, names sit tight
+  against their buttons. Both go in the next stage.
+
 ## Left out of earlier stages
 
 - The AI half of TN-12 (fact, opinion, assumption and instruction) and TN-16 (certainty) has not been built.
-- The single profile is the next part of the new interface.
+- The one Profile page is the next part of the new interface.

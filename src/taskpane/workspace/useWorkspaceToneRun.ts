@@ -96,7 +96,7 @@ export function activeTonePolicy() {
   const state = loadState();
   const profile = selectActiveProfile(state, "semantic");
   if (profile === null) return undefined;
-  const record = selectActiveRecord(state, "semantic");
+  const record = selectActiveRecord(state);
   const governance =
     (record === null ? null : selectGovernancePolicy(state, record.id)) ??
     createGovernanceProfile(profile);

@@ -817,7 +817,7 @@ On Windows, Mac and the web:
 1. The ToneForge tab has one group with **Full review**, **Selection** and **Profile**. The right-click entry reads
    **Review with ToneForge**.
 2. Press each. The pane opens on the place with the same name, in the same single pane.
-3. Selection is always available. With no tone profile, its page says so.
+3. Selection is always available. With no tone set, its page says so.
 4. Press **Selection** with text selected. It is already read. With nothing selected, the pane says so.
 5. In light, dark and high contrast, the red and amber bars, the highlighted words and the current tab are all visible.
 6. Ask someone who has not seen it what they would do first on Full review. Record the answer.
@@ -831,6 +831,18 @@ On Windows, Mac and the web:
 
 Record the host and version for each. A label that is correct in one manifest and
 stale in the other is a passing build and a wrong product, so check both.
+
+## Open gate — the joined profile (ADR-0194)
+
+Never tried in Word. On the first start, the saved Style and Tone profiles in use become one, and there is no way back to an
+older version of the add-in. Before starting, write down the names of both, and one setting of each.
+
+1. Open Word and then the pane. The profile named in the header is the old Style profile.
+2. **Profile**, **Style** and **Profile**, **Tone** show the settings you wrote down. **Protection** is unchanged.
+3. **Show every change** lists entries marked Style and Tone, and the last says they were joined.
+4. Every other profile is in the list. Choose one with only a tone: Protection says everything is protected.
+5. In **Settings**, each permission is as you left it.
+6. Close Word, open it again, and check the first two steps once more. On another computer with the same account, repeat.
 
 ## Open gate — one page in one runtime (ADR-0193)
 

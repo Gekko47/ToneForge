@@ -276,10 +276,10 @@ const CHECKS: readonly TroubleshootingCheck[] = [
   {
     id: "no-semantic-profile",
     appliesTo: (input) => input.semanticProfileActive === false,
-    situation: "Selection has no tone profile to compare with",
-    cause: "A tone profile says how the writing should sound. None is in use.",
+    situation: "Selection has no tone to compare with",
+    cause: "The profile's tone says how the writing should sound. It is not set.",
     remedy:
-      "Add one in Profile, Tone. Learn it from a few paragraphs, or start blank and fill it in yourself.",
+      "Set it in Profile, Tone. Learn it from a few paragraphs, or start blank and fill it in yourself.",
     remedyTarget: {
       label: "Profile → Tone → Start blank",
     },

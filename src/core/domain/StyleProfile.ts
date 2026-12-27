@@ -824,19 +824,17 @@ export const MeasuredProfileSchema = z.object({
 export type MeasuredProfile = z.infer<typeof MeasuredProfileSchema>;
 
 /**
- * Which half of the product a profile governs.
+ * Which halves of a profile are set (ADR-0194).
  *
- * The two halves are edited in different places, use different providers, and
- * are revised independently, so they are separate records rather than one object
- * with two sets of fields. The kind is a property of the profile so a record can
- * never be stored in the wrong namespace or shown on the wrong tab.
+ * One profile holds both. The other half's fields still parse to defaults, so
+ * the kind is what says "not set": defaults must never be checked as if chosen.
+ * Ask through `profileHalves.ts` rather than comparing the value.
  *
- * - `deterministic` — typography, house style, and measured metrics. Checked
- *   continuously over the whole document by rules. Sends nothing anywhere.
- * - `semantic` — tone, voice, register, and learned style. Used by the selected
- *   paragraph review and rewrite, which do send text to a provider.
+ * - `deterministic` — style only: typography, house style and measured metrics.
+ * - `semantic` — tone only: tone, voice, register and learned style.
+ * - `combined` — both.
  */
-export const ProfileKindSchema = z.enum(["deterministic", "semantic"]);
+export const ProfileKindSchema = z.enum(["deterministic", "semantic", "combined"]);
 export type ProfileKind = z.infer<typeof ProfileKindSchema>;
 
 /**
@@ -844,9 +842,8 @@ export type ProfileKind = z.infer<typeof ProfileKindSchema>;
  *
  * Assembled here rather than stored as one object so a consumer can reach a
  * single section without parsing the rest. `semantic` is deliberately absent:
- * semantic review is a separate product with a separate profile namespace, and
- * a "deterministic style profile" carrying a tone and a register would be the
- * blending spec §0 rules out.
+ * the rules never read the tone half, and a "deterministic style profile"
+ * carrying a tone and a register would be the blending spec §0 rules out.
  */
 export const DeterministicStyleProfileSchema = z.object({
   language: LanguageConventionProfileSchema.default({}),
@@ -880,9 +877,8 @@ export const StyleProfileSchema = z.object({
   /**
    * V2, sixteen grouped dimensions.
    *
-   * The deterministic engine never reads this field — it refuses a `kind:
-   * "semantic"` profile outright — so its size costs nothing on the scanning path
-   * and is paid only by the semantic tab and the review prompt.
+   * The deterministic engine never reads this field, so its size costs nothing on
+   * the scanning path and is paid only by the Tone tab and the review prompt.
    */
   semantic: StoredSemanticStyleSchema,
   typography: TypographyRulesSchema,

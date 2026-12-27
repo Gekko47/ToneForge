@@ -59,7 +59,7 @@ function activeStandard(): { profile: StyleProfile; governance: GovernanceProfil
   const state = loadState();
   const profile = selectActiveProfile(state, "deterministic");
   if (profile === null) return null;
-  const record = selectActiveRecord(state, "deterministic");
+  const record = selectActiveRecord(state);
   const governance =
     (record === null ? null : selectGovernancePolicy(state, record.id)) ??
     createGovernanceProfile(profile);

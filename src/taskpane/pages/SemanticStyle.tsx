@@ -8,16 +8,17 @@ import ProfileRecordSection from "../components/ProfileRecordSection";
 import LearnSemanticStyle from "../components/semantic/LearnSemanticStyle";
 import SelectedTextStyle from "../components/semantic/SelectedTextStyle";
 import {
-  createSemanticProfileRecord,
-  loadSemanticProfileRecord,
+  createProfileRecord,
+  createProfileRecordFrom,
+  loadProfileRecord,
   loadSemanticSampleEvidence,
   loadState,
-  removeSemanticProfile,
-  saveSemanticProfileRecord,
+  removeProfile,
+  saveProfileRecord,
   saveSemanticSampleEvidence,
-  setActiveSemanticProfile,
+  setActiveProfile,
 } from "../../core/state/persistence";
-import { selectKindRecordList } from "../../core/state/profileSelectors";
+import { selectActiveRecord, selectRecordList } from "../../core/state/profileSelectors";
 import { generalRegistryFromState, isGeneralRoleConfigured } from "../settings/providerComposition";
 import type { CapturedSample } from "../../style/sampleCapture";
 import { learnStyleDraft, type LearnStyleEvidence } from "../../style/learnStyle";
@@ -28,13 +29,18 @@ import {
   type ProfileRecord,
 } from "../../core/domain/ProfileRecord";
 import { createEmptyProfile, type StyleProfile } from "../../core/domain/StyleProfile";
-import type { SemanticStyleProfile } from "../../core/domain/SemanticStyleProfile";
+import { hasTone, withTone } from "../../core/domain/profileHalves";
+import {
+  createEmptySemanticStyleProfile,
+  type SemanticStyleProfile,
+} from "../../core/domain/SemanticStyleProfile";
 import type { SemanticGateInput } from "../semantic/gates";
 import { deriveSemanticAnnouncement } from "../state/semanticAnnouncement";
 import { useShellAnnouncementOnChange } from "../shell/announcementContext";
 
 /**
- * The semantic style page: what the writing should sound like, and how you know.
+ * The Tone tab: what the writing should sound like, and how you know. It edits
+ * the tone half of the one profile in use, and never its style (ADR-0194).
  *
  * **Separate from Semantic Review, and not as a subsection of it.** They are two
  * decisions with two different costs: learning a style sends a sample once and is
@@ -46,7 +52,7 @@ import { useShellAnnouncementOnChange } from "../shell/announcementContext";
  */
 export interface SemanticStyleProps {
   onOpenSettings: () => void;
-  /** Told when the active semantic profile changes, so Review can re-gate. */
+  /** Told when the profile in use changes, so Review can re-gate. */
   onProfileChanged?: (hasProfile: boolean) => void;
 }
 
@@ -54,24 +60,15 @@ export default function SemanticStyle({
   onOpenSettings,
   onProfileChanged,
 }: SemanticStyleProps): React.ReactNode {
-  /*
-   * One read of the store, in a lazy initialiser. Reading it again in an effect
-   * would pair this component with a second snapshot of the state; reading it in
-   * the render body would re-read on every keystroke for no benefit.
-   */
+  // One read, in a lazy initialiser: a second would pair this page with another snapshot.
   const [initial] = React.useState(() => {
     const state = loadState();
-    const active = state.activeSemanticProfileId;
-    return {
-      state,
-      record: active === null ? null : loadSemanticProfileRecord(active),
-      records: selectKindRecordList(state, "semantic"),
-    };
+    return { state, record: selectActiveRecord(state), records: selectRecordList(state) };
   });
 
   const [record, setRecord] = React.useState<ProfileRecord | null>(initial.record);
   const [records, setRecords] = React.useState(initial.records);
-  const [activeId, setActiveId] = React.useState(initial.state.activeSemanticProfileId);
+  const [activeId, setActiveId] = React.useState(initial.record?.id ?? null);
   const [learnStatus, setLearnStatus] = React.useState<string | null>(null);
   const [learnError, setLearnError] = React.useState<string | null>(null);
   const [learning, setLearning] = React.useState(false);
@@ -102,69 +99,82 @@ export default function SemanticStyle({
   const state = initial.state;
   const settings = state.settings;
   const profile: StyleProfile | null = record && editableProfile(record);
+  const toneSet = profile !== null && hasTone(profile);
   const evidence = record === null ? null : loadSemanticSampleEvidence(record.id);
 
   React.useEffect(() => {
     onProfileChanged?.(activeId !== null);
   }, [activeId, onProfileChanged]);
 
-  /**
-   * Re-read the picker list after a write, so the list cannot disagree with what
-   * is stored — the same rule the ignore path settled on, and for the same reason.
-   */
+  /** Re-read the picker list after a write, so it cannot disagree with what is stored. */
   function refreshRecords(): void {
-    setRecords(selectKindRecordList(loadState(), "semantic"));
+    setRecords(selectRecordList(loadState()));
+  }
+
+  /** Replace whatever was said last, so an old outcome never sits beside a new one. */
+  function say(message: string): void {
+    setRecordAnnouncement(null);
+    setLearnError(null);
+    setLearnStatus(message);
   }
 
   /** Save what the record section did. It announces only once this returns. */
   function applyRecord(next: ProfileRecord): void {
-    saveSemanticProfileRecord(next);
+    saveProfileRecord(next);
     setRecord(next);
     refreshRecords();
   }
 
   function selectProfile(id: string): void {
-    setActiveSemanticProfile(id);
+    setActiveProfile(id);
     setActiveId(id);
-    setRecord(loadSemanticProfileRecord(id));
+    const chosen = loadProfileRecord(id);
+    setRecord(chosen);
     refreshRecords();
+    say(`${chosen?.name ?? "Profile"} is now in use.`);
   }
 
   /**
-   * A blank semantic profile, with no sample behind it.
+   * A blank tone, with no sample behind it: learning needs a sample that passes
+   * the quality gate, so without this a short document has no way in.
    *
-   * Learning needs a sample that passes the quality gate, so without this the
-   * page is unreachable for anyone whose document is too short — and the only
-   * route in runs a model over their prose. The `kind` is passed explicitly
-   * because the default is "deterministic".
+   * It fills the profile in use when that has no tone. Otherwise it is a new
+   * voice for the same documents, so the style and protection come with it.
    */
-  function createBlankProfile(): void {
+  function startBlank(): void {
+    const blank = createEmptySemanticStyleProfile();
+    if (record !== null && profile !== null && !toneSet) {
+      persistSemantic(blank);
+      say("Blank tone added to this profile. Set it below, then publish it.");
+      return;
+    }
     const name = freeName(
-      "New tone profile",
+      "New profile",
       records.map((entry) => entry.name),
     );
-    const created = createSemanticProfileRecord(
-      name,
-      new Date().toISOString(),
-      createEmptyProfile(name, 1, "semantic"),
-    );
+    const now = new Date().toISOString();
+    const created =
+      record === null || profile === null
+        ? createProfileRecord(name, now, createEmptyProfile(name, 1, "semantic"))
+        : createProfileRecordFrom(record.id, name, now, { ...profile, name, semantic: blank });
     setRecord(created);
     setActiveId(created.id);
-    setActiveSemanticProfile(created.id);
+    setActiveProfile(created.id);
     refreshRecords();
-    setLearnStatus("Blank tone profile created. Set its tone below.");
+    say("New profile created, now in use. Set its tone below.");
   }
 
   function deleteProfile(id: string): void {
-    removeSemanticProfile(id);
-    const active = loadState().activeSemanticProfileId;
-    setActiveId(active);
-    setRecord(active === null ? null : loadSemanticProfileRecord(active));
+    removeProfile(id);
+    const next = selectActiveRecord(loadState());
+    setActiveId(next?.id ?? null);
+    setRecord(next);
     refreshRecords();
+    say(`Profile deleted. ${next === null ? "None is" : `${next.name} is`} in use.`);
   }
 
   /**
-   * Write the semantic half of a record, through the record's own audit trail.
+   * Write the tone half of a record, through the record's own audit trail.
    *
    * `target` defaults to the selected record and exists for the one caller that
    * has just created one: `setRecord` is asynchronous, so a write issued in the
@@ -188,13 +198,11 @@ export default function SemanticStyle({
     const mine = own?.id === target.id && own.revision === target.draft?.revision;
     const { record: updated, revision } = (mine ? amendDraft : updateDraft)(
       target,
-      { ...base, semantic },
+      withTone(base, semantic),
       new Date().toISOString(),
     );
     visit.current = { id: target.id, revision: revision.revision };
-    // The semantic writer, so the edit cannot land in the deterministic record
-    // under the same id and quietly diverge from it.
-    saveSemanticProfileRecord(updated);
+    saveProfileRecord(updated);
     setRecord(updated);
   }
 
@@ -304,11 +312,10 @@ export default function SemanticStyle({
       "Learned tone",
       records.map((entry) => entry.name),
     );
-    const created = createSemanticProfileRecord(
+    const created = createProfileRecord(
       name,
       new Date().toISOString(),
       createEmptyProfile(name, 1, "semantic"),
-      { activate: false },
     );
     /*
      * `activeId` is deliberately left alone. It tracks the profile reviews
@@ -411,13 +418,14 @@ export default function SemanticStyle({
           records={records}
           activeId={activeId}
           onSelect={selectProfile}
-          onCreateEmpty={createBlankProfile}
+          fillsCurrent={record === null || !toneSet}
+          onCreateEmpty={startBlank}
           onDelete={deleteProfile}
         />
 
         {record === null ? (
           <section aria-labelledby="no-profile-heading">
-            <h2 id="no-profile-heading">No tone profile is in use</h2>
+            <h2 id="no-profile-heading">No profile is in use</h2>
             <p className="tf-sub">
               {records.length === 0
                 ? "Start blank above, or learn one from a sample."
@@ -432,9 +440,7 @@ export default function SemanticStyle({
             style before that single publish action activates it.
           */}
             {!isActive && (
-              <p className="tf-sub">
-                Not in use yet. Selection still uses the profile you chose before.
-              </p>
+              <p className="tf-sub">Not in use yet. Publish it to use it in reviews.</p>
             )}
             {/*
             Not disabled by missing consent. Consent governs sending the user's
@@ -446,6 +452,10 @@ export default function SemanticStyle({
             {profile === null ? (
               <p className="tf-sub">
                 This profile is empty. Bring back an earlier change below to edit it.
+              </p>
+            ) : !toneSet ? (
+              <p className="tf-sub">
+                This profile has no tone yet. Start blank, or learn one from a sample.
               </p>
             ) : (
               <SemanticProfileEditor semantic={profile.semantic} onSave={persistSemantic} />
@@ -467,18 +477,7 @@ export default function SemanticStyle({
                 </p>
               </section>
             )}
-            {/*
-            The semantic record's own revision history, which existed but were never
-            rendered here: the section was wired only on the deterministic Profile
-            page, so a learned profile had publish, activate and recall controls
-            the user could not reach (spec §31).
-          */}
-            {/*
-            The scroll target after importing an identified style. A plain wrapper
-            rather than a prop on the section, because the section is shared with
-            the deterministic Profile page and has no reason to know about a
-            button on this one.
-          */}
+            {/* The scroll target after an import. The section is shared with the Style tab. */}
             <div ref={publishRef}>
               <ProfileRecordSection
                 record={record}
@@ -489,7 +488,7 @@ export default function SemanticStyle({
                 }}
                 onPublished={(published) => {
                   setActiveId(published.id);
-                  setActiveSemanticProfile(published.id);
+                  setActiveProfile(published.id);
                 }}
               />
             </div>

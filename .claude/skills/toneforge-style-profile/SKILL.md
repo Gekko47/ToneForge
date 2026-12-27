@@ -5,7 +5,8 @@ description: Work on how ToneForge learns, stores and applies a writer's style p
 
 # Style profile
 
-One `StyleProfile` drives review and reformatting. It records what the writer does;
+One `StyleProfile` drives review and reformatting. It holds a style, a tone or both
+(`src/core/domain/profileHalves.ts`, ADR-0194), and records what the writer does;
 `GovernanceProfile` records what the project requires, and
 `src/core/domain/ResolvedPolicy.ts` combines them.
 
@@ -45,7 +46,7 @@ Only `profiler.ts` and `learnStyle.ts` may reach a model (ADR-0158). The rest of
 
 ## "It is not using my profile"
 
-Check in this order: is the version published **and** activated; what does
+Check in this order: does the profile in use have that half set; is the version published **and** activated; what does
 `effectiveProfile` return; does `ResolvedPolicy` override it with a governance rule;
 is the field connected to a rule (`unwiredProfilePaths` in
 `src/analysis/deterministic/ruleRegistry.ts`); and was the review run before the

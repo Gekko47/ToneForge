@@ -80,8 +80,8 @@ describe("migration v10 to v11", () => {
     // There is no semantic profile until one is created, and the Semantic tab
     // has to be able to say so rather than fall back to a deterministic profile.
     const result = migrate(v10());
-    expect(result.semanticProfileRecords).toEqual({});
-    expect(result.activeSemanticProfileId).toBeNull();
+    expect(result.profileRecords).toEqual({});
+    expect(result.activeProfileId).toBeNull();
   });
 
   it("starts the ignore list empty", () => {
@@ -104,7 +104,7 @@ describe("migration v10 to v11", () => {
     const record = legacyRecord();
     const result = migrate(v10({}, { [record.id as string]: record }));
 
-    expect(Object.keys(result.semanticProfileRecords)).toHaveLength(0);
+    expect(Object.keys(result.profileRecords)).toEqual([record.id]);
     // The block itself is not discarded, so a future change can still recover
     // it. It is mapped forward rather than copied verbatim: the stored schema
     // upgrades a V1 block on read, so `tone` is the V2 group and the original
@@ -175,7 +175,7 @@ describe("migration v10 to v11", () => {
       semanticProfileRecords: { [uuidv4()]: legacyRecord("Injected") },
       activeSemanticProfileId: uuidv4(),
     });
-    expect(Object.keys(result.semanticProfileRecords)).toHaveLength(0);
-    expect(result.activeSemanticProfileId).toBeNull();
+    expect(Object.keys(result.profileRecords)).toHaveLength(0);
+    expect(result.activeProfileId).toBeNull();
   });
 });

@@ -1,6 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createRecord } from "../../../../src/core/domain/ProfileRecord";
+import { createEmptyProfile } from "../../../../src/core/domain/StyleProfile";
 import DebuggingPanel from "../../../../src/taskpane/components/DebuggingPanel";
 import { AnnouncementProvider } from "../../../../src/taskpane/shell/announcementContext";
 
@@ -36,11 +38,22 @@ vi.mock("../../../../src/taskpane/settings/providerComposition", () => ({
   isDecisionRoleConfigured: mocks.isDecisionRoleConfigured,
 }));
 
+const PROFILE_ID = "3f1c8f2e-6f2a-4a3f-9a5e-2f0a1b2c3d4e";
+const NOW = "2026-01-01T00:00:00.000Z";
+
 /** A state with nothing standing in the way, so only the asked-for note shows. */
 function healthyState(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     settings: { autoScan: true, semanticOptIn: true, decisionFallbackPolicy: "unresolved" },
-    activeSemanticProfileId: "rec-1",
+    activeProfileId: PROFILE_ID,
+    profileRecords: {
+      [PROFILE_ID]: createRecord(
+        PROFILE_ID,
+        "Voice",
+        NOW,
+        createEmptyProfile("Voice", 1, "semantic"),
+      ),
+    },
     providerConnections: {},
     llmRoleBindings: {},
     ...overrides,

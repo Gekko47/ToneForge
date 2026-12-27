@@ -483,11 +483,12 @@ helpers are not rendered in the production taskpane.
 ## Security and privacy posture
 
 - Ordinary application state contains provider/model/broker configuration and
-  consent, never API keys. State v17 migrates v0-v16 records, removes legacy
+  consent, never API keys. State v18 migrates v0-v17 records, removes legacy
   credential fields, and purges legacy storage keys while preserving consent.
   Retained profile snapshots are deltas against one base profile per record
   (`ProfileSnapshotRef`), materialised through hash-verified codec helpers; the
-  state version and storage key are `17` / `ToneForge.State.v17` (ADR-0169).
+  state version and storage key are `18` / `ToneForge.State.v18`. One map holds every
+  profile, with style, tone or both (ADR-0194).
 - Persistence writes are best-effort: failures in either `localStorage` or
   Office `roamingSettings`, including the asynchronous `saveAsync` write, are
   logged and never thrown.

@@ -75,8 +75,6 @@ function stateWithProfile(autoScan: boolean) {
     version: 11,
     profileRecords: { [record.id]: record },
     activeProfileId: record.id,
-    semanticProfileRecords: {},
-    activeSemanticProfileId: null,
     ignoredFindings: [],
     governanceProfiles: {},
     governanceHistory: {},

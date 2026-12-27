@@ -37,6 +37,8 @@ vi.mock("../../../../src/core/state/index", () => ({
 vi.mock("../../../../src/core/state/profileSelectors", () => ({
   selectAllProfiles: () => mocks.selectAllProfiles(),
   selectActiveProfile: () => null,
+  selectActiveRecord: (state: { activeProfileId: string | null }) =>
+    state.activeProfileId === null ? null : mocks.loadProfileRecord(state.activeProfileId),
   selectRecordList: () => [],
   selectRecordSummary: () => null,
   selectRevisions: () => [],
@@ -81,10 +83,6 @@ function makeProfile(): StyleProfile {
   };
 }
 
-/**
- * A record whose current draft is `current`, replaying `earlier` as prior draft
- * saves so the audit trail carries real revision numbers.
- */
 /**
  * A record whose draft is `current`, replaying `earlier` as prior draft saves
  * so the audit trail carries real revision numbers. With no `earlier`, the
@@ -270,7 +268,7 @@ describe("ProfileEditor", () => {
 
     await user.click(lastByRole("button", { name: "New profile" }));
 
-    expect(inputByValue(document.body, "Untitled style profile")).toBeInTheDocument();
+    expect(inputByValue(document.body, "Untitled profile")).toBeInTheDocument();
     expect(screen.getByText(/This profile is not saved yet/)).toBeInTheDocument();
     expect(lastByRole("button", { name: "Save draft" })).toBeDisabled();
     expect(mocks.saveProfileRecord).not.toHaveBeenCalled();
@@ -279,9 +277,7 @@ describe("ProfileEditor", () => {
       screen.getByRole("combobox", { name: (name) => name.startsWith("Saved profiles") }),
     );
     expect(screen.getByRole("option", { name: /Saved profile/ })).toBeInTheDocument();
-    expect(
-      screen.queryByRole("option", { name: /Untitled style profile/ }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /Untitled profile/ })).not.toBeInTheDocument();
   });
 
   it("creates a record on the first save of an unsaved profile", async () => {
@@ -293,7 +289,7 @@ describe("ProfileEditor", () => {
     await user.click(lastByRole("button", { name: "New profile" }));
     // A fresh profile has no banned terms, so the name is the field that
     // distinguishes it from the default the button already produced.
-    const nameInput = inputByValue(document.body, "Untitled style profile");
+    const nameInput = inputByValue(document.body, "Untitled profile");
     await user.clear(nameInput);
     await user.type(nameInput, "Second profile");
     await user.click(lastByRole("button", { name: "Save draft" }));
@@ -463,7 +459,7 @@ describe("ProfileEditor", () => {
     expect(await screen.findByText("Discard unsaved profile changes?")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Discard changes", hidden: true }));
 
-    expect(inputByValue(document.body, "Untitled style profile")).toBeInTheDocument();
+    expect(inputByValue(document.body, "Untitled profile")).toBeInTheDocument();
   });
 
   it("restores an earlier revision as an unsaved draft without writing to persistence", async () => {

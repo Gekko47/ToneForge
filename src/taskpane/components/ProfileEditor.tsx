@@ -18,7 +18,12 @@ import {
   EXPERT_REPORT_NAME,
 } from "../../core/domain/expertReportProfile";
 import { editableProfile, updateDraft, type ProfileRecord } from "../../core/domain/ProfileRecord";
-import { revisionProfiles, selectAllProfiles } from "../../core/state/profileSelectors";
+import { hasStyle, withStyleOf } from "../../core/domain/profileHalves";
+import {
+  revisionProfiles,
+  selectActiveRecord,
+  selectAllProfiles,
+} from "../../core/state/profileSelectors";
 import VersionDiff from "./VersionDiff";
 import DeterministicStyleSections from "./DeterministicStyleSections";
 import StyleVariantSettings from "./StyleVariantSettings";
@@ -59,11 +64,9 @@ function dropdownValue(optionValue: string | undefined): string | null {
 
 function initialContext(): ProfileEditorState {
   const state = loadState();
-  const recordId = state.activeProfileId;
-  const record = recordId ? loadProfileRecord(recordId) : null;
+  const record = selectActiveRecord(state);
   const persisted = record ? editableProfile(record) : null;
-  const profile =
-    persisted ?? selectAllProfiles(state)[0] ?? createEmptyProfile("Untitled style profile");
+  const profile = persisted ?? createEmptyProfile("Untitled profile");
 
   return {
     baseProfile: profile,
@@ -199,13 +202,10 @@ export default function ProfileEditor({
   function patchDeterministicSections(next: DeterministicStyleProfile): void {
     setContext((prev) => {
       /*
-       * Built from the *current values*, not from `prev.baseProfile`.
-       *
-       * `patch` writes the flat controls into `values` and leaves `baseProfile`
-       * alone, so merging onto `baseProfile` silently reverted every typography
-       * and house-style edit the user had typed but not saved. Rebuilding through
-       * `buildCandidate` keeps those edits and replaces only the four deterministic
-       * sections the caller actually changed.
+       * Built from the *current values*, not from `prev.baseProfile`: `patch`
+       * writes the flat controls into `values` alone, so merging onto the base
+       * reverted every edit the user had typed but not saved. `buildCandidate`
+       * keeps those and replaces only the four sections the caller changed.
        */
       const fromValues = buildCandidate(prev.values, prev.baseProfile);
       const merged: StyleProfile = {
@@ -249,7 +249,7 @@ export default function ProfileEditor({
 
   async function createNewProfile(): Promise<void> {
     if (!(await confirmDiscardChanges())) return;
-    const profile = createEmptyProfile("Untitled style profile");
+    const profile = createEmptyProfile("Untitled profile");
     setContext((prev) => ({
       ...prev,
       baseProfile: profile,
@@ -299,7 +299,7 @@ export default function ProfileEditor({
       // never forge a revision, and VersionDiff shows content changes alone.
       const latest = prev.savedProfile ?? prev.draftBaseProfile;
       const restored: StyleProfile = {
-        ...snapshot,
+        ...withStyleOf(snapshot, latest),
         id: latest.id,
         revision: latest.revision,
         createdAt: latest.createdAt,
@@ -341,7 +341,9 @@ export default function ProfileEditor({
       // persists it, so saving again here would write the record twice.
       record = createProfileRecord(validation.profile.name, updatedAt, validation.profile);
     } else {
-      record = updateDraft(record, validation.profile, updatedAt).record;
+      // This page edits the style. The tone is whatever the stored draft now holds.
+      const current = editableProfile(record) ?? validation.profile;
+      record = updateDraft(record, withStyleOf(validation.profile, current), updatedAt).record;
       saveProfileRecord(record);
     }
     adoptRecord(record, updatedAt);
@@ -403,19 +405,17 @@ export default function ProfileEditor({
   return (
     <div>
       {dialog}
-      {/*
-        No heading here.
-
-        The editor used to open with its own `<h1>Style Profile</h1>`, directly
-        under the page's `<h1>Deterministic Style</h1>`. Two competing
-        h1s on one screen, the second naming the same thing less precisely, and
-        a page header that is the one the navigation and the tests address. The
-        page owns the heading; a component embedded in it does not add another.
-      */}
+      {/* No heading here: the page owns the one `h1`. */}
 
       {recordId === null ? (
         <Notice intent="info">
           This profile is not saved yet. Change its name or a setting, then save it.
+        </Notice>
+      ) : null}
+
+      {recordId !== null && !hasStyle(baseProfile) ? (
+        <Notice intent="info">
+          This profile has no style yet. Change a setting, then save it.
         </Notice>
       ) : null}
 

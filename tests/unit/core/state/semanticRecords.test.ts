@@ -10,16 +10,18 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
-  createSemanticProfileRecord,
+  createProfileRecord,
+  createProfileRecordFrom,
   loadSemanticReviewOutcomes,
   loadSemanticSampleEvidence,
   loadState,
-  saveSemanticProfileRecord,
+  removeProfile,
   saveSemanticReviewOutcome,
   saveSemanticSampleEvidence,
+  updateGovernancePolicy,
 } from "../../../../src/core/state/persistence";
 import { createEmptyProfile } from "../../../../src/core/domain/StyleProfile";
-import { createRecord, newProfileId } from "../../../../src/core/domain/ProfileRecord";
+import { newProfileId } from "../../../../src/core/domain/ProfileRecord";
 import {
   SEMANTIC_REVIEW_OUTCOME_CAP,
   type SemanticReviewOutcome,
@@ -152,27 +154,44 @@ describe("semantic sample evidence and review outcomes", () => {
     ).toThrow();
   });
 
-  it("keeps the semantic namespace across a reload, rather than dropping it", () => {
-    // The defect this phase found: `readCurrentState` hard-coded the semantic
-    // namespace empty, so a profile learned with Learn Style was written and then
-    // silently discarded at the next load, at every state version. Learn, reload,
-    // and the tab was empty again with nothing saying why.
-    const id = newProfileId();
-    saveSemanticProfileRecord(
-      createRecord(id, "Learned style", NOW, createEmptyProfile("Learned style"), "semantic"),
-    );
+  it("keeps a learned tone across a reload, rather than dropping it", () => {
+    // Every state version once wrote a learned profile and then silently
+    // discarded it at the next load, with nothing saying why.
+    const tone = createEmptyProfile("Learned style", 1, "semantic");
+    const { id } = createProfileRecord("Learned style", NOW, tone);
 
-    expect(loadState().semanticProfileRecords[id]).toBeDefined();
+    expect(loadState().profileRecords[id]?.draft?.kind).toBe("semantic");
   });
 
-  it("creates a semantic profile active by default, and inactive on request", () => {
-    // Two controls the specification §11 learned-profile review requires, which
-    // were one control until P1. The default preserves every existing caller.
-    const active = createSemanticProfileRecord("Active", NOW);
-    expect(loadState().activeSemanticProfileId).toBe(active.id);
+  it("gives no policy to a tone-only profile, so everything stays protected", () => {
+    const tone = createEmptyProfile("Learned style", 1, "semantic");
+    const { id } = createProfileRecord("Learned style", NOW, tone);
 
-    const inactive = createSemanticProfileRecord("Inactive", NOW, undefined, { activate: false });
-    expect(loadState().activeSemanticProfileId).toBe(active.id);
-    expect(loadState().semanticProfileRecords[inactive.id]).toBeDefined();
+    expect(loadState().governanceProfiles[id]).toBeUndefined();
+  });
+
+  it("brings protection along when a profile is made from another", () => {
+    const source = createProfileRecord("House", NOW, createEmptyProfile("House"));
+    const policy = loadState().governanceProfiles[source.id]!;
+    updateGovernancePolicy(source.id, {
+      ...policy,
+      protection: { ...policy.protection, protectFootnotes: true },
+    });
+    const made = createProfileRecordFrom(source.id, "Second", NOW, createEmptyProfile("Second"));
+
+    const copied = loadState().governanceProfiles[made.id]!;
+    expect(copied.protection.protectFootnotes).toBe(true);
+    expect(copied.id).toBe(made.id);
+    expect(copied.style.id).toBe(made.id);
+  });
+
+  it("deletes a profile's sample evidence with it, and nobody else's", () => {
+    const first = createProfileRecord("First", NOW, createEmptyProfile("First"));
+    const second = createProfileRecord("Second", NOW, createEmptyProfile("Second"));
+    saveSemanticSampleEvidence(evidence({ id: first.id }));
+    saveSemanticSampleEvidence(evidence({ id: second.id }));
+    removeProfile(first.id);
+
+    expect(Object.keys(loadState().semanticSampleEvidence)).toEqual([second.id]);
   });
 });

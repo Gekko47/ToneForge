@@ -8586,3 +8586,38 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   [`useFocusKeeper.test.tsx`](../tests/unit/taskpane/shell/useFocusKeeper.test.tsx),
   [`announcementSpeech.test.tsx`](../tests/unit/taskpane/shell/announcementSpeech.test.tsx), and the run in
   [`accessibility.md`](accessibility.md).
+
+## ADR-0194 — One profile holds style, tone and protection
+
+- **Status**: Accepted (2026-12-27). The owner decided that Style and Tone profiles become one. Seen in a browser with a
+  made-up set of saved data. Not tried in Word or with anybody's real saved profiles, and no gate is closed.
+- **Context**: Style and Tone profiles were stored in two maps, each with its own profile in use, history and picker.
+  Protection belonged only to Style. Changing one did not change the other, and the header named a different profile on
+  each tab.
+- **Decision**:
+  1. **One map, one profile in use.** State v18 keeps `profileRecords` and `activeProfileId`. `semanticProfileRecords` and
+     `activeSemanticProfileId` are gone.
+  2. **`StyleProfile.kind` says which halves are set**: `deterministic` is style only, `semantic` is tone only, and
+     `combined` is both. Code asks through [`profileHalves.ts`](../src/core/domain/profileHalves.ts). A half that is not
+     set is never reviewed against, and is never shown as if its defaults were choices.
+  3. **The pair in use becomes one profile**, with the Style profile's name and id. Every other profile stays, with its
+     other half not set. If no Style profile was chosen, the first is used, as reviews already did.
+  4. **Both histories are kept in one list**, by date, each entry marked "Style" or "Tone". Revision numbers start above
+     both old ones, so a change approved earlier can never match a new number. Unpublished changes stay unpublished.
+  5. **The old saved copy is removed only after the new one is written and read back.** A record that cannot be joined is
+     kept as it was.
+  6. **Each tab saves only its own half.** A blank tone goes into the profile in use when it has none. Otherwise it is a
+     new profile with the same style and protection.
+  7. **Permissions are not touched.** No consent is added, removed or derived.
+- **Consequences**:
+  - Tone and Selection now follow the protection of the profile in use. Before, they followed the defaults.
+  - A profile with a tone and no style has no protection choices. Everything stays protected until its style is set.
+  - Publishing, activating or going back applies to style and tone together.
+  - The next save after the move applies the ordinary limit on history: the newest 20 changes and every published version.
+  - An older version of the add-in cannot read the new copy, and starts as if new.
+  - The page still has two editors and its older words. The one Profile page is the next stage.
+- **Evidence**: [`profileJoin.test.ts`](../tests/unit/core/state/profileJoin.test.ts),
+  [`profileJoinBudget.test.ts`](../tests/unit/core/state/profileJoinBudget.test.ts) (worst case 122,900 bytes, limit
+  262,144), [`semanticRecords.test.ts`](../tests/unit/core/state/semanticRecords.test.ts),
+  [`persistenceOffice.test.ts`](../tests/unit/core/state/persistenceOffice.test.ts) and
+  [`SemanticStyle.saving.test.tsx`](../tests/unit/taskpane/pages/SemanticStyle.saving.test.tsx).

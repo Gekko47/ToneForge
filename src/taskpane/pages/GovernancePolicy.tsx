@@ -17,9 +17,9 @@ export interface GovernancePolicyProps {
  * which need a person?". They are edited together often, but a user looking
  * for one does not want to scroll past the other to find it.
  *
- * The empty state is deliberate. A policy is seeded by `saveProfileRecord`, so
- * a missing record means there is nothing to govern — saying so is better than
- * rendering a disabled form that looks like a failure.
+ * The empty states are deliberate. A policy is seeded when a profile gets a
+ * style, so before that there is nothing to edit and everything is protected.
+ * Saying so is better than a disabled form that looks like a failure.
  */
 export default function GovernancePolicy({
   onOpenProfile,
@@ -44,12 +44,18 @@ export default function GovernancePolicy({
 
   return (
     <div data-page="governance-policy">
-      {context.record === null || policy === null ? (
+      {policy === null ? (
         <section aria-labelledby="governance-empty-heading">
-          <h2 id="governance-empty-heading">No profile yet</h2>
-          <p className="tf-sub">Protection is part of a profile.</p>
+          <h2 id="governance-empty-heading">
+            {context.record === null ? "No profile yet" : "Everything is protected"}
+          </h2>
+          <p className="tf-sub">
+            {context.record === null
+              ? "Protection is part of a profile."
+              : "Set this profile's style to choose what may be changed."}
+          </p>
           <Button appearance="primary" onClick={onOpenProfile}>
-            Add a profile
+            {context.record === null ? "Add a profile" : "Set the style"}
           </Button>
         </section>
       ) : (

@@ -17,6 +17,7 @@
 
 import { countComparedProtected, keptOutsideProtectedText } from "./protectedFindings";
 import { deterministicProfileOf, type StyleProfile } from "../../core/domain/StyleProfile";
+import { hasStyle } from "../../core/domain/profileHalves";
 import { resolveResolvedPolicy, type ResolvedPolicy } from "../../core/domain/ResolvedPolicy";
 import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
 import type { Finding } from "../../core/domain/Finding";
@@ -446,10 +447,8 @@ function resolveExaminedNodeIds(
 }
 
 function assertDeterministicProfile(profile: StyleProfile): void {
-  if (profile.kind !== "deterministic") {
-    throw new Error(
-      `runDeterministicReview requires a deterministic profile; "${profile.kind}" belongs to Semantic Review`,
-    );
+  if (!hasStyle(profile)) {
+    throw new Error("runDeterministicReview requires a deterministic profile with a style");
   }
 }
 

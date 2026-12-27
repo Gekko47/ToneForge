@@ -16,7 +16,7 @@ model, so treat behaviour in your copy of Word as unconfirmed.
 | **Settings**    | **AI** connection and permissions, **General** choices, and **Help**         |
 
 The menu lists all four, and the first three are also on Word's ribbon. The name at the top right is the profile in use;
-press it to open it.
+press it to open it. Choosing, publishing or deleting a profile covers its style and its tone together.
 
 A **red** bar marks what to fix first and an **amber** bar what is worth a look. In a quoted passage, the words that differ
 are highlighted and bold.
@@ -71,6 +71,10 @@ with common choices for a report used in legal proceedings and puts it in use. E
 changed. It does not show that a report meets any court's rules. To insist on one form of a hyphenated word, add it to
 your preferred terms.
 
+One profile holds both your style and your tone. If you had one of each, the two in use have been joined under the
+name of the style, and your other profiles are still in the list. Both histories are kept: open **Show every change**. To
+keep two voices with the same house style, press **New profile, blank tone** on the **Tone** tab.
+
 To adjust the Tone checks on your computer, open **Profile**, **Tone** and then **Expert reports**. You can allow a word,
 choose which sections should hold no opinion, and say that your instructions ask for legal conclusions. **Words to avoid
 for tone** adds your own.
@@ -105,7 +109,7 @@ same sentence; neither replaces the other.
   is true.
 - **No automatic rewriting.**
 - **It does not read footnotes unless you ask.** In **Profile**, **Protection**, turn on **Check footnotes against the text**. It
-  needs a Style profile. Each footnote and endnote is then compared with the sentence that holds its mark: sums,
+  needs a profile with a style. Each footnote and endnote is then compared with the sentence that holds its mark: sums,
   sources, references, quotations and pointers to other notes. This happens on your computer. Notes are never
   changed. Whether an explanation can be right together with its sentence needs AI. If you have also allowed
   **Substance**, those explanatory notes are sent with the text, and the line beside **Send** says how many. After

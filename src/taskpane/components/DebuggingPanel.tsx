@@ -16,15 +16,13 @@ import { useShellAnnouncer } from "../shell/announcementContext";
 import { isTrackedEditingEnabled, prepareReformatHost } from "../../reformat";
 import { formatDiagnostics, probeOfficeRuntime } from "../../shared/office/diagnostics";
 import { loadState } from "../../core/state/persistence";
+import { selectActiveProfile } from "../../core/state/profileSelectors";
 import { isDecisionRoleConfigured, isGeneralRoleConfigured } from "../settings/providerComposition";
 import type { SemanticFailureCode } from "../../analysis/semantic/failures";
 import { humanise } from "../findingLabels";
 import { diagnoseSituation, type TroubleshootingInput } from "../troubleshooting/checks";
 
-/**
- * Re-exported for the surface that renders these, so a caller does not have to
- * know that the registry moved out of this component.
- */
+/** Re-exported so a caller need not know the registry moved out of this component. */
 export type { TroubleshootingNote } from "../troubleshooting/checks";
 
 const useStyles = makeStyles({
@@ -141,7 +139,7 @@ function currentInput(input: {
     autoScan: state.settings.autoScan,
     trackedEditing: input.trackedEditing,
     coverage: input.coverage,
-    semanticProfileActive: state.activeSemanticProfileId !== null,
+    semanticProfileActive: selectActiveProfile(state, "semantic") !== null,
     providerConfigured: isGeneralRoleConfigured(state),
     rawTextConsent: state.settings.semanticOptIn,
     acceptBlocker: input.acceptBlocker,

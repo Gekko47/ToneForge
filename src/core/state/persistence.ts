@@ -28,6 +28,7 @@ import {
   ProfileRecordSchema,
   type ProfileRecord,
 } from "../domain/ProfileRecord";
+import { hasStyle } from "../domain/profileHalves";
 import {
   IgnoredFindingSchema,
   ReviewedFindingSchema,
@@ -48,29 +49,12 @@ import { CURRENT_STATE_VERSION, migrate } from "./migration";
 
 const StateSchema = z.object({
   version: z.number().int().nonnegative().default(CURRENT_STATE_VERSION),
+  /** v18. Every profile, whichever halves it holds: style, tone or both. */
   profileRecords: z.record(z.string().uuid(), ProfileRecordSchema).default({}),
   activeProfileId: z.string().uuid().nullable().default(null),
   governanceProfiles: z.record(z.string().uuid(), GovernanceProfileSchema).default({}),
   governanceHistory: z.record(z.string().uuid(), z.array(GovernanceProfileSchema)).default({}),
   activeGovernanceProfileId: z.string().uuid().nullable().default(null),
-  /**
-   * Semantic style profiles: tone, voice, register, and learned style.
-   *
-   * A **separate map**, not a second entry in `profileRecords` under a composite
-   * key. The keys of `profileRecords` are uuids validated by
-   * `z.string().uuid()`; a `"deterministic:<uuid>"` key would fail that check and
-   * would have to weaken the schema for every existing consumer. Two maps keep
-   * both namespaces uuid-keyed and independently addressable.
-   */
-  semanticProfileRecords: z.record(z.string().uuid(), ProfileRecordSchema).default({}),
-  /**
-   * The active semantic profile, or null when the user has not created one.
-   *
-   * Null is a real state, not a missing field: the Semantic Style Review tab has
-   * nothing to act on until Learn Style runs, and it must say so rather than
-   * silently falling back to the deterministic profile.
-   */
-  activeSemanticProfileId: z.string().uuid().nullable().default(null),
   /**
    * Findings the user chose to ignore, keyed by fingerprint.
    *
@@ -215,8 +199,9 @@ const StateSchema = z.object({
 
 export type PersistedState = z.infer<typeof StateSchema>;
 
-const STORAGE_KEY = "ToneForge.State.v17";
+const STORAGE_KEY = "ToneForge.State.v18";
 const LEGACY_STORAGE_KEYS = [
+  "ToneForge.State.v17",
   "ToneForge.State.v16",
   "ToneForge.State.v15",
   "ToneForge.State.v14",
@@ -310,11 +295,28 @@ function getRoamingSettings(): Record<string, unknown> | null {
   }
 }
 
+function saveFailed(result: unknown): boolean {
+  return (result as { status?: unknown } | undefined)?.status === "failed";
+}
+
+/**
+ * Whether what is now stored is what was written, and loads.
+ *
+ * An older copy is removed only after this, so a write that was refused or cut
+ * short leaves the settings where they can still be found.
+ */
+function readsBack(stored: unknown, written: string): boolean {
+  if (stored !== written) return false;
+  const value = parsePersistedValue(stored);
+  return value !== null && StateSchema.safeParse(migrate(value)).success;
+}
+
 async function setRoamingSettingsAsync(value: Record<string, unknown>): Promise<void> {
   const office = (
     globalThis as unknown as {
       Office?: {
         roamingSettings?: {
+          get: (k: string) => unknown;
           set: (k: string, v: unknown) => void;
           remove?: (k: string) => void;
           saveAsync: (cb?: (result: unknown) => void) => void;
@@ -324,11 +326,19 @@ async function setRoamingSettingsAsync(value: Record<string, unknown>): Promise<
   ).Office;
   const settings = office?.roamingSettings;
   if (!settings) return;
-  settings.set(STORAGE_KEY, JSON.stringify(value));
-  LEGACY_STORAGE_KEYS.forEach((key) => settings.remove?.(key));
+  const text = JSON.stringify(value);
+  settings.set(STORAGE_KEY, text);
   await new Promise<void>((resolve) => {
     try {
-      settings.saveAsync(() => resolve());
+      settings.saveAsync((result) => {
+        const old = LEGACY_STORAGE_KEYS.filter((key) => typeof settings.get(key) === "string");
+        if (old.length > 0 && !saveFailed(result) && readsBack(settings.get(STORAGE_KEY), text)) {
+          old.forEach((key) => settings.remove?.(key));
+          settings.saveAsync(() => resolve());
+        } else {
+          resolve();
+        }
+      });
     } catch {
       resolve();
     }
@@ -389,8 +399,12 @@ function getLocalStorage(): Record<string, unknown> | null {
 function setLocalStorage(value: Record<string, unknown>): void {
   try {
     const storage = getSafeStorage();
-    storage.setItem(STORAGE_KEY, JSON.stringify(value));
-    LEGACY_STORAGE_KEYS.forEach((key) => storage.removeItem(key));
+    const text = JSON.stringify(value);
+    storage.setItem(STORAGE_KEY, text);
+    const old = LEGACY_STORAGE_KEYS.filter((key) => storage.getItem(key) !== null);
+    if (old.length > 0 && readsBack(storage.getItem(STORAGE_KEY), text)) {
+      old.forEach((key) => storage.removeItem(key));
+    }
   } catch (err: unknown) {
     /*
      * Logged rather than swallowed.
@@ -561,6 +575,9 @@ function appendGovernanceSnapshot(
  * the record's style; when it already exists, the wrapped style snapshot is
  * refreshed to match the record's effective profile (the active published
  * version, else the draft), so governance never cites an unpublished draft.
+ *
+ * A profile with no style yet gets no policy: apply then protects everything,
+ * and a default policy would quietly allow more than the author has seen.
  */
 export function saveProfileRecord(record: ProfileRecord): void {
   const state = loadState();
@@ -568,7 +585,7 @@ export function saveProfileRecord(record: ProfileRecord): void {
   state.profileRecords[parsed.id] = parsed;
 
   const style = effectiveProfile(parsed);
-  if (style) {
+  if (style !== null && hasStyle(style)) {
     const existing = state.governanceProfiles[parsed.id];
     const nextGovernance = existing
       ? GovernanceProfileSchema.parse({ ...existing, style })
@@ -638,6 +655,32 @@ export function createProfileRecord(name: string, now: string, seed?: StyleProfi
   return record;
 }
 
+/**
+ * Create a profile from another one, bringing its protection with it.
+ *
+ * Without that, starting a second voice for the same documents would put the
+ * default protection in place of the author's own.
+ */
+export function createProfileRecordFrom(
+  sourceId: string,
+  name: string,
+  now: string,
+  seed: StyleProfile,
+): ProfileRecord {
+  const record = createProfileRecord(name, now, seed);
+  const state = loadState();
+  const source = state.governanceProfiles[sourceId];
+  const own = state.governanceProfiles[record.id];
+  if (source === undefined || own === undefined) return record;
+  const { rules, scope, protection, editorial } = source;
+  const policy = { ...own, rules, scope, protection, editorial };
+  state.governanceProfiles[record.id] = policy;
+  state.governanceHistory[record.id] = [policy];
+  saveState(state);
+  return record;
+}
+
+/** Delete a profile, both halves, with its protection, history and evidence. */
 export function removeProfile(id: string): void {
   const state = loadState();
   const nextRecords = { ...state.profileRecords };
@@ -649,6 +692,9 @@ export function removeProfile(id: string): void {
   const nextGovernanceProfiles = { ...state.governanceProfiles };
   delete nextGovernanceProfiles[id];
   state.governanceProfiles = nextGovernanceProfiles;
+  const nextEvidence = { ...state.semanticSampleEvidence };
+  delete nextEvidence[id];
+  state.semanticSampleEvidence = nextEvidence;
   if (state.activeProfileId === id) state.activeProfileId = null;
   if (state.activeGovernanceProfileId === id) state.activeGovernanceProfileId = null;
   saveState(state);
@@ -658,62 +704,6 @@ export function setActiveProfile(id: string | null): void {
   const state = loadState();
   state.activeProfileId = id;
   saveState(state);
-}
-
-// ---------------------------------------------------------------------------
-// Semantic namespace writers
-//
-// Deliberately separate functions rather than a `kind` parameter on the
-// deterministic ones. `saveProfileRecord` seeds a governance profile for every
-// record it writes, and that must **not** happen here: governance policy is a
-// single thing that governs all three engines, keyed by the deterministic style
-// profile. A second policy seeded from a semantic record would be a second
-// source of truth for what the consistency engine is allowed to touch.
-// ---------------------------------------------------------------------------
-
-/**
- * Persist a semantic profile record. Does not seed or refresh governance.
- *
- * The asymmetry with `saveProfileRecord` is the point: the governance tab
- * edits one policy, and this namespace is governed by it rather than owning one.
- */
-export function saveSemanticProfileRecord(record: ProfileRecord): void {
-  const state = loadState();
-  const parsed = ProfileRecordSchema.parse({ ...record, kind: "semantic" });
-  state.semanticProfileRecords[parsed.id] = parsed;
-  saveState(state);
-}
-
-/** Read a semantic profile record, or null when it does not exist. */
-export function loadSemanticProfileRecord(id: string): ProfileRecord | null {
-  return loadState().semanticProfileRecords[id] ?? null;
-}
-
-/**
- * Create and persist a new semantic profile record.
- *
- * **`activate` defaults to true, and that default is the behaviour being
- * changed.** It used to activate unconditionally, which made "Save" and "Save
- * and set active" the same control — and the specification's §11 learned-profile
- * review requires them to be different: a user who has learned a second profile
- * from a pasted sample must be able to look at it without the review pipeline
- * switching to it underneath them.
- *
- * Defaulting to `true` rather than `false` keeps every existing caller correct
- * without being edited. A new flag on a public writer is the kind of change that
- * silently alters behaviour at the call sites nobody looked at, and the cost of
- * guarding that is one boolean at four call sites.
- */
-export function createSemanticProfileRecord(
-  name: string,
-  now: string,
-  seed?: StyleProfile,
-  options: { activate?: boolean } = {},
-): ProfileRecord {
-  const record = createRecord(newProfileId(), name, now, seed, "semantic");
-  saveSemanticProfileRecord(record);
-  if (options.activate ?? true) setActiveSemanticProfile(record.id);
-  return record;
 }
 
 /**
@@ -755,35 +745,6 @@ export function saveSemanticReviewOutcome(outcome: SemanticReviewOutcome): void 
 /** Every recorded semantic review outcome, oldest first. */
 export function loadSemanticReviewOutcomes(): SemanticReviewOutcome[] {
   return loadState().semanticReviewOutcomes;
-}
-
-/**
- * Choose the active semantic profile, or null when there is none.
- *
- * Null is a real state the Semantic Style Review tab has to render: with no
- * profile there is no style to apply, and falling back to the deterministic one
- * would rewrite a paragraph against typography rules.
- */
-export function setActiveSemanticProfile(id: string | null): void {
-  const state = loadState();
-  if (id !== null && state.semanticProfileRecords[id] === undefined) {
-    throw new Error(`setActiveSemanticProfile: no semantic profile record for "${id}"`);
-  }
-  state.activeSemanticProfileId = id;
-  saveState(state);
-}
-
-/**
- * Delete a semantic profile record, clearing the active id when it pointed here.
- */
-export function removeSemanticProfile(id: string): void {
-  const state = loadState();
-  if (state.semanticProfileRecords[id] === undefined) return;
-  const next = { ...state.semanticProfileRecords };
-  delete next[id];
-  state.semanticProfileRecords = next;
-  if (state.activeSemanticProfileId === id) state.activeSemanticProfileId = null;
-  saveState(state);
 }
 
 /**

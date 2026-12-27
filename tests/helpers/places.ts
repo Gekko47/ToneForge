@@ -3,10 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { placeOf, type TaskPaneDestination } from "../../src/taskpane/routes";
 
 /**
- * Pages load lazily, and Fluent generates styles on first mount. One second is not enough
- * under coverage instrumentation, so the wait is stated once.
+ * Pages load lazily, and Fluent generates styles on first mount. Full review
+ * alone can take 5 seconds when it is first, so this is the suite's own wait (`tests/setup.ts`).
  */
-export const LAZY_PAGE = { timeout: 5000 } as const;
+export const LAZY_PAGE = { timeout: 20_000 } as const;
 
 /** The page's own body, not the header, which arrives before it. */
 export const PAGE_BODY: Readonly<Record<TaskPaneDestination, string>> = {

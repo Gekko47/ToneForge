@@ -1,12 +1,12 @@
-import { selectGovernancePolicy } from "../core/state/profileSelectors";
-import { loadProfileRecord, loadState } from "../core/state/persistence";
+import { selectActiveRecord, selectGovernancePolicy } from "../core/state/profileSelectors";
+import { loadState } from "../core/state/persistence";
 import type { GovernanceProfile } from "../core/domain/GovernanceProfile";
 import type { ProfileRecord } from "../core/domain/ProfileRecord";
 
 export interface ActiveGovernanceContext {
   /** The active profile record, or null when no profile is active. */
   readonly record: ProfileRecord | null;
-  /** The policy governing `record`, or null when there is no record to govern. */
+  /** The policy governing `record`, or null when it has none: everything is then protected. */
   readonly policy: GovernanceProfile | null;
 }
 
@@ -22,7 +22,7 @@ export interface ActiveGovernanceContext {
  */
 export function readActiveGovernanceContext(): ActiveGovernanceContext {
   const state = loadState();
-  const record = state.activeProfileId === null ? null : loadProfileRecord(state.activeProfileId);
+  const record = selectActiveRecord(state);
   return {
     record,
     policy: record === null ? null : selectGovernancePolicy(state, record.id),

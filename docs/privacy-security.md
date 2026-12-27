@@ -8,7 +8,7 @@ security posture and known limitations.
 
 - **Credentials**: API keys are not ordinary settings, the Settings form never
   persists one (no field in `LlmSettingsDraft` or `ProviderConnection` can hold
-  a key), and keys are not compiled into Webpack browser assets. State v17 (the
+  a key), and keys are not compiled into Webpack browser assets. State v18 (the
   v16 migration and later) removes legacy `openAiApiKey` values and purges older
   storage records while preserving user consent; retained profile snapshots are
   hash-verified deltas against one base profile per record and still contain no
@@ -50,7 +50,7 @@ security posture and known limitations.
   `semanticOptIn` for Selected-text review, `consistencyReviewConsent` for
   Substance (cross-report consistency), and `toneReviewConsent` for Tone. All
   default to `false`, none is derived from another, and disabling one never
-  enables another (introduced in state v16, preserved in state v17). The retired
+  enables another (introduced in state v16, preserved since). The retired
   spot and full-document consent flags are migration-only (ADR-0055).
 - **Consent record**: every grant and revoke writes the latest
   `{ action, at, via }` for that feature into `aiConsentRecord` (`via` is

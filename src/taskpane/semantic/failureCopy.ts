@@ -60,8 +60,8 @@ const COPY: Readonly<Record<SemanticFailureCode, SemanticFailureCopy>> = {
     recovery: OPEN_SETTINGS("Open AI settings"),
   },
   E_INPUT_NO_PROFILE: {
-    message: "There is no tone profile to compare with yet.",
-    recovery: { kind: "open-semantic-style", label: "Open tone profile" },
+    message: "No tone is set to compare with yet.",
+    recovery: { kind: "open-semantic-style", label: "Set the tone" },
   },
   E_INPUT_NO_SELECTION: {
     message: "Select the paragraph or text you want ToneForge to review.",

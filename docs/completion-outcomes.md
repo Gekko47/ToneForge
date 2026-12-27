@@ -565,23 +565,23 @@ FULL REVIEW                         PROFILE
 
 ### Profile: one way to set up and use
 
-| ID     | Outcome                                                                                                                                                                  | Today                                       |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------- |
-| UX-P1  | One profile holds style, tone and protection, with one picker and one name                                                                                               | Not built: two systems                      |
-| UX-P2  | Three ways to start, the same for everything: from this document, from a sample, or blank. Style is learned on the computer; tone wording is added by AI only if allowed | Partly built: Tone only                     |
-| UX-P3  | Learning shows what it found as the same rows, each kept or changed, before anything is used                                                                             | Partly built                                |
-| UX-P4  | Each row shows its current value, so a profile reads at a glance without opening sections                                                                                | Not built                                   |
-| UX-P5  | Every setting lives in one place; "Not set" always means "not checked against a house rule"                                                                              | Partly built: numbers and spacing are split |
-| UX-P6  | Three verbs only: **Use now** (saves a version and applies it), **Undo** (unsaved changes), **Go back to this version**                                                  | Not built: six verbs                        |
-| UX-P7  | Edits are kept as a draft, and never affect a review until _Use now_                                                                                                     | Partly built                                |
-| UX-P8  | History is one list with date, what changed, and one button                                                                                                              | Partly built: up to four views              |
-| UX-P9  | Rename, copy and delete work for every profile                                                                                                                           | Partly built                                |
-| UX-P10 | A choice made on a finding can be saved to the profile there, and changing the profile re-checks the document                                                            | Partly built                                |
+| ID     | Outcome                                                                                                                                                                  | Today                                                                                                     |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| UX-P1  | One profile holds style, tone and protection, with one picker and one name                                                                                               | Partly built: one profile and one name (ADR-0194). Style and Tone still have separate pickers and editors |
+| UX-P2  | Three ways to start, the same for everything: from this document, from a sample, or blank. Style is learned on the computer; tone wording is added by AI only if allowed | Partly built: Tone only                                                                                   |
+| UX-P3  | Learning shows what it found as the same rows, each kept or changed, before anything is used                                                                             | Partly built                                                                                              |
+| UX-P4  | Each row shows its current value, so a profile reads at a glance without opening sections                                                                                | Not built                                                                                                 |
+| UX-P5  | Every setting lives in one place; "Not set" always means "not checked against a house rule"                                                                              | Partly built: a half that is not set is never checked; numbers and spacing are split                      |
+| UX-P6  | Three verbs only: **Use now** (saves a version and applies it), **Undo** (unsaved changes), **Go back to this version**                                                  | Not built: six verbs                                                                                      |
+| UX-P7  | Edits are kept as a draft, and never affect a review until _Use now_                                                                                                     | Partly built                                                                                              |
+| UX-P8  | History is one list with date, what changed, and one button                                                                                                              | Partly built: up to four views                                                                            |
+| UX-P9  | Rename, copy and delete work for every profile                                                                                                                           | Partly built                                                                                              |
+| UX-P10 | A choice made on a finding can be saved to the profile there, and changing the profile re-checks the document                                                            | Partly built                                                                                              |
 
-**Moving saved profiles safely:** today Style and Tone profiles are stored separately (`profileRecords`,
-`semanticProfileRecords`), each with its own history. The active pair joins into one. Every other profile becomes its own
-combined profile with the missing half "Not set". Nothing is deleted, names and history are kept, and the old copy stays
-until the new one has been read back. It passes when 0 settings are lost across saved data from every earlier version.
+**Moving saved profiles safely:** built on 27 December 2026 ([ADR-0194](decision-log.md)). The active pair joins into one. Every other
+profile stays, with the missing half "Not set". Nothing is deleted, names and history are kept, and the old copy stays until
+the new one has been read back. It passes when 0 settings are lost across saved data from every earlier version. Automated
+tests and a browser run pass with made-up data. Real saved profiles in Word have not been tried.
 
 ### Words and tooltips
 

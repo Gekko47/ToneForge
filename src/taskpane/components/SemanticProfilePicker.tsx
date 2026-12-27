@@ -1,14 +1,10 @@
 /**
- * SemanticProfilePicker — choose, create, and delete semantic profiles.
+ * SemanticProfilePicker — choose, create, and delete profiles from the Tone tab.
  *
- * The persistence layer already had every writer this needs —
- * `selectKindRecordList`, `setActiveSemanticProfile`, `createSemanticProfileRecord`,
- * `removeSemanticProfile` — and none of them had a caller. The Semantic tab could
- * only ever show the one profile Learn Style had just made, so a user who wanted
- * a second voice, or wanted to start from a blank profile rather than a sample,
- * had no way to get there and no way to undo one they did not want.
+ * It lists every profile, not only those with a tone: there is one profile in
+ * use, and choosing here changes its style and protection too (ADR-0194).
  *
- * "Create empty" is not a convenience. Learn Style requires a sample that passes
+ * "Start blank" is not a convenience. Learn Style requires a sample that passes
  * the quality gate, so without it the tab is unreachable for anyone whose
  * document is too short, and the one route in runs a model over their prose.
  */
@@ -18,10 +14,12 @@ import { useConfirmDialog } from "./common/ConfirmDialog";
 import type { ProfileSummary } from "../../core/state/profileSelectors";
 
 export interface SemanticProfilePickerProps {
-  /** Every semantic profile, newest activity first. */
+  /** Every profile, newest activity first. */
   records: ProfileSummary[];
   /** The profile currently in effect, or null when there is none. */
   activeId: string | null;
+  /** A blank tone goes into the profile in use, rather than into a new one. */
+  fillsCurrent: boolean;
   onSelect: (id: string) => void;
   onCreateEmpty: () => void;
   onDelete: (id: string) => void;
@@ -30,11 +28,20 @@ export interface SemanticProfilePickerProps {
 export default function SemanticProfilePicker({
   records,
   activeId,
+  fillsCurrent,
   onSelect,
   onCreateEmpty,
   onDelete,
 }: SemanticProfilePickerProps): React.ReactNode {
   const { confirm, dialog } = useConfirmDialog();
+  const actionsRef = React.useRef<HTMLDivElement>(null);
+  const [deleted, setDeleted] = React.useState<string | null>(null);
+
+  // The dialog hands focus back to the button that opened it, which went with
+  // the row, so it goes to the next control that is always here.
+  React.useEffect(() => {
+    if (deleted !== null) actionsRef.current?.querySelector("button")?.focus();
+  }, [deleted]);
 
   /*
    * Deleting a profile is destructive and irreversible, so it confirms first
@@ -45,24 +52,25 @@ export default function SemanticProfilePicker({
   async function confirmDelete(record: ProfileSummary): Promise<void> {
     const confirmed = await confirm({
       title: `Delete "${record.name}"?`,
-      message: "This removes the profile and its history. It cannot be undone.",
+      message: "This removes its style, tone, protection and history. It cannot be undone.",
       confirmLabel: "Delete profile",
       danger: true,
     });
     if (confirmed) {
       onDelete(record.id);
+      setDeleted(record.id);
     }
   }
 
   return (
     <section aria-labelledby="semantic-profiles-heading">
       {dialog}
-      <h2 id="semantic-profiles-heading">Tone profiles</h2>
+      <h2 id="semantic-profiles-heading">Profiles</h2>
 
       {records.length === 0 ? (
-        <p className="tf-sub">No tone profiles yet.</p>
+        <p className="tf-sub">No profiles yet.</p>
       ) : (
-        <ul aria-label="Tone profiles" className="tf-published-list">
+        <ul aria-label="Profiles" className="tf-published-list">
           {records.map((record) => {
             const active = record.id === activeId;
             return (
@@ -99,8 +107,10 @@ export default function SemanticProfilePicker({
         </ul>
       )}
 
-      <div className="tf-actions">
-        <Button onClick={onCreateEmpty}>Start blank</Button>
+      <div className="tf-actions" ref={actionsRef}>
+        <Button onClick={onCreateEmpty}>
+          {fillsCurrent ? "Start blank" : "New profile, blank tone"}
+        </Button>
       </div>
     </section>
   );

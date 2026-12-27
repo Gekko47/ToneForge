@@ -119,8 +119,6 @@ function baseState(withProfile: boolean): Record<string, unknown> {
     version: 15,
     profileRecords: withProfile ? { [record.id]: record } : {},
     activeProfileId: withProfile ? record.id : null,
-    semanticProfileRecords: {},
-    activeSemanticProfileId: null,
     ignoredFindings: [],
     reviewedFindings: [],
     governanceProfiles: {},

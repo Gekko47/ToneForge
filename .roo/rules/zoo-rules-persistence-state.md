@@ -16,17 +16,22 @@ credential.
 - `CURRENT_STATE_VERSION` in `src/core/state/migration.ts` and `STORAGE_KEY` in
   `src/core/state/persistence.ts` move together; earlier keys stay in
   `LEGACY_STORAGE_KEYS`. Read the values there; do not copy them into prose.
+- One map, `profileRecords`, holds every profile, and `activeProfileId` names the one in
+  use (state v18, ADR-0194). `StyleProfile.kind` says which halves are set:
+  `deterministic` style, `semantic` tone, `combined` both. Ask with `hasStyle` and
+  `hasTone` from `src/core/domain/profileHalves.ts`, never by comparing `kind`, and never
+  treat the defaults of a half that is not set as choices.
 - `ProfileRecord` is the single persisted store for a profile: one mutable draft,
   one full `baseProfile`, immutable published versions with explicit activation
   and restore-as-draft, and an append-only revision audit trail capped at the
   newest 20 plus every published revision. Published and revision snapshots are
   `ProfileSnapshotRef` deltas materialised through `materialiseProfile`; a
   `ChangePlan` cites the exact integer revision it was built from.
-- State v17 (`ADR-0169`) keeps the snapshot-delta codec in
-  `src/core/domain/profileSnapshot.ts` and dual-shape record schemas in
+- The snapshot-delta codec (`ADR-0169`, since state v17) is in
+  `src/core/domain/profileSnapshot.ts`, with dual-shape record schemas in
   `profileRecordSchema.ts`; `src/core/state/profileRecordMigration.ts` converts
   whole-snapshot v16 records in the shared normalisers and legacy builders.
-- `StyleProfile.variants` is an optional sparse root (state stays v17 here).
+- `StyleProfile.variants` is an optional sparse root.
   Family sections and fields are optional with no `.default(...)`; `resolveVariants`
   supplies defaults, writers delete fields/sections at default, and
   `tests/unit/core/state/variantSnapshotBudget.test.ts` guards zero default bytes,
@@ -34,7 +39,7 @@ credential.
   measured at v17) under the half-budget bound (D18). Never raise the 256 KB
   bound.
 - Ordinary state holds provider, model, broker configuration, and consent —
-  **never a key**. State v16 introduced and state v17 preserves three independent
+  **never a key**. State v16 introduced three independent
   consent flags (`semanticOptIn`, `consistencyReviewConsent`, `toneReviewConsent`,
   each default `false`) and `aiConsentRecord`, metadata-only latest
   `{ action, at, via }` per feature. The record is never a gate and holds no
@@ -65,6 +70,8 @@ A user must never see a startup crash because of bad state.
 `saveState()` writes to `Office.roamingSettings` when available and falls back to
 `localStorage`, always calling `saveAsync()` so changes survive add-in close.
 
+The superseded copy is removed only after the new one has been written and read back.
+
 ### 4. Credentials are stripped, not migrated
 
 Legacy `openAiApiKey` values are removed and legacy storage keys purged, while
@@ -83,5 +90,6 @@ saved as `""`.
 - [src/core/state/profileSelectors.ts](../../src/core/state/profileSelectors.ts) — pure projections
 - [src/core/domain/profileSnapshot.ts](../../src/core/domain/profileSnapshot.ts) — snapshot delta codec
 - [src/core/domain/profileRecordSchema.ts](../../src/core/domain/profileRecordSchema.ts) — v17 and v16 record schemas
+- [src/core/state/profileJoin.ts](../../src/core/state/profileJoin.ts) — joining the two stores, v17 to v18
 - [src/core/state/profileRecordMigration.ts](../../src/core/state/profileRecordMigration.ts) — dual-shape conversion
-- [docs/decision-log.md](../../docs/decision-log.md) — ADR-0007, ADR-0010, ADR-0015, ADR-0169
+- [docs/decision-log.md](../../docs/decision-log.md) — ADR-0007, ADR-0010, ADR-0015, ADR-0169, ADR-0194

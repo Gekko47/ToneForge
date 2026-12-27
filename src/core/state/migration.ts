@@ -35,8 +35,9 @@ import {
 } from "../domain/LlmRole";
 import { type PersistedState } from "./persistence";
 import { parseAiConsentRecord } from "./aiConsentRecord";
+import { joinSavedProfiles, type TwoStoreState } from "./profileJoin";
 
-export const CURRENT_STATE_VERSION = 17;
+export const CURRENT_STATE_VERSION = 18;
 
 const DEFAULT_SETTINGS: PersistedState["settings"] = {
   llmProvider: "mock",
@@ -86,10 +87,15 @@ export function migrate(raw: unknown): PersistedState {
 
   const obj = raw as Record<string, unknown>;
   const version = typeof obj.version === "number" ? obj.version : 0;
+  if (version === CURRENT_STATE_VERSION) return readJoinedState(obj);
+  const twoStores = migrateToV17(obj, version);
+  return twoStores === null ? defaultState() : joinSavedProfiles(twoStores);
+}
 
+/** The chain that ends with Style and Tone in separate stores; null when unknown. */
+function migrateToV17(obj: Record<string, unknown>, version: number): TwoStoreState | null {
   switch (version) {
     case 0:
-      return migrateLegacyToCurrent(obj);
     case 1:
     case 2:
     case 3:
@@ -117,11 +123,21 @@ export function migrate(raw: unknown): PersistedState {
       return migrateV15ToV16(obj);
     case 16:
       return migrateV16ToV17(obj);
-    case CURRENT_STATE_VERSION:
+    case 17:
       return readCurrentState(obj);
     default:
-      return defaultState();
+      return null;
   }
+}
+
+/** v18 keeps one map of profiles, so what an older build left beside it is dropped. */
+function readJoinedState(obj: Record<string, unknown>): PersistedState {
+  const {
+    semanticProfileRecords: _r,
+    activeSemanticProfileId: _a,
+    ...state
+  } = readCurrentState(obj);
+  return state;
 }
 
 function defaultState(): PersistedState {
@@ -129,8 +145,6 @@ function defaultState(): PersistedState {
     version: CURRENT_STATE_VERSION,
     profileRecords: {},
     activeProfileId: null,
-    semanticProfileRecords: {},
-    activeSemanticProfileId: null,
     ignoredFindings: [],
     reviewedFindings: [],
     deterministicReviewSession: null,
@@ -170,7 +184,7 @@ function defaultState(): PersistedState {
  * to say "learned before sample evidence was recorded" rather than to always have
  * something to show.
  */
-function migrateV13ToV14(obj: Record<string, unknown>): PersistedState {
+function migrateV13ToV14(obj: Record<string, unknown>): TwoStoreState {
   return {
     ...readCurrentState(obj),
     version: CURRENT_STATE_VERSION,
@@ -195,7 +209,7 @@ function migrateV13ToV14(obj: Record<string, unknown>): PersistedState {
  *    it to a general-only binding without a decision binding would silently
  *    disable adjudication. The user configures the decision role explicitly.
  */
-function migrateV14ToV15(obj: Record<string, unknown>): PersistedState {
+function migrateV14ToV15(obj: Record<string, unknown>): TwoStoreState {
   const current = readCurrentState(obj);
   return {
     ...current,
@@ -206,7 +220,7 @@ function migrateV14ToV15(obj: Record<string, unknown>): PersistedState {
 }
 
 /** v15 -> v16: Tone review's independent consent and the metadata-only consent record start clean. */
-function migrateV15ToV16(obj: Record<string, unknown>): PersistedState {
+function migrateV15ToV16(obj: Record<string, unknown>): TwoStoreState {
   const current = readCurrentState(obj);
   const settings = { ...current.settings, toneReviewConsent: false, aiConsentRecord: {} };
   return { ...current, version: CURRENT_STATE_VERSION, settings };
@@ -219,7 +233,7 @@ function migrateV15ToV16(obj: Record<string, unknown>): PersistedState {
  * conversion runs for this version and for every earlier case that lands in the
  * shared reader. No consent or setting changes in this step.
  */
-function migrateV16ToV17(obj: Record<string, unknown>): PersistedState {
+function migrateV16ToV17(obj: Record<string, unknown>): TwoStoreState {
   return readCurrentState(obj);
 }
 
@@ -240,7 +254,7 @@ function migrateV16ToV17(obj: Record<string, unknown>): PersistedState {
  * distinguishable from an empty session, so the pane can say why the list is
  * empty rather than implying approvals were discarded.
  */
-function migrateV12ToV13(obj: Record<string, unknown>): PersistedState {
+function migrateV12ToV13(obj: Record<string, unknown>): TwoStoreState {
   const current = readCurrentState(obj);
   return { ...current, version: CURRENT_STATE_VERSION, deterministicReviewSession: null };
 }
@@ -271,7 +285,7 @@ function migrateV12ToV13(obj: Record<string, unknown>): PersistedState {
  * identity the pane now matches on, so two hits of the same rule stop collapsing
  * into one row.
  */
-function migrateV11ToV12(obj: Record<string, unknown>): PersistedState {
+function migrateV11ToV12(obj: Record<string, unknown>): TwoStoreState {
   const current = readCurrentState(obj);
   return {
     ...current,
@@ -324,7 +338,7 @@ function rekeyIgnoredFindings(entries: readonly IgnoredFinding[]): IgnoredFindin
  * copy would fabricate a profile the user never created. A user who runs Learn
  * Style creates the first semantic profile for real.
  */
-function migrateV10ToV11(obj: Record<string, unknown>): PersistedState {
+function migrateV10ToV11(obj: Record<string, unknown>): TwoStoreState {
   /*
    * The one place the semantic namespace is deliberately emptied.
    *
@@ -353,7 +367,7 @@ function migrateV10ToV11(obj: Record<string, unknown>): PersistedState {
  * that specifically, and inheriting a decision from a permission that is being
  * deleted would be inventing consent (ADR-0052).
  */
-function migrateV9ToV10(obj: Record<string, unknown>): PersistedState {
+function migrateV9ToV10(obj: Record<string, unknown>): TwoStoreState {
   // `readCurrentState` reads the current shape, and `normalizeSettings` rebuilds
   // settings from an explicit field list rather than spreading the stored
   // object, so the three dropped fields simply do not survive the read. Nothing
@@ -371,7 +385,7 @@ function migrateV9ToV10(obj: Record<string, unknown>): PersistedState {
  * point of a third, separate consent is that it cannot be inherited: a v8 user
  * agreed to whatever v8 asked, and v8 never asked this.
  */
-function migrateV8ToV9(obj: Record<string, unknown>): PersistedState {
+function migrateV8ToV9(obj: Record<string, unknown>): TwoStoreState {
   const current = readCurrentState(obj);
   return {
     ...current,
@@ -388,7 +402,7 @@ function migrateV8ToV9(obj: Record<string, unknown>): PersistedState {
  * becomes a first-class connection without re-entering anything. Consent is
  * carried across untouched: a migration must never revoke a user's decision.
  */
-function migrateV7ToV8(obj: Record<string, unknown>): PersistedState {
+function migrateV7ToV8(obj: Record<string, unknown>): TwoStoreState {
   const current = readCurrentState(obj);
   return { ...current, providerConnections: deriveConnectionsFromV7(obj.settings) };
 }
@@ -487,29 +501,14 @@ function normalizeRoleBindings(
   return result;
 }
 
-function readCurrentState(obj: Record<string, unknown>): PersistedState {
-  // Normalize first so the active id is validated against the records that
-  // actually survive, not the raw input: a record dropped as invalid must not
-  // stay reachable through activeProfileId.
+function readCurrentState(obj: Record<string, unknown>): TwoStoreState {
+  // First, so an active id is checked against the records that survive: one
+  // dropped as invalid must not stay reachable through it.
   const profileRecords = normalizeRecords(obj.profileRecords);
   return {
     version: CURRENT_STATE_VERSION,
     profileRecords,
     activeProfileId: normalizeActiveProfileId(obj.activeProfileId, profileRecords),
-    /*
-     * The semantic namespace is read, not discarded.
-     *
-     * It was hard-coded empty here until P1, which is correct for a v10 store —
-     * nothing predating v11 ever wrote one — and wrong for every later one: a
-     * profile the user learned with Learn Style was persisted and then dropped on
-     * the next load, with no error and no UI explaining why the tab was empty
-     * again. A store the user cannot get their learned style back from is not a
-     * store. `migrateV10ToV11` is now the step that empties it, deliberately.
-     *
-     * Normalised before the active id is resolved, for the same reason the
-     * deterministic map is: a record dropped as invalid must not stay reachable
-     * through `activeSemanticProfileId`.
-     */
     semanticProfileRecords: normalizeSemanticRecords(obj.semanticProfileRecords),
     activeSemanticProfileId: normalizeActiveSemanticProfileId(
       obj.activeSemanticProfileId,
@@ -535,7 +534,7 @@ function readCurrentState(obj: Record<string, unknown>): PersistedState {
   };
 }
 
-function readLegacyState(obj: Record<string, unknown>): PersistedState {
+function readLegacyState(obj: Record<string, unknown>): TwoStoreState {
   const records = buildRecordsFromLegacy(obj);
   const activeProfileId = normalizeActiveProfileIdFromProfiles(obj.activeProfileId, obj.profiles);
   const governanceProfiles = seedMissingGovernance(
@@ -589,7 +588,7 @@ function seedMissingGovernance(
   return result;
 }
 
-function migrateLegacyToCurrent(raw: Record<string, unknown>): PersistedState {
+function migrateLegacyToCurrent(raw: Record<string, unknown>): TwoStoreState {
   return readLegacyState(raw);
 }
 
