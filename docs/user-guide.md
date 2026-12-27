@@ -141,4 +141,5 @@ choose, only after you allow that feature and press Send. ToneForge does not sto
 provider's answers. What the provider keeps is governed by its own terms. With OpenRouter, many companies may run
 the same model. To let only one of them receive your text, choose it under **Provider for this model** in **Settings**,
 **AI**. You can withdraw each permission in
-**Settings**, **AI**. See [privacy and security](privacy-security.md).
+**Settings**, **AI**. See [privacy and security](privacy-security.md). If you add a second model, it receives text
+too. The line beside **Send** names each one.

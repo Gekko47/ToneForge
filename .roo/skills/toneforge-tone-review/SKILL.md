@@ -34,6 +34,8 @@ In the pane: `src/taskpane/workspace/presenters/toneItems.ts`,
 - **Measure before asking.** T2, T3, T5, T6, T8, T10–T13 and T15 are measured, some
   with model help; only T1, T4, T7, T9, T14 and T16 rely on the model alone.
 - **One AI reading is not enough.** `src/analysis/tone/engine/secondReading.ts` asks again about a difference that rests on one passage.
+- **A decision model reads Tone when there is one** (ADR-0199). It answers set questions in
+  `src/analysis/tone/model/decisionReading.ts`, and the opposite question is its second check.
 - **Two gates** before any prompt is built: `toneReviewConsent` and the per-run
   confirmation. Results and caches live in memory and are cleared when consent is
   withdrawn, the document changes or closes. Closing the pane only hides it (ADR-0193).

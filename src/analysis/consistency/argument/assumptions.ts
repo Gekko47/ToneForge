@@ -1,7 +1,7 @@
 /** SB-16: each assumption, where it is relied on, and any that changes or is left behind. */
 import type { ArgumentFinding, ListedAssumption } from "../contracts/argument";
 import { compare } from "./ask";
-import { findingKey, MOST_FOLLOWED, type ArgumentCheckPlan, type ArgumentInput } from "./check";
+import { findingKey, mostFollowed, type ArgumentCheckPlan, type ArgumentInput } from "./check";
 import { oneOf, overlap, remember } from "./related";
 import {
   isAssumption,
@@ -22,7 +22,7 @@ export function planAssumptions(
   let left = 0;
   input.sentences.forEach((sentence) => {
     if (asked.has(sentence) || !isAssumption(sentence)) return;
-    if (listed.length === MOST_FOLLOWED) {
+    if (listed.length === mostFollowed(input)) {
       left += 1;
       return;
     }

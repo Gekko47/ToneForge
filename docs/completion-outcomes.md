@@ -672,8 +672,6 @@ would mostly measure the faults.
 - Whether _Not an issue_ lasts after the pane is closed (UX-7 in [`decisions.md`](../plans/decisions.md)).
 - Production key custody (RL-3).
 - Whether Word on Mac is supported.
-- Whether a second model from the same provider may confirm a conflict. Today it may not, so people with one provider never
-  get a confirmation.
 
 ## Sources
 

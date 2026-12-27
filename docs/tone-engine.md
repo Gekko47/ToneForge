@@ -21,9 +21,14 @@ twice it is dropped and counted (ADR-0198).
 A value measured locally is never replaced by the model's answer. Where they disagree the measurement stands, its
 confidence drops one step, and What was checked shows how many passages were affected.
 
+When the second model is a decision model, it does the reading (`model/decisionReading.ts`). It answers set questions about
+each passage and each paragraph, and a difference is checked by asking the opposite question instead of a second reading.
+`engine/markedParagraphs.ts` reports a paragraph that claims complete certainty, chats, sounds heated or criticises a
+person, when the rest of the report does not (ADR-0199).
+
 ## What is sent
 
-By the AI review: eligible body text, in batches, to the configured provider, only after both consent gates. Quoted ranges are
+By the AI review: eligible body text, in batches, to the model named beside Send, only after both consent gates. Quoted ranges are
 marked as quotations. A passage read again is sent again. Headers, footers, notes and comments are not read.
 
 ## Acting on a difference

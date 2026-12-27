@@ -59,8 +59,7 @@ import type { ConsistencyLimitation } from "./contracts/report";
 import { coverage, statementsRead, unreadSections } from "./coverage";
 import { segmentDocument } from "./statements";
 import { outcomeForGateOverride, stateForDOutcome } from "./outcomes";
-import { reviewArgument, type ArgumentReview } from "./argument/reviewArgument";
-import { valueIssues } from "./argument/statedValues";
+import { compareStatements, type ComparedStatements } from "./argument/compareStatements";
 import { buildIssue } from "./issues";
 import { verifyIssues, type AdjudicatorIdentity } from "./verification";
 import { attachComparisons, explainedDifference } from "./presentation/comparisonView";
@@ -208,11 +207,12 @@ export async function runConsistencyReview(
   // Genuine limitations that make the run incomplete.
   const blockers: ConsistencyLimitation[] = [];
   const issues: ConsistencyIssue[] = [];
-  let generalJudged: ConsistencyIssue[] = [];
   let claimsSeen: ReturnType<typeof normaliseClaims> = [];
   const explained: ExplainedDifference[] = [];
   let adjudicator: AdjudicatorIdentity | undefined;
-  let argument: ArgumentReview | undefined;
+  let compared: ComparedStatements | undefined;
+  const generalModel = options.generalModel ?? request.model;
+  const judge = options.decisionModel ?? request.model;
   const evidenceHashes = new Set<string>();
   let quarantinedClaims = 0;
   let read = 0;
@@ -269,7 +269,7 @@ export async function runConsistencyReview(
           now,
           ...(options.signal === undefined ? {} : { signal: options.signal }),
           ...(options.cache === undefined ? {} : { cache: options.cache }),
-          model: options.generalModel ?? request.model,
+          model: generalModel,
         },
       );
     } catch (err) {
@@ -432,7 +432,7 @@ export async function runConsistencyReview(
       const systemOne = cachedDecisions(
         new SystemOneDecisionProvider(decisionProvider),
         options.decisionCache,
-        { provider: decisionProvider.name, model: options.decisionModel ?? request.model },
+        { provider: decisionProvider.name, model: judge },
       );
       const plan = compileDecisionPlanWithCandidates(
         resolutions,
@@ -729,7 +729,7 @@ export async function runConsistencyReview(
       message: "Following questions, reasons and assumptions…",
     });
     await assertCurrent(options, request.document.revision);
-    argument = await reviewArgument(
+    compared = await compareStatements(
       {
         batches,
         claims: resolved.claims,
@@ -738,26 +738,27 @@ export async function runConsistencyReview(
         complete: extraction.unread.length === 0,
       },
       {
-        provider: options.provider,
+        general: { provider: options.provider, model: generalModel },
+        second: options.decisionProvider && { provider: options.decisionProvider, model: judge },
         includeRawText: request.allowUnredacted,
-        model: options.generalModel ?? request.model,
         signal: options.signal,
-        cache: options.decisionCache?.relations,
+        cache: options.decisionCache,
+        already: issues,
+        checks: request.checks,
+        normalised: claimsSeen,
       },
     ).catch((error: unknown) => {
       if (options.signal?.aborted === true) throw new ConsistencyRunCancelled("cancelled");
       throw error;
     });
-    const { unanswered, skipped } = argument;
-    if (unanswered > 0) blockers.push({ code: "argument_unanswered", count: unanswered });
-    if (skipped > 0) blockers.push({ code: "argument_cap", count: skipped });
-    generalJudged = valueIssues(argument.values, claimsSeen, issues, request.checks);
+    blockers.push(...compared.limitations);
   }
 
-  const verified = await verifyIssues([...issues, ...generalJudged], {
-    generalJudged: new Set(generalJudged),
+  const verified = await verifyIssues([...issues, ...(compared?.issues ?? [])], {
+    judgedApart: compared?.judgedApart,
     document: request.document.text,
     provider: request.allowUnredacted ? options.provider : undefined,
+    model: generalModel,
     adjudicator,
     cache: options.decisionCache,
     ...(options.signal === undefined ? {} : { signal: options.signal }),
@@ -768,7 +769,7 @@ export async function runConsistencyReview(
     revision: request.document.revision,
     issues: attachComparisons(verified.issues, claimsSeen),
     explained,
-    ...(argument === undefined ? {} : { argument: argument.report }),
+    ...(compared === undefined ? {} : { argument: compared.report }),
     coverage: {
       ...coverage(
         { read, total: statements.length },
@@ -801,14 +802,13 @@ export async function runConsistencyReview(
       // which provider/model adjudicated. A run that fell back to the general
       // model records the general provider's name here, so the audit trail
       // never claims a decision model that was not consulted.
-      generalModel: options.generalModel ?? request.model,
+      generalModel,
       decisionProvider: decisionProvider?.name ?? "none",
       // A run with no decision provider consulted no decision model, so the
       // provenance says "none" rather than borrowing the extraction model's
       // name — the audit trail must not claim a decision model that was never
       // asked.
-      decisionModel:
-        decisionProvider === undefined ? "none" : (options.decisionModel ?? request.model),
+      decisionModel: decisionProvider === undefined ? "none" : judge,
       questionSetVersion: QUESTION_SET_VERSION,
       confidenceProfileVersion: "1.0",
       allowUnredacted: request.allowUnredacted,

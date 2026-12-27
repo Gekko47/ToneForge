@@ -3,7 +3,12 @@
  * caller cancellation. The provider arrives already scheduled, so each attempt
  * takes its own permit and backoff holds none.
  */
-import { LlmError, type LlmProvider, type LlmResponse } from "../../../ai/providers/LlmProvider";
+import {
+  LlmError,
+  type LlmProvider,
+  type LlmResponse,
+  type TypedQuestion,
+} from "../../../ai/providers/LlmProvider";
 import { withRetry } from "../../../ai/providers/retry";
 import { startWithProviderCall } from "../../../shared/utils/providerCallScheduler";
 import { TONE_MAX_RETRIES } from "../constants";
@@ -19,8 +24,10 @@ export interface ModelCallOptions {
 
 export interface ModelCallRequest {
   readonly prompt: string;
-  readonly systemPrompt: string;
-  readonly maxTokens: number;
+  readonly systemPrompt?: string;
+  readonly maxTokens?: number;
+  /** For a decision model: what to answer about `prompt`. */
+  readonly questions?: Readonly<Record<string, TypedQuestion>>;
 }
 
 export function toneAbortError(): DOMException {

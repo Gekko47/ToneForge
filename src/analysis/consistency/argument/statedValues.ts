@@ -11,7 +11,7 @@ import { buildIssue } from "../issues";
 import type { NormalisedClaim } from "../normalisation";
 import { quotedValues, valuesAgree, type Quoted } from "../verification/valueReparse";
 import { compare } from "./ask";
-import { MOST_FOLLOWED, type ArgumentCheckPlan, type ArgumentInput } from "./check";
+import { mostFollowed, type ArgumentCheckPlan, type ArgumentInput } from "./check";
 import { holderOf, mayConflict } from "./denial";
 import { oneOf, remember } from "./related";
 import type { ReportSentence } from "./sentences";
@@ -99,7 +99,7 @@ export function planStatedValues(
     );
     return options.length === 0 ? [] : [{ later, own, options }];
   });
-  const asked = all.slice(0, MOST_FOLLOWED).map(({ later, own, options }) => ({
+  const asked = all.slice(0, mostFollowed(input)).map(({ later, own, options }) => ({
     later,
     own,
     same: compare(`value-${later.id}`, "sameValue", later.text, options),

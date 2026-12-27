@@ -150,7 +150,7 @@ capitalisation or unit symbol-versus-name forms with equal values
 (`candidates/styleVariantGuard.ts`); Style owns those differences.
 
 Batch 48: surfaced issues pass an evidence gate, a quoted-value re-parse that
-can only demote, and confirmation by a different provider and model
+can only demote, and confirmation by a model from a different maker (ADR-0199)
 (`verification/`). Gates withhold or demote; none surfaces a new issue.
 
 ## Legend and source anchors

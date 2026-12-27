@@ -8768,3 +8768,43 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   [`secondReading.test.ts`](../tests/unit/analysis/tone/engine/secondReading.test.ts),
   [`departures.test.ts`](../tests/unit/analysis/tone/compare/departures.test.ts) and
   [`functionLexicon.test.ts`](../tests/unit/analysis/tone/sections/functionLexicon.test.ts).
+
+## ADR-0199 — A decision model reads Tone and compares statements, and another maker confirms
+
+- **Status**: Accepted (2026-12-27). The owner decided point 1. Seen on invented and published reports with one pair of
+  models. It closes no gate.
+- **Context**: A decision model is quicker, cheaper and steadier than a general one, but was used only for a few doubtful
+  Substance pairs. Two models reached through OpenRouter counted as one provider, so nothing was ever confirmed. Checks
+  C1 and C4 to C7 still received nothing to compare (ADR-0198).
+- **Decision**:
+  1. **The maker counts, not the provider.** Two models may confirm each other when their makers are known and differ.
+     OpenRouter names a model `maker/model`. A name that hides the maker, such as `openrouter/auto`, confirms nothing,
+     and a model never confirms itself. This replaces "a different provider" in ADR-0164 and the consequence in ADR-0196.
+  2. **A decision model reads Tone** when it is the second model. This replaces that part of ADR-0196, point 4. It gives
+     the same labels, a passage at a time, then answers yes-or-no questions about each paragraph: complete certainty,
+     everyday speech, heat, and criticism of a person. Another person's quoted words are left out. A difference is
+     checked by asking the opposite question, so the second reading of ADR-0198 is not needed. Tone's own permission
+     still applies.
+  3. **A decision model compares Substance statements.** The general model still reads the statements out of the report,
+     and confirms the conflicts found.
+  4. **Two places that cannot both be right** are looked for whatever they concern: names, roles, terms, materials,
+     states and causes. Code pairs sentences that share at least two words and are held by the same person. Only a
+     decision model is asked, because the pairs are many.
+  5. **Such a pair, and a denial, is dropped when the other maker's model does not agree.** If it cannot be asked, the
+     finding stays. At most 60 are asked about. Any beyond that are counted as not compared.
+  6. **What a court or a named source says is held apart** from what the expert says, as a party's account already was.
+  7. **The line beside Send names every model that receives text.** It named only the first.
+- **Consequences**:
+  - With a decision model connected, the second model receives the text of the report for Tone, and its sentences for
+    Substance. Before, it received a few pairs.
+  - With no decision model, the review works as before, and point 4 does not run.
+  - None of the limits is calibrated.
+  - Reading the statements is now the slow part, and depends on which company OpenRouter picks.
+- **Evidence**: the runs in [the test record](test-record.md), and
+  [`clashes.test.ts`](../tests/unit/analysis/consistency/argument/clashes.test.ts),
+  [`typedRelations.test.ts`](../tests/unit/analysis/consistency/argument/typedRelations.test.ts),
+  [`verification.test.ts`](../tests/unit/analysis/consistency/verification/verification.test.ts),
+  [`decisionReading.test.ts`](../tests/unit/analysis/tone/model/decisionReading.test.ts),
+  [`toneDecisionModel.test.ts`](../tests/integration/toneDecisionModel.test.ts),
+  [`toneRole.test.ts`](../tests/unit/taskpane/settings/toneRole.test.ts) and
+  [`startPanelDestination.test.ts`](../tests/unit/workspace/startPanelDestination.test.ts).

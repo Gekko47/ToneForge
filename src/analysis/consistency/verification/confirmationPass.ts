@@ -1,8 +1,8 @@
 /**
- * G3 (Batch 48): a model-judged contradiction is confirmed only by a different
- * provider and a different response model, shown the two quotes alone. This is
- * corroboration between models, not independent evidence. There is no
- * same-model replay.
+ * G3 (Batch 48): a model-judged contradiction is confirmed only by a model from a
+ * different maker, shown the two quotes alone. Both may be reached through one
+ * provider (ADR-0199). This is corroboration between models, not independent
+ * evidence. There is no same-model replay.
  */
 import { z } from "zod";
 import { parseModelJson } from "../../../ai/providers/modelJson";
@@ -14,6 +14,7 @@ import {
   type CachedConfirmation,
   type DecisionCache,
 } from "../recheck/decisionCache";
+import { differentMakers } from "./makers";
 
 export type Confirmation = CachedConfirmation | "unavailable";
 
@@ -29,7 +30,15 @@ const SYSTEM = [
   'Reply with JSON only: {"contradiction": "yes" | "no" | "unclear"}.',
 ].join("\n");
 
-export function confirmationPrompt(issue: ConsistencyIssue): string {
+/** The two quotes a second model is shown. */
+type QuotedPair = {
+  readonly evidence: Pick<
+    ConsistencyIssue["evidence"],
+    "left" | "right" | "sectionLeft" | "sectionRight"
+  >;
+};
+
+export function confirmationPrompt(issue: QuotedPair): string {
   const { left, right, sectionLeft, sectionRight } = issue.evidence;
   return JSON.stringify({
     question: "Do these two passages make statements that cannot both be true?",
@@ -60,6 +69,8 @@ function readReply(text: string): CachedConfirmation | undefined {
 export interface ConfirmationContext {
   /** The general role's provider, or undefined when none may be used. */
   readonly provider: LlmProvider | undefined;
+  /** The model that provider is set to use, so that its maker is known before asking. */
+  readonly model: string;
   readonly adjudicator: AdjudicatorIdentity | undefined;
   readonly signal?: AbortSignal;
   readonly cache?: DecisionCache | undefined;
@@ -80,20 +91,23 @@ export interface ConfirmationResult {
  * nothing about the finding, so it counts as no second opinion.
  */
 export async function confirmationPass(
-  issue: ConsistencyIssue,
+  issue: QuotedPair,
   context: ConfirmationContext,
   callsLeft = 2,
 ): Promise<ConfirmationResult> {
   const { provider, adjudicator, signal } = context;
   const none = (calls: number): ConfirmationResult => ({ outcome: "unavailable", calls });
   if (provider === undefined || adjudicator === undefined) return none(0);
-  if (provider.name === adjudicator.provider || !known(adjudicator.model)) return none(0);
+  const isOther = (model: string): boolean =>
+    differentMakers({ provider: provider.name, model }, adjudicator);
+  if (!known(adjudicator.model) || !isOther(context.model)) return none(0);
   const prompt = confirmationPrompt(issue);
   const key = hashText(
     JSON.stringify([
       CONSISTENCY_DECISION_CACHE_VERSION,
       prompt,
       provider.name,
+      context.model,
       adjudicator.provider,
       adjudicator.model,
     ]),
@@ -107,10 +121,12 @@ export async function confirmationPass(
       systemPrompt: SYSTEM,
       prompt,
       temperature: 0,
-      maxTokens: 200,
+      // Room for a model that must think before its one-word answer.
+      maxTokens: 1_024,
       ...(signal === undefined ? {} : { signal }),
     });
-    if (!known(response.model) || response.model === adjudicator.model) return none(call);
+    const { model } = response;
+    if (!known(model) || model === adjudicator.model || !isOther(model)) return none(call);
     const outcome = readReply(response.text);
     if (outcome === undefined) return call < Math.min(2, callsLeft) ? ask(call + 1) : none(call);
     context.cache?.confirmations.set(key, outcome);

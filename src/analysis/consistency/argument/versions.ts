@@ -1,13 +1,13 @@
 /** SB-21: two accounts of one fact, and an opinion on each. A question, not a fault. */
 import type { ArgumentFinding } from "../contracts/argument";
 import { compare } from "./ask";
-import { findingKey, MOST_FOLLOWED, type ArgumentCheckPlan, type ArgumentInput } from "./check";
+import { findingKey, mostFollowed, type ArgumentCheckPlan, type ArgumentInput } from "./check";
 import { oneOf, remember } from "./related";
 import { isPartyAccount, partyOf, placeOf } from "./sentences";
 
 export function planVersions(input: ArgumentInput): ArgumentCheckPlan {
   const all = input.sentences.filter(isPartyAccount);
-  const accounts = all.slice(0, MOST_FOLLOWED);
+  const accounts = all.slice(0, mostFollowed(input));
   const reported = oneOf(all);
   const party = remember(partyOf);
   const pairs = accounts.flatMap((account) => {

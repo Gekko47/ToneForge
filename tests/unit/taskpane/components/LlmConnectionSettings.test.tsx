@@ -112,7 +112,7 @@ describe("LlmConnectionSettings", () => {
 
     const generalCard = screen.getByLabelText("AI connection");
     expect(
-      within(generalCard).getByText("Tone, Substance and Selection all use this connection."),
+      within(generalCard).getByText("Tone, Substance and Selection use this connection."),
     ).toBeInTheDocument();
     expect(screen.queryByText(/no general llm binding is configured yet/i)).not.toBeInTheDocument();
   });

@@ -11,6 +11,7 @@ import type { ExtractionBatch } from "../extraction/batch";
 import { askRelations, type AskOptions } from "./ask";
 import { planAssumptions } from "./assumptions";
 import { planBasis } from "./basis";
+import { planClashes } from "./clashes";
 import type { ArgumentInput } from "./check";
 import { planDelay } from "./delay";
 import { planDenials } from "./denial";
@@ -34,6 +35,8 @@ export interface ArgumentReview {
   readonly report: ArgumentReport;
   /** Different values given for one thing. The engine makes findings of them. */
   readonly values: readonly ValuePair[];
+  /** The model that made the comparisons. */
+  readonly answeredBy: string;
   readonly unanswered: number;
   readonly skipped: number;
 }
@@ -49,6 +52,7 @@ export async function reviewArgument(
     questions: given,
     notes,
     complete,
+    asksFreely: options.provider.answersQuestions === true,
   };
   const asked = questionsIn(input);
   const questions = planQuestions(input, asked);
@@ -62,8 +66,10 @@ export async function reviewArgument(
     planStrength(input, asked),
     planDelay(input),
     planVersions(input),
+    // Last, so that a check with more to say about a pair comes first.
+    planClashes(input, asked),
   ];
-  const { answers, unanswered, skipped } = await askRelations(
+  const { answers, answeredBy, unanswered, skipped } = await askRelations(
     [
       ...questions.tasks,
       ...noted.tasks,
@@ -80,17 +86,21 @@ export async function reviewArgument(
   const explained = noted.read(answers);
   const values = stated.read(answers);
   // One pair is shown once, by the check that can say which values differ.
-  const valued = new Set(values.map(({ texts }) => texts.join("\n")));
+  const pairOf = (texts: readonly string[]): string => [...texts].sort().join("\n");
+  const valued = new Set(values.map(({ texts }) => pairOf(texts)));
   const findings: ArgumentFinding[] = [
     ...read.findings,
     ...explained.findings,
     ...others
       .flatMap((plan) => plan.read(answers))
-      .filter(
-        ({ check, places }) =>
-          !["denial", "strength"].includes(check) ||
-          !valued.has(places.map(({ text }) => text).join("\n")),
-      ),
+      .filter(({ check, places }) => {
+        if (!["denial", "strength"].includes(check)) return true;
+        const pair = pairOf(places.map(({ text }) => text));
+        if (valued.has(pair)) return false;
+        // A report can repeat both sentences, in either order.
+        if (check === "denial") valued.add(pair);
+        return true;
+      }),
     ...assumed.findings,
     ...reasons.findings,
   ];
@@ -103,6 +113,7 @@ export async function reviewArgument(
       notes: { sent: notes.length, compared: explained.notes },
     },
     values,
+    answeredBy,
     unanswered,
     skipped:
       skipped +

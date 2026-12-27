@@ -4,7 +4,7 @@ import { parseModelJson } from "../../../ai/providers/modelJson";
 import { DOCUMENT_DATA_RULE, documentData } from "../../../shared/utils/documentData";
 
 /** Change when a meaning or the reply shape changes, so old answers are not reused. */
-export const RELATIONS_VERSION = "relations-v2";
+export const RELATIONS_VERSION = "relations-v3";
 
 interface Meaning {
   readonly means: string;
@@ -49,6 +49,13 @@ export const RELATIONS = {
     statement: "The valve was inspected in March.",
     yes: "No inspection of the valve took place in March.",
     no: "The valve was not inspected in April.",
+  },
+  clashes: {
+    means:
+      "Both sentences are about exactly the same single thing, and what they say of it cannot both be true: they give it a different name, person, role, meaning, material, place, state, figure, date or cause. It does not count when both can be true: two different items, people, times or stages, a part and the whole, a plan and what happened, one party's view and another's, or one sentence adding detail to the other.",
+    statement: "The survey was carried out by Ms Hale.",
+    yes: "Mr Dunn carried out the survey.",
+    no: "Mr Dunn checked the survey.",
   },
   sameValue: {
     means:

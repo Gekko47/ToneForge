@@ -29,6 +29,9 @@ The old deviation and rewrite engines were removed (ADR-0055). Do not bring them
   the registry for each role.
 - A decision model (`modelKind: "decisions"`) answers typed `questions` and writes no text, so only
   the second role may use one. `modelHost` limits a model to one company (ADR-0196).
+- When the second role holds a decision model, it reads Tone and compares Substance statements, and
+  the line beside Send names it (`src/taskpane/settings/toneRole.ts`). A finding is confirmed only
+  by a model from a different, known maker (ADR-0199).
 - An unbound role is unavailable, and says so. It never borrows another role's
   connection silently.
 

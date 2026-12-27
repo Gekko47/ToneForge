@@ -54,8 +54,10 @@ const UNCONFIRMED: Readonly<Partial<Record<Confirmation, string>>> = {
 
 export interface VerificationContext extends ConfirmationContext {
   readonly document: string;
-  /** Judged by the general model already, which cannot then confirm its own answer. */
-  readonly generalJudged?: ReadonlySet<ConsistencyIssue> | undefined;
+  /** Findings another model judged, and who may confirm those. */
+  readonly judgedApart?:
+    | { readonly issues: ReadonlySet<ConsistencyIssue>; readonly confirm: ConfirmationContext }
+    | undefined;
 }
 
 export async function verifyIssues(
@@ -66,6 +68,9 @@ export async function verifyIssues(
   const verified: ConsistencyIssue[] = [];
   let confirmations = 0;
   for (const issue of issues) {
+    // Two readings of one sentence are not a conflict in the report. C9 holds a section
+    // against its own promise, so there the words may be the same.
+    if (issue.checkId !== "C9" && issue.evidence.left === issue.evidence.right) continue;
     const evidence = evidenceGate(issue, context.document);
     if (evidence === "missing") {
       counters.unverifiedEvidence += 1;
@@ -80,14 +85,12 @@ export async function verifyIssues(
       // Shown, but as unconfirmed: the counter is for withheld issues only.
     } else if (!modelJudged) {
       grade = GRADES.direct;
-    } else if (context.generalJudged?.has(issue) === true) {
-      counters.confirmationUnavailable += 1;
     } else if (confirmations >= CONSISTENCY_CONFIRMATION_CAP) {
       counters.confirmationCapped += 1;
     } else {
       const { outcome, calls } = await confirmationPass(
         issue,
-        context,
+        context.judgedApart?.issues.has(issue) === true ? context.judgedApart.confirm : context,
         CONSISTENCY_CONFIRMATION_CAP - confirmations,
       );
       confirmations += calls;

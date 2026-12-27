@@ -8,6 +8,7 @@
 import { createSessionCache, type SessionCache } from "../../../shared/utils/sessionCache";
 import { TONE_CACHE_MAX_ENTRIES, TONE_REGISTRY_VERSION } from "../constants";
 import type { ToneSegment } from "../segment/segmenter";
+import { TONE_QUESTIONS_VERSION } from "./decisionReading";
 import { TONE_PROMPT_VERSION } from "./prompts";
 import { TONE_RESPONSE_SCHEMA_VERSION, type ModelSegment } from "./responseSchema";
 
@@ -29,6 +30,7 @@ export function toneCacheKey(
     segment.text.length,
     identity.sectionContext,
     TONE_PROMPT_VERSION,
+    TONE_QUESTIONS_VERSION,
     TONE_RESPONSE_SCHEMA_VERSION,
     TONE_REGISTRY_VERSION,
     identity.provider,

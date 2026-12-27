@@ -18,10 +18,13 @@ export interface ArgumentInput {
    * may be in the part that was not read.
    */
   readonly complete: boolean;
+  /** A decision model answers, so many more comparisons cost little time or money. */
+  readonly asksFreely: boolean;
 }
 
-/** The most sentences one check follows. A report of ordinary length has far fewer. */
-export const MOST_FOLLOWED = 60;
+/** The most sentences one check follows. */
+export const mostFollowed = ({ asksFreely }: Pick<ArgumentInput, "asksFreely">): number =>
+  asksFreely ? 2_000 : 60;
 
 export interface ArgumentCheckPlan<T = readonly ArgumentFinding[]> {
   readonly tasks: readonly RelationTask[];

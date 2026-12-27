@@ -22,7 +22,9 @@ import { batchSegments, type ToneBatch } from "../segment/batcher";
 import type { ToneSegment } from "../segment/segmenter";
 import { rebindSegment, toneCacheKey, type ToneModelCache } from "./cache";
 import { callToneModel, type ModelCallOptions } from "./callModel";
+import { ownWords, profileQuestions, readProfileAnswers } from "./decisionReading";
 import { mergeObservations } from "./mergeObservations";
+import { markQuestions, paragraphsOf, readMarks, type ParagraphMarks } from "./paragraphMarks";
 import { buildProfilePrompt, type SegmentContext } from "./prompts";
 import { parseProfileResponse, type ModelSegment } from "./responseSchema";
 import { CONCLUSION_SECTION_FUNCTIONS, MODEL_VOCABULARY } from "./vocabulary";
@@ -57,6 +59,8 @@ export interface ProfileResult {
   readonly observations: readonly SegmentObservation[];
   /** Section purpose the model named, keyed by segment id. */
   readonly sectionFunctions: ReadonlyMap<string, SectionFunction>;
+  /** What was said of each paragraph alone, keyed by segment id. */
+  readonly marks: ReadonlyMap<string, readonly ParagraphMarks[]>;
   /** Segments with no usable answer. */
   readonly unanswered: ReadonlySet<string>;
   readonly coverage: ProfileCoverage;
@@ -75,6 +79,51 @@ function contextKey(context: SegmentContext): string {
   return `${context.sectionFunction}:${context.classifySection}`;
 }
 
+/** A decision model reads one text for all its questions, so each passage goes alone. */
+async function askPassage(
+  { segments: [segment] }: ToneBatch,
+  options: ProfileSegmentsOptions,
+  contexts: ReadonlyMap<string, SegmentContext>,
+  keys: ReadonlyMap<string, string>,
+  tally: Tally,
+  signal: AbortSignal,
+): Promise<void> {
+  if (segment === undefined) return;
+  const id = segment.segmentId;
+  const context = contexts.get(id) ?? { sectionFunction: "unknown", classifySection: false };
+  const now = options.now ?? (() => Date.now());
+  const startedAt = now();
+  try {
+    const call = { ...options, signal };
+    const { text } = await callToneModel(call, {
+      prompt: ownWords(segment),
+      questions: profileQuestions(context),
+    });
+    const profile = readProfileAnswers(text, segment);
+    if (profile === undefined) return;
+    const marks: ParagraphMarks[] = [];
+    for (const paragraph of paragraphsOf(segment, (range) => ownWords(segment, range))) {
+      const reply = await callToneModel(call, {
+        prompt: paragraph.text,
+        questions: markQuestions(),
+      });
+      const read = readMarks(reply.text);
+      if (read === undefined) return;
+      marks.push({ start: paragraph.start, end: paragraph.end, ...read });
+    }
+    const answer = { ...profile, marks };
+    tally.answers.set(id, answer);
+    const key = keys.get(id);
+    if (key !== undefined) options.cache?.set(key, answer);
+  } catch (error) {
+    if (signal.aborted) throw error;
+    tally.firstError ??= error;
+    tally.failed.add(id);
+  } finally {
+    tally.batchMs.push(now() - startedAt);
+  }
+}
+
 async function runBatch(
   batch: ToneBatch,
   options: ProfileSegmentsOptions,
@@ -84,6 +133,9 @@ async function runBatch(
   signal: AbortSignal,
   mayRetry: boolean,
 ): Promise<void> {
+  if (options.provider.answersQuestions === true) {
+    return askPassage(batch, options, contexts, keys, tally, signal);
+  }
   const context = (id: string): SegmentContext =>
     contexts.get(id) ?? { sectionFunction: "unknown", classifySection: false };
   const { prompt, systemPrompt } = buildProfilePrompt({
@@ -205,7 +257,10 @@ export async function profileSegments(
     return false;
   });
   const cachedCount = segments.length - pending.length;
-  const batches = batchSegments(pending);
+  const batches =
+    options.provider.answersQuestions === true
+      ? pending.map((segment) => ({ segments: [segment], characters: segment.text.length }))
+      : batchSegments(pending);
   let done = 0;
   let cancelled = false;
   try {
@@ -254,6 +309,12 @@ export async function profileSegments(
   return {
     observations,
     sectionFunctions,
+    marks: new Map(
+      segments.flatMap(({ segmentId }) => {
+        const marks = tally.answers.get(segmentId)?.marks;
+        return marks === undefined ? [] : [[segmentId, marks] as const];
+      }),
+    ),
     unanswered: new Set(
       segments.map(({ segmentId }) => segmentId).filter((id) => !tally.answers.has(id)),
     ),

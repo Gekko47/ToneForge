@@ -24,8 +24,11 @@ import {
   type RelationTask,
 } from "./relations";
 import type { ReportSentence } from "./sentences";
+import { readTypedRelation, typedRelationRequest } from "./typedRelations";
 
 export const MAX_RELATION_TASKS = 240;
+/** For a decision model, which answers one in about a third of a second. */
+export const MAX_TYPED_TASKS = 4_000;
 const TASKS_PER_CALL = 8;
 const CHARS_PER_CALL = 9_000;
 const OPTIONS_PER_TASK = 15;
@@ -45,6 +48,8 @@ export interface AskOptions extends CallSettings {
 
 export interface AskResult {
   readonly answers: Answers;
+  /** The model that answered, as its reply named it, or as chosen when nothing was asked. */
+  readonly answeredBy: string;
   /** Asked, with no usable answer. */
   readonly unanswered: number;
   /** Not asked, because the review reached its limit. */
@@ -88,13 +93,30 @@ export async function askRelations(
   const found = new Map<string, readonly number[]>();
   const keyOf = ({ relation, statement, options: words }: RelationTask): string =>
     hashText(JSON.stringify([RELATIONS_VERSION, provider.name, model, relation, statement, words]));
-  const asked = tasks.slice(0, MAX_RELATION_TASKS);
+  const most = provider.answersQuestions === true ? MAX_TYPED_TASKS : MAX_RELATION_TASKS;
+  const asked = tasks.slice(0, most);
   const fresh = asked.filter((task) => {
     const earlier = cache?.get(keyOf(task));
     if (earlier !== undefined) found.set(task.id, earlier);
     return earlier === undefined;
   });
 
+  let answeredBy: string | undefined;
+  const keep = (task: RelationTask, matches: readonly number[]): void => {
+    found.set(task.id, matches);
+    cache?.set(keyOf(task), matches);
+  };
+  const decide = async (task: RelationTask, signal: AbortSignal): Promise<void> => {
+    try {
+      const request = typedRelationRequest(task, { includeRawText: options.includeRawText });
+      const response = await callProvider(provider, request, options, signal);
+      answeredBy = response.model;
+      const matches = readTypedRelation(response.text, task);
+      if (matches !== undefined) keep(task, matches);
+    } catch (error: unknown) {
+      if (signal.aborted || !isTransient(error)) throw error;
+    }
+  };
   const call = async (
     batch: readonly RelationTask[],
     signal: AbortSignal,
@@ -108,6 +130,7 @@ export async function askRelations(
         options,
         signal,
       );
+      answeredBy = response.model;
       if (looksTruncated(response)) {
         if (!again || batch.length < 2) return;
         const half = Math.ceil(batch.length / 2);
@@ -116,16 +139,17 @@ export async function askRelations(
         return;
       }
       readRelations(response.text, batch)?.forEach((matches, id) => {
-        found.set(id, matches);
         const task = batch.find((entry) => entry.id === id);
-        if (task !== undefined) cache?.set(keyOf(task), matches);
+        if (task !== undefined) keep(task, matches);
       });
     } catch (error: unknown) {
       if (signal.aborted || !isTransient(error)) throw error;
     }
   };
   await runPool(
-    inCalls(fresh).map((batch) => (signal: AbortSignal) => call(batch, signal, true)),
+    provider.answersQuestions === true
+      ? fresh.map((task) => (signal: AbortSignal) => decide(task, signal))
+      : inCalls(fresh).map((batch) => (signal: AbortSignal) => call(batch, signal, true)),
     {
       concurrency: CONSISTENCY_DECISION_CONCURRENCY,
       ...(options.signal === undefined ? {} : { signal: options.signal }),
@@ -133,6 +157,7 @@ export async function askRelations(
   );
   return {
     answers: (id) => found.get(id),
+    answeredBy: answeredBy ?? model,
     unanswered: asked.filter(({ id }) => !found.has(id)).length,
     skipped: tasks.length - asked.length,
   };

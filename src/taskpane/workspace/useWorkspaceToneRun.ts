@@ -32,12 +32,7 @@ import {
 import { hashText } from "../../shared/utils/text";
 import { getStructuredSnapshot } from "../../word/documentReader";
 import { grantFeatureConsent, registerFeatureWork } from "../settings/aiConsentActions";
-import {
-  generalModelFromState,
-  generalProviderFromState,
-  generalProviderNameFromState,
-  isGeneralRoleConfigured,
-} from "../settings/providerComposition";
+import { toneProviderFromState, toneRoleFromState } from "../settings/toneRole";
 import { usePersistedState } from "../state/usePersistedState";
 import { changedBlockIds } from "./recheck/changedBlocks";
 import { coordinateRecheck } from "./recheck/recheckCoordinator";
@@ -128,9 +123,11 @@ export function useWorkspaceToneRun(
   const runIdRef = useRef(0);
 
   const consentGranted = persisted.settings.toneReviewConsent === true;
-  const providerConfigured = isGeneralRoleConfigured(persisted);
-  const providerName = generalProviderNameFromState(persisted);
-  const modelName = generalModelFromState(persisted) ?? "";
+  const {
+    configured: providerConfigured,
+    providerName,
+    model: modelName,
+  } = toneRoleFromState(persisted);
   const consentEntry = persisted.settings.aiConsentRecord?.toneReview;
   const allowedAt = consentEntry?.action === "granted" ? consentEntry.at : undefined;
   const scope = chosenScope ?? measured?.preflight.defaultScope ?? "full";
@@ -217,7 +214,7 @@ export function useWorkspaceToneRun(
     if (state.settings.toneReviewConsent !== true) {
       return refuse("Tone review needs its own consent in Settings, AI.");
     }
-    const provider = generalProviderFromState(state);
+    const provider = toneProviderFromState(state);
     if (provider === undefined) {
       return refuse("No AI provider is configured, so there is nothing to run the review.");
     }
@@ -237,14 +234,14 @@ export function useWorkspaceToneRun(
       forgetOtherDocument(snapshot.documentId ?? snapshot.contentHash);
       const document = structureInputFrom(snapshot);
       const revision = snapshot.contentHash;
-      const model = generalModelFromState(state) ?? "";
+      const { role, providerName: sentTo, model } = toneRoleFromState(state);
       const confirmation =
         execution?.confirmation ??
         mintRunConfirmation({
           engines: ["tone"],
           runId,
           revision,
-          provider: generalProviderNameFromState(state),
+          provider: sentTo,
           model,
           scopeHash: hashText(document.fullText),
         });
@@ -259,7 +256,7 @@ export function useWorkspaceToneRun(
         document,
         revision,
         provider:
-          execution?.providers.general ??
+          execution?.providers[role === "general" ? "general" : "decision"] ??
           withScheduledProvider(provider, createProviderCallScheduler(TONE_MAX_CONCURRENCY)),
         model,
         stageTimeoutMs: env.SEMANTIC_STAGE_TIMEOUT_MS,
@@ -275,7 +272,7 @@ export function useWorkspaceToneRun(
       const identity = snapshot.documentId ?? snapshot.contentHash;
       const granted = {
         documentId: identity,
-        provider: generalProviderNameFromState(state),
+        provider: sentTo,
         model,
       };
       let report;

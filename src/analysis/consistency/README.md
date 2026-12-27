@@ -35,7 +35,8 @@ The windowed pairwise engine is gone; retrieval is indexed by subject.
 - `argument/` — questions, reasons, firmness, denials, assumptions, delay analyses,
   disputed facts, explanatory notes, and two values given for one thing
   (`argument/statedValues.ts`, reported as C2 or C3; ADR-0198). Code picks the sentences; AI answers one kind
-  of question (`argument/relations.ts`). See ADR-0189.
+  of question (`argument/relations.ts`). See ADR-0189. With a decision model, `argument/clashes.ts` also looks for any
+  two places that cannot both be right, and the other maker's model must agree (ADR-0199).
 - `persistence/` — `ConsistencyStore` interface, `IndexedDbStore`,
   `MemoryStore`, schema versioning, WebCrypto field encryption with an ephemeral
   session-only data key, TTL wipe helpers (R7). The store is not wired into the

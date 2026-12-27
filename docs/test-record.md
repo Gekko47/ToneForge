@@ -478,6 +478,39 @@ The same day, the same models, six requests at a time.
 - **The second model was asked nothing in the last Substance runs**, since no doubtful pair was left for it.
 - No other model, no real report, and not from inside Word.
 
+## Decision model first, 27 December 2026 (ADR-0199)
+
+`openai/gpt-oss-120b` with `typesafe/jev-1.16`, through OpenRouter and the local gateway, outside Word. The texts were
+invented reports and 12 published expert reports of 3,300 to 66,000 words. Thresholds were adjusted on the same texts, so
+these are trials and not a measure of accuracy.
+
+| What                                                    | Result                                                                                                     |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Tone, the invented reports                              | Every planted passage found, in 1.8 to 3.6 seconds. Before: 48 seconds to 2 minutes                        |
+| Tone, the published reports with 48 planted paragraphs  | 44 found in the full run. One report was then corrected and run again. 4.6 to 48 seconds a report          |
+| Tone, what else it reported in the published reports    | 2 paragraphs, both really heated                                                                           |
+| Substance, the figures report, 3 runs                   | 8 of 8 each time, 7 of them confirmed by the other maker's model. Before: none confirmed. 28 to 42 seconds |
+| Substance, 6 planted clashes with 6 look-alikes, 3 runs | 6 of 6 each time and no look-alike: a role, a cause, a meaning, a material, a supplier and a state         |
+| Substance, 4 published reports of 3,300 to 14,000 words | 1 to 4½ minutes. 0 to 6 such pairs each                                                                    |
+
+- **Real slips were found in published reports**: one resolution dated both 10 and 19 September 1992, one degree given as
+  1997 and as 1999 to 2001, and a risk called equal in one place and lower in another.
+- **Wrong or weak pairs remain**, mostly where a report describes several courts or lists past jobs. After the courts were
+  held apart, one report had no pair, one had one, and one had four, of which two compared different courts. A further
+  correction for those two is tested with scripted answers only.
+
+### Gaps
+
+- **The key's daily limit was reached**, so four things were not run: the further correction for courts, the figures
+  report after the confirming model was given more room to answer, a second run on the longest of the four reports, and a
+  comparison of faster companies.
+- **Speed depends on the company OpenRouter picks.** One 500-word report took 25, 45 and 100 seconds. In the slowest run
+  requests stalled for 30 seconds before being asked again.
+- **A short paragraph between very long ones can be missed by Tone.** That explains two of the misses.
+- **C1 and C4 to C7 themselves still receive few pairs.** The new check finds such conflicts instead, so they show as
+  "Two places say different things", with no value to copy across.
+- No other pair of models, no person has judged the findings, and not from inside Word.
+
 ## Left out of earlier stages
 
 - The AI half of TN-12 (fact, opinion, assumption and instruction) and TN-16 (certainty) has not been built.

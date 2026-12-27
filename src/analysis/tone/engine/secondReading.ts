@@ -43,6 +43,8 @@ export async function readAgain(
   segments: ReadonlyMap<string, ToneSegment>,
   options: ProfileSegmentsOptions,
 ): Promise<SecondReading> {
+  // A decision model gives the same answer to the same question. Its check asks another way.
+  if (options.provider.answersQuestions === true) return NOT_READ_AGAIN;
   const doubtful = candidates.filter(restsOnOneReading);
   const looked = doubtful.slice(0, TONE_MAX_ADJUDICATIONS);
   const passageIds = [...new Set(looked.flatMap(({ segmentIds }) => segmentIds))];

@@ -67,10 +67,10 @@ export const FALLBACK_POLICY_OPTIONS: {
 export const ROLE_LABELS: Record<LlmRole, { title: string; description: string }> = {
   general: {
     title: CONTROL_LABEL.aiConnection,
-    description: "Tone, Substance and Selection all use this connection.",
+    description: "Tone, Substance and Selection use this connection.",
   },
   consistency_decision: {
     title: CONTROL_LABEL.secondModel,
-    description: "Gives a second opinion on Substance conflicts.",
+    description: "Checks Substance conflicts. One that only answers set questions also reads Tone.",
   },
 };

@@ -59,7 +59,11 @@ export function sendStateOf(rows: readonly EngineRow[]): SendState {
     label: sendable
       ? `Send ${words.toLocaleString("en-US")} ${words === 1 ? "word" : "words"} and review`
       : "Send and review",
-    shown: ready[0] ?? rows.find((row) => row.model.destinationLine !== null),
+    // Substance goes to every model Tone does, and to more, so its line covers both.
+    shown:
+      ready.find((row) => row.id === "substance") ??
+      ready[0] ??
+      rows.find((row) => row.model.destinationLine !== null),
   };
 }
 

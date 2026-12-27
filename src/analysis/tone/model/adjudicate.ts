@@ -19,7 +19,9 @@ import {
 import type { ToneDimensionId } from "../contracts/dimensions";
 import { DIMENSION_NAMES, valueWords } from "../presentation/labels";
 import type { ToneSegment } from "../segment/segmenter";
+import type { ModelEvidenceSpan } from "../contracts/observation";
 import { callToneModel, type ModelCallOptions } from "./callModel";
+import { checkRequest, readCheck } from "./decisionReading";
 
 export const ADJUDICATION_BATCH_SIZE = 4;
 
@@ -30,6 +32,8 @@ export interface Adjudication {
   readonly reason?: string | undefined;
   readonly headline?: string | undefined;
   readonly reviewPrompts?: readonly string[] | undefined;
+  /** The sentence that shows it best, when the model was asked for it. */
+  readonly evidence?: ModelEvidenceSpan | undefined;
 }
 
 export interface AdjudicateOptions extends ModelCallOptions {
@@ -123,14 +127,30 @@ export async function adjudicateCandidates(
   const open = candidates
     .filter((candidate) => !candidate.expected)
     .sort((left, right) => rank(left) - rank(right));
-  const chosen = open.slice(0, options.limit ?? TONE_MAX_ADJUDICATIONS);
-  const batches = Array.from(
-    { length: Math.ceil(chosen.length / ADJUDICATION_BATCH_SIZE) },
-    (_unused, index) =>
-      chosen.slice(index * ADJUDICATION_BATCH_SIZE, (index + 1) * ADJUDICATION_BATCH_SIZE),
+  const decides = options.provider.answersQuestions === true;
+  // The limit holds down the wait for a general model. A decision model checks them all.
+  const chosen = decides ? open : open.slice(0, options.limit ?? TONE_MAX_ADJUDICATIONS);
+  const size = decides ? 1 : ADJUDICATION_BATCH_SIZE;
+  const batches = Array.from({ length: Math.ceil(chosen.length / size) }, (_unused, index) =>
+    chosen.slice(index * size, (index + 1) * size),
   );
   const verdicts = new Map<string, Adjudication>();
+  const decide = async (candidate: DepartureCandidate, signal: AbortSignal): Promise<void> => {
+    const segment = options.segments.find((entry) => entry.segmentId === candidate.segmentIds[0]);
+    if (segment === undefined) return;
+    try {
+      const { text } = await callToneModel(
+        { ...options, signal },
+        checkRequest(candidate, segment),
+      );
+      const verdict = readCheck(text, segment);
+      if (verdict !== undefined) verdicts.set(candidate.id, verdict);
+    } catch (error) {
+      if (signal.aborted) throw error;
+    }
+  };
   const ask = async (batch: readonly DepartureCandidate[], signal: AbortSignal): Promise<void> => {
+    if (decides && batch[0] !== undefined) return decide(batch[0], signal);
     const data = batch.map((candidate, index) => describe(candidate, index, options.segments));
     const maxTokens = Math.min(
       options.maxTokensCeiling ?? TONE_MAX_OUTPUT_TOKENS,

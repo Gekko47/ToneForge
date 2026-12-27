@@ -1,16 +1,29 @@
 /** SB-5: a statement, and its direct denial elsewhere. */
 import type { ArgumentFinding } from "../contracts/argument";
 import { compare, type Comparison } from "./ask";
-import { findingKey, MOST_FOLLOWED, type ArgumentCheckPlan, type ArgumentInput } from "./check";
+import { findingKey, mostFollowed, type ArgumentCheckPlan, type ArgumentInput } from "./check";
 import { oneOf, overlap, remember } from "./related";
 import { isAssumption, isPartyAccount, partyOf, placeOf, type ReportSentence } from "./sentences";
 
 export const DENIES =
   /\b(?:not|no|never|none|neither|nor|without|nobody|nothing|cannot|failed to|fails to|refused to|absence of|lack of|free (?:of|from)|un(?!der|it|til|ion|iv|less)\w{3,})\b|n[’']t\b/i;
 
-/** Party accounts are compared only with the same party's. */
-export const holderOf = (sentence: ReportSentence): string =>
-  isPartyAccount(sentence) ? partyOf(sentence) : "";
+/** "The court concluded …", "the Supreme Court panel did not find …", "According to Hale …". */
+const RULING =
+  /\b((?:[A-Z][\w-]+ ){0,3}(?:[Cc]ourt|[Tt]ribunal|[Jj]udge|[Aa]rbitrators?|[Aa]djudicator|[Pp]anel)(?: of [A-Z]\w+)?)(?:,[^,]{1,60},)?(?: (?:has|had|have|also|then|further|did not|does not))* (?:find|found|finds|conclude[ds]?|note[ds]?|held|holds|rule[ds]?|consider(?:ed|s)?|decide[ds]?|determine[ds]?|reasoned|stated?|applied|appl(?:y|ies))\b/;
+const NAMED_SOURCE =
+  /\b[Aa]ccording to (?!Table|Figure|Appendix|Section|Paragraph|Clause|Article|Exhibit|Schedule|Annex|Drawing)([A-Z][a-z]\w+)/;
+
+/** Whose statement it is, when not the expert's. Each is compared only with their own. */
+export const holderOf = (sentence: ReportSentence): string => {
+  if (isPartyAccount(sentence)) return partyOf(sentence);
+  const said = RULING.exec(sentence.text) ?? NAMED_SOURCE.exec(sentence.text);
+  const who = said?.[1]?.toLowerCase() ?? "";
+  // "The court" in another section may well be another court.
+  return /^(?:court|tribunal|judge|arbitrators?|adjudicator|panel)$/.test(who)
+    ? `${who} ${sentence.sectionId}`
+    : who;
+};
 
 /** Statements that could conflict: nothing asked, assumed or supposed. */
 export function mayConflict(
@@ -39,7 +52,7 @@ export function planDenials(
   const pairs: { denial: ReportSentence; denied: Comparison }[] = [];
   let looked = 0;
   for (const denial of ordered) {
-    if (pairs.length === MOST_FOLLOWED) break;
+    if (pairs.length === mostFollowed(input)) break;
     looked += 1;
     const worded = denies(denial);
     // "Shut" denies "open" with no word that denies, so likeness alone puts those forward.

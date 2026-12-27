@@ -6,6 +6,7 @@
  * A quote must be the document's words outside quoted ranges. Capitals, dashes and quotation
  * marks may differ, because models change them, and the words kept are the document's own.
  */
+import type { ParagraphMarks } from "./paragraphMarks";
 import { z } from "zod";
 import { parseModelJson } from "../../../ai/providers/modelJson";
 import type { SectionFunction } from "../../structure/types";
@@ -33,6 +34,8 @@ export interface ModelDimension {
 export interface ModelSegment {
   readonly dimensions: readonly ModelDimension[];
   readonly sectionFunction?: SectionFunction;
+  /** Answers about each paragraph alone. Only a decision model gives them. */
+  readonly marks?: readonly ParagraphMarks[];
 }
 
 export interface ParsedProfile {

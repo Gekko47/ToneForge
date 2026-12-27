@@ -370,6 +370,12 @@ publishes fixed lines or removes the required Agents Toolkit peer.
 - Address the `zod@3.25.76` high advisory (major `zod@4.6.7` migration) and the
   remaining dev-only audit findings before any Phase 6 work begins.
 
+## Which model receives the text (ADR-0199)
+
+Substance sends the report to the first model. If a second model is set, it also receives sentences or quotations from
+the report. If the second model is a decision model, Tone sends the text to it and not to the first. The line beside
+**Send** names every model that will receive text. Each review still needs its own permission.
+
 ## Tone session grant and cache (Batch 43)
 
 A Tone **Send** grants **Re-check** for the same document, provider and model. Re-check runs only when pressed,

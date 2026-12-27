@@ -34,6 +34,7 @@ import {
   generalProviderNameFromState,
   isGeneralRoleConfigured,
 } from "../settings/providerComposition";
+import { substanceModelsFromState } from "../settings/toneRole";
 import { usePersistedState } from "../state/usePersistedState";
 import { deriveRunPanelState, type RunPanelModel } from "./runPanelModel";
 import { mintRunConfirmation } from "./runConfirmation";
@@ -121,7 +122,7 @@ export function useWorkspaceSubstanceRun({
   const consentGranted = persisted.settings.consistencyReviewConsent === true;
   const providerConfigured = isGeneralRoleConfigured(persisted);
   const providerName = generalProviderNameFromState(persisted);
-  const modelName = generalModelFromState(persisted) ?? "";
+  const modelName = substanceModelsFromState(persisted);
   const consentEntry = persisted.settings.aiConsentRecord?.consistencyReview;
   const allowedAt = consentEntry?.action === "granted" ? consentEntry.at : undefined;
 

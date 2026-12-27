@@ -17,6 +17,7 @@ import type { ToneIssue } from "./contracts/issue";
 import type { SegmentObservation } from "./contracts/observation";
 import { buildCoverage, summarise, TONE_LIMITS } from "./engine/coverage";
 import { buildIssue, type IssueContext } from "./engine/issues";
+import { markedIssues } from "./engine/markedParagraphs";
 import { NOT_READ_AGAIN, readAgain } from "./engine/secondReading";
 import { classifyStructure, describeTone } from "./engine/sections";
 import { adjudicateCandidates, type Adjudication } from "./model/adjudicate";
@@ -243,8 +244,15 @@ export async function runToneReview(
     analysisStart: options.document.analysisStart,
   };
   let dismissed = again.dropped.size;
-  const issues = departures.candidates.flatMap((candidate) => {
+  const marked = markedIssues(profile.marks, context);
+  const alreadyMarked = new Set(
+    marked.map((issue) => `${issue.dimension}|${issue.evidence[0]?.segmentId ?? ""}`),
+  );
+  const compared = departures.candidates.flatMap((candidate) => {
     if (again.dropped.has(candidate.id)) return [];
+    // The paragraph itself is already shown for this, with a plainer reason.
+    if (candidate.segmentIds.some((id) => alreadyMarked.has(`${candidate.dimension}|${id}`)))
+      return [];
     const verdict = verdicts.get(candidate.id);
     if (verdict?.verdict === "dismiss") {
       dismissed += 1;
@@ -252,6 +260,7 @@ export async function runToneReview(
     }
     return buildIssue(candidate, verdict, context) ?? [];
   });
+  const issues = [...marked, ...compared];
   const sections = classified.sections.map((section) => {
     const fn = named.get(section.id);
     return {
