@@ -20,6 +20,10 @@ try {
   });
   execFileSync("tar", ["-xf", archivePath, "-C", tempRoot], { stdio: "inherit" });
   rmSync(archivePath, { force: true });
+  // Some verify stages list tracked files. An archive has no index, so rebuild one from its
+  // contents; --force keeps files that are tracked although .gitignore matches them.
+  execFileSync("git", ["init", "--quiet"], { cwd: tempRoot, stdio: "inherit" });
+  execFileSync("git", ["add", "--all", "--force"], { cwd: tempRoot, stdio: "inherit" });
   const packageJson = JSON.parse(readFileSync(resolve(tempRoot, "package.json"), "utf8"));
   if (packageJson.scripts?.verify !== "npm run stage:verify") {
     throw new Error("package.json verify must delegate to the named verification graph");
