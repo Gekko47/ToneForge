@@ -41,14 +41,16 @@ describe("profileSegments", () => {
     expect(provider.requests).toHaveLength(0);
   });
 
-  it("batches by six and keeps document order when calls finish out of order", async () => {
+  it("batches by three and keeps document order when calls finish out of order", async () => {
     const provider = scripted(async (request, call) => {
       await new Promise((resolve) => setTimeout(resolve, call === 1 ? 20 : 1));
       return answerFor(sent(request), stance);
     });
     const result = await profileSegments(segments(14), options(provider));
-    expect(provider.requests.map((request) => sent(request).length)).toEqual([6, 6, 2]);
-    expect(provider.requests.map((request) => request.maxTokens)).toEqual([2720, 2720, 1040]);
+    expect(provider.requests.map((request) => sent(request).length)).toEqual([3, 3, 3, 3, 2]);
+    expect(provider.requests.map((request) => request.maxTokens)).toEqual([
+      4000, 4000, 4000, 4000, 3000,
+    ]);
     expect(result.observations.map((entry) => entry.segmentId)).toEqual(
       segments(14).map((entry) => entry.segmentId),
     );
@@ -74,7 +76,8 @@ describe("profileSegments", () => {
     };
     const provider = scripted((request) =>
       answerFor(sent(request), () => ({
-        T5: { strength: "qualified", c: "moderate", q: ["The report was read.", "not there"] },
+        T5: { strength: "qualified", c: "moderate", q: ["the report was read."] },
+        T7: { attribution: "none", q: ["not there"] },
         T9: { actorNaming: "named", q: ["quoted party words"] },
       })),
     );
@@ -100,17 +103,44 @@ describe("profileSegments", () => {
     const provider = scripted((request) => answerFor(sent(request), stance));
     const result = await profileSegments([toneSegment("x", hostile)], options(provider));
     expect(sent(provider.requests[0]!)[0]?.text).toBe(hostile);
-    expect(provider.requests[0]?.prompt.split("\n")).toHaveLength(3);
+    const [opens, , closes, after, ...more] = provider.requests[0]!.prompt.split("\n");
+    expect([opens, closes, after]).toEqual(["DATA", "END DATA", "Give 1 segment: s1."]);
+    expect(more).toEqual([]);
     expect(result.coverage.segmentsProfiled).toBe(1);
   });
 
-  it("splits a truncated batch once", async () => {
-    const provider = scripted((request, call) =>
-      call === 1 ? '{"segments":[{"id":"s1",' : answerFor(sent(request), stance),
+  it("splits a truncated batch until each part is answered, with all the room there is", async () => {
+    const provider = scripted((request) =>
+      sent(request).length > 1 ? '{"segments":[{"id":"s1",' : answerFor(sent(request), stance),
     );
-    const result = await profileSegments(segments(4), options(provider));
-    expect(provider.requests.map((request) => sent(request).length)).toEqual([4, 2, 2]);
-    expect(result.coverage).toMatchObject({ truncatedBatches: 1, segmentsProfiled: 4 });
+    const result = await profileSegments(segments(3), options(provider));
+    expect(provider.requests.map((request) => sent(request).length)).toEqual([3, 2, 1, 1, 1]);
+    expect(provider.requests.at(-1)?.maxTokens).toBe(4096);
+    expect(result.coverage).toMatchObject({ truncatedBatches: 2, segmentsProfiled: 3 });
+  });
+
+  it("asks once more about a passage left out or given no judgement", async () => {
+    const empty = () => ({ T1: { c: "high", q: [] } });
+    const once = scripted((request, call) =>
+      answerFor(sent(request), ({ id }) => (call === 1 && id !== "s2" ? empty() : stance())),
+    );
+    const result = await profileSegments(segments(3), options(once));
+    expect(once.requests.map((request) => sent(request).length)).toEqual([3, 2]);
+    expect(result.coverage).toMatchObject({ segmentsProfiled: 3, segmentsUnparseable: 0 });
+
+    const never = scripted((request) => answerFor(sent(request), empty));
+    const none = await profileSegments(segments(1), options(never));
+    expect(never.requests).toHaveLength(2);
+    expect(none.coverage).toMatchObject({ segmentsProfiled: 0, segmentsUnparseable: 1 });
+  });
+
+  it("reads true and false given as words", async () => {
+    const provider = scripted((request) =>
+      answerFor(sent(request), () => ({ T10: { explainsTerms: "false", c: "high", q: [] } })),
+    );
+    const result = await profileSegments(segments(1), options(provider));
+    const values = result.observations[0]?.dimensions.find((entry) => entry.dimension === "T10");
+    expect(values?.values).toContainEqual({ field: "technicality.explainsTerms", value: false });
   });
 
   it("retries a transient failure and logs no document text", async () => {

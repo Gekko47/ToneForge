@@ -35,17 +35,23 @@ export const SEGMENT_MAX_WORDS = 250;
 export const TONE_BATCH_CHAR_BUDGET = 6_000;
 
 /** UNCALIBRATED: maximum segments in one model batch. */
-export const TONE_BATCH_MAX_SEGMENTS = 6;
+export const TONE_BATCH_MAX_SEGMENTS = 3;
 
-/** UNCALIBRATED: output-token ceiling for one tone model call. */
-export const TONE_MAX_OUTPUT_TOKENS = 3_000;
+/** UNCALIBRATED: output-token ceiling for one tone model call. Most models allow this many. */
+export const TONE_MAX_OUTPUT_TOKENS = 4_096;
 
-/** UNCALIBRATED: fixed and per-segment output tokens of a profiling call. */
-export const TONE_PROFILE_BASE_TOKENS = 200;
-export const TONE_PROFILE_TOKENS_PER_SEGMENT = 420;
+/**
+ * UNCALIBRATED: output tokens of a call that do not depend on its size. Most models that
+ * think before they answer spend the same allowance on both, so room is left for it.
+ */
+export const TONE_BASE_TOKENS = 1_000;
+
+/** UNCALIBRATED: output tokens for each segment profiled and each departure adjudicated. */
+export const TONE_PROFILE_TOKENS_PER_SEGMENT = 1_000;
+export const TONE_ADJUDICATION_TOKENS_EACH = 400;
 
 /** UNCALIBRATED: quotes requested per segment, and characters accepted per quote. */
-export const TONE_MAX_QUOTES_PER_SEGMENT = 2;
+export const TONE_MAX_QUOTES_PER_SEGMENT = 1;
 export const TONE_MAX_QUOTE_CHARS = 80;
 
 /** UNCALIBRATED: attempts after the first for a transient provider failure. */

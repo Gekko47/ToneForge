@@ -97,7 +97,12 @@ export async function extractOneBatch(
     timeoutMs,
     signalAborted: signal.aborted,
   });
-  const response = await callProvider(provider, { prompt, temperature: 0 }, settings, signal);
+  const response = await callProvider(
+    provider,
+    { prompt, temperature: 0, jsonObject: true },
+    settings,
+    signal,
+  );
   consistencyDebugLog("extraction-response", {
     batchId: batch.batchId,
     provider: provider.name,

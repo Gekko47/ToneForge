@@ -426,10 +426,39 @@ This is four documents, with no second reader. It does not calibrate the limits 
 ### Gaps
 
 - **Not tried in Word.** "Learn from this document" needs an open document, so only tests cover it.
-- **No live AI provider was used** to learn a tone.
+- **Learning a tone with a live provider** was tried later, on one invented report. See "First runs with a live model".
 - **The limits for learning a style are not calibrated.**
 - **NVDA was driven by a script.** Nobody who relies on a screen reader has tried the page.
 - **A profile saved before this keeps the ordinary defaults.** Learn it again, or choose "Not set" in its rows.
+
+## First runs with a live model
+
+27 December 2026, through OpenRouter: `openai/gpt-oss-120b` as the first model and `typesafe/jev-1.16` as the second.
+Only invented text was sent, by a script that calls the engines directly. **This is a trial on two short reports, not a
+measurement of quality.** The same reports were used to find the faults and to check the fixes.
+
+| What            | Before the fixes                                              | After (ADR-0197)                                        |
+| --------------- | ------------------------------------------------------------- | ------------------------------------------------------- |
+| Substance       | 4 runs: 7 or 8 of 8 planted conflicts, 1 to 3 unread sections | 5 runs: 8 of 8, all 31 statements read                  |
+| False findings  | 1 in each of 3 runs                                           | None in the last 3 runs                                 |
+| Tone            | No passage judged in the first run, 3 of 5 in the second      | Last 3 runs: 7, 8 and 8 of 8 passages judged            |
+| Learning a tone | Not run                                                       | 3 runs of 3 gave a usable profile, with 1 label varying |
+
+- The Substance report is [`tests/fixtures/live/figures`](../tests/fixtures/live/figures): 8 conflicts of figures and
+  dates, and 7 pairs that look like one and are not, such as 6.5 m against 6,500 mm. After the fixes none of the 7 was reported.
+- In the Tone report, one paragraph was a rant. The checks on this computer found it with no AI, as words that argue, a
+  sudden heated turn and a sudden informal one. The AI found it in every run after the fixes, as a low finding.
+- A run took 30 seconds to 2.5 minutes.
+
+### Gaps
+
+- **Tone still varies between runs.** The rant is always found, but between
+  one and six other findings come with it, mostly about voice and the handling of evidence. Several are not worth raising, such
+  as a background section that does not say "I". AI-11 is not met.
+- **Checks C1 to C7 received nothing to compare**, because this model leaves out the identifiers they need.
+- **The marked set in `tests/fixtures/live/argument` has not been run.** That needs a person to start it.
+- **The second model was asked nothing in the last Substance runs**, since no doubtful pair was left for it.
+- No other model, no real report, and not from inside Word.
 
 ## Left out of earlier stages
 

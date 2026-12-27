@@ -32,7 +32,7 @@ async function attempt(options: ModelCallOptions, request: ModelCallRequest): Pr
   const onAbort = (): void => controller.abort(options.signal?.reason);
   options.signal?.addEventListener("abort", onAbort, { once: true });
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const sent = { ...request, temperature: 0, signal: controller.signal };
+  const sent = { ...request, jsonObject: true, temperature: 0, signal: controller.signal };
   const timeout = new Promise<never>((_resolve, reject) => {
     startWithProviderCall(options.provider, sent, () => {
       timer = setTimeout(() => {

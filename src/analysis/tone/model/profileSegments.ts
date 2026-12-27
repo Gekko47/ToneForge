@@ -11,8 +11,8 @@ import { runPool } from "../../../shared/utils/boundedPool";
 import type { SectionFunction } from "../../structure/types";
 import {
   TONE_MAX_CONCURRENCY,
+  TONE_BASE_TOKENS,
   TONE_MAX_OUTPUT_TOKENS,
-  TONE_PROFILE_BASE_TOKENS,
   TONE_PROFILE_TOKENS_PER_SEGMENT,
 } from "../constants";
 import type { SegmentObservation } from "../contracts/observation";
@@ -80,7 +80,7 @@ async function runBatch(
   keys: ReadonlyMap<string, string>,
   tally: Tally,
   signal: AbortSignal,
-  maySplit: boolean,
+  mayRetry: boolean,
 ): Promise<void> {
   const context = (id: string): SegmentContext =>
     contexts.get(id) ?? { sectionFunction: "unknown", classifySection: false };
@@ -90,10 +90,11 @@ async function runBatch(
     vocabulary: MODEL_VOCABULARY,
     includeRawText: options.includeRawText,
   });
-  const maxTokens = Math.min(
-    options.maxTokensCeiling ?? TONE_MAX_OUTPUT_TOKENS,
-    TONE_PROFILE_BASE_TOKENS + TONE_PROFILE_TOKENS_PER_SEGMENT * batch.segments.length,
-  );
+  const ceiling = options.maxTokensCeiling ?? TONE_MAX_OUTPUT_TOKENS;
+  // A second try gets all the room there is.
+  const maxTokens = !mayRetry
+    ? ceiling
+    : Math.min(ceiling, TONE_BASE_TOKENS + TONE_PROFILE_TOKENS_PER_SEGMENT * batch.segments.length);
   const now = options.now ?? (() => Date.now());
   const startedAt = now();
   let response;
@@ -109,7 +110,7 @@ async function runBatch(
   }
   if (looksTruncated(response, maxTokens)) {
     tally.truncatedBatches += 1;
-    if (maySplit && batch.segments.length > 1) {
+    if (batch.segments.length > 1) {
       const middle = Math.ceil(batch.segments.length / 2);
       for (const segments of [batch.segments.slice(0, middle), batch.segments.slice(middle)]) {
         const half = { segments, characters: 0 };
@@ -126,6 +127,19 @@ async function runBatch(
     const key = keys.get(segmentId);
     if (key !== undefined) options.cache?.set(key, entry);
   });
+  // A passage the reply left out, or gave no judgement on, is asked about once more.
+  const missed = batch.segments.filter(({ segmentId }) => !parsed.segments.has(segmentId));
+  if (mayRetry && missed.length > 0) {
+    await runBatch(
+      { segments: missed, characters: 0 },
+      options,
+      contexts,
+      keys,
+      tally,
+      signal,
+      false,
+    );
+  }
 }
 
 function observe(

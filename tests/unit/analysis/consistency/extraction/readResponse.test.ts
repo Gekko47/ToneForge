@@ -76,6 +76,65 @@ describe("reading an extraction response", () => {
     expect(calls()).toBe(1);
   });
 
+  it("knows a party with no id by its name, and leaves out one with neither", async () => {
+    const { provider } = answering({
+      claims: [
+        claim(1, {
+          speaker: { id: null, name: "The Contractor" },
+          attributedTo: { id: null, name: null, role: null },
+          responsibility: { party: { id: "", name: "The Employer" } },
+        }),
+      ],
+    });
+    const { claims, quarantined } = await run(provider);
+    expect(quarantined).toEqual([]);
+    expect(claims[0]?.speaker.name).toBe("The Contractor");
+    expect(claims[0]?.attributedTo).toBeUndefined();
+    expect(claims[0]?.responsibility?.party?.name).toBe("The Employer");
+  });
+
+  it("still refuses a claim that names nobody as its source", async () => {
+    const result = await run(
+      answering({ claims: [claim(1), claim(2, { speaker: { id: null, name: null } })] }).provider,
+    );
+    expect(result.claims).toHaveLength(1);
+    expect(result.quarantined).toHaveLength(1);
+  });
+
+  it("reads a figure given as text, and does not read a date as a quantity", async () => {
+    const { provider } = answering({
+      claims: [
+        claim(1, {
+          values: [
+            { raw: "48 m", normalized: "48", unit: "m" },
+            { raw: "about 50 m", normalized: "about 50", unit: "m" },
+            { raw: "26 February 2021", normalized: "2021-02-26" },
+          ],
+        }),
+      ],
+    });
+    const { claims, quarantined } = await run(provider);
+    expect(quarantined).toEqual([]);
+    expect(claims[0]?.values).toEqual([
+      { raw: "48 m", normalized: 48, unit: "m" },
+      { raw: "about 50 m", unit: "m" },
+    ]);
+  });
+
+  it("keeps a subsection's promise under its full path", async () => {
+    const nested = "## Programme\n\n### Delay\n\nThe contractor reported a six-week delay.";
+    const { provider } = answering({ claims: [], sectionPromise: "This measures the delay." });
+    const result = await extractClaims(
+      provider,
+      buildExtractionBatches({ revision: "doc", text: nested, sections: ["Programme", "Delay"] }),
+      { ...document, text: nested },
+    );
+    expect(result.sectionPromises).toHaveProperty(
+      ["Programme > Delay"],
+      "This measures the delay.",
+    );
+  });
+
   it("counts a claim that is null", async () => {
     const result = await run(answering({ claims: [claim(1), null] }).provider);
     expect(result.claims).toHaveLength(1);

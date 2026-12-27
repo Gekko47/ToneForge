@@ -9,17 +9,24 @@
 
 import { z } from "zod";
 import { LlmError } from "./LlmProvider";
+import { stoppedAtLimit } from "./truncation";
 
 /** OpenAI-compatible chat-completions envelope (OpenAI and OpenRouter). */
 export const ChatCompletionsResponseSchema = z.object({
   choices: z.array(
-    z.object({
-      message: z.object({
-        content: z.string(),
-      }),
-      /** Read for one known value and never a reason to refuse the answer. */
-      finish_reason: z.unknown(),
-    }),
+    z
+      .object({
+        message: z.object({
+          content: z.string().nullish(),
+        }),
+        /** Read for one known value and never a reason to refuse the answer. */
+        finish_reason: z.unknown(),
+      })
+      // A model can spend its whole allowance thinking. That reply was cut off, not malformed.
+      .refine(
+        ({ message, finish_reason }) =>
+          typeof message.content === "string" || stoppedAtLimit(finish_reason),
+      ),
   ),
   model: z.string().optional(),
   usage: z

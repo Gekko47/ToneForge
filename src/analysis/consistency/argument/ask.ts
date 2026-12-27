@@ -104,7 +104,7 @@ export async function askRelations(
     try {
       const response = await callProvider(
         provider,
-        { prompt, systemPrompt: RELATIONS_SYSTEM, temperature: 0 },
+        { prompt, systemPrompt: RELATIONS_SYSTEM, temperature: 0, jsonObject: true },
         options,
         signal,
       );

@@ -14,7 +14,7 @@ import { LABEL_MEANINGS } from "./labelMeanings";
 import { MODEL_SECTION_FUNCTIONS } from "./vocabulary";
 
 /** Prompt version. Bump whenever the output contract or a label's meaning changes. */
-export const TONE_PROMPT_VERSION = 2;
+export const TONE_PROMPT_VERSION = 3;
 
 export interface SegmentContext {
   readonly sectionFunction: string;
@@ -53,18 +53,20 @@ function describeVocabulary(vocabulary: typeof MODEL_VOCABULARY): string {
 function systemPrompt(vocabulary: typeof MODEL_VOCABULARY): string {
   return [
     "You classify how passages of a professional document are written. Do not rewrite,",
-    "correct, summarise or comment on them.",
+    "correct, summarise or comment on them. Answer for every passage, however it is written.",
     'Answer only from these vocabularies. Any value may be "unknown"; omit what you cannot tell.',
     "Each answer is followed by its meaning in brackets. Give the answer alone.",
     describeVocabulary(vocabulary),
     "Answer T16 only for summary, conclusion and recommendation sections.",
-    `For each dimension give "c": low|moderate|high and "q": at most ${TONE_MAX_QUOTES_PER_SEGMENT}`,
-    `quotes of at most ${TONE_MAX_QUOTE_CHARS} characters, copied verbatim from the passage.`,
+    "For each dimension give your answer to every question listed under it, each under the",
+    'question\'s own name, such as "stance" or "strength". An entry with no answer is worthless.',
+    'Beside the answers add "c", how sure you are of them: low|moderate|high, and "q": at most',
+    `${TONE_MAX_QUOTES_PER_SEGMENT} quote of at most ${TONE_MAX_QUOTE_CHARS} characters, copied verbatim from the passage.`,
     'Never quote from a range listed under "quoted": it is another party\'s wording.',
     `When "classify" is true also give "fn": ${MODEL_SECTION_FUNCTIONS.join("|")}.`,
     DOCUMENT_DATA_RULE,
-    "Respond with only compact JSON:",
-    '{"segments":[{"id":"s1","fn":"analysis","d":{"T5":{"strength":"qualified","c":"moderate","q":["..."]}}}]}',
+    "Respond with only compact JSON, on one line. One segment with its first dimensions looks like this:",
+    '{"segments":[{"id":"s1","fn":"analysis","d":{"T1":{"stance":["analytical"],"c":"high","q":["..."]},"T4":{"primary":"expert","c":"high","q":["..."]},"T5":{"strength":"qualified","ordering":"evidence-first","directness":"measured","c":"moderate","q":["..."]}}}]}',
   ].join("\n");
 }
 
@@ -84,6 +86,9 @@ export function buildProfilePrompt(input: ProfilePromptInput): ProfilePrompt {
   });
   return {
     systemPrompt: systemPrompt(input.vocabulary),
-    prompt: documentData(data),
+    prompt: [
+      documentData(data),
+      `Give ${data.length} segment${data.length === 1 ? "" : "s"}: ${data.map(({ id }) => id).join(", ")}.`,
+    ].join("\n"),
   };
 }

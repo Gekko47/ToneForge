@@ -2,7 +2,8 @@
  * Read one extraction response, claim by claim.
  *
  * The response is untrusted model output. A field the model filled with `null`
- * is a field it left out. A claim that still does not match the schema is
+ * is a field it left out, and a party named without an id is known by its name:
+ * model ids never leave their section, so nothing is lost. A claim that still does not match is
  * refused and counted, and the claims beside it are kept: one bad item must not
  * hide the rest of its section.
  */
@@ -41,6 +42,48 @@ function withoutNulls(value: unknown): unknown {
   return value;
 }
 
+const PARTY_KEYS: ReadonlySet<string> = new Set(["speaker", "attributedTo", "owner", "party"]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/** An empty party says nothing, so it is left out like any other empty field. */
+function readParty(party: Record<string, unknown>): Record<string, unknown> | undefined {
+  const { id, name } = party;
+  if (typeof id === "string" && id.trim() !== "") return party;
+  if (typeof name === "string" && name.trim() !== "") return { ...party, id: name };
+  return Object.keys(party).length === 0 ? undefined : party;
+}
+
+/**
+ * A figure given as text is read as the number it is. Any other text there is left out, and
+ * the figure is read from the document's own words. A date is not a quantity, so it is dropped.
+ */
+function readFigure(figure: unknown): unknown[] {
+  if (!isRecord(figure) || typeof figure["normalized"] !== "string") return [figure];
+  const { normalized, ...rest } = figure;
+  const text = (normalized as string).trim();
+  if (/^\d{4}-\d{2}(?:-\d{2})?/.test(text)) return [];
+  const number = /^-?\d+(?:\.\d+)?$/.test(text) ? Number(text) : undefined;
+  return [number === undefined ? rest : { ...rest, normalized: number }];
+}
+
+/** Forgive the shapes a model slips into that leave no doubt about what it meant. */
+function withoutSlips(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutSlips);
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([key, entry]): [string, unknown][] => {
+      if (key === "values" && Array.isArray(entry)) return [[key, entry.flatMap(readFigure)]];
+      const read = withoutSlips(entry);
+      if (!PARTY_KEYS.has(key) || !isRecord(read)) return [[key, read]];
+      const party = readParty(read);
+      return party === undefined ? [] : [[key, party]];
+    }),
+  );
+}
+
 /** Name the first offending field, so the refusal is diagnosable on its own. */
 function firstIssue(error: z.ZodError): string {
   const issue = error.issues.at(0);
@@ -69,7 +112,7 @@ export function readExtractionResponse(text: string): ReadExtraction {
   const claims: RawExtractedClaim[] = [];
   const refusedClaims: string[] = [];
   envelope.claims.forEach((item) => {
-    const parsed = RawExtractedClaimSchema.safeParse(withoutNulls(item));
+    const parsed = RawExtractedClaimSchema.safeParse(withoutSlips(withoutNulls(item)));
     if (parsed.success) claims.push(parsed.data);
     else refusedClaims.push(firstIssue(parsed.error));
   });

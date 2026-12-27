@@ -245,7 +245,7 @@ export async function extractClaims(
     }
     // A section states its aims where it opens, so a later part is not asked.
     const promise = batch.continued === true ? undefined : outcome.response.sectionPromise;
-    if (promise !== undefined) sectionPromises[batch.sectionTitle] = promise;
+    if (promise !== undefined) sectionPromises[batch.sectionPath.join(" > ")] = promise;
     (outcome.response.questions ?? []).forEach((quote) => {
       const located = locateEvidence(document.documentId, batch, quote);
       if ("failure" in located) return;

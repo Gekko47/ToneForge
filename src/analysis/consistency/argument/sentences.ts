@@ -142,13 +142,20 @@ const OPINIONS = new Set([
   "VALUATION_POSITION",
 ]);
 
+/**
+ * Models call a plain fact the author's opinion, or a party's account because it names the
+ * party. Where the class says fact and the words claim nothing more, it is a fact.
+ */
+const FACTS = new Set(["FACT_ASSERTION", "REPORTED_FACT", "MEASUREMENT"]);
+
 /** An account one of the parties gives, as the expert reports it. */
 export const isPartyAccount = ({ text, claims }: ReportSentence): boolean =>
   !OWN_WORDS.test(text) &&
   (REPORTED.test(text) ||
     claims.some(
       ({ claimClass, adoptionStatus }) =>
-        claimClass === "PARTY_POSITION" || adoptionStatus === "reported_party_position",
+        claimClass === "PARTY_POSITION" ||
+        (adoptionStatus === "reported_party_position" && !FACTS.has(claimClass)),
     ));
 
 export const isAssumption = ({ text, claims }: ReportSentence): boolean =>
@@ -169,7 +176,8 @@ export const isOwnOpinion = (sentence: ReportSentence): boolean => {
   if (OWN_WORDS.test(sentence.text) || JUDGES.test(sentence.text)) return true;
   return sentence.claims.some(
     ({ claimClass, adoptionStatus }) =>
-      AUTHOR.has(adoptionStatus) || (OPINIONS.has(claimClass) && !NOT_AUTHOR.has(adoptionStatus)),
+      (AUTHOR.has(adoptionStatus) && !FACTS.has(claimClass)) ||
+      (OPINIONS.has(claimClass) && !NOT_AUTHOR.has(adoptionStatus)),
   );
 };
 

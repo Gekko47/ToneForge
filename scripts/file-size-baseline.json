@@ -49,7 +49,7 @@
   "tests/unit/analysis/consistency/comparison.test.ts": 1100,
   "tests/unit/analysis/consistency/comparison/dDerivation.test.ts": 584,
   "tests/unit/analysis/consistency/engine.test.ts": 854,
-  "tests/unit/analysis/consistency/retrieval.test.ts": 647,
+  "tests/unit/analysis/consistency/retrieval.test.ts": 584,
   "tests/unit/analysis/deterministic/coverageTruthfulness.test.ts": 567,
   "tests/unit/analysis/deterministic/deterministicReviewEngine.test.ts": 943,
   "tests/unit/analysis/semantic/semanticReviewEngine.test.ts": 1090,

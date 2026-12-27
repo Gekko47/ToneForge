@@ -8692,3 +8692,40 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   [`devGatewayOpenRouter.test.ts`](../tests/unit/scripts/devGatewayOpenRouter.test.ts),
   [`modelChoice.test.ts`](../tests/unit/taskpane/settings/modelChoice.test.ts) and
   [`ModelHostPicker.test.tsx`](../tests/unit/taskpane/components/ModelHostPicker.test.tsx).
+
+## ADR-0197 — What the first live runs changed in Substance and Tone
+
+- **Status**: Accepted (2026-12-27). Seen on two short invented reports with one general model. It closes no gate.
+- **Context**: Until now every test used scripted answers, which always had the right shape. The first runs with
+  `openai/gpt-oss-120b` showed that real answers do not:
+  - Substance left up to three of five sections unread, because a party had a name and no `id`, or a figure was text.
+  - Substance reported two unrelated figures in one section as a conflict, when the model named no subject for either.
+  - Tone judged nothing in its first run. Replies were cut off, or empty because the model used its whole allowance
+    thinking. Those that arrived gave a confidence and a quotation with no judgement, and still counted as read.
+- **Decision**:
+  1. **A slip that leaves no doubt about the meaning is forgiven.** A party with no `id` is known by its name, a figure
+     given as text is read as a number, and `"true"` is true. A date among the figures is dropped. A quotation may
+     differ in capitals, dashes and quotation marks, and the document's own words are kept. Anything else is still
+     refused and counted.
+  2. **C9 needs a stated aim.** A bare heading promises nothing, so nothing is asked about it. Two figures in one section
+     are compared only when the claims share a subject or are linked. An aim is now kept under the section's full path;
+     before, one in a subsection was never used.
+  3. **A plain fact is not an opinion** because the model also called it the author's, nor a party's account because it
+     names the party. The words of the sentence can still say otherwise.
+  4. **Tone sends three passages at a time**, not six, asks for one quotation each, and leaves room for a model to think.
+     A cut-off batch is split until each part is answered. A passage left out, or given no judgement, is asked about
+     once more and then named as unread.
+  5. **Every verdict of Tone's second check is defined.** The model had agreed that a passage broke the tone and
+     answered "downgrade".
+  6. **A call that needs one JSON object asks the provider for that form.** OpenRouter prefers companies that support it,
+     and ignores it when none does.
+- **Consequences**:
+  - A Tone run makes about twice as many calls as before, each smaller.
+  - With this model, checks C1 to C7 still receive no pairs: it leaves out the identifiers they need. The conflicts were
+    all found by the check for direct denials. Whether C1 to C7 earn their place needs a run on the full marked set.
+- **Evidence**: the runs in [the test record](test-record.md), and
+  [`readResponse.test.ts`](../tests/unit/analysis/consistency/extraction/readResponse.test.ts),
+  [`sentences.test.ts`](../tests/unit/analysis/consistency/argument/sentences.test.ts),
+  [`linkedCandidates.test.ts`](../tests/unit/analysis/consistency/linkedCandidates.test.ts),
+  [`profileSegments.test.ts`](../tests/unit/analysis/tone/model/profileSegments.test.ts) and
+  [`chatReplies.test.ts`](../tests/unit/ai/providers/chatReplies.test.ts).

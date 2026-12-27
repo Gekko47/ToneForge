@@ -94,7 +94,7 @@ const answering = (claimClass: string) =>
       ],
     });
   }) as typeof fetch;
-const upstream = answering("FACT_ASSERTION");
+const upstream = answering("EXPERT_OPINION");
 
 describe("the documents a live run may send", () => {
   it("leaves out a document not approved for this provider", () => {

@@ -78,6 +78,8 @@ export class OpenRouterAdapter extends GatewayRoutedAdapter {
       ],
       temperature: request.temperature ?? 0.3,
       ...(request.maxTokens !== undefined ? { max_tokens: request.maxTokens } : {}),
+      // OpenRouter prefers companies that support this, and ignores it when none does.
+      ...(request.jsonObject === true ? { response_format: { type: "json_object" } } : {}),
     };
   }
 

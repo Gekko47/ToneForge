@@ -25,6 +25,8 @@ export interface LlmRequest {
   systemPrompt?: string;
   temperature?: number;
   maxTokens?: number;
+  /** The reply must be one JSON object. A provider that can hold a model to that does. */
+  jsonObject?: boolean;
   signal?: AbortSignal;
   /** Set by a caller that times the call; see `providerCallScheduler`. */
   onStart?: () => void;
