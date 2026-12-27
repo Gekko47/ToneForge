@@ -70,7 +70,7 @@ export const TONE_MAX_SEGMENTS = 120;
 export const TONE_MAX_SEGMENTS_FULL = 600;
 
 /** UNCALIBRATED: maximum concurrent model calls in the tone pool. */
-export const TONE_MAX_CONCURRENCY = 3;
+export const TONE_MAX_CONCURRENCY = 6;
 
 /** UNCALIBRATED: minimum sections before the document baseline can be inferred. */
 export const INFER_MIN_SECTIONS = 3;

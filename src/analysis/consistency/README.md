@@ -33,7 +33,8 @@ The windowed pairwise engine is gone; retrieval is indexed by subject.
 - `decision/` — provider interface, plan compiler, context expansion,
   question registry, `systemOne/` adapter triple (R5).
 - `argument/` — questions, reasons, firmness, denials, assumptions, delay analyses,
-  disputed facts and explanatory notes. Code picks the sentences; AI answers one kind
+  disputed facts, explanatory notes, and two values given for one thing
+  (`argument/statedValues.ts`, reported as C2 or C3; ADR-0198). Code picks the sentences; AI answers one kind
   of question (`argument/relations.ts`). See ADR-0189.
 - `persistence/` — `ConsistencyStore` interface, `IndexedDbStore`,
   `MemoryStore`, schema versioning, WebCrypto field encryption with an ephemeral

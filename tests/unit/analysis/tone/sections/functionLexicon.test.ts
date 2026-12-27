@@ -101,6 +101,7 @@ describe("stripLeadingNumbering", () => {
 
   it("keeps years and unnumbered headings intact", () => {
     expect(stripLeadingNumbering("2024 Review")).toBe("2024 Review");
+    expect(stripLeadingNumbering("2 Background")).toBe("Background");
     expect(stripLeadingNumbering("Terms of Reference")).toBe("Terms of Reference");
     expect(stripLeadingNumbering("  Background  ")).toBe("Background");
     expect(stripLeadingNumbering("Section 1")).toBe("");

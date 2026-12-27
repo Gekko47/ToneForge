@@ -54,6 +54,8 @@ const UNCONFIRMED: Readonly<Partial<Record<Confirmation, string>>> = {
 
 export interface VerificationContext extends ConfirmationContext {
   readonly document: string;
+  /** Judged by the general model already, which cannot then confirm its own answer. */
+  readonly generalJudged?: ReadonlySet<ConsistencyIssue> | undefined;
 }
 
 export async function verifyIssues(
@@ -78,6 +80,8 @@ export async function verifyIssues(
       // Shown, but as unconfirmed: the counter is for withheld issues only.
     } else if (!modelJudged) {
       grade = GRADES.direct;
+    } else if (context.generalJudged?.has(issue) === true) {
+      counters.confirmationUnavailable += 1;
     } else if (confirmations >= CONSISTENCY_CONFIRMATION_CAP) {
       counters.confirmationCapped += 1;
     } else {

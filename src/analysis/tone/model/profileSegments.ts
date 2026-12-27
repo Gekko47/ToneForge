@@ -57,6 +57,8 @@ export interface ProfileResult {
   readonly observations: readonly SegmentObservation[];
   /** Section purpose the model named, keyed by segment id. */
   readonly sectionFunctions: ReadonlyMap<string, SectionFunction>;
+  /** Segments with no usable answer. */
+  readonly unanswered: ReadonlySet<string>;
   readonly coverage: ProfileCoverage;
 }
 
@@ -252,6 +254,9 @@ export async function profileSegments(
   return {
     observations,
     sectionFunctions,
+    unanswered: new Set(
+      segments.map(({ segmentId }) => segmentId).filter((id) => !tally.answers.has(id)),
+    ),
     coverage: {
       segmentsProfiled: segments.length - unparseable - tally.failed.size,
       segmentsCached: cachedCount,

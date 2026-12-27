@@ -4,7 +4,7 @@ import { parseModelJson } from "../../../ai/providers/modelJson";
 import { DOCUMENT_DATA_RULE, documentData } from "../../../shared/utils/documentData";
 
 /** Change when a meaning or the reply shape changes, so old answers are not reused. */
-export const RELATIONS_VERSION = "relations-v1";
+export const RELATIONS_VERSION = "relations-v2";
 
 interface Meaning {
   readonly means: string;
@@ -49,6 +49,13 @@ export const RELATIONS = {
     statement: "The valve was inspected in March.",
     yes: "No inspection of the valve took place in March.",
     no: "The valve was not inspected in April.",
+  },
+  sameValue: {
+    means:
+      "Both sentences say how much, how many, how long or when about one single thing, whatever words each uses. The figures or dates in them always differ: that is expected, and never a reason against a match. It is not one thing when one is planned and the other actual, one claimed and the other assessed, one a part and the other the total, or when they concern different items, events, people, times or stages.",
+    statement: "The repair of the roof cost £4,000.",
+    yes: "Fixing the roof came to £4,700.",
+    no: "The roof was expected to cost £4,700.",
   },
   relies: {
     means:

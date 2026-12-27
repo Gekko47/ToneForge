@@ -93,6 +93,13 @@ describe("reading an extraction response", () => {
     expect(claims[0]?.responsibility?.party?.name).toBe("The Employer");
   });
 
+  it("knows a speaker given only a role by that role", async () => {
+    const { provider } = answering({
+      claims: [claim(1, { speaker: { id: null, name: null, role: "Expert" } })],
+    });
+    expect((await run(provider)).claims[0]?.speaker.name).toBe("Expert");
+  });
+
   it("still refuses a claim that names nobody as its source", async () => {
     const result = await run(
       answering({ claims: [claim(1), claim(2, { speaker: { id: null, name: null } })] }).provider,

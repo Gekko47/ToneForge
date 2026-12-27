@@ -17,13 +17,14 @@ import type { ToneIssue } from "./contracts/issue";
 import type { SegmentObservation } from "./contracts/observation";
 import { buildCoverage, summarise, TONE_LIMITS } from "./engine/coverage";
 import { buildIssue, type IssueContext } from "./engine/issues";
+import { NOT_READ_AGAIN, readAgain } from "./engine/secondReading";
 import { classifyStructure, describeTone } from "./engine/sections";
 import { adjudicateCandidates, type Adjudication } from "./model/adjudicate";
 import type { ToneModelCache } from "./model/cache";
 import { toneAbortError } from "./model/callModel";
 import { profileSegments } from "./model/profileSegments";
 import { planToneRun } from "./preflight";
-import { segmentStructure } from "./segment/segmenter";
+import { segmentStructure, type ToneSegment } from "./segment/segmenter";
 
 export type ToneConsentGate = "toneReviewConsent" | "allowUnredacted";
 
@@ -164,11 +165,11 @@ export async function runToneReview(
     stageTimeoutMs: options.stageTimeoutMs,
     signal: options.signal,
   };
-  const profile = await profileSegments(sampling.segments, {
+  const reading = {
     ...provider,
     model: options.model,
     includeRawText: parsed.allowUnredacted,
-    context: (segment) => ({
+    context: (segment: ToneSegment) => ({
       sectionFunction: sectionById.get(segment.sectionId)?.function ?? "unknown",
       classifySection: needsAsk.has(segment.segmentId),
     }),
@@ -177,6 +178,9 @@ export async function runToneReview(
     maxTokensCeiling: options.maxTokensCeiling,
     toneAvoid: options.toneAvoid,
     now: options.now,
+  };
+  const profile = await profileSegments(sampling.segments, {
+    ...reading,
     onProgress: (done, total) => progress("profile", done, total),
   });
   finish("profile");
@@ -216,9 +220,11 @@ export async function runToneReview(
   const cancelled = profile.coverage.cancelled || Boolean(options.signal?.aborted);
   const verdicts = reusedVerdicts(departures.candidates, options.reuse);
   const pending = departures.candidates.filter((candidate) => !verdicts.has(candidate.id));
+  const again = cancelled ? NOT_READ_AGAIN : await readAgain(pending, segments, reading);
+  const standing = pending.filter(({ id }) => !again.dropped.has(id) && !again.unread.has(id));
   const adjudicated = cancelled
     ? { verdicts: new Map<string, Adjudication>(), run: 0, skipped: 0, capped: 0 }
-    : await adjudicateCandidates(pending, {
+    : await adjudicateCandidates(standing, {
         ...provider,
         includeRawText: parsed.allowUnredacted,
         segments: sampling.segments,
@@ -236,8 +242,9 @@ export async function runToneReview(
     headings: new Map(classified.sections.map((section) => [section.id, section.heading])),
     analysisStart: options.document.analysisStart,
   };
-  let dismissed = 0;
+  let dismissed = again.dropped.size;
   const issues = departures.candidates.flatMap((candidate) => {
+    if (again.dropped.has(candidate.id)) return [];
     const verdict = verdicts.get(candidate.id);
     if (verdict?.verdict === "dismiss") {
       dismissed += 1;
@@ -281,7 +288,12 @@ export async function runToneReview(
       segmentation,
       sampling,
       profile: profile.coverage,
-      adjudication: { ...adjudicated, dismissed },
+      adjudication: {
+        run: adjudicated.run,
+        skipped: adjudicated.skipped + again.unread.size - again.capped,
+        capped: adjudicated.capped + again.capped,
+        dismissed,
+      },
       candidatesCapped: departures.capped,
       sectionsWithUnknownFunction: sections.filter((section) => section.function === "unknown")
         .length,

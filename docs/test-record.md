@@ -450,12 +450,30 @@ measurement of quality.** The same reports were used to find the faults and to c
   sudden heated turn and a sudden informal one. The AI found it in every run after the fixes, as a low finding.
 - A run took 30 seconds to 2.5 minutes.
 
+### After strengthening both engines (ADR-0198)
+
+The same day, the same models, six requests at a time.
+
+| What                                   | Runs | Result                                                                            |
+| -------------------------------------- | ---- | --------------------------------------------------------------------------------- |
+| Substance, the figures report          | 3    | 8 of 8 each time, 7 of them as figure or date findings. None of the 7 look-alikes |
+| Tone, the report with one rant         | 3    | The rant each time, and nothing else to act on                                    |
+| Tone, a new report with 2 odd passages | 3    | Both each time, with nothing else. One of the three labels was missing once       |
+
+- **Substance took 46 to 48 seconds**, against 69 to 85 before with two requests at a time. **Tone was not clearly
+  quicker**: 48 seconds to 2 minutes.
+- The new Tone report was written after the changes and was not used to adjust them. The other two were.
+- Earlier attempts the same day had faults, now fixed: a section lost because its speaker had only a role, a question
+  worded so that the AI looked for equal values, and counts written as words that were not read.
+
 ### Gaps
 
-- **Tone still varies between runs.** The rant is always found, but between
-  one and six other findings come with it, mostly about voice and the handling of evidence. Several are not worth raising, such
-  as a background section that does not say "I". AI-11 is not met.
-- **Checks C1 to C7 received nothing to compare**, because this model leaves out the identifiers they need.
+- **In the third Substance run two weaker questions came with the conflicts**: a cost with no reason given, and the same
+  cost worded more firmly elsewhere. The second no longer appears beside a figure conflict. That change is tested with
+  scripted answers and was not run live.
+- **Now and then one comparison, or one passage in Tone, gets no usable answer.** It is counted under What was checked.
+- **C1 and C4 to C7 still received nothing to compare.**
+- **AI-11 is not met.** These reports are short and invented, and one label of a finding still varied.
 - **The marked set in `tests/fixtures/live/argument` has not been run.** That needs a person to start it.
 - **The second model was asked nothing in the last Substance runs**, since no doubtful pair was left for it.
 - No other model, no real report, and not from inside Word.

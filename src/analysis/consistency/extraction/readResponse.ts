@@ -50,9 +50,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** An empty party says nothing, so it is left out like any other empty field. */
 function readParty(party: Record<string, unknown>): Record<string, unknown> | undefined {
-  const { id, name } = party;
-  if (typeof id === "string" && id.trim() !== "") return party;
-  if (typeof name === "string" && name.trim() !== "") return { ...party, id: name };
+  const said = (key: string): string | undefined => {
+    const text = party[key];
+    return typeof text === "string" && text.trim() !== "" ? text : undefined;
+  };
+  // Named only by a role, as in "the Expert", the role is the name.
+  const name = said("name") ?? said("role");
+  if (said("id") !== undefined) return party;
+  if (name !== undefined) return { ...party, id: name, name };
   return Object.keys(party).length === 0 ? undefined : party;
 }
 

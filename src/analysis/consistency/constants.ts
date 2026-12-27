@@ -10,11 +10,11 @@ import { hashText } from "../../shared/utils/text";
 import { createSessionCache, type SessionCache } from "../../shared/utils/sessionCache";
 import type { ExtractionResponse } from "./extraction/prompt";
 
-/** Maximum concurrent extraction batch calls (initial 2). */
-export const CONSISTENCY_EXTRACTION_CONCURRENCY = 2;
+/** Maximum concurrent extraction batch calls (UNCALIBRATED). */
+export const CONSISTENCY_EXTRACTION_CONCURRENCY = 6;
 
 /** Maximum concurrent decision requests. */
-export const CONSISTENCY_DECISION_CONCURRENCY = 2;
+export const CONSISTENCY_DECISION_CONCURRENCY = 6;
 
 /** Versions that invalidate cached extraction responses when they change. */
 export const CONSISTENCY_EXTRACTION_PROMPT_VERSION = "extraction-v5";

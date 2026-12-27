@@ -9,7 +9,7 @@ import type { DeterministicReviewReport } from "../deterministic/contracts";
 import type { DocumentStructure } from "../structure/types";
 import type { ToneReport } from "../tone/contracts/report";
 
-export const COMBINED_PROVIDER_MAX_CONCURRENCY = 3;
+export const COMBINED_PROVIDER_MAX_CONCURRENCY = 6;
 
 export interface EngineReports {
   style: DeterministicReviewReport;

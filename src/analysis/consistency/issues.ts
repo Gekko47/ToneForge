@@ -40,7 +40,7 @@ export interface IssueInput {
   /** The resolved driving pair, overriding candidate claim order when present. */
   readonly pairClaimIds?: readonly [string, string];
   readonly dOutcome: DOutcome;
-  readonly confidence: ConfidenceProfile;
+  readonly confidence: Pick<ConfidenceProfile, "point">;
   readonly deterministicAnswers: readonly IssueAnswer[];
   readonly modelAnswers: readonly IssueAnswer[];
   readonly reasonCodes: readonly string[];

@@ -33,7 +33,7 @@ document → batches → extraction (model) → resolve and normalise claims
 | _Make this value match_               | `alignment/`, then `src/reformat/valueAlignmentApply.ts`                                           |
 | Re-check after an edit                | `recheck/`                                                                                         |
 
-The `argument/` folder (ADR-0189) is separate from checks C1–C10. To add a relation, give it a meaning and
+The `argument/` folder (ADR-0189) is separate from checks C1–C10, except that `statedValues.ts` there supplies C2 and C3. To add a relation, give it a meaning and
 an example each way in `src/analysis/consistency/argument/relations.ts` and raise `RELATIONS_VERSION`. Let shared words choose what is asked;
 phrase lists only put likely sentences first. Say "not found" only when the whole report was read and
 answered. Its fresh wording is in `tests/fixtures/live/argument`: leave the `second-` reports as they are.

@@ -18,6 +18,7 @@ import { planNoteMeanings } from "./noteMeanings";
 import { planQuestions, questionsIn } from "./questions";
 import { relatedIn } from "./related";
 import { reportSentences } from "./sentences";
+import { planStatedValues, type ValuePair } from "./statedValues";
 import { planStrength } from "./strength";
 import { planVersions } from "./versions";
 
@@ -31,6 +32,8 @@ export interface ArgumentReviewInput {
 
 export interface ArgumentReview {
   readonly report: ArgumentReport;
+  /** Different values given for one thing. The engine makes findings of them. */
+  readonly values: readonly ValuePair[];
   readonly unanswered: number;
   readonly skipped: number;
 }
@@ -53,6 +56,7 @@ export async function reviewArgument(
   const assumptions = planAssumptions(input, asked);
   // In order of what matters most, because a long report can reach the limit.
   const noted = planNoteMeanings(input);
+  const stated = planStatedValues(input, asked);
   const others = [
     planDenials(input, asked),
     planStrength(input, asked),
@@ -63,6 +67,7 @@ export async function reviewArgument(
     [
       ...questions.tasks,
       ...noted.tasks,
+      ...stated.tasks,
       ...others.flatMap(({ tasks }) => tasks),
       ...assumptions.tasks,
       ...basis.tasks,
@@ -73,10 +78,19 @@ export async function reviewArgument(
   const assumed = assumptions.read(answers);
   const reasons = basis.read(answers);
   const explained = noted.read(answers);
+  const values = stated.read(answers);
+  // One pair is shown once, by the check that can say which values differ.
+  const valued = new Set(values.map(({ texts }) => texts.join("\n")));
   const findings: ArgumentFinding[] = [
     ...read.findings,
     ...explained.findings,
-    ...others.flatMap((plan) => plan.read(answers)),
+    ...others
+      .flatMap((plan) => plan.read(answers))
+      .filter(
+        ({ check, places }) =>
+          !["denial", "strength"].includes(check) ||
+          !valued.has(places.map(({ text }) => text).join("\n")),
+      ),
     ...assumed.findings,
     ...reasons.findings,
   ];
@@ -88,7 +102,10 @@ export async function reviewArgument(
       opinions: reasons.opinions,
       notes: { sent: notes.length, compared: explained.notes },
     },
+    values,
     unanswered,
-    skipped: skipped + [...others, assumptions].reduce((sum, plan) => sum + (plan.skipped ?? 0), 0),
+    skipped:
+      skipped +
+      [...others, stated, assumptions].reduce((sum, plan) => sum + (plan.skipped ?? 0), 0),
   };
 }

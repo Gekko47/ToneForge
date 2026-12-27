@@ -67,7 +67,7 @@ describe("buildTonePreflight", () => {
       adjudicationCap: 24,
       sampled: false,
     });
-    expect(small.formula).toBe("rounds = ceil(batches / 3)");
+    expect(small.formula).toBe("rounds = ceil(batches / 6)");
     const large = buildTonePreflight(segmentation(sectionsOf(20, 10)));
     expect(large.defaultScope).toBe("quick");
     expect(large.quick.segments).toBe(120);

@@ -115,10 +115,10 @@ export const HEADING_PATTERNS: readonly HeadingPattern[] = Object.freeze([
 
 /**
  * Leading numbering forms: `Section 2:`, `Part 4 -`, `1.`, `1.1.2.`, `(1)`,
- * `(a)`, `A.`. A bare year such as `2024 Review` has no delimiter and is kept.
+ * `(a)`, `A.`, and a bare `2 Background`. A year such as `2024 Review` is kept.
  */
 const NUMBERING_PREFIX =
-  /^(?:(?:section|part)\s+\d+(?:\.\d+)*\s*(?:[.:)\-–—]\s*)?|\(?\d+(?:\.\d+)+\)?[.:)\-–—]?\s*|\(?\d+[.):]\s*|\([A-Za-z0-9]+\)\s*|[A-Za-z][.)]\s+)/i;
+  /^(?:(?:section|part)\s+\d+(?:\.\d+)*\s*(?:[.:)\-–—]\s*)?|\(?\d+(?:\.\d+)+\)?[.:)\-–—]?\s*|\(?\d+[.):]\s*|\d{1,2}\s+(?=[A-Za-z])|\([A-Za-z0-9]+\)\s*|[A-Za-z][.)]\s+)/i;
 
 const WHITESPACE = /\s+/g;
 const TRAILING_PUNCTUATION = /[\s.:;,–—-]+$/;

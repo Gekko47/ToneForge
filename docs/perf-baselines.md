@@ -119,8 +119,8 @@ release gate in the consolidated plan words it. The growth of `commands` has not
 ### Model-bound wall clock
 
 Calls, not seconds, are fixed by the document. Seconds depend on the provider and have not been measured
-against a live one. Tone runs `ceil(batches / 3)` rounds plus at most 24 adjudications; Substance extracts in
-`ceil(batches / 2)` rounds plus at most 60 adjudications. In Combined review at most three calls are in flight
+against a live one. Tone runs `ceil(batches / 6)` rounds plus at most 24 adjudications; Substance extracts in
+`ceil(batches / 6)` rounds plus at most 60 adjudications. In Combined review at most six calls are in flight
 across both engines.
 
 | Document     | Tone batches (rounds) | Substance extraction batches (rounds) |

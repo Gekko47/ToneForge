@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { runCombined } from "../../../../src/analysis/combined/coordinator";
-import type {
-  AnyEngineRunner,
-  CombinedContext,
-  EngineExecution,
-  EngineId,
-  EngineOutcome,
+import {
+  COMBINED_PROVIDER_MAX_CONCURRENCY,
+  type AnyEngineRunner,
+  type CombinedContext,
+  type EngineExecution,
+  type EngineId,
+  type EngineOutcome,
 } from "../../../../src/analysis/combined/types";
 
 const context = {
@@ -110,7 +111,7 @@ describe("runCombined", () => {
     expect(statusOf((await running).outcomes)).toEqual(["tone:cancelled", "substance:cancelled"]);
   });
 
-  it("never has more than three provider calls in flight across engines and roles", async () => {
+  it("never has more provider calls than its limit in flight across engines and roles", async () => {
     const peak = { now: 0, max: 0 };
     const general = busyProvider(peak);
     const decision = busyProvider(peak);
@@ -131,7 +132,7 @@ describe("runCombined", () => {
       ],
     });
     expect(statusOf(result.outcomes)).toEqual(["tone:complete", "substance:complete"]);
-    expect(peak.max).toBe(3);
+    expect(peak.max).toBe(COMBINED_PROVIDER_MAX_CONCURRENCY);
   });
 
   it("marks a report stale when the profile or governance changed", async () => {

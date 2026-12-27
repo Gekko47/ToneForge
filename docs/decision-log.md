@@ -8729,3 +8729,42 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   [`linkedCandidates.test.ts`](../tests/unit/analysis/consistency/linkedCandidates.test.ts),
   [`profileSegments.test.ts`](../tests/unit/analysis/tone/model/profileSegments.test.ts) and
   [`chatReplies.test.ts`](../tests/unit/ai/providers/chatReplies.test.ts).
+
+## ADR-0198 — Values compared by what they are about, and Tone read twice
+
+- **Status**: Accepted (2026-12-27). Seen on three short invented reports with one general model. It closes no gate.
+- **Context**: After ADR-0197 two weaknesses were left. Checks C1 to C7 received nothing, because they pair claims by
+  identifiers or by the exact words of a claim, and a live model gives neither reliably. Tone raised between one and six
+  other findings beside the real one, different each time, some of them at the top of the list. The owner asked for both
+  to be strengthened, and whether sending requests in batches would be cheaper or quicker.
+- **Decision**:
+  1. **Code pairs the values.** It reads the one date, figure or count in each sentence, and puts forward earlier
+     sentences that share words, are held by the same person and give a different value. The AI is asked only whether both
+     concern one thing. The result is an ordinary C2 or C3 finding. Equal, converted and rounded values are not asked about.
+  2. **One pair is shown once.** A pair found here is left out of the denial and firmness checks.
+  3. **A pair is not confirmed by the model that judged it.** Such a finding says "not confirmed" until a different
+     provider agrees, as ADR-0164 requires.
+  4. **Tone reads a passage again** when a difference rests on one passage and on the AI's judgement. It is not told the
+     first answer. A difference not found twice is dropped and counted. One that could not be read again stays low and is
+     named as not checked.
+  5. **An impersonal voice is usual among facts.** Where the rest of the report says "I", leaving it out of the
+     background, chronology, method, evidence, analysis or findings is marked as normal. A voice set in the profile still
+     applies there.
+  6. **What one passage cites is content, not tone.** A difference in evidence wording needs two steps, or three sections.
+  7. **"2 Background" is a numbered heading.** Without a full stop it was read as an unknown section, so the AI had to
+     guess its purpose, and guessed differently each time.
+  8. **Six requests at a time**, instead of two or three. The old figures were first guesses, not limits set for safety.
+     A provider that refuses for being asked too fast is still waited for and asked again.
+  9. **No batch service.** OpenRouter's usually costs half as much, but may take 24 hours and keeps the text until then. Nobody
+     would wait for that in the pane. It may suit a long measuring run, if the owner accepts the text being held.
+- **Consequences**:
+  - C1 and C4 to C7 still depend on identifiers, and still received no pairs. Conflicts of names, terms, units and status
+    are found only where the denial check meets them.
+  - A sentence with two values is not compared here. The denial check still sees it.
+  - With one provider, every figure conflict is "not confirmed", so its value cannot be copied across in one press.
+  - Tone sends some passages twice.
+- **Evidence**: the runs in [the test record](test-record.md), and
+  [`statedValues.test.ts`](../tests/unit/analysis/consistency/argument/statedValues.test.ts),
+  [`secondReading.test.ts`](../tests/unit/analysis/tone/engine/secondReading.test.ts),
+  [`departures.test.ts`](../tests/unit/analysis/tone/compare/departures.test.ts) and
+  [`functionLexicon.test.ts`](../tests/unit/analysis/tone/sections/functionLexicon.test.ts).

@@ -13,7 +13,10 @@ conclusions, certainty, sudden changes between neighbours, and measured shifts i
 ## Pipeline
 
 structure → section purpose → segments → local measurement and model profiling → document-first baseline
-(with an optional profile overlay) → departures → adjudication → report.
+(with an optional profile overlay) → departures → second reading → adjudication → report.
+
+A difference that rests on one AI reading of one passage is read again, without the first answer. If it is not found
+twice it is dropped and counted (ADR-0198).
 
 A value measured locally is never replaced by the model's answer. Where they disagree the measurement stands, its
 confidence drops one step, and What was checked shows how many passages were affected.
@@ -21,7 +24,7 @@ confidence drops one step, and What was checked shows how many passages were aff
 ## What is sent
 
 By the AI review: eligible body text, in batches, to the configured provider, only after both consent gates. Quoted ranges are
-marked as quotations. Headers, footers, notes and comments are not read.
+marked as quotations. A passage read again is sent again. Headers, footers, notes and comments are not read.
 
 ## Acting on a difference
 

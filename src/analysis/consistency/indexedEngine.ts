@@ -60,6 +60,7 @@ import { coverage, statementsRead, unreadSections } from "./coverage";
 import { segmentDocument } from "./statements";
 import { outcomeForGateOverride, stateForDOutcome } from "./outcomes";
 import { reviewArgument, type ArgumentReview } from "./argument/reviewArgument";
+import { valueIssues } from "./argument/statedValues";
 import { buildIssue } from "./issues";
 import { verifyIssues, type AdjudicatorIdentity } from "./verification";
 import { attachComparisons, explainedDifference } from "./presentation/comparisonView";
@@ -207,6 +208,7 @@ export async function runConsistencyReview(
   // Genuine limitations that make the run incomplete.
   const blockers: ConsistencyLimitation[] = [];
   const issues: ConsistencyIssue[] = [];
+  let generalJudged: ConsistencyIssue[] = [];
   let claimsSeen: ReturnType<typeof normaliseClaims> = [];
   const explained: ExplainedDifference[] = [];
   let adjudicator: AdjudicatorIdentity | undefined;
@@ -380,11 +382,7 @@ export async function runConsistencyReview(
       if (resolution.state === "conflict") {
         // A proven conflict is a D-CONFLICT: the resolver proved the values
         // disagree, so no model call is needed to name the outcome.
-        const deterministicAnswers = resolution.answers.map((a) => ({
-          question: a.question,
-          holds: a.holds,
-          reason: a.reason,
-        }));
+        const deterministicAnswers = [...resolution.answers];
         const vector = buildEvaluationVector(deterministicAnswers, []);
         const dOutcome: DOutcome = "D-CONFLICT";
         const confidence = computeConfidence(
@@ -626,11 +624,7 @@ export async function runConsistencyReview(
               reason: "no usable model answer",
             }));
 
-          const deterministicAnswers = resolution.answers.map((a) => ({
-            question: a.question,
-            holds: a.holds,
-            reason: a.reason,
-          }));
+          const deterministicAnswers = [...resolution.answers];
 
           // Build E-vector
           const vector = buildEvaluationVector(deterministicAnswers, modelAnswers);
@@ -757,9 +751,11 @@ export async function runConsistencyReview(
     const { unanswered, skipped } = argument;
     if (unanswered > 0) blockers.push({ code: "argument_unanswered", count: unanswered });
     if (skipped > 0) blockers.push({ code: "argument_cap", count: skipped });
+    generalJudged = valueIssues(argument.values, claimsSeen, issues, request.checks);
   }
 
-  const verified = await verifyIssues(issues, {
+  const verified = await verifyIssues([...issues, ...generalJudged], {
+    generalJudged: new Set(generalJudged),
     document: request.document.text,
     provider: request.allowUnredacted ? options.provider : undefined,
     adjudicator,

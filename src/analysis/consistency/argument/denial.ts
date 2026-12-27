@@ -9,18 +9,26 @@ export const DENIES =
   /\b(?:not|no|never|none|neither|nor|without|nobody|nothing|cannot|failed to|fails to|refused to|absence of|lack of|free (?:of|from)|un(?!der|it|til|ion|iv|less)\w{3,})\b|n[’']t\b/i;
 
 /** Party accounts are compared only with the same party's. */
-const holderOf = (sentence: ReportSentence): string =>
+export const holderOf = (sentence: ReportSentence): string =>
   isPartyAccount(sentence) ? partyOf(sentence) : "";
+
+/** Statements that could conflict: nothing asked, assumed or supposed. */
+export function mayConflict(
+  { sentences }: ArgumentInput,
+  questions: readonly ReportSentence[],
+): ReportSentence[] {
+  const asked = new Set(questions);
+  return sentences.filter(
+    (sentence) =>
+      !asked.has(sentence) && !isAssumption(sentence) && !/\b(?:if|whether)\b/i.test(sentence.text),
+  );
+}
 
 export function planDenials(
   input: ArgumentInput,
   questions: readonly ReportSentence[],
 ): ArgumentCheckPlan {
-  const asked = new Set(questions);
-  const usable = input.sentences.filter(
-    (sentence) =>
-      !asked.has(sentence) && !isAssumption(sentence) && !/\b(?:if|whether)\b/i.test(sentence.text),
-  );
+  const usable = mayConflict(input, questions);
   const denies = remember(({ text }) => DENIES.test(text));
   const holder = remember(holderOf);
   const comparable = oneOf(usable);
