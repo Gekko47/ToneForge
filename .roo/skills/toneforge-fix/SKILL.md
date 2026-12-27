@@ -12,7 +12,7 @@ A report names a symptom. Fix the cause, once, where every caller benefits.
 Write the smallest failing test through the public entry point, and see it fail for
 the reported reason. If it cannot be reproduced under jsdom because it depends on
 the real Word host, say so, and gather the host facts instead: Word version,
-manifest used, and the text or error shown in Troubleshooting.
+manifest used, and the text or error shown in Settings, Help.
 
 ## 2. Find the cause
 
@@ -35,7 +35,7 @@ Known causes in this codebase, worth checking first:
 | A fix is offered and then always refused             | Review and apply disagree: `src/shared/utils/preservation.ts`, `src/reformat/applyGovernance.ts` (ADR-0179)        |
 | A decision, status or skip is lost after an edit     | Item keys that contain text offsets (`src/taskpane/occurrenceIdentity.ts`, `src/taskpane/workspace/queueStore.ts`) |
 | An old result replaces a newer one                   | A missing abort or run-identity check after an `await`                                                             |
-| The header, Home and list disagree on a count        | More than one source for it instead of the workspace store                                                         |
+| The header, tabs and list disagree on a count        | More than one source for it instead of the workspace store                                                         |
 | Values appear as `undefined` or a load error in Word | A property read before `load()` and `context.sync()`                                                               |
 | Settings lost or defaulted at startup                | A failed schema parse after a migration (`src/core/state/persistence.ts`)                                          |
 | Model output rejected or an extra provider call      | An optional field the model returned as `null`; the schema needs `.nullish()`                                      |

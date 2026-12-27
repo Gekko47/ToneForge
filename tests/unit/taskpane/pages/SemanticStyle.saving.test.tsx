@@ -17,7 +17,7 @@ vi.mock("../../../../src/commands/ribbonState", () => ({ syncSemanticRibbon: vi.
 function renderPage() {
   return render(
     <AnnouncementProvider>
-      <SemanticStyle onBack={() => undefined} onOpenSettings={() => undefined} />
+      <SemanticStyle onOpenSettings={() => undefined} />
     </AnnouncementProvider>,
   );
 }

@@ -26,15 +26,13 @@ describe("emitted commands bundle XML function globals", () => {
 
   it("reports each XML function name that is not exposed as a global", () => {
     const missing = findUnexposedXmlFunctions(
-      "globalThis.ToneForgeScan = handler; const aliases = { ToneForgeFindings: handler };",
+      "globalThis.ToneForgeScan = handler; const aliases = { ToneForgeProfile: handler };",
       xml,
     );
 
-    expect(missing).toEqual(
-      expect.arrayContaining(["ToneForgeSemantic", "ToneForgeReview", "ToneForgeProfile"]),
-    );
+    expect(missing).toContain("ToneForgeSemantic");
     expect(missing).not.toContain("ToneForgeScan");
-    expect(missing).toContain("ToneForgeFindings");
+    expect(missing).toContain("ToneForgeProfile");
   });
 
   it("does not accept a plain handler map as global exposure", () => {
@@ -72,7 +70,7 @@ describe("emitted commands bundle XML function globals", () => {
     const block = `/* Object.assign(globalThis, { ${all} }); */`;
 
     expect(findUnexposedXmlFunctions(commented, xml)).toEqual(
-      expect.arrayContaining(["ToneForgeScan", "ToneForgeFindings"]),
+      expect.arrayContaining(["ToneForgeScan", "ToneForgeProfile"]),
     );
     expect(findUnexposedXmlFunctions(`${commented}\n${block}\n${boxed}`, xml)).toContain(
       "ToneForgeScan",

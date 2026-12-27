@@ -22,7 +22,8 @@ import { renderWithFluent, resetGriffelStyles } from "../../helpers/fluentV9";
 describe("Fluent v9 foundation", () => {
   it("anchors the brand on the accent the pane already used", () => {
     expect(toneForgeBrandRamp[80].toLowerCase()).toBe("#0078d4");
-    expect(toneForgeLightTheme.colorBrandBackground.toLowerCase()).toBe("#0078d4");
+    expect(toneForgeLightTheme.colorBrandBackground).toBe(toneForgeBrandRamp[70]);
+    expect(toneForgeDarkTheme.colorBrandBackground).toBe(toneForgeBrandRamp[110]);
   });
 
   it("builds two distinct themes from one ramp", () => {

@@ -136,6 +136,6 @@ add 300 s. The run panel states that duration depends on the provider and shows 
 ### Word-host timing protocol (pending human evidence)
 
 1. Open a sanitised 50,000-word document in desktop Word and, separately, Word on the web.
-2. Run Review document, then each of the Style, Tone and Substance pages.
+2. Open Full review, then each of its Style, Tone and Substance tabs.
 3. Record seconds from the click to the first result and to completion, and the provider and model.
 4. Record peak memory, and whether Word stayed responsive while typing during a run.

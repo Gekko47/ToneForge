@@ -1,5 +1,6 @@
 import React from "react";
 import { Button, Tooltip, makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
+import { meaning } from "../../theme/tokens";
 import type { TaskPaneDestination } from "../../routes";
 import { ToneBadge, type StatusTone } from "./StatusBadge";
 
@@ -40,10 +41,10 @@ const useStyles = makeStyles({
     backgroundColor: tokens.colorBrandBackground,
   },
   markerCurrent: {
-    backgroundColor: tokens.colorBrandForeground1,
+    backgroundColor: meaning.act,
   },
   markerBlocked: {
-    backgroundColor: tokens.colorStatusDangerBorder1,
+    backgroundColor: meaning.fixFirst,
   },
   stageButton: {
     width: "100%",

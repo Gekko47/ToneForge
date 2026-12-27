@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Button } from "@fluentui/react-components";
 import { Dismiss24Regular, Navigation24Regular } from "@fluentui/react-icons";
-import { HOME_ROUTE, NAV_GROUPS, type TaskPaneDestination } from "../routes";
+import { PLACES, placeOf, type TaskPaneDestination } from "../routes";
+import PlaceTabs from "./PlaceTabs";
 
 interface AppHeaderProps {
   activePage: TaskPaneDestination;
@@ -70,7 +71,10 @@ export default function AppHeader({
           onClick={() => setIsOpen(true)}
         />
       </div>
-      {paneHeader}
+      <div>
+        {paneHeader}
+        <PlaceTabs page={activePage} onNavigate={onNavigate} />
+      </div>
       {isOpen && (
         <div
           className="tf-nav-overlay"
@@ -116,31 +120,20 @@ export default function AppHeader({
               />
             </header>
             <nav aria-label="Task pane navigation" className="tf-nav-drawer">
-              <Button
-                key={HOME_ROUTE.key}
-                appearance="subtle"
-                className={activePage === HOME_ROUTE.key ? "is-active" : undefined}
-                aria-current={activePage === HOME_ROUTE.key ? "page" : undefined}
-                onClick={() => navigate(HOME_ROUTE.key)}
-              >
-                {HOME_ROUTE.label}
-              </Button>
-              {NAV_GROUPS.map((group) => (
-                <div key={group.key} className="tf-nav-group" role="group" aria-label={group.label}>
-                  <h3 className="tf-nav-group-label">{group.label}</h3>
-                  {group.routes.map((route) => (
-                    <Button
-                      key={route.key}
-                      appearance="subtle"
-                      className={activePage === route.key ? "is-active" : undefined}
-                      aria-current={activePage === route.key ? "page" : undefined}
-                      onClick={() => navigate(route.key)}
-                    >
-                      {route.label}
-                    </Button>
-                  ))}
-                </div>
-              ))}
+              {PLACES.map((place) => {
+                const isHere = place === placeOf(activePage);
+                return (
+                  <Button
+                    key={place.key}
+                    appearance="subtle"
+                    className={isHere ? "is-active" : undefined}
+                    aria-current={isHere ? "page" : undefined}
+                    onClick={() => navigate(place.routes[0].key)}
+                  >
+                    {place.label}
+                  </Button>
+                );
+              })}
             </nav>
           </div>
         </div>

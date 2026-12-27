@@ -175,7 +175,6 @@ mocks.state = semanticState();
 function pageElement(overrides: Record<string, unknown> = {}) {
   return (
     <SemanticReview
-      onBack={() => undefined}
       onOpenSettings={() => undefined}
       onOpenSemanticStyle={() => undefined}
       session={null}

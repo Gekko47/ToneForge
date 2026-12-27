@@ -1,7 +1,7 @@
 [
   {
     "id": "ToneForgeScan",
-    "label": "Run review",
+    "label": "Full review",
     "jsonAction": "executeFunction",
     "xmlAction": "ExecuteFunction",
     "navigationTarget": "review",
@@ -9,23 +9,25 @@
   },
   {
     "id": "ToneForgeFindings",
-    "label": "Review issues",
+    "label": "Open findings",
     "jsonAction": "executeFunction",
     "xmlAction": "ExecuteFunction",
     "navigationTarget": "findings",
-    "xmlNavigationTarget": "default"
+    "xmlNavigationTarget": "default",
+    "paneOnly": true
   },
   {
     "id": "ToneForgeReview",
-    "label": "Consistency Check",
+    "label": "Substance",
     "jsonAction": "executeFunction",
     "xmlAction": "ExecuteFunction",
     "navigationTarget": "ai-review",
-    "xmlNavigationTarget": "default"
+    "xmlNavigationTarget": "default",
+    "paneOnly": true
   },
   {
     "id": "ToneForgeProfile",
-    "label": "Manage style",
+    "label": "Profile",
     "jsonAction": "executeFunction",
     "xmlAction": "ExecuteFunction",
     "navigationTarget": "profile",
@@ -33,7 +35,7 @@
   },
   {
     "id": "ToneForgeGovernancePolicy",
-    "label": "Governance Policy",
+    "label": "Protection",
     "jsonAction": "executeFunction",
     "xmlAction": "ExecuteFunction",
     "navigationTarget": "governance-policy",
@@ -42,7 +44,7 @@
   },
   {
     "id": "ToneForgeTroubleshooting",
-    "label": "Troubleshooting",
+    "label": "Help",
     "jsonAction": "executeFunction",
     "xmlAction": "ExecuteFunction",
     "navigationTarget": "debugging",
@@ -51,7 +53,7 @@
   },
   {
     "id": "ToneForgeSemantic",
-    "label": "Semantic Review",
+    "label": "Selection",
     "jsonAction": "executeFunction",
     "xmlAction": "ExecuteFunction",
     "navigationTarget": "semantic-review",

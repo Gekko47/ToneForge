@@ -2,8 +2,6 @@ import React from "react";
 import { v4 as uuidv4 } from "uuid";
 import { Button } from "@fluentui/react-components";
 import SemanticReviewScope from "../components/semantic/SemanticReviewScope";
-import { Breadcrumb } from "../shell";
-import { parentRoute } from "../routes";
 import RevisionSheet from "../components/semantic/RevisionSheet";
 import { useTrackedEditingSwitch } from "../workspace/useTrackedEditingSwitch";
 import { validatePreservation } from "../../analysis/semantic/preservationValidator";
@@ -70,7 +68,6 @@ import type { LlmAttemptTiming } from "../../ai/providers/LlmProvider";
  * the actions.
  */
 export interface SemanticReviewProps {
-  onBack: () => void;
   onOpenSettings: () => void;
   /** Opens the Semantic Style destination, for the "no profile" remedy. */
   onOpenSemanticStyle: () => void;
@@ -170,7 +167,6 @@ function responseIssuesFromDetail(
 }
 
 export default function SemanticReview({
-  onBack,
   onOpenSettings,
   onOpenSemanticStyle,
   navigation: _navigation,
@@ -786,8 +782,6 @@ export default function SemanticReview({
 
   return (
     <div data-page="semantic-review">
-      <Breadcrumb parent={parentRoute("semantic-review")} onBack={onBack} />
-
       {/*
         The outcome stays visible text; polite updates are spoken through the
         shell's live region (ADR-0062), and an assertive error carries
@@ -915,7 +909,7 @@ export default function SemanticReview({
       />
 
       <div className="tf-actions">
-        <Button onClick={onOpenSemanticStyle}>Semantic Style</Button>
+        <Button onClick={onOpenSemanticStyle}>Open tone profile</Button>
       </div>
     </div>
   );

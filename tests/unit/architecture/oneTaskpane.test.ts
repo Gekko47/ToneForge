@@ -223,7 +223,12 @@ describe("one task pane for the whole add-in", () => {
     // runtime action) and have no XML control in the fallback manifest; they
     // are reached from inside the pane. They are deliberately absent from the
     // XML FunctionName list.
-    const paneOnlyCommands = new Set(["ToneForgeGovernancePolicy", "ToneForgeTroubleshooting"]);
+    const paneOnlyCommands = new Set([
+      "ToneForgeFindings",
+      "ToneForgeReview",
+      "ToneForgeGovernancePolicy",
+      "ToneForgeTroubleshooting",
+    ]);
 
     const jsonExecuteFunctions = extension.runtimes
       .flatMap((runtime) => runtime.actions)

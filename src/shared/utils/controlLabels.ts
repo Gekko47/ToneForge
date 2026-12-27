@@ -16,10 +16,10 @@ export const CONTROL_LABEL = {
 } as const;
 
 export const REMEDY_PATH = {
-  generalProvider: `LLM Settings → ${CONTROL_LABEL.generalLlm} → ${CONTROL_LABEL.connectOpenRouter}`,
-  decisionProvider: `LLM Settings → ${CONTROL_LABEL.consistencyDecisionLlm} → ${CONTROL_LABEL.connectOpenRouter}`,
-  decisionModel: `LLM Settings → ${CONTROL_LABEL.consistencyDecisionLlm} → ${CONTROL_LABEL.model}`,
-  acceptFindings: `Deterministic Review → Findings → ${CONTROL_LABEL.acceptFinding} on each finding you want applied`,
-  acceptFindingsControl: `Deterministic Review → Findings → ${CONTROL_LABEL.acceptFinding}`,
-  semanticConsent: `LLM Settings → AI features → ${CONTROL_LABEL.allowSemanticAnalysis}`,
+  generalProvider: `Settings → AI → ${CONTROL_LABEL.generalLlm} → ${CONTROL_LABEL.connectOpenRouter}`,
+  decisionProvider: `Settings → AI → ${CONTROL_LABEL.consistencyDecisionLlm} → ${CONTROL_LABEL.connectOpenRouter}`,
+  decisionModel: `Settings → AI → ${CONTROL_LABEL.consistencyDecisionLlm} → ${CONTROL_LABEL.model}`,
+  acceptFindings: `Full review → ${CONTROL_LABEL.acceptFinding} on each finding you want applied`,
+  acceptFindingsControl: `Full review → ${CONTROL_LABEL.acceptFinding}`,
+  semanticConsent: `Settings → AI → AI features → ${CONTROL_LABEL.allowSemanticAnalysis}`,
 } as const;

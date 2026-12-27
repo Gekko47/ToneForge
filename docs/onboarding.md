@@ -546,7 +546,7 @@ receives an opaque connection reference and non-secret metadata, and stores
 only that. See `src/ai/gateway/oauthState.ts` and ADR-0049/ADR-0050.
 
 Three endpoints, all relative to the broker base URL configured in
-**LLM Settings → LLM connections**:
+**Settings → AI**:
 
 | Endpoint                    | Method | Request                         | Response                    |
 | --------------------------- | ------ | ------------------------------- | --------------------------- |

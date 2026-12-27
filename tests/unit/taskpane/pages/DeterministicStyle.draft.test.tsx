@@ -28,7 +28,7 @@ function seed(): string {
 const show = () =>
   render(
     <AnnouncementProvider>
-      <DeterministicStyle onBack={() => undefined} />
+      <DeterministicStyle />
     </AnnouncementProvider>,
   );
 const nameBox = () => screen.getByLabelText(/Profile name/);

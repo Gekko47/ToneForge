@@ -296,7 +296,31 @@ quoted law. No accuracy target in the outcomes document has been met by this.
 - **Quoted text with no quotation marks**, such as an indented extract, is still read as your own words.
 - **Letters after a name, the title of a journal and "--" used for a blank** in a law report are still reported.
 
+## D1: the four places, the ribbon and colour
+
+### Known to work
+
+| What                   | Works for                                                                                                            |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| The four places        | Every page opens from the menu and its tab, with and without a profile. The pane opens on Full review                |
+| Going back             | From Profile and Settings to the page they were opened from, one place at a time                                     |
+| Findings with no setup | A Style finding appears with no press. Tone and Substance need up to three presses the first time and one afterwards |
+| The profile's name     | Shown on Full review and Selection, and opens the profile. "Add a profile" when there is none                        |
+| Ribbon                 | Three buttons with the names of the places. Both manifests pass Microsoft's checker                                  |
+| Colour                 | The text and background pairs in use meet their limits in both themes                                                |
+
+Seen in a browser at 320 and 600 px, light and dark: no page scrolls sideways, and each has one title. A finding, a quoted
+passage, a warning and an error were also seen in light, dark and the browser's high contrast.
+
+### Gaps
+
+- **Word itself.** The browser has no document, so a full list of real findings was not seen. The ribbon has not been seen
+  at all, and the add-in must be loaded again before it changes.
+- **The contents of Profile and Settings are the old ones.** They keep older words, helper paragraphs and filled messages.
+- **The Selection button stays grey** until a tone profile exists, as before.
+- **No other person has tried it**, and no screen reader has been used.
+
 ## Left out of earlier stages
 
 - The AI half of TN-12 (fact, opinion, assumption and instruction) and TN-16 (certainty) has not been built.
-- The new interface and the single profile (Part D) wait for the owner's word.
+- The single profile is the next part of the new interface.

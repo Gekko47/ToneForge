@@ -6,9 +6,24 @@ You decide what to change. Nothing changes in your document until you preview it
 This guide describes the add-in as built. It has not yet been verified in a live Word host or against a live AI
 model, so treat behaviour in your copy of Word as unconfirmed.
 
+## Find your way
+
+| Place           | What it is for                                                               |
+| --------------- | ---------------------------------------------------------------------------- |
+| **Full review** | Every finding in the document. Its tabs show one engine at a time            |
+| **Selection**   | One suggested revision of the text you selected                              |
+| **Profile**     | What your documents are checked against: **Style**, **Tone**, **Protection** |
+| **Settings**    | **AI** connection and permissions, **General** choices, and **Help**         |
+
+The menu lists all four, and the first three are also on Word's ribbon. The name at the top right is the profile in use;
+press it to open it.
+
+A **red** bar marks what to fix first and an **amber** bar what is worth a look. In a quoted passage, the words that differ
+are highlighted and bold.
+
 ## Review a document
 
-1. Open the task pane and press **Review document**.
+1. Open the task pane. It opens on **Full review**.
 2. **Style** runs at once, on your computer. It needs no setup. With a style profile it also checks your house
    style and the conventions the document mixes. It also follows the numbers Word shows: one skipped, repeated or
    restarted, one typed among automatic ones, and a reference to a paragraph that does not exist. Repair
@@ -51,12 +66,12 @@ model, so treat behaviour in your copy of Word as unconfirmed.
    need the AI send only the changed text, and only after you have pressed Send once; **Stop AI re-checks** ends
    that.
 
-To start a house style, open the style profile page and press **Start from UK expert report**. It creates a profile
+To start a house style, open **Profile**, **Style** and press **Start from UK expert report**. It creates a profile
 with common choices for a report used in legal proceedings and puts it in use. Every choice is on the page and can be
 changed. It does not show that a report meets any court's rules. To insist on one form of a hyphenated word, add it to
 your preferred terms.
 
-To adjust the Tone checks on your computer, open the tone profile and then **Expert reports**. You can allow a word,
+To adjust the Tone checks on your computer, open **Profile**, **Tone** and then **Expert reports**. You can allow a word,
 choose which sections should hold no opinion, and say that your instructions ask for legal conclusions. **Words to avoid
 for tone** adds your own.
 
@@ -77,7 +92,7 @@ computer. It is never sent or saved, and is dropped when you press **Remove** or
 **Copy review log**, in the _Open_ menu, copies what you decided. Decisions are kept while the task pane stays
 open and are not saved with the document.
 
-**Review selection** shows one suggested revision for the text you selected. **Changes** marks what differs and
+**Selection** shows one suggested revision for the text you selected. **Changes** marks what differs and
 **Final** lets you edit it; your wording is checked the same way before **Apply revision**.
 
 An item on one engine may carry a link such as **Also flagged by Substance**. It points at another finding on the
@@ -89,12 +104,12 @@ same sentence; neither replaces the other.
 - **No external fact checking.** Substance compares the document with itself. It cannot tell you that a statement
   is true.
 - **No automatic rewriting.**
-- **It does not read footnotes unless you ask.** In **Governance**, turn on **Check footnotes against the text**. It
+- **It does not read footnotes unless you ask.** In **Profile**, **Protection**, turn on **Check footnotes against the text**. It
   needs a Style profile. Each footnote and endnote is then compared with the sentence that holds its mark: sums,
   sources, references, quotations and pointers to other notes. This happens on your computer. Notes are never
   changed. Whether an explanation can be right together with its sentence needs AI. If you have also allowed
   **Substance**, those explanatory notes are sent with the text, and the line beside **Send** says how many. After
-  editing only a note, press **Review document** again. _What was checked_ says how many notes matched, differed or could not be
+  editing only a note, press **Review again**. _What was checked_ says how many notes matched, differed or could not be
   compared.
 - **It may not read everything.** Headers, footers and comments are not sent to a provider, nor are notes
   except as described above. Large documents
@@ -107,4 +122,4 @@ Style, Substance's check of dates and sums, and the Tone findings marked _Found 
 The rest of Tone and Substance send the exact text of the reviewed passages to the provider you
 choose, only after you allow that feature and press Send. ToneForge does not store your document text or the
 provider's answers. What the provider keeps is governed by its own terms. You can withdraw each permission in
-**AI providers and features**. See [privacy and security](privacy-security.md).
+**Settings**, **AI**. See [privacy and security](privacy-security.md).

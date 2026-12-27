@@ -8,15 +8,16 @@ import {
   DialogSurface,
   DialogTitle,
   makeStyles,
-  tokens,
 } from "@fluentui/react-components";
+import { meaning } from "../../theme/tokens";
 
 const useStyles = makeStyles({
   danger: {
-    backgroundColor: tokens.colorStatusDangerBackground3,
-    color: tokens.colorNeutralForegroundOnBrand,
+    backgroundColor: meaning.dangerFill,
+    color: meaning.onDanger,
     ":hover": {
-      backgroundColor: tokens.colorStatusDangerBackground3Hover,
+      backgroundColor: meaning.dangerFillHover,
+      color: meaning.onDanger,
     },
   },
 });

@@ -61,7 +61,7 @@ export const SECTION_COPY = {
   "semanticStyle.selectedText": {
     thesis: "Identified from your sample; edit below to match your voice.",
   },
-  "deterministicStyle.editor": { thesis: "These rules define what Deterministic Review checks." },
+  "deterministicStyle.editor": { thesis: "These rules define what Style checks." },
   "deterministicStyle.preferredTerminology": {
     thesis: "House spellings; replacements offered, never automatic.",
   },

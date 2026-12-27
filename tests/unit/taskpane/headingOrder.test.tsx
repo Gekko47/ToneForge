@@ -2,8 +2,6 @@ import { screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadState } from "../../../src/core/state/persistence";
 import DeterministicStyle from "../../../src/taskpane/pages/DeterministicStyle";
-import Home from "../../../src/taskpane/pages/Home";
-import type { HomeState } from "../../../src/taskpane/pages/homeState";
 import { LlmConnectionSettings } from "../../../src/taskpane/components/LlmConnectionSettings";
 import { PaneHeader } from "../../../src/taskpane/shell/PaneHeader";
 import { renderWithFluent, resetGriffelStyles } from "../../helpers/fluentV9";
@@ -31,49 +29,9 @@ function expectNoSkippedHeadingLevels(): void {
   });
 }
 
-function homeState(): HomeState {
-  return {
-    setup: {
-      items: [
-        {
-          id: "deterministicProfile",
-          label: "Style profile",
-          ready: false,
-          blocked: "Style checks consistency only until a style profile exists.",
-          destination: "profile",
-          control: "Style profile → Save draft",
-        },
-      ],
-      complete: false,
-      blocksScanning: true,
-    },
-    deterministic: null,
-    semantic: null,
-    consistency: null,
-    activeDeterministicProfile: null,
-    activeSemanticProfile: null,
-  };
-}
-
 describe("pane heading order", () => {
   beforeEach(() => {
     window.localStorage.clear();
-  });
-
-  it("Home places lens headings and the setup card below its single h1", () => {
-    renderWithFluent(
-      <>
-        <PaneHeader title="Home" />
-        <Home state={homeState()} onNavigate={vi.fn()} />
-      </>,
-    );
-
-    expect(screen.getByRole("heading", { level: 2, name: "Style" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Tone" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Substance" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Complete setup" })).toBeInTheDocument();
-    expectNoSkippedHeadingLevels();
-    resetGriffelStyles();
   });
 
   it("LLM Settings does not skip from the page h1 to role card h3s", () => {
@@ -94,7 +52,7 @@ describe("pane heading order", () => {
     renderWithFluent(
       <>
         <PaneHeader title="Deterministic Style" />
-        <DeterministicStyle onBack={vi.fn()} />
+        <DeterministicStyle />
       </>,
     );
 

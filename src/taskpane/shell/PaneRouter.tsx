@@ -1,8 +1,7 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { toAnalysisCapabilities, type WordCapabilities } from "../../word/capabilityProbe";
 import { subscribeToHostMoves } from "../../word/selectionWatcher";
 import { UNPROBED_CAPABILITIES } from "../../word/unprobedCapabilities";
-import { buildPaneHeader, governanceMarkersFromState } from "./buildPaneHeader";
 import {
   createGovernanceProfile,
   type GovernanceProfile,
@@ -14,18 +13,12 @@ import {
   subscribeToTaskpaneTarget,
   type TaskpaneNavigation,
 } from "../../shared/office/taskpaneNavigation";
-import DebuggingPanel from "../components/DebuggingPanel";
-import AppHeader from "./AppHeader";
-import { AppShell } from "../shell";
-import { LoadingState } from "../components/common/LoadingState";
 import { reportHostMoved, resetFindingNavigation } from "../findingNavigation";
 import { acceptBlockerReason } from "../reviewGate";
-import { setupStatusFromState } from "../setupStatus";
-import { applyProfileAdoptionPatch } from "../../core/state/profileAdoption";
 import { selectActiveProfile } from "../../core/state/profileSelectors";
 import { usePersistedState } from "../state/usePersistedState";
 import { usePageNavigation, type PageNavigation } from "../usePageNavigation";
-import { routeLabel, type TaskPaneDestination } from "../routes";
+import { placeOf, routeLabel, type TaskPaneDestination } from "../routes";
 import { deriveAnnouncement } from "../state/announcement";
 import {
   AnnouncementProvider,
@@ -37,27 +30,13 @@ import { hostReadinessMessage } from "../settings/applyReadiness";
 import type { StyleProfile, StyleProfileSchema } from "../../core/domain/StyleProfile";
 import type { PersistedState } from "../../core/state/persistence";
 
-const LlmSettings = lazy(() => import("../pages/LlmSettings"));
-const GeneralSettings = lazy(() => import("../pages/GeneralSettings"));
-const DeterministicStyle = lazy(() => import("../pages/DeterministicStyle"));
-const GovernancePolicy = lazy(() => import("../pages/GovernancePolicy"));
-const SemanticReview = lazy(() => import("../pages/SemanticReview"));
-const SemanticStyle = lazy(() => import("../pages/SemanticStyle"));
-const Home = lazy(() => import("../pages/Home"));
-const WorkspaceRoute = lazy(() => import("../workspace/WorkspaceRoute"));
-import type { HomeState } from "../pages/homeState";
-import { consistencyPanelSummary } from "../workspace/coverageNotes";
 import { WorkspaceStoreProvider, useWorkspaceContext } from "../workspace/WorkspaceStoreProvider";
+import PanePages from "./PanePages";
 
 function isWorkspacePage(page: TaskPaneDestination): boolean {
-  return page === "workspace" || page === "review" || page === "tone" || page === "consistency";
+  return placeOf(page).key === "full-review";
 }
 
-/**
- * The pane's pages. `landing` and `review` are the two that used to be one
- * destination called `home`, which meant the setup checklist and the findings
- * list were the same page and the first run could only show one of them.
- */
 type PanePage = TaskPaneDestination;
 
 /**
@@ -92,11 +71,11 @@ export function resolveGovernanceProfile(
  * The app shell, which renders with or without a profile.
  *
  * **Why this is not a gate.** A user must be able to read what they are agreeing
- * to, and create a blank profile, before any profile exists. Scanning against a
- * profile and applying still need one, which Home states with a link.
+ * to, and create a blank profile, before any profile exists. Checking against a
+ * house style still needs one, which Full review states with a link.
  */
 export interface PaneRouterProps {
-  /** The page this pane opens on. Defaults to the landing page. */
+  /** The page this pane opens on. Defaults to Full review. */
   initialPage?: PaneInitialPage;
 }
 
@@ -158,11 +137,11 @@ function useTaskpaneArrival(
           navigateRef.current("consistency");
           return;
         case "findings":
-          navigateRef.current("review");
+          navigateRef.current("workspace");
           callbacksRef.current.onFindings?.();
           break;
         case "review":
-          navigateRef.current("review");
+          navigateRef.current("workspace");
           break;
       }
       /*
@@ -200,7 +179,9 @@ function useTaskpaneArrival(
   return arrival;
 }
 
-export default function PaneRouter({ initialPage = "landing" }: PaneRouterProps): React.ReactNode {
+export default function PaneRouter({
+  initialPage = "workspace",
+}: PaneRouterProps): React.ReactNode {
   // Derived from the store, not snapshotted once at mount: a publish/activate
   // must swap the review to the new revision without a task-pane reload.
   const persisted = usePersistedState();
@@ -235,7 +216,7 @@ export default function PaneRouter({ initialPage = "landing" }: PaneRouterProps)
     <AnnouncementProvider>
       <WorkspaceStoreProvider>
         {!activeProfile ? (
-          <PaneShellWithoutProfile activeProfile={activeProfile} {...shell} />
+          <PaneShellWithoutProfile {...shell} />
         ) : (
           <PaneShellWithProfile activeProfile={activeProfile} {...shell} />
         )}
@@ -245,217 +226,16 @@ export default function PaneRouter({ initialPage = "landing" }: PaneRouterProps)
 }
 
 /**
- * The app with no deterministic profile.
- *
- * Every destination is reachable, and each renders its own state rather than
- * being redirected. What the missing profile removes is stated, once, on the
- * Home page, with a link to the control that resolves it.
- *
- * `activeProfile` is passed through rather than resolved again; the parent derives
- * it from the store and swaps this component for the profiled shell the moment a
- * profile is created.
+ * The app with no style profile. Every page is reachable; Full review checks the document
+ * against itself and offers a profile.
  */
-function PaneShellWithoutProfile({
-  activeProfile,
-  navigation,
-  profileSavedAt,
-  onProfileSaved,
-}: PaneShellProps & { activeProfile: StyleProfile | null }): React.ReactNode {
-  const { page, navigate, parent, goToParent } = navigation;
-  const persisted = usePersistedState();
-  const { consistencyResult, workspaceSummary, requestScan } = useWorkspaceContext();
+function PaneShellWithoutProfile({ navigation, ...saved }: PaneShellProps): React.ReactNode {
+  const { page, navigate } = navigation;
+  const { requestScan } = useWorkspaceContext();
   const arrival = useTaskpaneArrival(navigate, { onScan: requestScan });
   useRouteStatusAnnouncement(routeLabel(page));
   useEffect(() => () => resetFindingNavigation(), [page]);
-  const status = setupStatusFromState(persisted);
-  const semanticProfileRecord = selectActiveProfile(persisted, "semantic");
-  const semanticProfileSummary =
-    semanticProfileRecord === null
-      ? null
-      : { name: semanticProfileRecord.name, revision: semanticProfileRecord.revision };
-
-  const header = (
-    <AppHeader
-      activePage={page}
-      onNavigate={navigate}
-      paneHeader={buildPaneHeader({
-        page,
-        setup: status,
-        profile:
-          activeProfile === null
-            ? null
-            : { name: activeProfile.name, revision: activeProfile.revision },
-        semanticProfile: semanticProfileSummary,
-        workspace: workspaceSummary,
-        onHome: () => navigate("landing"),
-        governanceMarkers: governanceMarkersFromState(persisted),
-        trackedEditingEnabled: isTrackedEditingEnabled(),
-        selectionChars: null,
-      })}
-    />
-  );
-
-  /*
-   * Breadcrumbs resolve their destination from the parent map (ADR-0137), so a
-   * breadcrumb's label is always the page it lands on. The mapped parent is fixed
-   * by `PARENT_ROUTE`; the two settings pages return to the page the user was on
-   * when they opened them, which is what `resolveParentDestination` resolves.
-   */
-
-  /**
-   * Leaving the profile editor with no profile returns to the checklist.
-   *
-   * Navigating here is what makes "Back" mean back: it restores this
-   * component's own `page` state, which would otherwise leave the user on the
-   * editor with the header as the only way out.
-   */
-  function leaveProfileEditor(): void {
-    navigate("landing");
-  }
-
-  if (page === "llm-settings") {
-    return (
-      <AppShell header={header}>
-        <Suspense fallback={<LoadingState label="Loading…" />}>
-          <LlmSettings onBack={goToParent} parent={parent} />
-        </Suspense>
-      </AppShell>
-    );
-  }
-
-  if (page === "general-settings") {
-    return (
-      <AppShell header={header}>
-        <Suspense fallback={<LoadingState label="Loading…" />}>
-          <GeneralSettings onBack={goToParent} parent={parent} />
-        </Suspense>
-      </AppShell>
-    );
-  }
-
-  if (page === "troubleshooting") {
-    return (
-      <AppShell header={header}>
-        <Suspense fallback={<LoadingState label="Loading…" />}>
-          <DebuggingPanel
-            onBack={goToParent}
-            coverage={null}
-            consistency={consistencyPanelSummary(consistencyResult)}
-          />
-        </Suspense>
-      </AppShell>
-    );
-  }
-
-  if (page === "profile") {
-    return (
-      <AppShell header={header}>
-        <Suspense fallback={<LoadingState label="Loading profile editor…" />}>
-          <DeterministicStyle
-            onBack={leaveProfileEditor}
-            savedAt={profileSavedAt}
-            onSaved={onProfileSaved}
-          />
-        </Suspense>
-      </AppShell>
-    );
-  }
-
-  /*
-   * Semantic Style, reached with no deterministic profile.
-   *
-   * The two semantic pages are routable with no active style profile at all —
-   * that is precisely when a user needs to learn one — so this branch is here
-   * as well as in the profiled shell below. It used to live only in the
-   * profiled branch, which made the one page that can create a profile the one
-   * page you could not reach without already having one.
-   */
-  if (page === "semantic-style") {
-    return (
-      <AppShell header={header}>
-        <Suspense fallback={<LoadingState label="Loading…" />}>
-          <SemanticStyle
-            onBack={() => navigate("semantic-review")}
-            onOpenSettings={() => navigate("llm-settings")}
-          />
-        </Suspense>
-      </AppShell>
-    );
-  }
-
-  if (page === "semantic-review") {
-    return (
-      <AppShell header={header}>
-        <Suspense fallback={<LoadingState label="Loading" />}>
-          <SemanticReview
-            onBack={goToParent}
-            onOpenSettings={() => navigate("llm-settings")}
-            onOpenSemanticStyle={() => navigate("semantic-style")}
-            session={null}
-            onSession={() => undefined}
-            navigation={arrival}
-          />
-        </Suspense>
-      </AppShell>
-    );
-  }
-
-  /*
-   * Review document, Style and Substance share the one route shell.
-   *
-   * The document-only page runs the verified profile-free checks so a first
-   * Style result needs no setup; the workspace route hosts both lenses, so the
-   * drawer entries open the same workspace and store on their own lens.
-   */
-  if (page === "workspace" || page === "review" || page === "consistency" || page === "tone") {
-    return (
-      <AppShell header={header}>
-        <Suspense fallback={<LoadingState label="Loading" />}>
-          <WorkspaceRoute
-            page={page}
-            hasProfile={false}
-            onNavigate={navigate}
-            onOpenProfile={() => navigate("profile")}
-            onOpenSettings={() => navigate("llm-settings")}
-          />
-        </Suspense>
-      </AppShell>
-    );
-  }
-
-  if (page === "governance-policy") {
-    return (
-      <AppShell header={header}>
-        <Suspense fallback={<LoadingState label="Loading…" />}>
-          <GovernancePolicy onBack={goToParent} onOpenProfile={() => navigate("profile")} />
-        </Suspense>
-      </AppShell>
-    );
-  }
-
-  return (
-    <AppShell header={header}>
-      <Suspense fallback={<LoadingState label="Loading…" />}>
-        <Home
-          state={{
-            setup: status,
-            deterministic: null,
-            semantic: null,
-            consistency: consistencyResult,
-            activeDeterministicProfile: null,
-            workspace: workspaceSummary,
-            activeSemanticProfile: selectActiveProfile(persisted, "semantic")
-              ? {
-                  name: selectActiveProfile(persisted, "semantic")!.name,
-                  revision: selectActiveProfile(persisted, "semantic")!.revision,
-                }
-              : null,
-          }}
-          onNavigate={navigate}
-        />
-      </Suspense>
-    </AppShell>
-  );
+  return <PanePages navigation={navigation} profile={null} arrival={arrival} {...saved} />;
 }
 
 function PaneShellWithProfile({
@@ -469,16 +249,7 @@ function PaneShellWithProfile({
   // toggle or provider connection saved in Settings is visible here in the same
   // render pass rather than after the user navigates away and back.
   const persisted = usePersistedState();
-  const {
-    consistencyResult,
-    semanticReviewStatus,
-    setSemanticReviewStatus,
-    semanticSession,
-    setSemanticSession,
-    workspaceSummary,
-    requestScan,
-    signalContentChange,
-  } = useWorkspaceContext();
+  const { requestScan, signalContentChange } = useWorkspaceContext();
   /**
    * Whether the pane watches the document on its own.
    *
@@ -486,12 +257,7 @@ function PaneShellWithProfile({
    */
   const autoScan = persisted.settings.autoScan;
   const activeGovernanceProfile = resolveGovernanceProfile(persisted, activeProfile);
-  const activeSemanticProfileRecord = selectActiveProfile(persisted, "semantic");
-  const semanticProfileSummary =
-    activeSemanticProfileRecord === null
-      ? null
-      : { name: activeSemanticProfileRecord.name, revision: activeSemanticProfileRecord.revision };
-  const { page, navigate, parent, goToParent } = navigation;
+  const { page, navigate } = navigation;
   useRouteStatusAnnouncement(routeLabel(page));
   useEffect(() => () => resetFindingNavigation(), [page]);
   const [status, setStatus] = useState<DocumentObserverStatus | null>(null);
@@ -539,27 +305,6 @@ function PaneShellWithProfile({
     remainingScopes,
     refreshingAfterApply: false,
   });
-  /*
-   * Back to "not established" when the tab is left — but not for Troubleshooting.
-   *
-   * The flag describes what the Semantic page is holding right now, and it is
-   * unmounted the moment the user navigates away. Leaving the last answer in
-   * place on an unrelated page would be meaningless, but Troubleshooting is the
-   * page whose entire purpose is to report this flag: clearing it on arrival
-   * meant the panel the user opened to find out why Apply was greyed out always
-   * answered "not established", and the state had to survive being observed.
-   */
-  useEffect(() => {
-    if (
-      page === "semantic-review" ||
-      page === "semantic-style" ||
-      page === "troubleshooting" ||
-      page === "landing"
-    ) {
-      return;
-    }
-    setSemanticReviewStatus(null);
-  }, [page]);
   /** One live region for the pane; `deriveAnnouncement` picks the sentence. */
   const announcement = useShellAnnouncement();
   const announceOwned = useShellAnnouncer();
@@ -675,164 +420,16 @@ function PaneShellWithProfile({
     else announceOwned(sentence);
   }, [status, hostBlocker, profileSavedAt, announcement, announceOwned]);
 
-  if (
-    page === "llm-settings" ||
-    page === "general-settings" ||
-    page === "profile" ||
-    page === "governance-policy" ||
-    page === "workspace" ||
-    page === "review" ||
-    page === "consistency" ||
-    page === "tone" ||
-    page === "semantic-review" ||
-    page === "semantic-style" ||
-    page === "troubleshooting"
-  ) {
-    /*
-     * Breadcrumbs resolve their destination from the parent map (ADR-0137), so a
-     * breadcrumb's label is always the page it lands on. The mapped parent is fixed
-     * by `PARENT_ROUTE`; the two settings pages return to the page the user was on
-     * when they opened them, which is what `resolveParentDestination` resolves.
-     * `profile` and `semantic-style` sit under the review they serve.
-     */
-    return (
-      <AppShell
-        header={
-          <AppHeader
-            activePage={page}
-            onNavigate={navigate}
-            paneHeader={buildPaneHeader({
-              page,
-              setup: setupStatusFromState(persisted),
-              profile: { name: activeProfile.name, revision: activeProfile.revision },
-              semanticProfile: semanticProfileSummary,
-              workspace: workspaceSummary,
-              onHome: () => navigate("landing"),
-              governanceMarkers: governanceMarkersFromState(persisted),
-              trackedEditingEnabled: isTrackedEditingEnabled(),
-              selectionChars: semanticReviewStatus?.heldChars ?? null,
-            })}
-          />
-        }
-      >
-        <Suspense fallback={<LoadingState label="Loading…" />}>
-          {page === "llm-settings" ? (
-            <LlmSettings onBack={goToParent} parent={parent} />
-          ) : page === "general-settings" ? (
-            <GeneralSettings onBack={goToParent} parent={parent} />
-          ) : page === "profile" ? (
-            <DeterministicStyle
-              onBack={goToParent}
-              capabilities={caps}
-              savedAt={profileSavedAt}
-              onSaved={onProfileSaved}
-            />
-          ) : page === "governance-policy" ? (
-            <GovernancePolicy onBack={goToParent} onOpenProfile={() => navigate("profile")} />
-          ) : page === "workspace" ||
-            page === "review" ||
-            page === "consistency" ||
-            page === "tone" ? (
-            <WorkspaceRoute
-              page={page}
-              hasProfile
-              onNavigate={navigate}
-              onOpenProfile={() => navigate("profile")}
-              onOpenSettings={() => navigate("llm-settings")}
-              onUpdateProfile={(patch) => {
-                applyProfileAdoptionPatch(patch, new Date().toISOString());
-              }}
-            />
-          ) : page === "semantic-style" ? (
-            <SemanticStyle onBack={goToParent} onOpenSettings={() => navigate("llm-settings")} />
-          ) : page === "semantic-review" ? (
-            <SemanticReview
-              onBack={goToParent}
-              onOpenSettings={() => navigate("llm-settings")}
-              onOpenSemanticStyle={() => navigate("semantic-style")}
-              onReviewStatus={setSemanticReviewStatus}
-              /*
-               * The session is owned here, above the page, so navigating away and
-               * back does not discard a review the user has paid for. The page
-               * owns the actions; this owns what survives a navigation — the same
-               * split `consistencyResult` already uses.
-               */
-              session={semanticSession}
-              onSession={setSemanticSession}
-              navigation={arrival}
-            />
-          ) : (
-            /*
-             * The current Accept blocker is passed through so Troubleshooting
-             * reports the same refusal the review page shows, rather than a
-             * second, stale account of it.
-             */
-            <DebuggingPanel
-              onBack={goToParent}
-              coverage={status?.coverage ?? null}
-              acceptBlocker={acceptBlocker}
-              // The report's own account of what it compared, passed through
-              // rather than recomputed. The engine distinguishes "no model was
-              // consulted" from "some pairs were skipped" and the remedy
-              // differs between them, so collapsing both to "did not run" would
-              // send the user to the wrong setting half the time.
-              consistency={consistencyPanelSummary(consistencyResult)}
-              // `null` for "not established" and `false` for "read and found
-              // nothing" are the same answer here only because both mean no
-              // selection is held. The panel's third state is the page having
-              // never reported at all, which this cannot be: the effect above
-              // clears the state on the way out, so a null here always means the
-              // pages are not open. `null` survives as `null`: `undefined !== null`
-              // is true, which would report a page that was never opened as a
-              // selection that was captured.
-              semanticSelectionCaptured={
-                semanticReviewStatus === null ? null : semanticReviewStatus.heldChars !== null
-              }
-              semanticSelectionChars={semanticReviewStatus?.heldChars ?? null}
-              semanticPreservationRefused={semanticReviewStatus?.preservationRefused ?? false}
-              semanticFailureCode={semanticReviewStatus?.failureCode ?? null}
-            />
-          )}
-        </Suspense>
-      </AppShell>
-    );
-  }
-
-  const homeState: HomeState = {
-    setup: setupStatusFromState(persisted),
-    deterministic: status,
-    semantic: semanticReviewStatus,
-    consistency: consistencyResult,
-    activeDeterministicProfile: {
-      name: activeProfile.name,
-      revision: activeProfile.revision,
-    },
-    activeSemanticProfile: semanticProfileSummary,
-    workspace: workspaceSummary,
-  };
   return (
-    <AppShell
-      header={
-        <AppHeader
-          activePage="landing"
-          onNavigate={navigate}
-          paneHeader={buildPaneHeader({
-            page: "landing",
-            setup: homeState.setup,
-            profile: { name: activeProfile.name, revision: activeProfile.revision },
-            semanticProfile: semanticProfileSummary,
-            workspace: workspaceSummary,
-            onHome: () => navigate("landing"),
-            governanceMarkers: governanceMarkersFromState(persisted),
-            trackedEditingEnabled: isTrackedEditingEnabled(),
-            selectionChars: semanticReviewStatus?.heldChars ?? null,
-          })}
-        />
-      }
-    >
-      <Suspense fallback={<LoadingState label="Loading…" />}>
-        <Home state={homeState} onNavigate={navigate} />
-      </Suspense>
-    </AppShell>
+    <PanePages
+      navigation={navigation}
+      profile={activeProfile}
+      arrival={arrival}
+      profileSavedAt={profileSavedAt}
+      onProfileSaved={onProfileSaved}
+      capabilities={caps}
+      status={status}
+      acceptBlocker={acceptBlocker}
+    />
   );
 }

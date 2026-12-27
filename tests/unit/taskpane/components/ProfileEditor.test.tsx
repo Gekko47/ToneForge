@@ -181,9 +181,7 @@ describe("ProfileEditor", () => {
     // thing less precisely, gave the tab two competing headings.
     const { container } = render(<ProfileEditor />);
     expect(container.querySelector("h1")).toBeNull();
-    expect(
-      screen.getByText("These rules define what Deterministic Review checks."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("These rules define what Style checks.")).toBeInTheDocument();
   });
 
   it("shows the assigned revision as a read-only field", () => {

@@ -10,10 +10,9 @@ import {
   makeStyles,
   tokens,
 } from "@fluentui/react-components";
+import { meaning } from "../theme/tokens";
 import type { CoverageReport } from "../../core/domain/DocumentSnapshot";
-import { Breadcrumb } from "../shell";
 import { useShellAnnouncer } from "../shell/announcementContext";
-import { parentRoute } from "../routes";
 import { isTrackedEditingEnabled, prepareReformatHost } from "../../reformat";
 import { formatDiagnostics, probeOfficeRuntime } from "../../shared/office/diagnostics";
 import { loadState } from "../../core/state/persistence";
@@ -58,10 +57,7 @@ const useStyles = makeStyles({
   },
   note: {
     padding: "10px 12px",
-    border: `1px solid ${tokens.colorNeutralStroke2}`,
-    borderLeft: `3px solid ${tokens.colorStatusWarningBorder1}`,
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorNeutralBackground2,
+    borderLeft: `3px solid ${meaning.differsBar}`,
   },
   noteTarget: {
     color: tokens.colorNeutralForeground3,
@@ -70,7 +66,6 @@ const useStyles = makeStyles({
 });
 
 interface DebuggingPanelProps {
-  onBack: () => void;
   coverage?: CoverageReport | null;
   /** Why the current Accept control is unavailable, when it is. */
   acceptBlocker?: string | null;
@@ -178,7 +173,6 @@ function currentInput(input: {
  * than a long page.
  */
 export default function DebuggingPanel({
-  onBack,
   coverage = null,
   acceptBlocker = null,
   consistency = null,
@@ -269,7 +263,6 @@ export default function DebuggingPanel({
 
   return (
     <div data-page="debugging">
-      <Breadcrumb parent={parentRoute("troubleshooting")} onBack={onBack} />
       <Accordion multiple defaultOpenItems={["host", "why", "coverage", "mutation"]}>
         <AccordionItem value="host">
           <AccordionHeader>Host inspection</AccordionHeader>

@@ -1,6 +1,6 @@
 ---
 name: toneforge-llm
-description: Work with ToneForge's AI layer - providers, gateway, role bindings, prompts, consent gates and Review selection. Use when changing src/ai or src/analysis/semantic, adding a provider, editing a prompt or response schema, or debugging a model call.
+description: Work with ToneForge's AI layer - providers, gateway, role bindings, prompts, consent gates and Selection. Use when changing src/ai or src/analysis/semantic, adding a provider, editing a prompt or response schema, or debugging a model call.
 ---
 
 # AI layer
@@ -11,7 +11,7 @@ description: Work with ToneForge's AI layer - providers, gateway, role bindings,
 
 | Path                         | Entry point                                     | Consent                                               | Result                                          |
 | ---------------------------- | ----------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------- |
-| Review selection             | `src/analysis/semantic/semanticReviewEngine.ts` | `semanticOptIn`                                       | A proposal; one tracked change if approved      |
+| Selection                    | `src/analysis/semantic/semanticReviewEngine.ts` | `semanticOptIn`                                       | A proposal; one tracked change if approved      |
 | Tone                         | `src/analysis/tone/toneEngine.ts`               | `toneReviewConsent` and a per-run confirmation        | An advisory report. See `toneforge-tone-review` |
 | Substance                    | `src/analysis/consistency/indexedEngine.ts`     | `consistencyReviewConsent` and a per-run confirmation | An advisory report. See `toneforge-consistency` |
 | Style learning (interpreted) | `src/style/profiler.ts`                         | An explicit opt-in                                    | A draft profile. See `toneforge-style-profile`  |
@@ -50,7 +50,7 @@ The old deviation and rewrite engines were removed (ADR-0055). Do not bring them
 If a prompt or schema changes meaning, bump its version, so that session caches keyed
 by it are not reused.
 
-## Review selection
+## Selection
 
 `src/word/selectionScope.ts` reads the selection → `src/analysis/semantic/reviewPrompt.ts`
 → one model call → `src/analysis/semantic/reviewSchema.ts` → the local preservation

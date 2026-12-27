@@ -44,7 +44,7 @@ export function RoleConnectionCard({
   const label = ROLE_LABELS[role];
   const missingConnectionMessage =
     role === "general"
-      ? `${CONTROL_LABEL.connectOpenRouter} to enable Semantic Review and consistency extraction.`
+      ? `${CONTROL_LABEL.connectOpenRouter} to use Tone, Substance and Selection.`
       : `${CONTROL_LABEL.connectOpenRouter} to enable consistency adjudication.`;
   const canReuseGeneral = role === "consistency_decision" && generalBindingExists;
   // The toggle is shown whenever the decision role has a binding to hold the

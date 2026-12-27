@@ -95,11 +95,11 @@ describe("every marker carries a title, because the label hides below 370px", ()
 
   it("semanticReviewHeaderMarkers: every marker in every branch", () => {
     const inputs: SemanticReviewHeaderInput[] = [
-      { styleName: "Tone", styleRevision: 2, selectionChars: 500, providerConfigured: true },
-      { styleName: null, styleRevision: null, selectionChars: 500, providerConfigured: true },
-      { styleName: "Tone", styleRevision: null, selectionChars: 500, providerConfigured: true },
-      { styleName: "Tone", styleRevision: 2, selectionChars: null, providerConfigured: true },
-      { styleName: null, styleRevision: null, selectionChars: null, providerConfigured: false },
+      { selectionChars: 500, providerConfigured: true },
+      { selectionChars: 500, providerConfigured: true },
+      { selectionChars: 500, providerConfigured: true },
+      { selectionChars: null, providerConfigured: true },
+      { selectionChars: null, providerConfigured: false },
     ];
 
     for (const input of inputs) {

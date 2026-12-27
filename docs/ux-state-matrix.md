@@ -19,7 +19,7 @@ navigation panel and, beneath it, the pane's own header: the page title as the
 pane's single h1, a marker strip of pane-specific metadata (active style,
 revision, last scan, issue counts, scan status), and an optional warning
 (ADR-0138). The header and
-LLM Settings/General Settings/Troubleshooting navigation remain available on the
+Settings remain available on the
 first-run profile setup state, so a user is not locked out of the AI Review
 consent before they have a profile. Capability probes and coverage acquisition
 diagnostics live in Troubleshooting; the tracked-editing preference is an
@@ -58,25 +58,22 @@ listed with the service condition that must be satisfied before it can run.
 | AI run panel                      | Substance page                                                          | One run panel derives its state from the persisted consent flag, provider availability and running state: inline Allow when consent is off, Connect when no provider is configured, destination/model/size disclosure and affirmative Send when ready, progress and Cancel when running. No unchecked box disables the work. | Allow, Connect, Send, Manage in Settings, Cancel  | Run without consent or a provider | `RunPanel` / `runPanelModel`; the engine's own consent gate refuses a second time                            |
 | Navigation unsupported            | Host rejects range selection                                            | Logged safe no-op and user message                                                                                                                                                                                                                                                                                           | Return to findings                                | Unsupported Go to text            | Source locator cannot select range                                                                           |
 
-## Home command centre states
+## Places and header states (ADR-0192)
 
-Home is the routing hub: it reads workflow state and owns none (ADR-0132). Each
-of its three `ReviewModeCard`s states one status, two metadata lines and one
-primary action, and the card that owns the destination is the card that renders
-the route. Home carries no page-level status pill — the header marker strip is
-the pane's one status signal, and a second one below it read as a separate
-opinion on the same fact.
+Four places replace the former twelve pages: Full review, Selection, Profile and Settings. The menu lists them. Sections
+below that name an older page describe a tab: the style profile is Profile, Style; the tone profile (_Semantic Style_) is
+Profile, Tone; _Governance_ is Profile, Protection; _LLM Settings_ is Settings, AI; _Troubleshooting_ is Settings, Help;
+_Semantic Review_ is Selection.
 
-| State      | Trigger                              | Expected visual/status                                                                                                                                                                                                                                                   | Enabled actions                                     | Disabled actions           | Service state                                                                                       |
-| ---------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------- |
-| Empty      | First open, or both profiles deleted | The Style card reads "Not checked", says it checks consistency only until a profile is added, and offers **Run review**. The tone card names its missing style and offers its own page. The setup card lists every unmet item with the page and the control it lands on. | Run review, setup remedies                          | None                       | `activeDeterministicProfile === null`, `activeSemanticProfile === null`, `setup.complete === false` |
-| Configured | Both profiles and a provider exist   | Each card names its profile and revision on the first metadata line and its last result on the second; every card has the same two lines, so the cards are equal height and their footers align. No setup card and no page-level pill.                                   | Run review, Review selection, Run consistency check | View review while scanning | `setup.complete === true`; the header marker strip carries the status                               |
-
-A status word that cannot fit its slot truncates inside the header and carries
-the untruncated value as its `title`, so truncation moves the text to hover
-rather than removing it. The layout is guarded rather than asserted by eye:
-`tests/unit/taskpane/pages/Home.test.tsx` pins both states, and
-`tests/unit/taskpane/controlSizing.test.ts` fails on any new pixel floor.
+| State                     | What the pane shows                                                                                  |
+| ------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Opened                    | Full review, checking the document                                                                   |
+| First use                 | One line of help with **Got it**; it goes for good when pressed, and is hidden while a sheet is open |
+| No profile                | **Add a profile** in the header of Full review and Selection. Nothing is called incomplete           |
+| Profile in use            | Its name in the same place; pressing it opens the profile                                            |
+| Profile or Settings       | Their tabs under the title                                                                           |
+| Opened from another place | **Back to** that place; none when the pane opened there                                              |
+| No AI connected           | Settings, AI says what is unavailable; Style is unaffected                                           |
 
 ## Deterministic Style profile states
 
@@ -152,13 +149,13 @@ capability rather than about a profile.
 | ----------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------- | --------------------------------------------------------------------------- |
 | Nothing read yet        | Arrival, or a read that has not happened | The scope card says nothing has been read, and reading is offered                                    | Use current selection                            | Review selection                                   | A local Word read; consent does not block it                                |
 | Nothing selected        | The read found an empty selection        | "Nothing is selected. Select the paragraph you want reviewed."                                       | Use current selection                            | Review selection, Apply revision                   | `hasSelection: false` in the gate                                           |
-| No profile              | No active semantic style                 | The blocker names Semantic Style, with a button to it                                                | Use current selection                            | Review selection, Regenerate review                | `hasProfile: false` in the gate                                             |
+| No profile              | No active semantic style                 | The blocker names the tone profile, with a button to it                                              | Use current selection                            | Review selection, Regenerate review                | `hasProfile: false` in the gate                                             |
 | Consent or provider off | Either permission is withdrawn           | The blocker states which one, and says it is not covered by the other permissions                    | Open Settings                                    | Review selection, Apply revision                   | Consent and provider reachability, re-derived from a strict boolean on load |
 | Selection too long      | Over `MAX_REVIEW_SELECTION_CHARS`        | The cap is stated with the actual size, rather than the selection being silently shortened           | Use current selection, then narrow it in Word    | Review selection                                   | A stated refusal above the cap; a truncated review is not a review          |
 | Review in flight        | The provider is being asked              | The button reads "Reviewing…"; nothing else is sent while it runs                                    | Keep original, once a proposal exists            | Review selection, Apply, Regenerate                | Caller cancellation is non-retryable; an internal timeout is retryable      |
 | Proposal refused        | The local check protects something       | The hard and soft findings are listed with the values; Apply is disabled and the reason is beside it | Keep original, Regenerate review                 | Apply revision until the warnings are acknowledged | The check runs on this machine, before any write                            |
 | Partial selection       | A partial range on a host without `set`  | Apply refuses with the host's cause and its remedy: select the whole paragraph                       | Keep original, regenerate with a whole paragraph | Apply revision on this host                        | `supportsRangedReplacement: false`; the whole-paragraph path still works    |
-| Revision applied        | The write succeeded and read back        | "The revision was written as a tracked change. Reject it in Word to undo it."                        | Back to Deterministic Review                     | None                                               | The session outcome is recorded, with no document text and no document id   |
+| Revision applied        | The write succeeded and read back        | "The revision was written as a tracked change. Reject it in Word to undo it."                        | Read another selection                           | None                                               | The session outcome is recorded, with no document text and no document id   |
 
 Every disabled control on both pages states its reason beside it, from one
 registry (`src/taskpane/semantic/gates.ts`), so a button that is greyed out is

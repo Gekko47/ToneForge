@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadState } from "../../../src/core/state/persistence";
-import FirstRunTips from "../../../src/taskpane/components/FirstRunTips";
+import FirstRunTips, { FIRST_RUN_TIP } from "../../../src/taskpane/components/FirstRunTips";
 import { __resetPersistedStore } from "../../../src/taskpane/state/usePersistedState";
 
 describe("first-run tips", () => {
@@ -15,6 +15,7 @@ describe("first-run tips", () => {
 
   it("shows until dismissed, and stays dismissed", async () => {
     render(<FirstRunTips />);
+    expect(screen.getByText(FIRST_RUN_TIP)).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "Got it" }));
 
     expect(screen.queryByRole("region", { name: "Getting started" })).toBeNull();

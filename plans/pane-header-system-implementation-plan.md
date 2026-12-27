@@ -81,7 +81,7 @@ Two headers exist, and they overlap.
 
 | Page                 | Heading today                                             | Where                                                                  |
 | -------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Home                 | `<Text weight="semibold" size={500}>ToneForge</Text>`     | [`Home.tsx`](src/taskpane/pages/Home.tsx:99)                           |
+| Home                 | `<Text weight="semibold" size={500}>ToneForge</Text>`     | `Home.tsx`                                                             |
 | Deterministic Review | **none** (goes straight to a breadcrumb)                  | [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx:1776)              |
 | Semantic Review      | `<h1 class="tf-title">Semantic Review</h1>` + intro       | [`SemanticReview.tsx`](src/taskpane/pages/SemanticReview.tsx:489)      |
 | Semantic Style       | `<h1 class="tf-title">Semantic Style</h1>` + intro        | [`SemanticStyle.tsx`](src/taskpane/pages/SemanticStyle.tsx:268)        |
@@ -696,7 +696,7 @@ records why. Do not run both header edits concurrently.
 - [ ] `src/taskpane/shell/headerMarkers.ts`: a **pure** module that maps the raw
       dashboard inputs to `PaneMarker[]` per page — no React, no Office, so it is
       unit-testable without a host (mirrors
-      [`homeState.ts`](src/taskpane/pages/homeState.ts:1)).
+      `homeState.ts`).
 - [ ] Tests: `tests/unit/taskpane/shell/paneHeader.test.tsx` (levels, truncation
       `title` attributes, warning is `role="note"`), and
       `tests/unit/taskpane/shell/headerMarkers.test.ts` (empty/error inputs).
@@ -753,7 +753,7 @@ Wire one pane per step, keeping the suite green after each.
       [`SemanticReview.tsx`](src/taskpane/pages/SemanticReview.tsx:489),
       [`SemanticStyle.tsx`](src/taskpane/pages/SemanticStyle.tsx:268), and the
       Home `<Text>ToneForge</Text>` at
-      [`Home.tsx`](src/taskpane/pages/Home.tsx:99).
+      `Home.tsx`.
 - [ ] Move each deleted title's intro `tf-sub` paragraph: short intros become the
       header `description`; long intros (Semantic Review, Semantic Style) become
       the first section description so the header stays dense.

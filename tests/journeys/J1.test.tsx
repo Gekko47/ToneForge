@@ -2,8 +2,6 @@ import React from "react";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as CapabilityProbeModule from "../../src/word/capabilityProbe";
-import Home from "../../src/taskpane/pages/Home";
-import type { HomeState } from "../../src/taskpane/pages/homeState";
 import WorkspaceRoute from "../../src/taskpane/workspace/WorkspaceRoute";
 import { WorkspaceStoreProvider } from "../../src/taskpane/workspace/WorkspaceStoreProvider";
 import { AnnouncementProvider } from "../../src/taskpane/shell/announcementContext";
@@ -30,51 +28,17 @@ vi.mock("../../src/word/capabilityProbe", async (importOriginal) => {
   };
 });
 
-function noProfileHomeState(): HomeState {
-  return {
-    setup: {
-      items: [
-        {
-          id: "deterministicProfile",
-          label: "Style profile",
-          ready: false,
-          blocked: "Style checks consistency only until a style profile exists.",
-          destination: "profile",
-          control: "Style profile → Save draft",
-        },
-      ],
-      complete: false,
-      blocksScanning: true,
-    },
-    deterministic: null,
-    semantic: null,
-    consistency: null,
-    activeDeterministicProfile: null,
-    activeSemanticProfile: null,
-  };
-}
-
 function JourneyHost(): React.ReactNode {
-  const [page, setPage] = React.useState<"home" | "workspace">("home");
   return (
     <AnnouncementProvider>
       <WorkspaceStoreProvider>
-        {page === "home" ? (
-          <Home
-            state={noProfileHomeState()}
-            onNavigate={(destination) => {
-              if (destination === "workspace") setPage("workspace");
-            }}
-          />
-        ) : (
-          <WorkspaceRoute
-            page="workspace"
-            hasProfile={false}
-            onNavigate={vi.fn()}
-            onOpenProfile={vi.fn()}
-            onOpenSettings={vi.fn()}
-          />
-        )}
+        <WorkspaceRoute
+          page="workspace"
+          hasProfile={false}
+          onNavigate={vi.fn()}
+          onOpenProfile={vi.fn()}
+          onOpenSettings={vi.fn()}
+        />
       </WorkspaceStoreProvider>
     </AnnouncementProvider>
   );
@@ -88,16 +52,14 @@ describe("J1 — first useful Style result", () => {
     mocks.acquire.mockResolvedValue(createNoProfileDocumentContext());
   });
 
-  it("reaches a Style finding from Home in at most one action with no profile", async () => {
+  it("reaches a Style finding as soon as the pane opens, with no profile", async () => {
     const counter = countUserEvents();
     render(<JourneyHost />);
-
-    await counter.user.click(screen.getByRole("button", { name: "Review document" }));
 
     expect(await screen.findByText(/This date is ambiguous/)).toBeInTheDocument();
     expect(screen.getByText(/Showing consistency checks only/)).toBeInTheDocument();
     expect(screen.getAllByRole("listitem").length).toBeGreaterThanOrEqual(1);
-    expect(counter.count).toBeLessThanOrEqual(1);
+    expect(counter.count).toBe(0);
   });
 
   it("opens the no-profile Style lens in the shared workspace route shell", async () => {

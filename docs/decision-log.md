@@ -8519,3 +8519,32 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   [`lookAlikes.test.ts`](../tests/unit/rules/lookAlikes.test.ts),
   [`lookAlikeForms.test.ts`](../tests/unit/rules/variants/lookAlikeForms.test.ts) and
   [`realReports.test.ts`](../tests/unit/analysis/tone/local/realReports.test.ts).
+
+## ADR-0192 — Four places, and one meaning for each colour
+
+- **Status**: Accepted (2026-12-27). The owner decided the four places and the use of colour. Seen in a browser at 320 and
+  600 px, without a document. Not seen in Word, and no gate is closed.
+- **Context**: The pane had twelve destinations. Four opened the same review, and Home listed them again. Ribbon names did
+  not match page titles. In the dark theme, blue and red text were too faint to read easily.
+- **Decision**:
+  1. **Four places**: Full review, Selection, Profile and Settings. Their tabs are in [`routes.ts`](../src/taskpane/routes.ts).
+     Route keys are unchanged, so ribbon arrival still works. This replaces ADR-0132 (Home) and the drawer groups of
+     ADR-0131, and the parent map of ADR-0137.
+  2. **The pane opens on Full review.** Home is removed. First-run help is one line.
+  3. **A page's title is its place.** The tab says which part. Arrival is spoken as "Profile, Tone".
+  4. **Back appears only on Profile and Settings**, when they were opened from another place, and returns there.
+  5. **The profile in use is named in the header**, and opens the profile. With none, it reads "Add a profile". Optional
+     setup is never called incomplete.
+  6. **The ribbon has three buttons**: Full review, Selection and Profile. The two others keep their functions but have no
+     button. The group and control ids that `ribbonState.ts` addresses are unchanged.
+  7. **Each colour means one thing**, named once in [`tokens.ts`](../src/taskpane/theme/tokens.ts): blue, act here or you are
+     here; amber, these words differ; red, fix first or failed; green, done. It appears as a bar, a word or a highlight.
+  8. General and quieter text is at least 7:1, other text at least 4.5:1, and bars at least 3:1. A test measures this.
+- **Consequences**:
+  - The add-in must be loaded into Word again, because the ribbon has changed.
+  - Style and Tone profiles are still stored and edited separately, as two tabs. Joining them is the next stage.
+  - Older words and filled message panels remain inside Profile and Settings until those pages are rebuilt.
+- **Evidence**: [`routes.test.ts`](../tests/unit/taskpane/routes.test.ts),
+  [`themeContrast.test.ts`](../tests/unit/taskpane/themeContrast.test.ts),
+  [`PaneRouterNoProfile.test.tsx`](../tests/unit/taskpane/pages/PaneRouterNoProfile.test.tsx) and
+  [`navigationCopy.test.tsx`](../tests/unit/taskpane/navigationCopy.test.tsx).

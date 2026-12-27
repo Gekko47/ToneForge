@@ -73,7 +73,7 @@ describe("one h1 per pane (ADR-0138)", () => {
 
     const h1s = screen.getAllByRole("heading", { level: 1 });
     expect(h1s).toHaveLength(1);
-    expect(h1s[0]).toHaveTextContent("Style");
+    expect(h1s[0]).toHaveTextContent("Full review");
   });
 
   it("does not render the brand title as a heading", () => {

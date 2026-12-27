@@ -1,6 +1,6 @@
 # The findings surface
 
-How Review document works today (ADR-0170). The full specification is
+How Full review works today (ADR-0170). The full specification is
 `plans/toneforge-findings-ux-spec.md`; its §3.2 and §5 are the consistency contract.
 
 ## Shape

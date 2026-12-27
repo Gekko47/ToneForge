@@ -92,7 +92,7 @@ export function providerAcceptsUserApiKey(provider: ProviderId): boolean {
  * still be able to see why this toggle is not covered by the two above it.
  */
 export const CONSISTENCY_CONSENT_EXPLANATION =
-  "Consistency Review sends the whole document to a language model. This consent is separate from Semantic Review and other permissions.";
+  "Substance sends the whole document to a language model. This consent is separate from Selection and other permissions.";
 
 export const LlmSettingsDraftSchema = z.object({
   openAiBaseUrl: z.string(),

@@ -50,12 +50,8 @@ export interface SettingsHeaderInput {
   generalRoleConfigured: boolean;
 }
 
-/** Input to the marker mapper for the Semantic Review pane. */
+/** Input to the marker mapper for the Selection page. */
 export interface SemanticReviewHeaderInput {
-  /** The active semantic style name, or null when none exists. */
-  styleName: string | null;
-  /** The active semantic style revision, or null when none exists. */
-  styleRevision: number | null;
   /** The characters currently held for review, or null when nothing is held. */
   selectionChars: number | null;
   /** Whether an LLM provider is configured. */
@@ -72,36 +68,19 @@ export interface GovernanceHeaderInput {
   protectedRangeCount: number;
 }
 
-/** Derive header markers for the Semantic Review pane. */
+/** Derive header markers for the Selection page. */
 export function semanticReviewHeaderMarkers(input: SemanticReviewHeaderInput): PaneMarker[] {
   const markers: PaneMarker[] = [];
 
   if (!input.providerConfigured) {
     markers.push({
       key: "provider",
-      label: "Provider",
-      value: "Required",
+      label: "AI provider",
+      value: "Not connected",
       tone: "warning",
-      title: "Semantic Review needs a configured LLM provider.",
+      title: "Reviewing a selection needs an AI provider.",
     });
   }
-
-  markers.push({
-    key: "style",
-    label: "Semantic style",
-    value:
-      input.styleName === null
-        ? "None yet"
-        : input.styleRevision !== null
-          ? `${input.styleName} · r${input.styleRevision}`
-          : input.styleName,
-    tone: "neutral",
-    /* The title adds detail to the visible marker label, including empty state. */
-    title:
-      input.styleName === null
-        ? "No semantic style profile exists yet."
-        : `Semantic style profile: ${input.styleName}, revision ${input.styleRevision ?? "—"}.`,
-  });
 
   markers.push({
     key: "selection",
@@ -124,10 +103,10 @@ export function governanceHeaderMarkers(input: GovernanceHeaderInput): PaneMarke
 
   markers.push({
     key: "policy",
-    label: "Policy",
+    label: "Protection",
     value:
       input.profileName === null
-        ? "House default"
+        ? "Defaults"
         : input.policyRevision !== null
           ? `${input.profileName} · r${input.policyRevision}`
           : input.profileName,
@@ -135,8 +114,8 @@ export function governanceHeaderMarkers(input: GovernanceHeaderInput): PaneMarke
     /* Adds context to the visible label, especially when the house default applies. */
     title:
       input.profileName === null
-        ? "No authored policy; the house default applies."
-        : `Governance policy: ${input.profileName}, revision ${input.policyRevision ?? "—"}.`,
+        ? "Nothing set; the defaults apply."
+        : `Protection: ${input.profileName}, revision ${input.policyRevision ?? "—"}.`,
   });
 
   if (input.protectedRangeCount > 0) {

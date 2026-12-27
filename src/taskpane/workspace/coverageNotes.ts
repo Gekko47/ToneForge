@@ -268,7 +268,7 @@ export function footnoteNotes(notes: NoteCoverage | undefined, hasProfile: boole
   if (notes === undefined) return [];
   if (notes.status === "off") {
     const first = hasProfile ? "Turn on" : "Add a Style profile, then turn on";
-    return [`Footnotes: not checked. ${first} \u201c${NOTE_SWITCH}\u201d in Governance.`];
+    return [`Footnotes: not checked. ${first} \u201c${NOTE_SWITCH}\u201d in Profile, Protection.`];
   }
   if (notes.status === "unavailable") {
     return ["Footnotes: not checked, because Word could not provide them."];

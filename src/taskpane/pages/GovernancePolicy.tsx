@@ -1,13 +1,10 @@
 import React from "react";
 import { Button } from "@fluentui/react-components";
 import GovernancePolicySection from "../components/GovernancePolicySection";
-import { Breadcrumb } from "../shell";
-import { parentRoute } from "../routes";
 import { readActiveGovernanceContext } from "../activeGovernance";
 import type { GovernanceProfile } from "../../core/domain/GovernanceProfile";
 
 export interface GovernancePolicyProps {
-  onBack: () => void;
   onOpenProfile: () => void;
 }
 
@@ -25,7 +22,6 @@ export interface GovernancePolicyProps {
  * rendering a disabled form that looks like a failure.
  */
 export default function GovernancePolicy({
-  onBack,
   onOpenProfile,
 }: GovernancePolicyProps): React.ReactNode {
   /*
@@ -48,13 +44,12 @@ export default function GovernancePolicy({
 
   return (
     <div data-page="governance-policy">
-      <Breadcrumb parent={parentRoute("governance-policy")} onBack={onBack} />
       {context.record === null || policy === null ? (
         <section aria-labelledby="governance-empty-heading">
-          <h2 id="governance-empty-heading">No governance policy yet</h2>
-          <p className="tf-sub">Save a deterministic style profile to create its policy.</p>
+          <h2 id="governance-empty-heading">No profile yet</h2>
+          <p className="tf-sub">Add a style profile to set what is protected.</p>
           <Button appearance="primary" onClick={onOpenProfile}>
-            Open Deterministic Style
+            Add a profile
           </Button>
         </section>
       ) : (

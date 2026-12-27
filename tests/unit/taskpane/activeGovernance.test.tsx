@@ -122,7 +122,7 @@ describe("GovernancePolicy page", () => {
       policy: { id: "g1", version: 1 },
     });
 
-    render(<GovernancePolicy onBack={() => undefined} onOpenProfile={() => undefined} />);
+    render(<GovernancePolicy onOpenProfile={() => undefined} />);
 
     expect(screen.getByRole("region", { name: "Governance policy editor" })).toBeTruthy();
   });
@@ -130,11 +130,11 @@ describe("GovernancePolicy page", () => {
   it("says there is no policy to show rather than rendering an empty form", () => {
     installStore({ activeProfileId: null });
 
-    render(<GovernancePolicy onBack={() => undefined} onOpenProfile={() => undefined} />);
+    render(<GovernancePolicy onOpenProfile={() => undefined} />);
 
     expect(screen.queryByRole("region", { name: "Governance policy editor" })).toBeNull();
-    expect(screen.getByRole("heading", { name: "No governance policy yet" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Open Deterministic Style" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "No profile yet" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add a profile" })).toBeTruthy();
   });
 
   it("keeps a saved policy in place instead of re-reading the stale store", async () => {
@@ -149,21 +149,11 @@ describe("GovernancePolicy page", () => {
       policy: { id: "g1", version: 1 },
     });
 
-    render(<GovernancePolicy onBack={() => undefined} onOpenProfile={() => undefined} />);
+    render(<GovernancePolicy onOpenProfile={() => undefined} />);
     await userEvent.click(screen.getByRole("button", { name: "Save policy" }));
 
     const editor = screen.getByRole("region", { name: "Governance policy editor" });
     expect(within(editor).getByText("Editing g1")).toBeTruthy();
     expect(mocks.loadState).toHaveBeenCalledTimes(1);
-  });
-
-  it("offers a route back to Home", async () => {
-    const onBack = vi.fn();
-    installStore({ activeProfileId: null });
-
-    render(<GovernancePolicy onBack={onBack} onOpenProfile={() => undefined} />);
-    await userEvent.click(screen.getByRole("button", { name: "Back to Home" }));
-
-    expect(onBack).toHaveBeenCalledTimes(1);
   });
 });

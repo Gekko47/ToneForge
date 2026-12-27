@@ -2,14 +2,16 @@
 
 ## Unreleased — Three engines in one review (2026-12-24)
 
-- **Review document** shows Style, Tone and Substance in one list, with one Send for the AI engines and a
+- **Four places** replace twelve pages: Full review, Selection, Profile and Settings, with matching ribbon buttons. The
+  pane opens on Full review, and each colour has one meaning (ADR-0192). Load the add-in into Word again to see the ribbon.
+- **Full review** shows Style, Tone and Substance in one list, with one Send for the AI engines and a
   separate permission for each. A failed engine can be retried without losing the others' results.
 - **Tone** review compares how passages are written with the rest of the document, and lets the author edit,
   write a replacement or ask for a suggested rewrite.
 - **Substance** findings show what was compared, ask which statement is right, can align a value after a preview,
   and re-check locally after an edit.
 - Findings from different engines on one sentence are linked; none is merged or hidden.
-- First-run tips on Home, a [user guide](user-guide.md), a [calibration protocol](calibration-protocol.md) and
+- One line of first-run help, a [user guide](user-guide.md), a [calibration protocol](calibration-protocol.md) and
   recorded [performance figures](perf-baselines.md).
 - Checks that need no AI were read on published reports and corrected, so far fewer findings are wrong; some still
   are ([test record](test-record.md), ADR-0191).

@@ -56,14 +56,14 @@ beforeEach(() => {
 describe("DebuggingPanel", () => {
   it("shows the situation the user is actually in", () => {
     mocks.isTrackedEditingEnabled.mockReturnValue(false);
-    render(<DebuggingPanel onBack={vi.fn()} />);
+    render(<DebuggingPanel />);
 
     expect(screen.getByText(/apply is refused/i)).toBeInTheDocument();
     expect(screen.queryByText(/findings stop updating/i)).not.toBeInTheDocument();
   });
 
   it("says plainly when nothing is standing in the way", () => {
-    render(<DebuggingPanel onBack={vi.fn()} />);
+    render(<DebuggingPanel />);
     expect(screen.getByText(/nothing is currently standing in the way/i)).toBeInTheDocument();
   });
 
@@ -71,17 +71,14 @@ describe("DebuggingPanel", () => {
     // The remedy text explains; the target tells you where to act. Without the
     // target the note is advice rather than a step.
     mocks.isTrackedEditingEnabled.mockReturnValue(false);
-    render(<DebuggingPanel onBack={vi.fn()} />);
+    render(<DebuggingPanel />);
 
     expect(screen.getByText(/Allow ToneForge to apply tracked changes/i)).toBeInTheDocument();
   });
 
   it("reports an Accept blocked by the review gate", () => {
     render(
-      <DebuggingPanel
-        onBack={vi.fn()}
-        acceptBlocker="Coverage is incomplete. Re-scan the document before applying changes."
-      />,
+      <DebuggingPanel acceptBlocker="Coverage is incomplete. Re-scan the document before applying changes." />,
     );
 
     expect(screen.getByText(/Accept is unavailable/i)).toBeInTheDocument();
@@ -91,7 +88,7 @@ describe("DebuggingPanel", () => {
   });
 
   it("does not report the Accept blocker when the gate allows Accept", () => {
-    render(<DebuggingPanel onBack={vi.fn()} acceptBlocker={null} />);
+    render(<DebuggingPanel acceptBlocker={null} />);
     expect(screen.queryByText(/Accept is unavailable/i)).not.toBeInTheDocument();
   });
 
@@ -102,7 +99,7 @@ describe("DebuggingPanel", () => {
     mocks.prepareReformatHost.mockResolvedValue({ supportsRevisions: true });
     const { container } = render(
       <AnnouncementProvider>
-        <DebuggingPanel onBack={vi.fn()} />
+        <DebuggingPanel />
       </AnnouncementProvider>,
     );
 
@@ -125,7 +122,7 @@ describe("DebuggingPanel", () => {
     mocks.prepareReformatHost.mockResolvedValue({ supportsRevisions: true });
     const { container } = render(
       <AnnouncementProvider>
-        <DebuggingPanel onBack={vi.fn()} />
+        <DebuggingPanel />
       </AnnouncementProvider>,
     );
 
@@ -153,7 +150,7 @@ describe("DebuggingPanel", () => {
     mocks.prepareReformatHost.mockResolvedValue({ supportsRevisions: true });
     render(
       <AnnouncementProvider>
-        <DebuggingPanel onBack={vi.fn()} />
+        <DebuggingPanel />
       </AnnouncementProvider>,
     );
     const status = document.querySelector('[data-shell-announcement="true"]');
@@ -177,7 +174,7 @@ describe("DebuggingPanel", () => {
         settings: { autoScan: true, semanticOptIn: false, decisionFallbackPolicy: "unresolved" },
       }),
     );
-    render(<DebuggingPanel onBack={vi.fn()} />);
+    render(<DebuggingPanel />);
 
     expect(
       screen.getByText(/sending your text to a provider is switched off/i),
@@ -196,7 +193,6 @@ describe("DebuggingPanel", () => {
 
     render(
       <DebuggingPanel
-        onBack={vi.fn()}
         consistency={{
           usedModel: true,
           complete: true,
@@ -213,7 +209,6 @@ describe("DebuggingPanel", () => {
   it("reports a parse failure when the decision model returns unreadable output", () => {
     render(
       <DebuggingPanel
-        onBack={vi.fn()}
         consistency={{
           usedModel: true,
           complete: true,
@@ -230,7 +225,6 @@ describe("DebuggingPanel", () => {
   it("says nothing about the decision role when the run left nothing unresolved", () => {
     render(
       <DebuggingPanel
-        onBack={vi.fn()}
         consistency={{
           usedModel: true,
           complete: true,

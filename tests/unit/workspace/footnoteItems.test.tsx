@@ -27,7 +27,7 @@ const counts = (over: Partial<NoteCoverage>): NoteCoverage => ({
 describe("what was checked: footnotes (FE-12)", () => {
   it("says they were not checked, and where the switch is", () => {
     expect(footnoteNotes(counts({ status: "off" }), true)).toEqual([
-      "Footnotes: not checked. Turn on “Check footnotes against the text” in Governance.",
+      "Footnotes: not checked. Turn on “Check footnotes against the text” in Profile, Protection.",
     ]);
     expect(footnoteNotes(counts({ status: "off" }), false)[0]).toContain("Add a Style profile");
   });

@@ -114,7 +114,7 @@ function semanticState(semanticOptIn = true): Record<string, unknown> {
 function renderPage() {
   return render(
     <AnnouncementProvider>
-      <SemanticStyle onBack={() => undefined} onOpenSettings={() => undefined} />
+      <SemanticStyle onOpenSettings={() => undefined} />
     </AnnouncementProvider>,
   );
 }
@@ -229,25 +229,25 @@ describe("the Semantic Style page", () => {
       expect(
         screen.getByRole("heading", { level: 2, name: /^semantic style$/i }),
       ).toBeInTheDocument();
-      expect(screen.queryByRole("heading", { name: /no semantic profile is active/i })).toBeNull();
+      expect(screen.queryByRole("heading", { name: /no tone profile is in use/i })).toBeNull();
     });
 
     it("explains why learning is blocked when consent is missing, and names the control", () => {
       mocks.state = semanticState(false);
       renderPage();
 
-      expect(screen.getByText(/needs its own consent in LLM Settings/i)).toBeInTheDocument();
+      expect(screen.getByText(/needs its own consent in Settings, AI/i)).toBeInTheDocument();
       // ADR-0069: a disabled control with no visible reason is indistinguishable
       // from a broken one.
       expect(screen.getByRole("button", { name: /identify style/i })).toBeDisabled();
-      expect(screen.getByRole("button", { name: /open llm settings/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /open ai settings/i })).toBeInTheDocument();
     });
 
     it("puts the learn blocker above Identify style and connects the disabled button to it", () => {
       mocks.state = semanticState(false);
       renderPage();
 
-      const blocker = screen.getByText(/needs its own consent in LLM Settings/i);
+      const blocker = screen.getByText(/needs its own consent in Settings, AI/i);
       const identify = screen.getByRole("button", { name: /identify style/i });
       expect(identify).toBeDisabled();
       expect(
@@ -420,7 +420,7 @@ describe("the Semantic Style page", () => {
       expect(screen.getByText("No semantic profiles yet.")).toBeInTheDocument();
       expect(
         screen.getByText(
-          /Create an empty profile above or import an identified style to edit it\. Semantic Review needs an active profile\./,
+          /Create an empty profile above or import an identified style to edit it\. Selection needs an active profile\./,
         ),
       ).toBeInTheDocument();
     });
@@ -457,7 +457,7 @@ describe("the Semantic Style page", () => {
         await screen.findByRole("heading", { name: /selected text style/i }),
       ).toBeInTheDocument();
       expect(
-        screen.getByRole("heading", { name: /no semantic profile is active/i }),
+        screen.getByRole("heading", { name: /no tone profile is in use/i }),
       ).toBeInTheDocument();
     });
 
@@ -581,7 +581,7 @@ describe("the Semantic Style page", () => {
       // And the page says so, rather than leaving the user to discover it by
       // noticing that their reviews still use the old voice.
       expect(
-        screen.getByText(/this draft is not active yet, so semantic review still uses/i),
+        screen.getByText(/this draft is not active yet, so selection still uses/i),
       ).toBeInTheDocument();
     });
 

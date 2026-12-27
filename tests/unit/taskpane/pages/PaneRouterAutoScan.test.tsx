@@ -1,9 +1,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyProfile, StyleProfileSchema } from "../../../../src/core/domain/StyleProfile";
 import { createRecord } from "../../../../src/core/domain/ProfileRecord";
-import { findHome } from "../../../helpers/homePage";
 
 const mocks = vi.hoisted(() => ({
   loadState: vi.fn(),
@@ -101,7 +99,7 @@ describe("settings.autoScan", () => {
 
   it("starts the observer when auto-scan is on", () => {
     mocks.loadState.mockReturnValue(stateWithProfile(true));
-    render(<PaneRouter initialPage="landing" />);
+    render(<PaneRouter initialPage="workspace" />);
 
     const observers = mocks.createDocumentObserver.mock.results.map((r) => r.value);
     expect(observers.some((o) => o?.startObserver.mock.calls.length > 0)).toBe(true);
@@ -109,7 +107,7 @@ describe("settings.autoScan", () => {
 
   it("creates the observer but does not start it when auto-scan is off", () => {
     mocks.loadState.mockReturnValue(stateWithProfile(false));
-    render(<PaneRouter initialPage="landing" />);
+    render(<PaneRouter initialPage="workspace" />);
 
     const observers = mocks.createDocumentObserver.mock.results.map((r) => r.value);
     expect(observers.length).toBeGreaterThan(0);
@@ -118,7 +116,7 @@ describe("settings.autoScan", () => {
 
   it("accepts a status update from the observer", async () => {
     mocks.loadState.mockReturnValue(stateWithProfile(true));
-    render(<PaneRouter initialPage="landing" />);
+    render(<PaneRouter initialPage="workspace" />);
     const emit = mocks.emitStatus;
     expect(emit).not.toBeNull();
 
@@ -163,17 +161,12 @@ describe("the review route", () => {
     mocks.loadState.mockReturnValue(stateWithProfile(true));
   });
 
-  it("returns to Home from the shared review workspace", async () => {
-    render(<PaneRouter initialPage="review" />);
-
-    await userEvent.click(await screen.findByRole("button", { name: "Back to Home" }));
-    await findHome();
-  });
-
   it("shows the shared workspace instead of the retired style page", async () => {
     render(<PaneRouter initialPage="review" />);
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Style" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Full review" }),
+    ).toBeInTheDocument();
     await waitFor(() => expect(document.querySelector('[data-page="workspace"]')).not.toBeNull());
     expect(document.querySelector('[data-page="review"]')).toBeNull();
   });

@@ -63,55 +63,50 @@ describe("command entry points", () => {
       })),
     ).toEqual([
       {
-        // Relabelled in P10 to the Home command-centre vocabulary (spec §44).
-        // The id and destination are unchanged; only the user-visible label moved.
         id: "ToneForgeScan",
-        label: "Run review",
+        label: "Full review",
         jsonAction: "executeFunction",
         xmlAction: "ExecuteFunction",
         navigationTarget: "review",
       },
       {
         id: "ToneForgeFindings",
-        label: "Review issues",
+        label: "Open findings",
         jsonAction: "executeFunction",
         xmlAction: "ExecuteFunction",
         navigationTarget: "findings",
       },
       {
         id: "ToneForgeReview",
-        label: "Consistency Check",
+        label: "Substance",
         jsonAction: "executeFunction",
         xmlAction: "ExecuteFunction",
         navigationTarget: "ai-review",
       },
       {
         id: "ToneForgeProfile",
-        label: "Manage style",
+        label: "Profile",
         jsonAction: "executeFunction",
         xmlAction: "ExecuteFunction",
         navigationTarget: "profile",
       },
       {
         id: "ToneForgeGovernancePolicy",
-        label: "Governance Policy",
+        label: "Protection",
         jsonAction: "executeFunction",
         xmlAction: "ExecuteFunction",
         navigationTarget: "governance-policy",
       },
       {
         id: "ToneForgeTroubleshooting",
-        label: "Troubleshooting",
+        label: "Help",
         jsonAction: "executeFunction",
         xmlAction: "ExecuteFunction",
         navigationTarget: "debugging",
       },
       {
-        // Relabelled in P9. "Check Semantic Style" named the style page, and the
-        // command opens the review; the label followed the page rather than the
-        // action, so a user pressing it got somewhere the label did not describe.
         id: "ToneForgeSemantic",
-        label: "Semantic Review",
+        label: "Selection",
         jsonAction: "executeFunction",
         xmlAction: "ExecuteFunction",
         navigationTarget: "semantic-review",

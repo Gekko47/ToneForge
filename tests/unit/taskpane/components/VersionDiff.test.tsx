@@ -89,7 +89,7 @@ describe("VersionDiff", () => {
     );
 
     expect(within(container).queryByText("No unsaved profile changes.")).not.toBeInTheDocument();
-    expect(within(container).getByText("Governance policy changes")).toBeInTheDocument();
+    expect(within(container).getByText("Protection changes")).toBeInTheDocument();
     expect(within(container).getByText("Editorial policy")).toBeInTheDocument();
     expect(within(container).getAllByText(/tone: primary: forensic/)).toHaveLength(2);
   });

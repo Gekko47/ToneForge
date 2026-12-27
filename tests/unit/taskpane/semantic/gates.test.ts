@@ -36,7 +36,7 @@ describe("semanticGate", () => {
         const gate = semanticGate({ ...READY, consent: false }, action);
         expect(gate.allowed).toBe(false);
         expect(gate.blocker).toMatch(/consent/i);
-        expect(gate.remedy).toEqual({ destination: "llm-settings", label: "Open LLM Settings" });
+        expect(gate.remedy).toEqual({ destination: "llm-settings", label: "Open AI settings" });
       });
     });
 

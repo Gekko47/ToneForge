@@ -125,7 +125,7 @@ describe("acceptBlockerReason", () => {
   it("names an unread scope and both of its remedies", () => {
     const reason = acceptBlockerReason({ ...open, remainingScopes: ["headersFooters"] });
 
-    expect(reason).toBe("Not all scopes are checked. Re-scan or adjust the governance policy.");
+    expect(reason).toBe("Not all scopes are checked. Review again, or change Profile, Protection.");
   });
 
   it("names the refresh that resolves itself", () => {
@@ -151,7 +151,7 @@ describe("acceptBlockerReason", () => {
       refreshingAfterApply: true,
     });
 
-    expect(reason).toBe("Not all scopes are checked. Re-scan or adjust the governance policy.");
+    expect(reason).toBe("Not all scopes are checked. Review again, or change Profile, Protection.");
   });
 
   it("does not merge two blockers into one sentence", () => {

@@ -52,16 +52,16 @@ const RETRY = (label: string): SemanticRecovery => ({ kind: "retry", label });
  */
 const COPY: Readonly<Record<SemanticFailureCode, SemanticFailureCopy>> = {
   E_INPUT_NO_CONSENT: {
-    message: "Semantic review needs your permission before it can send text to a provider.",
-    recovery: OPEN_SETTINGS("Open LLM Settings"),
+    message: "Selection review needs your permission before it can send text to a provider.",
+    recovery: OPEN_SETTINGS("Open AI settings"),
   },
   E_INPUT_NO_PROVIDER: {
     message: "No AI provider is configured, so there is nothing to ask.",
-    recovery: OPEN_SETTINGS("Open LLM Settings"),
+    recovery: OPEN_SETTINGS("Open AI settings"),
   },
   E_INPUT_NO_PROFILE: {
-    message: "There is no semantic style to review against yet.",
-    recovery: { kind: "open-semantic-style", label: "Open Semantic Style" },
+    message: "There is no tone profile to compare with yet.",
+    recovery: { kind: "open-semantic-style", label: "Open tone profile" },
   },
   E_INPUT_NO_SELECTION: {
     message: "Select the paragraph or text you want ToneForge to review.",
@@ -76,8 +76,8 @@ const COPY: Readonly<Record<SemanticFailureCode, SemanticFailureCopy>> = {
     recovery: RETRY("Review selection"),
   },
   E_PROVIDER_AUTH: {
-    message: "Your provider rejected the connection. Check your credentials in LLM Settings.",
-    recovery: OPEN_SETTINGS("Open LLM Settings"),
+    message: "Your provider rejected the connection. Check your credentials in Settings, AI.",
+    recovery: OPEN_SETTINGS("Open AI settings"),
   },
   E_PROVIDER_RATE_LIMIT: {
     message: "Your provider is busy. Try again in a moment.",
@@ -96,8 +96,8 @@ const COPY: Readonly<Record<SemanticFailureCode, SemanticFailureCopy>> = {
     recovery: RETRY("Try again"),
   },
   E_PROVIDER_UNCONFIGURED: {
-    message: "The provider connection is not usable. Check it in LLM Settings.",
-    recovery: OPEN_SETTINGS("Open LLM Settings"),
+    message: "The provider connection is not usable. Check it in Settings, AI.",
+    recovery: OPEN_SETTINGS("Open AI settings"),
   },
   E_PROVIDER_CANCELLED: {
     message: "The review was cancelled. Nothing has been changed in the document.",

@@ -112,9 +112,7 @@ describe("LlmConnectionSettings", () => {
 
     const generalCard = screen.getByLabelText("General LLM");
     expect(
-      within(generalCard).getByText(
-        /Connect OpenRouter to enable Semantic Review and consistency extraction/i,
-      ),
+      within(generalCard).getByText(/Connect OpenRouter to use Tone, Substance and Selection/i),
     ).toBeInTheDocument();
     expect(screen.queryByText(/no general llm binding is configured yet/i)).not.toBeInTheDocument();
   });
@@ -128,9 +126,7 @@ describe("LlmConnectionSettings", () => {
     render(<LlmConnectionSettings state={state} onStateChange={vi.fn()} />);
 
     expect(
-      screen.queryByText(
-        /Connect OpenRouter to enable Semantic Review and consistency extraction/i,
-      ),
+      screen.queryByText(/Connect OpenRouter to use Tone, Substance and Selection/i),
     ).not.toBeInTheDocument();
   });
 
@@ -139,7 +135,7 @@ describe("LlmConnectionSettings", () => {
     render(<LlmConnectionSettings state={state} onStateChange={vi.fn()} />);
 
     expect(
-      screen.getByText(/Connect OpenRouter to enable Semantic Review and consistency extraction/i),
+      screen.getByText(/Connect OpenRouter to use Tone, Substance and Selection/i),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/Connect OpenRouter to enable consistency adjudication/i),

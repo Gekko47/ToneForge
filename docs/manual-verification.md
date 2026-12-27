@@ -564,11 +564,8 @@ No Word-host evidence has been collected for this UX pass yet. On a fresh
 disposable document, record the Word version/build, browser engine, pane width,
 theme, and keyboard/screen-reader setup before checking these flows.
 
-1. **First-run routing:** With no profiles, verify Home lists only unmet setup
-   items and each action opens the named destination. From Governance, use
-   **Open Deterministic Style** and confirm the editor appears. Review all ten
-   routes with and without a deterministic profile where applicable; confirm
-   the page title, active navigation item, breadcrumb, and return destination.
+1. **First use:** With no profile, the pane opens on Full review with one line of help. **Add a profile** opens Profile.
+   Open every place and tab, with and without a profile, and confirm the title and the marked menu item and tab.
 2. **Deterministic profile:** Create a new profile. Confirm the unsaved notice,
    disabled Save before edits, saved-profile list excludes the unsaved draft,
    and first save creates and activates it. Edit it, then request Reset, Restore,
@@ -597,17 +594,8 @@ theme, and keyboard/screen-reader setup before checking these flows.
    remain visible, controls are keyboard reachable, dialogs restore focus, and
    status/refusal announcements are understandable. Repeat in light/dark and
    forced-colors where supported; spot-check screen-reader names and reasons.
-7. **Home two-state uniformity:** At 320 and 480 px, open Home with no
-   deterministic profile and no semantic profile. Confirm both cards read
-   "Unavailable", name the missing style, and show an enabled **Choose style**
-   that lands on the matching style page. Delete both profiles again and repeat
-   at both widths. Then configure both profiles and a provider, restart the pane,
-   and confirm: no **Ready** pill above the cards, no setup card, three cards of
-   equal height with aligned footers, and no horizontal scroll. Force a long
-   status into the header (for example by editing a profile name with many
-   characters) and confirm the pill truncates rather than pushing the row, and
-   that hovering it reveals the full value. A unit test covers the DOM shape;
-   only a real pane can confirm the pixels.
+7. **Long names:** At 320 px, use a profile with a very long name. It is shortened in the header, does not push the title,
+   and shows in full on hover.
 
 Record each result as PASS/FAIL/NOT RUN with host/version evidence. Unit tests
 and this checklist are not evidence that a Word-host check has passed.
@@ -823,67 +811,29 @@ control that works everywhere. **Record the host and version that declined —
 do not record "Word has no selection events", which is a claim about a product
 rather than about a build.**
 
-## Open gate — the two semantic destinations (P9)
+## Open gate — the four places and the ribbon (ADR-0192)
 
-The split shipped in P7 and was made navigable in P9: one ribbon command
-labelled **Semantic Review**, opening `semantic-review`, and a second pane
-destination `semantic-style` reached from the drawer and from the Review page.
-Nothing below can be checked from a test run — the destination is a host
-behaviour, and the labels are read by Word, not by us.
+Never seen in Word. Load the add-in again first (`npm run stop`, close every Word window, `npm run sideload`): Word keeps the
+old ribbon until then. Older sections of this file use earlier page names: _Deterministic Review_, _Review document_ and
+_Home_ are Full review; _Semantic Review_ is Selection; _Semantic Style_ is Profile, Tone; _Governance_ is Profile,
+Protection; _LLM Settings_ is Settings, AI; _Troubleshooting_ is Settings, Help.
 
-**Requires the full sideload cycle** (`npm run stop` → close every Word window →
-`npm run sideload`), because the label and supertip live in the manifest and
-Word caches the manifest at registration. A pane refresh shows the old labels.
+On Windows, Mac and the web:
 
-Per host (Windows desktop, Mac desktop, Word on the web):
+1. The ToneForge tab has one group with **Full review**, **Selection** and **Profile**. The right-click entry reads
+   **Selection**.
+2. Press each. The pane opens on the place with the same name, in the same single pane.
+3. Selection is grey until a tone profile exists, and becomes available without restarting Word.
+4. Press **Selection** with text selected. It is already read. With nothing selected, the pane says so.
+5. In light, dark and high contrast, the red and amber bars, the highlighted words and the current tab are all visible.
+6. Ask someone who has not seen it what they would do first on Full review. Record the answer.
 
-1. Confirm the ribbon control reads **"Semantic Review"** and its supertip says
-   a revision is approved **on the Semantic Review page**. A supertip naming
-   Deterministic Review is the pre-P9 text and means Word is holding a cached
-   manifest.
-2. Right-click a paragraph and confirm the context-menu entry reads the same
-   thing. The two manifests are separate files; one updated and one stale shows
-   up here and nowhere else.
-3. Press the ribbon control with a selection active. Confirm the pane opens
-   **Semantic Review** and the selection is already read — it must not need
-   selecting again.
-4. Press it with **nothing** selected. Confirm the pane opens and says the
-   selection is empty rather than reviewing the whole document.
-5. Open the drawer. Confirm **Semantic Review** and **Semantic Style** are both
-   present, adjacent, and that neither is labelled "Semantic".
-6. From the Review page, press **Semantic Style**. Confirm the style editor
-   opens; press its breadcrumb and confirm it returns to **Semantic Review**, not
-   to Deterministic Review.
-7. With **no** deterministic profile configured, open Home and press the remedy
-   on the semantic row — it reads "Create empty profile: Semantic Style", not
-   "Set up semantic style profile". Confirm it lands on Semantic Style. The
-   style editor is the one page that can _create_ a profile, so it must be
-   reachable without one.
-8. Confirm the control is still disabled when no semantic style profile exists,
-   and that learning one turns it on without a Word restart.
+### Going back (ADR-0192)
 
-### Breadcrumb parent navigation (ADR-0137)
-
-Each breadcrumb's label names the page the press lands on. Verify:
-
-1. Open **Deterministic Review**. The breadcrumb reads "Back to Home". Press it;
-   the pane returns to Home (the command centre).
-2. Open **Semantic Review**. The breadcrumb reads "Back to Home". Press it; the
-   pane returns to Home, not to Deterministic Review.
-3. Open **Deterministic Style**. The breadcrumb reads "Back to Deterministic
-   Review". Press it; the pane returns to Deterministic Review.
-4. Open **Governance**. The breadcrumb reads "Back to Home". Press it; the pane
-   returns to Home.
-5. Open **Troubleshooting**. The breadcrumb reads "Back to Home". Press it; the
-   pane returns to Home.
-6. From Home, open **LLM Settings**. The breadcrumb reads "Back to Home". Press
-   it; the pane returns to Home.
-7. From Home, open **General Settings**. The breadcrumb reads "Back to Home".
-   Press it; the pane returns to Home.
-8. From **Deterministic Review**, open **LLM Settings** (via the drawer). The
-   breadcrumb reads "Back to Deterministic Review". Press it; the pane returns to
-   Deterministic Review, not to Home.
-9. Confirm Home itself has no breadcrumb — it is the root.
+1. Full review and Selection have no Back control.
+2. From Selection open **Profile**. It reads "Back to Selection". Change tab, then press it; the pane returns to Selection.
+3. From Full review open **Profile**, then **Settings**. It reads "Back to Profile", and Profile then reads "Back to Full
+   review".
 
 Record the host and version for each. A label that is correct in one manifest and
 stale in the other is a passing build and a wrong product, so check both.
@@ -1535,7 +1485,7 @@ Sixth agent-assisted run, 2026-12-26, same host and driver, for ADR-0182, with n
 Never run in Word. Use a report with automatic paragraph numbers, lettered lists, numbered captions and
 cross-references, and repeat on every supported version.
 
-1. Press **Review document** on a correctly numbered report. There are no numbering findings, and
+1. open **Full review** on a correctly numbered report. There are no numbering findings, and
    _What was checked_ does not say that numbering was not checked.
 2. Turn off the number of one paragraph. The next number is not reported as skipped, because Word renumbers; the
    paragraph itself is reported when it has the same style as its neighbours.
@@ -1551,9 +1501,9 @@ Record the Word version, the numbers on the page and the numbers in the findings
 
 Never run in Word. Use a copy of a report with footnotes and endnotes, and repeat on every supported version.
 
-1. Leave **Check footnotes against the text** off and press **Review document**. There are no footnote findings, and
+1. Leave **Check footnotes against the text** off and open **Full review**. There are no footnote findings, and
    _What was checked_ says footnotes were not checked.
-2. In **Governance**, turn it on, with **Never change footnotes and endnotes** also on, and save. The counts in _What
+2. In **Profile**, **Protection**, turn it on, with **Never change footnotes and endnotes** also on, and save. The counts in _What
    was checked_ add up to the number of notes in the document.
 3. Change a figure in one note so that it differs from its sentence, and point another at a figure that does not
    exist. Both are reported, with the right note number, sentence and marked words.
@@ -1569,7 +1519,7 @@ Record the Word version, the number of notes and the time the scan took with the
 Never run in Word. Use a copy of a finished report with a list of documents, company names, tables with totals and
 exhibits. Connect no AI provider and allow no AI feature.
 
-1. Press **Review document**. Read every finding and record which are wrong; a finished report should give few.
+1. open **Full review**. Read every finding and record which are wrong; a finished report should give few.
 2. Add "[TBC]", a doubled word, "Acme Ltd" where the report says "Acme Limited", and "Cl. 5" where it says "clause 5".
    Each is listed once, under **Style**, with the right number of places.
 3. Change one table figure so that its total is wrong, and give one date the wrong weekday. Both are listed under
@@ -1577,7 +1527,7 @@ exhibits. Connect no AI provider and allow no AI feature.
 4. Correct the date. The finding goes when the document is scanned again.
 5. Cite an exhibit that is not in the list. It is reported, and _What was checked_ gives the number of sources compared.
 6. Choose one form of the label in step 2 and apply it. Only the label changes, as a tracked change.
-7. On the style profile page, press **Start from UK expert report**, then review again. Record any finding you disagree
+7. In **Profile**, **Style**, press **Start from UK expert report**, then review again. Record any finding you disagree
    with.
 
 Record the Word version, the length of the report, the time the scan took, and the wrong and missed findings.
@@ -1586,13 +1536,13 @@ Record the Word version, the length of the report, the time the scan took, and t
 
 Never run in Word. Use a copy of a finished expert report. Connect no AI provider and allow no AI feature.
 
-1. Press **Review document** and open **Tone**. Read every finding and record which you disagree with.
+1. open **Full review** and open **Tone**. Read every finding and record which you disagree with.
 2. In your own words add "The delay was egregious." Put the same word inside a quotation. Only the first is listed.
 3. Put "In my opinion the contractor was slow." in the chronology, and then in the opinion section. Only the first is
    listed as out of place.
 4. Press **Go to** on three findings. Each selects the right words.
 5. Write "the contractor was negligent". Open the finding and press **Within my instructions**. It goes for the whole report.
-6. In the tone profile open **Expert reports**, allow "egregious", and check that its finding goes.
+6. In **Profile**, **Tone** open **Expert reports**, allow "egregious", and check that its finding goes.
 7. Edit a paragraph. The Tone list follows after the next scan, and typing never stalls.
 
 Record the Word version, the length of the report, and the wrong and missed findings.

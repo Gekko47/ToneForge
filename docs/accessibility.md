@@ -194,7 +194,8 @@ markup and wiring claims, checked by tests; the listening is in
   controls read the same.
 - Related-finding chips are buttons in a group named "Related findings".
 - A failure is announced as an alert; a stale result is a status.
-- The Home tips are a named region with an ordered list and one button.
+- The first-run line on Full review is a named region with one button.
+- Each place has one title. Its tabs are a named tab list, and arrival is spoken as the place and the tab.
 
 These are markup claims checked by tests. No screen reader has been used on them.
 

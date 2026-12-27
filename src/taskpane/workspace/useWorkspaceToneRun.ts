@@ -50,7 +50,7 @@ import type { ToneResult } from "./useWorkspaceShellState";
 import { structureInputFrom } from "./useWorkspaceStale";
 
 export const TONE_REVOKED_NOTICE =
-  "Tone consent was withdrawn in AI providers and features. The run was stopped and its results were cleared.";
+  "Tone consent was withdrawn in Settings, AI. The run was stopped and its results were cleared.";
 export const TONE_CANCELLED_NOTICE =
   "Tone review cancelled. What is shown covers only part of the document.";
 export const TONE_EMPTY_NOTICE =
@@ -215,7 +215,7 @@ export function useWorkspaceToneRun(
     };
     const state = loadState();
     if (state.settings.toneReviewConsent !== true) {
-      return refuse("Tone review needs its own consent in AI providers and features.");
+      return refuse("Tone review needs its own consent in Settings, AI.");
     }
     const provider = generalProviderFromState(state);
     if (provider === undefined) {

@@ -5,11 +5,13 @@
 import React, { useMemo, useState } from "react";
 import { Tab, TabList, makeStyles, tokens } from "@fluentui/react-components";
 import { diffWords, type WordChange } from "../../../shared/utils/diffWords";
+import { meaning } from "../../theme/tokens";
 import { useSheetStyles } from "./sheetStyles";
 
 const useStyles = makeStyles({
   added: {
-    backgroundColor: tokens.colorStatusWarningBackground1,
+    backgroundColor: meaning.differs,
+    color: tokens.colorNeutralForeground1,
     fontWeight: tokens.fontWeightSemibold,
     textDecorationLine: "underline",
   },

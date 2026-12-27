@@ -40,7 +40,7 @@ import { CONTROL_LABEL, REMEDY_PATH } from "../../shared/utils/controlLabels";
 export interface RemedyTarget {
   /**
    * The full path as the user walks it, e.g.
-   * "General Settings → Scanning → Scan automatically as the document changes".
+   * "Settings → General → Scanning → Scan automatically as the document changes".
    */
   label: string;
 }
@@ -248,9 +248,9 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     cause:
       "Automatic scanning is switched off. ToneForge is not watching the document, so nothing it has not already read can change.",
     remedy:
-      "Switch it back on, or press Re-scan now on Deterministic Review. The manual scan is not affected by this setting, and the findings you already have are not affected either.",
+      "Switch it back on, or press Review again on Full review. The manual review is not affected by this setting, and the findings you already have are not affected either.",
     remedyTarget: {
-      label: "General Settings → Scanning → Scan automatically as the document changes",
+      label: "Settings → General → Scanning → Scan automatically as the document changes",
     },
   },
   {
@@ -262,7 +262,7 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     remedy:
       "Enable it. The host probe runs as part of the change, so this one also tells you whether this Word can support tracked changes at all.",
     remedyTarget: {
-      label: "General Settings → Tracked editing → Allow ToneForge to apply tracked changes",
+      label: "Settings → General → Tracked editing → Allow ToneForge to apply tracked changes",
     },
   },
   {
@@ -279,22 +279,21 @@ const CHECKS: readonly TroubleshootingCheck[] = [
   {
     id: "no-semantic-profile",
     appliesTo: (input) => input.semanticProfileActive === false,
-    situation:
-      "Semantic Review has no style to measure against, and the ribbon's semantic button is greyed out",
+    situation: "Selection has no tone profile to compare with, and its ribbon button is greyed out",
     cause:
       "A semantic profile says how the writing should sound, so with none active there is nothing to measure, nothing to edit, and no voice for a review to match.",
     remedy:
-      "Create one on Semantic Style. Identify style needs a sample of a few paragraphs; Create empty profile gives you a blank one to fill in by hand, with no sample and no provider involved.",
+      "Create one in Profile, Tone. Identify style needs a sample of a few paragraphs; Create empty profile gives you a blank one to fill in by hand, with no sample and no provider involved.",
     remedyTarget: {
-      label: "Semantic Style → Semantic profiles → Create empty profile",
+      label: "Profile → Tone → Create empty profile",
     },
   },
   {
     id: "no-provider",
     appliesTo: (input) => input.providerConfigured === false,
-    situation: "Semantic Review and Consistency Review are unavailable",
+    situation: "Tone, Substance and Selection reviews are unavailable",
     cause:
-      "No AI provider is configured. The deterministic checks and the whole of Deterministic Review still work; only the parts that send your text to a model are unavailable.",
+      "No AI provider is configured. Style checks still work; only the parts that send your text to a model are unavailable.",
     remedy:
       "Add a provider and a key. Nothing is sent anywhere until you also allow it — the two permissions are separate and both are yours to grant.",
     remedyTarget: {
@@ -305,7 +304,7 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     id: "no-raw-text-consent",
     appliesTo: (input) =>
       input.rawTextConsent === false && input.providerConfigured && input.semanticProfileActive,
-    situation: "Semantic Review is unavailable even though everything else is set up",
+    situation: "Selection review is unavailable even though everything else is set up",
     cause:
       "Sending your text to a provider is switched off. The provider and the semantic profile are both ready, so nothing else is missing — the review is refused because that one permission has not been granted.",
     remedy:
@@ -326,9 +325,9 @@ const CHECKS: readonly TroubleshootingCheck[] = [
         ? "The provider answered that it is busy. The request was retried with a spread-out wait and was still refused, so the limit is on the account rather than on this one request."
         : "The provider was not reachable, or answered with an error, for every attempt this review made. Nothing was written to the document.",
     remedy:
-      "Review the selection again in a moment. If it keeps failing, check the connection's endpoint and key in LLM Settings.",
+      "Review the selection again in a moment. If it keeps failing, check the connection's endpoint and key in Settings, AI.",
     remedyTarget: {
-      label: `LLM Settings → ${CONTROL_LABEL.generalLlm}`,
+      label: `Settings → AI → ${CONTROL_LABEL.generalLlm}`,
     },
   },
   {
@@ -342,7 +341,7 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     remedy:
       "Review the selection again — a different answer is often readable. A shorter selection gives the model less to reproduce, which is where this usually comes from.",
     remedyTarget: {
-      label: "Semantic Review → Use current selection → Review selection",
+      label: "Selection → Use current selection → Review selection",
     },
   },
   {
@@ -354,7 +353,7 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     remedy:
       "Check the document for a partial tracked change, then review the selection again. The revision is re-checked against the selection at write time, so a selection that has moved is refused rather than applied in the wrong place.",
     remedyTarget: {
-      label: "Semantic Review → Review selection",
+      label: "Selection → Review selection",
     },
   },
   {
@@ -366,7 +365,7 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     remedy:
       "Read Analysis coverage diagnostics below for exactly which parts were skipped and why. Anything listed under unsupported is a host limitation, not something a setting here will change.",
     remedyTarget: {
-      label: "Troubleshooting → Analysis coverage diagnostics",
+      label: "Settings → Help → Analysis coverage diagnostics",
     },
   },
   {
@@ -376,9 +375,9 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     cause:
       "A review works on the text you select, not on the document, and nothing has been read yet, so the button is disabled. Reading the selection is a local Word call and sends nothing; anything else the review needs is reported separately, if it is also missing.",
     remedy:
-      "Select the text you want reviewed in Word itself, then press Use current selection on Semantic Review and the selection appears above the button.",
+      "Select the text you want reviewed in Word itself, then press Use current selection on Selection and the text appears above the button.",
     remedyTarget: {
-      label: "Semantic Review → Use current selection",
+      label: "Selection → Use current selection",
     },
   },
   {
@@ -393,7 +392,7 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     remedy:
       "Select less text, or review the passage in two passes. Nothing about the document has changed, and the selection you made is still there.",
     remedyTarget: {
-      label: "Semantic Review → Use current selection, then narrow the selection in Word",
+      label: "Selection → Use current selection, then narrow the selection in Word",
     },
   },
   {
@@ -405,7 +404,7 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     remedy:
       "Regenerate the review, or keep the original and edit the passage yourself. The protection cannot be switched off, and nothing has been written to the document either way.",
     remedyTarget: {
-      label: "Semantic Review → Regenerate review",
+      label: "Selection → Regenerate review",
     },
   },
   {
@@ -441,14 +440,14 @@ const CHECKS: readonly TroubleshootingCheck[] = [
         // A provider is configured and consent is granted, so there is no setting
         // to change. Saying so is the useful half; the other half is that the
         // review still carries a limit, and reading it is what the run offers.
-        return "A provider is configured and sending your text is already allowed, so nothing in LLM Settings accounts for this run consulting no model. The cross-report checks were left unadjudicated on this pass; the deterministic comparisons ran and are unaffected. Read the limitation stated with the results before treating the review as a clean bill of health.";
+        return "A provider is configured and sending your text is already allowed, so nothing in Settings, AI accounts for this run consulting no model. The cross-report checks were left unadjudicated on this pass; the deterministic comparisons ran and are unaffected. Read the limitation stated with the results before treating the review as a clean bill of health.";
       }
       return "Run Substance again if a section was not read. The other limits are fixed and cannot be raised. What was left out is counted under What was checked.";
     },
     remedyTarget: (input) =>
       input.consistency?.usedModel === false && modelBlockedBySettings(input)
         ? { label: REMEDY_PATH.generalProvider }
-        : { label: "Consistency Review → Results → the coverage line above the findings" },
+        : { label: "Full review → Substance → What was checked" },
   },
   {
     id: "decision-role-unbound",
@@ -503,11 +502,11 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     appliesTo: (input) => input.contextMenuApi === false,
     situation: "ToneForge does not appear in the right-click menu",
     cause:
-      "The host probe found that this Word build does not expose Office.contextMenu.requestUpdate, so the add-in cannot add a right-click entry from inside itself. The same actions are on the ribbon, and the whole of Deterministic Review works.",
+      "The host probe found that this Word build does not expose Office.contextMenu.requestUpdate, so the add-in cannot add a right-click entry from inside itself. The same actions are on the ribbon, and Full review works.",
     remedy:
       "Use the ribbon instead. This is a host limitation rather than a setting: no control in ToneForge turns the context menu on, and a menu that is absent here cannot be restored from inside the add-in.",
     remedyTarget: {
-      label: "Add-ins ribbon → Deterministic Review group",
+      label: "ToneForge ribbon tab → Selection",
     },
   },
   {
@@ -520,7 +519,7 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     remedy:
       "Select the whole paragraph and review it again. This is a host limitation rather than a setting: no control in ToneForge adds ranged replacement to a Word that does not have it.",
     remedyTarget: {
-      label: "Semantic Review → Use current selection, then select the whole paragraph in Word",
+      label: "Selection → Use current selection, then select the whole paragraph in Word",
     },
   },
 ];

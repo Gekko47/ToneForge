@@ -1,7 +1,7 @@
 import React from "react";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as CapabilityProbeModule from "../../../src/word/capabilityProbe";
@@ -9,7 +9,7 @@ import type * as PersistenceModule from "../../../src/core/state/persistence";
 import type * as QueueStoreModule from "../../../src/taskpane/workspace/queueStore";
 import { createEmptyProfile, StyleProfileSchema } from "../../../src/core/domain/StyleProfile";
 import { createRecord } from "../../../src/core/domain/ProfileRecord";
-import { findHome } from "../../helpers/homePage";
+import { LAZY_PAGE, findPlace, openDestination } from "../../helpers/places";
 import {
   createNoProfileDocumentContext,
   NO_PROFILE_WORD_CAPABILITIES,
@@ -112,8 +112,6 @@ import PaneRouter from "../../../src/taskpane/shell/PaneRouter";
 import { __resetPersistedStore } from "../../../src/taskpane/state/usePersistedState";
 import { consumeTaskpaneTarget } from "../../../src/shared/office/taskpaneNavigation";
 
-const LAZY_PAGE = { timeout: 5000 } as const;
-
 function baseState(withProfile: boolean): Record<string, unknown> {
   const profile = StyleProfileSchema.parse(createEmptyProfile("Workspace profile"));
   const record = createRecord(profile.id, profile.name, profile.createdAt, profile);
@@ -137,12 +135,6 @@ function baseState(withProfile: boolean): Record<string, unknown> {
       autoScan: true,
     },
   };
-}
-
-async function openDestination(label: string): Promise<void> {
-  await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
-  const navigation = screen.getByRole("navigation", { name: "Task pane navigation" });
-  await userEvent.click(within(navigation).getByRole("button", { name: label }));
 }
 
 async function skipFirstFinding(user: ReturnType<typeof userEvent.setup>): Promise<void> {
@@ -185,15 +177,10 @@ describe("PaneRouter workspace route", () => {
     });
   });
 
-  it("opens the workspace from the Home primary action and renders Style results", async () => {
+  it("opens on Full review and shows Style results without a press", async () => {
     render(<PaneRouter />);
-    await findHome();
+    await findPlace("Full review");
 
-    await userEvent.click(screen.getByRole("button", { name: "Review document" }));
-
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Review document" }, LAZY_PAGE),
-    ).toBeInTheDocument();
     expect(await screen.findByText(/This date is ambiguous/)).toBeInTheDocument();
     expect(document.querySelector('[data-page="workspace"]')).not.toBeNull();
     expect(mocks.createStoreCalls).toBe(1);
@@ -202,37 +189,31 @@ describe("PaneRouter workspace route", () => {
   it("keeps one store and the lifted report across navigation and a shell switch", async () => {
     const user = userEvent.setup();
     render(<PaneRouter />);
-    await findHome();
-
-    await openDestination("Review document");
+    await findPlace("Full review");
     expect(await screen.findByText(/This date is ambiguous/)).toBeInTheDocument();
     await skipFirstFinding(user);
     expect(await showSkipped(user)).toBeInTheDocument();
 
-    await openDestination("Home");
-    await findHome();
+    await openDestination("semantic-review");
+    await findPlace("Selection");
     // The skipped finding has left the open list, and is still on record.
-    await openDestination("Review document");
+    await openDestination("workspace");
     expect(await showSkipped(user)).toBeInTheDocument();
 
     mocks.state = baseState(true);
     // The profile arrives while the review is open, and the pane stays there.
     act(() => storeHarness.notify());
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Review document" }, LAZY_PAGE),
+      await screen.findByRole("heading", { level: 1, name: "Full review" }, LAZY_PAGE),
     ).toBeInTheDocument();
     expect(await showSkipped(user)).toBeInTheDocument();
     expect(mocks.createStoreCalls).toBe(1);
   });
 
-  it.each(["Review document", "Style", "Tone", "Substance"])(
-    "reads the document once on opening %s with auto-scan on, and the header agrees",
-    async (label) => {
-      render(<PaneRouter />);
-      await findHome();
-      mocks.acquire.mockClear();
-
-      await openDestination(label);
+  it.each(["workspace", "review", "tone", "consistency"] as const)(
+    "reads the document once when the pane opens on %s with auto-scan on, and the header agrees",
+    async (page) => {
+      render(<PaneRouter initialPage={page} />);
 
       const tab = await screen.findByRole("tab", { name: /^All \d+$/ }, LAZY_PAGE);
       // Fluent repeats a tab's text to reserve its bold width, so take the first number.
@@ -247,11 +228,11 @@ describe("PaneRouter workspace route", () => {
   it("opens Style and Substance on the shared workspace lens with no profile", async () => {
     const user = userEvent.setup();
     render(<PaneRouter />);
-    await findHome();
+    await findPlace("Full review");
 
-    await openDestination("Style");
+    await openDestination("review");
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Style" }, LAZY_PAGE),
+      await screen.findByRole("heading", { level: 1, name: "Full review" }, LAZY_PAGE),
     ).toBeInTheDocument();
     expect(await screen.findByText(/This date is ambiguous/)).toBeInTheDocument();
     expect(document.querySelectorAll('[data-page="workspace"]').length).toBe(1);
@@ -264,9 +245,9 @@ describe("PaneRouter workspace route", () => {
 
     await skipFirstFinding(user);
 
-    await openDestination("Substance");
+    await openDestination("consistency");
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Substance" }, LAZY_PAGE),
+      await screen.findByRole("heading", { level: 1, name: "Full review" }, LAZY_PAGE),
     ).toBeInTheDocument();
     expect(await screen.findByRole("region", { name: "AI run panel" })).toBeInTheDocument();
     expect(document.querySelector('[data-page="workspace"]')).not.toBeNull();
@@ -274,7 +255,7 @@ describe("PaneRouter workspace route", () => {
     expect(screen.queryByRole("button", { name: /This date is ambiguous/ })).toBeNull();
     expect(mocks.createStoreCalls).toBe(1);
 
-    await openDestination("Style");
+    await openDestination("review");
     expect(await showSkipped(user)).toBeInTheDocument();
     expect(mocks.createStoreCalls).toBe(1);
   });
@@ -282,11 +263,11 @@ describe("PaneRouter workspace route", () => {
   it("opens Style and Substance on the shared workspace lens with a profile", async () => {
     mocks.state = baseState(true);
     render(<PaneRouter />);
-    await findHome();
+    await findPlace("Full review");
 
-    await openDestination("Style");
+    await openDestination("review");
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Style" }, LAZY_PAGE),
+      await screen.findByRole("heading", { level: 1, name: "Full review" }, LAZY_PAGE),
     ).toBeInTheDocument();
     expect(await screen.findByText(/This date is ambiguous/)).toBeInTheDocument();
     expect(document.querySelector('[data-page="workspace"]')).not.toBeNull();
@@ -295,9 +276,9 @@ describe("PaneRouter workspace route", () => {
     expect(screen.queryByText(/Showing consistency checks only/)).toBeNull();
     expect(mocks.createStoreCalls).toBe(1);
 
-    await openDestination("Substance");
+    await openDestination("consistency");
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Substance" }, LAZY_PAGE),
+      await screen.findByRole("heading", { level: 1, name: "Full review" }, LAZY_PAGE),
     ).toBeInTheDocument();
     expect(await screen.findByRole("region", { name: "AI run panel" })).toBeInTheDocument();
     expect(document.querySelector('[data-page="workspace"]')).not.toBeNull();

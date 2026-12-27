@@ -45,7 +45,7 @@ import type { NoteWithSentence } from "../../analysis/consistency/contracts/requ
 const CANCELLED_RUN_NOTICE =
   "Consistency run cancelled. Any results from it are partial and do not complete a review of the document.";
 const CONSENT_REVOKED_NOTICE =
-  "Substance consent was revoked in AI providers and features. The run was stopped and its cached document text was cleared.";
+  "Substance consent was revoked in Settings, AI. The run was stopped and its cached document text was cleared.";
 
 interface RunDocument {
   disclosure: ConsistencyPreflight;
@@ -201,7 +201,7 @@ export function useWorkspaceSubstanceRun({
     };
     const current = loadState();
     if (current.settings.consistencyReviewConsent !== true) {
-      return refuse("Substance review needs its own consent in AI providers and features.");
+      return refuse("Substance review needs its own consent in Settings, AI.");
     }
     if (!isGeneralRoleConfigured(current)) {
       return refuse("No AI provider is configured, so there is nothing to run the review.");
@@ -222,7 +222,7 @@ export function useWorkspaceSubstanceRun({
     try {
       const state = loadState();
       if (state.settings.consistencyReviewConsent !== true) {
-        throw new Error("Substance review consent is required in AI providers and features.");
+        throw new Error("Substance review consent is required in Settings, AI.");
       }
       /*
        * Re-read the document immediately before the run.

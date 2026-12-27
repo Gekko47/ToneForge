@@ -44,7 +44,7 @@ the rules; these are the procedures.
 
 ## Consent
 
-`semanticOptIn` (Review selection), `consistencyReviewConsent` (Substance) and
+`semanticOptIn` (Selection), `consistencyReviewConsent` (Substance) and
 `toneReviewConsent` (Tone) are independent. They are written only by
 `grantFeatureConsent` and `revokeFeatureConsent`. New AI work registers its cleanup
 with `registerFeatureWork`, so that revoking stops it and clears its results.

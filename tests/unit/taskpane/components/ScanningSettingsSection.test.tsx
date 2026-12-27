@@ -80,7 +80,7 @@ describe("ScanningSettingsSection", () => {
 
     await userEvent.click(screen.getByRole("switch", { name: /scan automatically/i }));
     expect(screen.getByText(/stop scanning as you type/i)).toBeInTheDocument();
-    expect(screen.getByText(/re-scan now/i)).toBeInTheDocument();
+    expect(screen.getByText(/review again/i)).toBeInTheDocument();
     expect(AUTO_SCAN_OFF_NOTE).toMatch(/still works/i);
   });
 });

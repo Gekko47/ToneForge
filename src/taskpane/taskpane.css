@@ -480,21 +480,6 @@ h4 {
   padding: 8px;
 }
 
-.tf-nav-group {
-  display: grid;
-  gap: 4px;
-}
-
-.tf-nav-group-label {
-  margin: 0;
-  padding: 0 12px;
-  font-size: var(--tf-font-caption);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--tf-muted);
-}
-
 .tf-nav-drawer button {
   width: 100%;
   border-color: transparent;
@@ -512,6 +497,7 @@ h4 {
 }
 
 .tf-nav-drawer button.is-active {
+  background: var(--colorBrandBackground2);
   box-shadow: inset 3px 0 0 var(--tf-accent);
   font-weight: 600;
 }

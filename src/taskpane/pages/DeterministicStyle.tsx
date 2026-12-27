@@ -1,7 +1,5 @@
 import React from "react";
 import ProfileEditor from "../components/ProfileEditor";
-import { Breadcrumb } from "../shell";
-import { parentRoute } from "../routes";
 import ProfileRecordSection from "../components/ProfileRecordSection";
 import { StepFlow } from "../components/common/StatePill";
 import { profileStages } from "./profileStages";
@@ -11,7 +9,6 @@ import { saveProfileRecord } from "../../core/state/persistence";
 import type { WordCapabilities } from "../../word/capabilityProbe";
 
 export interface DeterministicStyleProps {
-  onBack: () => void;
   /**
    * The probed Word capabilities, forwarded to the profile editor.
    *
@@ -26,7 +23,6 @@ export interface DeterministicStyleProps {
 }
 
 export default function DeterministicStyle({
-  onBack,
   capabilities = null,
   savedAt = null,
   onSaved,
@@ -38,7 +34,6 @@ export default function DeterministicStyle({
 
   return (
     <div data-page="profile">
-      <Breadcrumb parent={parentRoute("profile")} onBack={onBack} />
       {/*
         The same four stages Semantic Style shows, read from the same derivation
         (`profileStages`) rather than from a second opinion about the record. The

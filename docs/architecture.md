@@ -353,8 +353,8 @@ built in seven phases (R1–R7):
 ## Phase 0 implementation and approved evolution
 
 The Phase 0 implementation keeps the current service boundaries while making
-workflow state and evidence truthful. First run reaches the Home command centre
-with profile guidance; the observer retains findings from a conservative full
+workflow state and evidence truthful. First run opens Full review, which
+offers a profile; the observer retains findings from a conservative full
 rescan; coverage reports unexpected processing gaps separately from declared
 unsupported or protected scope; Deterministic Review opens findings in the
 review overlay and routes Accept, Accept all, Skip, and Ignore outcomes through

@@ -31,7 +31,7 @@ import SettingsSectionCard from "./SettingsSectionCard";
  * scan still works, and that is the way back.
  */
 export const AUTO_SCAN_OFF_NOTE =
-  "ToneForge will stop scanning as you type. Re-scan now on Deterministic Review still works; " +
+  "ToneForge will stop scanning as you type. Review again on Full review still works; " +
   "existing findings stay.";
 
 export default function ScanningSettingsSection(): React.ReactNode {

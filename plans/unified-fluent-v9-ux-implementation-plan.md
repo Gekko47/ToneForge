@@ -30,7 +30,7 @@ Most of the spec is a reskin. A minority of it is **new behaviour**. Those items
 | Home reads and renders live state for all three reviews | §8, §11  | New view over existing state; **Home must not become a second state owner** (§48).     |
 | `ReviewModeCard` shared contract                        | §10      | New component.                                                                         |
 | Global status vocabulary + `StatusBadge`                | §14, §15 | New shared presentation over existing statuses.                                        |
-| Setup card replacing the current setup checklist Home   | §13      | Reshape of existing [`Home.tsx`](../src/taskpane/pages/Home.tsx:35).                   |
+| Setup card replacing the current setup checklist Home   | §13      | Reshape of existing `Home.tsx`.                                                        |
 | Consistency analysis storage control                    | §30.1    | Only if the underlying retained-analysis store exists; otherwise deferred (see §11.4). |
 | Fluent `Toast` for transient confirmation               | §20      | New; no toast exists today.                                                            |
 | Fluent `Dialog` for destructive actions                 | §19, §46 | New confirmation gate over existing destructive buttons.                               |
@@ -310,7 +310,7 @@ Renaming is centralised so label drift is impossible: keep one `ROUTES` source o
 
 ## 6. Home command centre (Phase 4)
 
-Replace the setup-checklist [`Home.tsx`](../src/taskpane/pages/Home.tsx:35) with the state-driven command centre (spec §8–§13, §51).
+Replace the setup-checklist `Home.tsx` with the state-driven command centre (spec §8–§13, §51).
 
 - **State model (§11):** Home reads existing state only — deterministic review state, semantic selection/review state, consistency review state, active profile state (§48). **No Home-owned storage.**
 - **Three `ReviewModeCard`s** (§9, §10): identical structure, differing icon/title/description/status/primary action.
@@ -327,7 +327,7 @@ A state-matrix test drives every listed Home state (§11.1–§11.3).
 
 For each screen: shell/provider, primitives, and the specific non-Fluent instances replaced. Workflows and gates are unchanged (L4).
 
-### 7.1 Home — [`Home.tsx`](../src/taskpane/pages/Home.tsx:35)
+### 7.1 Home — `Home.tsx`
 
 Command centre per §6. Setup list `.tf-setup-list`/`.tf-setup-row` → setup `Card`; status `Badge`; checklist native buttons → `Button`; `.tf-readiness` → `MessageBar`.
 

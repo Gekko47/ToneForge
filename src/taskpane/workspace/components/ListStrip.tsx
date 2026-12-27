@@ -1,6 +1,7 @@
 /** The one warning about the whole list: the first that applies. */
 import React from "react";
 import { Button, makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
+import { meaning } from "../../theme/tokens";
 import { useSheetStyles } from "./sheetStyles";
 
 const useStyles = makeStyles({
@@ -10,10 +11,9 @@ const useStyles = makeStyles({
     alignItems: "center",
     gap: tokens.spacingHorizontalS,
     padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalS}`,
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorStatusWarningBackground1,
+    borderLeft: `3px solid ${meaning.differsBar}`,
   },
-  info: { backgroundColor: tokens.colorNeutralBackground2 },
+  info: { borderLeftColor: tokens.colorNeutralStroke1 },
 });
 
 export interface ListWarning {
@@ -61,7 +61,7 @@ export function listWarnings(input: ListWarningInput): readonly (ListWarning | f
     !input.hasProfile && {
       text: "Showing consistency checks only.",
       info: true,
-      action: "Create a style profile",
+      action: "Add a profile",
       onAction: input.onOpenProfile,
     },
   ];

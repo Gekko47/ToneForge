@@ -19,7 +19,6 @@ import {
 } from "../../../src/core/domain/StyleProfile";
 import { saveProfileRecord, setActiveProfile } from "../../../src/core/state/persistence";
 import { ConsistencyReportSchema } from "../../../src/analysis/consistency";
-import { computeHomeCards, workspaceCard } from "../../../src/taskpane/pages/homeState";
 import { AnnouncementProvider } from "../../../src/taskpane/shell/announcementContext";
 import { createWorkspaceStore } from "../../../src/taskpane/workspace/queueStore";
 import ReviewWorkspace, {
@@ -363,29 +362,5 @@ describe("what survives the next review", () => {
     store.setStatus("t", "fixed");
     store.setItems("tone", []);
     expect(store.counts()).toEqual({ open: 0, resolved: 1 });
-  });
-
-  it("tells Home there is nothing open", () => {
-    const card = computeHomeCards({
-      setup: {} as never,
-      deterministic: null,
-      semantic: null,
-      consistency: REPORT,
-      activeDeterministicProfile: null,
-      activeSemanticProfile: null,
-    } as never).consistency;
-    const summary = {
-      open: 0,
-      openByLens: { style: 0, tone: 0, substance: 0 },
-      scanning: false,
-      running: false,
-      stale: false,
-      error: "none" as const,
-      finishedAt: "2026-12-21T10:01:00.000Z",
-      sheetOpen: false,
-    };
-    expect(workspaceCard(card, summary, "substance", "Substance").metadata).toBe(
-      "No open findings",
-    );
   });
 });

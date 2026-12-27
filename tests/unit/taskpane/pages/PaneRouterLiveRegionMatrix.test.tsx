@@ -7,7 +7,7 @@ import {
   createGovernanceProfile,
   GovernanceProfileSchema,
 } from "../../../../src/core/domain/GovernanceProfile";
-import { TASKPANE_DESTINATIONS } from "../../../../src/taskpane/routes";
+import { TASKPANE_DESTINATIONS, placeLabel } from "../../../../src/taskpane/routes";
 import { AnnouncementProvider } from "../../../../src/taskpane/shell/announcementContext";
 import { LoadingState } from "../../../../src/taskpane/components/common/LoadingState";
 import { consumeTaskpaneTarget } from "../../../../src/shared/office/taskpaneNavigation";
@@ -136,9 +136,9 @@ describe("whole-pane live-region route matrix", () => {
     { profile: "with a profile", withProfile: true },
     { profile: "without a profile", withProfile: false },
   ])("$profile", ({ withProfile }) => {
-    it.each(TASKPANE_DESTINATIONS.map(({ key, label }) => ({ key, label })))(
-      "keeps exactly one polite live region on $label",
-      async ({ key, label }) => {
+    it.each(TASKPANE_DESTINATIONS)(
+      "keeps exactly one polite live region on $key",
+      async ({ key }) => {
         mocks.state = baseState(withProfile);
         render(<PaneRouter initialPage={key} />);
 
@@ -146,7 +146,7 @@ describe("whole-pane live-region route matrix", () => {
         expect(politeLiveRegions()[0]).toHaveAttribute("data-shell-announcement", "true");
 
         expect(
-          await screen.findByRole("heading", { level: 1, name: label }, LAZY_PAGE),
+          await screen.findByRole("heading", { level: 1, name: placeLabel(key) }, LAZY_PAGE),
         ).toBeInTheDocument();
         expect(politeLiveRegions()).toHaveLength(1);
       },
@@ -158,7 +158,7 @@ describe("whole-pane live-region route matrix", () => {
     render(<PaneRouter initialPage="governance-policy" />);
 
     expect(
-      await screen.findByRole("heading", { name: "Governance policy" }, LAZY_PAGE),
+      await screen.findByRole("heading", { level: 2, name: "Protection" }, LAZY_PAGE),
     ).toBeInTheDocument();
 
     // The Fluent Toaster renders its own assertive and polite AriaLive regions

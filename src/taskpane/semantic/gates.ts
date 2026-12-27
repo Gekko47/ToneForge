@@ -81,9 +81,9 @@ function blocked(blocker: string, remedy: SemanticRemedy | null): SemanticGate {
 }
 
 const CONSENT_BLOCKER =
-  "Semantic review needs its own consent in LLM Settings before sending selected text; other permissions do not cover it.";
+  "Selection review needs its own consent in Settings, AI before sending selected text; other permissions do not cover it.";
 const PROVIDER_BLOCKER = "No AI provider is configured, so there is nothing to ask.";
-const PROFILE_BLOCKER = "There is no semantic style to review against yet.";
+const PROFILE_BLOCKER = "There is no tone profile to compare with yet.";
 const SELECTION_BLOCKER = "Select the paragraph or text you want ToneForge to review.";
 /**
  * The cap refusal, carrying the size that caused it.
@@ -126,24 +126,24 @@ export function semanticGate(input: SemanticGateInput, action: SemanticAction): 
 
   if (action === "learn") {
     if (!input.consent)
-      return blocked(CONSENT_BLOCKER, { destination: "llm-settings", label: "Open LLM Settings" });
+      return blocked(CONSENT_BLOCKER, { destination: "llm-settings", label: "Open AI settings" });
     if (!input.providerConfigured) {
-      return blocked(PROVIDER_BLOCKER, { destination: "llm-settings", label: "Open LLM Settings" });
+      return blocked(PROVIDER_BLOCKER, { destination: "llm-settings", label: "Open AI settings" });
     }
     return ALLOWED;
   }
 
   if (!input.consent) {
-    return blocked(CONSENT_BLOCKER, { destination: "llm-settings", label: "Open LLM Settings" });
+    return blocked(CONSENT_BLOCKER, { destination: "llm-settings", label: "Open AI settings" });
   }
   if (!input.providerConfigured) {
-    return blocked(PROVIDER_BLOCKER, { destination: "llm-settings", label: "Open LLM Settings" });
+    return blocked(PROVIDER_BLOCKER, { destination: "llm-settings", label: "Open AI settings" });
   }
   if (action === "review" || action === "regenerate") {
     if (!input.hasProfile) {
       return blocked(PROFILE_BLOCKER, {
         destination: "semantic-style",
-        label: "Open Semantic Style",
+        label: "Open tone profile",
       });
     }
     if (!input.hasSelection) return blocked(SELECTION_BLOCKER, null);

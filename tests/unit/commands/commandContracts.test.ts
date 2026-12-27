@@ -99,30 +99,27 @@ describe("command and manifest contracts", () => {
     expect(errors).toEqual([]);
   });
 
-  it("exposes only the four product groups on the ribbon, with pane-only commands off it", () => {
-    // Spec §42: the ribbon mirrors the product architecture — Deterministic
-    // Review, Semantic Review, Consistency Check, Styles — and keeps
-    // troubleshooting, governance and internal commands as secondary
-    // administration reached from the task pane. Criterion 30.
+  it("puts one group of three places on the ribbon, with the rest reached from the pane", () => {
+    // ADR-0192: the ribbon carries the places a person starts from, by their pane names.
     const manifest = JSON.parse(readFileSync(repositoryPath("manifest.json"), "utf8")) as {
       extensions: Array<{
-        ribbons: Array<{ tabs: Array<{ id: string; groups: Array<{ label: string }> }> }>;
+        ribbons: Array<{
+          tabs: Array<{ id: string; groups: Array<{ controls: Array<{ label: string }> }> }>;
+        }>;
       }>;
     };
     const tab = manifest.extensions[0]?.ribbons[0]?.tabs?.find(({ id }) => id === "ToneForge");
-    expect(tab?.groups.map(({ label }) => label)).toEqual([
-      "Deterministic Review",
-      "Semantic Review",
-      "Consistency Check",
-      "Styles",
+    expect(tab?.groups.map(({ controls }) => controls.map(({ label }) => label))).toEqual([
+      ["Full review", "Selection", "Profile"],
     ]);
 
     const definitions = JSON.parse(
       readFileSync(repositoryPath("src/commands/commandDefinitions.json"), "utf8"),
     ) as Array<{ id: string; paneOnly?: boolean }>;
-    // The commands the user requires to stay wired, but which §42 keeps off the
-    // ribbon. They remain registered and reachable from the pane.
+    // Still registered, so an older ribbon that names them keeps working.
     expect(definitions.filter(({ paneOnly }) => paneOnly === true).map(({ id }) => id)).toEqual([
+      "ToneForgeFindings",
+      "ToneForgeReview",
       "ToneForgeGovernancePolicy",
       "ToneForgeTroubleshooting",
     ]);
@@ -413,7 +410,7 @@ describe("command and manifest contracts", () => {
      */
     const manifest = JSON.parse(readFileSync(repositoryPath("manifest.json"), "utf8")) as unknown;
     const overLength = readFileSync(repositoryPath("manifest.xml"), "utf8").replace(
-      /resid="ToneForge\.DetReviewGroupLabel"/g,
+      /resid="ToneForge\.ReviewGroupLabel"/g,
       'resid="ToneForge.DeterministicReviewGroupLabel"',
     );
     expect(overLength).not.toBe(readFileSync(repositoryPath("manifest.xml"), "utf8"));
@@ -464,7 +461,7 @@ describe("command and manifest contracts", () => {
      */
     const manifest = JSON.parse(readFileSync(repositoryPath("manifest.json"), "utf8")) as unknown;
     const broken = readFileSync(repositoryPath("manifest.xml"), "utf8").replace(
-      '<Group id="ToneForgeProfileGroup">',
+      '<Group id="ToneForgeAIReviewGroup">',
       '<Group id="ToneForgeProfile">',
     );
     expect(broken).not.toBe(readFileSync(repositoryPath("manifest.xml"), "utf8"));
@@ -484,7 +481,7 @@ describe("command and manifest contracts", () => {
      */
     const manifest = JSON.parse(readFileSync(repositoryPath("manifest.json"), "utf8")) as unknown;
     const broken = readFileSync(repositoryPath("manifest.xml"), "utf8").replace(
-      '<Group id="ToneForgeProfileGroup">',
+      '<Group id="ToneForgeAIReviewGroup">',
       '<Group id="ToneForge">',
     );
     expect(broken).not.toBe(readFileSync(repositoryPath("manifest.xml"), "utf8"));
@@ -508,7 +505,7 @@ describe("command and manifest contracts", () => {
     const manifest = JSON.parse(readFileSync(repositoryPath("manifest.json"), "utf8")) as unknown;
     const broken = readFileSync(repositoryPath("manifest.xml"), "utf8")
       .replace('<OfficeTab id="ToneForge">', '<OfficeTab\n  id="ToneForge"\n>')
-      .replace('<Group id="ToneForgeProfileGroup">', '<Group id="ToneForgeProfile">');
+      .replace('<Group id="ToneForgeAIReviewGroup">', '<Group id="ToneForgeProfile">');
     expect(broken).toContain('<OfficeTab\n  id="ToneForge"\n>');
 
     const errors = await validateManifests({ manifest, xml: broken, runOfficialValidator: false });

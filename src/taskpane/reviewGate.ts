@@ -162,7 +162,7 @@ export function acceptBlockerReason(input: AcceptGateInput): string | null {
     return "Coverage is incomplete. Re-scan the document before applying changes.";
   }
   if (input.remainingScopes.length > 0) {
-    return "Not all scopes are checked. Re-scan or adjust the governance policy.";
+    return "Not all scopes are checked. Review again, or change Profile, Protection.";
   }
   if (input.refreshingAfterApply) {
     return "Refreshing findings for the change just applied…";

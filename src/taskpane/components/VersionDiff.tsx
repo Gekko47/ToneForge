@@ -74,12 +74,12 @@ export default function VersionDiff({
       )}
       {savedGovernanceProfile && currentGovernanceProfile && governanceDiff?.changedCount ? (
         <section aria-labelledby="governance-version-diff-heading">
-          <h2 id="governance-version-diff-heading">Governance policy changes</h2>
+          <h2 id="governance-version-diff-heading">Protection changes</h2>
           <p className="tf-sub">
             Policy revision {savedGovernanceProfile.version} to {currentGovernanceProfile.version}.
           </p>
           <DiffCardList
-            caption="Governance policy diff"
+            caption="What is protected"
             leftLabel="Last saved"
             rightLabel="Current draft"
             changes={governanceDiff.changes}

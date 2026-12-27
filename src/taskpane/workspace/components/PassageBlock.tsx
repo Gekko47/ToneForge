@@ -5,6 +5,7 @@
 import React, { useState } from "react";
 import { Button, makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
 import { toneForgeIcons } from "../../theme/icons";
+import { meaning } from "../../theme/tokens";
 import type { ReviewPassage } from "../reviewItem";
 import type { ResolutionOption } from "../resolutions";
 import { useSheetStyles } from "./sheetStyles";
@@ -32,7 +33,8 @@ const useStyles = makeStyles({
     overflow: "hidden",
   },
   mark: {
-    backgroundColor: tokens.colorStatusWarningBackground1,
+    backgroundColor: meaning.differs,
+    color: tokens.colorNeutralForeground1,
     fontWeight: tokens.fontWeightSemibold,
     textDecorationLine: "underline",
   },

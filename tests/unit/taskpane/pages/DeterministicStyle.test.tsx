@@ -57,25 +57,25 @@ function stageLabels(): string[] {
 describe("DeterministicStyle", () => {
   it("frames the page in the four profile stages, in order", () => {
     mocks.record = null;
-    render(<DeterministicStyle onBack={vi.fn()} />);
+    render(<DeterministicStyle />);
     expect(stageLabels()).toEqual(["Create", "Draft", "Review", "Publish"]);
   });
 
   it("says a record with no draft is at Create", () => {
     mocks.record = null;
-    render(<DeterministicStyle onBack={vi.fn()} />);
+    render(<DeterministicStyle />);
     expect(screen.getByText("Step 1 of 4: Create")).toBeTruthy();
   });
 
   it("says a profile with a first draft is at Draft, not Review", () => {
     mocks.record = record({ draft: createEmptyProfile("House", 1) });
-    render(<DeterministicStyle onBack={vi.fn()} />);
+    render(<DeterministicStyle />);
     expect(screen.getByText("Step 2 of 4: Draft")).toBeTruthy();
   });
 
   it("says a draft newer than the published revision is at Review", () => {
     mocks.record = record({ draft: createEmptyProfile("House", 5), published: [published(4)] });
-    render(<DeterministicStyle onBack={vi.fn()} />);
+    render(<DeterministicStyle />);
     expect(screen.getByText("Step 3 of 4: Review")).toBeTruthy();
   });
 
@@ -85,7 +85,7 @@ describe("DeterministicStyle", () => {
       published: [published(4)],
       activePublishedRevision: 4,
     });
-    render(<DeterministicStyle onBack={vi.fn()} />);
+    render(<DeterministicStyle />);
     expect(screen.getByText("Step 4 of 4: Publish")).toBeTruthy();
   });
 });

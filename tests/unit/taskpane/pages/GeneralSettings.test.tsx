@@ -43,15 +43,10 @@ beforeEach(() => {
 
 describe("GeneralSettings", () => {
   it("mounts the scanning, tracked editing, and styling controls", () => {
-    render(<GeneralSettings onBack={vi.fn()} parent="landing" />);
+    render(<GeneralSettings />);
 
     expect(screen.getByRole("switch", { name: /scan automatically/i })).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: /tracked changes/i })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Styling" })).toBeInTheDocument();
-  });
-
-  it("offers a way back to Home", () => {
-    render(<GeneralSettings onBack={vi.fn()} parent="landing" />);
-    expect(screen.getByRole("button", { name: "Back to Home" })).toBeInTheDocument();
   });
 });

@@ -465,7 +465,7 @@ export default function GovernancePolicySection({
     <section aria-labelledby="governance-policy-heading">
       {dialog}
       {toaster}
-      <h2 id="governance-policy-heading">Governance policy</h2>
+      <h2 id="governance-policy-heading">Protection</h2>
       <p className="tf-sub">
         Version {policy.version}. {SECTION_COPY["governance.policy"].thesis}
       </p>

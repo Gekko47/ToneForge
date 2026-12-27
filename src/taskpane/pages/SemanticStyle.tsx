@@ -1,7 +1,5 @@
 import React from "react";
 import SemanticProfileEditor from "../components/SemanticProfileEditor";
-import { Breadcrumb } from "../shell";
-import { parentRoute } from "../routes";
 import { StepFlow } from "../components/common/StatePill";
 import { freeName } from "./freeName";
 import { profileStages } from "./profileStages";
@@ -48,14 +46,12 @@ import { syncSemanticRibbon } from "../../commands/ribbonState";
  * publishing it; publishing creates and activates the immutable version.
  */
 export interface SemanticStyleProps {
-  onBack: () => void;
   onOpenSettings: () => void;
   /** Told when the active semantic profile changes, so Review can re-gate. */
   onProfileChanged?: (hasProfile: boolean) => void;
 }
 
 export default function SemanticStyle({
-  onBack,
   onOpenSettings,
   onProfileChanged,
 }: SemanticStyleProps): React.ReactNode {
@@ -372,8 +368,6 @@ export default function SemanticStyle({
 
   return (
     <div data-page="semantic-style">
-      <Breadcrumb parent={parentRoute("semantic-style")} onBack={onBack} />
-
       {/*
         The outcome stays visible text; polite updates are spoken through the
         shell's live region (ADR-0062), and an assertive error carries
@@ -434,11 +428,11 @@ export default function SemanticStyle({
 
         {record === null ? (
           <section aria-labelledby="no-profile-heading">
-            <h2 id="no-profile-heading">No semantic profile is active</h2>
+            <h2 id="no-profile-heading">No tone profile is in use</h2>
             <p className="tf-sub">
               {records.length === 0
-                ? "Create an empty profile above or import an identified style to edit it. Semantic Review needs an active profile."
-                : "Select a profile above to edit its voice and use it in Semantic Review."}
+                ? "Create an empty profile above or import an identified style to edit it. Selection needs an active profile."
+                : "Select a profile above to edit its voice and use it on Selection."}
             </p>
           </section>
         ) : (
@@ -450,8 +444,7 @@ export default function SemanticStyle({
           */}
             {!isActive && (
               <p className="tf-sub">
-                This draft is not active yet, so Semantic Review still uses the profile you chose
-                before.
+                This draft is not active yet, so Selection still uses the profile you chose before.
               </p>
             )}
             {/*
