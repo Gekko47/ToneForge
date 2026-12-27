@@ -76,7 +76,7 @@ export function ModelHostPicker({
       : phase === "failed"
         ? "Providers could not be loaded. Close the list and open it to try again."
         : value === undefined
-          ? "OpenRouter chooses who runs the model."
+          ? "OpenRouter chooses who runs the model, fastest first."
           : "Text goes only to this provider. If it is busy, parts may go unchecked.";
 
   return (

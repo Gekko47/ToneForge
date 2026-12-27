@@ -8794,12 +8794,16 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
      finding stays. At most 60 are asked about. Any beyond that are counted as not compared.
   6. **What a court or a named source says is held apart** from what the expert says, as a party's account already was.
   7. **The line beside Send names every model that receives text.** It named only the first.
+  8. **With no company chosen, OpenRouter is asked for the fastest.** Its own choice favours the cheapest, whose replies
+     often stalled. This was about four times quicker with the same findings, and costs more: 2 to 3 cents instead of half
+     a cent for a 3,300-word report. Choosing a company in Settings still sends the text to that one only.
 - **Consequences**:
   - With a decision model connected, the second model receives the text of the report for Tone, and its sentences for
     Substance. Before, it received a few pairs.
   - With no decision model, the review works as before, and point 4 does not run.
   - None of the limits is calibrated.
-  - Reading the statements is now the slow part, and depends on which company OpenRouter picks.
+  - A review makes many small requests: about 250 for 3,300 words and 1,000 for 14,000. Nearly all go to the decision
+    model and cost little. Reading the statements is most of the cost and the time.
 - **Evidence**: the runs in [the test record](test-record.md), and
   [`clashes.test.ts`](../tests/unit/analysis/consistency/argument/clashes.test.ts),
   [`typedRelations.test.ts`](../tests/unit/analysis/consistency/argument/typedRelations.test.ts),

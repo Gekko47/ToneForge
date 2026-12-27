@@ -496,16 +496,23 @@ these are trials and not a measure of accuracy.
 - **Real slips were found in published reports**: one resolution dated both 10 and 19 September 1992, one degree given as
   1997 and as 1999 to 2001, and a risk called equal in one place and lower in another.
 - **Wrong or weak pairs remain**, mostly where a report describes several courts or lists past jobs. After the courts were
-  held apart, one report had no pair, one had one, and one had four, of which two compared different courts. A further
-  correction for those two is tested with scripted answers only.
+  held apart, one report had no pair, one had one, and one had three, of which one still compared different courts.
+
+The fastest companies were then compared with OpenRouter's own choice, two runs each.
+
+| What                          | OpenRouter's choice | Fastest first     | Found                                                      |
+| ----------------------------- | ------------------- | ----------------- | ---------------------------------------------------------- |
+| The figures report, 500 words | 41 and 55 seconds   | 10 and 11 seconds | 8 of 8 in all four, every one confirmed by the other model |
+| A published report, 3,300     | 87 and 76 seconds   | 22 and 25 seconds | 0 or 1 pair, and up to 3 opinions with no reason found     |
+
+- **Two earlier runs of the figures report** also found 8 of 8, with 8 and 7 confirmed.
+- **Cost:** a 5,700-word report made 291 requests and cost 2.5 cents with OpenRouter's choice. The decision model answered 271 of
+  them for 0.7 cents.
+- **Two sentences about the report itself were listed as opinions with no reason**: the expert's duty to the court, and
+  a point not answered. They are now left out. That is tested with scripted answers only.
 
 ### Gaps
 
-- **The key's daily limit was reached**, so four things were not run: the further correction for courts, the figures
-  report after the confirming model was given more room to answer, a second run on the longest of the four reports, and a
-  comparison of faster companies.
-- **Speed depends on the company OpenRouter picks.** One 500-word report took 25, 45 and 100 seconds. In the slowest run
-  requests stalled for 30 seconds before being asked again.
 - **A short paragraph between very long ones can be missed by Tone.** That explains two of the misses.
 - **C1 and C4 to C7 themselves still receive few pairs.** The new check finds such conflicts instead, so they show as
   "Two places say different things", with no value to copy across.

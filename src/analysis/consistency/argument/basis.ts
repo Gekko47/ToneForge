@@ -17,6 +17,10 @@ const GIVES_A_REASON =
   /\w: \w|\b(?:based on|on the basis (?:of|that)|for (?:these|the following) reasons|given that|having (?:regard to|reviewed|inspected|considered)|(?:shown|demonstrated|evidenced|confirmed|recorded) (?:by|in)|(?:see|as) (?:figure|table|appendix|exhibit|paragraph)s? )/i;
 const GIVES_THE_REASON = /^(?:This is because|The reasons? (?:is|are|for this)|My reasons? )/i;
 
+/** What the report is and is not, which needs no reason: "my duty to the court overrides …". */
+const ABOUT_THE_REPORT =
+  /\b(?:my (?:overriding |primary )?duty|my duties|scope of (?:this|my) (?:report|instructions)|does not (?:indicate|mean|imply|signify) (?:that I agree|my agreement))\b/i;
+
 /** The same opinion said twice needs its basis given once. */
 const RESTATED = 0.75;
 const restates = (a: ReportSentence, b: ReportSentence): boolean =>
@@ -28,7 +32,10 @@ export function planBasis(
 ): ArgumentCheckPlan<{ findings: ArgumentFinding[]; opinions: number }> {
   const asked = new Set(questions);
   const { sentences } = input;
-  const opinions = sentences.filter((sentence) => !asked.has(sentence) && isOwnOpinion(sentence));
+  const opinions = sentences.filter(
+    (sentence) =>
+      !asked.has(sentence) && isOwnOpinion(sentence) && !ABOUT_THE_REPORT.test(sentence.text),
+  );
   const linked = new Set(
     sentences.flatMap(({ claims, id }) =>
       claims.some(({ links = [] }) =>

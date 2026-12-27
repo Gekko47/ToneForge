@@ -37,6 +37,7 @@ describe("a decision model on OpenRouter", () => {
       model: "typesafe/jev",
       state: QUESTIONS.prompt,
       questions: QUESTIONS.questions,
+      provider: { sort: "throughput" },
     });
     expect(JSON.parse(response.text)).toEqual(ANSWERED.answers);
   });
@@ -75,10 +76,10 @@ describe("the company chosen to run a model", () => {
     });
   });
 
-  it("is left to OpenRouter when none was chosen", async () => {
+  it("is left to OpenRouter when none was chosen, the fastest first", async () => {
     const { provider, sent } = adapter({}, chat);
     await provider.complete({ prompt: "hi" });
-    expect(sent[0]?.body).not.toHaveProperty("provider");
+    expect(sent[0]?.body["provider"]).toEqual({ sort: "throughput" });
     expect(sent[0]?.url).toMatch(/\/chat\/completions$/);
   });
 

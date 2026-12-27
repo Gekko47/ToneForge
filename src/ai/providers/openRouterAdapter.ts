@@ -28,7 +28,7 @@ import {
 export interface OpenRouterAdapterOptions extends GatewayAdapterOptions {
   /** Set for a decision model, which has its own route and answers only typed questions. */
   modelKind?: "decisions";
-  /** The one company allowed to run the model. Without it, OpenRouter chooses. */
+  /** The one company allowed to run the model. Without it, OpenRouter chooses, fastest first. */
   modelHost?: string;
 }
 
@@ -52,7 +52,8 @@ export class OpenRouterAdapter extends GatewayRoutedAdapter {
     // send the text to another.
     const routing =
       this.modelHost === undefined
-        ? {}
+        ? // Left to itself it favours the cheapest companies, whose replies often stall.
+          { provider: { sort: "throughput" } }
         : { provider: { only: [this.modelHost], allow_fallbacks: false } };
     if (this.answersQuestions) {
       if (request.questions === undefined) {
