@@ -87,7 +87,7 @@ export default function StatusLine({
             value={resolved / total}
             aria-label="Findings resolved"
           />
-          <span className={shared.note}>{`${resolved} of ${total}`}</span>
+          <span className={shared.note}>{`${resolved} of ${total} done`}</span>
         </>
       )}
     </div>

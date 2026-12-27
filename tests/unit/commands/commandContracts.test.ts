@@ -60,17 +60,6 @@ describe("command and manifest contracts", () => {
       xmlNavigationTarget: string;
     }>;
     expect(definitions.length).toBeGreaterThan(0);
-    /*
-     * `ExecuteFunction` on the XML side, not `ShowTaskpane`.
-     *
-     * This assertion used to require `ShowTaskpane`, which is what let the XML
-     * manifest name a pane of its own (`ButtonId1`) while the JSON manifest
-     * reached the default one — two identities, and Word opened a second blank
-     * pane beside the live one whenever the context menu was used. The field
-     * looked like a description of a difference that was intentional; it was a
-     * description of a difference nobody had checked, because nothing failed
-     * when it happened. (ADR-0101.)
-     */
     expect(definitions.every((definition) => definition.xmlAction === "ExecuteFunction")).toBe(
       true,
     );
@@ -228,172 +217,90 @@ describe("command and manifest contracts", () => {
     );
   });
 
-  it("rejects missing runtime actions, mismatched destinations, and missing XML resources", async () => {
+  it("rejects a missing runtime action", async () => {
     const manifest = JSON.parse(readFileSync(repositoryPath("manifest.json"), "utf8")) as {
       extensions: Array<{ runtimes: Array<{ id: string; actions: Array<{ id: string }> }> }>;
     };
     const xml = readFileSync(repositoryPath("manifest.xml"), "utf8");
     const missingAction = structuredClone(manifest);
-    /*
-     * The runtime is found BY ID, not by index. It used to be `runtimes[1]`, and
-     * the semantic deep-link runtime (ADR-0109) was inserted at index 1 \u2014 so the
-     * lookup found nothing, nothing was mutated, and this assertion passed over a
-     * manifest that was never altered. A fixture addressed by position silently
-     * stops testing the thing it names the moment the file grows an entry.
-     */
-    const action = missingAction.extensions[0]?.runtimes
-      .find((runtime) => runtime.id === "CommandsRuntime")
-      ?.actions.find(({ id }) => id === "ToneForgeScan");
-    if (action) action.id = "UnexpectedAction";
+    const action = missingAction.extensions[0]!.runtimes[0]!.actions.find(
+      ({ id }) => id === "ToneForgeScan",
+    )!;
+    action.id = "UnexpectedAction";
     expect(
-      await validateManifests({
-        manifest: missingAction,
-        xml,
-        runOfficialValidator: false,
-      }),
+      await validateManifests({ manifest: missingAction, xml, runOfficialValidator: false }),
     ).toContain("manifest.json is missing runtime action for command: ToneForgeScan");
-
-    /*
-     * The destination belongs to the one control that opens the pane. Before
-     * ADR-0101 every ribbon control named it, so a function control that named
-     * none looked wrong; now that every command reaches the pane by function,
-     * asking a command for a destination would be the wrong question.
-     */
-    const mismatchedDestination = xml.replace(
-      /<SourceLocation resid="Taskpane.Url" \/>/g,
-      '<SourceLocation resid="Missing.Url" />',
-    );
-    expect(
-      await validateManifests({
-        manifest,
-        xml: mismatchedDestination,
-        runOfficialValidator: false,
-      }),
-    ).toContain(
-      "manifest.xml destination mismatch for ToneForgeTaskpane: expected Taskpane.Url, got Missing.Url",
-    );
-
-    const missingResource = xml.replace(
-      '<bt:Url id="Taskpane.Url" DefaultValue="https://localhost:3000/taskpane.html" />',
-      "",
-    );
-    expect(
-      await validateManifests({
-        manifest,
-        xml: missingResource,
-        runOfficialValidator: false,
-      }),
-    ).toContain("manifest.xml is missing destination resource Taskpane.Url for ToneForgeTaskpane");
   });
 
-  describe("the single task pane (ADR-0101)", () => {
-    const manifest = JSON.parse(readFileSync(repositoryPath("manifest.json"), "utf8")) as object;
+  describe("one pane on one page (ADR-0193)", () => {
+    const manifest = JSON.parse(readFileSync(repositoryPath("manifest.json"), "utf8")) as {
+      extensions: Array<{
+        runtimes: Array<{ lifetime: string; actions: Array<{ id: string; view?: string }> }>;
+      }>;
+    };
     const xml = readFileSync(repositoryPath("manifest.xml"), "utf8");
+    const PAGE = '<bt:Url id="Taskpane.Url" DefaultValue="https://localhost:3000/taskpane.html" />';
 
-    const validate = (candidate: string): Promise<string[]> =>
-      validateManifests({ manifest, xml: candidate, runOfficialValidator: false });
-
-    it("passes on the published manifest", async () => {
-      expect(await validate(xml)).toEqual([]);
-    });
-
-    /*
-     * Two controls opening DIFFERENT PAGES of one pane is correct, and is the
-     * whole mechanism (ADR-0109). Two controls opening DIFFERENT panes is the
-     * fork, and that is asserted by IDENTITY below \u2014 `TaskpaneId`, not
-     * `SourceLocation`.
-     *
-     * This assertion once inverted the other way round and rejected a manifest
-     * for using a documented Office feature: the context menu points at
-     * `semantic.html` while the ribbon points at `taskpane.html`, and Microsoft
-     * states the pane container stays open with "the contents of the pane
-     * replaced with the corresponding Action SourceLocation".
-     */
-    it("accepts a second page of the one pane, which is the deep link", async () => {
-      const deepLinked = xml.replace(
-        '<SourceLocation resid="Taskpane.Semantic.Url" />',
+    it.each([
+      [
+        "the functions in another page",
+        '<FunctionFile resid="Taskpane.Url" />',
+        '<FunctionFile resid="Other.Url" />',
+        "manifest.xml FunctionFile must use Taskpane.Url, got Other.Url; the pane and its buttons are one page",
+      ],
+      [
+        "the pane in another page",
         '<SourceLocation resid="Taskpane.Url" />',
-      );
-      expect(deepLinked).not.toEqual(xml);
-      // Same page twice is not a defect either \u2014 it is merely a redundant route.
-      expect(await validate(deepLinked)).toEqual([]);
-    });
-
-    it("rejects a pane command whose source names a resource that does not exist", async () => {
-      const dangling = xml.replace(
-        '<SourceLocation resid="Taskpane.Semantic.Url" />',
         '<SourceLocation resid="Other.Url" />',
-      );
-      expect(dangling).not.toEqual(xml);
-      // A resid with no resource never resolves, and the host opens nothing at
-      // all without saying so \u2014 the same shape as an over-length resource id.
-      expect(await validate(dangling)).toContain(
-        "manifest.xml control ToneForgeSemanticContextControl opens the pane at resource Other.Url, which resolves to no page; the host opens nothing and reports nothing (ADR-0109)",
-      );
+        "manifest.xml SourceLocation must use Taskpane.Url, got Other.Url; the pane and its buttons are one page",
+      ],
+      [
+        "a named pane",
+        '<SourceLocation resid="Taskpane.Url" />',
+        '<TaskpaneId>ButtonId1</TaskpaneId><SourceLocation resid="Taskpane.Url" />',
+        "manifest.xml must not declare a TaskpaneId; with a shared runtime it is a second pane",
+      ],
+      [
+        "no shared runtime",
+        'lifetime="long"',
+        'lifetime="short"',
+        'manifest.xml must declare one shared <Runtime> with lifetime="long"',
+      ],
+      [
+        "a missing page",
+        PAGE,
+        "",
+        "manifest.xml resource Taskpane.Url must be taskpane.html, got undefined",
+      ],
+      [
+        "the wrong page",
+        PAGE,
+        PAGE.replace("taskpane.html", "other.html"),
+        "manifest.xml resource Taskpane.Url must be taskpane.html, got https://localhost:3000/other.html",
+      ],
+    ])("rejects %s", async (_name, from, to, error) => {
+      const broken = xml.replace(from, to);
+      expect(broken).not.toBe(xml);
+      expect(
+        await validateManifests({ manifest, xml: broken, runOfficialValidator: false }),
+      ).toContain(error);
     });
 
-    it("rejects a second, DIFFERENT pane identity, because that is a second pane", async () => {
-      /*
-       * Microsoft: "use a different TaskpaneId if you want an independent pane for
-       * each" \u2014 so a different id is the thing that creates a second pane, and a
-       * *shared* one is how several controls address the same pane.
-       *
-       * This assertion once forbade the id outright (ADR-0104), which is what made
-       * two `ShowTaskpane` actions into two instances in a real Word.
-       */
-      const forked = xml.replace(/<TaskpaneId>ButtonId1<\/TaskpaneId>/g, "");
-      expect(forked).not.toEqual(xml);
-      const errors = await validate(forked);
-      expect(errors.some((error) => error.includes("must use taskpane ButtonId1"))).toBe(true);
-    });
-
-    it("rejects a function control that smuggles a pane source back in", async () => {
-      const forked = xml.replace(
-        "<FunctionName>ToneForgeScan</FunctionName>",
-        '<SourceLocation resid="Taskpane.Url" />\n                  <FunctionName>ToneForgeScan</FunctionName>',
+    it("rejects a second runtime and a named view in the unified manifest", async () => {
+      const second = structuredClone(manifest);
+      second.extensions[0]!.runtimes.push(structuredClone(second.extensions[0]!.runtimes[0]!));
+      expect(
+        await validateManifests({ manifest: second, xml, runOfficialValidator: false }),
+      ).toContain(
+        'manifest.json must declare one shared runtime with lifetime "long"; found 2 runtime(s)',
       );
-      expect(forked).not.toEqual(xml);
-      const errors = await validate(forked);
-      expect(errors).toContain(
-        "manifest.xml control ToneForgeScan runs a function and must not declare its own source; the one task pane is declared by the ShowTaskpane controls (ADR-0107)",
-      );
-    });
 
-    /*
-     * One pane identity, asserted from both directions.
-     *
-     * Microsoft: "Use the same TaskpaneId for different actions that share the
-     * same pane... use a different TaskpaneId if you want an independent pane for
-     * each."
-     *
-     * These two replace an assertion that forbade the id outright (ADR-0104). That
-     * was backwards, and it is what made two panes: with no id, the context menu
-     * and the ribbon each became their own instance, confirmed in a real Word.
-     */
-    it("rejects a pane command whose identity is missing", async () => {
-      const forked = xml.replace(/<TaskpaneId>ButtonId1<\/TaskpaneId>\n\s*/g, "");
-      expect(forked).not.toEqual(xml);
-      const errors = await validate(forked);
-      expect(errors.some((error) => error.includes("must use taskpane ButtonId1"))).toBe(true);
-    });
-
-    it("rejects a pane command renamed to its own independent pane", async () => {
-      const forked = xml.replace(
-        /<TaskpaneId>ButtonId1<\/TaskpaneId>/g,
-        "<TaskpaneId>Other</TaskpaneId>",
-      );
-      expect(forked).not.toEqual(xml);
-      const errors = await validate(forked);
-      expect(errors.some((error) => error.includes("a different id is a second pane"))).toBe(true);
-    });
-
-    it("rejects the pane control being pointed at something other than the pane", async () => {
-      const wrongPage = xml.replace(
-        '<bt:Url id="Taskpane.Url" DefaultValue="https://localhost:3000/taskpane.html" />',
-        '<bt:Url id="Taskpane.Url" DefaultValue="https://localhost:3000/other.html" />',
-      );
-      expect(await validate(wrongPage)).toContain(
-        "manifest.xml task pane ToneForgeTaskpane must open taskpane.html, got https://localhost:3000/other.html",
+      const view = structuredClone(manifest);
+      view.extensions[0]!.runtimes[0]!.actions[0]!.view = "homeTab";
+      expect(
+        await validateManifests({ manifest: view, xml, runOfficialValidator: false }),
+      ).toContain(
+        "manifest.json action ToneForgeTaskpane must not declare a view; it names a second pane",
       );
     });
   });
@@ -474,7 +381,7 @@ describe("command and manifest contracts", () => {
 
   it("rejects a group that reuses its enclosing tab's id", async () => {
     /*
-     * `OfficeTab` shares the id namespace with `Group` and `Control`, so a group
+     * `CustomTab` shares the id namespace with `Group` and `Control`, so a group
      * carrying the tab's own id is the same defect as a group colliding with a
      * control — one level up. Word rejects the whole manifest either way, and the
      * check has to name the pair for the failure to be actionable.
@@ -488,7 +395,7 @@ describe("command and manifest contracts", () => {
 
     const errors = await validateManifests({ manifest, xml: broken, runOfficialValidator: false });
     expect(errors).toContain(
-      'manifest.xml UI element id "ToneForge" is used by both a <OfficeTab> and a <Group> on the ToneForge ribbon; Word requires these ids to be unique and rejects the entire manifest, which presents as "This add-in is no longer available"',
+      'manifest.xml UI element id "ToneForge" is used by both a <CustomTab> and a <Group> on the ToneForge ribbon; Word requires these ids to be unique and rejects the entire manifest, which presents as "This add-in is no longer available"',
     );
   });
 
@@ -504,9 +411,9 @@ describe("command and manifest contracts", () => {
      */
     const manifest = JSON.parse(readFileSync(repositoryPath("manifest.json"), "utf8")) as unknown;
     const broken = readFileSync(repositoryPath("manifest.xml"), "utf8")
-      .replace('<OfficeTab id="ToneForge">', '<OfficeTab\n  id="ToneForge"\n>')
+      .replace('<CustomTab id="ToneForge">', '<CustomTab\n  id="ToneForge"\n>')
       .replace('<Group id="ToneForgeAIReviewGroup">', '<Group id="ToneForgeProfile">');
-    expect(broken).toContain('<OfficeTab\n  id="ToneForge"\n>');
+    expect(broken).toContain('<CustomTab\n  id="ToneForge"\n>');
 
     const errors = await validateManifests({ manifest, xml: broken, runOfficialValidator: false });
     expect(errors).toContain(
@@ -519,11 +426,11 @@ describe("command and manifest contracts", () => {
     // manifest rather than trusting the validator, so a future edit that
     // reuses a group or control id is caught with the pair named.
     const xml = readFileSync(repositoryPath("manifest.xml"), "utf8");
-    const tabStart = xml.indexOf('<OfficeTab id="ToneForge">');
-    const tab = xml.slice(tabStart, xml.indexOf("</OfficeTab>", tabStart));
+    const tabStart = xml.indexOf('<CustomTab id="ToneForge">');
+    const tab = xml.slice(tabStart, xml.indexOf("</CustomTab>", tabStart));
     const owners = new Map<string, string>();
     const collisions: string[] = [];
-    for (const match of tab.matchAll(/<(OfficeTab|Tab|Group|Control)\b[^>]*\bid="([^"]*)"/g)) {
+    for (const match of tab.matchAll(/<(CustomTab|Group|Control)\b[^>]*\bid="([^"]*)"/g)) {
       const kind = match[1] ?? "";
       const id = match[2] ?? "";
       const previous = owners.get(id);
@@ -751,13 +658,7 @@ describe("command and manifest contracts", () => {
   it("rejects incoherent dummy release packages", () => {
     const staging = mkdtempSync(join(tmpdir(), "toneforge-release-package-test-"));
     try {
-      for (const file of [
-        "manifest.json",
-        "manifest.xml",
-        "taskpane.html",
-        "semantic.html",
-        "commands.html",
-      ]) {
+      for (const file of ["manifest.json", "manifest.xml", "taskpane.html"]) {
         writeFileSync(resolve(staging, file), "test");
       }
       cpSync(resolve(process.cwd(), "assets"), resolve(staging, "assets"), { recursive: true });
@@ -783,7 +684,7 @@ describe("command and manifest contracts", () => {
        * fixture therefore mirrors the build, and the assertion below is that all
        * three were checked.
        */
-      const pages = ["taskpane.html", "semantic.html", "commands.html"];
+      const pages = ["taskpane.html"];
       for (const page of pages) {
         const pageBundle = `${page.replace(/\.html$/, "")}.abcdef12.js`;
         writeFileSync(resolve(staging, page), `<script src="${pageBundle}"></script>`);

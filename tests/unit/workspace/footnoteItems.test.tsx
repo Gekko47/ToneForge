@@ -84,7 +84,7 @@ describe("a footnote finding", () => {
 
     expect(item.resolutions.some(({ kind }) => kind === "apply")).toBe(false);
     expect(screen.getByText("£42,000").tagName).toBe("MARK");
-    await userEvent.setup().click(screen.getByRole("button", { name: "Go to Footnote 1" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: /^Go to .*Footnote 1$/ }));
     expect(goToNote).toHaveBeenCalledWith(findings[0]);
     expect(goTo).not.toHaveBeenCalled();
   });

@@ -1,4 +1,5 @@
 /** Counts the list shows, published for the pane header and Home. */
+import { NOT_IN_WORD } from "../../shared/office/officeHelpers";
 import { useEffect, useRef } from "react";
 import type { ReviewItem } from "./reviewItem";
 import { isResolvedStatus, type ItemStatus } from "./statuses";
@@ -56,7 +57,12 @@ export function usePublishedSummary(
     scanning: input.scanning,
     running: input.running,
     stale: input.stale,
-    error: styleError === null ? "none" : styleError.includes("Office") ? "host" : "scan",
+    error:
+      styleError === null
+        ? "none"
+        : styleError === NOT_IN_WORD || styleError.includes("Office")
+          ? "host"
+          : "scan",
     finishedAt: input.finishedAt,
     sheetOpen: input.sheetOpen,
   };

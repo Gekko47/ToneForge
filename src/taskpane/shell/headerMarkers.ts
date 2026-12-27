@@ -42,18 +42,8 @@ export interface StyleHeaderInput {
   hasDraft: boolean;
 }
 
-/** Input to the marker mapper for a settings pane. */
-export interface SettingsHeaderInput {
-  /** Whether the required LLM provider is configured. */
-  llmProviderConfigured: boolean;
-  /** Whether the general LLM role binding exists. */
-  generalRoleConfigured: boolean;
-}
-
 /** Input to the marker mapper for the Selection page. */
 export interface SemanticReviewHeaderInput {
-  /** The characters currently held for review, or null when nothing is held. */
-  selectionChars: number | null;
   /** Whether an LLM provider is configured. */
   providerConfigured: boolean;
 }
@@ -81,18 +71,6 @@ export function semanticReviewHeaderMarkers(input: SemanticReviewHeaderInput): P
       title: "Reviewing a selection needs an AI provider.",
     });
   }
-
-  markers.push({
-    key: "selection",
-    label: "Selection",
-    value:
-      input.selectionChars === null ? "Nothing selected" : `${input.selectionChars} characters`,
-    tone: "neutral",
-    title:
-      input.selectionChars === null
-        ? "Select text in Word, then read it here."
-        : "Characters currently held for review.",
-  });
 
   return markers;
 }
@@ -173,39 +151,6 @@ export function styleHeaderMarkers(input: StyleHeaderInput): PaneMarker[] {
 }
 
 /**
- * Derive header markers for a settings pane.
- *
- * Settings headers are minimal: a warning marker only when required
- * configuration is missing or invalid. A green "configured" marker is
- * deliberately omitted — it would add noise to a utility pane.
- */
-export function settingsHeaderMarkers(input: SettingsHeaderInput): PaneMarker[] {
-  const markers: PaneMarker[] = [];
-
-  if (!input.llmProviderConfigured) {
-    markers.push({
-      key: "llm-missing",
-      label: "Provider",
-      value: "Required",
-      tone: "warning",
-      title: "Semantic and Consistency Review need a configured LLM provider.",
-    });
-  }
-
-  if (input.llmProviderConfigured && !input.generalRoleConfigured) {
-    markers.push({
-      key: "general-role-missing",
-      label: "General role",
-      value: "Not bound",
-      tone: "neutral",
-      title: "Connect a provider to enable semantic review.",
-    });
-  }
-
-  return markers;
-}
-
-/**
  * Derive header markers for the Review workspace: at most two, worst first.
  * The count is the list's own number, so the header cannot disagree with the
  * page; an open sheet keeps only the warnings.
@@ -217,11 +162,11 @@ export function workspaceHeaderMarkers(summary: WorkspaceSummary | null): PaneMa
     const host = summary.error === "host";
     markers.push({
       key: "error",
-      value: host ? "Word unavailable" : "Scan error",
+      value: host ? "Word unavailable" : "Check failed",
       tone: "danger",
       title: host
         ? "ToneForge cannot reach Word. The document has not changed."
-        : "The last scan did not complete.",
+        : "The last check did not finish.",
     });
   }
   if (summary.scanning || summary.running) {

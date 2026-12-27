@@ -284,7 +284,7 @@ flowchart TD
 
 Target stack: **Fluent UI v8** (`@fluentui/react` ^8.120.0) with the existing
 [`createDefaultTheme()`](src/taskpane/theme/toneForgeTheme.ts:21) inverted/light themes. Reuse
-[`SettingsSectionCard`](src/taskpane/components/SettingsSectionCard.tsx:1) rather than inventing
+`SettingsSectionCard` rather than inventing
 a card primitive.
 
 Layout: a `Pivot`-based dashboard (Overview, Connections, Privacy, Behaviour,

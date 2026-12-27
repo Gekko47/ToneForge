@@ -58,7 +58,7 @@ describe("DebuggingPanel", () => {
     mocks.isTrackedEditingEnabled.mockReturnValue(false);
     render(<DebuggingPanel />);
 
-    expect(screen.getByText(/apply is refused/i)).toBeInTheDocument();
+    expect(screen.getByText(/will not change the document/i)).toBeInTheDocument();
     expect(screen.queryByText(/findings stop updating/i)).not.toBeInTheDocument();
   });
 
@@ -73,7 +73,7 @@ describe("DebuggingPanel", () => {
     mocks.isTrackedEditingEnabled.mockReturnValue(false);
     render(<DebuggingPanel />);
 
-    expect(screen.getByText(/Allow ToneForge to apply tracked changes/i)).toBeInTheDocument();
+    expect(screen.getByText(/Let ToneForge change the document/i)).toBeInTheDocument();
   });
 
   it("reports an Accept blocked by the review gate", () => {
@@ -103,12 +103,13 @@ describe("DebuggingPanel", () => {
       </AnnouncementProvider>,
     );
 
-    await userEvent.click(screen.getByRole("button", { name: /probe word capabilities/i }));
+    await userEvent.click(screen.getByRole("button", { name: /check what word supports/i }));
     await waitFor(() =>
       expect(container.querySelectorAll('[aria-live="polite"], [role="status"]')).toHaveLength(1),
     );
-    await userEvent.click(screen.getByRole("button", { name: /diagnose office runtime/i }));
-    await waitFor(() => expect(container.querySelectorAll("pre")).toHaveLength(2));
+    await userEvent.click(screen.getByRole("button", { name: /check office/i }));
+    await waitFor(() => expect(container.querySelectorAll("pre")).toHaveLength(1));
+    expect(screen.getByRole("list", { name: "What this version of Word supports" })).toBeVisible();
 
     expect(container.querySelectorAll('[aria-live="polite"], [role="status"]')).toHaveLength(1);
   });
@@ -126,15 +127,15 @@ describe("DebuggingPanel", () => {
       </AnnouncementProvider>,
     );
 
-    await userEvent.click(screen.getByRole("button", { name: /probe word capabilities/i }));
-    await waitFor(() => expect(container.querySelectorAll("pre")).toHaveLength(1));
+    await userEvent.click(screen.getByRole("button", { name: /check what word supports/i }));
+    expect(await screen.findByText("Revisions: yes")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: /copy diagnostics/i }));
+    await userEvent.click(screen.getByRole("button", { name: /copy results/i }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     await waitFor(
       () =>
         expect(document.querySelector('[data-shell-announcement="true"]')).toHaveTextContent(
-          /diagnostics copied to the clipboard/i,
+          /results copied/i,
         ),
       { timeout: 3000 },
     );
@@ -155,13 +156,13 @@ describe("DebuggingPanel", () => {
     );
     const status = document.querySelector('[data-shell-announcement="true"]');
 
-    await userEvent.click(screen.getByRole("button", { name: /probe word capabilities/i }));
-    await waitFor(() => expect(status).toHaveTextContent(/capability probe finished/i), {
+    await userEvent.click(screen.getByRole("button", { name: /check what word supports/i }));
+    await waitFor(() => expect(status).toHaveTextContent(/word was checked/i), {
       timeout: 3000,
     });
 
-    await userEvent.click(screen.getByRole("button", { name: /diagnose office runtime/i }));
-    await waitFor(() => expect(status).toHaveTextContent(/office runtime diagnosis finished/i), {
+    await userEvent.click(screen.getByRole("button", { name: /check office/i }));
+    await waitFor(() => expect(status).toHaveTextContent(/office was checked/i), {
       timeout: 3000,
     });
   });
@@ -176,10 +177,8 @@ describe("DebuggingPanel", () => {
     );
     render(<DebuggingPanel />);
 
-    expect(
-      screen.getByText(/sending your text to a provider is switched off/i),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Allow semantic analysis/i)).toBeInTheDocument();
+    expect(screen.getByText(/not allowed to send your text/i)).toBeInTheDocument();
+    expect(screen.getByText(/Allow Selection/i)).toBeInTheDocument();
   });
 
   it("reports unresolved comparisons when no decision model is bound", () => {
@@ -203,7 +202,7 @@ describe("DebuggingPanel", () => {
       />,
     );
 
-    expect(screen.getByText(/left some comparisons unresolved/i)).toBeInTheDocument();
+    expect(screen.getByText(/left some conflicts unclear/i)).toBeInTheDocument();
   });
 
   it("reports a parse failure when the decision model returns unreadable output", () => {
@@ -235,7 +234,7 @@ describe("DebuggingPanel", () => {
       />,
     );
 
-    expect(screen.queryByText(/left some comparisons unresolved/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/left some conflicts unclear/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/answers could not be read/i)).not.toBeInTheDocument();
   });
 });

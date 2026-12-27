@@ -533,7 +533,7 @@ export function anchorMatches(anchor: SemanticSelectionAnchor, currentText: stri
 }
 
 const NO_RUNTIME_REASON =
-  "Word is not reachable from the add-in, so the selection cannot be read. Reopen the task pane from the ribbon, or copy the text into Profile, Tone and learn from it there.";
+  "Word did not answer, so the selection cannot be read. Open ToneForge again from the ribbon.";
 const NO_OFFSETS_REASON =
   "This Word build did not report the selection's character offsets, so the selection cannot be reviewed safely. Update Word, or copy the text into Profile, Tone and learn from it there.";
 const NO_RANGE_REASON =

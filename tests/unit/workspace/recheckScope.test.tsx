@@ -110,7 +110,6 @@ describe("re-checking from a finding", () => {
           contentSignal={contentSignal}
           lens="substance"
           hasProfile={false}
-          onOpenProfile={vi.fn()}
           onOpenSettings={vi.fn()}
         />
       </AnnouncementProvider>

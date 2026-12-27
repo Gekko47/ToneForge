@@ -92,14 +92,37 @@ export function documentSentence(summary: VariantGroupSummary): string {
   if (total === 0) return "No occurrences were checked.";
   const dominant = summary.forms.find((form) => form.formId === summary.dominant);
   if (dominant !== undefined) {
-    const share = Math.round((dominant.count / total) * 100);
-    return `The document uses ${dominant.label}: ${dominant.count} of ${total}, ${share}%.`;
+    return `The document uses ${dominant.label}: ${dominant.count} of ${total}.`;
   }
   const shown = summary.forms
     .slice(0, 2)
     .map((form) => `${form.label} ${form.count} of ${total}`)
     .join("; ");
-  return shown.length > 0 ? `The document has no single dominant form (${shown}).` : "";
+  return shown.length > 0 ? `The document mixes ${shown}.` : "";
+}
+
+/** Text that reads as words when shown on its own: "organise", "U.K.", "1,500". */
+const WORDLIKE = /^[\p{L}\p{N}][\p{L}\p{N}\s.,'’:/-]{0,23}$/u;
+
+/**
+ * The finding's title: what is compared, then each form with its count. The document's
+ * own words are shown when every form has some, because they say it best.
+ */
+export function groupHeadline(summary: VariantGroupSummary): string {
+  const topic = (summary.label.split(/ \(|: /)[0] ?? summary.label).trim();
+  const forms = summary.forms.filter((form) => form.count > 0);
+  const samples = forms.map((form) => form.example.trim());
+  const useSamples =
+    samples.every((sample) => WORDLIKE.test(sample)) && new Set(samples).size === samples.length;
+  const shown = forms
+    .slice(0, 2)
+    .map((form) => `${useSamples ? form.example.trim() : form.label} (${form.count})`);
+  if (forms.length > 2) shown.push(`${forms.length - 2} more`);
+  const expected = summary.profileExpectation;
+  if (forms.length === 1 && expected.mode === "single" && expected.formId !== forms[0]?.formId) {
+    shown.push(`your profile uses ${formLabel(summary, expected.formId)}`);
+  }
+  return `${topic}: ${shown.join(", ")}`;
 }
 
 export function exemptSummaryFor(

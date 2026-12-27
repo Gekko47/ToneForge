@@ -33,7 +33,7 @@ export default function LensTabs({ lens, counts, onSelect }: LensTabsProps): Rea
         const next = LENSES.find((entry) => entry.lens === data.value);
         if (next !== undefined) onSelect(next.lens);
       }}
-      aria-label="Lens"
+      aria-label="Findings to show"
     >
       {LENSES.map((entry) => (
         <Tab key={entry.lens} value={entry.lens}>

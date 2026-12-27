@@ -183,7 +183,7 @@ function followDocumentOption(
       "Match the document",
       0,
       0,
-      "There is no single dominant form to follow",
+      "The document does not favour one form",
     );
   }
   const targets = group.occurrences.filter((item) => item.formId !== dominant);
@@ -243,7 +243,7 @@ function updateProfileOption(
 ): ResolutionOption {
   const label = "Update your profile to match the document";
   if (dominant === null) {
-    return resolution("update_profile", label, 0, 0, "The document has no single dominant form");
+    return resolution("update_profile", label, 0, 0, "The document does not favour one form");
   }
   if (adapter?.profilePatch === undefined || adapter.profilePatch(dominant, groupKey) === null) {
     return resolution(

@@ -32,7 +32,6 @@ import type { SemanticStyleProfile } from "../../core/domain/SemanticStyleProfil
 import type { SemanticGateInput } from "../semantic/gates";
 import { deriveSemanticAnnouncement } from "../state/semanticAnnouncement";
 import { useShellAnnouncementOnChange } from "../shell/announcementContext";
-import { syncSemanticRibbon } from "../../commands/ribbonState";
 
 /**
  * The semantic style page: what the writing should sound like, and how you know.
@@ -105,15 +104,8 @@ export default function SemanticStyle({
   const profile: StyleProfile | null = record && editableProfile(record);
   const evidence = record === null ? null : loadSemanticSampleEvidence(record.id);
 
-  /*
-   * Keep the ribbon button honest. It is declared disabled in the manifest and
-   * enabled only from here, so a profile coming into existence is what turns it
-   * on — which is why the *active* profile matters and not merely any profile.
-   */
   React.useEffect(() => {
-    const hasActive = activeId !== null;
-    void syncSemanticRibbon(hasActive);
-    onProfileChanged?.(hasActive);
+    onProfileChanged?.(activeId !== null);
   }, [activeId, onProfileChanged]);
 
   /**
@@ -148,7 +140,7 @@ export default function SemanticStyle({
    */
   function createBlankProfile(): void {
     const name = freeName(
-      "New semantic style",
+      "New tone profile",
       records.map((entry) => entry.name),
     );
     const created = createSemanticProfileRecord(
@@ -160,7 +152,7 @@ export default function SemanticStyle({
     setActiveId(created.id);
     setActiveSemanticProfile(created.id);
     refreshRecords();
-    setLearnStatus("Created an empty semantic profile. Set its voice below, or delete it here.");
+    setLearnStatus("Blank tone profile created. Set its tone below.");
   }
 
   function deleteProfile(id: string): void {
@@ -225,13 +217,13 @@ export default function SemanticStyle({
     try {
       const includeSemantic = settings.semanticOptIn && isGeneralRoleConfigured(state);
       const result = await learnStyleDraft(sample, {
-        name: "Identified semantic style",
+        name: "Learned tone",
         includeSemantic,
         ...(includeSemantic ? { registry: generalRegistryFromState(state) } : {}),
       });
       setIdentified({ semantic: result.draft.semantic, evidence: result.evidence });
       setLearnStatus(
-        `Identified a style from ${result.evidence.wordCount} words of ${result.evidence.source}. Review it below, then import it into a profile to edit it.`,
+        `Learned a tone from ${result.evidence.wordCount} words. Check it below, then add it to a profile.`,
       );
     } catch (error: unknown) {
       setLearnError(error instanceof Error ? error.message : String(error));
@@ -249,7 +241,7 @@ export default function SemanticStyle({
    */
   function clearIdentified(): void {
     setIdentified(null);
-    setLearnStatus("Discarded the identified style. Nothing was saved.");
+    setLearnStatus("Discarded. Nothing was saved.");
   }
 
   /**
@@ -297,9 +289,7 @@ export default function SemanticStyle({
     if (typeof publish?.scrollIntoView === "function") {
       publish.scrollIntoView({ behavior: "smooth", block: "start" });
     }
-    setLearnStatus(
-      "Imported the identified style into a profile draft. Edit it below, then publish it when you are ready.",
-    );
+    setLearnStatus("Added to the profile. Change it below, then publish it.");
   }
 
   /**
@@ -311,7 +301,7 @@ export default function SemanticStyle({
    */
   function createImportedRecord(): ProfileRecord {
     const name = freeName(
-      "Identified semantic style",
+      "Learned tone",
       records.map((entry) => entry.name),
     );
     const created = createSemanticProfileRecord(
@@ -420,7 +410,6 @@ export default function SemanticStyle({
         <SemanticProfilePicker
           records={records}
           activeId={activeId}
-          activeRecord={record}
           onSelect={selectProfile}
           onCreateEmpty={createBlankProfile}
           onDelete={deleteProfile}
@@ -431,8 +420,8 @@ export default function SemanticStyle({
             <h2 id="no-profile-heading">No tone profile is in use</h2>
             <p className="tf-sub">
               {records.length === 0
-                ? "Create an empty profile above or import an identified style to edit it. Selection needs an active profile."
-                : "Select a profile above to edit its voice and use it on Selection."}
+                ? "Start blank above, or learn one from a sample."
+                : "Choose a profile above."}
             </p>
           </section>
         ) : (
@@ -444,7 +433,7 @@ export default function SemanticStyle({
           */}
             {!isActive && (
               <p className="tf-sub">
-                This draft is not active yet, so Selection still uses the profile you chose before.
+                Not in use yet. Selection still uses the profile you chose before.
               </p>
             )}
             {/*
@@ -456,7 +445,7 @@ export default function SemanticStyle({
           */}
             {profile === null ? (
               <p className="tf-sub">
-                This profile has no draft or published version. Recall a revision below to edit it.
+                This profile is empty. Bring back an earlier change below to edit it.
               </p>
             ) : (
               <SemanticProfileEditor semantic={profile.semantic} onSave={persistSemantic} />
@@ -464,7 +453,7 @@ export default function SemanticStyle({
             {/* Publishing this draft also activates it; no separate activation action is shown. */}
             {evidence !== null && (
               <section aria-labelledby="evidence-heading">
-                <h2 id="evidence-heading">Where this style came from</h2>
+                <h2 id="evidence-heading">Learned from</h2>
                 <p className="tf-sub">
                   {evidence.wordCount} {evidence.wordCount === 1 ? "word" : "words"} from{" "}
                   {evidence.source === "text_file"
@@ -474,7 +463,7 @@ export default function SemanticStyle({
                       : evidence.source === "word_selection"
                         ? "your selection"
                         : "the open document"}
-                  , captured {evidence.capturedAt.slice(0, 10)}. The sample itself is not stored.
+                  on {evidence.capturedAt.slice(0, 10)}. The sample is not kept.
                 </p>
               </section>
             )}

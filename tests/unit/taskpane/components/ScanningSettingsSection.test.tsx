@@ -31,41 +31,24 @@ describe("ScanningSettingsSection", () => {
     mocks.loadState.mockReturnValue(stateWith(false));
     render(<ScanningSettingsSection />);
 
-    expect(screen.getByRole("switch", { name: /scan automatically/i })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: /check as i type/i })).not.toBeChecked();
   });
 
   it("persists the change the user made", async () => {
     mocks.loadState.mockReturnValue(stateWith(true));
     render(<ScanningSettingsSection />);
 
-    await userEvent.click(screen.getByRole("switch", { name: /scan automatically/i }));
-    await userEvent.click(screen.getByRole("button", { name: /save scanning/i }));
+    await userEvent.click(screen.getByRole("switch", { name: /check as i type/i }));
 
     expect(mocks.saveState).toHaveBeenCalledTimes(1);
     expect(mocks.saveState.mock.calls[0]?.[0]).toMatchObject({ settings: { autoScan: false } });
   });
 
-  it("offers nothing to save when the stored preference has not changed", () => {
-    // A stored `false` is a real choice. Writing the schema default back over it
-    // would switch scanning on again for someone who deliberately turned it
-    // off, so an unchanged section must not offer a save at all.
+  it("writes nothing until the switch is pressed", () => {
+    // Writing the default back over a stored `false` would switch checking on again.
     mocks.loadState.mockReturnValue(stateWith(false));
     render(<ScanningSettingsSection />);
 
-    expect(screen.getByRole("button", { name: /save scanning/i })).toBeDisabled();
-    expect(mocks.saveState).not.toHaveBeenCalled();
-  });
-
-  it("discards an unsaved change on cancel", async () => {
-    mocks.loadState.mockReturnValue(stateWith(true));
-    render(<ScanningSettingsSection />);
-
-    const toggle = screen.getByRole("switch", { name: /scan automatically/i });
-    await userEvent.click(toggle);
-    expect(toggle).not.toBeChecked();
-
-    await userEvent.click(screen.getByRole("button", { name: /cancel/i }));
-    expect(toggle).toBeChecked();
     expect(mocks.saveState).not.toHaveBeenCalled();
   });
 
@@ -76,10 +59,10 @@ describe("ScanningSettingsSection", () => {
     mocks.loadState.mockReturnValue(stateWith(true));
     render(<ScanningSettingsSection />);
 
-    expect(screen.queryByText(/stop scanning as you type/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/will not check as you type/i)).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("switch", { name: /scan automatically/i }));
-    expect(screen.getByText(/stop scanning as you type/i)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("switch", { name: /check as i type/i }));
+    expect(screen.getByText(/will not check as you type/i)).toBeInTheDocument();
     expect(screen.getByText(/review again/i)).toBeInTheDocument();
     expect(AUTO_SCAN_OFF_NOTE).toMatch(/still works/i);
   });

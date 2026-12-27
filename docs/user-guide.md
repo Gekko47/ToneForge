@@ -77,7 +77,7 @@ for tone** adds your own.
 
 After Substance has run, **Questions and answers** below the list shows each question you were asked and where it is
 answered. Correct it with **It is answered**, **Not answered** or **Not a question**. **Assumptions** shows each one,
-whether you were instructed to make it, and where it is relied on. Corrections last until the pane closes.
+whether you were instructed to make it, and where it is relied on. Corrections last until you close the document.
 
 **Report requirements**, below the list, shows whether your report has what the rules ask for. Tick the rules that apply:
 Practice Direction 35, the CIArb Protocol or the IBA Rules. Each item is _Found_, with the passage, or _Not found_, with the
@@ -89,8 +89,8 @@ a report meets the rules.
 figures, dates and conclusions, with both passages, and asks whether your report explains each one. The file is read on your
 computer. It is never sent or saved, and is dropped when you press **Remove** or close the pane.
 
-**Copy review log**, in the _Open_ menu, copies what you decided. Decisions are kept while the task pane stays
-open and are not saved with the document.
+**Copy review log**, in the _Open_ menu, copies what you decided. Decisions are kept until you close the
+document, even if you close the pane, and are not saved with it.
 
 **Selection** shows one suggested revision for the text you selected. **Changes** marks what differs and
 **Final** lets you edit it; your wording is checked the same way before **Apply revision**.

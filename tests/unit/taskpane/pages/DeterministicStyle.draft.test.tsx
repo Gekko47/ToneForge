@@ -65,7 +65,9 @@ describe("the style editor and a newer draft", () => {
     show();
     await userEvent.type(nameBox(), " edited");
     await userEvent.click(screen.getByRole("button", { name: "Discard draft" }));
-    await waitFor(() => expect(screen.getByTestId("record-summary")).toHaveTextContent("none"));
+    await waitFor(() =>
+      expect(screen.getByTestId("record-summary")).toHaveTextContent("No unused changes."),
+    );
     expect(nameBox()).toHaveValue("Newer draft edited");
   });
 });

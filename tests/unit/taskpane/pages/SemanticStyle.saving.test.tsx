@@ -6,13 +6,11 @@
  */
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { loadState } from "../../../../src/core/state/persistence";
 import type { ProfileRecord } from "../../../../src/core/domain/ProfileRecord";
 import { AnnouncementProvider } from "../../../../src/taskpane/shell/announcementContext";
 import SemanticStyle from "../../../../src/taskpane/pages/SemanticStyle";
-
-vi.mock("../../../../src/commands/ribbonState", () => ({ syncSemanticRibbon: vi.fn() }));
 
 function renderPage() {
   return render(
@@ -49,7 +47,7 @@ describe("saving a tone profile", () => {
 
   it("stores a publish, and still shows it after the page is reopened", async () => {
     const page = renderPage();
-    await press("Create empty profile");
+    await press("Start blank");
     await press("Publish draft");
 
     expect(stored().published).toHaveLength(1);
@@ -57,12 +55,12 @@ describe("saving a tone profile", () => {
 
     page.unmount();
     renderPage();
-    expect(screen.getByTestId("record-summary")).toHaveTextContent("Published versions: 1");
+    expect(screen.getByTestId("record-summary")).toHaveTextContent("In use: version 1.");
   });
 
   it("stores activate, restore, recall and discard", async () => {
     renderPage();
-    await press("Create empty profile");
+    await press("Start blank");
     await press("Publish draft");
     await setNotes("Second");
     await press("Publish draft");
@@ -74,7 +72,7 @@ describe("saving a tone profile", () => {
     await press("Restore published revision 2 as a draft");
     expect(stored().draft?.semantic.notes).toEqual(["Second"]);
 
-    await press(/^Show all revisions/);
+    await press(/^Show every change/);
     await press("Recall revision 1 as a new draft");
     expect(stored().draft?.semantic.notes).toEqual([]);
 
@@ -84,7 +82,7 @@ describe("saving a tone profile", () => {
 
   it("keeps earlier draft edits when editing after a publish", async () => {
     renderPage();
-    await press("Create empty profile");
+    await press("Start blank");
     await press("Publish draft");
     await setNotes("Kept");
     await press(/^Technicality/);
@@ -96,7 +94,7 @@ describe("saving a tone profile", () => {
 
   it("records one revision for the edits of one visit, and a new one for the next", async () => {
     const page = renderPage();
-    await press("Create empty profile");
+    await press("Start blank");
     await setNotes("One");
     await setNotes("Two");
     await setNotes("Three");
@@ -111,7 +109,7 @@ describe("saving a tone profile", () => {
 
   it("does not fold an edit into a revision that was published", async () => {
     renderPage();
-    await press("Create empty profile");
+    await press("Start blank");
     await setNotes("Published");
     await press("Publish draft");
     await setNotes("Later");
@@ -122,9 +120,9 @@ describe("saving a tone profile", () => {
 
   it("leaves the history reachable after discarding a draft never published", async () => {
     renderPage();
-    await press("Create empty profile");
+    await press("Start blank");
     await press("Discard draft");
-    await press(/^Show all revisions/);
+    await press(/^Show every change/);
     await press("Recall revision 1 as a new draft");
 
     expect(stored().draft).not.toBeNull();
@@ -132,10 +130,10 @@ describe("saving a tone profile", () => {
 
   it("gives each empty profile its own name", async () => {
     renderPage();
-    await press("Create empty profile");
-    await press("Create empty profile");
+    await press("Start blank");
+    await press("Start blank");
 
     const names = Object.values(loadState().semanticProfileRecords).map((entry) => entry.name);
-    expect(names).toEqual(["New semantic style", "New semantic style 2"]);
+    expect(names).toEqual(["New tone profile", "New tone profile 2"]);
   });
 });

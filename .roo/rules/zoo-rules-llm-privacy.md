@@ -67,7 +67,8 @@ document text, and is never a gate — the boolean flags remain the gates. Every
 grant (including an inline grant) is visible in Settings, and a flag granted
 before the record existed reads "Allowed (date not recorded)". Session grants for
 re-check cover only already-disclosed text for the same provider/model/document
-lineage and end on revoke, provider change, pane close or _Stop AI re-checks_.
+lineage and end on revoke, provider change, closing the pane (which only hides it, ADR-0193) or
+_Stop AI re-checks_.
 UI copy never says "unredacted"; the internal `allowUnredacted` field is a gate,
 not a redaction pipeline. Tone requires both its persisted flag and a transient
 per-run confirmation; its prompt builders keep the `includeRawText === true`

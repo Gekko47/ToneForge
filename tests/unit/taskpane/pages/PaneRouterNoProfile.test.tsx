@@ -175,7 +175,7 @@ describe(
         "aria-selected",
         "true",
       );
-      expect(screen.queryByText(/This date is ambiguous/)).toBeNull();
+      expect(screen.queryByText(/could be read day first/)).toBeNull();
     });
 
     it("keeps one shell live region and speaks the place and the tab", async () => {

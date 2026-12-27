@@ -139,7 +139,7 @@ export default function TerminologyBulkAdd({
           />
         </label>
         <p className="tf-sub" id={`${id}-hint`}>
-          {`One "${TERMINOLOGY_NOUNS.left}: ${TERMINOLOGY_NOUNS.right}" per line; colon terms need a row.`}
+          {`One "${TERMINOLOGY_NOUNS.left}: ${TERMINOLOGY_NOUNS.right}" per line.`}
         </p>
         <p className="tf-sub" id={`${id}-summary`}>
           {summaryText}

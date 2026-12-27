@@ -3,7 +3,6 @@ import React, { Suspense, lazy, useEffect } from "react";
 import type { StyleProfile } from "../../core/domain/StyleProfile";
 import { applyProfileAdoptionPatch } from "../../core/state/profileAdoption";
 import { selectActiveProfile } from "../../core/state/profileSelectors";
-import { isTrackedEditingEnabled } from "../../reformat";
 import type { TaskpaneNavigation } from "../../shared/office/taskpaneNavigation";
 import type { WordCapabilities } from "../../word/capabilityProbe";
 import type { DocumentObserverStatus } from "../../word/documentObserver";
@@ -125,7 +124,6 @@ export default function PanePages({
             page={page}
             hasProfile={profile !== null}
             onNavigate={navigate}
-            onOpenProfile={() => navigate("profile")}
             onOpenSettings={openSettings}
             {...(profile === null
               ? {}
@@ -154,8 +152,6 @@ export default function PanePages({
             workspace: workspaceSummary,
             onNavigate: navigate,
             governanceMarkers: governanceMarkersFromState(persisted),
-            trackedEditingEnabled: isTrackedEditingEnabled(),
-            selectionChars: semanticReviewStatus?.heldChars ?? null,
           })}
         />
       }

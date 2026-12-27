@@ -2,7 +2,6 @@ import React from "react";
 import { diffProfiles } from "../../style/versioning";
 import type { StyleProfile } from "../../core/domain/StyleProfile";
 import { DiffCardList } from "./common/DiffCardList";
-import { DisclosurePanel } from "./common";
 
 export interface ProfileHistoryCompareProps {
   left: StyleProfile;
@@ -19,9 +18,7 @@ function render(value: unknown): string {
 }
 
 /**
- * Side-by-side profile history comparison. Human-readable field changes are
- * always visible; the raw technical field diff sits behind progressive
- * disclosure so it never competes with the semantic summary.
+ * What changed between two versions of a profile.
  *
  * The comparison is a card list, not a table (plan §2.3/§33): a three-column
  * table in a 320px pane is one word per cell and scrolls sideways.
@@ -37,12 +34,12 @@ export default function ProfileHistoryCompare({
 
   return (
     <section aria-label="Profile history comparison">
-      <h3>Side-by-side comparison</h3>
+      <h3>What changed</h3>
       {changes.length === 0 ? (
-        <p className="tf-sub">These versions are equivalent.</p>
+        <p className="tf-sub">These versions are the same.</p>
       ) : (
         <DiffCardList
-          caption={`${changes.length} field change(s) between ${leftLabel} and ${rightLabel}`}
+          caption={`${changes.length} changes between ${leftLabel} and ${rightLabel}`}
           leftLabel={leftLabel}
           rightLabel={rightLabel}
           changes={changes.map((change) => ({
@@ -52,9 +49,6 @@ export default function ProfileHistoryCompare({
           }))}
         />
       )}
-      <DisclosurePanel title="Technical field diff">
-        <pre>{JSON.stringify(changes, null, 2)}</pre>
-      </DisclosurePanel>
     </section>
   );
 }

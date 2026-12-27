@@ -103,15 +103,10 @@ validation. Home's Tone line reads "No profile needed" with **Review tone**.
 ## Copy budget
 
 Section prose was the pane's largest defect: ninety-one `tf-sub` paragraphs, several
-running to five sentences. The budget is now enforced by
-`tests/unit/taskpane/copy/sectionCopy.test.ts`, and the theses live in
-`src/taskpane/copy/sectionCopy.ts` (26 entries, each one sentence within the
-thesis budget), so a page cannot re-inflate one without failing a test rather than
-a review. The test also checks that every referenced registry key resolves, that
-no entry is orphaned, and that every `SettingsSectionCard` description resolves to
-a registry entry. Arbitrary JSX prose outside the registry is not
-statically budget-checked; the notes and hints compacted in this pass are pinned
-only where a component test already asserts them.
+running to five sentences. Section theses were first kept in one registry; since
+ADR-0193 the registry is gone, and `tests/unit/taskpane/helperText.test.ts` fails if a
+fixed `tf-sub` paragraph returns directly under a heading. Other prose is not budget-checked by a
+test, except where a component test asserts it.
 
 | Element                | Budget                          |
 | ---------------------- | ------------------------------- |
@@ -172,10 +167,8 @@ its surface is marked PASS WITH DOCUMENTED LIMITATION rather than PASS.
 - **Troubleshooting detail lengths.** The Troubleshooting page is the owning
   reference surface for long cause and remedy text, so it is the one surface
   marked PASS WITH DOCUMENTED LIMITATION rather than PASS.
-- **Budget automation is registry-scoped.** `sectionCopy.test.ts` enforces the
-  registry budgets, resolved and non-orphaned keys, and registry-backed
-  `SettingsSectionCard` descriptions. It does not statically scan every JSX
-  string, field hint, or refusal sentence; those were compacted by hand.
+- **Budget automation covers only `tf-sub` text under headings** (`helperText.test.ts`).
+  A few explanations in other styles remain there, and it does not read every string, field hint or refusal sentence.
 - **`(s)` pluralisation.** `ModelPicker` and `ProfileEditor` still render
   "`{n}` model(s)" and "`{n}` revision(s)". This is machine-flavoured copy, not a
   hierarchy or repetition defect, so it was recorded rather than changed in a pass

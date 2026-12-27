@@ -18,7 +18,6 @@ export interface ReviewWorkspaceProps {
   toneResult?: ToneResult | null | undefined;
   onToneResult?: ((result: ToneResult | null) => void) | undefined;
   hasProfile: boolean;
-  onOpenProfile: () => void;
   onOpenSettings: () => void;
   /** Test seam: the stale check reads the document structure through this. */
   readStructure?: (() => Promise<DocumentStructure>) | undefined;

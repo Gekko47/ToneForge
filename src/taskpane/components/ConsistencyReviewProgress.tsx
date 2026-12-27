@@ -34,7 +34,7 @@ export default function ConsistencyReviewProgress({
     announce(message);
   }, [announce, message]);
   return (
-    <section aria-label="Consistency review progress" aria-busy="true">
+    <section aria-label="Substance progress" aria-busy="true">
       <h2>Checking the document for consistency</h2>
       <p>{message}</p>
       <progress value={progress.fraction} max={1}>

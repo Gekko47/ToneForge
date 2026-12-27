@@ -1,5 +1,5 @@
 import React from "react";
-import { Button, Card, Field, Input, MessageBar } from "@fluentui/react-components";
+import { Button, Card, Field, Input } from "@fluentui/react-components";
 import {
   createProviderGatewayClient,
   describeGatewayError,
@@ -18,6 +18,7 @@ import {
 import { CONTROL_LABEL } from "../../shared/utils/controlLabels";
 import ModelPicker from "./ModelPicker";
 import { useConfirmDialog } from "./common/ConfirmDialog";
+import { Notice } from "./common/Notice";
 
 /**
  * OpenRouter connection controls.
@@ -163,7 +164,7 @@ export default function OpenRouterConnectionSettings({
     const confirmed = await confirm({
       title: "Disconnect OpenRouter?",
       message:
-        "Disconnecting removes the gateway credential and cannot be undone without entering the API key again.",
+        "Reviews that use it stop working until you connect again. You will need your API key.",
       confirmLabel: "Disconnect",
       danger: true,
     });
@@ -192,21 +193,14 @@ export default function OpenRouterConnectionSettings({
    */
   function describeConnectFailure(caught: unknown): string {
     if (caught instanceof GatewayError) return describeGatewayError(caught.kind);
-    return "Could not reach the provider gateway. Check that the local broker is running.";
+    return "The connection service on this computer did not answer. Start it, then try again.";
   }
 
   return (
-    <section aria-label="OpenRouter connection">
+    <div>
       {dialog}
       <Card className="tf-section" appearance="subtle">
-        <MessageBar intent="info">
-          Your API key goes once to the local gateway; ToneForge stores only its opaque connection
-          reference.
-        </MessageBar>
-        <Field
-          label="OpenRouter base URL"
-          hint="Gateway request target; the add-in never calls it directly."
-        >
+        <Field label="OpenRouter address">
           <Input value={baseUrl} onChange={(_event, data) => setBaseUrl(data.value)} />
         </Field>
         {/*
@@ -215,9 +209,9 @@ export default function OpenRouterConnectionSettings({
           the button that failed carries the same sentence as its description.
         */}
         {error ? (
-          <MessageBar intent="error" id={errorId}>
+          <Notice intent="error" id={errorId}>
             {error}
-          </MessageBar>
+          </Notice>
         ) : null}
         {connected ? (
           <>
@@ -235,7 +229,7 @@ export default function OpenRouterConnectionSettings({
           <>
             <Field
               label="OpenRouter API key"
-              hint="Sent once, then cleared; never saved to settings or logs."
+              hint="Sent once to the service on this computer, then cleared."
             >
               <Input
                 type="password"
@@ -266,6 +260,6 @@ export default function OpenRouterConnectionSettings({
           />
         ) : null}
       </Card>
-    </section>
+    </div>
   );
 }

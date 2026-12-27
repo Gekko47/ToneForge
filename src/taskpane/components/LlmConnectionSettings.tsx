@@ -8,6 +8,8 @@ import { buildRoleConnectionViews, ROLE_LABELS } from "../settings/llmSettingsMo
 import { connectionForRole, effectiveGatewayOrigin } from "../settings/providerComposition";
 import { createProviderGatewayClient, SessionTokenStore } from "../../ai/gateway";
 import { RoleConnectionCard } from "./RoleConnectionCard";
+import { DecisionFallbackPolicyControl } from "./DecisionFallbackPolicyControl";
+import { DisclosurePanel } from "./common/DisclosurePanel";
 import { RedactionSettingsSection } from "./RedactionSettingsSection";
 import { useConfirmDialog } from "./common/ConfirmDialog";
 
@@ -17,11 +19,9 @@ export interface LlmConnectionSettingsProps {
 }
 
 /**
- * The LLM Settings page body.
+ * The AI tab of Settings: one connection, what may be sent, and an optional second model.
  *
- * Composes the role connection cards and the redaction/consent section.
- * Owns the persisted-state mutations for role bindings and consent; the
- * presentational cards own no state.
+ * Owns the persisted-state changes for connections; the cards own no state.
  */
 export function LlmConnectionSettings({
   state,
@@ -121,7 +121,7 @@ export function LlmConnectionSettings({
     const confirmed = await confirm({
       title: `Disconnect ${ROLE_LABELS[role].title}?`,
       message:
-        "Removes this role's binding and any unused connection, including gateway disconnect; features stay unavailable until reconnected.",
+        "Reviews that use it stop working until you connect again. You will need your API key.",
       confirmLabel: "Disconnect",
       danger: true,
     });
@@ -156,26 +156,49 @@ export function LlmConnectionSettings({
     }
   }
 
+  function card(role: LlmRole): React.ReactNode {
+    const view = views.find((entry) => entry.role === role);
+    if (view === undefined) return null;
+    return (
+      <RoleConnectionCard
+        role={role}
+        binding={view.binding}
+        connection={view.connection}
+        configured={view.configured}
+        generalBindingExists={generalBindingExists}
+        gatewayOrigin={gatewayOrigin}
+        onModelChange={(model) => handleModelChange(role, model)}
+        onConnect={(connection) => handleConnect(role, connection)}
+        onReuseGeneralChange={(reuse) => handleReuseGeneralChange(role, reuse)}
+        onDisconnect={() => void confirmDisconnect(role)}
+      />
+    );
+  }
+
+  const secondModelSet = state.llmRoleBindings?.consistency_decision !== undefined;
+
   return (
-    <div className="tf-settings-dashboard">
+    <div>
       {dialog}
-      <h2>Role connections</h2>
-      {views.map((view) => (
-        <RoleConnectionCard
-          key={view.role}
-          role={view.role}
-          binding={view.binding}
-          connection={view.connection}
-          configured={view.configured}
-          generalBindingExists={generalBindingExists}
-          gatewayOrigin={gatewayOrigin}
-          onModelChange={(model) => handleModelChange(view.role, model)}
-          onConnect={(connection) => handleConnect(view.role, connection)}
-          onReuseGeneralChange={(reuse) => handleReuseGeneralChange(view.role, reuse)}
-          onDisconnect={() => void confirmDisconnect(view.role)}
-        />
-      ))}
+      <h2>{ROLE_LABELS.general.title}</h2>
+      {card("general")}
       <RedactionSettingsSection state={state} onChange={onStateChange} />
+      <DisclosurePanel
+        as="h2"
+        title={`${ROLE_LABELS.consistency_decision.title} (optional)`}
+        defaultOpen={secondModelSet}
+      >
+        {card("consistency_decision")}
+        <DecisionFallbackPolicyControl
+          value={state.settings.decisionFallbackPolicy}
+          onChange={(next) =>
+            onStateChange({
+              ...state,
+              settings: { ...state.settings, decisionFallbackPolicy: next },
+            })
+          }
+        />
+      </DisclosurePanel>
     </div>
   );
 }

@@ -1502,7 +1502,7 @@ export function findDateIssues(options: LanguageCheckOptions): Finding[] {
           ruleId: "language/dateAmbiguous",
           profilePath: "language.dates.requireUnambiguous",
           range: { start, end: start + found.length, unit: "character" },
-          message: "This date is ambiguous: it could be read as day-first or month-first",
+          message: `${found} could be read day first or month first`,
           severity: "error",
           actual: found,
           expected: "",

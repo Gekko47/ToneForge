@@ -1,10 +1,9 @@
 import React from "react";
-import { Button, Dropdown, Field, Input, MessageBar, Option } from "@fluentui/react-components";
+import { Button, Dropdown, Field, Input, Option } from "@fluentui/react-components";
 import type { DeterministicStyleProfile } from "../../core/domain/StyleProfile";
 import {
   createEmptyProfile,
   formatRevision,
-  type Revision,
   type StyleProfile,
 } from "../../core/domain/StyleProfile";
 import {
@@ -36,8 +35,8 @@ export { buildCandidate, profileToValues, sameEditableSnapshot, validateValues }
 import { StickyActionBar, useConfirmDialog } from "./common";
 import RevisionHistoryDisclosure from "./RevisionHistoryDisclosure";
 import type { WordCapabilities } from "../../word/capabilityProbe";
-import { SECTION_COPY } from "../copy/sectionCopy";
 import { useShellAnnouncementOnChange, useShellAnnouncer } from "../shell/announcementContext";
+import { Notice } from "./common/Notice";
 
 interface ProfileEditorState {
   baseProfile: StyleProfile;
@@ -139,8 +138,12 @@ export default function ProfileEditor({
   useShellAnnouncementOnChange(savedMessage);
   const announce = useShellAnnouncer();
   // The save that remounted this editor could not speak for itself.
+  const nameRef = React.useRef<HTMLInputElement>(null);
   React.useEffect(() => {
-    if (initialSavedAt !== null) announce("Profile saved.");
+    if (initialSavedAt === null) return;
+    announce("Profile saved.");
+    // The button that was pressed went with the old page, and focus with it.
+    if (document.activeElement === document.body) nameRef.current?.focus();
   }, []);
 
   // Follow the stored draft, but never over edits the user has not saved.
@@ -319,7 +322,7 @@ export default function ProfileEditor({
     if (!validation.profile) {
       setContext((prev) => ({
         ...prev,
-        error: "Resolve the profile validation errors before saving.",
+        error: "Correct the marked settings before saving.",
       }));
       return;
     }
@@ -375,28 +378,26 @@ export default function ProfileEditor({
     }));
   }
 
-  function renderMessageBar(): React.ReactNode {
+  function renderMessage(): React.ReactNode {
     if (error) {
       // Assertive: a refused save needs immediate attention.
       return (
-        <MessageBar intent="error" role="alert">
+        <Notice intent="error" role="alert">
           <span data-testid="profile-editor-error">{error}</span>
-        </MessageBar>
+        </Notice>
       );
     }
     if (savedMessage !== null) {
       return (
-        <MessageBar intent="success">
+        <Notice intent="success">
           <span data-testid="profile-editor-success">{savedMessage}</span>
-        </MessageBar>
+        </Notice>
       );
     }
     return null;
   }
 
-  const revision: Revision = baseProfile.revision;
   const hasHistory = history.length > 0;
-  const historyCount = history.length;
   const saveSummaryId = "profile-editor-save-summary";
 
   return (
@@ -411,22 +412,17 @@ export default function ProfileEditor({
         a page header that is the one the navigation and the tests address. The
         page owns the heading; a component embedded in it does not add another.
       */}
-      <p className="tf-sub">{SECTION_COPY["deterministicStyle.editor"].thesis}</p>
 
       {recordId === null ? (
-        <MessageBar intent="info">
-          This profile is not saved yet. Edit its name or a rule to enable Save draft; saving
-          creates and activates it.
-        </MessageBar>
+        <Notice intent="info">
+          This profile is not saved yet. Change its name or a setting, then save it.
+        </Notice>
       ) : null}
 
-      {renderMessageBar()}
+      {renderMessage()}
 
       {derivedDirty ? (
-        <MessageBar intent="warning">
-          Unsaved changes. Resetting, restoring, switching, or starting another profile will discard
-          them.
-        </MessageBar>
+        <Notice intent="warning">Unsaved changes. Save them before you switch profile.</Notice>
       ) : null}
 
       {/*
@@ -448,7 +444,7 @@ export default function ProfileEditor({
       </div>
 
       <div className="tf-editor-actions tf-editor-actions-spaced">
-        <Field label="Saved profiles" hint="Selecting a saved profile makes it active for review.">
+        <Field label="Saved profiles">
           <Dropdown
             value={profiles.find((item) => item.id === baseProfile.id)?.name ?? ""}
             selectedOptions={[baseProfile.id]}
@@ -467,51 +463,17 @@ export default function ProfileEditor({
           </Dropdown>
         </Field>
         <Field label="Profile name" required validationMessage={fieldErrors.name ?? ""}>
-          <Input value={values.name} onChange={(_event, data) => patch({ name: data.value })} />
-        </Field>
-        <Field label="Revision" hint="Assigned automatically when a draft is saved.">
-          <Input disabled readOnly value={formatRevision(revision)} />
+          <Input
+            input={{ ref: nameRef }}
+            value={values.name}
+            onChange={(_event, data) => patch({ name: data.value })}
+          />
         </Field>
       </div>
 
-      {/*
-        One place that talks about revisions.
-
-        The revision number, the count of recorded revisions, and the history
-        list were three separate statements of the same fact, in three places,
-        with the count and the number disagreeing in wording. They are now one
-        disclosure: the sentence carries the state, the list carries the
-        history, and the field above carries the number.
-      */}
-      <p className="tf-sub tf-editor-note">
-        {hasHistory
-          ? `${historyCount} revision(s) recorded. Saving assigns the next revision.`
-          : "No revisions yet — save to record the first revision."}
-      </p>
       {hasHistory && (
         <RevisionHistoryDisclosure history={history} onRestore={restoreHistorySnapshot} />
       )}
-
-      {/*
-        Measured style and Semantic style are not shown here.
-
-        Both were rendered as read-only definition lists, which made the
-        deterministic tab look like it owned a semantic profile and a metrics
-        view it cannot edit and does not own. The Semantic tab displays the
-        measured values and hosts the editable semantic editor; the Governance
-        Policy tab decides which rules may be applied without asking.
-
-        The values are still carried, not dropped: `buildCandidate` spreads
-        `baseProfile`, so a deterministic edit here cannot reset the learned
-        tone, voice, vocabulary or metrics. This note says so, because a
-        section that disappeared with no explanation reads as data loss.
-      */}
-      <p className="tf-sub tf-editor-note">
-        {baseProfile.sourceSampleIds.length === 0
-          ? "No samples linked."
-          : `${baseProfile.sourceSampleIds.length} sample(s) linked.`}{" "}
-        Measured style and semantic style are on the Semantic tab; saving here changes neither.
-      </p>
 
       {/*
         Spec §21. The four deterministic sections as collapsible blocks, each
@@ -567,9 +529,7 @@ export default function ProfileEditor({
 
       <StickyActionBar
         summaryId={saveSummaryId}
-        summary={
-          derivedDirty ? "Saving assigns the next draft revision." : "No unsaved changes to save."
-        }
+        summary={derivedDirty ? "Unsaved changes." : "No unsaved changes to save."}
       >
         <Button
           appearance="primary"

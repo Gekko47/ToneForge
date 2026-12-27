@@ -1,13 +1,5 @@
 import React from "react";
-import {
-  Button,
-  Checkbox,
-  Dropdown,
-  Field,
-  Input,
-  MessageBar,
-  Option,
-} from "@fluentui/react-components";
+import { Button, Checkbox, Dropdown, Field, Input, Option } from "@fluentui/react-components";
 import { v4 as uuidv4 } from "uuid";
 import {
   GOVERNANCE_RULE_SOURCES,
@@ -21,7 +13,7 @@ import { updateGovernancePolicy } from "../../core/state/persistence";
 import { useConfirmDialog } from "./common/ConfirmDialog";
 import { useToaster } from "./common/useToast";
 import { NoteCheckSwitch } from "./NoteCheckSwitch";
-import { SECTION_COPY } from "../copy/sectionCopy";
+import { Notice } from "./common/Notice";
 
 /**
  * Authoring for the normative half of the policy contract.
@@ -237,16 +229,16 @@ const MANDATORY_SCOPE_FLAGS: ReadonlyArray<{ scope: MandatoryScope; label: strin
 
 const SOURCE_LABEL: Readonly<Record<(typeof GOVERNANCE_RULE_SOURCES)[number], string>> = {
   typography: "Typography",
-  "language.terminology.preferred": "Preferred terminology",
+  "language.terminology.preferred": "Preferred terms",
   formatting: "Formatting",
-  semantic: "Semantic",
+  semantic: "Tone",
   protection: "Protection",
 };
 
 const SEVERITY_OPTIONS = [
-  { key: "mandatory", text: "Mandatory — blocks apply until reviewed" },
-  { key: "advisory", text: "Advisory — reported, not blocked" },
-  { key: "informational", text: "Informational — reported only" },
+  { key: "mandatory", text: "Must be reviewed before any change" },
+  { key: "advisory", text: "Reported" },
+  { key: "informational", text: "Reported for information" },
 ];
 
 interface RuleDraft {
@@ -450,11 +442,11 @@ export default function GovernancePolicySection({
         scope: draft.scope,
       });
       onPolicySaved(next);
-      setSavedAt(`Policy saved as version ${next.version}.`);
-      // The durable MessageBar below keeps the version visible; the toast is the
+      setSavedAt(`Protection saved.`);
+      // The durable message below keeps the version visible; the toast is the
       // transient confirmation (spec §20, ADR-0133) and its narration routes through
       // the pane's one shell live region, so the save is spoken once.
-      notify(`Policy saved as version ${next.version}.`, "success");
+      notify(`Protection saved.`, "success");
       setError(null);
     } catch (caught: unknown) {
       setError(caught instanceof Error ? caught.message : String(caught));
@@ -466,9 +458,6 @@ export default function GovernancePolicySection({
       {dialog}
       {toaster}
       <h2 id="governance-policy-heading">Protection</h2>
-      <p className="tf-sub">
-        Version {policy.version}. {SECTION_COPY["governance.policy"].thesis}
-      </p>
 
       {/*
         Why Save is disabled, and what went wrong last time, above the fields
@@ -479,20 +468,17 @@ export default function GovernancePolicySection({
         success line stays with the actions: that one is feedback about the press,
         not a condition on the form.
       */}
-      {problem !== null && <MessageBar intent="warning">{problem}</MessageBar>}
+      {problem !== null && <Notice intent="warning">{problem}</Notice>}
       {error !== null && (
         // Assertive: a refused policy save needs immediate attention.
-        <MessageBar intent="error" role="alert">
+        <Notice intent="error" role="alert">
           {error}
-        </MessageBar>
+        </Notice>
       )}
 
       <section aria-labelledby="policy-rules-heading">
         <h3 id="policy-rules-heading">Rules</h3>
-        <p className="tf-sub">{SECTION_COPY["governance.rules"].thesis}</p>
-        {draft.rules.length === 0 && (
-          <p className="tf-sub">No rules. Findings are planned from the learned profile alone.</p>
-        )}
+        {draft.rules.length === 0 && <p className="tf-sub">No rules yet.</p>}
         {draft.rules.map((rule) => (
           <div key={rule.id} className="tf-settings-section" aria-label={`Rule for ${rule.source}`}>
             <Field label="Applies to">
@@ -547,7 +533,7 @@ export default function GovernancePolicySection({
               </Dropdown>
             </Field>
             <Checkbox
-              label="Auto-fix findings in this category"
+              label="Offer a fix"
               checked={rule.autoFix}
               onChange={(_event, data) => patchRule(rule.id, { autoFix: data.checked === true })}
             />
@@ -573,8 +559,7 @@ export default function GovernancePolicySection({
       */}
 
       <section aria-labelledby="policy-protection-heading">
-        <h3 id="policy-protection-heading">Protection</h3>
-        <p className="tf-sub">{SECTION_COPY["governance.protection"].thesis}</p>
+        <h3 id="policy-protection-heading">Never change</h3>
         <NoteCheckSwitch
           checked={draft.scope.checkNotesAgainstText}
           onChange={(checked) =>
@@ -594,18 +579,17 @@ export default function GovernancePolicySection({
               onChange={(_event, data) => toggleProtection(flag.key, data.checked === true)}
             />
             <p id={`policy-protection-detail-${flag.key}`} className="tf-sub">
-              {flag.safetyCritical ? <strong>Safety-critical. </strong> : null}
+              {flag.safetyCritical ? <strong>Important. </strong> : null}
               {flag.detail}
             </p>
           </div>
         ))}
         {pendingProtection !== null && (
           <div>
-            <MessageBar intent="warning">
+            <Notice intent="warning">
               {PROTECTION_FLAGS.find((flag) => flag.key === pendingProtection)?.label} will be
-              switched off for every scan. Content of this kind may be changed by a previewed,
-              applied plan.
-            </MessageBar>
+              turned off. ToneForge may then offer to change text of this kind.
+            </Notice>
             <Button appearance="primary" onClick={confirmProtection}>
               Yes, turn it off
             </Button>
@@ -615,8 +599,7 @@ export default function GovernancePolicySection({
       </section>
 
       <section aria-labelledby="policy-scope-heading">
-        <h3 id="policy-scope-heading">Analysis scope</h3>
-        <p className="tf-sub">{SECTION_COPY["governance.scope"].thesis}</p>
+        <h3 id="policy-scope-heading">What is checked</h3>
         {SCOPE_FLAGS.filter((flag) => !flag.widens).map((flag) => (
           <Checkbox
             key={flag.key}
@@ -638,8 +621,7 @@ export default function GovernancePolicySection({
             }
           />
         ))}
-        <h4>Must be checked before Apply</h4>
-        <p className="tf-sub">{SECTION_COPY["governance.mandatory"].thesis}</p>
+        <h4>Must be read before any change</h4>
         {/*
           A row whose scope is excluded carries a *disabled* checkbox, and a
           disabled control can be neither hovered nor focused — so the `title`
@@ -673,8 +655,7 @@ export default function GovernancePolicySection({
               />
               {inScope ? null : (
                 <p id={reasonId} className="tf-sub">
-                  Not in the analysis scope; turn on <strong>{scopeLabelFor(entry.scope)}</strong>{" "}
-                  above.
+                  Not checked. Turn on <strong>{scopeLabelFor(entry.scope)}</strong> above.
                 </p>
               )}
             </div>
@@ -682,10 +663,10 @@ export default function GovernancePolicySection({
         })}
       </section>
 
-      {savedAt !== null && <MessageBar intent="success">{savedAt}</MessageBar>}
+      {savedAt !== null && <Notice intent="success">{savedAt}</Notice>}
       <div className="tf-settings-actions">
         <Button appearance="primary" onClick={save} disabled={!dirty || problem !== null}>
-          Save governance policy
+          Save protection
         </Button>
         <Button
           onClick={() => {

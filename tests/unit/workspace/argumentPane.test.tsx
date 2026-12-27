@@ -94,7 +94,6 @@ function Pane({ report }: { report: ConsistencyReport | null }): React.ReactNode
         onConsistencyResult={vi.fn()}
         lens="substance"
         hasProfile={false}
-        onOpenProfile={vi.fn()}
         onOpenSettings={vi.fn()}
       />
     </AnnouncementProvider>

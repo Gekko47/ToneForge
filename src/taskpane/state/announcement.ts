@@ -64,7 +64,7 @@ export function deriveAnnouncement(input: AnnouncementInput): string | null {
     return "Word is not reachable, so the document cannot be read. Open the document in Word and try again.";
   }
   if (input.error !== null && input.error.length > 0) {
-    return `Scan failed: ${input.error}`;
+    return `The check did not finish. ${input.error}`;
   }
   // The review message outranks the apply message because the two are not
   // simultaneous in practice: an apply result is a terminal outcome the user has

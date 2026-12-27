@@ -1,7 +1,6 @@
 /** The pane header for each destination (ADR-0138), from state the pane holds. */
 import React from "react";
 import type { PersistedState } from "../../core/state/persistence";
-import { hostReadinessMessage } from "../settings/applyReadiness";
 import type { SetupStatus } from "../setupStatus";
 import { placeLabel, type TaskPaneDestination } from "../routes";
 import type { WorkspaceSummary } from "../workspace/useWorkspaceShellState";
@@ -35,8 +34,6 @@ interface PaneHeaderData {
   workspace: WorkspaceSummary | null;
   onNavigate: (destination: TaskPaneDestination) => void;
   governanceMarkers: readonly PaneMarker[];
-  trackedEditingEnabled: boolean;
-  selectionChars: number | null;
 }
 
 /**
@@ -63,7 +60,6 @@ export function buildPaneHeader(data: PaneHeaderData): React.ReactNode {
         <PaneHeader
           title={title}
           markers={semanticReviewHeaderMarkers({
-            selectionChars: data.selectionChars,
             providerConfigured,
           })}
           actions={
@@ -114,38 +110,8 @@ export function buildPaneHeader(data: PaneHeaderData): React.ReactNode {
       );
     case "governance-policy":
       return <PaneHeader title={title} markers={data.governanceMarkers} />;
-    case "llm-settings": {
-      const blocked = data.setup.items.find((item) => item.id === "llmProvider")?.blocked ?? null;
-      return (
-        <PaneHeader
-          title={title}
-          {...(providerConfigured
-            ? { status: { label: "Ready" as const, title: "An AI provider is connected." } }
-            : {})}
-          warning={
-            blocked === null
-              ? null
-              : { tone: "warning", title: "No provider connected", body: blocked }
-          }
-        />
-      );
-    }
+    case "llm-settings":
     case "general-settings":
-      return (
-        <PaneHeader
-          title={title}
-          warning={
-            data.trackedEditingEnabled
-              ? null
-              : {
-                  tone: "warning",
-                  title: "Tracked editing is off",
-                  body: hostReadinessMessage({ trackedEditingEnabled: false, capabilities: null })
-                    .message,
-                }
-          }
-        />
-      );
     case "troubleshooting":
       return <PaneHeader title={title} />;
   }

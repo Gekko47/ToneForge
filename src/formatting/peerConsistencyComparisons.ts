@@ -107,7 +107,7 @@ export function compareParagraphProperties(
             category: PEER_CONSISTENCY_CATEGORIES[peerClass.kind],
             range: paragraphRange(member.item),
             target: paragraphTarget(member.item),
-            message: `This paragraph's ${definition.label} is ${displayScalar(member.value)} while the other peers use ${displayScalar(dominantMember.value)}.`,
+            message: `This paragraph's ${definition.label} is ${displayScalar(member.value)} but similar paragraphs use ${displayScalar(dominantMember.value)}.`,
             evidence: member.item.text ?? "",
             nodeIds: member.item.nodeId === undefined ? [] : [member.item.nodeId],
             profileSuffix: definition.key,

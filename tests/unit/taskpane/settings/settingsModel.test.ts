@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   applyLlmDraft,
   isLlmDraftDirty,
-  markDirty,
-  markSaved,
   normalizeLlmDraft,
   toLlmDraft,
   validateBrokerBaseUrl,
@@ -93,13 +91,5 @@ describe("settings model", () => {
     expect(validateOpenRouterBaseUrl("https://openrouter.ai/api/v1?")).toContain("query");
     expect(validateOpenRouterBaseUrl("https://openrouter.ai/api/v1#")).toContain("query");
     expect(validateOpenRouterBaseUrl("https://user:pass@openrouter.ai/api/v1")).toContain("query");
-  });
-
-  it("keeps section status transitions free of stale flags", () => {
-    expect(markDirty()).toEqual({ dirty: true, error: null, savedAt: null });
-    const saved = markSaved();
-    expect(saved.dirty).toBe(false);
-    expect(saved.error).toBeNull();
-    expect(typeof saved.savedAt).toBe("string");
   });
 });

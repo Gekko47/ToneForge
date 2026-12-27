@@ -47,7 +47,7 @@ export default function GovernancePolicy({
       {context.record === null || policy === null ? (
         <section aria-labelledby="governance-empty-heading">
           <h2 id="governance-empty-heading">No profile yet</h2>
-          <p className="tf-sub">Add a style profile to set what is protected.</p>
+          <p className="tf-sub">Protection is part of a profile.</p>
           <Button appearance="primary" onClick={onOpenProfile}>
             Add a profile
           </Button>

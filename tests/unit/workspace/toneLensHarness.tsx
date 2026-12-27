@@ -65,7 +65,6 @@ export function ToneHost(): React.ReactNode {
           page="tone"
           hasProfile={false}
           onNavigate={() => undefined}
-          onOpenProfile={() => undefined}
           onOpenSettings={() => undefined}
         />
       </WorkspaceStoreProvider>

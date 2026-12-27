@@ -10,7 +10,7 @@ import { deriveSemanticAnnouncement } from "../state/semanticAnnouncement";
 import { useShellAnnouncementOnChange } from "../shell/announcementContext";
 import { readSelectionScope, type SelectionScope } from "../../word/selectionScope";
 import { stopWatchingDocumentSelection, watchDocumentSelection } from "../../word/selectionWatcher";
-import { watchTaskpaneVisibility } from "../../shared/office/taskpaneVisibility";
+import { usePaneVisibility } from "../state/usePaneVisibility";
 import { reviewSemanticSelection } from "../../analysis/semantic/semanticReviewEngine";
 import {
   advanceSession,
@@ -260,21 +260,8 @@ export default function SemanticReview({
    * text is completing the gesture they started, not starting work they did not
    * ask for.
    *
-   * Two arrivals, because there are two states the pane can be in:
-   *
-   * 1. **A fresh pane**, which happens when none was open. Its mount *is* the
-   *    arrival, so it reads once here.
-   * 2. **A pane already open**, which Office re-raises rather than recreating
-   *    (Microsoft: commands sharing a `TaskpaneId` keep "the pane container
-   *    remain open"). Its `onVisibilityModeChanged` is the arrival, and it is the
-   *    only signal that fires here \u2014 a task pane command writes no instruction
-   *    and no channel is involved, which matters because `localStorage` is blocked
-   *    on the host that reported the problem (ADR-0106).
-   *
-   * Both call the same `readSelection` as **Use current selection**, which
-   * already handles a dragged selection and a caret expanded to its paragraph
-   * (ADR-0105, verified in a real Word). This is that working code invoked at the
-   * right moment \u2014 not new capability.
+   * Opening this page is one arrival. The other is the pane being shown again with this
+   * page already open, because closing the pane does not unload it (ADR-0193).
    *
    * **A paid-for review is never discarded to satisfy an arrival.** If a proposal
    * is on screen the re-read is skipped, for the same reason the caret watcher
@@ -286,26 +273,12 @@ export default function SemanticReview({
     // render the user did not ask for.
   }, []);
 
-  React.useEffect(() => {
-    let active = true;
-    let removeVisibilityHandler: (() => Promise<void>) | null = null;
-
-    void watchTaskpaneVisibility(() => {
-      // A paid-for review is never discarded to satisfy an arrival, for the same
-      // reason the caret watcher skips it below.
-      if (!active || heldResult.current !== null) return;
-      void readSelection();
-    }).then((remove) => {
-      // `null` means the host has no such event, so there is nothing to remove.
-      if (!active) void remove?.();
-      else removeVisibilityHandler = remove;
-    });
-
-    return () => {
-      active = false;
-      void removeVisibilityHandler?.();
-    };
-  }, []);
+  usePaneVisibility({
+    onShown: () => {
+      // A review already paid for stays, as it does when the caret moves.
+      if (heldResult.current === null) void readSelection();
+    },
+  });
 
   /**
    * Whether a review is currently on screen, readable from a stale closure.
@@ -787,7 +760,7 @@ export default function SemanticReview({
         shell's live region (ADR-0062), and an assertive error carries
         `role="alert"` here because it is an interruption rather than a status.
       */}
-      {announcement !== null && (
+      {announcement !== null && (status !== null || error !== null) && (
         <p
           className={announcement.assertive ? "tf-error" : "tf-sub"}
           role={announcement.assertive ? "alert" : undefined}

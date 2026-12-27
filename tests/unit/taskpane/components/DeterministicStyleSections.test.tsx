@@ -189,7 +189,7 @@ describe("the Language section sub-division (UX-4)", () => {
       "Units",
       "Time",
       "List consistency",
-      "Delimiter pairing",
+      "Paired quotes and brackets",
     ]);
   });
 
@@ -692,7 +692,7 @@ describe("DeterministicStyleSections", () => {
   it("carries the structure toggles into the change callback", async () => {
     const { onChange } = renderSections(CAPABLE);
     const user = userEvent.setup();
-    const toggle = within(screen.getByLabelText("Deterministic style sections")).getByLabelText(
+    const toggle = within(screen.getByLabelText("Style settings")).getByLabelText(
       "Report empty headings",
     );
     await user.click(toggle);
@@ -1007,7 +1007,7 @@ describe("DeterministicStyleSections", () => {
       flagTabs: "Compare tabs against the document",
       nonBreakingSpace: "A non-breaking space is",
       normaliseWhitespace: "Compare runs of spaces against the document",
-      slashSpacing: "Around a solidus",
+      slashSpacing: "Around a slash (/)",
       singleQuotes: "Single quotes",
       spaceAfterHyphen: "Compare spaces inside a hyphenated compound against the document",
       spaceBeforeParenthesis: "Compare a space before an opening bracket against the document",
@@ -1071,7 +1071,7 @@ describe("DeterministicStyleSections", () => {
       await selectDropdownOption("A non-breaking space is", /preserve/i);
       expect(last(onChange).typography.nonBreakingSpace).toBe("preserve");
 
-      await selectDropdownOption("Around a solidus", /spaced/i);
+      await selectDropdownOption("Around a slash (/)", /spaced/i);
       expect(last(onChange).typography.slashSpacing).toBe("spaced");
 
       fireEvent.click(

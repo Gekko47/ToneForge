@@ -9,6 +9,7 @@ export {
   type ToneForgeStatus,
 } from "./StatusBadge";
 export { ErrorState, type ErrorStateProps } from "./ErrorState";
+export { Notice, type NoticeProps, type NoticeIntent } from "./Notice";
 export { LoadingState, type LoadingStateProps } from "./LoadingState";
 export { StickyActionBar, type StickyActionBarProps } from "./StickyActionBar";
 export { DiffCardList, type DiffCardListProps, type DiffCardListChange } from "./DiffCardList";

@@ -135,7 +135,7 @@ describe("tracked editing preparation", () => {
       .mockResolvedValueOnce({ ...FULL_CAPABILITIES, supportsRangedReplacement: false });
 
     const revisions = await prepareTrackedEditing([makeChange()]);
-    expect(revisions.error).toContain("revision capability");
+    expect(revisions.error).toContain("cannot track");
     expect(STAGE_01_PASSED).toBe(false);
 
     const operation = await prepareTrackedEditing([makeChange()]);
@@ -150,7 +150,7 @@ describe("tracked editing preparation", () => {
 
     const result = await prepareTrackedEditing([]);
 
-    expect(result.error).toContain("No changes were supplied");
+    expect(result.error).toContain("nothing to change");
     expect(STAGE_01_PASSED).toBe(false);
   });
 
@@ -161,7 +161,7 @@ describe("tracked editing preparation", () => {
     const result = await prepareTrackedEditing([makeChange()]);
 
     expect(probe).not.toHaveBeenCalled();
-    expect(result.error).toContain("Tracked editing is disabled");
+    expect(result.error).toContain("Changes are switched off");
   });
 
   it("does not arm for a section or multi-paragraph range", async () => {
@@ -196,7 +196,7 @@ describe("tracked editing preparation", () => {
 
     const result = await prepareTrackedEditing([makeChange()]);
 
-    expect(result.error).toContain("could not be probed");
+    expect(result.error).toContain("could not be checked");
     expect(result.capabilities).toBeNull();
     expect(STAGE_01_PASSED).toBe(false);
   });

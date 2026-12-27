@@ -1,6 +1,7 @@
 /** What has changed since an earlier report the author picks (SB-22). */
 import React, { useRef } from "react";
 import { Button, mergeClasses } from "@fluentui/react-components";
+import { useShellAnnouncementOnChange } from "../../shell/announcementContext";
 import { useSheetStyles } from "./sheetStyles";
 
 export interface ChangeRow {
@@ -37,6 +38,7 @@ export default function EarlierReport({
 }: EarlierReportProps): React.ReactNode {
   const styles = useSheetStyles();
   const input = useRef<HTMLInputElement>(null);
+  useShellAnnouncementOnChange(notes.length === 0 ? null : notes.join(" "));
   const said = (when: string, { text, section }: ChangeRow["before"]): React.ReactNode => (
     <div>
       <p className={styles.note}>{section === "" ? when : `${when}: ${section}`}</p>
@@ -83,7 +85,7 @@ export default function EarlierReport({
             {failure}
           </p>
         )}
-        <div role="status">
+        <div>
           {notes.map((note) => (
             <p key={note} className={styles.note}>
               {note}

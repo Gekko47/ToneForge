@@ -222,7 +222,9 @@ describe("OpenRouterConnectionSettings", () => {
     await user.type(screen.getByLabelText(/OpenRouter API key/i), API_KEY);
     await user.click(screen.getByRole("button", { name: /Connect OpenRouter/i }));
 
-    await waitFor(() => expect(screen.getByText(/local broker is running/i)).toBeVisible());
+    await waitFor(() =>
+      expect(screen.getByText(/connection service on this computer/i)).toBeVisible(),
+    );
     // An internal address is not something the user can act on, so it is not
     // put on screen.
     expect(screen.queryByText(/ECONNREFUSED/)).not.toBeInTheDocument();
@@ -309,9 +311,7 @@ describe("OpenRouterConnectionSettings", () => {
 
     await user.click(screen.getByRole("button", { name: /Disconnect OpenRouter/i }));
 
-    expect(
-      await screen.findByText(/cannot be undone without entering the API key again/i),
-    ).toBeVisible();
+    expect(await screen.findByText(/you will need your api key/i)).toBeVisible();
   });
 
   it("clears the persisted connection on disconnect", async () => {

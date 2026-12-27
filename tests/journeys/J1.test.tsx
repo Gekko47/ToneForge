@@ -36,7 +36,6 @@ function JourneyHost(): React.ReactNode {
           page="workspace"
           hasProfile={false}
           onNavigate={vi.fn()}
-          onOpenProfile={vi.fn()}
           onOpenSettings={vi.fn()}
         />
       </WorkspaceStoreProvider>
@@ -56,8 +55,8 @@ describe("J1 — first useful Style result", () => {
     const counter = countUserEvents();
     render(<JourneyHost />);
 
-    expect(await screen.findByText(/This date is ambiguous/)).toBeInTheDocument();
-    expect(screen.getByText(/Showing consistency checks only/)).toBeInTheDocument();
+    expect(await screen.findByText(/could be read day first/)).toBeInTheDocument();
+    expect(screen.getByText(/Showing checks within this document only/)).toBeInTheDocument();
     expect(screen.getAllByRole("listitem").length).toBeGreaterThanOrEqual(1);
     expect(counter.count).toBe(0);
   });
@@ -71,15 +70,14 @@ describe("J1 — first useful Style result", () => {
             page="review"
             hasProfile={false}
             onNavigate={vi.fn()}
-            onOpenProfile={vi.fn()}
             onOpenSettings={vi.fn()}
           />
         </WorkspaceStoreProvider>
       </AnnouncementProvider>,
     );
 
-    expect(await screen.findByText(/This date is ambiguous/)).toBeInTheDocument();
-    expect(screen.getByText(/Showing consistency checks only/)).toBeInTheDocument();
+    expect(await screen.findByText(/could be read day first/)).toBeInTheDocument();
+    expect(screen.getByText(/Showing checks within this document only/)).toBeInTheDocument();
     expect(document.querySelectorAll('[data-page="workspace"]').length).toBe(1);
     expect(document.querySelector('[data-page="review"]')).toBeNull();
     expect(screen.getAllByRole("tablist")).toHaveLength(1);

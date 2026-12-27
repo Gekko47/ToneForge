@@ -35,7 +35,7 @@ describe("semanticGate", () => {
       (["review", "regenerate", "apply", "keep-original", "learn"] as const).forEach((action) => {
         const gate = semanticGate({ ...READY, consent: false }, action);
         expect(gate.allowed).toBe(false);
-        expect(gate.blocker).toMatch(/consent/i);
+        expect(gate.blocker).toMatch(/allow selection|not allowed/i);
         expect(gate.remedy).toEqual({ destination: "llm-settings", label: "Open AI settings" });
       });
     });

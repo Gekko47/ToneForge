@@ -1,54 +1,37 @@
 import React from "react";
 import { Dropdown, Field, Option } from "@fluentui/react-components";
 import { useTheme, type ThemePreference } from "../theme";
-import {
-  INITIAL_SECTION_STATUS,
-  markDirty,
-  markSaved,
-  type SectionStatus,
-} from "../settings/settingsModel";
-import { SECTION_COPY } from "../copy/sectionCopy";
-import SettingsSectionCard from "./SettingsSectionCard";
+
+const THEMES: Record<ThemePreference, string> = {
+  system: "Automatic",
+  light: "Light",
+  dark: "Dark",
+};
 
 /** Appearance only. No document or provider behaviour is affected here. */
 export default function StylingSettingsSection(): React.ReactNode {
-  const { themePreference: committed, setThemePreference } = useTheme();
-  const [draft, setDraft] = React.useState<ThemePreference>(committed);
-  const [status, setStatus] = React.useState<SectionStatus>(INITIAL_SECTION_STATUS);
-  const dirty = status.dirty || draft !== committed;
-
+  const { themePreference, setThemePreference } = useTheme();
   return (
-    <SettingsSectionCard
-      title="Styling"
-      description={SECTION_COPY["settings.styling"].thesis}
-      status={{ ...status, dirty }}
-      saveLabel="Save styling"
-      onSave={() => {
-        setThemePreference(draft);
-        setStatus(markSaved());
-      }}
-      onCancel={() => {
-        setDraft(committed);
-        setStatus(INITIAL_SECTION_STATUS);
-      }}
-    >
+    <section className="tf-settings-section" aria-labelledby="styling-heading">
+      <h2 id="styling-heading">Appearance</h2>
       <Field label="Theme">
         <Dropdown
-          value={draft === "system" ? "Use system setting" : draft === "light" ? "Light" : "Dark"}
-          selectedOptions={[draft]}
+          value={THEMES[themePreference]}
+          selectedOptions={[themePreference]}
           onOptionSelect={(_event, data) => {
             const value = data.optionValue;
             if (value === "system" || value === "light" || value === "dark") {
-              setDraft(value);
-              setStatus(markDirty());
+              setThemePreference(value);
             }
           }}
         >
-          <Option value="system">Use system setting</Option>
-          <Option value="light">Light</Option>
-          <Option value="dark">Dark</Option>
+          {(["system", "light", "dark"] as const).map((key) => (
+            <Option key={key} value={key}>
+              {THEMES[key]}
+            </Option>
+          ))}
         </Dropdown>
       </Field>
-    </SettingsSectionCard>
+    </section>
   );
 }

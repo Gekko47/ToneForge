@@ -62,7 +62,7 @@ describe("the troubleshooting registry", () => {
     // rest of the document is clean, which is exactly the wrong conclusion.
     const notes = diagnoseSituation(healthy({ coverage: { complete: false } as never }));
     expect(notes[0]?.id).toBe("coverage-incomplete");
-    expect(notes[0]?.cause).toMatch(/unknown subset/i);
+    expect(notes[0]?.cause).toMatch(/more findings than you see/i);
   });
 
   it("reports every situation that is actually true, not just the first", () => {
@@ -95,7 +95,7 @@ describe("the troubleshooting registry", () => {
     expect(notes.map((note) => note.id)).not.toContain("accept-blocked");
   });
 
-  it("reports a missing semantic profile, which also greys out the ribbon button", () => {
+  it("reports a missing tone profile", () => {
     const notes = diagnoseSituation(healthy({ semanticProfileActive: false }));
     expect(notes[0]?.id).toBe("no-semantic-profile");
   });
@@ -115,7 +115,7 @@ describe("the troubleshooting registry", () => {
     // already configured.
     const notes = diagnoseSituation(healthy({ rawTextConsent: false }));
     expect(notes[0]?.id).toBe("no-raw-text-consent");
-    expect(notes[0]?.cause).toMatch(/switched off/i);
+    expect(notes[0]?.cause).toMatch(/not allowed to send/i);
   });
 
   it("does not blame consent when a provider or a profile is missing too", () => {
@@ -169,16 +169,16 @@ describe("the troubleshooting registry", () => {
       expect(note.remedyTarget.label).toMatch(/→/);
     });
     expect(notes.map((note) => note.remedyTarget.label)).toEqual([
-      "Settings → General → Scanning → Scan automatically as the document changes",
-      "Settings → General → Tracked editing → Allow ToneForge to apply tracked changes",
+      "Settings → General → Checking → Check as I type",
+      "Settings → General → Tracked changes → Let ToneForge change the document",
       "Full review → Accept",
-      "Profile → Tone → Create empty profile",
-      "Settings → AI → General LLM → Connect OpenRouter",
-      "Settings → Help → Analysis coverage diagnostics",
+      "Profile → Tone → Start blank",
+      "Settings → AI → AI connection → Connect OpenRouter",
+      "Settings → Help → What was read",
       "Selection → Use current selection",
       "Selection → Use current selection, then narrow the selection in Word",
       "Selection → Regenerate review",
-      "Settings → AI → General LLM → Connect OpenRouter",
+      "Settings → AI → AI connection → Connect OpenRouter",
       "ToneForge ribbon tab → Selection",
       "Selection → Use current selection, then select the whole paragraph in Word",
     ]);
@@ -310,7 +310,7 @@ describe("the troubleshooting registry", () => {
     // Selected by id: a missing provider is its own note and is reported first.
     const noModelNote = noModel.find((note) => note.id === "consistency-review-partial");
     expect(noModelNote?.remedyTarget.label).toBe(
-      "Settings → AI → General LLM → Connect OpenRouter",
+      "Settings → AI → AI connection → Connect OpenRouter",
     );
 
     const bounded = diagnoseSituation(
@@ -378,11 +378,9 @@ describe("the troubleshooting registry", () => {
     );
     const note = notes.find((n) => n.id === "decision-role-unbound");
     expect(note).toBeDefined();
-    expect(note?.remedyTarget.label).toBe(
-      "Settings → AI → Consistency decision LLM → Connect OpenRouter",
-    );
+    expect(note?.remedyTarget.label).toBe("Settings → AI → Second AI model → Connect OpenRouter");
     // The deterministic results are complete; the note must not imply otherwise.
-    expect(note?.cause).toMatch(/deterministic results are complete/i);
+    expect(note?.cause).toMatch(/other findings are complete/i);
   });
 
   it("distinguishes the general-model fallback from an unbound role", () => {
@@ -463,8 +461,8 @@ describe("the troubleshooting registry", () => {
     );
     const note = notes.find((n) => n.id === "decision-parse-failed");
     expect(note).toBeDefined();
-    expect(note?.remedyTarget.label).toBe("Settings → AI → Consistency decision LLM → Model");
-    expect(note?.cause).toMatch(/not valid JSON/i);
+    expect(note?.remedyTarget.label).toBe("Settings → AI → Second AI model → Model");
+    expect(note?.cause).toMatch(/did not answer in the form/i);
   });
 
   it("says nothing about the context menu before the probe has run", () => {
@@ -480,10 +478,10 @@ describe("the troubleshooting registry", () => {
     expect(notes[0]?.remedy).toMatch(/ribbon/i);
     // A note implying a missing menu is fixable inside the add-in sends the
     // user looking for a control that does not exist.
-    expect(notes[0]?.remedy).toMatch(/no control in ToneForge turns the context menu on/i);
+    expect(notes[0]?.remedy).toMatch(/no setting in ToneForge changes this/i);
     // The probe establishes that one API is unavailable, not what happened to
     // the manifest entries, so the note reports only the former.
-    expect(notes[0]?.cause).toMatch(/Office\.contextMenu\.requestUpdate/);
+    expect(notes[0]?.cause).toMatch(/right-click menu/);
     expect(notes[0]?.cause).not.toMatch(/manifest/i);
   });
 

@@ -9,7 +9,6 @@ import { TASKPANE_DESTINATIONS, placeLabel } from "../../../../src/taskpane/rout
 import {
   consumeTaskpaneTarget,
   setTaskpaneTarget,
-  TASKPANE_NAVIGATION_KEY,
 } from "../../../../src/shared/office/taskpaneNavigation";
 
 const mocks = vi.hoisted(() => ({
@@ -213,7 +212,7 @@ describe("Dashboard profile resolution", () => {
 
     await findPlace("Full review");
     expect(screen.queryByRole("heading", { name: "Settings" })).not.toBeInTheDocument();
-    expect(window.localStorage.getItem(TASKPANE_NAVIGATION_KEY)).toBeNull();
+    expect(consumeTaskpaneTarget()).toBeNull();
     const regions = document.querySelectorAll('[data-shell-announcement="true"]');
     expect(regions).toHaveLength(1);
     expect(regions[0]).toBe(regionBefore);

@@ -19,29 +19,27 @@ export const AI_FEATURES: readonly AiFeatureDescriptor[] = [
   {
     feature: "semanticReview",
     flagKey: "semanticOptIn",
-    title: "Selected-text review",
-    switchLabel: "Allow semantic analysis",
-    disclosure:
-      "Selected-text review sends only the text you select to the configured AI provider.",
-    recordName: "Selected-text review",
+    title: "Selection",
+    switchLabel: "Allow Selection",
+    disclosure: "Selection sends only the text you select to your AI provider.",
+    recordName: "Selection",
   },
   {
     feature: "consistencyReview",
     flagKey: "consistencyReviewConsent",
     title: "Substance",
-    switchLabel: "Allow Consistency Review",
-    disclosure:
-      "Substance sends the whole document to a language model. This consent is separate from Selected-text review and Tone.",
-    recordName: "Substance review",
+    switchLabel: "Allow Substance",
+    disclosure: "Substance sends the whole document to your AI provider.",
+    recordName: "Substance",
   },
   {
     feature: "toneReview",
     flagKey: "toneReviewConsent",
     title: "Tone",
-    switchLabel: "Allow Tone review",
+    switchLabel: "Allow Tone",
     disclosure:
-      "Tone sends eligible document text in batches to the configured AI provider. Results stay in memory for this session only.",
-    recordName: "Tone review",
+      "Tone sends the document text in batches to your AI provider. Results are kept only until ToneForge closes.",
+    recordName: "Tone",
   },
 ];
 
@@ -74,13 +72,13 @@ export function formatConsentDate(at: string): string {
   return `${date.getUTCDate()} ${month} ${date.getUTCFullYear()}`;
 }
 
-/** "Tone review — allowed from the Review panel on 19 Dec 2026" */
+/** "Tone — allowed from Full review on 19 Dec 2026" */
 export function formatConsentRecordLine(
   feature: AiFeature,
   entry: { action: "granted" | "revoked"; at: string; via: "settings" | "run-panel" },
 ): string {
   const elapsed = formatConsentDate(entry.at);
-  const source = entry.via === "run-panel" ? "the Review panel" : "Settings";
+  const source = entry.via === "run-panel" ? "Full review" : "Settings";
   const event =
     entry.action === "granted"
       ? `allowed from ${source}`

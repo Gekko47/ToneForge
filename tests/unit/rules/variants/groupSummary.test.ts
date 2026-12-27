@@ -169,7 +169,7 @@ describe("summariseGroups", () => {
     ]);
     expect(tie.resolutions.find((option) => option.id === "follow_document")).toMatchObject({
       available: false,
-      unavailableReason: "There is no single dominant form to follow",
+      unavailableReason: "The document does not favour one form",
     });
     expect(tie.resolutions.find((option) => option.id === "adopt_form:organization")).toMatchObject(
       {

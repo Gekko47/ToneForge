@@ -314,11 +314,46 @@ passage, a warning and an error were also seen in light, dark and the browser's 
 
 ### Gaps
 
-- **Word itself.** The browser has no document, so a full list of real findings was not seen. The ribbon has not been seen
-  at all, and the add-in must be loaded again before it changes.
-- **The contents of Profile and Settings are the old ones.** They keep older words, helper paragraphs and filled messages.
-- **The Selection button stays grey** until a tone profile exists, as before.
-- **No other person has tried it**, and no screen reader has been used.
+These were open when D1 was first recorded. The next section says which are closed.
+
+## D1 completed: the interface in Word, with a screen reader
+
+On 27 December 2026 the pane was used in Word 16.0 on Windows, with NVDA and the keyboard only, on a sample document of
+321 words with planted differences. No text was sent to a provider and no setting was changed.
+
+### Faults that only Word showed, now corrected
+
+| Fault                                                                                   | Effect before                                     |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| The ToneForge tab was declared as one of Word's own                                     | The tab did not appear                            |
+| The ribbon and the pane were separate pages                                             | Buttons opened a second page or did nothing       |
+| Paragraph positions left out the paragraph mark                                         | Tone and Substance read only the last paragraph   |
+| The document was watched only when a profile was in use                                 | With no profile, findings did not follow the text |
+| Outcomes went to a region that NVDA does not read here                                  | "Skipped" and "Undone" were not heard             |
+| Two copies of one Fluent part                                                           | Tab stuck at the Back button on two pages         |
+| Undo, "Close options" and similar buttons vanish when pressed                           | Focus was lost, and Esc stopped working           |
+| "What was checked" said body text was not checked when only its captions were protected | An untrue warning                                 |
+
+### Known to work
+
+| What               | Works for                                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| Ribbon             | Three buttons, with the pane closed, open and collapsed. The right-click entry opens Selection with the paragraph already read |
+| Findings           | 20 findings: opened, a form chosen, two tracked changes made exactly, skipped, undone, reopened, filtered                      |
+| Hearing the pane   | Every page, tab, menu and sheet that needs no AI. Each control has a name, and focus always lands somewhere sensible           |
+| Keyboard, all tabs | 880 presses of Tab and Shift+Tab over the eleven pages in a browser: none stuck, and every control reached                     |
+| Layout             | 300, 320 and 600 px in light, dark and the browser's high contrast: no sideways scroll, nothing cut off                        |
+
+### Gaps
+
+- **Only one Word.** Not a Mac, the web, `manifest.json` or an older version. No host gate is closed.
+- **Dark theme only in Word.** Light and high contrast were seen in a browser, with no findings on screen.
+- **No AI review was run**, so its progress, results, questions and assumptions were not heard.
+- **Saving, learning and switching a profile were not tried in Word**, because it holds real settings. Tests cover them.
+- **One screen reader, driven by a script.** Nobody who relies on one has tried it, nor has any other person.
+- **400% zoom was not tried**; 300 px wide is the nearest check.
+- **Profile is still two editors with two histories**, and keeps older words such as Publish and Recall. That is the next
+  stage.
 
 ## Left out of earlier stages
 

@@ -98,7 +98,6 @@ describe("J6 — resolving a conflict between two values", () => {
           onConsistencyResult={vi.fn()}
           lens="substance"
           hasProfile={false}
-          onOpenProfile={vi.fn()}
           onOpenSettings={vi.fn()}
         />
       </AnnouncementProvider>,

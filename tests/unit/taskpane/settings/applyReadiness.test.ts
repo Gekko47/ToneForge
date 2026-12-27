@@ -92,7 +92,7 @@ describe("applyReadiness", () => {
     });
 
     expect(result.verdict).toBe("noRevisionSupport");
-    expect(result.reason).toMatch(/revision/i);
+    expect(result.reason).toMatch(/cannot track changes/i);
   });
 
   it("blocks and names the operation when a change type is unsupported", () => {

@@ -18,7 +18,7 @@ import { formatDiagnostics, probeOfficeRuntime } from "../../shared/office/diagn
 import { loadState } from "../../core/state/persistence";
 import { isDecisionRoleConfigured, isGeneralRoleConfigured } from "../settings/providerComposition";
 import type { SemanticFailureCode } from "../../analysis/semantic/failures";
-import { SECTION_COPY } from "../copy/sectionCopy";
+import { humanise } from "../findingLabels";
 import { diagnoseSituation, type TroubleshootingInput } from "../troubleshooting/checks";
 
 /**
@@ -195,13 +195,11 @@ export default function DebuggingPanel({
     setDiagnostics(null);
     try {
       setCapabilities(await prepareReformatHost());
-      announce("Capability probe finished. The result is below.");
+      announce("Word was checked. The result is below.");
     } catch {
       setCapabilities(null);
-      setDiagnostics(
-        "Capability probe did not complete. Confirm the add-in is running inside a supported Word host.",
-      );
-      announce("Capability probe did not complete. The reason is below.");
+      setDiagnostics("Word could not be checked. Open ToneForge inside Word and try again.");
+      announce("Word could not be checked. The reason is below.");
     } finally {
       // Re-read rather than assuming: the flag may have changed on the Settings
       // page, and a diagnostics panel that reports a stale value is worse than
@@ -225,13 +223,11 @@ export default function DebuggingPanel({
     }
     try {
       await navigator.clipboard.writeText(text);
-      announce("Diagnostics copied to the clipboard.");
+      announce("Results copied.");
     } catch {
       // Do not clobber the output the user is trying to copy: announce the
       // refusal and leave the text on screen to be selected by hand.
-      announce(
-        "Copying to the clipboard was refused by the host. Select the text and copy it manually.",
-      );
+      announce("Word did not allow copying. Select the text and copy it yourself.");
     }
   }
 
@@ -265,30 +261,36 @@ export default function DebuggingPanel({
     <div data-page="debugging">
       <Accordion multiple defaultOpenItems={["host", "why", "coverage", "mutation"]}>
         <AccordionItem value="host">
-          <AccordionHeader>Host inspection</AccordionHeader>
+          <AccordionHeader>This version of Word</AccordionHeader>
           <AccordionPanel>
             <div className={styles.actions}>
               <Button onClick={() => void probeCapabilities()} disabled={busy}>
-                {busy ? "Probing capabilities…" : "Probe Word capabilities"}
+                {busy ? "Checking…" : "Check what Word supports"}
               </Button>
               <Button
                 onClick={() => {
                   setDiagnostics(formatDiagnostics(probeOfficeRuntime()));
-                  announce("Office runtime diagnosis finished. The result is below.");
+                  announce("Office was checked. The result is below.");
                 }}
               >
-                Diagnose Office runtime
+                Check Office
               </Button>
               <Button onClick={() => void copyDiagnostics()} disabled={!hasOutput}>
-                Copy diagnostics
+                Copy results
               </Button>
             </div>
             {/* Announcements route through the pane's single shell region (ADR-0062). */}
             {capabilities && (
               <Card>
-                <Text as="pre" className={styles.output}>
-                  {JSON.stringify(capabilities, null, 2)}
-                </Text>
+                <ul className={styles.noteList} aria-label="What this version of Word supports">
+                  {Object.entries(capabilities)
+                    .filter(([, value]) => typeof value === "boolean")
+                    .map(([key, value]) => (
+                      <li key={key}>
+                        {humanise(key.replace(/^supports/, ""))}: {value ? "yes" : "no"}
+                      </li>
+                    ))}
+                </ul>
               </Card>
             )}
             {diagnostics && (
@@ -314,7 +316,6 @@ export default function DebuggingPanel({
         <AccordionItem value="why">
           <AccordionHeader>Why something may not be working</AccordionHeader>
           <AccordionPanel>
-            <p className="tf-sub">{SECTION_COPY["debuggingPanel.why"].thesis}</p>
             {notes.length === 0 ? (
               /*
                * Enumerated rather than "nothing is wrong", because this registry
@@ -331,11 +332,11 @@ export default function DebuggingPanel({
                   second thing from the first.
                 */}
                 {consistency === null
-                  ? " No consistency review has run."
-                  : " Consistency reviews compared everything."}
+                  ? " Substance has not run."
+                  : " Substance compared everything."}
                 {contextMenuApi === null
-                  ? " Context menu not probed."
-                  : " Context menu is supported."}
+                  ? " The right-click menu has not been checked."
+                  : " The right-click menu is supported."}
               </p>
             ) : (
               <ul className={styles.noteList}>
@@ -363,7 +364,7 @@ export default function DebuggingPanel({
         </AccordionItem>
 
         <AccordionItem value="coverage">
-          <AccordionHeader>Analysis coverage diagnostics</AccordionHeader>
+          <AccordionHeader>What was read</AccordionHeader>
           <AccordionPanel>
             {coverage ? (
               <Card>
@@ -384,22 +385,21 @@ export default function DebuggingPanel({
                 </Text>
               </Card>
             ) : (
-              <p className="tf-sub">No analysis coverage has been recorded in this session.</p>
+              <p className="tf-sub">Nothing has been read yet.</p>
             )}
           </AccordionPanel>
         </AccordionItem>
 
         <AccordionItem value="mutation">
-          <AccordionHeader>Mutation readiness</AccordionHeader>
+          <AccordionHeader>Changing the document</AccordionHeader>
           <AccordionPanel>
             <p>
-              Tracked editing is currently{" "}
-              <strong>{trackedEditing ? "enabled" : "disabled"}</strong>. Change it in Settings,
-              where the host probe runs as part of the change.
+              Changes are <strong>{trackedEditing ? "on" : "off"}</strong>. Change this in Settings,
+              General.
             </p>
             <p>
-              Apply performs a fresh host probe and checks every operation in the plan. Track
-              Changes can never be bypassed.
+              Every change is checked again before it is made, and always appears as a tracked
+              change.
             </p>
           </AccordionPanel>
         </AccordionItem>

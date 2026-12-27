@@ -11,7 +11,6 @@ import {
 import { captureFromText, type CapturedSample } from "../../../style/sampleCapture";
 import { getDocumentSnapshot, getSelectionText } from "../../../word/documentReader";
 import { semanticGate, type SemanticGateInput } from "../../semantic/gates";
-import { SECTION_COPY } from "../../copy/sectionCopy";
 
 /**
  * The three ways a sample arrives: the open document, the user's selection, or a
@@ -147,13 +146,7 @@ export default function LearnSemanticStyle({
   return (
     <section aria-labelledby="learn-style-heading">
       <Card className="tf-section" appearance="subtle">
-        <h2 id="learn-style-heading">Identify style</h2>
-
-        {/*
-        The disclosure, before the controls. What leaves the machine is the sample
-        and nothing else: the profile, the settings and the document never go.
-      */}
-        <p className="tf-sub">{SECTION_COPY["semanticStyle.identify"].thesis}</p>
+        <h2 id="learn-style-heading">Learn from a sample</h2>
 
         <div>
           <label htmlFor="tf-learn-pasted">Paste a sample of your writing</label>
@@ -179,8 +172,7 @@ export default function LearnSemanticStyle({
             onChange={(event) => void onFileChosen(event)}
           />
           <p className="tf-sub">
-            Up to {Math.round(MAX_TEXT_FILE_BYTES / 1024)} KB, read locally. .docx is a binary
-            archive and is refused.
+            Up to {Math.round(MAX_TEXT_FILE_BYTES / 1024)} KB. Word files cannot be read here.
           </p>
         </div>
 
@@ -208,7 +200,7 @@ export default function LearnSemanticStyle({
             ))}
             {!quality.eligible && (
               <p className="tf-debug-warning">
-                This sample cannot be identified from yet. {quality.reasons.join(" ")}
+                This sample is not enough to learn from. {quality.reasons.join(" ")}
               </p>
             )}
             {needsAcknowledgement && (
@@ -216,11 +208,14 @@ export default function LearnSemanticStyle({
                 id="tf-learn-acknowledge"
                 checked={acknowledged}
                 onChange={(_event, data) => setAcknowledged(data.checked === true)}
-                label="Identify from this sample anyway."
+                label="Learn from this sample anyway."
               />
             )}
           </div>
         )}
+
+        {/* What leaves the machine, beside the button that sends it. */}
+        <p className="tf-sub">Only your sample is sent, and it is not stored.</p>
 
         {/*
           The blocker, above the control it explains.

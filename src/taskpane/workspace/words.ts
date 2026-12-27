@@ -9,8 +9,9 @@ export const PRIORITY_WORDS: Readonly<Record<ReviewPriority, string>> = {
   info: "Minor",
 };
 
-export const CONFIDENCE_WORDS: Readonly<Record<Confidence, string>> = {
-  high: "Clear",
+/** Only doubt is worth a word; a badge reading "Clear" also looked like a button. */
+export const CONFIDENCE_WORDS: Readonly<Record<Confidence, string | null>> = {
+  high: null,
   moderate: "Likely",
   low: "Possible",
 };

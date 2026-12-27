@@ -16,7 +16,6 @@ export interface WorkspaceRouteProps {
   page: TaskPaneDestination;
   hasProfile: boolean;
   onNavigate: (destination: TaskPaneDestination) => void;
-  onOpenProfile: () => void;
   onOpenSettings: () => void;
   onUpdateProfile?: (patch: ProfileAdoptionPatch) => void | Promise<void>;
 }
@@ -39,7 +38,6 @@ export default function WorkspaceRoute({
   page,
   hasProfile,
   onNavigate,
-  onOpenProfile,
   onOpenSettings,
   onUpdateProfile,
 }: WorkspaceRouteProps): React.ReactNode {
@@ -65,7 +63,6 @@ export default function WorkspaceRoute({
         onAiRun={context.setAiRun}
         onSummary={context.setWorkspaceSummary}
         hasProfile={hasProfile}
-        onOpenProfile={onOpenProfile}
         onOpenSettings={onOpenSettings}
         {...(onUpdateProfile === undefined ? {} : { onUpdateProfile })}
       />

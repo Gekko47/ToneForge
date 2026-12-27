@@ -100,8 +100,10 @@ function ReviewRow({
     <li className={mergeClasses(styles.root, styles[level])} data-row={itemKey} data-level={level}>
       <Button appearance="transparent" className={styles.open} onClick={() => onOpen(itemKey)}>
         <span className={styles.words}>
-          {level === "high" ? <span className="sr-only">High priority: </span> : null}
+          {level === "high" ? <span className="sr-only">Fix first: </span> : null}
           <span className={styles.headline}>{headline}</span>
+          {/* Read out as one name, so the two lines need a stop between them. */}
+          <span className="sr-only">. </span>
           <span className={styles.where}>{location}</span>
         </span>
         <span aria-hidden="true">›</span>

@@ -15,17 +15,13 @@
 import React from "react";
 import { Button } from "@fluentui/react-components";
 import { useConfirmDialog } from "./common/ConfirmDialog";
-import { SECTION_COPY } from "../copy/sectionCopy";
 import type { ProfileSummary } from "../../core/state/profileSelectors";
-import { effectiveProfile, type ProfileRecord } from "../../core/domain/ProfileRecord";
 
 export interface SemanticProfilePickerProps {
   /** Every semantic profile, newest activity first. */
   records: ProfileSummary[];
   /** The profile currently in effect, or null when there is none. */
   activeId: string | null;
-  /** The active record, for its name and revision in the summary line. */
-  activeRecord: ProfileRecord | null;
   onSelect: (id: string) => void;
   onCreateEmpty: () => void;
   onDelete: (id: string) => void;
@@ -34,13 +30,11 @@ export interface SemanticProfilePickerProps {
 export default function SemanticProfilePicker({
   records,
   activeId,
-  activeRecord,
   onSelect,
   onCreateEmpty,
   onDelete,
 }: SemanticProfilePickerProps): React.ReactNode {
   const { confirm, dialog } = useConfirmDialog();
-  const inUse = activeRecord === null ? null : effectiveProfile(activeRecord);
 
   /*
    * Deleting a profile is destructive and irreversible, so it confirms first
@@ -51,8 +45,7 @@ export default function SemanticProfilePicker({
   async function confirmDelete(record: ProfileSummary): Promise<void> {
     const confirmed = await confirm({
       title: `Delete "${record.name}"?`,
-      message:
-        "This removes the semantic profile and its published revisions. It cannot be undone.",
+      message: "This removes the profile and its history. It cannot be undone.",
       confirmLabel: "Delete profile",
       danger: true,
     });
@@ -64,38 +57,28 @@ export default function SemanticProfilePicker({
   return (
     <section aria-labelledby="semantic-profiles-heading">
       {dialog}
-      <h2 id="semantic-profiles-heading">Semantic profiles</h2>
-      <p className="tf-sub">{SECTION_COPY["semanticStyle.profiles"].thesis}</p>
+      <h2 id="semantic-profiles-heading">Tone profiles</h2>
 
       {records.length === 0 ? (
-        <p className="tf-sub">No semantic profiles yet.</p>
+        <p className="tf-sub">No tone profiles yet.</p>
       ) : (
-        <ul aria-label="Semantic profiles" className="tf-published-list">
+        <ul aria-label="Tone profiles" className="tf-published-list">
           {records.map((record) => {
             const active = record.id === activeId;
             return (
               <li key={record.id}>
-                <span>
-                  {record.name}
-                  {record.publishedCount > 0 ? ` (${record.publishedCount} published)` : ""}
-                </span>
+                <span>{record.name}</span>
                 {active ? (
-                  <span className="tf-published-active">
-                    Active
-                    <span className="sr-only"> — {record.name}</span>
-                  </span>
+                  <span className="tf-published-active">In use</span>
                 ) : (
                   /*
                    * The profile's name rides in the accessible name, not just
-                   * visually. Two buttons both reading "Set active" tell a
+                   * visually. Two buttons both reading "Use" tell a
                    * screen reader user nothing about which one they are on, and
                    * a list of them is not a list they can navigate.
                    */
-                  <Button
-                    onClick={() => onSelect(record.id)}
-                    aria-label={`Set active — ${record.name}`}
-                  >
-                    Set active
+                  <Button onClick={() => onSelect(record.id)} aria-label={`Use ${record.name}`}>
+                    Use
                   </Button>
                 )}
                 {/*
@@ -104,8 +87,11 @@ export default function SemanticProfilePicker({
                   refuses the one action that would leave the user stuck is worse
                   than one that lets them back out.
                 */}
-                <Button onClick={() => void confirmDelete(record)}>
-                  Delete<span className="sr-only"> {record.name}</span>
+                <Button
+                  onClick={() => void confirmDelete(record)}
+                  aria-label={`Delete ${record.name}`}
+                >
+                  Delete
                 </Button>
               </li>
             );
@@ -114,16 +100,8 @@ export default function SemanticProfilePicker({
       )}
 
       <div className="tf-actions">
-        <Button onClick={onCreateEmpty}>Create empty profile</Button>
+        <Button onClick={onCreateEmpty}>Start blank</Button>
       </div>
-
-      {activeRecord !== null && (
-        <p className="tf-sub">
-          {inUse === null
-            ? `${activeRecord.name} has no draft or published version yet.`
-            : `Active: ${activeRecord.name}, revision ${inUse.revision}.`}
-        </p>
-      )}
     </section>
   );
 }

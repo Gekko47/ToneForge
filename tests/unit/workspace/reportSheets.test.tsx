@@ -1,6 +1,6 @@
 /** The requirements checklist and the earlier report on screen (SB-18, SB-22, ADR-0190). */
 import React, { useState } from "react";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as LoggerModule from "../../../src/shared/utils/logger";
@@ -11,6 +11,7 @@ import ListSheet from "../../../src/taskpane/workspace/components/ListSheets";
 import { useReportSheets } from "../../../src/taskpane/workspace/useReportSheets";
 import { REQUIRED } from "../../fixtures/requiredContents";
 import { inventedStructure } from "../../helpers/inventedTone";
+import { installPaneHost, removePaneHost } from "../../helpers/paneHost";
 import { p, t, word, zip } from "../../helpers/wordFile";
 
 const mocks = vi.hoisted(() => ({ goToFinding: vi.fn(), logged: [] as unknown[] }));
@@ -157,6 +158,17 @@ describe("comparing with an earlier report", () => {
     expect(send).not.toHaveBeenCalled();
     render(<Sheets kind="earlier" />);
     expect(screen.queryByText(SECRET)).toBeNull();
+  });
+
+  it("drops the file when the pane is closed, though closing unloads nothing", async () => {
+    const host = installPaneHost();
+    render(<Sheets kind="earlier" />);
+    await pick(userEvent.setup(), fileOf("first.docx", SECRET));
+    await screen.findByText(SECRET);
+    act(() => host.close());
+    expect(screen.queryByText(SECRET)).toBeNull();
+    expect(screen.queryByText(/first\.docx/)).toBeNull();
+    removePaneHost();
   });
 
   it("says why a file cannot be used, and uses only the last one picked", async () => {

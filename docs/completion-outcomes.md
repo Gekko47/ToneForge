@@ -524,7 +524,7 @@ value in a profile row, and the main button. Never a whole sentence.
 | ID    | Outcome                                                                                                                                  | Today                                                                                                |
 | ----- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | UX-C1 | General text is plain and at least 7:1 in both themes; every other text at least 4.5:1; bars, borders that matter and focus at least 3:1 | Built, not proven: a test measures the pairs in use in both themes; older styles are not all covered |
-| UX-C2 | Each colour has one meaning everywhere, as in the table                                                                                  | Partly built: messages on Profile and Settings are still filled panels                               |
+| UX-C2 | Each colour has one meaning everywhere, as in the table                                                                                  | Built, not proven: seen in Word in dark, and in a browser in light and high contrast                 |
 | UX-C3 | The most important item on each screen is noticed first                                                                                  | Not built                                                                                            |
 | UX-C4 | Every button, pane, panel, menu, message and dialog uses the same named colours from one file                                            | Partly built: an older second palette remains                                                        |
 | UX-C5 | In high contrast, bars, highlights and the current tab stay visible in the system's colours                                              | Partly built: findings seen in one browser, not in Windows high contrast                             |
@@ -587,7 +587,7 @@ until the new one has been read back. It passes when 0 settings are lost across 
 
 | ID    | Outcome                                                                                                                                       | Today                                                                                 |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| UX-W1 | No helper paragraph under a heading. If a label needs explaining, improve the label first                                                     | Not built                                                                             |
+| UX-W1 | No helper paragraph under a heading. If a label needs explaining, improve the label first                                                     | Partly built: a few explanations remain in Profile and Settings                       |
 | UX-W2 | Titles up to 60 characters, buttons up to 30, warnings up to 20 words with the next step. Each fact appears once per screen                   | Partly built                                                                          |
 | UX-W3 | An optional explanation sits behind one small ⓘ beside the label, up to 25 words, and works by mouse, keyboard and touch (Fluent `InfoLabel`) | Not built                                                                             |
 | UX-W4 | Every icon-only button has a tooltip matching its spoken name; shortened text shows in full                                                   | Partly built                                                                          |
@@ -596,25 +596,25 @@ until the new one has been read back. It passes when 0 settings are lost across 
 
 ### No duplicate or redundant routes
 
-| ID    | Outcome                                                                                                   | Today                                                                  |
-| ----- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| UX-D1 | Each task has one page, one name and one main button. Shortcuts open that page and never a second version | Partly built: one page for each task; the profile is still two editors |
-| UX-D2 | Ribbon: **Full review**, **Selection**, **Profile**, with the same names as the pane                      | Built, not proven: not yet seen in Word                                |
-| UX-D3 | The list, header and ribbon never show different counts or states                                         | Built, not proven                                                      |
-| UX-D4 | AI is connected once and used by Tone, Substance and Selection. A second model is an advanced option      | Partly built: two role cards                                           |
-| UX-D5 | Permission is asked where it is needed; Settings only shows and withdraws it                              | Partly built                                                           |
-| UX-D6 | No screen, component or style is left that nothing uses                                                   | Partly built                                                           |
+| ID    | Outcome                                                                                                   | Today                                                                           |
+| ----- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| UX-D1 | Each task has one page, one name and one main button. Shortcuts open that page and never a second version | Partly built: one page for each task; the profile is still two editors          |
+| UX-D2 | Ribbon: **Full review**, **Selection**, **Profile**, with the same names as the pane                      | Built, not proven: seen working in Word 16.0 on Windows only                    |
+| UX-D3 | The list, header and ribbon never show different counts or states                                         | Built, not proven                                                               |
+| UX-D4 | AI is connected once and used by Tone, Substance and Selection. A second model is an advanced option      | Built, not proven: one connection; the second model is optional and folded away |
+| UX-D5 | Permission is asked where it is needed; Settings only shows and withdraws it                              | Partly built                                                                    |
+| UX-D6 | No screen, component or style is left that nothing uses                                                   | Partly built                                                                    |
 
 ### Ease of use and access
 
-| ID    | Outcome                                                                                                              | Today                                                                  |
-| ----- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| UX-E1 | First Style finding with no setup: open the pane, then at most one press                                             | Built, not proven: the pane opens on the review, so no press is needed |
-| UX-E2 | An exact fix takes one press; skipping ten findings takes 11                                                         | Built, not proven                                                      |
-| UX-E3 | From "Add a profile" to a working profile in at most three presses, without typing                                   | Not built                                                              |
-| UX-E4 | Findings start within the first 210 px, and two are visible at 320 × 640                                             | Built, not proven                                                      |
-| UX-E5 | Every state (empty, running, partial, stopped, out of date, error, done) says what happened and offers one next step | Partly built                                                           |
-| UX-A1 | Works at 320–600 px and 400% zoom, in light, dark and high contrast, by keyboard and screen reader (WCAG 2.2 AA)     | Partly built: some dark-theme text is too faint                        |
+| ID    | Outcome                                                                                                              | Today                                                                                                              |
+| ----- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| UX-E1 | First Style finding with no setup: open the pane, then at most one press                                             | Built, not proven: the pane opens on the review, so no press is needed                                             |
+| UX-E2 | An exact fix takes one press; skipping ten findings takes 11                                                         | Built, not proven                                                                                                  |
+| UX-E3 | From "Add a profile" to a working profile in at most three presses, without typing                                   | Not built                                                                                                          |
+| UX-E4 | Findings start within the first 210 px, and two are visible at 320 × 640                                             | Built, not proven                                                                                                  |
+| UX-E5 | Every state (empty, running, partial, stopped, out of date, error, done) says what happened and offers one next step | Partly built                                                                                                       |
+| UX-A1 | Works at 320–600 px and 400% zoom, in light, dark and high contrast, by keyboard and screen reader (WCAG 2.2 AA)     | Partly built: walked with the keyboard and NVDA in Word on Windows; light and high contrast seen in a browser only |
 
 ### How the interface is passed
 

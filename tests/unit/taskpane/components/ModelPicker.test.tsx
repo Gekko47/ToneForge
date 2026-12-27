@@ -135,7 +135,7 @@ describe("ModelPicker", () => {
     renderPicker();
 
     await waitFor(() => expect(screen.getByTestId("model-picker-list")).toBeInTheDocument());
-    expect(screen.getByText(/3 model\(s\) available/)).toBeInTheDocument();
+    expect(screen.getByText(/3 available/)).toBeInTheDocument();
   });
 
   it("filters the list by substring as the user types", async () => {
@@ -151,7 +151,7 @@ describe("ModelPicker", () => {
     // The note describes the connection, not the current search, so it keeps
     // reporting the full catalog while the visible options narrow.
     await waitFor(() => expect(screen.getByText(/Claude 3 Haiku/i)).toBeInTheDocument());
-    expect(screen.getByText(/3 model\(s\) available/)).toBeInTheDocument();
+    expect(screen.getByText(/3 available/)).toBeInTheDocument();
     expect(screen.queryByText(/Gemini 1\.5 Flash/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/GPT-4o mini/i)).not.toBeInTheDocument();
 
@@ -173,7 +173,7 @@ describe("ModelPicker", () => {
 
     await user.type(input, "openai/gpt-4o-mini");
     await waitFor(() => expect(screen.getByText(/GPT-4o mini/i)).toBeInTheDocument());
-    expect(screen.getByText(/3 model\(s\) available/)).toBeInTheDocument();
+    expect(screen.getByText(/3 available/)).toBeInTheDocument();
     expect(screen.queryByText(/No models match your search/i)).not.toBeInTheDocument();
   });
 
@@ -200,9 +200,9 @@ describe("ModelPicker", () => {
     renderPicker();
 
     await waitFor(() =>
-      expect(screen.getByText(/gateway no longer knows this connection/i)).toBeInTheDocument(),
+      expect(screen.getByText(/this connection has expired/i)).toBeInTheDocument(),
     );
-    expect(screen.getByText(/Disconnect and connect again/i)).toBeInTheDocument();
+    expect(screen.getByText(/Disconnect, then connect again/i)).toBeInTheDocument();
     // Manual entry stays available: a user who knows the model id is not blocked.
     expect(screen.getByTestId("model-picker-manual")).toBeInTheDocument();
   });
@@ -214,7 +214,7 @@ describe("ModelPicker", () => {
     renderPicker();
 
     await waitFor(() => expect(screen.getByTestId("model-picker-manual")).toBeInTheDocument());
-    expect(screen.queryByText(/gateway no longer knows this connection/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/this connection has expired/i)).not.toBeInTheDocument();
   });
 
   it("clears the reconnect notice once a later fetch succeeds", async () => {
@@ -223,7 +223,7 @@ describe("ModelPicker", () => {
     );
     renderPicker();
     await waitFor(() =>
-      expect(screen.getByText(/gateway no longer knows this connection/i)).toBeInTheDocument(),
+      expect(screen.getByText(/this connection has expired/i)).toBeInTheDocument(),
     );
 
     mocks.fetchModelCatalog.mockResolvedValue(catalog());
@@ -232,6 +232,6 @@ describe("ModelPicker", () => {
     await user.click(screen.getByRole("button", { name: /Load model list/i }));
 
     await waitFor(() => expect(screen.getByTestId("model-picker-list")).toBeInTheDocument());
-    expect(screen.queryByText(/gateway no longer knows this connection/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/this connection has expired/i)).not.toBeInTheDocument();
   });
 });

@@ -41,9 +41,9 @@ export default function VersionDiff({
       ? diffGovernanceProfiles(savedGovernanceProfile, currentGovernanceProfile)
       : null;
   const notice = !savedProfile
-    ? "Save this profile to establish a baseline for change previews."
+    ? "Save this profile to see what changes later."
     : !currentProfile
-      ? "Resolve validation errors to preview profile changes."
+      ? "Correct the marked settings to see your changes."
       : null;
   const styleDiff =
     savedProfile !== null && currentProfile !== null
@@ -60,11 +60,10 @@ export default function VersionDiff({
   return (
     <section aria-labelledby="version-diff-heading">
       <h2 id="version-diff-heading">Unsaved profile changes</h2>
-      <p className="tf-sub">This preview compares the current draft with the last saved profile.</p>
       {styleDiff.changedCount > 0 && (
         <>
           <DiffCardList
-            caption={`${styleDiff.changedCount} field change(s)`}
+            caption={`${styleDiff.changedCount} changes`}
             leftLabel="Last saved"
             rightLabel="Current draft"
             changes={styleDiff.changes}
@@ -75,9 +74,6 @@ export default function VersionDiff({
       {savedGovernanceProfile && currentGovernanceProfile && governanceDiff?.changedCount ? (
         <section aria-labelledby="governance-version-diff-heading">
           <h2 id="governance-version-diff-heading">Protection changes</h2>
-          <p className="tf-sub">
-            Policy revision {savedGovernanceProfile.version} to {currentGovernanceProfile.version}.
-          </p>
           <DiffCardList
             caption="What is protected"
             leftLabel="Last saved"

@@ -216,10 +216,13 @@ export function resolutionsFor({
             oneClick: true,
           },
         ]
-      : forms.map((option) => ({
-          ...changeOption(summary, option, occurrences, passageOf),
-          choice: true,
-        }));
+      : // A choice that can do nothing is left out while another can be made.
+        forms
+          .filter((option) => option.available)
+          .map((option) => ({
+            ...changeOption(summary, option, occurrences, passageOf),
+            choice: true,
+          }));
   const goToAvailable = actions.goToOccurrence !== undefined;
   const goTo = (index: number, placement: "passage" | "decision"): ResolutionOption => ({
     id: `${STYLE_GROUP_RESOLUTION_IDS.goTo}:${index}`,

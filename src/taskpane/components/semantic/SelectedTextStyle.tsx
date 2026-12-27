@@ -3,7 +3,7 @@
  *
  * Renders the same sixteen dimensions as `SemanticProfileEditor` but as text
  * boxes (read-only `<Input>` and `<Textarea>`) rather than dropdowns. This
- * is the "Selected Text Style" section the user sees after learning a style
+ * is the "What was learned" section the user sees after learning a style
  * from a sample — it shows what the model produced before the user decides
  * to edit or activate it.
  *
@@ -13,7 +13,6 @@
 
 import React from "react";
 import { Button, Input, Textarea, makeStyles, tokens } from "@fluentui/react-components";
-import { SECTION_COPY } from "../../copy/sectionCopy";
 import { DisclosurePanel } from "../common";
 import {
   formalityLabel,
@@ -135,7 +134,7 @@ export interface SelectedTextStyleProps {
 /**
  * Render a semantic profile as read-only text boxes.
  *
- * The section heading is "Selected Text Style" per the user's requirement.
+ * The section heading is "What was learned" per the user's requirement.
  * Every field from the sixteen dimensions is shown, grouped into the same
  * sections the editor uses, so the user can see exactly what the model
  * produced.
@@ -155,8 +154,7 @@ export default function SelectedTextStyle({
 
   return (
     <section aria-labelledby="selected-text-style-heading">
-      <h2 id="selected-text-style-heading">Selected Text Style</h2>
-      <p className="tf-sub">{SECTION_COPY["semanticStyle.selectedText"].thesis}</p>
+      <h2 id="selected-text-style-heading">What was learned</h2>
 
       <Section
         title="Voice and tone"

@@ -128,7 +128,6 @@ describe("applying one finding", () => {
           onConsistencyResult={vi.fn()}
           lens="style"
           hasProfile
-          onOpenProfile={vi.fn()}
           onOpenSettings={vi.fn()}
         />
       </AnnouncementProvider>,
@@ -142,7 +141,7 @@ describe("applying one finding", () => {
     const key = store.getSnapshot().items[0]!.key;
 
     await user.click(
-      (await screen.findAllByRole("button", { name: /^(Fix|Change|Remove)\b/ }))[0]!,
+      (await screen.findAllByRole("button", { name: /^(Fix(?! first)|Change|Remove)\b/ }))[0]!,
     );
 
     await waitFor(() => expect(mocks.applyReviewedPlan).toHaveBeenCalledTimes(1));
@@ -164,17 +163,16 @@ describe("applying one finding", () => {
           onConsistencyResult={vi.fn()}
           lens="style"
           hasProfile
-          onOpenProfile={vi.fn()}
           onOpenSettings={vi.fn()}
         />
       </AnnouncementProvider>,
     );
 
     await waitFor(() => expect(store.getSnapshot().items.length).toBeGreaterThan(0));
-    expect(screen.queryByRole("button", { name: /^(Fix|Change|Remove)\b/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(Fix(?! first)|Change|Remove)\b/ })).toBeNull();
     await user.click(document.querySelector<HTMLElement>("[data-row] button")!);
 
-    expect(screen.queryByRole("button", { name: /^(Fix|Change|Remove)\b/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(Fix(?! first)|Change|Remove)\b/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Turn on tracked editing" })).toBeInTheDocument();
     expect(mocks.applyReviewedPlan).not.toHaveBeenCalled();
   });
@@ -189,7 +187,6 @@ describe("applying one finding", () => {
           onConsistencyResult={vi.fn()}
           lens="style"
           hasProfile
-          onOpenProfile={vi.fn()}
           onOpenSettings={vi.fn()}
           styleScan={{ scan, setScan: (next) => (scan = next), request: 0 }}
         />
@@ -202,7 +199,7 @@ describe("applying one finding", () => {
 
     render(page());
 
-    await screen.findAllByRole("button", { name: /^(Fix|Change|Remove)\b/ });
+    await screen.findAllByRole("button", { name: /^(Fix(?! first)|Change|Remove)\b/ });
     expect(mocks.acquire).toHaveBeenCalledTimes(1);
 
     // A new policy is a different review, although the text is the same.
@@ -224,13 +221,12 @@ describe("applying one finding", () => {
           onConsistencyResult={vi.fn()}
           lens="style"
           hasProfile
-          onOpenProfile={vi.fn()}
           onOpenSettings={vi.fn()}
         />
       </AnnouncementProvider>,
     );
     await userEvent.click(
-      (await screen.findAllByRole("button", { name: /^(Fix|Change|Remove)\b/ }))[0]!,
+      (await screen.findAllByRole("button", { name: /^(Fix(?! first)|Change|Remove)\b/ }))[0]!,
     );
     await waitFor(() => expect(mocks.applyReviewedPlan).toHaveBeenCalledTimes(1));
 

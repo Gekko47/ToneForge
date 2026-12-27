@@ -63,7 +63,7 @@ describe("deriveAnnouncement", () => {
         findingCount: 2,
       }),
     );
-    expect(sentence).toBe("Scan failed: the host refused the read");
+    expect(sentence).toBe("The check did not finish. the host refused the read");
   });
 
   it("puts an apply result ahead of a background scan", () => {

@@ -20,7 +20,7 @@ import type { Place } from "../place";
 import type { ReviewItem } from "../reviewItem";
 import type { ResolutionOption } from "../resolutions";
 import {
-  documentSentence,
+  groupHeadline,
   exemptSummaryFor,
   groupOccurrences,
   profileExpectationSentence,
@@ -55,8 +55,9 @@ export interface StyleGroupItemsResult {
 }
 
 function priorityFor(status: VariantGroupSummary["status"]): ReviewItem["priority"] {
-  if (status === "profile_conflict" || status === "no_dominant") return "high";
-  if (status === "mixed") return "medium";
+  // An even split breaks no rule the author set, so it is worth a look, not fixed first.
+  if (status === "profile_conflict") return "high";
+  if (status === "mixed" || status === "no_dominant") return "medium";
   return "info";
 }
 
@@ -102,7 +103,7 @@ function itemFor(
     itemClass: STYLE_GROUP_ITEM_CLASS,
     priority: priorityFor(summary.status),
     confidence: "high",
-    headline: `${summary.label}: ${documentSentence(summary).replace(/\.$/, "")}`,
+    headline: groupHeadline(summary),
     summary: summaryText,
     whyItMatters: "Consistent style helps readers trust the document.",
     passages,

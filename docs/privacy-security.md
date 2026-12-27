@@ -375,11 +375,19 @@ and sends only passages whose text changed; unchanged passages are answered from
 the cache and the results are cleared when Tone consent is withdrawn. The author's replacement wording is never
 sent, stored or logged.
 
+## Closing the pane (ADR-0193)
+
+The pane and the ribbon commands share one page, which Word keeps running until the document closes. So closing the pane
+hides it; it does not unload it. On closing, ToneForge stops watching the document, drops an earlier report and ends the
+re-check grant. Findings and decisions stay in memory, so they are there when the pane is opened again. **A review that
+was already confirmed carries on**, within what was confirmed, until it finishes or the document closes. Collapsing the
+pane to Word's side strip sends no event, so nothing is dropped then.
+
 ## An earlier report (SB-22, ADR-0190)
 
 The author can choose one Word file to compare with the open document. It is unpacked and read in the task pane, with no
 library and no network. Its text and name are held in memory by one hook (`useEarlierReport.ts`), and dropped on **Remove**,
-when another file is chosen and when the pane closes. Neither is stored, logged, put in the review log or given to a
+when another file is chosen, and when the pane is closed or another add-in's pane takes its place. Neither is stored, logged, put in the review log or given to a
 provider. The size of the file, and of what it unpacks to, is limited. `reportSheets.test.tsx` checks storage, logs and
 requests. The choice of rules for the requirements checklist is stored; what the checklist finds is not.
 

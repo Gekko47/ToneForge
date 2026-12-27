@@ -302,7 +302,7 @@ describe("GovernancePolicySection", () => {
      */
     const marked = PROTECTION_FLAGS.filter((flag) => {
       const described = document.getElementById(`policy-protection-detail-${flag.key}`);
-      return described?.textContent?.startsWith("Safety-critical.") === true;
+      return described?.textContent?.startsWith("Important.") === true;
     });
     expect(marked.map((flag) => flag.key)).toEqual(critical.map((flag) => flag.key));
   });
@@ -320,9 +320,9 @@ describe("GovernancePolicySection", () => {
       expect(description).not.toBeNull();
       expect(description).toHaveTextContent(flag.detail);
       if (flag.safetyCritical) {
-        expect(description).toHaveTextContent("Safety-critical.");
+        expect(description).toHaveTextContent("Important.");
       } else {
-        expect(description).not.toHaveTextContent("Safety-critical.");
+        expect(description).not.toHaveTextContent("Important.");
       }
     });
   });
@@ -340,9 +340,9 @@ describe("GovernancePolicySection", () => {
     expect(describedBy).not.toBeNull();
     const reason = document.getElementById(describedBy ?? "");
     expect(reason).not.toBeNull();
-    expect(reason).toHaveTextContent(/not in the analysis scope/i);
+    expect(reason).toHaveTextContent(/not checked/i);
     // It names the control that resolves it, not just the cause (ADR-0069).
-    expect(reason).toHaveTextContent("turn on Tables");
+    expect(reason).toHaveTextContent("Turn on Tables");
   });
 
   it("states no reason for a mandatory scope the analysis still reads", () => {
@@ -359,10 +359,10 @@ describe("GovernancePolicySection", () => {
     }
 
     fireEvent.click(screen.getByLabelText(plain.label));
-    expect(screen.queryByText(/will be switched off for every scan/i)).toBeNull();
+    expect(screen.queryByText(/will be turned off/i)).toBeNull();
 
     fireEvent.click(screen.getByLabelText(critical.label));
-    expect(screen.getByText(/will be switched off for every scan/i)).toBeInTheDocument();
+    expect(screen.getByText(/will be turned off/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Keep it protected" })).toBeInTheDocument();
   });
 

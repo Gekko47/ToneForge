@@ -4,6 +4,8 @@
 
 - **Four places** replace twelve pages: Full review, Selection, Profile and Settings, with matching ribbon buttons. The
   pane opens on Full review, and each colour has one meaning (ADR-0192). Load the add-in into Word again to see the ribbon.
+- **Corrected in Word**: the ToneForge tab now appears, its buttons open one pane, the local checks read the whole
+  document and run without a profile, and the pane can be used by keyboard with NVDA (ADR-0193).
 - **Full review** shows Style, Tone and Substance in one list, with one Send for the AI engines and a
   separate permission for each. A failed engine can be retried without losing the others' results.
 - **Tone** review compares how passages are written with the rest of the document, and lets the author edit,
@@ -29,7 +31,7 @@
   `pages/DeterministicReview.tsx` (since removed with the legacy review route):
   six `page === "review"` blocks became one component that takes the shell's
   state and handlers as props and owns none of its own.
-- **Section prose has a budget.** [`sectionCopy.ts`](src/taskpane/copy/sectionCopy.ts)
+- **Section prose has a budget.** `sectionCopy.ts`
   holds the twelve section theses, each one sentence of ten words or fewer, and
   a test fails on a longer one. Eleven section notes were rewritten; the
   before/after table is in [`ui-copy-audit.md`](docs/ui-copy-audit.md).

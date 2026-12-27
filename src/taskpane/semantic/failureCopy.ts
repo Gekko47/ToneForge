@@ -108,7 +108,7 @@ const COPY: Readonly<Record<SemanticFailureCode, SemanticFailureCopy>> = {
     recovery: RETRY("Try again"),
   },
   E_PROVIDER_OFFLINE: {
-    message: "You appear to be offline. Semantic review needs a connection to your provider.",
+    message: "You appear to be offline. Selection needs a connection to your provider.",
     recovery: RETRY("Try again"),
   },
   E_RESPONSE_EMPTY: {

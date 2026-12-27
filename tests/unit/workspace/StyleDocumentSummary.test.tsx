@@ -10,7 +10,7 @@ function row(overrides: Partial<StyleSummaryRow> = {}): StyleSummaryRow {
     label: "Double quotation marks",
     status: "mixed",
     statusLabel: "Mixed",
-    documentSummary: "The document uses Straight: 2 of 3, 67%.",
+    documentSummary: "The document uses Straight: 2 of 3.",
     profileSummary: "Your profile expects Straight.",
     consistent: false,
     ...overrides,
@@ -28,7 +28,7 @@ describe("StyleDocumentSummary", () => {
             label: "Date shape",
             status: "profile_conflict",
             statusLabel: "Conflicts with profile",
-            documentSummary: "The document uses Day first: 2 of 3, 67%.",
+            documentSummary: "The document uses Day first: 2 of 3.",
             profileSummary: "Your profile expects ISO date (2026-12-25).",
           }),
         ]}
@@ -39,7 +39,7 @@ describe("StyleDocumentSummary", () => {
     const region = screen.getByRole("region", { name: "Document style summary" });
     expect(region).toBeInTheDocument();
     expect(screen.getByText("Double quotation marks")).toBeInTheDocument();
-    expect(screen.getByText("The document uses Straight: 2 of 3, 67%.")).toBeInTheDocument();
+    expect(screen.getByText("The document uses Straight: 2 of 3.")).toBeInTheDocument();
     expect(screen.getByText("Your profile expects Straight.")).toBeInTheDocument();
     expect(screen.getByText("Mixed")).toBeInTheDocument();
     expect(screen.getByText("Conflicts with profile")).toBeInTheDocument();

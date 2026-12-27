@@ -27,18 +27,17 @@ describe("RedactionSettingsSection", () => {
   it("lists every AI feature with its own switch and disclosure", () => {
     render(<RedactionSettingsSection state={baseState()} onChange={vi.fn()} />);
 
-    expect(screen.getByRole("heading", { level: 2, name: "AI features" })).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { level: 3, name: "Selected-text review" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 3, name: "Substance" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 3, name: "Tone" })).toBeInTheDocument();
-    expect(screen.getByRole("switch", { name: "Allow semantic analysis" })).not.toBeChecked();
-    expect(screen.getByRole("switch", { name: "Allow Consistency Review" })).not.toBeChecked();
-    expect(screen.getByRole("switch", { name: "Allow Tone review" })).not.toBeChecked();
+    expect(screen.getByRole("heading", { level: 2, name: "What may be sent" })).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Allow Selection" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "Allow Substance" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "Allow Tone" })).not.toBeChecked();
+    // What each one sends is read out with its switch.
+    expect(screen.getByRole("switch", { name: "Allow Substance" })).toHaveAccessibleDescription(
+      /sends the whole document/i,
+    );
   });
 
-  it("shows an inline run-panel grant with its date and a Revoke control", () => {
+  it("shows an inline run-panel grant with its date", () => {
     const state = baseState({
       toneReviewConsent: true,
       aiConsentRecord: {
@@ -47,10 +46,7 @@ describe("RedactionSettingsSection", () => {
     });
     const { container } = render(<RedactionSettingsSection state={state} onChange={vi.fn()} />);
 
-    expect(
-      screen.getByText("Tone review — allowed from the Review panel on 19 Dec 2026"),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Revoke" })).toBeInTheDocument();
+    expect(screen.getByText("Tone — allowed from Full review on 19 Dec 2026")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/unredacted/i);
   });
 
@@ -63,7 +59,6 @@ describe("RedactionSettingsSection", () => {
     );
 
     expect(screen.getByText("Allowed (date not recorded)")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Revoke" })).toBeInTheDocument();
   });
 
   it("grants only the toggled feature through the shared writer", async () => {
@@ -71,7 +66,7 @@ describe("RedactionSettingsSection", () => {
     const onChange = vi.fn();
     render(<RedactionSettingsSection state={loadState()} onChange={onChange} />);
 
-    await userEvent.click(screen.getByRole("switch", { name: "Allow Tone review" }));
+    await userEvent.click(screen.getByRole("switch", { name: "Allow Tone" }));
 
     const next = onChange.mock.calls[0]?.[0] as PersistedState;
     expect(next.settings.toneReviewConsent).toBe(true);
@@ -84,7 +79,7 @@ describe("RedactionSettingsSection", () => {
     expect(loadState().settings.toneReviewConsent).toBe(true);
   });
 
-  it("revokes from the record line, writes the record, and clears feature work", async () => {
+  it("withdraws with the same switch, writes the record, and clears feature work", async () => {
     saveState(
       baseState({
         toneReviewConsent: true,
@@ -98,7 +93,7 @@ describe("RedactionSettingsSection", () => {
     const onChange = vi.fn();
     render(<RedactionSettingsSection state={loadState()} onChange={onChange} />);
 
-    await userEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    await userEvent.click(screen.getByRole("switch", { name: "Allow Tone" }));
 
     const next = onChange.mock.calls[0]?.[0] as PersistedState;
     expect(next.settings.toneReviewConsent).toBe(false);

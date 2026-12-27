@@ -1,12 +1,20 @@
 import React from "react";
-import { Button, MessageBar, Switch } from "@fluentui/react-components";
+import { Button, Switch } from "@fluentui/react-components";
 import type { LlmRole, LlmRoleBinding } from "../../core/domain/LlmRole";
 import type { ProviderConnection } from "../../core/domain/ProviderConnection";
 import { ConnectionTestButton } from "./ConnectionTestButton";
 import ModelPicker from "./ModelPicker";
 import OpenRouterConnectionSettings from "./OpenRouterConnectionSettings";
 import { ROLE_LABELS } from "../settings/llmSettingsModel";
-import { CONTROL_LABEL } from "../../shared/utils/controlLabels";
+import { Notice } from "./common/Notice";
+
+/** Provider names as their makers write them. */
+const PROVIDER_NAME: Record<ProviderConnection["provider"], string> = {
+  mock: "the offline test model",
+  openrouter: "OpenRouter",
+  openai: "OpenAI",
+  anthropic: "Anthropic",
+};
 
 export interface RoleConnectionCardProps {
   role: LlmRole;
@@ -25,8 +33,8 @@ export interface RoleConnectionCardProps {
 /**
  * Presentational card for a single LLM role's connection.
  *
- * Shows the role's connection status, model, and test button. For the
- * decision role, offers the reuse-general toggle. All mutations are
+ * Shows the connection's status, model and test button. The second model can
+ * share the first connection. All mutations are
  * delegated to callbacks — this component owns no state.
  */
 export function RoleConnectionCard({
@@ -42,10 +50,6 @@ export function RoleConnectionCard({
   onDisconnect,
 }: RoleConnectionCardProps): React.ReactNode {
   const label = ROLE_LABELS[role];
-  const missingConnectionMessage =
-    role === "general"
-      ? `${CONTROL_LABEL.connectOpenRouter} to use Tone, Substance and Selection.`
-      : `${CONTROL_LABEL.connectOpenRouter} to enable consistency adjudication.`;
   const canReuseGeneral = role === "consistency_decision" && generalBindingExists;
   // The toggle is shown whenever the decision role has a binding to hold the
   // flag, even if its connection is missing or disconnected — otherwise a stale
@@ -54,19 +58,18 @@ export function RoleConnectionCard({
   const showReuseToggle = canReuseGeneral && binding !== undefined;
 
   return (
-    <section className="tf-settings-section tf-role-connection-card" aria-label={label.title}>
-      <h3 className="tf-role-title">{label.title}</h3>
+    <section className="tf-settings-section" aria-label={label.title}>
       <p className="tf-sub">{label.description}</p>
       {configured && connection !== undefined ? (
         <>
-          <MessageBar intent="success">
-            Connected — {connection.provider} ·{" "}
-            {binding?.selectedModel ?? connection.selectedModel ?? "default model"}
-          </MessageBar>
+          <Notice intent="success">
+            Connected to {PROVIDER_NAME[connection.provider]},{" "}
+            {binding?.selectedModel ?? connection.selectedModel ?? "its default model"}
+          </Notice>
           <ConnectionTestButton connection={connection} gatewayOrigin={gatewayOrigin} />
           {showReuseToggle ? (
             <Switch
-              label="Reuse general connection (different model)"
+              label="Use the first connection with a different model"
               checked={binding?.reuseGeneral === true}
               onChange={(_event, data) => onReuseGeneralChange(data.checked)}
             />
@@ -82,10 +85,9 @@ export function RoleConnectionCard({
         </>
       ) : (
         <>
-          <MessageBar intent="info">{missingConnectionMessage}</MessageBar>
           {showReuseToggle ? (
             <Switch
-              label="Reuse general connection (different model)"
+              label="Use the first connection with a different model"
               checked={binding?.reuseGeneral === true}
               onChange={(_event, data) => onReuseGeneralChange(data.checked)}
             />

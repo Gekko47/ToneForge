@@ -238,7 +238,7 @@ describe("citation presentation consistency", () => {
         "narrative",
       ),
     ).toEqual({
-      manual: "Citation style changes need author-aware editing; edit the citation in Word.",
+      manual: "Changing a citation needs its source; edit it in Word.",
     });
   });
 

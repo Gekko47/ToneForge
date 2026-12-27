@@ -65,7 +65,7 @@ describe("provider options", () => {
     expect(isProviderAvailable("openrouter")).toBe(true);
     expect(isProviderAvailable("openai")).toBe(false);
     expect(isProviderAvailable("anthropic")).toBe(false);
-    expect(providerOption("anthropic").unavailableReason).toMatch(/not enabled/i);
+    expect(providerOption("anthropic").unavailableReason).toMatch(/not switched on/i);
   });
 
   it("never marks the offline stub unavailable", () => {

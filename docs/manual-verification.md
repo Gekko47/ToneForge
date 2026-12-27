@@ -311,15 +311,9 @@ own logs and UI diagnostics to establish the cause. Check, in order:
    loud warning. The schema check in
    `tests/unit/commands/commandContracts.test.ts` catches the shape errors that
    a real Word only reports as "the add-in did not load".
-3. **The shared runtime.** `Office.ribbon.requestUpdate` and
-   `Office.contextMenu.requestUpdate` — which is what enables and disables the
-   semantic button at runtime — require a shared runtime. The manifest declares
-   the `SharedRuntime`, `RibbonApi`, and `ContextMenuApi` capabilities, and the
-   runtime that carries the commands (`CommandsRuntime`) is `lifetime: "long"`.
-   If that lifetime is ever shortened, or a capability is dropped, those calls
-   reject and the control stays at whatever state it was declared in — the
-   semantic button ships `enabled: false` and is turned on at runtime, so it
-   would remain greyed out with no error shown to the user.
+3. **The shared runtime.** The pane and the commands are one page in one long-lived runtime (ADR-0193). The manifest
+   declares `SharedRuntime`; the runtime, the function file and every page address must be the same resource. The ribbon
+   buttons are always available, so `RibbonApi` is not required.
 4. **Word's add-in log.** On Windows this is under
    `%LOCALAPPDATA%\\Microsoft\\Office\\16.0\\Wef\\`.
 
@@ -821,9 +815,9 @@ Protection; _LLM Settings_ is Settings, AI; _Troubleshooting_ is Settings, Help.
 On Windows, Mac and the web:
 
 1. The ToneForge tab has one group with **Full review**, **Selection** and **Profile**. The right-click entry reads
-   **Selection**.
+   **Review with ToneForge**.
 2. Press each. The pane opens on the place with the same name, in the same single pane.
-3. Selection is grey until a tone profile exists, and becomes available without restarting Word.
+3. Selection is always available. With no tone profile, its page says so.
 4. Press **Selection** with text selected. It is already read. With nothing selected, the pane says so.
 5. In light, dark and high contrast, the red and amber bars, the highlighted words and the current tab are all visible.
 6. Ask someone who has not seen it what they would do first on Full review. Record the answer.
@@ -838,7 +832,24 @@ On Windows, Mac and the web:
 Record the host and version for each. A label that is correct in one manifest and
 stale in the other is a passing build and a wrong product, so check both.
 
-## Open gate — one add-in, one task pane (P14, ADR-0101; identity per ADR-0108)
+## Open gate — one page in one runtime (ADR-0193)
+
+This replaces the two procedures below, "one add-in, one task pane" and "one pane, two pages". Their history is kept
+because it says what each earlier arrangement did in Word. Do not expect a `TaskpaneId`, `/commands.html` or
+`/semantic.html` any more.
+
+Seen on 27 December 2026 in Word 16.0 on Windows with `manifest.xml`. **Not tried: Mac, the web, or `manifest.json`.**
+Run the full sideload cycle first, then on each host:
+
+1. With the pane closed, press each of the three ribbon buttons. One pane opens, on the page with that name.
+2. Press each with the pane open, then with it collapsed to the side strip. The same pane moves to that page and is
+   visible. The findings are kept.
+3. Right-click a paragraph and choose **Review with ToneForge**. Selection opens and has already read that paragraph.
+4. Close the pane, edit the document, and open it again. The findings are updated.
+5. Choose an earlier report, close the pane and open it again. The file has gone.
+6. Open two documents, each with the pane. A ribbon button in one does not move the pane in the other.
+
+## History — one add-in, one task pane (P14, ADR-0101; identity per ADR-0108)
 
 A blank second add-in window beside the live one was reported from a real Word. The
 live pane was correct throughout, so the fork presented as a rendering fault. All
@@ -942,7 +953,7 @@ Record the host and version for each. Steps 2 and 3 are the feature; step 5 and
 step 7 are the promises that keep it from costing anything, and step 2 is the one a
 green build has already got wrong.
 
-## Open gate — the context menu, one pane, two pages (ADR-0108, ADR-0109)
+## History — the context menu, one pane, two pages (ADR-0108, ADR-0109)
 
 **This gate is open because every check in this repository passed while the pane
 was wrong.** Four diagnoses were made and three changed the manifest; two of the

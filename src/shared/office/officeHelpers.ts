@@ -37,9 +37,12 @@ export function isOfficeReady(): boolean {
   return typeof getOffice() !== "undefined";
 }
 
+/** What the author reads when there is no Word behind the pane. */
+export const NOT_IN_WORD = "Open ToneForge from the ribbon in Word to check a document.";
+
 export function ensureOfficeReady(): void {
   if (!isOfficeReady()) {
-    throw new Error("Office.js runtime is not available. Run this add-in inside Word.");
+    throw new Error(NOT_IN_WORD);
   }
 }
 
@@ -47,7 +50,7 @@ export async function runInWord<T>(func: (context: Office.Context) => Promise<T>
   ensureOfficeReady();
   const wordRun = getWord()?.run;
   if (typeof wordRun === "function") return wordRun(func);
-  throw new Error("Word.run is not available");
+  throw new Error(NOT_IN_WORD);
 }
 
 export function context(): Office.Context | null {

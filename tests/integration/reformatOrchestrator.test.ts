@@ -347,7 +347,7 @@ describe("reformatDocument integration", () => {
 
     expect(result.results.length).toBeGreaterThan(0);
     expect(result.results.every((item) => !item.applied)).toBe(true);
-    expect(result.results[0]?.error).toContain("Tracked editing is disabled");
+    expect(result.results[0]?.error).toContain("Changes are switched off");
     expect(result.tracking).toEqual({ managed: false });
     expect(result.applied).toBe(false);
     expect(applySpy).not.toHaveBeenCalled();

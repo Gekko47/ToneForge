@@ -233,8 +233,8 @@ describe("SemanticProfileEditor", () => {
     );
     openAllSections();
 
-    expect(screen.getByText(/reading grade target 14/i)).toBeInTheDocument();
-    expect(screen.getByText(/nothing reads them/i)).toBeInTheDocument();
+    expect(screen.getByText(/reading grade 14/i)).toBeInTheDocument();
+    expect(screen.getByText(/not used/i)).toBeInTheDocument();
   });
 
   it("does not claim a migrated carrier on a profile that never had one", () => {

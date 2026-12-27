@@ -69,31 +69,8 @@ describe("PaneHeader", () => {
     expect(screen.getByText("Last scan")).toBeInTheDocument();
   });
 
-  it("renders the warning as a note, never as a live region", () => {
-    renderWithFluent(
-      <PaneHeader
-        title="LLM Settings"
-        warning={{
-          tone: "warning",
-          title: "Provider required",
-          body: "Semantic Review needs a configured LLM provider.",
-          action: <button type="button">Connect</button>,
-        }}
-      />,
-    );
-    const note = screen.getByRole("note");
-    expect(note).toBeInTheDocument();
-    expect(note).not.toHaveAttribute("aria-live");
-    // The pane's one live region lives in AnnouncementProvider
-    // (src/taskpane/shell/announcementContext.tsx, ADR-0062), so a header
-    // warning cannot announce over a scan result.
-    expect(screen.queryByRole("status")).toBeNull();
-    expect(screen.getByRole("button", { name: "Connect" })).toBeInTheDocument();
-  });
-
-  it("renders no warning or marker strip when none is supplied", () => {
+  it("renders no marker strip when none is supplied", () => {
     renderWithFluent(<PaneHeader title="Home" />);
-    expect(screen.queryByRole("note")).toBeNull();
     expect(document.querySelector("dl")).toBeNull();
     expect(screen.getByRole("heading", { level: 1, name: "Home" })).toBeInTheDocument();
   });
@@ -121,24 +98,5 @@ describe("PaneHeader", () => {
   it("leaves the status pill without a tooltip when the caller supplies none", () => {
     renderWithFluent(<PaneHeader title="Deterministic Review" status={{ label: "Stale" }} />);
     expect(screen.getByText("Stale").closest("div")).not.toHaveAttribute("title");
-  });
-
-  it("orders the header's focusable content title, then actions, then the warning action", () => {
-    renderWithFluent(
-      <PaneHeader
-        title="Deterministic Review"
-        actions={<button type="button">Re-scan</button>}
-        warning={{
-          tone: "warning",
-          title: "Findings are stale",
-          body: "The document has changed since the last scan.",
-          action: <button type="button">Re-scan now</button>,
-        }}
-      />,
-    );
-    const focusable = Array.from(
-      document.querySelectorAll<HTMLElement>("button, [href], [tabindex]"),
-    );
-    expect(focusable.map((el) => el.textContent)).toEqual(["Re-scan", "Re-scan now"]);
   });
 });

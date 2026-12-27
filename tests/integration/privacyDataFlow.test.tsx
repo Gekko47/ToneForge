@@ -90,7 +90,6 @@ async function runBoth(answer: Answer): Promise<void> {
           page="workspace"
           hasProfile={false}
           onNavigate={() => undefined}
-          onOpenProfile={() => undefined}
           onOpenSettings={() => undefined}
         />
       </WorkspaceStoreProvider>

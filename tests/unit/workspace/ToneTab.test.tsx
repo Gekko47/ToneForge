@@ -134,7 +134,6 @@ function Returning({ shown }: { shown: boolean }): React.ReactNode {
             page="tone"
             hasProfile={false}
             onNavigate={() => undefined}
-            onOpenProfile={() => undefined}
             onOpenSettings={() => undefined}
           />
         ) : null}

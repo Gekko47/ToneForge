@@ -33,7 +33,7 @@ describe("runInWord", () => {
       roamingSettings: { get: vi.fn(), set: vi.fn() },
     };
     try {
-      await expect(runInWord(async () => "never")).rejects.toThrow("Word.run is not available");
+      await expect(runInWord(async () => "never")).rejects.toThrow("from the ribbon in Word");
       expect(injectedOfficeRun).not.toHaveBeenCalled();
     } finally {
       (globalThis as { Word?: unknown }).Word = previousWord;
@@ -46,10 +46,8 @@ describe("runInWord", () => {
     (globalThis as { Office?: unknown }).Office = undefined;
     try {
       expect(isOfficeReady()).toBe(false);
-      expect(() => ensureOfficeReady()).toThrow("Office.js runtime is not available");
-      await expect(runInWord(async () => "never")).rejects.toThrow(
-        "Office.js runtime is not available",
-      );
+      expect(() => ensureOfficeReady()).toThrow("from the ribbon in Word");
+      await expect(runInWord(async () => "never")).rejects.toThrow("from the ribbon in Word");
     } finally {
       (globalThis as { Office?: unknown }).Office = previousOffice;
     }

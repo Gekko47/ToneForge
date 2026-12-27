@@ -75,6 +75,13 @@ function marked(passage: ReviewPassage, className: string): React.ReactNode[] {
   return parts;
 }
 
+/** Two passages can share a section, so the button also says which words it goes to. */
+function goToName({ label, excerpt, marks }: ReviewPassage): string {
+  const mark = marks?.[0];
+  const words = mark === undefined ? "" : excerpt.slice(mark[0], mark[1]).trim();
+  return words === "" || words.length > 40 ? `Go to ${label}` : `Go to ${words} in ${label}`;
+}
+
 export interface PassageBlockProps {
   passage: ReviewPassage;
   /** Shown before the section name, e.g. "A" or "Compared with". */
@@ -109,7 +116,7 @@ export default function PassageBlock({
             appearance="subtle"
             className={shared.natural}
             icon={<GoIcon aria-hidden="true" />}
-            aria-label={`Go to ${passage.label}`}
+            aria-label={goToName(passage)}
             disabled={!goTo.enabled || passage.unavailable !== undefined}
             {...(reason === undefined ? {} : { "aria-describedby": reasonId })}
             onClick={() => onGoTo(goTo)}

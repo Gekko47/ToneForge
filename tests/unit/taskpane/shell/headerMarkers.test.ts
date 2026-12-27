@@ -3,11 +3,8 @@ import {
   governanceHeaderMarkers,
   workspaceHeaderMarkers,
   semanticReviewHeaderMarkers,
-  settingsHeaderMarkers,
   styleHeaderMarkers,
   type GovernanceHeaderInput,
-  type SemanticReviewHeaderInput,
-  type SettingsHeaderInput,
   type StyleHeaderInput,
 } from "../../../../src/taskpane/shell/headerMarkers";
 import type { WorkspaceSummary } from "../../../../src/taskpane/workspace/useWorkspaceShellState";
@@ -93,20 +90,12 @@ describe("every marker carries a title, because the label hides below 370px", ()
     }
   });
 
-  it("semanticReviewHeaderMarkers: every marker in every branch", () => {
-    const inputs: SemanticReviewHeaderInput[] = [
-      { selectionChars: 500, providerConfigured: true },
-      { selectionChars: 500, providerConfigured: true },
-      { selectionChars: 500, providerConfigured: true },
-      { selectionChars: null, providerConfigured: true },
-      { selectionChars: null, providerConfigured: false },
-    ];
-
-    for (const input of inputs) {
-      for (const marker of semanticReviewHeaderMarkers(input)) {
-        expect(marker.title, `marker ${marker.key} should have a title`).toBeTruthy();
-      }
-    }
+  it("semanticReviewHeaderMarkers: only a missing AI provider, as the page gives the text", () => {
+    expect(semanticReviewHeaderMarkers({ providerConfigured: true })).toEqual([]);
+    const [marker, ...rest] = semanticReviewHeaderMarkers({ providerConfigured: false });
+    expect(rest).toEqual([]);
+    expect(marker).toMatchObject({ label: "AI provider", value: "Not connected" });
+    expect(marker?.title).toBeTruthy();
   });
 
   it("governanceHeaderMarkers: every marker in every branch", () => {
@@ -118,21 +107,6 @@ describe("every marker carries a title, because the label hides below 370px", ()
 
     for (const input of inputs) {
       for (const marker of governanceHeaderMarkers(input)) {
-        expect(marker.title, `marker ${marker.key} should have a title`).toBeTruthy();
-      }
-    }
-  });
-
-  it("settingsHeaderMarkers: every marker in every branch", () => {
-    const inputs: SettingsHeaderInput[] = [
-      { llmProviderConfigured: false, generalRoleConfigured: false },
-      { llmProviderConfigured: false, generalRoleConfigured: true },
-      { llmProviderConfigured: true, generalRoleConfigured: false },
-      { llmProviderConfigured: true, generalRoleConfigured: true },
-    ];
-
-    for (const input of inputs) {
-      for (const marker of settingsHeaderMarkers(input)) {
         expect(marker.title, `marker ${marker.key} should have a title`).toBeTruthy();
       }
     }

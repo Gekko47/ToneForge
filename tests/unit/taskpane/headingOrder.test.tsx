@@ -42,8 +42,8 @@ describe("pane heading order", () => {
       </>,
     );
 
-    expect(screen.getByRole("heading", { level: 2, name: "Role connections" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "AI features" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "AI connection" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "What may be sent" })).toBeInTheDocument();
     expectNoSkippedHeadingLevels();
     resetGriffelStyles();
   });

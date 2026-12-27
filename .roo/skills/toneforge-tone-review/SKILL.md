@@ -35,7 +35,7 @@ In the pane: `src/taskpane/workspace/presenters/toneItems.ts`,
   with model help; only T1, T4, T7, T9, T14 and T16 rely on the model alone.
 - **Two gates** before any prompt is built: `toneReviewConsent` and the per-run
   confirmation. Results and caches live in memory and are cleared when consent is
-  withdrawn, the document changes or the pane closes.
+  withdrawn, the document changes or closes. Closing the pane only hides it (ADR-0193).
 - **`local/` stays local.** No provider, prompt or `model/` import. Findings are questions,
   and `voice.ts` decides whose words they are.
 - **Quotations are not the author's voice.** Keep them marked and out of the baseline.

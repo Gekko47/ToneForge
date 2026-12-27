@@ -60,7 +60,7 @@ export default function SemanticReviewScope({
 
   return (
     <section aria-labelledby="tf-semantic-scope">
-      <h2 id="tf-semantic-scope">Selection</h2>
+      <h2 id="tf-semantic-scope">Selected text</h2>
 
       {scope === null ? (
         <p className="tf-sub">
@@ -80,17 +80,6 @@ export default function SemanticReviewScope({
               had selected it.
             */}
             {scope.source === "caret-paragraph" && " · cursor paragraph, not your selection"}
-            {/*
-              How far the anchor could be verified, stated rather than implied.
-
-              A host that names its paragraphs gives a target that can be re-found
-              by identity; one that does not leaves offsets plus the captured text,
-              which is still safe — the adapter compares that text against the live
-              document before writing — but is a weaker claim and Troubleshooting
-              reports it as unverified.
-            */}
-            {scope.verification === "offsets-and-text" &&
-              " · paragraph unnamed by host; target held by text"}
             {scope.coversWholeParagraph && " · whole paragraph"}
           </p>
         </>
@@ -155,7 +144,7 @@ export default function SemanticReviewScope({
       <p className="tf-sub" data-testid="tf-semantic-tracking">
         {tracking
           ? "Follows the cursor; click a paragraph to read it."
-          : "This Word build does not report cursor movement; press Use current selection."}
+          : "Select text in Word, then press Use current selection."}
       </p>
     </section>
   );

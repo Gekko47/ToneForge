@@ -123,6 +123,6 @@ describe("AI consent actions", () => {
       "review",
     );
     expect(gate.allowed).toBe(false);
-    expect(gate.blocker).toMatch(/consent/i);
+    expect(gate.blocker).toMatch(/not allowed/i);
   });
 });

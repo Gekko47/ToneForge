@@ -38,8 +38,7 @@ const STYLE_PROFILE_PATH = "variants.citation.style";
 const INTERNAL_REASON =
   "The document's dominant form is a suggestion for review, not a correction this check applies.";
 const POLICY_REASON = "Citation changes are not applied automatically; edit the citation in Word.";
-const MANUAL_REASON =
-  "Citation style changes need author-aware editing; edit the citation in Word.";
+const MANUAL_REASON = "Changing a citation needs its source; edit it in Word.";
 
 export const CITATION_EXCLUDED_REASON = "no bibliography or reference-list scope in the snapshot";
 

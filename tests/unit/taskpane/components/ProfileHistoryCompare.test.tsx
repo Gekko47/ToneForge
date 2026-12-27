@@ -11,7 +11,7 @@ const changed = {
 };
 
 describe("ProfileHistoryCompare", () => {
-  it("shows readable field changes as a card list with technical diff disclosure", () => {
+  it("shows readable field changes as a card list", () => {
     render(<ProfileHistoryCompare left={base} right={changed} leftLabel="v1" rightLabel="v2" />);
     expect(screen.getByRole("region", { name: "Profile history comparison" })).toBeInTheDocument();
     // The comparison is a card list, not a table (plan §2.3/§33): a three-column
@@ -22,11 +22,10 @@ describe("ProfileHistoryCompare", () => {
     expect(screen.getAllByText("v1").length).toBeGreaterThan(0);
     expect(screen.getAllByText("v2").length).toBeGreaterThan(0);
     expect(screen.getByText("Org v2")).toBeInTheDocument();
-    expect(screen.getByText("Technical field diff")).toBeInTheDocument();
   });
 
   it("reports equivalence when nothing changed", () => {
     render(<ProfileHistoryCompare left={base} right={base} leftLabel="v1" rightLabel="v2" />);
-    expect(screen.getByText("These versions are equivalent.")).toBeInTheDocument();
+    expect(screen.getByText("These versions are the same.")).toBeInTheDocument();
   });
 });

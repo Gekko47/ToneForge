@@ -2,6 +2,7 @@ import React from "react";
 import { makeStyles, tokens } from "@fluentui/react-components";
 import { Breadcrumb, type BreadcrumbProps } from "./Breadcrumb";
 import { PageContainer } from "./PageContainer";
+import { useFocusKeeper } from "./useFocusKeeper";
 
 const useStyles = makeStyles({
   /* The one side margin every page shares, level with the header's. */
@@ -36,8 +37,9 @@ export interface AppShellProps {
  */
 export function AppShell({ header, back, children }: AppShellProps): React.ReactNode {
   const styles = useStyles();
+  useFocusKeeper();
   return (
-    <main className="tf-app-main" tabIndex={0}>
+    <main className="tf-app-main">
       <PageContainer>
         {header}
         <PageContainer className={styles.body}>

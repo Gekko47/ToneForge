@@ -84,7 +84,6 @@ function Harness({ lens }: Pick<ReviewWorkspaceProps, "lens">): React.ReactNode 
         onConsistencyResult={vi.fn()}
         lens={lens}
         hasProfile={false}
-        onOpenProfile={vi.fn()}
         onOpenSettings={vi.fn()}
       />
     </AnnouncementProvider>

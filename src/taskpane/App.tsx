@@ -16,23 +16,10 @@ import { FluentV9Provider } from "./theme/FluentV9Provider";
  */
 import { ErrorState } from "./components/common/ErrorState";
 import { LoadingState } from "./components/common/LoadingState";
-import type { PaneInitialPage } from "./shell/PaneRouter";
 
 const PaneRouter = lazy(() => import("./shell/PaneRouter"));
 
-export interface AppProps {
-  /**
-   * The page this pane opens on.
-   *
-   * One pane, more than one page: `taskpane.html` and `semantic.html` both mount
-   * this component and differ only here. That is how a task pane command reaches
-   * a page — it runs no JavaScript of ours, so the page it loads *is* the
-   * instruction (ADR-0109).
-   */
-  initialPage?: PaneInitialPage;
-}
-
-export default function App({ initialPage }: AppProps): React.ReactNode {
+export default function App(): React.ReactNode {
   const [ready, setReady] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -67,13 +54,7 @@ export default function App({ initialPage }: AppProps): React.ReactNode {
     <LoadingState label="Starting ToneForge…" />
   ) : (
     <Suspense fallback={<LoadingState label="Loading…" />}>
-      {/*
-        Passed conditionally rather than as `initialPage={initialPage}`: this
-        project sets `exactOptionalPropertyTypes`, so an explicit `undefined` is
-        not the same as an absent prop, and the default on `PaneRouter` is what
-        makes the ordinary pane land on the landing page.
-      */}
-      {initialPage === undefined ? <PaneRouter /> : <PaneRouter initialPage={initialPage} />}
+      <PaneRouter />
     </Suspense>
   );
 

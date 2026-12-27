@@ -102,44 +102,19 @@ describe("LlmConnectionSettings", () => {
     const state = makeState();
     render(<LlmConnectionSettings state={state} onStateChange={vi.fn()} />);
 
-    expect(screen.getByText("General LLM")).toBeInTheDocument();
-    expect(screen.getByText("Consistency decision LLM")).toBeInTheDocument();
+    expect(screen.getByText("AI connection")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Second AI model/ })).toBeInTheDocument();
   });
 
-  it("explains the general-role impact beside its unconfigured connection", () => {
+  it("says what the connection is for, beside it", () => {
     const state = makeState();
     render(<LlmConnectionSettings state={state} onStateChange={vi.fn()} />);
 
-    const generalCard = screen.getByLabelText("General LLM");
+    const generalCard = screen.getByLabelText("AI connection");
     expect(
-      within(generalCard).getByText(/Connect OpenRouter to use Tone, Substance and Selection/i),
+      within(generalCard).getByText("Tone, Substance and Selection all use this connection."),
     ).toBeInTheDocument();
     expect(screen.queryByText(/no general llm binding is configured yet/i)).not.toBeInTheDocument();
-  });
-
-  it("removes the general-role blocker when a general binding exists", () => {
-    const bindings = LlmRoleBindingsSchema.parse({
-      general: { role: "general", provider: "openai", connectionId: "c1" },
-    });
-    const conns = { c1: makeConnection("c1", "openai") };
-    const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
-    render(<LlmConnectionSettings state={state} onStateChange={vi.fn()} />);
-
-    expect(
-      screen.queryByText(/Connect OpenRouter to use Tone, Substance and Selection/i),
-    ).not.toBeInTheDocument();
-  });
-
-  it("explains the missing provider for each unbound role", () => {
-    const state = makeState();
-    render(<LlmConnectionSettings state={state} onStateChange={vi.fn()} />);
-
-    expect(
-      screen.getByText(/Connect OpenRouter to use Tone, Substance and Selection/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Connect OpenRouter to enable consistency adjudication/i),
-    ).toBeInTheDocument();
   });
 
   it("does not show Connected for a connection the runtime refuses", () => {
@@ -154,21 +129,16 @@ describe("LlmConnectionSettings", () => {
     const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
     render(<LlmConnectionSettings state={state} onStateChange={vi.fn()} />);
 
-    expect(screen.queryByText(/Connected — openai/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Connected to OpenAI/)).not.toBeInTheDocument();
   });
 
   it("states that each permission covers one feature, and what Substance sends", () => {
     render(<LlmConnectionSettings state={makeState()} onStateChange={vi.fn()} />);
 
-    // The section thesis says one permission per feature; the per-feature
-    // disclosure beside the switch says what the Substance check sends.
+    expect(screen.getByRole("switch", { name: "Allow Substance" })).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Allow Tone" })).toBeInTheDocument();
     expect(
-      screen.getByText("Each permission covers one feature and sends only its text."),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("switch", { name: "Allow Consistency Review" })).toBeInTheDocument();
-    expect(screen.getByRole("switch", { name: "Allow Tone review" })).toBeInTheDocument();
-    expect(
-      screen.getByText(/Substance sends the whole document to a language model/),
+      screen.getByText(/Substance sends the whole document to your AI provider/),
     ).toBeInTheDocument();
   });
 
@@ -185,7 +155,7 @@ describe("LlmConnectionSettings", () => {
     const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
     render(<LlmConnectionSettings state={state} onStateChange={vi.fn()} />);
 
-    expect(screen.getByText(/connected — openai · gpt-4/i)).toBeInTheDocument();
+    expect(screen.getByText(/connected to openai, gpt-4/i)).toBeInTheDocument();
   });
 
   it("shows the reuse-general toggle only for the decision role when general is bound", () => {
@@ -204,7 +174,7 @@ describe("LlmConnectionSettings", () => {
     const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
     render(<LlmConnectionSettings state={state} onStateChange={vi.fn()} />);
 
-    expect(screen.getByText(/reuse general connection/i)).toBeInTheDocument();
+    expect(screen.getByText(/use the first connection/i)).toBeInTheDocument();
   });
 
   it("hides the reuse-general toggle when no general binding exists", () => {
@@ -219,7 +189,7 @@ describe("LlmConnectionSettings", () => {
     const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
     render(<LlmConnectionSettings state={state} onStateChange={vi.fn()} />);
 
-    expect(screen.queryByText(/reuse general connection/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/use the first connection/i)).not.toBeInTheDocument();
   });
 
   it("shows the reuse-general toggle for a stale decision binding when general is bound", () => {
@@ -238,7 +208,7 @@ describe("LlmConnectionSettings", () => {
     const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
     render(<LlmConnectionSettings state={state} onStateChange={vi.fn()} />);
 
-    expect(screen.getByText(/reuse general connection/i)).toBeInTheDocument();
+    expect(screen.getByText(/use the first connection/i)).toBeInTheDocument();
   });
 
   it("connects a new binding when the connect section reports a connection", async () => {
@@ -247,7 +217,7 @@ describe("LlmConnectionSettings", () => {
     render(<LlmConnectionSettings state={state} onStateChange={onStateChange} />);
 
     // The connect box now lives inside each role card, so scope to the general card.
-    const generalCard = screen.getByLabelText("General LLM");
+    const generalCard = screen.getByLabelText("AI connection");
     await userEvent.click(within(generalCard).getByText("Connect OpenRouter"));
 
     const nextState = firstStateChangeArg(onStateChange);
@@ -268,7 +238,7 @@ describe("LlmConnectionSettings", () => {
     render(<LlmConnectionSettings state={state} onStateChange={onStateChange} />);
 
     await userEvent.click(screen.getByText("Disconnect"));
-    expect(await screen.findByText("Disconnect General LLM?")).toBeVisible();
+    expect(await screen.findByText("Disconnect AI connection?")).toBeVisible();
     expect(onStateChange).not.toHaveBeenCalled();
     const disconnectButtons = screen.getAllByRole("button", { name: "Disconnect", hidden: true });
     await userEvent.click(disconnectButtons[disconnectButtons.length - 1]!);
@@ -296,9 +266,9 @@ describe("LlmConnectionSettings", () => {
     render(<LlmConnectionSettings state={state} onStateChange={onStateChange} />);
 
     // Both roles render a Disconnect button; disconnect the decision role.
-    const decisionCard = screen.getByLabelText("Consistency decision LLM");
+    const decisionCard = screen.getByLabelText("Second AI model");
     await userEvent.click(within(decisionCard).getByText("Disconnect"));
-    expect(await screen.findByText("Disconnect Consistency decision LLM?")).toBeVisible();
+    expect(await screen.findByText("Disconnect Second AI model?")).toBeVisible();
     const disconnectButtons = screen.getAllByRole("button", { name: "Disconnect", hidden: true });
     await userEvent.click(disconnectButtons[disconnectButtons.length - 1]!);
 
@@ -317,7 +287,7 @@ describe("LlmConnectionSettings", () => {
     render(<LlmConnectionSettings state={state} onStateChange={onStateChange} />);
 
     await userEvent.click(screen.getByText("Disconnect"));
-    expect(await screen.findByText("Disconnect General LLM?")).toBeVisible();
+    expect(await screen.findByText("Disconnect AI connection?")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Cancel", hidden: true }));
 
     expect(onStateChange).not.toHaveBeenCalled();
@@ -340,7 +310,7 @@ describe("LlmConnectionSettings", () => {
     const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
     render(<LlmConnectionSettings state={state} onStateChange={onStateChange} />);
 
-    await userEvent.click(screen.getByText(/reuse general connection/i));
+    await userEvent.click(screen.getByText(/use the first connection/i));
 
     const nextState = firstStateChangeArg(onStateChange);
     expect(nextState.llmRoleBindings?.consistency_decision?.reuseGeneral).toBe(true);

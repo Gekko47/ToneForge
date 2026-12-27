@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useShellAnnouncementOnChange } from "../shell/announcementContext";
-import { Button, Combobox, Field, Input, MessageBar, Option } from "@fluentui/react-components";
+import { Button, Combobox, Field, Input, Option } from "@fluentui/react-components";
 import { createProviderGatewayClient, GatewayError, SessionTokenStore } from "../../ai/gateway";
 import { resolveCatalogStatus } from "../../ai/gateway/modelCatalog";
 import { env } from "../../core/config/env";
 import type { ModelCatalog, ProviderConnection, ProviderId } from "../../core/domain/index";
 import { logger } from "../../shared/utils/logger";
 import { buildModelOptions } from "../settings/settingsModel";
+import { Notice } from "./common/Notice";
 
 export interface ModelPickerProps {
   provider: ProviderId;
@@ -164,14 +165,14 @@ export default function ModelPicker({
   if (provider === "mock") {
     return (
       <p className="tf-sub" data-testid="model-picker-na">
-        The offline stub answers every request itself and has no model to select.
+        The offline test model has nothing to choose.
       </p>
     );
   }
 
   if (connection === undefined) {
     return (
-      <Field label="Model" hint="Blank uses the default; no active connection, so no model list.">
+      <Field label="Model" hint="Leave blank to use the default model.">
         <Input
           value={value}
           onChange={(_event, data) => onChange(data.value)}
@@ -185,17 +186,14 @@ export default function ModelPicker({
     return (
       <div data-testid="model-picker-manual">
         {unknownConnection ? (
-          <MessageBar intent="warning">
-            The gateway no longer knows this connection. Disconnect and connect again to
-            re-establish it.
-          </MessageBar>
+          <Notice intent="warning">
+            This connection has expired. Disconnect, then connect again.
+          </Notice>
         ) : null}
         <Field
           label="Model"
           hint={
-            status === "loading"
-              ? "Loading the models this connection can use…"
-              : "Enter a model id manually; no model list returned."
+            status === "loading" ? "Loading models…" : "No list was returned. Type the model name."
           }
         >
           <Input
@@ -251,7 +249,7 @@ export default function ModelPicker({
       </Field>
       {filtered.length === 0 ? <p className="tf-sub">No models match your search.</p> : null}
       <p className="tf-settings-note">
-        {options.length} model(s) available; blank uses the default.
+        {options.length} available. Leave blank to use the default.
       </p>
       <div className="tf-settings-actions">
         <Button onClick={() => void refresh()} disabled={loading}>
@@ -259,9 +257,7 @@ export default function ModelPicker({
         </Button>
       </div>
       {status === "stale" ? (
-        <MessageBar intent="warning">
-          The model list is out of date. Refresh it before choosing.
-        </MessageBar>
+        <Notice intent="warning">The model list is out of date. Refresh it before choosing.</Notice>
       ) : null}
     </div>
   );

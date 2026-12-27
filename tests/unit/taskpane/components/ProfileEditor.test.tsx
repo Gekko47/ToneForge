@@ -163,17 +163,13 @@ describe("ProfileEditor", () => {
    * sections without leaving a route to them reads as data loss, which is the
    * failure this change most needed to avoid.
    */
-  it("leaves measured and semantic style to the semantic tab, and says so", () => {
+  it("leaves measured and tone settings to the Tone page", () => {
     const { container } = render(<ProfileEditor />);
 
     expect(inputByValue(container, "Saved profile")).toBeInTheDocument();
     expect(inputByValue(container, "utilize")).toBeInTheDocument();
     expect(within(container).queryByText("Measured style")).not.toBeInTheDocument();
     expect(within(container).queryByText("Semantic style")).not.toBeInTheDocument();
-    // Still a sentence naming where they went, not a silent removal.
-    expect(
-      within(container).getByText(/Measured style and semantic style are on the Semantic tab/),
-    ).toBeInTheDocument();
   });
 
   it("does not title itself over the page heading", () => {
@@ -181,17 +177,6 @@ describe("ProfileEditor", () => {
     // thing less precisely, gave the tab two competing headings.
     const { container } = render(<ProfileEditor />);
     expect(container.querySelector("h1")).toBeNull();
-    expect(screen.getByText("These rules define what Style checks.")).toBeInTheDocument();
-  });
-
-  it("shows the assigned revision as a read-only field", () => {
-    const { container } = render(<ProfileEditor />);
-    const field = within(container).getByRole("textbox", { name: "Revision" });
-    expect(field).toHaveValue("r1");
-    expect(field).toBeDisabled();
-    expect(
-      within(container).getByText("Assigned automatically when a draft is saved."),
-    ).toBeInTheDocument();
   });
 
   it("validates edits, previews the diff, and saves through updateDraft", async () => {
@@ -244,7 +229,7 @@ describe("ProfileEditor", () => {
     await user.click(lastByRole("button", { name: "Save draft" }));
 
     expect(await within(container).findByTestId("profile-editor-error")).toHaveTextContent(
-      "Resolve the profile validation errors before saving.",
+      "Correct the marked settings before saving.",
     );
     expect(mocks.saveProfileRecord).not.toHaveBeenCalled();
   });
@@ -429,9 +414,7 @@ describe("ProfileEditor", () => {
     const nameInput = inputByValue(document.body, "Saved profile");
     await user.clear(nameInput);
     await user.type(nameInput, "Unsaved name");
-    expect(
-      screen.getByText(/Unsaved changes\. Resetting, restoring, switching/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Unsaved changes\. Save them/)).toBeInTheDocument();
 
     const savedDropdown = screen.getByRole("combobox", {
       name: (name) => name.startsWith("Saved profiles"),
@@ -490,7 +473,7 @@ describe("ProfileEditor", () => {
     installRecords([makeRecord(profile, [previous])]);
 
     render(<ProfileEditor />);
-    fireEvent.click(screen.getByRole("button", { name: "Revision history" }));
+    fireEvent.click(screen.getByRole("button", { name: "Saved changes" }));
     await user.click(within(document.body).getByRole("button", { name: /Restore r1/ }));
 
     expect(mocks.saveProfileRecord).not.toHaveBeenCalled();
@@ -509,7 +492,7 @@ describe("ProfileEditor", () => {
     const nameInput = inputByValue(document.body, "Saved profile");
     await user.clear(nameInput);
     await user.type(nameInput, "Unsaved current");
-    fireEvent.click(screen.getByRole("button", { name: "Revision history" }));
+    fireEvent.click(screen.getByRole("button", { name: "Saved changes" }));
     await user.click(within(document.body).getByRole("button", { name: /Restore r1/ }));
     expect(await screen.findByText("Discard unsaved profile changes?")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Cancel", hidden: true }));
@@ -529,7 +512,7 @@ describe("ProfileEditor", () => {
     installRecords([makeRecord(profile, [previous])]);
 
     const { container } = render(<ProfileEditor />);
-    fireEvent.click(screen.getByRole("button", { name: "Revision history" }));
+    fireEvent.click(screen.getByRole("button", { name: "Saved changes" }));
     await user.click(within(document.body).getByRole("button", { name: /Restore r1/ }));
 
     expect(inputByValue(container, "Earlier profile")).toBeInTheDocument();
@@ -564,7 +547,7 @@ describe("ProfileEditor", () => {
     installRecords([makeRecord(profile, [previous])]);
 
     const { container } = render(<ProfileEditor />);
-    fireEvent.click(screen.getByRole("button", { name: "Revision history" }));
+    fireEvent.click(screen.getByRole("button", { name: "Saved changes" }));
     await user.click(within(document.body).getByRole("button", { name: /Restore r1/ }));
     await user.click(lastByRole("button", { name: "Reset changes" }));
     expect(await screen.findByText("Discard unsaved profile changes?")).toBeVisible();
@@ -572,7 +555,6 @@ describe("ProfileEditor", () => {
 
     expect(inputByValue(container, "Saved profile")).toBeInTheDocument();
     expect(inputByValue(container, "utilize")).toBeInTheDocument();
-    expect(within(container).getByRole("textbox", { name: "Revision" })).toHaveValue("r2");
     expect(lastByRole("button", { name: "Save draft" })).toBeDisabled();
     expect(lastByRole("button", { name: "Reset changes" })).toBeDisabled();
     expect(mocks.saveProfileRecord).not.toHaveBeenCalled();
@@ -641,7 +623,7 @@ describe("ProfileEditor", () => {
     await user.type(bannedInput, "leverage");
 
     const firstControl = within(container).getByRole("textbox", { name: "Profile name" });
-    const warning = screen.getByText(/Unsaved changes\. Resetting/);
+    const warning = screen.getByText(/Unsaved changes\. Save them/);
     const reset = screen.getByRole("button", { name: "Reset changes" });
     expect(
       warning.compareDocumentPosition(firstControl) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -651,7 +633,7 @@ describe("ProfileEditor", () => {
     ).toBeTruthy();
 
     const save = screen.getByRole("button", { name: "Save draft" });
-    const summary = screen.getByText("Saving assigns the next draft revision.");
+    const summary = screen.getByText("Unsaved changes.");
     // The summary and the primary action share the sticky bar; the summary sits
     // beside the action rather than the action alone being the only signal.
     expect(summary.parentElement?.contains(save)).toBe(true);

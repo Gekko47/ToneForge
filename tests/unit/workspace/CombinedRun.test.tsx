@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as ConsistencyModule from "../../../src/analysis/consistency";
@@ -14,6 +14,7 @@ import {
   createNoProfileDocumentContext,
   NO_PROFILE_WORD_CAPABILITIES,
 } from "../../fixtures/noProfileDocument";
+import { installPaneHost, removePaneHost } from "../../helpers/paneHost";
 import { toneProvider, toneSnapshot } from "./toneLensHarness";
 
 const mocks = vi.hoisted(() => ({
@@ -93,7 +94,6 @@ function open(): void {
           page="workspace"
           hasProfile={false}
           onNavigate={() => undefined}
-          onOpenProfile={() => undefined}
           onOpenSettings={() => undefined}
         />
       </WorkspaceStoreProvider>
@@ -196,5 +196,19 @@ describe("one Send over the AI engines", () => {
 
     expect(screen.queryByRole("button", { name: "Stop AI re-checks" })).toBeNull();
     expect(screen.queryByText(/quality score|overall score|passed|failed review/i)).toBeNull();
+  });
+
+  it("ends the session grant when the pane is closed", async () => {
+    const host = installPaneHost();
+    consent(false, true);
+    open();
+    await send();
+    await press("Review again");
+    expect(screen.getByRole("button", { name: "Stop AI re-checks" })).toBeInTheDocument();
+
+    act(() => host.close());
+
+    expect(screen.queryByRole("button", { name: "Stop AI re-checks" })).toBeNull();
+    removePaneHost();
   });
 });

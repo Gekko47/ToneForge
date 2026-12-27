@@ -268,7 +268,7 @@ describe("the Semantic Review page", () => {
       renderPage();
 
       expect(await screen.findByTestId("tf-semantic-tracking")).toHaveTextContent(
-        /does not report cursor movement/i,
+        /select text in word, then press/i,
       );
       // The manual control is the fallback, so it has to still be there.
       expect(screen.getByRole("button", { name: /use current selection/i })).toBeInTheDocument();
@@ -288,7 +288,7 @@ describe("the Semantic Review page", () => {
       // on screen; the promise resolves only from the host callback.
       resolveSubscription(false);
       expect(await screen.findByTestId("tf-semantic-tracking")).toHaveTextContent(
-        /does not report cursor movement/i,
+        /select text in word, then press/i,
       );
       expect(screen.queryByText(/follows the cursor/i)).not.toBeInTheDocument();
     });
@@ -537,7 +537,7 @@ describe("the Semantic Review page", () => {
     await userEvent.click(screen.getByRole("button", { name: /use current selection/i }));
 
     expect(screen.getByRole("button", { name: /review selection/i })).toBeDisabled();
-    expect(screen.getByText(/needs its own consent/i)).toBeInTheDocument();
+    expect(screen.getByText(/not allowed to send text yet/i)).toBeInTheDocument();
     expect(mocks.reviewSemanticSelection).not.toHaveBeenCalled();
   });
 

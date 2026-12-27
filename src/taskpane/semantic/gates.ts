@@ -80,9 +80,10 @@ function blocked(blocker: string, remedy: SemanticRemedy | null): SemanticGate {
   return { allowed: false, blocker, remedy };
 }
 
-const CONSENT_BLOCKER =
-  "Selection review needs its own consent in Settings, AI before sending selected text; other permissions do not cover it.";
-const PROVIDER_BLOCKER = "No AI provider is configured, so there is nothing to ask.";
+const CONSENT_BLOCKER = "Selection is not allowed to send text yet. Allow it in Settings, AI.";
+const LEARN_CONSENT_BLOCKER =
+  "Learning tone sends your sample. Turn on Allow Selection in Settings, AI first.";
+const PROVIDER_BLOCKER = "No AI provider is connected.";
 const PROFILE_BLOCKER = "There is no tone profile to compare with yet.";
 const SELECTION_BLOCKER = "Select the paragraph or text you want ToneForge to review.";
 /**
@@ -125,8 +126,12 @@ export function semanticGate(input: SemanticGateInput, action: SemanticAction): 
   }
 
   if (action === "learn") {
-    if (!input.consent)
-      return blocked(CONSENT_BLOCKER, { destination: "llm-settings", label: "Open AI settings" });
+    if (!input.consent) {
+      return blocked(LEARN_CONSENT_BLOCKER, {
+        destination: "llm-settings",
+        label: "Open AI settings",
+      });
+    }
     if (!input.providerConfigured) {
       return blocked(PROVIDER_BLOCKER, { destination: "llm-settings", label: "Open AI settings" });
     }

@@ -23,7 +23,6 @@ const mocks = vi.hoisted(() => ({
   saveSemanticProfileRecord: vi.fn(),
   saveSemanticSampleEvidence: vi.fn(),
   createSemanticProfileRecord: vi.fn(),
-  syncSemanticRibbon: vi.fn(),
   setActiveSemanticProfile: vi.fn(),
   isRemoteProviderConfigured: vi.fn(() => true),
   getDocumentSnapshot: vi.fn(),
@@ -46,10 +45,6 @@ vi.mock("../../../../src/core/state/persistence", () => ({
   createSemanticProfileRecord: mocks.createSemanticProfileRecord,
   setActiveSemanticProfile: mocks.setActiveSemanticProfile,
   removeSemanticProfile: vi.fn(),
-}));
-
-vi.mock("../../../../src/commands/ribbonState", () => ({
-  syncSemanticRibbon: mocks.syncSemanticRibbon,
 }));
 
 vi.mock("../../../../src/word/documentReader", () => ({
@@ -196,7 +191,6 @@ describe("the Semantic Style page", () => {
     mocks.saveSemanticProfileRecord.mockReset();
     mocks.saveSemanticSampleEvidence.mockReset();
     mocks.createSemanticProfileRecord.mockReset();
-    mocks.syncSemanticRibbon.mockReset();
     mocks.setActiveSemanticProfile.mockReset();
     mocks.isRemoteProviderConfigured.mockReturnValue(true);
     mocks.announced.mockReset();
@@ -227,7 +221,7 @@ describe("the Semantic Style page", () => {
       // Level 2, because the page title and the editor's own section are both
       // called "Semantic style" and the editor is the one that has to be here.
       expect(
-        screen.getByRole("heading", { level: 2, name: /^semantic style$/i }),
+        screen.getByRole("heading", { level: 2, name: /^tone settings$/i }),
       ).toBeInTheDocument();
       expect(screen.queryByRole("heading", { name: /no tone profile is in use/i })).toBeNull();
     });
@@ -236,7 +230,7 @@ describe("the Semantic Style page", () => {
       mocks.state = semanticState(false);
       renderPage();
 
-      expect(screen.getByText(/needs its own consent in Settings, AI/i)).toBeInTheDocument();
+      expect(screen.getByText(/learning tone sends your sample/i)).toBeInTheDocument();
       // ADR-0069: a disabled control with no visible reason is indistinguishable
       // from a broken one.
       expect(screen.getByRole("button", { name: /identify style/i })).toBeDisabled();
@@ -247,7 +241,7 @@ describe("the Semantic Style page", () => {
       mocks.state = semanticState(false);
       renderPage();
 
-      const blocker = screen.getByText(/needs its own consent in Settings, AI/i);
+      const blocker = screen.getByText(/learning tone sends your sample/i);
       const identify = screen.getByRole("button", { name: /identify style/i });
       expect(identify).toBeDisabled();
       expect(
@@ -316,7 +310,7 @@ describe("the Semantic Style page", () => {
       });
       await userEvent.upload(screen.getByLabelText(/choose a plain-text file/i), file);
 
-      expect(await screen.findByText(/binary archive/i)).toBeInTheDocument();
+      expect(await screen.findByText(/word files cannot be read/i)).toBeInTheDocument();
       expect(mocks.learnStyleDraft).not.toHaveBeenCalled();
     });
 
@@ -359,7 +353,7 @@ describe("the Semantic Style page", () => {
 
       const identify = await screen.findByRole("button", { name: /identify style/i });
       expect(identify).toBeDisabled();
-      await userEvent.click(screen.getByLabelText(/identify from this sample anyway/i));
+      await userEvent.click(screen.getByLabelText(/learn from this sample anyway/i));
       expect(screen.getByRole("button", { name: /identify style/i })).toBeEnabled();
     });
 
@@ -417,11 +411,9 @@ describe("the Semantic Style page", () => {
       mocks.state = noProfileState();
       renderPage();
 
-      expect(screen.getByText("No semantic profiles yet.")).toBeInTheDocument();
+      expect(screen.getByText("No tone profiles yet.")).toBeInTheDocument();
       expect(
-        screen.getByText(
-          /Create an empty profile above or import an identified style to edit it\. Selection needs an active profile\./,
-        ),
+        screen.getByText("Start blank above, or learn one from a sample."),
       ).toBeInTheDocument();
     });
 
@@ -438,7 +430,7 @@ describe("the Semantic Style page", () => {
       mocks.state = state;
       renderPage();
 
-      await userEvent.click(screen.getByRole("button", { name: "Set active — Second voice" }));
+      await userEvent.click(screen.getByRole("button", { name: "Use Second voice" }));
 
       expect(mocks.setActiveSemanticProfile).toHaveBeenCalledWith(SECOND_PROFILE_ID);
     });
@@ -453,9 +445,7 @@ describe("the Semantic Style page", () => {
       // The section reads the identification stage's own state, so it appears
       // even though no profile was created — and the page still says there is
       // nothing to review against, because identification is not a profile.
-      expect(
-        await screen.findByRole("heading", { name: /selected text style/i }),
-      ).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: /what was learned/i })).toBeInTheDocument();
       expect(
         screen.getByRole("heading", { name: /no tone profile is in use/i }),
       ).toBeInTheDocument();
@@ -498,9 +488,9 @@ describe("the Semantic Style page", () => {
       // user who identified a style they did not want had to have created a
       // profile first.
       expect(mocks.saveSemanticProfileRecord).not.toHaveBeenCalled();
-      expect(screen.getByText(/discarded the identified style/i)).toBeInTheDocument();
+      expect(screen.getByText(/discarded. nothing was saved/i)).toBeInTheDocument();
       // The section goes with it, because there is nothing left to show.
-      expect(screen.queryByRole("heading", { name: /selected text style/i })).toBeNull();
+      expect(screen.queryByRole("heading", { name: /what was learned/i })).toBeNull();
     });
 
     it("disables both actions once there is nothing identified", () => {
@@ -526,7 +516,7 @@ describe("the Semantic Style page", () => {
         draft: { semantic: { tone: { primary: string } } } | null;
       };
       expect(saved.draft?.semantic.tone.primary).toBe("forensic");
-      expect(screen.getByText(/imported the identified style/i)).toBeInTheDocument();
+      expect(screen.getByText(/added to the profile/i)).toBeInTheDocument();
     });
 
     it("records the sample's evidence against the record that now holds it", async () => {
@@ -580,9 +570,7 @@ describe("the Semantic Style page", () => {
 
       // And the page says so, rather than leaving the user to discover it by
       // noticing that their reviews still use the old voice.
-      expect(
-        screen.getByText(/this draft is not active yet, so selection still uses/i),
-      ).toBeInTheDocument();
+      expect(screen.getByText(/not in use yet. selection still uses/i)).toBeInTheDocument();
     });
 
     // Importing leaves the draft unpublished; the next state transition is
@@ -594,8 +582,8 @@ describe("the Semantic Style page", () => {
 
     // The shared record section owns publish, restore, and revision history on
     // both style pages. Match the heading exactly because it also renders a
-    // "Revision audit trail" region below it.
-    expect(screen.getByRole("heading", { name: "Profile revisions" })).toBeInTheDocument();
+    // "Every change" region below it.
+    expect(screen.getByRole("heading", { name: "History" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /publish draft/i })).toBeInTheDocument();
   });
 
@@ -603,7 +591,7 @@ describe("the Semantic Style page", () => {
     renderPage();
 
     const publish = screen.getByRole("button", { name: /publish draft/i });
-    const summary = screen.getByText("Draft r1 ready to publish.");
+    const summary = screen.getByText("Changes ready to publish.");
     expect(summary.parentElement?.contains(publish)).toBe(true);
     expect(
       summary.compareDocumentPosition(publish) & Node.DOCUMENT_POSITION_FOLLOWING,

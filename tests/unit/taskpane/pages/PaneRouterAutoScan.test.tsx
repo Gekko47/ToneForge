@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyProfile, StyleProfileSchema } from "../../../../src/core/domain/StyleProfile";
 import { createRecord } from "../../../../src/core/domain/ProfileRecord";
 
+import { installPaneHost, removePaneHost } from "../../../helpers/paneHost";
+
 const mocks = vi.hoisted(() => ({
   loadState: vi.fn(),
   createDocumentObserver: vi.fn(),
@@ -112,6 +114,39 @@ describe("settings.autoScan", () => {
     const observers = mocks.createDocumentObserver.mock.results.map((r) => r.value);
     expect(observers.length).toBeGreaterThan(0);
     expect(observers.every((o) => o?.startObserver.mock.calls.length === 0)).toBe(true);
+  });
+
+  it.each([true, false])("watches for edits with no profile, when auto-scan is %s", (autoScan) => {
+    mocks.loadState.mockReturnValue({
+      ...stateWithProfile(autoScan),
+      profileRecords: {},
+      activeProfileId: null,
+    });
+    render(<PaneRouter initialPage="workspace" />);
+
+    const observers = mocks.createDocumentObserver.mock.results.map((r) => r.value);
+    expect(observers.some((o) => o?.startObserver.mock.calls.length > 0)).toBe(autoScan);
+    // It only reports the change; the page runs the one review.
+    expect(
+      observers.every((o) => typeof o?.setReviewSuspended.mock.calls[0]?.[0] === "function"),
+    ).toBe(true);
+  });
+
+  it("stops reading the document while the pane is closed, and starts again after", async () => {
+    const host = installPaneHost();
+    mocks.loadState.mockReturnValue(stateWithProfile(true));
+    render(<PaneRouter initialPage="workspace" />);
+    const running = (): number =>
+      mocks.createDocumentObserver.mock.results.filter(
+        ({ value }) => value.startObserver.mock.calls.length > value.stopObserver.mock.calls.length,
+      ).length;
+    await waitFor(() => expect(running()).toBe(1));
+
+    await act(async () => host.close());
+    expect(running()).toBe(0);
+    await act(async () => host.open());
+    expect(running()).toBe(1);
+    removePaneHost();
   });
 
   it("accepts a status update from the observer", async () => {

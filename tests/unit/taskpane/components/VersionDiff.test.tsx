@@ -106,9 +106,7 @@ describe("VersionDiff", () => {
       <VersionDiff savedProfile={null} currentProfile={makeProfile()} />,
     );
 
-    expect(messageBar(container)).toHaveTextContent(
-      "Save this profile to establish a baseline for change previews.",
-    );
+    expect(messageBar(container)).toHaveTextContent("Save this profile to see what changes later.");
   });
 
   it("asks the user to resolve validation errors before diffing", () => {
@@ -117,7 +115,7 @@ describe("VersionDiff", () => {
     );
 
     expect(messageBar(container)).toHaveTextContent(
-      "Resolve validation errors to preview profile changes.",
+      "Correct the marked settings to see your changes.",
     );
   });
 });

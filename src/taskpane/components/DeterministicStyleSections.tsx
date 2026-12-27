@@ -42,7 +42,6 @@ import {
 import ProfileSection from "./ProfileSection";
 import ProfileSubsection from "./ProfileSubsection";
 import TerminologyBulkAdd from "./TerminologyBulkAdd";
-import { SECTION_COPY } from "../copy/sectionCopy";
 import { newTerminologyRule, nextTermId } from "../terminologyRows";
 import {
   AbbreviationProfileSchema,
@@ -217,12 +216,12 @@ function LineListField({
   onChange,
 }: {
   label: string;
-  hint: string;
+  hint?: string;
   value: readonly string[];
   onChange: (next: string[]) => void;
 }): React.ReactNode {
   return (
-    <Field label={label} hint={hint}>
+    <Field label={label} hint={hint ?? ""}>
       <Textarea
         rows={3}
         value={formatTermList(value)}
@@ -249,7 +248,7 @@ function PairListField({
   onChange,
 }: {
   label: string;
-  hint: string;
+  hint?: string;
   value: Record<string, string>;
   nouns: TermNouns;
   onChange: (next: Record<string, string>) => void;
@@ -258,7 +257,7 @@ function PairListField({
   return (
     <Field
       label={label}
-      hint={hint}
+      hint={hint ?? ""}
       {...(error === null ? {} : { validationMessage: error, validationState: "error" as const })}
     >
       <Textarea
@@ -333,14 +332,14 @@ function OptionalEnumSelect({
   onChange,
 }: {
   label: string;
-  hint: string;
+  hint?: string;
   value: string | undefined;
   options: readonly (readonly [string, string])[];
   onChange: (next: string | undefined) => void;
 }): React.ReactNode {
   const selected = value === undefined ? undefined : options.find(([id]) => id === value);
   return (
-    <Field label={label} hint={hint}>
+    <Field label={label} hint={hint ?? ""}>
       <Dropdown
         value={selected?.[1] ?? "Not set"}
         selectedOptions={[value ?? ""]}
@@ -445,7 +444,7 @@ function TerminologyRow({
         <Input value={source} onChange={(_event, data) => commitSource(data.value)} />
       </Field>
       {withReplacement ? (
-        <Field label="Replacement" hint="Blank means the term is flagged, and Fix deletes it.">
+        <Field label="Replacement" hint="Leave blank to remove the term.">
           <Input value={replacement} onChange={(_event, data) => commitReplacement(data.value)} />
         </Field>
       ) : null}
@@ -843,7 +842,7 @@ export default function DeterministicStyleSections({
   }));
 
   return (
-    <div aria-label="Deterministic style sections">
+    <div aria-label="Style settings">
       <ProfileSection
         id="language"
         title="Language"
@@ -867,7 +866,6 @@ export default function DeterministicStyleSections({
            * standard — so they are authored beside the rules that consume them.
            */}
           <h4 className="tf-subheading">Preferred terminology</h4>
-          <p className="tf-sub">{SECTION_COPY["deterministicStyle.preferredTerminology"].thesis}</p>
           {profile.language.terminology.map((rule) => (
             <TerminologyRow
               key={rule.id}
@@ -958,9 +956,6 @@ export default function DeterministicStyleSections({
           <h4 className="tf-subheading" id="tf-banned-terms-heading">
             Banned terms
           </h4>
-          <p className="tf-sub" id="tf-banned-terms-hint">
-            One per line. Flagged; Fix deletes the word as a tracked change.
-          </p>
           <Textarea
             aria-labelledby="tf-banned-terms-heading"
             aria-describedby="tf-banned-terms-hint"
@@ -970,9 +965,11 @@ export default function DeterministicStyleSections({
               tryPatchLanguage({ bannedTerms: parseTermList(data.value) })
             }
           />
+          <p className="tf-sub" id="tf-banned-terms-hint">
+            One per line. Changing one removes the word.
+          </p>
 
           <h4 className="tf-subheading">Required terms</h4>
-          <p className="tf-sub">{SECTION_COPY["deterministicStyle.requiredTerms"].thesis}</p>
           {profile.language.requiredTerms.map((rule) => (
             <TerminologyRow
               key={rule.id}
@@ -1083,7 +1080,7 @@ export default function DeterministicStyleSections({
             />
             <OptionalEnumSelect
               label="Heading case"
-              hint="Unset disables checking; needs English Word heading styles."
+              hint="Needs Word’s built-in heading styles."
               value={capitalisation.headingCase}
               options={HEADING_CASE_OPTIONS}
               onChange={(next) => setHeadingCase(next as HeadingCase | undefined)}
@@ -1107,7 +1104,6 @@ export default function DeterministicStyleSections({
             />
             <OptionalEnumSelect
               label="Expansion on first use"
-              hint="Unset disables checking, not the same as not required."
               value={
                 abbreviations.requireFirstUseExpansion === undefined
                   ? undefined
@@ -1135,7 +1131,7 @@ export default function DeterministicStyleSections({
             />
             <OptionalEnumSelect
               label="Full stops in abbreviations"
-              hint="Full stops in e.g./i.e./etc.; unset disables this check."
+              hint="As in e.g., i.e. and etc."
               value={abbreviations.punctuation}
               options={ABBREVIATION_PUNCTUATION_OPTIONS}
               onChange={(next) =>
@@ -1159,10 +1155,7 @@ export default function DeterministicStyleSections({
               options={PERCENTAGE_SPACING_OPTIONS}
               onChange={(next) => patchNumbers({ percentageSpacing: next })}
             />
-            <Field
-              label="Spell out numbers up to"
-              hint="Blank disables; reported only, never rewritten."
-            >
+            <Field label="Spell out numbers up to" hint="Leave blank for no check.">
               <Input
                 type="number"
                 min={0}
@@ -1207,10 +1200,7 @@ export default function DeterministicStyleSections({
                  * because a hook cannot be called inside this `map`. `useId` would be
                  * the usual answer and would be wrong here.
                  */}
-                <Field
-                  label="Shape"
-                  hint="Shape the rule recognises; unreadable shapes are not offered."
-                >
+                <Field label="Shape">
                   <Dropdown
                     value={DATE_SHAPE_OPTIONS.find(([id]) => id === format.id)?.[1] ?? format.id}
                     selectedOptions={[format.id]}
@@ -1285,7 +1275,7 @@ export default function DeterministicStyleSections({
              */}
             <EnumSelect
               label="How large amounts are written"
-              hint="Reported only; abbreviations change meaning, never rewritten."
+              hint="Reported, never changed."
               value={currency.magnitude}
               options={CURRENCY_MAGNITUDE_OPTIONS}
               onChange={(next) => patchCurrency({ magnitude: next })}
@@ -1314,7 +1304,6 @@ export default function DeterministicStyleSections({
             />
             <PairListField
               label="Preferred symbol (one “unit name: symbol” per line)"
-              hint="Rule matches the unit name and expects this symbol."
               value={units.symbols}
               nouns={{ subject: "Preferred symbol", left: "unit name", right: "symbol" }}
               onChange={(next) => patchUnits({ symbols: next })}
@@ -1331,7 +1320,6 @@ export default function DeterministicStyleSections({
             <legend>Time</legend>
             <OptionalEnumSelect
               label="Between the time and its am/pm marker"
-              hint="Unset disables this spacing check."
               value={time.spacing}
               options={TIME_SPACING_OPTIONS}
               onChange={(next) =>
@@ -1342,7 +1330,6 @@ export default function DeterministicStyleSections({
             />
             <OptionalEnumSelect
               label="Case of the am/pm marker"
-              hint="Unset disables this case check."
               value={time.meridiemCase}
               options={TIME_MERIDIEM_CASE_OPTIONS}
               onChange={(next) =>
@@ -1353,7 +1340,7 @@ export default function DeterministicStyleSections({
             />
             <OptionalEnumSelect
               label="Clock convention"
-              hint="Reported only; never rewritten, because it changes the time."
+              hint="Reported, never changed."
               value={time.format}
               options={TIME_FORMAT_OPTIONS}
               onChange={(next) =>
@@ -1370,7 +1357,6 @@ export default function DeterministicStyleSections({
         >
           <fieldset className="tf-standard-block">
             <legend>List consistency</legend>
-            <p className="tf-sub">{SECTION_COPY["deterministicStyle.listConsistency"].thesis}</p>
             <Checkbox
               checked={profile.language.lists}
               onChange={(_event, data) => patchLanguage({ lists: data.checked === true })}
@@ -1381,12 +1367,11 @@ export default function DeterministicStyleSections({
 
         <ProfileSubsection
           id="language-delimiters"
-          title="Delimiter pairing"
+          title="Paired quotes and brackets"
           summary="Whether a paragraph's quotes and brackets must pair up."
         >
           <fieldset className="tf-standard-block">
             <legend>Delimiter pairing</legend>
-            <p className="tf-sub">{SECTION_COPY["deterministicStyle.delimiterPairing"].thesis}</p>
             <Checkbox
               checked={profile.language.delimiterPairing}
               onChange={(_event, data) =>
@@ -1396,8 +1381,6 @@ export default function DeterministicStyleSections({
             />
           </fieldset>
         </ProfileSubsection>
-
-        <p className="tf-sub">{SECTION_COPY["deterministicStyle.typographyPointer"].thesis}</p>
       </ProfileSection>
 
       <ProfileSection
@@ -1563,8 +1546,7 @@ export default function DeterministicStyleSections({
           <fieldset className="tf-standard-block">
             <legend>Spacing</legend>
             <EnumSelect
-              label="Around a solidus"
-              hint="No opinion disables this rule."
+              label="Around a slash (/)"
               value={typography.slashSpacing}
               options={[
                 ["none", "No opinion"],
@@ -1584,7 +1566,6 @@ export default function DeterministicStyleSections({
               onChange={(next) => patchTypography({ spaceAfterHyphen: next })}
             />
           </fieldset>
-          <p className="tf-sub">{SECTION_COPY["deterministicStyle.percentSpacing"].thesis}</p>
         </ProfileSubsection>
       </ProfileSection>
 

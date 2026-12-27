@@ -59,7 +59,7 @@ const useStyles = makeStyles({
 });
 
 export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.ReactNode {
-  const { store, consistencyResult, hasProfile, onOpenProfile, onUpdateProfile } = props;
+  const { store, consistencyResult, hasProfile, onUpdateProfile } = props;
   const lens = props.lens ?? "all";
   const styles = useStyles();
   const snapshot = useSyncExternalStore(
@@ -311,7 +311,6 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
               limited,
               showChecked: () => navigation.openSheet("checked"),
               hasProfile,
-              onOpenProfile,
             })}
           />
           {style.status === "idle" || style.status === "scanning" ? (

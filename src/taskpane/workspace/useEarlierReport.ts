@@ -13,6 +13,7 @@ import {
 import { readDocx, type EarlierParagraph, type ReadFailure } from "../../analysis/earlier/readDocx";
 import type { DocumentStructure } from "../../analysis/structure";
 import type { ChangeRow, EarlierReportProps } from "./components/EarlierReport";
+import { usePaneVisibility } from "../state/usePaneVisibility";
 import { goToPassage } from "./goToPassage";
 import { placeFinding } from "./placeFinding";
 import type { ReportOutcome } from "./outcome";
@@ -93,6 +94,7 @@ export function useEarlierReport(
     setReading(false);
     setExplained(new Set());
   };
+  usePaneVisibility({ onHidden: drop });
   const read = async (file: File): Promise<void> => {
     drop();
     const own = pick.current;

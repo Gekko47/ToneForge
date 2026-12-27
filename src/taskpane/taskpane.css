@@ -63,7 +63,7 @@
   --tf-accent-hover: var(--colorBrandForeground2);
   --tf-border: var(--colorNeutralStroke2);
   --tf-warning-bg: var(--colorStatusWarningBackground1);
-  --tf-warning-border: var(--colorStatusWarningBorder1);
+  --tf-warning-border: var(--colorStatusWarningBackground3);
   --tf-danger: var(--colorStatusDangerForeground1);
   --tf-success: var(--colorStatusSuccessForeground1);
 }
@@ -335,25 +335,6 @@ h4 {
   margin: 4px 0;
 }
 
-/* Host-readiness verdict on the governance page. Muted when the host is simply
-   unprobed, warning-toned when it cannot apply tracked changes. The tone is
-   supplementary; the sentence carries the meaning. */
-.tf-readiness {
-  margin: 0;
-  padding: 0.75rem;
-  border: 1px solid var(--tf-border);
-  border-radius: 4px;
-  background: var(--tf-surface);
-  color: var(--tf-muted);
-  font-size: var(--tf-font-caption);
-}
-
-.tf-readiness-blocked {
-  border-color: var(--tf-warning-border);
-  background: var(--tf-warning-bg);
-  color: var(--tf-text);
-}
-
 /*
  * The blocker headline and its remedy.
 
@@ -380,19 +361,17 @@ h4 {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  min-width: 0;
   margin: 0.25rem 0 0;
-  padding: 0.5rem 0.6rem 0.6rem;
-  border: 1px solid var(--tf-border);
-  border-radius: 4px;
+  padding: 0;
+  border: 0;
 }
 
 .tf-standard-block legend {
-  padding: 0 0.3rem;
-  color: var(--tf-muted);
-  font-size: var(--tf-font-annotation);
+  padding: 0;
+  color: var(--tf-text);
+  font-size: var(--tf-font-body);
   font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 
 /*
@@ -511,10 +490,8 @@ h4 {
 }
 
 .tf-debug-warning {
-  padding: 0.75rem;
-  border: 1px solid var(--tf-warning-border);
-  border-radius: 4px;
-  background: var(--tf-warning-bg);
+  padding-left: 8px;
+  border-left: 3px solid var(--tf-warning-border);
 }
 
 .sr-only {
@@ -543,11 +520,10 @@ h4 {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.tf-settings-section {
-  border: 1px solid var(--tf-border);
-  border-radius: 4px;
-  padding: 16px;
-  background: var(--tf-surface);
+.tf-settings-section + .tf-settings-section {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--tf-border);
 }
 
 .tf-settings-section > :first-child {
@@ -612,11 +588,6 @@ h4 {
 
   .tf-published-item > span:first-child {
     flex: 1 1 auto;
-  }
-
-  .tf-settings-section,
-  .tf-lifecycle-actions {
-    padding: 12px;
   }
 }
 

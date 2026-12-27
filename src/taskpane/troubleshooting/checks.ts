@@ -40,7 +40,7 @@ import { CONTROL_LABEL, REMEDY_PATH } from "../../shared/utils/controlLabels";
 export interface RemedyTarget {
   /**
    * The full path as the user walks it, e.g.
-   * "Settings → General → Scanning → Scan automatically as the document changes".
+   * "Settings → General → Checking → Check as I type".
    */
   label: string;
 }
@@ -245,24 +245,21 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     id: "auto-scan-off",
     appliesTo: (input) => input.autoScan === false,
     situation: "Findings stop updating while I type",
-    cause:
-      "Automatic scanning is switched off. ToneForge is not watching the document, so nothing it has not already read can change.",
-    remedy:
-      "Switch it back on, or press Review again on Full review. The manual review is not affected by this setting, and the findings you already have are not affected either.",
+    cause: "Check as I type is switched off, so ToneForge reads the document only when you ask.",
+    remedy: "Switch it back on, or press Review again on Full review.",
     remedyTarget: {
-      label: "Settings → General → Scanning → Scan automatically as the document changes",
+      label: "Settings → General → Checking → Check as I type",
     },
   },
   {
     id: "tracked-editing-off",
     appliesTo: (input) => input.trackedEditing === false,
-    situation: "Apply is refused, or the host says tracked changes are unavailable",
+    situation: "ToneForge will not change the document",
     cause:
-      "Tracked editing is not enabled for this host. ToneForge will not write a change it cannot record as a reviewable Word revision — Track Changes cannot be bypassed.",
-    remedy:
-      "Enable it. The host probe runs as part of the change, so this one also tells you whether this Word can support tracked changes at all.",
+      "Changes are switched off. ToneForge only ever changes text as a tracked change that you can reject.",
+    remedy: "Switch changes on. This also tells you whether this version of Word supports them.",
     remedyTarget: {
-      label: "Settings → General → Tracked editing → Allow ToneForge to apply tracked changes",
+      label: "Settings → General → Tracked changes → Let ToneForge change the document",
     },
   },
   {
@@ -271,7 +268,7 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     situation: "Accept is unavailable for the findings on screen",
     cause: (input) => input.acceptBlocker ?? "",
     remedy:
-      "Resolve that blocker, then open a finding and press Accept. Accept writes through Track Changes and nothing is applied without it.",
+      "Resolve that blocker, then open a finding and press Accept. Every change appears as a tracked change.",
     remedyTarget: {
       label: REMEDY_PATH.acceptFindingsControl,
     },
@@ -279,13 +276,12 @@ const CHECKS: readonly TroubleshootingCheck[] = [
   {
     id: "no-semantic-profile",
     appliesTo: (input) => input.semanticProfileActive === false,
-    situation: "Selection has no tone profile to compare with, and its ribbon button is greyed out",
-    cause:
-      "A semantic profile says how the writing should sound, so with none active there is nothing to measure, nothing to edit, and no voice for a review to match.",
+    situation: "Selection has no tone profile to compare with",
+    cause: "A tone profile says how the writing should sound. None is in use.",
     remedy:
-      "Create one in Profile, Tone. Identify style needs a sample of a few paragraphs; Create empty profile gives you a blank one to fill in by hand, with no sample and no provider involved.",
+      "Add one in Profile, Tone. Learn it from a few paragraphs, or start blank and fill it in yourself.",
     remedyTarget: {
-      label: "Profile → Tone → Create empty profile",
+      label: "Profile → Tone → Start blank",
     },
   },
   {
@@ -305,10 +301,8 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     appliesTo: (input) =>
       input.rawTextConsent === false && input.providerConfigured && input.semanticProfileActive,
     situation: "Selection review is unavailable even though everything else is set up",
-    cause:
-      "Sending your text to a provider is switched off. The provider and the semantic profile are both ready, so nothing else is missing — the review is refused because that one permission has not been granted.",
-    remedy:
-      "Turn it on. Nothing is sent anywhere until you do, and you can withdraw it again in Settings at any time.",
+    cause: "Selection is not allowed to send your text. Everything else is ready.",
+    remedy: "Allow it. Nothing is sent until you do, and you can switch it off again at any time.",
     remedyTarget: {
       label: REMEDY_PATH.semanticConsent,
     },
@@ -319,15 +313,15 @@ const CHECKS: readonly TroubleshootingCheck[] = [
       input.semanticFailureCode === "E_PROVIDER_UNREACHABLE" ||
       input.semanticFailureCode === "E_PROVIDER_RATE_LIMIT" ||
       input.semanticFailureCode === "E_PROVIDER_SERVER",
-    situation: "The last semantic review could not get an answer from the provider",
+    situation: "The last Selection review got no answer from the AI provider",
     cause: (input) =>
       input.semanticFailureCode === "E_PROVIDER_RATE_LIMIT"
         ? "The provider answered that it is busy. The request was retried with a spread-out wait and was still refused, so the limit is on the account rather than on this one request."
         : "The provider was not reachable, or answered with an error, for every attempt this review made. Nothing was written to the document.",
     remedy:
-      "Review the selection again in a moment. If it keeps failing, check the connection's endpoint and key in Settings, AI.",
+      "Review the selection again in a moment. If it keeps failing, test the connection in Settings, AI.",
     remedyTarget: {
-      label: `Settings → AI → ${CONTROL_LABEL.generalLlm}`,
+      label: `Settings → AI → ${CONTROL_LABEL.aiConnection}`,
     },
   },
   {
@@ -348,10 +342,9 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     id: "semantic-apply-failed",
     appliesTo: (input) => input.semanticFailureCode === "E_APPLY_FAILED",
     situation: "An approved revision could not be written to the document",
-    cause:
-      "The write threw before it reported completion. The apply path writes one tracked change at a time and reports the outcome per change, so a throw means the change was not recorded. It is a fault rather than a refusal, and it is reported as one.",
+    cause: "Word stopped before the change was finished, so ToneForge cannot confirm it.",
     remedy:
-      "Check the document for a partial tracked change, then review the selection again. The revision is re-checked against the selection at write time, so a selection that has moved is refused rather than applied in the wrong place.",
+      "Look for a partly made tracked change, undo it if there is one, then review the selection again.",
     remedyTarget: {
       label: "Selection → Review selection",
     },
@@ -360,12 +353,11 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     id: "coverage-incomplete",
     appliesTo: (input) => input.coverage !== null && input.coverage.complete === false,
     situation: "There are fewer findings than I expected",
-    cause:
-      "Coverage is incomplete: some or all of the in-scope text was not checked, so the findings shown are an unknown subset of the problems present rather than a shorter list of them.",
+    cause: "Some of the text was not checked, so there may be more findings than you see.",
     remedy:
-      "Read Analysis coverage diagnostics below for exactly which parts were skipped and why. Anything listed under unsupported is a host limitation, not something a setting here will change.",
+      "Open What was read, below, to see which parts were missed. Parts marked unsupported cannot be read in this version of Word.",
     remedyTarget: {
-      label: "Settings → Help → Analysis coverage diagnostics",
+      label: "Settings → Help → What was read",
     },
   },
   {
@@ -400,7 +392,7 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     appliesTo: (input) => input.semanticPreservationRefused === true,
     situation: "Apply revision is greyed out on a review that was produced successfully",
     cause:
-      "The revision changes something this machine's local check protects — a date, a number, a name, or a negation — so it is not offered for writing. The check runs on your machine, before any write, and it is the reason a review can be produced and still not be applicable.",
+      "The revision changes something ToneForge protects — a date, a number, a name, or a negation — so it is not offered for writing.",
     remedy:
       "Regenerate the review, or keep the original and edit the passage yourself. The protection cannot be switched off, and nothing has been written to the document either way.",
     remedyTarget: {
@@ -412,20 +404,19 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     appliesTo: (input) =>
       input.consistency !== null &&
       (input.consistency.complete === false || input.consistency.usedModel === false),
-    situation:
-      "The consistency review carried a limit on what it compared, which is not the same as it having checked everything",
+    situation: "Substance did not compare everything",
     cause: (input) => {
       const run = input.consistency;
       if (run === null) return "";
       const parts: string[] = [];
       if (run.usedModel === false) {
         parts.push(
-          "No model was consulted, so every result came from the deterministic comparisons alone — a document whose contradictions depend on meaning rather than on dates and totals would pass this review cleanly.",
+          "No AI model was used, so only dates, figures and similar facts were compared. Conflicts of meaning were not looked for.",
         );
       }
       if (run.complete === false) {
         parts.push(
-          `Some comparisons were never made: ${run.limitations.join(" ") || "the engine reported an incomplete pass without saying which pairs it left out."}`,
+          `Some comparisons were never made: ${run.limitations.join(" ") || "it is not known which ones."}`,
         );
       }
       return parts.join(" ");
@@ -434,13 +425,13 @@ const CHECKS: readonly TroubleshootingCheck[] = [
       const run = input.consistency;
       if (run === null) return "";
       if (run.usedModel === false && modelBlockedBySettings(input)) {
-        return "Configure a provider so the cross-report checks have a model to consult. They are separate from the deterministic comparisons, which have already run and are unaffected; the deterministic results you have are not thrown away.";
+        return "Connect an AI provider to compare meaning as well. The findings you have stay.";
       }
       if (run.usedModel === false) {
         // A provider is configured and consent is granted, so there is no setting
         // to change. Saying so is the useful half; the other half is that the
         // review still carries a limit, and reading it is what the run offers.
-        return "A provider is configured and sending your text is already allowed, so nothing in Settings, AI accounts for this run consulting no model. The cross-report checks were left unadjudicated on this pass; the deterministic comparisons ran and are unaffected. Read the limitation stated with the results before treating the review as a clean bill of health.";
+        return "An AI provider is connected and allowed, so no setting explains this. Run Substance again, and read What was checked before you rely on the result.";
       }
       return "Run Substance again if a section was not read. The other limits are fixed and cannot be raised. What was left out is counted under What was checked.";
     },
@@ -457,11 +448,10 @@ const CHECKS: readonly TroubleshootingCheck[] = [
       input.consistency.decisionParseFailed === false &&
       input.decisionRoleConfigured === false &&
       input.decisionFallbackPolicy === "unresolved",
-    situation: "The consistency review left some comparisons unresolved",
+    situation: "Substance left some conflicts unclear",
     cause:
-      "No decision model is bound and the fallback policy is 'unresolved', so the comparisons the deterministic engine could not settle were reported as unresolved rather than adjudicated. The deterministic results are complete and unaffected.",
-    remedy:
-      "Bind a decision model on the AI roles dashboard, or set the fallback policy to reuse the general model. Binding a dedicated model is the intended path: the general model was not prompted for adjudication.",
+      "There is no second AI model, so conflicts that could not be settled were left open. The other findings are complete.",
+    remedy: "Add a second model, or let the first model settle them, in Settings, AI.",
     remedyTarget: {
       label: REMEDY_PATH.decisionProvider,
     },
@@ -474,12 +464,10 @@ const CHECKS: readonly TroubleshootingCheck[] = [
       input.consistency.decisionParseFailed === false &&
       input.decisionRoleConfigured === false &&
       input.decisionFallbackPolicy === "general_model",
-    situation:
-      "The consistency review adjudicated with the general model and still left comparisons unresolved",
+    situation: "Substance asked the first model and some conflicts are still unclear",
     cause:
-      "No decision model is bound, so the fallback policy reused the general model for adjudication. The general model was not prompted for that purpose, and it did not settle every comparison it was asked about.",
-    remedy:
-      "Bind a dedicated decision model. The general model stays in use for extraction and semantic review; the decision role is a separate binding with its own prompt.",
+      "There is no second AI model, so the first one was asked, and it could not settle them all.",
+    remedy: "Add a second model in Settings, AI.",
     remedyTarget: {
       label: REMEDY_PATH.decisionProvider,
     },
@@ -488,11 +476,11 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     id: "decision-parse-failed",
     appliesTo: (input) =>
       input.consistency !== null && input.consistency.decisionParseFailed === true,
-    situation: "The decision model's answers could not be read",
+    situation: "The second model's answers could not be read",
     cause:
-      "The decision model returned output that was not valid JSON, so none of its answers could be used and every comparison it was asked about stayed unresolved. This is a model or prompt problem, not a document problem.",
+      "The second model did not answer in the form ToneForge asked for, so its answers were not used. This is not a fault in the document.",
     remedy:
-      "Try a different decision model, or run the review again. The deterministic comparisons ran and are unaffected.",
+      "Choose a different second model, or run Substance again. The other findings are not affected.",
     remedyTarget: {
       label: REMEDY_PATH.decisionModel,
     },
@@ -502,9 +490,8 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     appliesTo: (input) => input.contextMenuApi === false,
     situation: "ToneForge does not appear in the right-click menu",
     cause:
-      "The host probe found that this Word build does not expose Office.contextMenu.requestUpdate, so the add-in cannot add a right-click entry from inside itself. The same actions are on the ribbon, and Full review works.",
-    remedy:
-      "Use the ribbon instead. This is a host limitation rather than a setting: no control in ToneForge turns the context menu on, and a menu that is absent here cannot be restored from inside the add-in.",
+      "This version of Word does not let ToneForge add to the right-click menu. The same actions are on the ribbon.",
+    remedy: "Use the ribbon instead. No setting in ToneForge changes this.",
     remedyTarget: {
       label: "ToneForge ribbon tab → Selection",
     },
@@ -512,12 +499,9 @@ const CHECKS: readonly TroubleshootingCheck[] = [
   {
     id: "semantic-ranged-replace-unsupported",
     appliesTo: (input) => input.rangedReplacementSupported === false,
-    situation:
-      "A revision of part of a paragraph cannot be written, on a host that can write a whole paragraph",
-    cause:
-      "Replacing part of a paragraph needs Range.set, which is WordApiDesktop 1.4 and is not available in Word on the web. Replacing a whole paragraph does not — it goes through Paragraph.getRange, which every host has — so a whole-paragraph selection works here and a partial one does not.",
-    remedy:
-      "Select the whole paragraph and review it again. This is a host limitation rather than a setting: no control in ToneForge adds ranged replacement to a Word that does not have it.",
+    situation: "Part of a paragraph cannot be changed, although a whole paragraph can",
+    cause: "This version of Word can only replace a whole paragraph.",
+    remedy: "Select the whole paragraph and review it again. No setting in ToneForge changes this.",
     remedyTarget: {
       label: "Selection → Use current selection, then select the whole paragraph in Word",
     },

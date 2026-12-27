@@ -9,7 +9,7 @@
 
 import { debounce } from "../shared/utils/debounce";
 import { describeError, logger } from "../shared/utils/logger";
-import { runInWord } from "../shared/office/officeHelpers";
+import { NOT_IN_WORD, runInWord } from "../shared/office/officeHelpers";
 import { hashDocument, readBodyTextViews } from "./documentReader";
 import { createRunId } from "../analysis/incrementalCoordinator";
 import { runDeterministicReview } from "../analysis/deterministic/deterministicReviewEngine";
@@ -182,7 +182,7 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
   let contentCheckTimer: ReturnType<typeof setTimeout> | null = null;
   let contentCheckInFlight = false;
   let onContentChanged: (() => void) | null = null;
-  let seenHash = "";
+  let seenHash: string | null = null; // Null until read, so a blank document counts as seen.
 
   /* Suspended, a change is another page's to act on. The first read only records. */
   function contentMoved(currentHash: string): void {
@@ -190,7 +190,8 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
       scheduleScan();
       return;
     }
-    const known = seenHash !== "" || state.documentVersion !== "";
+    if (currentHash === seenHash) return;
+    const known = seenHash !== null || state.documentVersion !== "";
     seenHash = currentHash;
     if (known) onContentChanged();
   }
@@ -217,7 +218,7 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
           return;
         }
         const currentHash = hashDocument(text);
-        if (currentHash === (seenHash || state.documentVersion)) return;
+        if (currentHash === (seenHash ?? state.documentVersion)) return;
         contentMoved(currentHash);
       });
     } catch {
@@ -348,7 +349,7 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
       // sent the user to re-scan a document that had not moved.
       const detail = describeError(err);
       logger.warn("Document observer scan failed during processing", detail);
-      if (err instanceof Error && err.message.includes("Office")) {
+      if (err instanceof Error && (err.message === NOT_IN_WORD || err.message.includes("Office"))) {
         logger.warn("Office unavailable during document scan", detail);
         state.phase = "failed";
         state.stale = false;
@@ -373,7 +374,6 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
     }
   }
 
-  /** Emit the current status to the callback. */
   function emitStatus(): void {
     if (onStatus) {
       onStatus({
@@ -546,7 +546,7 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
    * Ask the observer for a scan.
    *
    * `immediate` skips the typing debounce for a programmatic write, which fires
-   * no selection event. The default keeps it, so bursts still coalesce.
+   * no selection event.
    */
   function onDocumentChanged(immediate = false): void {
     scheduleScan(immediate);
@@ -556,7 +556,7 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
   function setReviewSuspended(listener: (() => void) | null): void {
     const resuming = onContentChanged !== null && listener === null;
     onContentChanged = listener;
-    seenHash = "";
+    seenHash = null;
     if (listener !== null || resuming) scheduleContentCheck();
   }
 

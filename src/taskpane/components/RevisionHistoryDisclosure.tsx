@@ -18,7 +18,7 @@ export default function RevisionHistoryDisclosure({
 }): React.ReactNode {
   const styles = useEditorNoteStyles();
   return (
-    <DisclosurePanel title="Revision history" className={styles.root}>
+    <DisclosurePanel title="Saved changes" className={styles.root}>
       <ul className="tf-editor-list">
         {history.map((snapshot, index) => (
           <li key={`${snapshot.id}-${snapshot.updatedAt}-${index}`}>

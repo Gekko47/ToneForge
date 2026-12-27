@@ -7,6 +7,7 @@ import {
   type GovernanceProfile,
 } from "../../core/domain/GovernanceProfile";
 import { createDocumentObserver, type DocumentObserverStatus } from "../../word/documentObserver";
+import { useContentWatcher, useWatching } from "./useContentWatcher";
 import { isTrackedEditingEnabled, prepareReformatHost } from "../../reformat";
 import {
   consumeTaskpaneTarget,
@@ -39,18 +40,7 @@ function isWorkspacePage(page: TaskPaneDestination): boolean {
 
 type PanePage = TaskPaneDestination;
 
-/**
- * Which page this pane opens on.
- *
- * **One pane, more than one page.** Microsoft documents that commands sharing a
- * `<TaskpaneId>` keep "the pane container open but the contents... replaced with
- * the corresponding Action `SourceLocation`" — so `taskpane.html` and
- * `semantic.html` are two **pages of one pane**, not two panes.
- *
- * This prop is the whole of the context menu's navigation. A task pane command
- * runs no JavaScript of ours, so there is nothing that could tell an open pane
- * where to go; the page it loads is the instruction. (ADR-0109, on ADR-0107.)
- */
+/** The page the pane starts on. */
 export type PaneInitialPage = PanePage;
 
 export function resolveGovernanceProfile(
@@ -95,7 +85,7 @@ interface TaskpaneArrivalCallbacks {
  * Consume and subscribe to command arrival instructions, once per pane shell.
  *
  * Both profile states share this hook so an instruction is consumed exactly
- * once and cannot stay in storage to replay when a profile is created. The
+ * once and cannot replay when a profile is created. The
  * mapping is intentionally in one place: a second copy is how the old
  * `governance` target became unhandled.
  */
@@ -154,25 +144,10 @@ function useTaskpaneArrival(
       }
     }
 
-    /*
-     * Whatever opened the pane, acted on now.
-     *
-     * A command that was pressed before the pane loaded left its instruction in
-     * storage, and this is the only thing that ever read it.
-     */
+    // A button pressed before the pane was mounted left its request here.
     const pending = consumeTaskpaneTarget();
     if (pending !== null) applyArrival(pending);
 
-    /*
-     * And a command pressed while the pane is already open.
-     *
-     * Consumed only on mount before, so a ribbon or context-menu command used
-     * after the pane had loaded wrote its instruction and nothing read it — the
-     * button did nothing, silently, and the next mount picked up a stale
-     * instruction from whenever the user happened to reopen the pane. The
-     * commands run in a different document, which is the case `storage` events
-     * exist for.
-     */
     return subscribeToTaskpaneTarget(applyArrival);
   }, []);
 
@@ -231,7 +206,9 @@ export default function PaneRouter({
  */
 function PaneShellWithoutProfile({ navigation, ...saved }: PaneShellProps): React.ReactNode {
   const { page, navigate } = navigation;
-  const { requestScan } = useWorkspaceContext();
+  const { requestScan, signalContentChange } = useWorkspaceContext();
+  const watching = useWatching(signalContentChange);
+  useContentWatcher(watching, signalContentChange);
   const arrival = useTaskpaneArrival(navigate, { onScan: requestScan });
   useRouteStatusAnnouncement(routeLabel(page));
   useEffect(() => () => resetFindingNavigation(), [page]);
@@ -250,12 +227,7 @@ function PaneShellWithProfile({
   // render pass rather than after the user navigates away and back.
   const persisted = usePersistedState();
   const { requestScan, signalContentChange } = useWorkspaceContext();
-  /**
-   * Whether the pane watches the document on its own.
-   *
-   * Turning it off stops the automatic scans, not a scan on demand.
-   */
-  const autoScan = persisted.settings.autoScan;
+  const watching = useWatching(signalContentChange);
   const activeGovernanceProfile = resolveGovernanceProfile(persisted, activeProfile);
   const { page, navigate } = navigation;
   useRouteStatusAnnouncement(routeLabel(page));
@@ -348,18 +320,15 @@ function PaneShellWithProfile({
     // The workspace runs its own review, so the observer only reports changes.
     if (onWorkspaceRef.current) observer.setReviewSuspended(signalContentChange);
     /*
-     * With auto-scan off the pane keeps the observer, so it can still scan on
+     * When it is not watching, the pane keeps the observer, so it can still scan on
      * demand, and simply does not subscribe to document events.
      */
-    if (autoScan) observer.startObserver();
+    if (watching) observer.startObserver();
     return () => {
       observer.stopObserver();
       observerRef.current = null;
     };
-    // `autoScan` is a dependency, not a captured value: toggling the setting
-    // while the pane is open has to take effect, and without it this effect
-    // would never re-run.
-  }, [activeProfileKey, activeGovernanceProfile.version, caps, autoScan]);
+  }, [activeProfileKey, activeGovernanceProfile.version, caps, watching]);
 
   useEffect(() => {
     observerRef.current?.setReviewSuspended(onWorkspace ? signalContentChange : null);

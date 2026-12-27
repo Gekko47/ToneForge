@@ -14,6 +14,11 @@
   `Toaster` is given an `announce` callback by `useToaster` so it does not mount
   Fluent's own assertive and polite `AriaLive` regions; toast narration uses the
   shell region (ADR-0133).
+- WebView2 with NVDA does not speak a polite live region that changes away from the
+  focus, so the announcer also calls `document.ariaNotify` where it exists (ADR-0193).
+  The region stays for hosts without it.
+- Focus never falls to the page body. When a pressed control removes itself,
+  `useFocusKeeper` in the shell moves focus to the nearest control left.
 - Loading states render visual busy text (`aria-busy="true"`) without adding a
   second polite live region. `role="alert"` is used only for documented
   assertive inline error/refusal states (for example a refused profile or
@@ -45,7 +50,7 @@
   `LearnSemanticStyle` has its own visible label.
 - Field-level validation in Fluent `Field` controls is associated with the field
   it describes, but not every error is field-associated: section-level errors
-  in `SettingsSectionCard` are section text, `OpenRouterConnectionSettings`
+  are section text, `OpenRouterConnectionSettings`
   links its connection error to the action buttons with `aria-describedby`
   rather than to the key or URL fields, and `ProfileEditor` associates field
   validation only for the name field.
@@ -160,7 +165,8 @@ text for the same reason.
 **Every disabled control states its reason beside it.** The two pages share one pure
 gate module, so a button and the sentence next to it cannot disagree, and the
 sentence always names the control that resolves it (ADR-0069). A greyed-out control
-with no visible reason is indistinguishable from a broken one.
+with no visible reason is indistinguishable from a broken one. The ribbon cannot give
+a reason, so its buttons are always available.
 
 **Consent never disables the editor.** Typing a tone into a local field sends
 nothing, so a user who declined semantic consent can still write their own style.
@@ -184,9 +190,8 @@ so it is no longer claimed here; measured metrics are on the Deterministic Style
 tab. Focus order follows the DOM order of the rendered page; no separate
 per-page focus-order sequence is claimed.
 
-**Still unverified.** Nothing in this section is screen-reader evidence. These are
-markup and wiring claims, checked by tests; the listening is in
-`manual-verification.md`, and it is open.
+**What has been heard.** See "Heard with NVDA in Word" below. Everything else in this
+section is a markup or wiring claim, checked by tests.
 
 ## Combined run panel and first-run tips (Batches 57 and 62)
 
@@ -197,7 +202,7 @@ markup and wiring claims, checked by tests; the listening is in
 - The first-run line on Full review is a named region with one button.
 - Each place has one title. Its tabs are a named tab list, and arrival is spoken as the place and the tab.
 
-These are markup claims checked by tests. No screen reader has been used on them.
+These are markup claims checked by tests. What was also heard is listed below.
 
 ## Findings list and sheet (findings UX)
 
@@ -208,4 +213,14 @@ These are markup claims checked by tests. No screen reader has been used on them
 - Marked words carry underline and weight as well as colour; added and removed words have text alternatives.
 - High priority is a bar plus hidden text. Every disabled decision has a visible, linked reason.
 
-These are markup claims checked by tests. No screen reader has been used on them.
+These are markup claims checked by tests. What was also heard is listed below.
+
+## Heard with NVDA in Word
+
+On 27 December 2026 the pane was walked with the keyboard and NVDA in Word 16.0 on Windows, in the dark theme, with 20
+Style and local Tone findings in a sample document. Heard and working: the ribbon buttons and the right-click entry; the
+menu; every tab of Profile and Settings; the list, a finding, choosing a form, a change, skip, **Undo**, reopen, next and
+previous; the status menu; the sheets for requirements, an earlier report and what was checked; and **Esc** back to the row.
+
+Not heard: a live AI review, a filled questions or assumptions list, saving a profile, Narrator or JAWS, a Mac, or the web.
+A person who relies on a screen reader has not tried it. No host gate is closed by this.

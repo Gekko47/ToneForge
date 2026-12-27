@@ -191,8 +191,12 @@ export function styleNotes(coverage: DeterministicCoverage): string[] {
   const scopes: Partial<Record<CoverageBlocker["cause"], readonly ScopeKind[]>> = {
     unsupportedByHost: coverage.unsupportedScopes,
     excludedByPolicy: coverage.excludedScopes,
-    protected: coverage.protectedScopes,
+    // An area that was read holds only some protected text; saying it went unchecked is untrue.
+    protected: coverage.protectedScopes.filter((scope) => !coverage.examinedScopes.includes(scope)),
   };
+  const partly = coverage.protectedScopes.filter((scope) =>
+    coverage.examinedScopes.includes(scope),
+  );
   const notes = causes.flatMap((cause) => {
     const blocked = coverage.blockers.filter((blocker) => blocker.cause === cause);
     const named = new Set([...(scopes[cause] ?? []), ...blocked.map(({ scope }) => scope)]);
@@ -200,6 +204,11 @@ export function styleNotes(coverage: DeterministicCoverage): string[] {
       ? []
       : [STYLE_CAUSES[cause]([...named].map((scope) => SCOPES[scope]).join(", "))];
   });
+  if (partly.length > 0) {
+    notes.push(
+      `Partly protected, and never changed there: ${partly.map((scope) => SCOPES[scope]).join(", ")}.`,
+    );
+  }
   notes.push(...coverage.uncheckedReads.map((read) => UNCHECKED_READS[read]));
   const groups = coverage.skippedRuleGroups.length;
   if (groups > 0) {

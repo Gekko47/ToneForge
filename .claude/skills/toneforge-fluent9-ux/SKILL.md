@@ -37,7 +37,6 @@ can be done next, and where focus goes. A state with no next step is unfinished.
 | Commit bar, confirmation           | `StickyActionBar`, `useConfirmDialog`                                                   |
 | Page frame and title               | `PageContainer`, `PaneHeader` in `src/taskpane/shell/`                                  |
 | Speaking an outcome                | `src/taskpane/shell/announcementContext.tsx`, the pane's one live region                |
-| Section copy                       | `src/taskpane/copy/sectionCopy.ts`                                                      |
 | Places, tabs and page titles       | `src/taskpane/routes.ts`                                                                |
 
 Shared components are exported from `src/taskpane/components/common/index.ts`. Check

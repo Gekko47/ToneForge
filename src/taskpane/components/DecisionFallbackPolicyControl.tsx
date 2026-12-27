@@ -17,9 +17,7 @@ const OPTIONS = FALLBACK_POLICY_OPTIONS;
 /**
  * Dropdown for the decision fallback policy.
  *
- * Controls what happens when the consistency decision LLM is unavailable:
- * either report ambiguous candidates as unresolved, or fall back to the
- * general model (degraded).
+ * What Substance does with an unclear conflict when no second model can answer.
  */
 export function DecisionFallbackPolicyControl({
   value,
@@ -27,7 +25,7 @@ export function DecisionFallbackPolicyControl({
   disabled,
 }: DecisionFallbackPolicyControlProps): React.ReactNode {
   return (
-    <Field label="When the decision LLM is unavailable">
+    <Field label="When there is no second opinion">
       <Dropdown
         value={OPTIONS.find((option) => option.key === value)?.text ?? ""}
         selectedOptions={[value]}
@@ -38,7 +36,7 @@ export function DecisionFallbackPolicyControl({
         }}
       >
         {OPTIONS.map((option) => (
-          <Option key={option.key} value={option.key} title={option.detail}>
+          <Option key={option.key} value={option.key}>
             {option.text}
           </Option>
         ))}

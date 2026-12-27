@@ -47,22 +47,20 @@ export const PROVIDER_OPTIONS: ProviderOption[] = [
   {
     key: "openrouter",
     text: "OpenRouter",
-    authNote: "You supply the key; sent once to local gateway, not stored.",
+    authNote: "You supply the key. It is sent once and not stored.",
     unavailableReason: null,
   },
   {
     key: "openai",
     text: "OpenAI",
-    authNote: "Deployment-managed. The gateway holds the credential; the add-in never sees it.",
-    unavailableReason:
-      "Unavailable in this build. A deployment-managed OpenAI connection needs a production gateway, which is not configured.",
+    authNote: "Set up by your organisation. ToneForge never sees the key.",
+    unavailableReason: "Not available yet. Your organisation has to set up this connection.",
   },
   {
     key: "anthropic",
     text: "Anthropic",
-    authNote: "Deployment-managed. The gateway holds the credential; the add-in never sees it.",
-    unavailableReason:
-      "Unavailable in this build. Signing in with Anthropic is not enabled, so there is no way to establish this connection.",
+    authNote: "Set up by your organisation. ToneForge never sees the key.",
+    unavailableReason: "Not available yet. Signing in with Anthropic is not switched on.",
   },
 ];
 
@@ -104,18 +102,6 @@ export const LlmSettingsDraftSchema = z.object({
 });
 
 export type LlmSettingsDraft = z.infer<typeof LlmSettingsDraftSchema>;
-
-export const INITIAL_SECTION_STATUS: SectionStatus = {
-  dirty: false,
-  error: null,
-  savedAt: null,
-};
-
-export interface SectionStatus {
-  dirty: boolean;
-  error: string | null;
-  savedAt: string | null;
-}
 
 export function toLlmDraft(settings: PersistedState["settings"]): LlmSettingsDraft {
   return {
@@ -278,16 +264,4 @@ export function applyLlmDraft(
   if (normalized.openAiModel) next.openAiModel = normalized.openAiModel;
   else delete next.openAiModel;
   return next;
-}
-
-export function markDirty(): SectionStatus {
-  return { dirty: true, error: null, savedAt: null };
-}
-
-export function markSaved(): SectionStatus {
-  return { dirty: false, error: null, savedAt: new Date().toISOString() };
-}
-
-export function markError(current: SectionStatus, error: string): SectionStatus {
-  return { ...current, error };
 }

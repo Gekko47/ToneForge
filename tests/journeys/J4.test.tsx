@@ -97,7 +97,6 @@ function renderWorkspace() {
         onConsistencyResult={vi.fn()}
         lens="style"
         hasProfile
-        onOpenProfile={vi.fn()}
         onOpenSettings={vi.fn()}
         onUpdateProfile={(patch) => {
           applyProfileAdoptionPatch(patch, new Date().toISOString());

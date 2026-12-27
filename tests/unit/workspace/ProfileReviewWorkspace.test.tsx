@@ -76,7 +76,6 @@ function renderWorkspace(
         onConsistencyResult={vi.fn()}
         lens="style"
         hasProfile
-        onOpenProfile={vi.fn()}
         onOpenSettings={vi.fn()}
         {...(onUpdateProfile === undefined ? {} : { onUpdateProfile })}
       />
@@ -120,7 +119,7 @@ describe("profile-aware Review workspace", () => {
     const profileId = seedPublishedProfile();
     renderWorkspace();
 
-    expect(screen.queryByText(/Showing consistency checks only/)).toBeNull();
+    expect(screen.queryByText(/Showing checks within this document only/)).toBeNull();
     const summary = await openDocumentStyle();
     expect(within(summary).getByText("Your profile expects Straight.")).toBeInTheDocument();
     expect(within(summary).getByText("Conflicts with profile")).toBeInTheDocument();

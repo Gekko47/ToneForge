@@ -84,7 +84,6 @@ function JourneyHost(): React.ReactNode {
           page="workspace"
           hasProfile={false}
           onNavigate={vi.fn()}
-          onOpenProfile={vi.fn()}
           onOpenSettings={vi.fn()}
         />
       </WorkspaceStoreProvider>

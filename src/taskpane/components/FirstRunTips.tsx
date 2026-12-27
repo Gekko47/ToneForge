@@ -29,8 +29,10 @@ export default function FirstRunTips(): React.ReactNode {
   if (settings.firstRunTipsDismissed === true) return null;
   return (
     <section className={styles.root} aria-label="Getting started">
-      <p className={styles.text}>{FIRST_RUN_TIP}</p>
-      <Button size="small" onClick={dismiss}>
+      <p id="first-run-tip" className={styles.text}>
+        {FIRST_RUN_TIP}
+      </p>
+      <Button size="small" aria-describedby="first-run-tip" onClick={dismiss}>
         Got it
       </Button>
     </section>

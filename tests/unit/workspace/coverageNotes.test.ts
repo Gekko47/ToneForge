@@ -193,3 +193,14 @@ describe("every engine count is on screen, or says where it is (FE-6)", () => {
     expect(toneNotes(tone())).toEqual([]);
   });
 });
+
+describe("an area that is only partly protected", () => {
+  it("is not called unchecked", () => {
+    expect(styleNotes(style({ protectedScopes: ["body"], examinedScopes: ["body"] }))).toEqual([
+      "Partly protected, and never changed there: body text.",
+    ]);
+    expect(styleNotes(style({ protectedScopes: ["tables"], examinedScopes: ["body"] }))).toEqual([
+      "Protected by your settings, so not checked: tables.",
+    ]);
+  });
+});

@@ -1,19 +1,18 @@
 import React from "react";
-import { Button, Card, MessageBar } from "@fluentui/react-components";
+import { Button, Card } from "@fluentui/react-components";
 import { useShellAnnouncer } from "../shell/announcementContext";
 import {
   activatePublished,
   discardDraft,
-  effectiveProfile,
   materialiseProfile,
   publishDraft,
   recallRevisionAsDraft,
   restoreAsDraft,
   type ProfileRecord,
 } from "../../core/domain/ProfileRecord";
-import { SECTION_COPY } from "../copy/sectionCopy";
 import ProfileHistoryCompare from "./ProfileHistoryCompare";
 import { DisclosurePanel, StickyActionBar } from "./common";
+import { Notice } from "./common/Notice";
 
 export interface ProfileRecordSectionProps {
   record: ProfileRecord;
@@ -71,9 +70,11 @@ export default function ProfileRecordSection({
    */
   const [showAllRevisions, setShowAllRevisions] = React.useState(false);
 
-  const active = effectiveProfile(record);
   const published = record.published;
   const total = published.length;
+  // The same number the list below shows, not the internal revision.
+  const inUse =
+    published.findIndex((entry) => entry.revision === record.activePublishedRevision) + 1;
   const firstPublished = published[0];
   const lastPublished = published[published.length - 1];
   // Newest first: the most recent revision is what a reviewer cares about.
@@ -141,12 +142,11 @@ export default function ProfileRecordSection({
   return (
     <section aria-labelledby="profile-record-heading">
       <Card className="tf-section" appearance="subtle">
-        <h2 id="profile-record-heading">Profile revisions</h2>
-        <p className="tf-sub">{SECTION_COPY["profileRecord.revisions"].thesis}</p>
+        <h2 id="profile-record-heading">History</h2>
 
         <p className="tf-sub" data-testid="record-summary">
-          Draft: {record.draft ? `revision ${record.draft.revision}` : "none"} · Published versions:{" "}
-          {total} · Active revision: {active ? active.revision : "—"}
+          {inUse > 0 ? `In use: version ${inUse}. ` : ""}
+          {record.draft ? "Changes not in use yet." : "No unused changes."}
         </p>
 
         {/*
@@ -155,15 +155,15 @@ export default function ProfileRecordSection({
           primary progression is alone in the sticky bar at the bottom.
         */}
         {error && (
-          <MessageBar intent="error" role="alert">
+          <Notice intent="error" role="alert">
             {error}
-          </MessageBar>
+          </Notice>
         )}
 
         <p id="publish-draft-hint" className="tf-sub">
           {record.draft
-            ? "Publishing creates a new immutable version and activates it."
-            : "Create or edit a draft to publish or discard."}
+            ? "Publish to use these changes in reviews."
+            : "Change a setting to publish or discard it."}
         </p>
 
         <div className="tf-lifecycle-actions">
@@ -177,10 +177,7 @@ export default function ProfileRecordSection({
         </div>
 
         {total === 0 ? (
-          <p className="tf-sub">
-            No published versions yet. Reviews use the draft; <strong>Recall</strong> below makes a
-            draft.
-          </p>
+          <p className="tf-sub">Nothing published yet, so reviews use the draft.</p>
         ) : (
           <ul aria-label="Published versions" className="tf-published-list">
             {published.map((entry, index) => {
@@ -188,11 +185,10 @@ export default function ProfileRecordSection({
               return (
                 <li key={entry.revision} className="tf-published-item">
                   <span>
-                    Revision {entry.revision} · {dateLabel(entry.at)} · version {index + 1} of{" "}
-                    {total}
+                    Version {index + 1} of {total}, {dateLabel(entry.at)}
                   </span>
                   {isActive ? (
-                    <span className="tf-published-active">Active version</span>
+                    <span className="tf-published-active">In use</span>
                   ) : (
                     <Button
                       onClick={() => handleActivate(entry.revision)}
@@ -214,8 +210,7 @@ export default function ProfileRecordSection({
         )}
 
         <section aria-labelledby="revision-trail-heading">
-          <h3 id="revision-trail-heading">Revision audit trail</h3>
-          <p className="tf-sub">Recall copies a revision into a draft; publish to activate.</p>
+          <h3 id="revision-trail-heading">Every change</h3>
           {/*
           The trail is collapsed by default and the count is stated before it is
           hidden. A record with twenty revisions pushed the Typography and House
@@ -224,15 +219,15 @@ export default function ProfileRecordSection({
           when the rows are not.
         */}
           {revisions.length === 0 ? (
-            <p className="tf-sub">No revisions recorded yet.</p>
+            <p className="tf-sub">No changes yet.</p>
           ) : (
             <DisclosurePanel
-              title={showAllRevisions ? "Hide revisions" : "Show all revisions"}
+              title={showAllRevisions ? "Hide changes" : "Show every change"}
               headerSlot={<span>{revisions.length}</span>}
               open={showAllRevisions}
               onToggle={setShowAllRevisions}
             >
-              <ol aria-label="Revision audit trail" className="tf-revision-list">
+              <ol aria-label="Every change" className="tf-revision-list">
                 {revisions.map((entry) => {
                   const isCurrentDraft = record.draft?.revision === entry.revision;
                   const disabledReasonId = `recall-disabled-reason-${entry.revision}`;
@@ -242,7 +237,7 @@ export default function ProfileRecordSection({
                       className="tf-published-item"
                     >
                       <span>
-                        Revision {entry.revision} · {dateLabel(entry.at)} · {entry.detail}
+                        {dateLabel(entry.at)}: {entry.detail}
                       </span>
                       <Button
                         onClick={() => handleRecall(entry.revision)}
@@ -262,7 +257,7 @@ export default function ProfileRecordSection({
                       */}
                       {isCurrentDraft ? (
                         <span id={disabledReasonId} className="tf-sub">
-                          This revision is already the current draft, so there is nothing to recall.
+                          This is the current draft.
                         </span>
                       ) : null}
                     </li>
@@ -277,17 +272,13 @@ export default function ProfileRecordSection({
           <ProfileHistoryCompare
             left={materialiseProfile(record, firstPublished.profile)}
             right={materialiseProfile(record, lastPublished.profile)}
-            leftLabel={`First published (r${firstPublished.revision})`}
-            rightLabel={`Latest published (r${lastPublished.revision})`}
+            leftLabel={"First version"}
+            rightLabel={"Latest version"}
           />
         ) : null}
 
         <StickyActionBar
-          summary={
-            record.draft
-              ? `Draft r${record.draft.revision} ready to publish.`
-              : "No draft ready to publish."
-          }
+          summary={record.draft ? `Changes ready to publish.` : "Nothing to publish."}
         >
           <Button
             appearance="primary"

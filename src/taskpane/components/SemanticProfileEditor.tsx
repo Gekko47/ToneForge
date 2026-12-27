@@ -43,7 +43,6 @@ import {
   SemanticStyleProfileSchema,
   type SemanticStyleProfile,
 } from "../../core/domain/SemanticStyleProfile";
-import { SECTION_COPY } from "../copy/sectionCopy";
 import { DisclosurePanel } from "./common";
 import ExpertToneFields from "./semantic/ExpertToneFields";
 import { LinesField } from "./semantic/LinesField";
@@ -356,7 +355,7 @@ export default function SemanticProfileEditor({
     draft.formality.label = formalityLabel(draft.formality.score);
     const parsed = SemanticStyleProfileSchema.safeParse(draft);
     if (!parsed.success) {
-      setError("These values are not a valid semantic style profile, so nothing was saved.");
+      setError("One of these values cannot be used, so nothing was saved.");
       return;
     }
     setError(null);
@@ -365,8 +364,7 @@ export default function SemanticProfileEditor({
 
   return (
     <section aria-labelledby="semantic-heading">
-      <h2 id="semantic-heading">Semantic style</h2>
-      <p className="tf-sub">{SECTION_COPY["semanticStyle.editor"].thesis}</p>
+      <h2 id="semantic-heading">Tone settings</h2>
 
       <Section
         title="Voice and tone"
@@ -996,9 +994,9 @@ export default function SemanticProfileEditor({
       */}
       {semantic.legacyV1 !== undefined && (
         <p className="tf-sub">
-          Carried from an earlier style profile: reading grade target{" "}
+          Kept from an earlier version and not used: reading grade{" "}
           {semantic.legacyV1.readingGradeTarget ?? "none"}, vocabulary register{" "}
-          {label(semantic.legacyV1.vocabularyRegister)}; nothing reads them.
+          {label(semantic.legacyV1.vocabularyRegister)}.
         </p>
       )}
     </section>

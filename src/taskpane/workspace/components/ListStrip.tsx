@@ -18,8 +18,8 @@ const useStyles = makeStyles({
 
 export interface ListWarning {
   text: string;
-  action: string;
-  onAction: () => void;
+  action?: string;
+  onAction?: () => void;
   /** A fact about the list rather than a problem with it. */
   info?: boolean;
 }
@@ -34,7 +34,6 @@ export interface ListWarningInput {
   limited: string | null;
   showChecked: () => void;
   hasProfile: boolean;
-  onOpenProfile: () => void;
 }
 
 /** Everything that could be said about the list, most pressing first. */
@@ -43,7 +42,8 @@ export function listWarnings(input: ListWarningInput): readonly (ListWarning | f
   return [
     !input.trackedOn && {
       text:
-        input.trackedProblem ?? "Changes are made as tracked changes, and tracked editing is off.",
+        input.trackedProblem ??
+        "Changes are made as tracked changes, and changes are switched off.",
       action: "Turn on",
       onAction: input.turnOnTracked,
     },
@@ -59,10 +59,9 @@ export function listWarnings(input: ListWarningInput): readonly (ListWarning | f
     },
     limited !== null && { text: limited, action: "Details", onAction: input.showChecked },
     !input.hasProfile && {
-      text: "Showing consistency checks only.",
+      text: "Showing checks within this document only.",
+      // The header's profile slot already offers "Add a profile".
       info: true,
-      action: "Add a profile",
-      onAction: input.onOpenProfile,
     },
   ];
 }
@@ -80,9 +79,11 @@ export default function ListStrip({
   return (
     <div className={mergeClasses(styles.root, first.info && styles.info)}>
       <p className={shared.note}>{first.text}</p>
-      <Button appearance="transparent" className={shared.quiet} onClick={first.onAction}>
-        {first.action}
-      </Button>
+      {first.action === undefined ? null : (
+        <Button appearance="transparent" className={shared.quiet} onClick={first.onAction}>
+          {first.action}
+        </Button>
+      )}
     </div>
   );
 }

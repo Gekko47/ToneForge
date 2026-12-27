@@ -334,10 +334,10 @@ function hasDirectGlobalAssignment(source, name) {
 }
 
 /**
- * XML ExecuteFunction names the emitted commands bundle does not expose globally.
+ * XML ExecuteFunction names the emitted pane bundle does not expose globally.
  *
  * Office resolves the XML manifest's `<FunctionName>` on the window global, while
- * the commands entry is a webpack module bundle whose exports are not globals.
+ * the pane entry is a webpack module bundle whose exports are not globals.
  * A handler map key is not a global: only a direct `globalThis`/`window`
  * property assignment or an `Object.assign(globalThis, { ... })` key exposes
  * the name where Office looks.
@@ -400,12 +400,6 @@ const maxJavaScriptBytes = 720 * 1024;
 /*
  * The pages and entries the build must emit are read from the manifest, not
  * restated here.
- *
- * Both lists were literals naming the two pages this add-in had when it was
- * first packaged. Adding the semantic deep-link page (ADR-0109) then produced a
- * build that was correct in every respect and a check that either ignored the new
- * page or failed on it, depending on which list it consulted. A check that
- * restates its subject can only ever be wrong in one direction.
  */
 const allowedExternalScripts = new Set([
   "https://officeapis.public.onecdn.static.microsoft/1/office.js",
@@ -435,7 +429,7 @@ function runBuildArtifactCheck() {
   ];
   if (expectedPages.length === 0)
     throw new Error("manifest.json declares no runtime page to build");
-  /** A page `taskpane.html` is emitted by the `taskpane` entry; `commands.html` by `commands`. */
+  /** A page `taskpane.html` is emitted by the `taskpane` entry. */
   const expectedEntries = ["runtime", ...expectedPages.map((page) => page.replace(/\.html$/, ""))];
   if (!existsSync(dist)) {
     throw new Error("dist/ is missing; run npm run build first");
@@ -475,18 +469,16 @@ function runBuildArtifactCheck() {
     if (!entryFile) throw new Error(`Missing production entry chunk for ${entry}`);
   }
 
-  const commandsEntry = javascript.find(
-    ({ name }) => name.startsWith("commands.") && name.includes("."),
-  );
-  if (!commandsEntry) throw new Error("Missing production entry chunk for commands");
+  const paneEntry = javascript.find(({ name }) => name.startsWith("taskpane."));
+  if (!paneEntry) throw new Error("Missing production entry chunk for taskpane");
   const xmlManifest = readFileSync(join(root, "manifest.xml"), "utf8");
   const unexposedFunctions = findUnexposedXmlFunctions(
-    readFileSync(commandsEntry.path, "utf8"),
+    readFileSync(paneEntry.path, "utf8"),
     xmlManifest,
   );
   if (unexposedFunctions.length > 0) {
     throw new Error(
-      `commands bundle does not expose XML ExecuteFunction global(s): ${unexposedFunctions.join(", ")}`,
+      `taskpane bundle does not expose XML ExecuteFunction global(s): ${unexposedFunctions.join(", ")}`,
     );
   }
 

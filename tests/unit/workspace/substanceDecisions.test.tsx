@@ -101,7 +101,6 @@ async function openConflict() {
         onConsistencyResult={vi.fn()}
         lens="substance"
         hasProfile={false}
-        onOpenProfile={vi.fn()}
         onOpenSettings={vi.fn()}
       />
     </AnnouncementProvider>,

@@ -107,7 +107,7 @@ describe("styleGroupItems presenter", () => {
     expect(item.itemClass).toBe(STYLE_GROUP_ITEM_CLASS);
     expect(item.key).toBe(group.groupKey);
     // The split is drawn from the tally, so the summary does not repeat it.
-    expect(item.headline).toContain("The document uses Straight");
+    expect(item.headline).toBe("Double quotation marks: Straight (2), Curly (1)");
     expect(item.tally?.map((entry) => entry.count)).toEqual([2, 1]);
     expect(item.summary).toContain("Your profile sets no preference.");
     expect(item.summary).toContain("1 use inside quotations was not checked.");

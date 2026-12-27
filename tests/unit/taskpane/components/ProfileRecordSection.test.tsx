@@ -47,26 +47,26 @@ describe("ProfileRecordSection", () => {
     const user = userEvent.setup();
     render(<ProfileRecordSection record={record()} onChange={vi.fn()} />);
 
-    expect(screen.getByTestId("record-summary")).toHaveTextContent("Draft: revision 1");
-    expect(screen.getByTestId("record-summary")).toHaveTextContent("Published versions: 0");
+    expect(screen.getByTestId("record-summary")).toHaveTextContent("Changes not in use yet.");
+    expect(screen.getByTestId("record-summary")).not.toHaveTextContent("In use");
     // The empty state must say what the user can actually do about it, and the
     // audit trail must offer the way back that publishing alone could not.
-    expect(screen.getByText(/No published versions yet\./)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing published yet/)).toBeInTheDocument();
     // The trail is collapsed by default, so the route back is one click away
     // rather than rendered in full.
-    await user.click(screen.getByRole("button", { name: /Show all revisions/ }));
+    await user.click(screen.getByRole("button", { name: /Show every change/ }));
     expect(
       screen.getByRole("button", { name: /recall revision 1 as a new draft/i }),
     ).toBeInTheDocument();
     // The creation is already revision 1, so the trail is not empty.
-    expect(screen.queryByText("No revisions recorded yet.")).not.toBeInTheDocument();
+    expect(screen.queryByText("No changes yet.")).not.toBeInTheDocument();
   });
 
   it("disables publish and discard when there is no draft and links both to the visible reason", () => {
     const discarded = { ...published(), draft: null };
     render(<ProfileRecordSection record={discarded} onChange={vi.fn()} />);
 
-    const reason = screen.getByText("Create or edit a draft to publish or discard.");
+    const reason = screen.getByText("Change a setting to publish or discard it.");
     expect(reason).toHaveAttribute("id");
     const publish = screen.getByRole("button", { name: "Publish draft" });
     const discard = screen.getByRole("button", { name: "Discard draft" });
@@ -77,8 +77,8 @@ describe("ProfileRecordSection", () => {
       expect(describedBy).toBe(reason.id);
       expect(document.getElementById(describedBy ?? "")).toBe(reason);
     });
-    expect(publish).toHaveAccessibleDescription("Create or edit a draft to publish or discard.");
-    expect(discard).toHaveAccessibleDescription("Create or edit a draft to publish or discard.");
+    expect(publish).toHaveAccessibleDescription("Change a setting to publish or discard it.");
+    expect(discard).toHaveAccessibleDescription("Change a setting to publish or discard it.");
   });
 
   it("publishes a draft and announces the new revision through the shell region", async () => {
@@ -109,7 +109,7 @@ describe("ProfileRecordSection", () => {
     render(<ProfileRecordSection record={rec} onChange={vi.fn()} />);
 
     const list = screen.getByRole("list", { name: "Published versions" });
-    expect(within(list).getByText("Active version")).toBeInTheDocument();
+    expect(within(list).getByText("In use")).toBeInTheDocument();
     expect(
       within(list).queryByRole("button", {
         name: `Activate published revision ${rec.published[0]?.revision}`,
@@ -180,9 +180,9 @@ describe("ProfileRecordSection", () => {
     // controls below the fold.
     render(<ProfileRecordSection record={published()} onChange={vi.fn()} />);
 
-    const toggle = screen.getByRole("button", { name: /Show all revisions/ });
+    const toggle = screen.getByRole("button", { name: /Show every change/ });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("list", { name: "Revision audit trail" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Every change" })).toBeNull();
     // The count is stated even while collapsed, so hiding the rows never
     // hides the fact that there are any.
     expect(toggle).toHaveTextContent("2");
@@ -193,9 +193,9 @@ describe("ProfileRecordSection", () => {
     const rec = published();
     render(<ProfileRecordSection record={rec} onChange={vi.fn()} />);
 
-    await user.click(screen.getByRole("button", { name: /Show all revisions/ }));
+    await user.click(screen.getByRole("button", { name: /Show every change/ }));
 
-    const trail = within(screen.getByRole("list", { name: "Revision audit trail" })).getAllByRole(
+    const trail = within(screen.getByRole("list", { name: "Every change" })).getAllByRole(
       "listitem",
     );
     expect(trail[0]).toHaveTextContent("published");
@@ -215,7 +215,7 @@ describe("ProfileRecordSection", () => {
     const user = userEvent.setup();
     render(<ProfileRecordSection record={record()} onChange={vi.fn()} />);
 
-    await user.click(screen.getByRole("button", { name: /Show all revisions/ }));
+    await user.click(screen.getByRole("button", { name: /Show every change/ }));
 
     const recall = screen.getByRole("button", { name: /recall revision 1 as a new draft/i });
     // Revision 1 is the draft, so recalling it would copy it onto itself.
@@ -227,14 +227,14 @@ describe("ProfileRecordSection", () => {
     expect(describedBy).not.toBeNull();
     const reason = document.getElementById(describedBy ?? "");
     expect(reason).not.toBeNull();
-    expect(reason).toHaveTextContent(/already the current draft/i);
+    expect(reason).toHaveTextContent(/this is the current draft/i);
   });
 
   it("leaves an enabled Recall undescribed, because the trail prose says what it does", async () => {
     const user = userEvent.setup();
     render(<ProfileRecordSection record={twicePublished()} onChange={vi.fn()} />);
 
-    await user.click(screen.getByRole("button", { name: /Show all revisions/ }));
+    await user.click(screen.getByRole("button", { name: /Show every change/ }));
 
     // Revision 1 is audited twice — created, then published — so the trail holds
     // two rows for it. Both are non-draft rows and must stay undescribed.
@@ -249,8 +249,8 @@ describe("ProfileRecordSection", () => {
   it("puts status and Discard above the body and Publish in the sticky bar", () => {
     render(<ProfileRecordSection record={record()} onChange={vi.fn()} />);
 
-    const bodyStart = screen.getByText("Revision audit trail");
-    const hint = screen.getByText(/Publishing creates a new immutable version/);
+    const bodyStart = screen.getByText("Every change");
+    const hint = screen.getByText(/Publish to use these changes/);
     const discard = screen.getByRole("button", { name: "Discard draft" });
     expect(hint.compareDocumentPosition(bodyStart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(
@@ -258,7 +258,7 @@ describe("ProfileRecordSection", () => {
     ).toBeTruthy();
 
     const publish = screen.getByRole("button", { name: "Publish draft" });
-    const summary = screen.getByText("Draft r1 ready to publish.");
+    const summary = screen.getByText("Changes ready to publish.");
     expect(summary.parentElement?.contains(publish)).toBe(true);
     expect(
       summary.compareDocumentPosition(publish) & Node.DOCUMENT_POSITION_FOLLOWING,

@@ -8548,3 +8548,41 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   [`themeContrast.test.ts`](../tests/unit/taskpane/themeContrast.test.ts),
   [`PaneRouterNoProfile.test.tsx`](../tests/unit/taskpane/pages/PaneRouterNoProfile.test.tsx) and
   [`navigationCopy.test.tsx`](../tests/unit/taskpane/navigationCopy.test.tsx).
+
+## ADR-0193 — The pane is one page that stays loaded, and is usable by ear
+
+- **Status**: Accepted (2026-12-27). The owner asked for the gaps left by ADR-0192 to be closed and the whole interface
+  tested with a screen reader. Used in Word 16.0 on Windows with NVDA and `manifest.xml`. Not tried on a Mac, on the web,
+  or with `manifest.json`, and no gate is closed.
+- **Context**: Running the add-in in Word showed faults that no test had. The ribbon tab did not load. Ribbon buttons
+  opened a second page, and left a collapsed pane hidden. The local checks read only the last paragraph. With no profile,
+  nothing was checked as the document changed. Outcomes were not spoken. On two pages the Tab key could not leave the
+  Back button.
+- **Decision**:
+  1. **One page, one runtime.** The manifest names one page for the runtime, the function file and every button, as
+     Microsoft requires. `semantic.html`, `commands.html` and the pane ids are removed. This replaces ADR-0106, ADR-0107,
+     ADR-0108 and ADR-0109.
+  2. **Ribbon buttons are always available**, and the page says what is missing. This replaces the greyed button of
+     ADR-0082. A button hides the pane and then shows it, because that is what opens a collapsed one.
+  3. **Closing the pane hides it.** Watching stops, an earlier report is dropped and the re-check grant ends. A review
+     that was confirmed carries on. Findings stay.
+  4. **The ToneForge tab is a `CustomTab`** in `manifest.xml`. A test rejects a tab id that Word does not know.
+  5. **The document is watched with or without a profile**, and the range of each paragraph includes its mark, so that
+     positions match Word.
+  6. **Outcomes are spoken with `document.ariaNotify`** where it exists, beside the one live region. This amends ADR-0062.
+  7. **Focus never falls to the page body.** [`useFocusKeeper.ts`](../src/taskpane/shell/useFocusKeeper.ts) catches every
+     control that removes itself, and Undo returns to what was undone.
+  8. **Only one copy of `keyborg` may be installed.** Two copies switched focus tracking off while it was in use, which
+     was the cause of the trapped Tab key.
+  9. **Settings apply at once**, with one AI connection, plain notices in place of filled boxes, and fewer paragraphs under
+     headings.
+- **Consequences**:
+  - The add-in must be loaded into Word again.
+  - Decisions 1, 4 and 5 correct faults that are also in `main`.
+  - Style and Tone profiles are still stored and edited separately. Joining them is the next stage (ADR-0194).
+- **Evidence**: [`oneTaskpane.test.ts`](../tests/unit/architecture/oneTaskpane.test.ts),
+  [`officeTabs.test.ts`](../tests/unit/commands/officeTabs.test.ts),
+  [`oneFocusTracker.test.ts`](../tests/unit/architecture/oneFocusTracker.test.ts),
+  [`useFocusKeeper.test.tsx`](../tests/unit/taskpane/shell/useFocusKeeper.test.tsx),
+  [`announcementSpeech.test.tsx`](../tests/unit/taskpane/shell/announcementSpeech.test.tsx), and the run in
+  [`accessibility.md`](accessibility.md).

@@ -45,8 +45,10 @@ describe("GeneralSettings", () => {
   it("mounts the scanning, tracked editing, and styling controls", () => {
     render(<GeneralSettings />);
 
-    expect(screen.getByRole("switch", { name: /scan automatically/i })).toBeInTheDocument();
-    expect(screen.getByRole("switch", { name: /tracked changes/i })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Styling" })).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: /check as i type/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", { name: /let toneforge change the document/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Appearance" })).toBeInTheDocument();
   });
 });

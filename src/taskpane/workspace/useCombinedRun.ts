@@ -4,6 +4,7 @@
  * document, one call scheduler and isolated failures.
  */
 import { useRef, useState } from "react";
+import { usePaneVisibility } from "../state/usePaneVisibility";
 import { runCombined } from "../../analysis/combined/coordinator";
 import type { AnyEngineRunner, EngineOutcome } from "../../analysis/combined/types";
 import { documentOnlyPolicy } from "../../analysis/deterministic/documentOnlyPolicy";
@@ -165,6 +166,14 @@ export function useCombinedRun(
     }
   }
 
+  const stopRechecks = (): void => {
+    controllers.tone.stopRechecks();
+    controllers.substance.stopRechecks();
+    setGranted(false);
+  };
+  // The leave to re-check ends with the pane. A run already confirmed carries on.
+  usePaneVisibility({ onHidden: stopRechecks });
+
   return {
     selected,
     select: (engine, on) => setTicks((current) => ({ ...current, [`${entry}:${engine}`]: on })),
@@ -180,10 +189,6 @@ export function useCombinedRun(
       controllers.tone.cancel();
       controllers.substance.cancel();
     },
-    stopRechecks: () => {
-      controllers.tone.stopRechecks();
-      controllers.substance.stopRechecks();
-      setGranted(false);
-    },
+    stopRechecks,
   };
 }

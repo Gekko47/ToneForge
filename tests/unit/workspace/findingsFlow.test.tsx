@@ -148,7 +148,6 @@ function page(
         contentSignal={contentSignal}
         lens={lens}
         hasProfile
-        onOpenProfile={vi.fn()}
         onOpenSettings={vi.fn()}
       />
     </AnnouncementProvider>
@@ -241,6 +240,20 @@ describe("fixing one Style finding after another", () => {
     await user.click(screen.getByRole("button", { name: /What was checked/ }));
     await user.click(screen.getByRole("button", { name: "Back" }));
     expect(document.activeElement?.textContent).toMatch(/What was checked/);
+  });
+
+  it("puts focus on the restored row when Undo is pressed in the list", async () => {
+    const { user } = await open();
+    const skip = () => user.click(screen.getByRole("button", { name: "Acknowledge and skip" }));
+    await user.click(firstRow());
+    await skip();
+    await skip();
+    await skip();
+    expect(sheetKey()).toBeUndefined();
+
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+
+    expect(firstRow()).toHaveFocus();
   });
 
   it("closes a finding that the new lens does not show", async () => {
