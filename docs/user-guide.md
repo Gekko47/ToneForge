@@ -59,7 +59,8 @@ are highlighted and bold.
      a sentence, so press **It is answered** or **Not an issue** when it has.
    - **Acknowledge and skip** and **Not an issue** leave the document alone. **Undo** reverses the last one, and
      the **Skipped** view has **Reopen**.
-6. Changes are made as tracked changes. With tracked editing off, ToneForge offers to turn it on and does not
+6. Changes are made as tracked changes. One **Undo** in Word takes back one place. To take back a whole group, select
+   the text and press **Reject** on Word's **Review** tab. With tracked editing off, ToneForge offers to turn it on and does not
    offer the change.
 7. After you edit, Style is checked again by itself. A note above the list says when Tone or Substance items
    may have changed; **Re-check** looks again. Re-checks that

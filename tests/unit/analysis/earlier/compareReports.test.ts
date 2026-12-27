@@ -46,6 +46,18 @@ describe("a later report against an earlier one", () => {
     expect(reported(ONLY_REWORDED)).toEqual([]);
   });
 
+  it("finds a cause held more firmly, outside the opinion section", () => {
+    const lines = (cause: string) => [
+      "# 2. Analysis",
+      `The late road ${cause} the delay to the slab.`,
+    ];
+    const { changes } = compareReports(
+      paragraphs(lines("may have been one cause of")),
+      inventedStructure(lines("is the most probable cause of")),
+    );
+    expect(changes.map(({ kind }) => kind)).toEqual(["firmness"]);
+  });
+
   it("shows both passages and what each one says", () => {
     const [change] = compare(
       "The late steel delayed the roof by 42 days.",

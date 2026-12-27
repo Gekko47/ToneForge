@@ -348,13 +348,13 @@ says numbering was not checked.
 
 ## Engines together, and safe changes
 
-| ID   | Outcome                                                                                               | Today                     | Passes when                                                                 |
-| ---- | ----------------------------------------------------------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------- |
-| EN-1 | Each difference has one owner; related findings link without merging                                  | Built, not proven         | The worked document shows no difference twice                               |
-| EN-2 | One Send covers both AI engines, and one engine failing does not lose the others                      | Built, not proven         | Stopping any one engine leaves the others' results in place                 |
-| EN-3 | Partial, sampled, cancelled or failed runs never read as clean, and unread parts are named            | Built, not proven         | Every way of stopping short is forced once, and none reads as clean         |
-| EN-4 | Every change is previewed, tracked, exact and read back; a refused change alters nothing and says why | Built, not proven in Word | 200 changes in Word: 0 wrong text, all tracked, one Undo reverses each      |
-| EN-5 | Re-checks send only changed text                                                                      | Built, not proven         | Editing one paragraph sends that paragraph and its comparison partners only |
+| ID   | Outcome                                                                                               | Today                                          | Passes when                                                                 |
+| ---- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------- |
+| EN-1 | Each difference has one owner; related findings link without merging                                  | Built, not proven                              | The worked document shows no difference twice                               |
+| EN-2 | One Send covers both AI engines, and one engine failing does not lose the others                      | Built, not proven                              | Stopping any one engine leaves the others' results in place                 |
+| EN-3 | Partial, sampled, cancelled or failed runs never read as clean, and unread parts are named            | Built, not proven                              | Every way of stopping short is forced once, and none reads as clean         |
+| EN-4 | Every change is previewed, tracked, exact and read back; a refused change alters nothing and says why | Built, 43 of 200 changes made in Word, 0 wrong | 200 changes in Word: 0 wrong text, all tracked, one Undo reverses each      |
+| EN-5 | Re-checks send only changed text                                                                      | Built, not proven                              | Editing one paragraph sends that paragraph and its comparison partners only |
 
 ### Wording of every finding
 
@@ -632,13 +632,13 @@ tests and a browser run pass with made-up data. Real saved profiles in Word have
 
 ## Performance, privacy and release
 
-| ID   | Outcome                                                                                     | Today                                       | Passes when                                                                                                                    |
-| ---- | ------------------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| RL-1 | Word stays responsive on a 50,000-word document; long runs show progress and can be stopped | Built, not proven in Word                   | Time targets are met in Word, typing never stalls for more than 0.2 s, and Stop works within 1 s                               |
-| RL-2 | No text leaves without consent for that feature; no stored text or keys                     | Built, not proven                           | With each permission off, 0 requests are sent for that feature; a search of stored data and logs finds 0 document text or keys |
-| RL-3 | Production key custody is approved and in place                                             | Needs a decision                            | The owner's written approval, and a check that no key can be read from the add-in                                              |
-| RL-4 | All six required Word host and manifest pairs pass                                          | Built, not proven: no pair has fully passed | A person completes the full checklist in all six pairs, with evidence recorded                                                 |
-| RL-5 | `release:check` passes and the user guide matches the product                               | Partly built                                | The command passes on the release commit, and each guide step is followed as written                                           |
+| ID   | Outcome                                                                                     | Today                                                                  | Passes when                                                                                                                    |
+| ---- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| RL-1 | Word stays responsive on a 50,000-word document; long runs show progress and can be stopped | Partly proven in Word: first result 5.9 s at 56,000 words, three loads | Time targets are met in Word, typing never stalls for more than 0.2 s, and Stop works within 1 s                               |
+| RL-2 | No text leaves without consent for that feature; no stored text or keys                     | Built, not proven                                                      | With each permission off, 0 requests are sent for that feature; a search of stored data and logs finds 0 document text or keys |
+| RL-3 | Production key custody is approved and in place                                             | Needs a decision                                                       | The owner's written approval, and a check that no key can be read from the add-in                                              |
+| RL-4 | All six required Word host and manifest pairs pass                                          | Built, not proven: no pair has fully passed                            | A person completes the full checklist in all six pairs, with evidence recorded                                                 |
+| RL-5 | `release:check` passes and the user guide matches the product                               | Partly built                                                           | The command passes on the release commit, and each guide step is followed as written                                           |
 
 Style may grow by at most 25% in running time on the 50,000-word test document. See [`perf-baselines.md`](perf-baselines.md).
 

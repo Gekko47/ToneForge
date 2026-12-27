@@ -14,7 +14,7 @@ type Operator = "+" | "-" | "*" | "/";
 /** Words such as "per week" or "cranes" may stand between a number and the sign. */
 const WORDS = String.raw`(?:\s+(?!at\b|comes\b|amounts\b|equals\b|being\b|giving\b|gives\b|makes\b|making\b|namely\b|totals?\b)(?:[\p{L}²³]+\.?|per)){0,4}`;
 const BETWEEN = new RegExp(
-  `^(\\)*)${WORDS}(\\)*)\\s*(\\+|×|\\*|÷|x(?=\\s|$)|(?<=\\s)[\\-−–/](?=\\s)|\\b(?:plus|minus|less|times|multiplied by|divided by)\\b|of\\b|on\\b|at\\b)\\s*(?:the\\s+)?(\\(*)$`,
+  `^(\\)*)${WORDS}(\\)*)\\s*(\\+|×|\\*|÷|x(?=\\s|$)|(?<=\\s)[\\-−–/](?=\\s)|\\b(?:plus|minus|less|times|multiplied by|divided by)\\b|of\\b|on\\b|at\\b)(?:\\s+(?:an?|the)\\s+(?:\\p{L}+\\s+)?rate\\s+of\\b)?\\s*(?:the\\s+)?(\\(*)$`,
   "iu",
 );
 const EQUALS = new RegExp(

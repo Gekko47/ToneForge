@@ -186,7 +186,8 @@ const isView = (sentence: Sentence): boolean =>
   !/\?\s*$/.test(sentence.text) &&
   (isOwnOpinion(sentence) ||
     /\b(?:summary|conclusions?|opinions?|agreed|joint)\b/i.test(sentence.section) ||
-    CAUSE.test(sentence.text));
+    CAUSE.test(sentence.text) ||
+    /\bcauses? of\b/i.test(sentence.text));
 
 type Difference = Pick<ReportChange, "kind" | "was" | "is">;
 

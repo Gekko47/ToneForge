@@ -518,6 +518,41 @@ The fastest companies were then compared with OpenRouter's own choice, two runs 
   "Two places say different things", with no value to copy across.
 - No other pair of models, no person has judged the findings, and not from inside Word.
 
+## The finished interface in Word, 27 December 2026
+
+Word 16.0.20625 on Windows, in a temporary document, driven by script. No setting was changed and no text was sent. The texts
+were an invented report of about 400 words with planted faults, and two published reports of 14,000 and 56,000 words.
+
+### Faults that only Word showed, now corrected
+
+| Fault                                                                                  | Effect before                                            |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Word can accept a request for cursor events and send none                              | "No differences found" stayed over a changed report      |
+| "Follows the cursor" was shown before Word had sent anything                           | An untrue line on the Selection page                     |
+| "30 days at a rate of £1,500 per day, giving £54,000" was not worked out               | A wrong sum was missed                                   |
+| "May have been one cause of" becoming "is the most probable cause of" was not compared | A firmer conclusion was missed against an earlier report |
+
+### Known to work in Word
+
+| What                        | Result                                                                                                                      |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Following an edit           | Typing, Undo and a script edit show in about 4 seconds                                                                      |
+| Style, Tone, Substance      | Wrong weekday, impossible date, wrong sum, table total, informal paragraph, loaded words, mixed names, labels and leftovers |
+| Word's own numbering        | 4.9, 4.10, 4.11, 4.13 read as Word shows them, and the missing 4.12 reported                                                |
+| Cross-references            | "Error! Reference source not found" and a paragraph that does not exist                                                     |
+| One tracked change          | Exact, in 1.2 seconds; one Undo restored the text and the finding came back                                                 |
+| 42 changes in 56,000 words  | 42 right, nothing else changed in 360,483 characters, in 8.7 seconds                                                        |
+| First result, 56,000 words  | 11.5, 5.9 and 5.8 seconds with a development build                                                                          |
+| Comparing an earlier report | 4 of 4 planted changes, after the correction above                                                                          |
+
+### Gaps
+
+- **One Undo takes back one place, not a group.** Word gives add-ins no way to join them. Rejecting on the Review tab does.
+- **Tone and Substance with AI were not run inside Word**, because that needs a provider set up in the user's own settings.
+- **Not tried in Word:** creating or changing a profile, notes, report requirements, light theme, high contrast,
+  co-authors, and any other version of Word.
+- The informal-paragraph finding shows the same paragraph once for each word it marks.
+
 ## Left out of earlier stages
 
 - The AI half of TN-12 (fact, opinion, assumption and instruction) and TN-16 (certainty) has not been built.

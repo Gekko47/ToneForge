@@ -8,7 +8,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createEmptyProfile } from "../../../../src/core/domain/StyleProfile";
 import { createRecord } from "../../../../src/core/domain/ProfileRecord";
@@ -254,11 +254,15 @@ describe("the Semantic Review page", () => {
       expect(await screen.findByText(/cursor paragraph, not your selection/)).toBeInTheDocument();
     });
 
-    it("says it is following the cursor, so a pause is not read as a frozen pane", async () => {
+    it("says it follows the cursor only once Word has reported a move", async () => {
       renderPage();
+      await waitFor(() => expect(mocks.watchDocumentSelection).toHaveBeenCalled());
+      expect(screen.getByTestId("tf-semantic-tracking")).toHaveTextContent(/select text in word/i);
 
-      expect(await screen.findByTestId("tf-semantic-tracking")).toHaveTextContent(
-        /follows the cursor/i,
+      const onChanged = mocks.watchDocumentSelection.mock.calls[0]?.[0] as () => void;
+      act(onChanged);
+      await waitFor(() =>
+        expect(screen.getByTestId("tf-semantic-tracking")).toHaveTextContent(/follows the cursor/i),
       );
     });
 
@@ -290,22 +294,6 @@ describe("the Semantic Review page", () => {
         /select text in word, then press/i,
       );
       expect(screen.queryByText(/follows the cursor/i)).not.toBeInTheDocument();
-    });
-
-    it("turns tracking copy on when the subscription succeeds asynchronously", async () => {
-      let resolveSubscription!: (value: boolean) => void;
-      mocks.watchDocumentSelection.mockImplementation(
-        () =>
-          new Promise<boolean>((resolve) => {
-            resolveSubscription = resolve;
-          }),
-      );
-      renderPage();
-
-      resolveSubscription(true);
-      await waitFor(() =>
-        expect(screen.getByTestId("tf-semantic-tracking")).toHaveTextContent(/follows the cursor/i),
-      );
     });
 
     it("stops following the cursor once a review is on screen", async () => {

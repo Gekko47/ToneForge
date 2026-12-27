@@ -8829,3 +8829,19 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
 - **Consequences**: a new helper line needs a reason to stay in view. Unused files outside the pane were not removed.
 - **Evidence**: [`iconAndInfo.test.tsx`](../tests/unit/taskpane/components/iconAndInfo.test.tsx) and
   [`theme.test.ts`](../tests/unit/taskpane/theme.test.ts).
+
+## ADR-0201 — Edits are heard through Word's paragraph events as well as the cursor
+
+- **Status**: Accepted (2026-12-27). Seen in Word 16.0.20625 on Windows. Amends ADR-0094 and ADR-0193.
+- **Context**: the pane followed the document only through `documentSelectionChanged`. In a live session Word accepted the
+  subscription and sent no event for typing, moving the cursor or a script, so "No differences found" stayed on screen
+  over a changed report. In an earlier session the same event did arrive. The cause is not known.
+- **Decision**:
+  1. [`changeEvents.ts`](../src/word/changeEvents.ts) listens to `onParagraphChanged`, `onParagraphAdded` and
+     `onParagraphDeleted` (WordApi 1.6) as well as the cursor event. The text is still compared before a new review.
+  2. Older versions keep the cursor event alone.
+  3. The Selection page says "Follows the cursor" only after Word has sent an event.
+- **Consequences**: an edit by typing, Undo or a script shows in about 4 seconds. Microsoft documents the events for
+  co-authors too, which has not been tried. A version before WordApi 1.6 can still miss edits.
+- **Evidence**: [`changeEvents.test.ts`](../tests/unit/word/changeEvents.test.ts) and the
+  [test record](test-record.md#the-finished-interface-in-word-27-december-2026).

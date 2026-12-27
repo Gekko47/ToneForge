@@ -265,6 +265,23 @@ describe("planted slips in a claim (SB-20)", () => {
   });
 });
 
+describe("a rate named as one", () => {
+  it.each([
+    "The work took 30 days at a rate of £1,500 per day, giving £54,000.",
+    "I allow 30 days at the agreed rate of £1,500 per day, which is £54,000.",
+  ])("works out: %s", (text) => {
+    expect(said(text).join()).toContain("£45,000");
+  });
+
+  it.each([
+    "The work took 30 days at a rate of £1,500 per day, giving £45,000.",
+    "The work took 30 days at a rate of £1,500 per day, and a deposit of £54,000 was paid.",
+    "Interest ran for 30 days at a rate of 8% per year, giving £54.",
+  ])("stays quiet for: %s", (text) => {
+    expect(said(text)).toEqual([]);
+  });
+});
+
 describe("look-alikes", () => {
   it.each([
     "The notice was served on 29 February 2020 and on 3/4/2021.",

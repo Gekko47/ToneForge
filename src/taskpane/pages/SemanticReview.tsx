@@ -301,11 +301,11 @@ export default function SemanticReview({
   React.useEffect(() => {
     let active = true;
     void watchDocumentSelection(() => {
-      if (!active || heldResult.current !== null) return;
-      void readSelection();
-    }).then((subscribed) => {
+      if (!active) return;
+      setTrackingSelection(true); // Word can accept the request and never send one (ADR-0201).
+      if (heldResult.current === null) void readSelection();
+    }).then(() => {
       if (!active) void stopWatchingDocumentSelection();
-      else setTrackingSelection(subscribed);
     });
     return () => {
       active = false;
