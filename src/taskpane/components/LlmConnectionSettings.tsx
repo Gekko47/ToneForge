@@ -3,7 +3,13 @@ import type { PersistedState } from "../../core/state/persistence";
 import type { LlmRole, LlmRoleBinding } from "../../core/domain/LlmRole";
 import type { ProviderConnection } from "../../core/domain/ProviderConnection";
 import { logger } from "../../shared/utils/logger";
-import { removeRoleBinding, setReuseGeneral, setRoleBinding } from "../settings/llmRoles";
+import {
+  removeRoleBinding,
+  setReuseGeneral,
+  setRoleBinding,
+  withModel,
+  withModelHost,
+} from "../settings/llmRoles";
 import { buildRoleConnectionViews, ROLE_LABELS } from "../settings/llmSettingsModel";
 import { connectionForRole, effectiveGatewayOrigin } from "../settings/providerComposition";
 import { createProviderGatewayClient, SessionTokenStore } from "../../ai/gateway";
@@ -51,28 +57,13 @@ export function LlmConnectionSettings({
     }
   }
 
-  function handleModelChange(role: LlmRole, model: string): void {
+  function changeBinding(role: LlmRole, change: (binding: LlmRoleBinding) => LlmRoleBinding): void {
     const binding = state.llmRoleBindings?.[role];
     if (!binding) return;
-    // An empty field means "use the provider's default model", which the schema
-    // models as an absent `selectedModel`. Persisting `""` would fail `.min(1)`
-    // and silently drop the user's choice, so the property is omitted instead.
-    // A controlled freeform combobox also emits `""` when its selection is
-    // cleared, so this path is reached without the user typing anything.
-    //
-    // The previous value is destructured out rather than overwritten: spreading
-    // `...binding` first would leave the old model in place when the field is
-    // cleared, and `exactOptionalPropertyTypes` forbids assigning `undefined`.
-    const { selectedModel: _previous, ...rest } = binding;
-    const trimmed = model.trim();
-    const next: LlmRoleBinding = {
-      ...rest,
-      ...(trimmed.length > 0 ? { selectedModel: trimmed } : {}),
-    };
     try {
-      updateBindings((bindings) => setRoleBinding(bindings, next));
+      updateBindings((bindings) => setRoleBinding(bindings, change(binding)));
     } catch (caught: unknown) {
-      logger.warn("Could not set role model", {
+      logger.warn("Could not change the role's model", {
         reason: caught instanceof Error ? caught.message : "unknown",
       });
     }
@@ -167,7 +158,10 @@ export function LlmConnectionSettings({
         configured={view.configured}
         generalBindingExists={generalBindingExists}
         gatewayOrigin={gatewayOrigin}
-        onModelChange={(model) => handleModelChange(role, model)}
+        onModelChange={(model, kind) =>
+          changeBinding(role, (binding) => withModel(binding, model, kind))
+        }
+        onModelHostChange={(host) => changeBinding(role, (binding) => withModelHost(binding, host))}
         onConnect={(connection) => handleConnect(role, connection)}
         onReuseGeneralChange={(reuse) => handleReuseGeneralChange(role, reuse)}
         onDisconnect={() => void confirmDisconnect(role)}

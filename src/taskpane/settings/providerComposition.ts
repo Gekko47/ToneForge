@@ -25,6 +25,7 @@ import { createLlmRegistry } from "../../ai/providers/registry";
 import { connectionRefusal } from "../../ai/providers/gatewayAdapter";
 import type { LlmProvider } from "../../ai/providers/LlmProvider";
 import { env } from "../../core/config/env";
+import { modelRouting } from "./llmRoles";
 import { isProviderAvailable } from "./settingsModel";
 import {
   ProviderConnectionSchema,
@@ -264,8 +265,6 @@ export function createRegistryFromSettings(
  *
  * Uses the role binding to resolve the connection and model. When the role is
  * unbound or its connection is missing, falls back to the offline mock.
- *
- * Environment-configured timeout and retry values are passed through.
  */
 export function createRegistryForRole(
   role: LlmRole,
@@ -289,6 +288,7 @@ export function createRegistryForRole(
     provider: runtime.connection.provider,
     gatewayBaseUrl: runtime.gatewayOrigin,
     connection: runtime.connection,
+    ...modelRouting(bindings?.[role]),
     ...(fetchImpl ? { fetchImpl } : {}),
     timeoutMs: env.OPENAI_TIMEOUT_MS,
     maxRetries: env.OPENAI_MAX_RETRIES,

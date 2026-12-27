@@ -113,9 +113,9 @@ function renderPicker(props: Partial<ComponentProps<typeof ModelPicker>> = {}) {
         {...props}
         provider="openrouter"
         value={value}
-        onChange={(model) => {
-          setValue(model);
-          props.onChange?.(model);
+        onChange={(...chosen) => {
+          setValue(chosen[0]);
+          props.onChange?.(...chosen);
         }}
         connection={connection()}
         gatewayOrigin={props.gatewayOrigin ?? "/"}
@@ -233,5 +233,47 @@ describe("ModelPicker", () => {
 
     await waitFor(() => expect(screen.getByTestId("model-picker-list")).toBeInTheDocument());
     expect(screen.queryByText(/this connection has expired/i)).not.toBeInTheDocument();
+  });
+
+  describe("decision models", () => {
+    const jev = {
+      ...catalog().models[0]!,
+      id: "typesafe/jev",
+      displayName: "Jev",
+      outputModalities: ["decisions"],
+    };
+    beforeEach(() => {
+      mocks.fetchModelCatalog.mockResolvedValue({
+        ...catalog(),
+        models: [...catalog().models, jev],
+      });
+    });
+
+    it("are offered first for the second model, and marked when chosen", async () => {
+      const { default: userEvent } = await import("@testing-library/user-event");
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      renderPicker({ acceptsDecisionModels: true, onChange });
+      await user.click(await screen.findByRole("combobox"));
+      const groups = screen.getAllByRole("group");
+      expect(groups[0]).toHaveTextContent("Decision models");
+      expect(groups[0]).toHaveTextContent("Jev");
+      expect(groups[1]).not.toHaveTextContent("Jev");
+      await user.click(screen.getByRole("option", { name: "Jev" }));
+      expect(onChange).toHaveBeenLastCalledWith("typesafe/jev", "decisions");
+      await user.click(screen.getByRole("combobox"));
+      await user.click(await screen.findByRole("option", { name: "GPT-4o mini" }));
+      expect(onChange).toHaveBeenLastCalledWith("openai/gpt-4o-mini");
+    });
+
+    it("are not offered for the first model, and typing one says why", async () => {
+      const { default: userEvent } = await import("@testing-library/user-event");
+      const user = userEvent.setup();
+      renderPicker();
+      await user.click(await screen.findByRole("combobox"));
+      expect(screen.queryByRole("option", { name: "Jev" })).not.toBeInTheDocument();
+      await user.type(screen.getByRole("combobox"), "typesafe/jev");
+      expect(screen.getByText(/only answers set questions/)).toBeInTheDocument();
+    });
   });
 });

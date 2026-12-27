@@ -3,6 +3,7 @@ import { Button, Switch } from "@fluentui/react-components";
 import type { LlmRole, LlmRoleBinding } from "../../core/domain/LlmRole";
 import type { ProviderConnection } from "../../core/domain/ProviderConnection";
 import { ConnectionTestButton } from "./ConnectionTestButton";
+import { ModelHostPicker } from "./ModelHostPicker";
 import ModelPicker from "./ModelPicker";
 import OpenRouterConnectionSettings from "./OpenRouterConnectionSettings";
 import { ROLE_LABELS } from "../settings/llmSettingsModel";
@@ -24,7 +25,8 @@ export interface RoleConnectionCardProps {
   configured: boolean;
   generalBindingExists: boolean;
   gatewayOrigin: string;
-  onModelChange: (model: string) => void;
+  onModelChange: (model: string, modelKind?: "decisions") => void;
+  onModelHostChange: (host: string | undefined) => void;
   onConnect: (connection: ProviderConnection) => void;
   onReuseGeneralChange: (reuse: boolean) => void;
   onDisconnect: () => void;
@@ -45,6 +47,7 @@ export function RoleConnectionCard({
   generalBindingExists,
   gatewayOrigin,
   onModelChange,
+  onModelHostChange,
   onConnect,
   onReuseGeneralChange,
   onDisconnect,
@@ -78,9 +81,19 @@ export function RoleConnectionCard({
             provider={connection.provider}
             value={binding?.selectedModel ?? ""}
             onChange={onModelChange}
+            acceptsDecisionModels={role === "consistency_decision"}
             connection={connection}
             gatewayOrigin={gatewayOrigin}
           />
+          {connection.provider === "openrouter" && binding?.selectedModel !== undefined ? (
+            <ModelHostPicker
+              model={binding.selectedModel}
+              value={binding.modelHost}
+              onChange={onModelHostChange}
+              connection={connection}
+              gatewayOrigin={gatewayOrigin}
+            />
+          ) : null}
           <Button onClick={onDisconnect}>Disconnect</Button>
         </>
       ) : (

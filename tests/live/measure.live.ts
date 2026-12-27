@@ -46,7 +46,8 @@ it.runIf(job.step === "run")("measures the chosen model", { timeout: 0 }, async 
       settings,
       {
         general: gateway.provider(job.model),
-        second: job.secondModel === undefined ? undefined : gateway.provider(job.secondModel),
+        second:
+          job.secondModel === undefined ? undefined : await gateway.secondModel(job.secondModel),
       },
       (done, total) => process.stdout.write(`${done} of ${total} reviews done\n`),
     );

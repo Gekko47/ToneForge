@@ -8661,3 +8661,34 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   [`rows.test.ts`](../tests/unit/taskpane/profile/rows.test.ts),
   [`ProfilePage.test.tsx`](../tests/unit/taskpane/profile/ProfilePage.test.tsx) and
   [`profilePatch.test.ts`](../tests/unit/rules/variants/profilePatch.test.ts).
+
+## ADR-0196 — Decision models, and a choice of who runs a model
+
+- **Status**: Accepted (2026-12-27). Tried on a live provider with short invented text only. It closes no gate.
+- **Context**: OpenRouter offers models that answer set questions and write no text, such as `typesafe/jev-1.16`. They
+  suit the second model's job, but refuse a chat request, so one chosen in Settings failed every time. OpenRouter also
+  has one model run by many companies, and the author could not say which may receive the report.
+- **Decision**:
+  1. **A decision model is a kind of model, not another provider.** `modelKind: "decisions"` on the role's binding comes
+     from the provider's own list. The adapter then uses the `decisions` route.
+  2. **The text and the questions travel apart.** Each request holds one comparison, because such a model reads one text
+     for all its questions. The permission gate and redaction are the same as for any other model.
+  3. **A middling answer is "unclear".** A yes/no answer needs a likelihood of 60%, and a choice needs 50%. A refusal, or
+     anything unexpected, leaves the question open. Neither limit is calibrated.
+  4. **It can only be the second model.** Tone, Selection and reading for Substance need written answers. It is not
+     offered for the first model, and a request that needs writing is refused before anything is sent.
+  5. **The author may choose one company to run a model** (`modelHost`). The request then names only that company and
+     allows no other, so a busy company is a failure and never a reason to send the text elsewhere. With no choice,
+     OpenRouter decides, as before. The choice is dropped when the model changes.
+- **Consequences**:
+  - `modelHost` joins the short list of text fields a binding may hold. It is limited to 60 characters, and a value that
+    starts like a key is refused.
+  - A model name typed by hand is treated as an ordinary model unless it is in the provider's list.
+  - Two models reached through OpenRouter still count as one provider, so neither can confirm the other's finding.
+    Changing that is an open decision for the owner.
+  - The production gateway, when there is one, needs the `decisions` and `hosts` routes.
+- **Evidence**: [`decisionModels.test.ts`](../tests/unit/ai/providers/decisionModels.test.ts),
+  [`decisionAnswers.test.ts`](../tests/unit/analysis/consistency/decision/systemOne/decisionAnswers.test.ts),
+  [`devGatewayOpenRouter.test.ts`](../tests/unit/scripts/devGatewayOpenRouter.test.ts),
+  [`modelChoice.test.ts`](../tests/unit/taskpane/settings/modelChoice.test.ts) and
+  [`ModelHostPicker.test.tsx`](../tests/unit/taskpane/components/ModelHostPicker.test.tsx).

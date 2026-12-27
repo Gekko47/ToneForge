@@ -19,6 +19,8 @@ const UPSTREAM = "https://openrouter.ai/api/v1";
 
 export interface LiveGateway {
   readonly provider: (model: string) => LlmProvider;
+  /** The same for a second model, which may be one that answers only set questions. */
+  readonly secondModel: (model: string) => Promise<LlmProvider>;
   readonly sent: () => number;
   readonly atLimit: () => boolean;
   readonly close: () => Promise<void>;
@@ -76,17 +78,33 @@ export async function openLiveGateway(options: {
     throw new Error("The development gateway did not accept the key");
   }
   const { connectionId } = (await issued.json()) as { connectionId: string };
-  return {
-    provider: (model) =>
-      new OpenRouterAdapter({
-        gatewayBaseUrl: `${origin}${GATEWAY_PATH_PREFIX.replace(/\/v1$/, "")}`,
-        connection: createOpenRouterConnection(connectionId, {
-          authMode: "deploymentManaged",
-          selectedModel: model,
-        }),
-        fetchImpl: (input, init) =>
-          local(input, { ...init, headers: { ...init?.headers, ...headers } }),
+  const adapter = (model: string, kind: { readonly modelKind?: "decisions" }): LlmProvider =>
+    new OpenRouterAdapter({
+      ...kind,
+      gatewayBaseUrl: `${origin}${GATEWAY_PATH_PREFIX.replace(/\/v1$/, "")}`,
+      connection: createOpenRouterConnection(connectionId, {
+        authMode: "deploymentManaged",
+        selectedModel: model,
       }),
+      fetchImpl: (input, init) =>
+        local(input, { ...init, headers: { ...init?.headers, ...headers } }),
+    });
+  return {
+    provider: (model) => adapter(model, {}),
+    secondModel: async (model) => {
+      const response = await local(
+        `${origin}${GATEWAY_PATH_PREFIX}/connections/${connectionId}/models`,
+        { headers },
+      );
+      const { models = [] } = (await response.json()) as {
+        models?: { id: string; outputModalities: string[] }[];
+      };
+      const listed = models.find((entry) => entry.id === model);
+      return adapter(
+        model,
+        listed?.outputModalities.includes("decisions") === true ? { modelKind: "decisions" } : {},
+      );
+    },
     sent: () => sent,
     atLimit: () => refused,
     close,

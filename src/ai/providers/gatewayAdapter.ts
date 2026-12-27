@@ -87,7 +87,7 @@ export function connectionRefusal(
 
 export abstract class GatewayRoutedAdapter implements LlmProvider {
   abstract readonly name: string;
-
+  protected readonly route: string = "chat/completions";
   protected readonly gatewayBaseUrl: string;
   protected readonly connection: ProviderConnection;
   private readonly fetchImpl: typeof fetch;
@@ -255,7 +255,7 @@ export abstract class GatewayRoutedAdapter implements LlmProvider {
         res = await this.fetchImpl(
           `${this.gatewayBaseUrl}/v1/connections/${encodeURIComponent(
             this.connection.connectionId,
-          )}/chat/completions`,
+          )}/${this.route}`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },

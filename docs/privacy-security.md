@@ -38,8 +38,10 @@ security posture and known limitations.
   formal threat model remain release decisions; unsupported production live-AI
   use must stay disabled rather than falling back to a browser-held key.
 - **Dual-role LLM bindings**: the `llmRoleBindings` persisted in state v15
-  contain only opaque connection identifiers (`connectionId`) and model names
-  (`selectedModel`). No credential, token, or key material is stored. A
+  contain only opaque connection identifiers (`connectionId`), model names
+  (`selectedModel`) and, for OpenRouter, the short name of the one company allowed to
+  run the model (`modelHost`, ADR-0196). With a company chosen, a request names it and
+  allows no other; without one, OpenRouter chooses who receives the text. No credential, token, or key material is stored. A
   reflection test (`assertRoleSchemasAreSecretFree` in
   `src/core/domain/LlmRole.ts`) enforces this at the schema level — any new
   string field that is not in the known-safe set causes the test to fail.

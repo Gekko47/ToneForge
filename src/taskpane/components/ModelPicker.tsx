@@ -1,22 +1,37 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useShellAnnouncementOnChange } from "../shell/announcementContext";
-import { Button, Combobox, Field, Input, Option } from "@fluentui/react-components";
+import { Button, Combobox, Field, Input, Option, OptionGroup } from "@fluentui/react-components";
 import { createProviderGatewayClient, GatewayError, SessionTokenStore } from "../../ai/gateway";
 import { resolveCatalogStatus } from "../../ai/gateway/modelCatalog";
 import { env } from "../../core/config/env";
 import type { ModelCatalog, ProviderConnection, ProviderId } from "../../core/domain/index";
 import { logger } from "../../shared/utils/logger";
-import { buildModelOptions } from "../settings/settingsModel";
+import {
+  answersOnlyQuestions,
+  buildModelOptions,
+  type ModelDropdownOption,
+} from "../settings/settingsModel";
 import { Notice } from "./common/Notice";
 
 export interface ModelPickerProps {
   provider: ProviderId;
   value: string;
-  onChange: (modelId: string) => void;
+  /** `modelKind` is known only for a model in the provider's list. */
+  onChange: (modelId: string, modelKind?: "decisions") => void;
+  /** Whether a model that only answers set questions can be used here. */
+  acceptsDecisionModels?: boolean;
   /** The connection to fetch the model catalog for. */
   connection: ProviderConnection | undefined;
   /** The gateway origin to use for model fetching. */
   gatewayOrigin: string;
+}
+
+function asOptions(options: ModelDropdownOption[]): React.ReactNode {
+  return options.map((option) => (
+    <Option key={option.key} value={option.key} title={option.detail}>
+      {option.text}
+    </Option>
+  ));
 }
 
 /**
@@ -58,6 +73,7 @@ export default function ModelPicker({
   provider,
   value,
   onChange,
+  acceptsDecisionModels = false,
   connection,
   gatewayOrigin,
 }: ModelPickerProps): React.ReactNode {
@@ -159,7 +175,17 @@ export default function ModelPicker({
   useShellAnnouncementOnChange(
     status === "stale" ? "The model list is out of date. Refresh it before choosing." : null,
   );
-  const options = catalog === null ? [] : buildModelOptions(catalog.models);
+  const isDecisionModel = (id: string): boolean =>
+    catalog?.models.some((model) => model.id === id && answersOnlyQuestions(model)) === true;
+  const options = buildModelOptions(
+    (catalog?.models ?? []).filter(
+      (model) => acceptsDecisionModels || !answersOnlyQuestions(model),
+    ),
+  );
+  const choose = (id: string): void => {
+    if (isDecisionModel(id.trim())) onChange(id, "decisions");
+    else onChange(id);
+  };
   const showList = catalog !== null && options.length > 0;
 
   if (provider === "mock") {
@@ -234,19 +260,31 @@ export default function ModelPicker({
           placeholder="Select or type a model"
           onChange={(event) => {
             const target = event.target as HTMLInputElement;
-            onChange(target.value);
+            choose(target.value);
           }}
           onOptionSelect={(_event, data) => {
-            if (data.optionValue) onChange(data.optionValue);
+            if (data.optionValue) choose(data.optionValue);
           }}
         >
-          {filtered.map((option) => (
-            <Option key={option.key} value={option.key} title={option.detail}>
-              {option.text}
-            </Option>
-          ))}
+          {acceptsDecisionModels ? (
+            <>
+              <OptionGroup label="Decision models">
+                {asOptions(filtered.filter((option) => isDecisionModel(option.key)))}
+              </OptionGroup>
+              <OptionGroup label="Other models">
+                {asOptions(filtered.filter((option) => !isDecisionModel(option.key)))}
+              </OptionGroup>
+            </>
+          ) : (
+            asOptions(filtered)
+          )}
         </Combobox>
       </Field>
+      {!acceptsDecisionModels && isDecisionModel(value.trim()) ? (
+        <Notice intent="warning">
+          This model only answers set questions. Choose another here, or use it as the second model.
+        </Notice>
+      ) : null}
       {filtered.length === 0 ? <p className="tf-sub">No models match your search.</p> : null}
       <p className="tf-settings-note">
         {options.length} available. Leave blank to use the default.

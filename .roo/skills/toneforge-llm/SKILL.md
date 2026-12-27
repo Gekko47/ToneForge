@@ -27,6 +27,8 @@ The old deviation and rewrite engines were removed (ADR-0055). Do not bring them
 - Two roles, `general` and `consistency_decision`, bind a connection to a model
   (`src/core/domain/LlmRole.ts`). `src/taskpane/settings/providerComposition.ts` builds
   the registry for each role.
+- A decision model (`modelKind: "decisions"`) answers typed `questions` and writes no text, so only
+  the second role may use one. `modelHost` limits a model to one company (ADR-0196).
 - An unbound role is unavailable, and says so. It never borrows another role's
   connection silently.
 

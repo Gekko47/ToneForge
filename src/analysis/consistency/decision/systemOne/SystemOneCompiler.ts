@@ -19,6 +19,9 @@
 import type { DecisionPlan, ProjectedClaimState } from "@/analysis/consistency/contracts/plan";
 import { documentData } from "@/shared/utils/documentData";
 import { redactSensitiveText } from "@/shared/utils/redaction";
+import type { TypedQuestion } from "@/ai/providers/LlmProvider";
+import { typedQuestions } from "./decisionAnswers";
+import { formatDate, formatParty, formatRange } from "./formatState";
 import { SYSTEM_ONE_SYSTEM_PROMPT } from "./systemPrompt";
 
 /** Compile options. Raw text requires an explicit boolean opt-in. */
@@ -41,11 +44,7 @@ export class SystemOneCompiler {
     plan: DecisionPlan,
     options: CompileOptions = { includeRawText: false },
   ): CompiledRequest {
-    if (options.includeRawText !== true) {
-      throw new Error(
-        "SystemOneCompiler.compile requires includeRawText: true — raw document text must not leave the add-in without explicit user opt-in",
-      );
-    }
+    this.requireRawText(options);
     const prompt = this.buildPrompt(plan);
 
     return {
@@ -54,6 +53,31 @@ export class SystemOneCompiler {
       temperature: 0.1, // Low temperature for consistent decisions
       maxTokens: 4096,
     };
+  }
+
+  /**
+   * Compile the same plan for a decision model, behind the same gate.
+   *
+   * The questions travel apart from the document text, so nothing in a report can
+   * pose as one.
+   */
+  compileQuestions(
+    plan: DecisionPlan,
+    options: CompileOptions,
+  ): { readonly prompt: string; readonly questions: Record<string, TypedQuestion> } {
+    this.requireRawText(options);
+    return {
+      prompt: JSON.stringify(Object.values(this.contextBySubject(plan)).flat()),
+      questions: typedQuestions(plan),
+    };
+  }
+
+  private requireRawText(options: CompileOptions): void {
+    if (options.includeRawText !== true) {
+      throw new Error(
+        "SystemOneCompiler.compile requires includeRawText: true — raw document text must not leave the add-in without explicit user opt-in",
+      );
+    }
   }
 
   /** Build the user prompt from the plan. */
@@ -193,10 +217,10 @@ export class SystemOneCompiler {
       if (programme.title !== undefined) details.push(`title=${programme.title}`);
       if (programme.revision !== undefined) details.push(`revision=${programme.revision}`);
       if (programme.statusDate !== undefined) {
-        details.push(`statusDate=${this.formatDate(programme.statusDate)}`);
+        details.push(`statusDate=${formatDate(programme.statusDate)}`);
       }
       if (programme.dataDate !== undefined) {
-        details.push(`dataDate=${this.formatDate(programme.dataDate)}`);
+        details.push(`dataDate=${formatDate(programme.dataDate)}`);
       }
       if (programme.source !== undefined) details.push(`source=${programme.source}`);
       add("Programme", details.join(" "));
@@ -214,7 +238,7 @@ export class SystemOneCompiler {
     }
 
     if (claim.dates.length > 0) {
-      const dates = claim.dates.map((entry) => `${entry.role}=${this.formatDate(entry.date)}`);
+      const dates = claim.dates.map((entry) => `${entry.role}=${formatDate(entry.date)}`);
       add("Dates", dates.join("; "));
     }
 
@@ -229,7 +253,7 @@ export class SystemOneCompiler {
       const details = [`type=${scenario.type}`];
       if (scenario.description !== undefined) details.push(`description=${scenario.description}`);
       if (scenario.owner !== undefined) {
-        details.push(`owner=${this.formatParty(scenario.owner)}`);
+        details.push(`owner=${formatParty(scenario.owner)}`);
       }
       add("Scenario", details.join(" "));
     }
@@ -289,7 +313,7 @@ export class SystemOneCompiler {
       pushOptional("effect", delay.effect);
       pushOptional("programmeBasis", delay.programmeBasis);
       if (delay.analysisWindow !== undefined) {
-        details.push(`analysisWindow=${this.formatRange(delay.analysisWindow)}`);
+        details.push(`analysisWindow=${formatRange(delay.analysisWindow)}`);
       }
       pushOptional("floatDays", delay.floatDays);
       pushOptional("completionImpact", delay.completionImpact);
@@ -307,12 +331,12 @@ export class SystemOneCompiler {
       pushOptional("amount", quantum.amount);
       pushOptional("currency", quantum.currency);
       if (quantum.baseDate !== undefined) {
-        details.push(`baseDate=${this.formatDate(quantum.baseDate)}`);
+        details.push(`baseDate=${formatDate(quantum.baseDate)}`);
       }
       pushOptional("basis", quantum.basis);
       pushOptional("escalation", quantum.escalation);
       if (quantum.valuationPeriod !== undefined) {
-        details.push(`valuationPeriod=${this.formatRange(quantum.valuationPeriod)}`);
+        details.push(`valuationPeriod=${formatRange(quantum.valuationPeriod)}`);
       }
       pushOptional("quantity", quantum.quantity);
       pushOptional("unit", quantum.unit);
@@ -346,7 +370,7 @@ export class SystemOneCompiler {
       const responsibility = claim.responsibility;
       const details: string[] = [];
       if (responsibility.party !== undefined) {
-        details.push(`party=${this.formatParty(responsibility.party)}`);
+        details.push(`party=${formatParty(responsibility.party)}`);
       }
       if (responsibility.allocation !== undefined) {
         details.push(`allocation=${responsibility.allocation}`);
@@ -356,35 +380,6 @@ export class SystemOneCompiler {
     }
 
     return lines;
-  }
-
-  private formatDate(date: {
-    readonly iso: string;
-    readonly raw: string;
-    readonly coarse: boolean;
-  }): string {
-    const dateText = date.iso.length > 0 ? date.iso : date.raw;
-    return date.coarse ? `${dateText} (coarse)` : dateText;
-  }
-
-  private formatRange(range: {
-    readonly start?:
-      { readonly iso: string; readonly raw: string; readonly coarse: boolean } | undefined;
-    readonly end?:
-      { readonly iso: string; readonly raw: string; readonly coarse: boolean } | undefined;
-  }): string {
-    const start = range.start === undefined ? "unknown" : this.formatDate(range.start);
-    const end = range.end === undefined ? "unknown" : this.formatDate(range.end);
-    return `${start} to ${end}`;
-  }
-
-  private formatParty(party: {
-    readonly id: string;
-    readonly name: string;
-    readonly role?: string | undefined;
-  }): string {
-    const role = party.role === undefined ? "" : ` role=${party.role}`;
-    return `${party.name} (${party.id})${role}`;
   }
 
   /** Exact evidence when unredacted is allowed, redacted text otherwise. */

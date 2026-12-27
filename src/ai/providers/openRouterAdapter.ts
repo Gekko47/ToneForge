@@ -13,27 +13,65 @@
  */
 
 import { GatewayRoutedAdapter, type GatewayAdapterOptions } from "./gatewayAdapter";
-import { ChatCompletionsResponseSchema, invalidProviderResponse } from "./providerResponses";
-import type { LlmRequest, LlmResponse } from "./LlmProvider";
+import {
+  ChatCompletionsResponseSchema,
+  DecisionsResponseSchema,
+  invalidProviderResponse,
+} from "./providerResponses";
+import { LlmError, type LlmRequest, type LlmResponse } from "./LlmProvider";
 import { stoppedAtLimit } from "./truncation";
 import {
   ProviderConnectionSchema,
   type ProviderConnection,
 } from "../../core/domain/ProviderConnection";
 
-export type OpenRouterAdapterOptions = GatewayAdapterOptions;
+export interface OpenRouterAdapterOptions extends GatewayAdapterOptions {
+  /** Set for a decision model, which has its own route and answers only typed questions. */
+  modelKind?: "decisions";
+  /** The one company allowed to run the model. Without it, OpenRouter chooses. */
+  modelHost?: string;
+}
 
 export class OpenRouterAdapter extends GatewayRoutedAdapter {
   readonly name = "openrouter";
 
+  readonly answersQuestions: boolean;
+  protected override readonly route: string;
+  private readonly modelHost: string | undefined;
+
   constructor(opts: OpenRouterAdapterOptions) {
     super(opts);
+    this.answersQuestions = opts.modelKind === "decisions";
+    this.route = this.answersQuestions ? "decisions" : "chat/completions";
+    this.modelHost = opts.modelHost;
   }
 
   protected buildRequestBody(request: LlmRequest): unknown {
     const model = this.connection.selectedModel;
+    // The author chose this company, so a busy one is a failure and never a reason to
+    // send the text to another.
+    const routing =
+      this.modelHost === undefined
+        ? {}
+        : { provider: { only: [this.modelHost], allow_fallbacks: false } };
+    if (this.answersQuestions) {
+      if (request.questions === undefined) {
+        throw new LlmError(
+          "A decision model answers only set questions. Choose a general model for this.",
+          this.name,
+          false,
+        );
+      }
+      return {
+        ...(model ? { model } : {}),
+        state: request.prompt,
+        questions: request.questions,
+        ...routing,
+      };
+    }
     return {
       ...(model ? { model } : {}),
+      ...routing,
       messages: [
         ...(request.systemPrompt ? [{ role: "system", content: request.systemPrompt }] : []),
         { role: "user", content: request.prompt },
@@ -43,7 +81,23 @@ export class OpenRouterAdapter extends GatewayRoutedAdapter {
     };
   }
 
+  /** The answers travel as text, so that every reader checks them as it does any reply. */
+  private parseDecisions(payload: unknown): LlmResponse {
+    const parsed = DecisionsResponseSchema.safeParse(payload);
+    if (!parsed.success) throw invalidProviderResponse(this.name);
+    const { answers, model, usage } = parsed.data;
+    return {
+      text: JSON.stringify(answers),
+      model: model ?? this.connection.selectedModel ?? "unknown",
+      usage: {
+        ...(typeof usage?.input_tokens === "number" ? { inputTokens: usage.input_tokens } : {}),
+        ...(typeof usage?.output_tokens === "number" ? { outputTokens: usage.output_tokens } : {}),
+      },
+    };
+  }
+
   protected parseResponse(payload: unknown): LlmResponse {
+    if (this.answersQuestions) return this.parseDecisions(payload);
     const parsed = ChatCompletionsResponseSchema.safeParse(payload);
     if (!parsed.success) throw invalidProviderResponse(this.name);
     const json = parsed.data;

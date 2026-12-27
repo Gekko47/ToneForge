@@ -184,6 +184,11 @@ export interface ModelDropdownOption {
   detail: string;
 }
 
+/** A decision model returns answers to set questions and no text. */
+export function answersOnlyQuestions(model: ModelDescriptor): boolean {
+  return model.outputModalities.length === 1 && model.outputModalities[0] === "decisions";
+}
+
 /**
  * Turn a fetched catalog into dropdown options.
  *

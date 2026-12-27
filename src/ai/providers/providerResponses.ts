@@ -30,6 +30,18 @@ export const ChatCompletionsResponseSchema = z.object({
     .optional(),
 });
 
+/** OpenRouter's decisions envelope. Each answer is checked where its question is known. */
+export const DecisionsResponseSchema = z.object({
+  answers: z.record(z.unknown()),
+  model: z.string().nullish(),
+  usage: z
+    .object({
+      input_tokens: z.number().nonnegative().nullish(),
+      output_tokens: z.number().nonnegative().nullish(),
+    })
+    .nullish(),
+});
+
 /** Anthropic Messages envelope with a content-block array. */
 const AnthropicContentBlockSchema = z
   .object({

@@ -138,5 +138,7 @@ same sentence; neither replaces the other.
 Style, Substance's check of dates and sums, and the Tone findings marked _Found on this computer_ stay on your computer.
 The rest of Tone and Substance send the exact text of the reviewed passages to the provider you
 choose, only after you allow that feature and press Send. ToneForge does not store your document text or the
-provider's answers. What the provider keeps is governed by its own terms. You can withdraw each permission in
+provider's answers. What the provider keeps is governed by its own terms. With OpenRouter, many companies may run
+the same model. To let only one of them receive your text, choose it under **Provider for this model** in **Settings**,
+**AI**. You can withdraw each permission in
 **Settings**, **AI**. See [privacy and security](privacy-security.md).

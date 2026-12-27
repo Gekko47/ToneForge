@@ -1,10 +1,10 @@
 {
   "scripts/check-build-artifacts.mjs": 525,
-  "scripts/dev-gateway.mjs": 774,
+  "scripts/dev-gateway.mjs": 715,
   "scripts/host-smoke.mjs": 1164,
   "scripts/unified-debug.mjs": 1639,
   "scripts/validate-manifest.mjs": 901,
-  "src/ai/gateway/gatewayClient.ts": 709,
+  "src/ai/gateway/gatewayClient.ts": 679,
   "src/ai/providers/gatewayAdapter.ts": 425,
   "src/analysis/consistency/benchmark/benchmark.ts": 459,
   "src/analysis/consistency/comparison/claimPairDiff.ts": 418,

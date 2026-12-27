@@ -11,6 +11,7 @@ export {
   HttpProviderGatewayClient,
   createProviderGatewayClient,
 } from "./gatewayClient";
+export type { ModelHost } from "./gatewayModels";
 /**
  * `oauthState.ts` is retained as pure, unit-tested validation scaffolding for a
  * future Phase 6 OAuth wiring. It is deliberately not re-exported here because

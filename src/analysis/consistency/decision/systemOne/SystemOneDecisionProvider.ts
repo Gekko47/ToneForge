@@ -29,6 +29,7 @@ import { SystemOneResponseMapper } from "@/analysis/consistency/decision/systemO
 import { QUESTION_SET_VERSION } from "@/analysis/consistency/decision/questionRegistry";
 import { runPool } from "../../../../shared/utils/boundedPool";
 import { CONSISTENCY_DECISION_CONCURRENCY } from "../../constants";
+import { readDecisionAnswers } from "./decisionAnswers";
 import { planHalves, planParts } from "./planParts";
 import { startWithProviderCall } from "../../../../shared/utils/providerCallScheduler";
 
@@ -58,7 +59,7 @@ export class SystemOneDecisionProvider implements ConsistencyDecisionProvider {
     if (options.includeRawText !== true) this.compiler.compile(plan, options);
     let firstFailure: unknown;
     const replies = await runPool(
-      planParts(plan).map((part) => async (poolSignal: AbortSignal) => {
+      this.parts(plan).map((part) => async (poolSignal: AbortSignal) => {
         try {
           return await this.askInHalvesIfCut(part, poolSignal, options);
         } catch (error: unknown) {
@@ -92,6 +93,27 @@ export class SystemOneDecisionProvider implements ConsistencyDecisionProvider {
     };
   }
 
+  /** A decision model reads one text for all its questions, so each comparison goes alone. */
+  private parts(plan: DecisionPlan): DecisionPlan[] {
+    return this.provider.answersQuestions === true ? planParts(plan, 1) : planParts(plan);
+  }
+
+  /** The request this provider can answer, behind the includeRawText gate. */
+  private requestFor(plan: DecisionPlan, options: CompileOptions): LlmRequest {
+    return this.provider.answersQuestions === true
+      ? this.compiler.compileQuestions(plan, options)
+      : this.compiler.compile(plan, options);
+  }
+
+  private read(
+    response: LlmResponse,
+    plan: DecisionPlan,
+  ): Pick<ConsistencyDecisionEvaluation, "answers"> & { parseFailed: boolean } {
+    if (this.provider.answersQuestions === true) return readDecisionAnswers(response.text, plan);
+    const answers = this.mapper.map(response, plan);
+    return { answers, parseFailed: this.mapper.parseFailed };
+  }
+
   private cancelled(): LlmError {
     return new LlmError("Decision adjudication cancelled by caller", this.provider.name, false);
   }
@@ -120,8 +142,7 @@ export class SystemOneDecisionProvider implements ConsistencyDecisionProvider {
   ): Promise<{ evaluation: ConsistencyDecisionEvaluation; cutOff: boolean }> {
     const startTime = Date.now();
 
-    // Compile the plan into a model request behind the includeRawText gate.
-    const request = this.compiler.compile(plan, options);
+    const request = this.requestFor(plan, options);
     const timeoutMs = this.fixedTimeoutMs ?? requestTimeoutMs(request.prompt.length);
 
     // One internal controller links the timeout and the caller signal to the
@@ -129,13 +150,7 @@ export class SystemOneDecisionProvider implements ConsistencyDecisionProvider {
     const controller = new AbortController();
     let timedOut = false;
 
-    const llmRequest: LlmRequest = {
-      prompt: request.prompt,
-      systemPrompt: request.systemPrompt,
-      temperature: request.temperature,
-      maxTokens: request.maxTokens,
-      signal: controller.signal,
-    };
+    const llmRequest: LlmRequest = { ...request, signal: controller.signal };
     consistencyDebugLog("decision-request", {
       provider: this.provider.name,
       questionCount: plan.questions.length,
@@ -201,13 +216,13 @@ export class SystemOneDecisionProvider implements ConsistencyDecisionProvider {
 
     // Map the response back to typed answers. The mapper records whether the
     // output was unreadable, which is a different failure from a partial answer.
-    const answers = this.mapper.map(response, plan);
+    const { answers, parseFailed } = this.read(response, plan);
     consistencyDebugLog("decision-response", {
       provider: this.provider.name,
       responseChars: response.text.length,
       model: response.model,
       usage: response.usage,
-      parseFailed: this.mapper.parseFailed,
+      parseFailed,
       latencyMs: Date.now() - startTime,
     });
 
@@ -220,7 +235,7 @@ export class SystemOneDecisionProvider implements ConsistencyDecisionProvider {
       latencyMs,
       tokensIn: response.usage?.inputTokens ?? 0,
       tokensOut: response.usage?.outputTokens ?? 0,
-      parseFailed: this.mapper.parseFailed,
+      parseFailed,
     };
 
     return {
