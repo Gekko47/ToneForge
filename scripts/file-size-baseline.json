@@ -27,7 +27,7 @@
   "src/core/state/persistence.ts": 854,
   "src/formatting/analyzer.ts": 1425,
   "src/reformat/orchestrator.ts": 1587,
-  "src/rules/language.ts": 2269,
+  "src/rules/language.ts": 2268,
   "src/rules/typography.ts": 782,
   "src/shared/office/taskpaneNavigation.ts": 530,
   "src/taskpane/components/DebuggingPanel.tsx": 416,
