@@ -1,7 +1,10 @@
 import { screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadState } from "../../../src/core/state/persistence";
-import DeterministicStyle from "../../../src/taskpane/pages/DeterministicStyle";
+import ProfilePage from "../../../src/taskpane/profile/ProfilePage";
+import { createExpertReportProfile } from "../../../src/core/domain/expertReportProfile";
+import { __resetPersistedStore } from "../../../src/taskpane/state/usePersistedState";
+import { createAndUse } from "../../../src/taskpane/profile/profileActions";
 import { LlmConnectionSettings } from "../../../src/taskpane/components/LlmConnectionSettings";
 import { PaneHeader } from "../../../src/taskpane/shell/PaneHeader";
 import { renderWithFluent, resetGriffelStyles } from "../../helpers/fluentV9";
@@ -10,7 +13,7 @@ import { renderWithFluent, resetGriffelStyles } from "../../helpers/fluentV9";
  * Heading order is a document-outline property, not a visual one.
  *
  * The regression this guards: a page rendered h3s with no h2 between them
- * (`LlmSettings` role cards, the no-record Deterministic Style page) and a card
+ * (`LlmSettings` role cards, the profile page) and a card
  * title rendered as a plain `Text` rather than a heading. jsdom can assert the
  * element sequence even though it computes no pixels.
  */
@@ -48,15 +51,24 @@ describe("pane heading order", () => {
     resetGriffelStyles();
   });
 
-  it("Deterministic Style with no saved record starts with an h2 section rather than an orphan h3", () => {
+  it.each([false, true])("Profile starts with an h2 (with a profile: %s)", (saved) => {
+    window.localStorage.clear();
+    if (saved) createAndUse("House", createExpertReportProfile());
+    __resetPersistedStore();
     renderWithFluent(
       <>
-        <PaneHeader title="Deterministic Style" />
-        <DeterministicStyle />
+        <PaneHeader title="Profile" />
+        <ProfilePage
+          tab="style"
+          onOpenSettings={vi.fn()}
+          onOpenStyle={vi.fn()}
+          notice={null}
+          onNotice={vi.fn()}
+        />
       </>,
     );
-
-    expect(screen.getByRole("heading", { level: 2, name: "Language" })).toBeInTheDocument();
+    const first = saved ? "Words" : "Add a profile";
+    expect(screen.getByRole("heading", { level: 2, name: first })).toBeInTheDocument();
     expectNoSkippedHeadingLevels();
     resetGriffelStyles();
   });

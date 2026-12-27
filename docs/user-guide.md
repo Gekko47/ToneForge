@@ -16,7 +16,7 @@ model, so treat behaviour in your copy of Word as unconfirmed.
 | **Settings**    | **AI** connection and permissions, **General** choices, and **Help**         |
 
 The menu lists all four, and the first three are also on Word's ribbon. The name at the top right is the profile in use;
-press it to open it. Choosing, publishing or deleting a profile covers its style and its tone together.
+press it to open it. Choosing or deleting a profile covers its style, tone and protection together.
 
 A **red** bar marks what to fix first and an **amber** bar what is worth a look. In a quoted passage, the words that differ
 are highlighted and bold.
@@ -66,14 +66,25 @@ are highlighted and bold.
    need the AI send only the changed text, and only after you have pressed Send once; **Stop AI re-checks** ends
    that.
 
-To start a house style, open **Profile**, **Style** and press **Start from UK expert report**. It creates a profile
-with common choices for a report used in legal proceedings and puts it in use. Every choice is on the page and can be
-changed. It does not show that a report meets any court's rules. To insist on one form of a hyphenated word, add it to
-your preferred terms.
+To start a house style, open **Profile** and choose one:
 
-One profile holds both your style and your tone. If you had one of each, the two in use have been joined under the
-name of the style, and your other profiles are still in the list. Both histories are kept: open **Show every change**. To
-keep two voices with the same house style, press **New profile, blank tone** on the **Tone** tab.
+- **Learn from this document** or **Learn from a sample.** ToneForge finds the conventions you use, on your computer.
+  Untick any you do not want. Where you use two forms, it says so and sets nothing.
+- **UK expert report.** Common choices for a report used in legal proceedings. It does not show that a report meets any
+  court's rules.
+- **Standard settings.** A plain start.
+
+Each setting is a row that shows its value. Press one to change it. Your changes are kept as you work, but reviews ignore
+them until you press **Use now**. **Undo** drops them.
+
+One profile holds your **Style**, **Tone** and **Protection**. The menu beside its name has **New profile**, **Rename**,
+**Copy**, **History** and **Delete**. In **History**, **Go back to this version** uses an earlier one at once. Protection is
+not part of a version, and its unused changes are lost when you close the pane.
+
+On the **Tone** tab, **Learn from a sample** sends your sample to your AI provider, and needs your permission first.
+
+To insist on one form of a hyphenated word, add it to your preferred terms. If you had separate Style and Tone profiles,
+the two in use have been joined under the name of the style. Your other profiles are in the list.
 
 To adjust the Tone checks on your computer, open **Profile**, **Tone** and then **Expert reports**. You can allow a word,
 choose which sections should hold no opinion, and say that your instructions ask for legal conclusions. **Words to avoid

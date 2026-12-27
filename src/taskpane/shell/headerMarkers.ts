@@ -32,30 +32,10 @@ export interface PaneMarker {
   title?: string | undefined;
 }
 
-/** Input to the marker mapper for a style editor pane. */
-export interface StyleHeaderInput {
-  /** The active profile name, or null when no profile exists yet. */
-  profileName: string | null;
-  /** The active profile revision, or null when no profile exists yet. */
-  profileRevision: number | null;
-  /** Whether there are unsaved changes in the editor. */
-  hasDraft: boolean;
-}
-
 /** Input to the marker mapper for the Selection page. */
 export interface SemanticReviewHeaderInput {
   /** Whether an LLM provider is configured. */
   providerConfigured: boolean;
-}
-
-/** Input to the marker mapper for a governance pane. */
-export interface GovernanceHeaderInput {
-  /** The active governance profile name, or null for the house default. */
-  profileName: string | null;
-  /** The policy revision, or null when nothing has been authored. */
-  policyRevision: number | null;
-  /** How many ranges the policy protects from change. */
-  protectedRangeCount: number;
 }
 
 /** Derive header markers for the Selection page. */
@@ -69,81 +49,6 @@ export function semanticReviewHeaderMarkers(input: SemanticReviewHeaderInput): P
       value: "Not connected",
       tone: "warning",
       title: "Reviewing a selection needs an AI provider.",
-    });
-  }
-
-  return markers;
-}
-
-/** Derive header markers for the Governance pane. */
-export function governanceHeaderMarkers(input: GovernanceHeaderInput): PaneMarker[] {
-  const markers: PaneMarker[] = [];
-
-  markers.push({
-    key: "policy",
-    label: "Protection",
-    value:
-      input.profileName === null
-        ? "Defaults"
-        : input.policyRevision !== null
-          ? `${input.profileName} · r${input.policyRevision}`
-          : input.profileName,
-    tone: "neutral",
-    /* Adds context to the visible label, especially when the house default applies. */
-    title:
-      input.profileName === null
-        ? "Nothing set; the defaults apply."
-        : `Protection: ${input.profileName}, revision ${input.policyRevision ?? "—"}.`,
-  });
-
-  if (input.protectedRangeCount > 0) {
-    markers.push({
-      key: "protected",
-      label: "Protected",
-      value: `${input.protectedRangeCount} range${input.protectedRangeCount === 1 ? "" : "s"}`,
-      tone: "neutral",
-      title: "Ranges the policy keeps out of the deterministic scan.",
-    });
-  }
-
-  return markers;
-}
-
-/**
- * Derive header markers for a style editor pane.
- *
- * A style editor's header is simpler than a review header: the profile name
- * and revision are the primary metadata, and a draft indicator is the only
- * status signal.
- */
-export function styleHeaderMarkers(input: StyleHeaderInput): PaneMarker[] {
-  const markers: PaneMarker[] = [];
-
-  if (input.hasDraft) {
-    markers.push({
-      key: "draft",
-      label: "Changes",
-      value: "Unsaved",
-      tone: "warning",
-      title: "The profile has unsaved changes.",
-    });
-  }
-
-  if (input.profileName !== null) {
-    markers.push({
-      key: "profile",
-      label: "Profile",
-      value:
-        input.profileRevision !== null
-          ? `${input.profileName} · r${input.profileRevision}`
-          : input.profileName,
-      tone: "neutral",
-      /*
-       * Present in every state, not only when a revision exists: the label
-       * hides below 370px, and a bare profile name says nothing about which
-       * revision of it is in force.
-       */
-      title: `Profile: ${input.profileName}, revision ${input.profileRevision ?? "—"}.`,
     });
   }
 

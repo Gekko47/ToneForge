@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  governanceHeaderMarkers,
   workspaceHeaderMarkers,
   semanticReviewHeaderMarkers,
-  styleHeaderMarkers,
-  type GovernanceHeaderInput,
-  type StyleHeaderInput,
 } from "../../../../src/taskpane/shell/headerMarkers";
 import type { WorkspaceSummary } from "../../../../src/taskpane/workspace/useWorkspaceShellState";
 
@@ -75,40 +71,11 @@ describe("every marker carries a title, because the label hides below 370px", ()
     }
   });
 
-  it("styleHeaderMarkers: every marker in every branch", () => {
-    const inputs: StyleHeaderInput[] = [
-      { profileName: "Tone", profileRevision: 1, hasDraft: true },
-      { profileName: "Tone", profileRevision: null, hasDraft: true },
-      { profileName: null, profileRevision: null, hasDraft: true },
-      { profileName: "Tone", profileRevision: 1, hasDraft: false },
-    ];
-
-    for (const input of inputs) {
-      for (const marker of styleHeaderMarkers(input)) {
-        expect(marker.title, `marker ${marker.key} should have a title`).toBeTruthy();
-      }
-    }
-  });
-
   it("semanticReviewHeaderMarkers: only a missing AI provider, as the page gives the text", () => {
     expect(semanticReviewHeaderMarkers({ providerConfigured: true })).toEqual([]);
     const [marker, ...rest] = semanticReviewHeaderMarkers({ providerConfigured: false });
     expect(rest).toEqual([]);
     expect(marker).toMatchObject({ label: "AI provider", value: "Not connected" });
     expect(marker?.title).toBeTruthy();
-  });
-
-  it("governanceHeaderMarkers: every marker in every branch", () => {
-    const inputs: GovernanceHeaderInput[] = [
-      { profileName: "Policy", policyRevision: 1, protectedRangeCount: 3 },
-      { profileName: "Policy", policyRevision: null, protectedRangeCount: 1 },
-      { profileName: null, policyRevision: null, protectedRangeCount: 0 },
-    ];
-
-    for (const input of inputs) {
-      for (const marker of governanceHeaderMarkers(input)) {
-        expect(marker.title, `marker ${marker.key} should have a title`).toBeTruthy();
-      }
-    }
   });
 });

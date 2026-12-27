@@ -67,7 +67,7 @@ describe("StyleVariantSettings", () => {
     const user = userEvent.setup();
     const { container } = render(<Harness descriptors={VARIANT_SETTING_DESCRIPTORS} />);
     expect(
-      screen.getByRole("switch", { name: "Check unit consistency across the document" }),
+      screen.getByRole("switch", { name: "Check that units are written one way" }),
     ).toBeChecked();
     const mix = screen.getByRole("switch", {
       name: "Flag metric and imperial units mixed in one document",
@@ -80,7 +80,7 @@ describe("StyleVariantSettings", () => {
     );
 
     const consistency = screen.getByRole("switch", {
-      name: "Check unit consistency across the document",
+      name: "Check that units are written one way",
     });
     await user.click(consistency);
     expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent(
@@ -95,7 +95,7 @@ describe("StyleVariantSettings", () => {
     const user = userEvent.setup();
     const { container } = render(<Harness descriptors={VARIANT_SETTING_DESCRIPTORS} />);
     const consistency = screen.getByRole("switch", {
-      name: "Check number and date consistency across the document",
+      name: "Check that numbers and dates are written one way",
     });
     expect(consistency).toBeChecked();
 
@@ -119,7 +119,7 @@ describe("StyleVariantSettings", () => {
     );
 
     fireEvent.click(screen.getByRole("combobox", { name: "Serial comma preference" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Unspecified" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Not set" }));
     expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent("null");
   });
 
@@ -127,7 +127,7 @@ describe("StyleVariantSettings", () => {
     const user = userEvent.setup();
     const { container } = render(<Harness descriptors={VARIANT_SETTING_DESCRIPTORS} />);
     const consistency = screen.getByRole("switch", {
-      name: "Check capitalisation consistency across the document",
+      name: "Check that capitals are used one way",
     });
     expect(consistency).toBeChecked();
 
@@ -143,7 +143,7 @@ describe("StyleVariantSettings", () => {
     const user = userEvent.setup();
     const { container } = render(<Harness descriptors={VARIANT_SETTING_DESCRIPTORS} />);
     const consistency = screen.getByRole("switch", {
-      name: "Check abbreviation consistency across the document",
+      name: "Check that abbreviations are used one way",
     });
     expect(consistency).toBeChecked();
 
@@ -159,10 +159,10 @@ describe("StyleVariantSettings", () => {
     const user = userEvent.setup();
     const { container } = render(<Harness descriptors={VARIANT_SETTING_DESCRIPTORS} />);
     const consistency = screen.getByRole("switch", {
-      name: "Check spelling consistency across the document",
+      name: "Check that spelling is the same throughout",
     });
     const enforceLocale = screen.getByRole("switch", {
-      name: "Use my profile locale for spelling preferences",
+      name: "Check spelling against the language above",
     });
     expect(consistency).toBeChecked();
     expect(enforceLocale).not.toBeChecked();
@@ -189,39 +189,36 @@ describe("StyleVariantSettings", () => {
 
   it("registers nine spelling preference dropdowns and writes sparse preferences", async () => {
     const { container } = render(<Harness descriptors={VARIANT_SETTING_DESCRIPTORS} />);
-    const labels = [
-      "-our / -or",
-      "-re / -er",
-      "-ise / -ize",
-      "-yse / -yze",
-      "doubled -l",
-      "-ogue / -og",
-      "-ence / -ense",
-      "ae/oe / e",
-      "hyphenation",
-    ];
-    labels.forEach((label) => {
-      expect(
-        screen.getByRole("combobox", { name: `Preferred spelling: ${label}` }),
-      ).toBeInTheDocument();
+    [
+      "-our or -or",
+      "-re or -er",
+      "-ise or -ize",
+      "-yse or -yze",
+      "-ll- or -l-",
+      "-ogue or -og",
+      "-ence or -ense",
+      "-ae- or -e-",
+      "Joined or hyphenated",
+    ].forEach((name) => {
+      expect(screen.getByRole("combobox", { name })).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole("combobox", { name: "Preferred spelling: -our / -or" }));
-    fireEvent.click(await screen.findByRole("option", { name: "First form" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "-our or -or" }));
+    fireEvent.click(await screen.findByRole("option", { name: "colour" }));
     expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent(
       '{"spelling":{"preferred":{"our":"a"}}}',
     );
 
-    fireEvent.click(screen.getByRole("combobox", { name: "Preferred spelling: hyphenation" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Second form" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Joined or hyphenated" }));
+    fireEvent.click(await screen.findByRole("option", { name: "e-mail" }));
     expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent(
       '{"spelling":{"preferred":{"our":"a","compound":"b"}}}',
     );
 
-    fireEvent.click(screen.getByRole("combobox", { name: "Preferred spelling: -our / -or" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Unspecified" }));
-    fireEvent.click(screen.getByRole("combobox", { name: "Preferred spelling: hyphenation" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Unspecified" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "-our or -or" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Not set" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Joined or hyphenated" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Not set" }));
     expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent("null");
   });
 
@@ -229,7 +226,7 @@ describe("StyleVariantSettings", () => {
     const user = userEvent.setup();
     const { container } = render(<Harness descriptors={VARIANT_SETTING_DESCRIPTORS} />);
     const consistency = screen.getByRole("switch", {
-      name: "Check citation consistency across the document",
+      name: "Check that citations are written one way",
     });
     expect(consistency).toBeChecked();
 
@@ -245,7 +242,7 @@ describe("StyleVariantSettings", () => {
     );
 
     fireEvent.click(screen.getByRole("combobox", { name: "Citation style" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Undeclared" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Not set" }));
     await user.click(consistency);
     expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent("null");
   });
@@ -278,15 +275,14 @@ describe("StyleVariantSettings", () => {
     );
 
     fireEvent.click(screen.getByRole("combobox", { name: "Contractions" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Unspecified" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Not set" }));
     fireEvent.click(screen.getByRole("combobox", { name: "Passive voice" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Unspecified" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Not set" }));
     expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent("null");
   });
 
   it("renders descriptor labels and help text", () => {
     render(<Harness descriptors={[TOGGLE, SELECT]} />);
-    expect(screen.getByRole("heading", { name: "Variants" })).toBeInTheDocument();
     expect(screen.getByText("Turns the demo flag on.")).toBeInTheDocument();
     expect(screen.getByText("Choose the demo mode.")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Demo flag" })).not.toBeChecked();

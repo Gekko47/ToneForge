@@ -172,7 +172,7 @@ describe("the troubleshooting registry", () => {
       "Settings → General → Checking → Check as I type",
       "Settings → General → Tracked changes → Let ToneForge change the document",
       "Full review → Accept",
-      "Profile → Tone → Start blank",
+      "Profile → Tone → Standard settings",
       "Settings → AI → AI connection → Connect OpenRouter",
       "Settings → Help → What was read",
       "Selection → Use current selection",

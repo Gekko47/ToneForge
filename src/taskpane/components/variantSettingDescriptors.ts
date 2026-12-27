@@ -10,6 +10,12 @@ export interface VariantSettingOption {
   readonly label: string;
 }
 
+/** A spelling family, and an example of each of its two forms. */
+export interface SpellingFamilyOption extends VariantSettingOption {
+  readonly a: string;
+  readonly b: string;
+}
+
 interface VariantSettingBase {
   readonly id: string;
   readonly section: string;
@@ -36,30 +42,30 @@ export type VariantSettingDescriptor =
   | (VariantSettingBase & {
       readonly control: "preferenceMap";
       readonly defaultValue: string;
-      readonly families: readonly VariantSettingOption[];
+      readonly families: readonly SpellingFamilyOption[];
     });
 
 const USAGE_TOGGLE_OPTIONS: readonly VariantSettingOption[] = [
-  { value: "unspecified", label: "Unspecified" },
+  { value: "unspecified", label: "Not set" },
   { value: "allow", label: "Allowed" },
   { value: "avoid", label: "Avoid" },
 ];
 
 const PASSIVE_USAGE_OPTIONS: readonly VariantSettingOption[] = [
-  { value: "unspecified", label: "Unspecified" },
+  { value: "unspecified", label: "Not set" },
   { value: "avoid", label: "Avoid" },
 ];
 
-const SPELLING_FAMILIES_FOR_UI: readonly VariantSettingOption[] = [
-  { value: "our", label: "-our / -or" },
-  { value: "re", label: "-re / -er" },
-  { value: "ise", label: "-ise / -ize" },
-  { value: "yse", label: "-yse / -yze" },
-  { value: "ll", label: "doubled -l" },
-  { value: "ogue", label: "-ogue / -og" },
-  { value: "ence", label: "-ence / -ense" },
-  { value: "aeoe", label: "ae/oe / e" },
-  { value: "compound", label: "hyphenation" },
+const SPELLING_FAMILIES_FOR_UI: readonly SpellingFamilyOption[] = [
+  { value: "our", label: "-our or -or", a: "colour", b: "color" },
+  { value: "re", label: "-re or -er", a: "centre", b: "center" },
+  { value: "ise", label: "-ise or -ize", a: "organise", b: "organize" },
+  { value: "yse", label: "-yse or -yze", a: "analyse", b: "analyze" },
+  { value: "ll", label: "-ll- or -l-", a: "travelled", b: "traveled" },
+  { value: "ogue", label: "-ogue or -og", a: "catalogue", b: "catalog" },
+  { value: "ence", label: "-ence or -ense", a: "defence", b: "defense" },
+  { value: "aeoe", label: "-ae- or -e-", a: "anaemia", b: "anemia" },
+  { value: "compound", label: "Joined or hyphenated", a: "email", b: "e-mail" },
 ];
 
 /** Registered descriptors; family batches append theirs beside the schema field. */
@@ -68,7 +74,7 @@ export const VARIANT_SETTING_DESCRIPTORS: readonly VariantSettingDescriptor[] = 
     id: "units.internalConsistency",
     section: "units",
     field: "internalConsistency",
-    label: "Check unit consistency across the document",
+    label: "Check that units are written one way",
     help: "Reports measurements that mix symbols, spellings, spacing or symbol case.",
     control: "toggle",
     defaultValue: true,
@@ -86,7 +92,7 @@ export const VARIANT_SETTING_DESCRIPTORS: readonly VariantSettingDescriptor[] = 
     id: "numbers.internalConsistency",
     section: "numbers",
     field: "internalConsistency",
-    label: "Check number and date consistency across the document",
+    label: "Check that numbers and dates are written one way",
     help: "Reports mixed separators, date shapes, times, ranges, percentages, currency and ordinals.",
     control: "toggle",
     defaultValue: true,
@@ -100,7 +106,7 @@ export const VARIANT_SETTING_DESCRIPTORS: readonly VariantSettingDescriptor[] = 
     control: "select",
     defaultValue: "unspecified",
     options: [
-      { value: "unspecified", label: "Unspecified" },
+      { value: "unspecified", label: "Not set" },
       { value: "serial", label: "Serial comma (a, b, and c)" },
       { value: "nonSerial", label: "No serial comma (a, b and c)" },
     ],
@@ -109,7 +115,7 @@ export const VARIANT_SETTING_DESCRIPTORS: readonly VariantSettingDescriptor[] = 
     id: "capitalisation.internalConsistency",
     section: "capitalisation",
     field: "internalConsistency",
-    label: "Check capitalisation consistency across the document",
+    label: "Check that capitals are used one way",
     help: "Reports defined terms, recurring terms, acronyms and headings that use different capitalisation.",
     control: "toggle",
     defaultValue: true,
@@ -118,7 +124,7 @@ export const VARIANT_SETTING_DESCRIPTORS: readonly VariantSettingDescriptor[] = 
     id: "abbreviations.internalConsistency",
     section: "abbreviations",
     field: "internalConsistency",
-    label: "Check abbreviation consistency across the document",
+    label: "Check that abbreviations are used one way",
     help: "Reports abbreviations defined two ways, defined terms abbreviated two ways, and defined terms written later with a different plural, hyphenation or possessive.",
     control: "toggle",
     defaultValue: true,
@@ -146,8 +152,8 @@ export const VARIANT_SETTING_DESCRIPTORS: readonly VariantSettingDescriptor[] = 
     id: "spelling.internalConsistency",
     section: "spelling",
     field: "internalConsistency",
-    label: "Check spelling consistency across the document",
-    help: "Reports a minority spelling against the document's dominant form.",
+    label: "Check that spelling is the same throughout",
+    help: "Reports the less common of two spellings.",
     control: "toggle",
     defaultValue: true,
   },
@@ -155,8 +161,8 @@ export const VARIANT_SETTING_DESCRIPTORS: readonly VariantSettingDescriptor[] = 
     id: "spelling.enforceLocale",
     section: "spelling",
     field: "enforceLocale",
-    label: "Use my profile locale for spelling preferences",
-    help: "Applies limited regional spelling policy when the locale qualifies.",
+    label: "Check spelling against the language above",
+    help: "Covers British and American spelling only.",
     control: "toggle",
     defaultValue: false,
   },
@@ -165,7 +171,7 @@ export const VARIANT_SETTING_DESCRIPTORS: readonly VariantSettingDescriptor[] = 
     section: "spelling",
     field: "exceptions",
     label: "Spelling exceptions",
-    help: "Words and compounds this check never reports, one per line.",
+    help: "Never reported. One per line.",
     control: "list",
     defaultValue: [],
     maxItems: 200,
@@ -184,7 +190,7 @@ export const VARIANT_SETTING_DESCRIPTORS: readonly VariantSettingDescriptor[] = 
     id: "citation.internalConsistency",
     section: "citation",
     field: "internalConsistency",
-    label: "Check citation consistency across the document",
+    label: "Check that citations are written one way",
     help: "Reports citations, labels and DOI or URL forms that mix presentation styles.",
     control: "toggle",
     defaultValue: true,
@@ -198,7 +204,7 @@ export const VARIANT_SETTING_DESCRIPTORS: readonly VariantSettingDescriptor[] = 
     control: "select",
     defaultValue: "none",
     options: [
-      { value: "none", label: "Undeclared" },
+      { value: "none", label: "Not set" },
       { value: "author-date", label: "Author-date (Smith, 2020)" },
       { value: "numeric", label: "Numeric [1]" },
       { value: "footnote", label: "Footnote" },

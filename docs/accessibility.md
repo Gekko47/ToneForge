@@ -78,10 +78,8 @@ altogether. Every disabled reason that a shared gate or blocker states is
 therefore rendered as visible text that the control points at with
 `aria-describedby`, so one sentence reaches the eye and the accessibility tree
 at the same time. That covers the finding overlay's Accept and Accept all controls,
-a mandatory governance scope excluded from the analysis, Recall on the current
-draft, the AI Review trigger, the profile actions (`Save draft` and `Publish
-draft` in the sticky bar, `Reset changes` and `Discard draft` above the
-workspace), and the Semantic Review action buttons. A `title` may supplement a
+a "must be checked" scope excluded from the analysis, the profile's **Use now** and **Send and learn**,
+and the Selection action buttons. A `title` may supplement a
 visible label; it may never be the only carrier of a refusal or a disclosure.
 
 **Documented limitations — disabled controls with no visible linked reason.**

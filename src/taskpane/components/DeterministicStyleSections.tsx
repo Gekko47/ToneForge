@@ -39,8 +39,8 @@ import {
   Radio,
   Textarea,
 } from "@fluentui/react-components";
-import ProfileSection from "./ProfileSection";
-import ProfileSubsection from "./ProfileSubsection";
+import { ProfileGroup, ProfileSetting } from "../profile/ProfileRows";
+import { LANGUAGE_NAMES } from "../profile/rows";
 import TerminologyBulkAdd from "./TerminologyBulkAdd";
 import { newTerminologyRule, nextTermId } from "../terminologyRows";
 import {
@@ -843,19 +843,8 @@ export default function DeterministicStyleSections({
 
   return (
     <div aria-label="Style settings">
-      <ProfileSection
-        id="language"
-        title="Language"
-        summary="Terminology, capitalisation, abbreviations, numbers, dates, times, currency, units, lists, delimiters."
-        supported={capabilities === null ? null : true}
-        defaultOpen
-      >
-        <ProfileSubsection
-          id="language-terminology"
-          title="Terminology"
-          summary="Preferred, banned, and required terms."
-          defaultOpen
-        >
+      <ProfileGroup title="Words">
+        <ProfileSetting id="language-terminology">
           {/*
            * Terminology lives here, and this is the only place it is authored.
            *
@@ -865,7 +854,7 @@ export default function DeterministicStyleSections({
            * banned terms and required terms are house wording — a deterministic
            * standard — so they are authored beside the rules that consume them.
            */}
-          <h4 className="tf-subheading">Preferred terminology</h4>
+          <h3 className="tf-subheading">Preferred terminology</h3>
           {profile.language.terminology.map((rule) => (
             <TerminologyRow
               key={rule.id}
@@ -953,9 +942,9 @@ export default function DeterministicStyleSections({
            * visual grouping, not a label, and a screen reader announcing "edit text,
            * blank" is a user with no idea which list they are typing into.
            */}
-          <h4 className="tf-subheading" id="tf-banned-terms-heading">
+          <h3 className="tf-subheading" id="tf-banned-terms-heading">
             Banned terms
-          </h4>
+          </h3>
           <Textarea
             aria-labelledby="tf-banned-terms-heading"
             aria-describedby="tf-banned-terms-hint"
@@ -969,7 +958,7 @@ export default function DeterministicStyleSections({
             One per line. Changing one removes the word.
           </p>
 
-          <h4 className="tf-subheading">Required terms</h4>
+          <h3 className="tf-subheading">Required terms</h3>
           {profile.language.requiredTerms.map((rule) => (
             <TerminologyRow
               key={rule.id}
@@ -1011,7 +1000,8 @@ export default function DeterministicStyleSections({
           >
             Add required term
           </Button>
-
+        </ProfileSetting>
+        <ProfileSetting id="language-spelling">
           {/*
            * A dropdown, because the locale is now *enforced* (D5).
            *
@@ -1021,413 +1011,281 @@ export default function DeterministicStyleSections({
            * typo in a free-text field would parse cleanly and then match no rule,
            * which is the ND-13 failure wearing a different hat.
            */}
-          <Field label="Locale" hint="Default date shape; a chosen date format always wins.">
+          <Field label="English" hint="Also sets the date order, unless you choose one.">
             <Dropdown
-              value={`${profile.language.locale} — ${LOCALE_DATE_SHAPES[profile.language.locale].format}`}
+              value={LANGUAGE_NAMES[profile.language.locale]}
               selectedOptions={[profile.language.locale]}
               onOptionSelect={(_event, data) => {
                 if (data.optionValue !== undefined) tryPatchLanguage({ locale: data.optionValue });
               }}
             >
               {LOCALE_OPTIONS.map((locale) => (
-                <Option
-                  key={locale}
-                  value={locale}
-                  text={`${locale} — ${LOCALE_DATE_SHAPES[locale].format}`}
-                >
-                  {locale} — {LOCALE_DATE_SHAPES[locale].format}
+                <Option key={locale} value={locale}>
+                  {LANGUAGE_NAMES[locale]}
                 </Option>
               ))}
             </Dropdown>
           </Field>
-          {/*
-           * Every language field, with a control.
-           *
-           * There was a sentence here saying these conventions were set in the House
-           * style panel. It was false in four directions: that panel holds terminology,
-           * banned terms and title-case words, and
-           * abbreviations, numbers, dates, currency and units had no control *anywhere*
-           * in the product. Every rule in those subsections was therefore reading a
-           * field no user could reach, so in the running product they all sat at their
-           * schema defaults and none of them could fire — including the units-symbol
-           * and locale behaviour D4 and D5 just added.
-           *
-           * The registry audit cannot see this. It can see that a rule *reads* a
-           * field; it can never see that a control *writes* one. Which is why the fix
-           * is the controls below and not a rewording — and why the sentence had to go
-           * either way.
-           */}
-        </ProfileSubsection>
-
-        <ProfileSubsection
-          id="language-capitalisation"
-          title="Capitalisation"
-          summary="Proper nouns, lower-case terms, and heading case."
-        >
-          <fieldset className="tf-standard-block">
-            <legend>Capitalisation</legend>
-            <LineListField
-              label="Proper nouns (one per line)"
-              hint="Always capitalised; lower-case uses are reported."
-              value={capitalisation.properNouns}
-              onChange={(next) => patchCapitalisation({ properNouns: next })}
-            />
-            <LineListField
-              label="Words that must never be capitalised (one per line)"
-              hint="Common nouns this house writes in lower case, such as “programme”."
-              value={capitalisation.prohibitedCapitalised}
-              onChange={(next) => patchCapitalisation({ prohibitedCapitalised: next })}
-            />
-            <OptionalEnumSelect
-              label="Heading case"
-              hint="Needs Word’s built-in heading styles."
-              value={capitalisation.headingCase}
-              options={HEADING_CASE_OPTIONS}
-              onChange={(next) => setHeadingCase(next as HeadingCase | undefined)}
-            />
-          </fieldset>
-        </ProfileSubsection>
-
-        <ProfileSubsection
-          id="language-abbreviations"
-          title="Abbreviations"
-          summary="Allowed short forms and their long forms."
-        >
-          <fieldset className="tf-standard-block">
-            <legend>Abbreviations</legend>
-            <PairListField
-              label="Approved abbreviations (one “short form: long form” per line)"
-              hint="Permitted short forms and their expansions."
-              value={abbreviations.approved}
-              nouns={{ subject: "Approved abbreviation", left: "short form", right: "long form" }}
-              onChange={(next) => patchAbbreviations({ approved: next })}
-            />
-            <OptionalEnumSelect
-              label="Expansion on first use"
+        </ProfileSetting>
+        <ProfileSetting id="language-capitalisation">
+          <LineListField
+            label="Proper nouns (one per line)"
+            hint="Always capitalised; lower-case uses are reported."
+            value={capitalisation.properNouns}
+            onChange={(next) => patchCapitalisation({ properNouns: next })}
+          />
+          <LineListField
+            label="Words that must never be capitalised (one per line)"
+            hint="Common nouns this house writes in lower case, such as “programme”."
+            value={capitalisation.prohibitedCapitalised}
+            onChange={(next) => patchCapitalisation({ prohibitedCapitalised: next })}
+          />
+          <OptionalEnumSelect
+            label="Heading case"
+            hint="Needs Word’s built-in heading styles."
+            value={capitalisation.headingCase}
+            options={HEADING_CASE_OPTIONS}
+            onChange={(next) => setHeadingCase(next as HeadingCase | undefined)}
+          />
+        </ProfileSetting>
+        <ProfileSetting id="language-abbreviations">
+          <PairListField
+            label="Approved abbreviations (one “short form: long form” per line)"
+            hint="Permitted short forms and their expansions."
+            value={abbreviations.approved}
+            nouns={{ subject: "Approved abbreviation", left: "short form", right: "long form" }}
+            onChange={(next) => patchAbbreviations({ approved: next })}
+          />
+          <OptionalEnumSelect
+            label="Expansion on first use"
+            value={
+              abbreviations.requireFirstUseExpansion === undefined
+                ? undefined
+                : abbreviations.requireFirstUseExpansion
+                  ? "true"
+                  : "false"
+            }
+            options={FIRST_USE_EXPANSION_OPTIONS}
+            onChange={(next) =>
+              setFirstUseExpansion(next === undefined ? undefined : next === "true")
+            }
+          />
+          <PairListField
+            label="Preferred short form (one “long form: short form” per line)"
+            hint="Preferred in text; first-use expansion still required if set."
+            value={abbreviations.preferredExpanded}
+            nouns={{ subject: "Preferred short form", left: "long form", right: "short form" }}
+            onChange={(next) => patchAbbreviations({ preferredExpanded: next })}
+          />
+          <LineListField
+            label="Forms that must never appear (one per line)"
+            hint="Short or long forms this house does not use at all."
+            value={abbreviations.prohibitedVariants}
+            onChange={(next) => patchAbbreviations({ prohibitedVariants: next })}
+          />
+          <OptionalEnumSelect
+            label="Full stops in abbreviations"
+            hint="As in e.g., i.e. and etc."
+            value={abbreviations.punctuation}
+            options={ABBREVIATION_PUNCTUATION_OPTIONS}
+            onChange={(next) =>
+              setPunctuation(next === "dotted" || next === "undotted" ? next : undefined)
+            }
+          />
+        </ProfileSetting>
+        <ProfileSetting id="language-names">{null}</ProfileSetting>
+        <ProfileSetting id="language-usage">{null}</ProfileSetting>
+      </ProfileGroup>
+      <ProfileGroup title="Numbers and dates">
+        <ProfileSetting id="language-numbers">
+          <EnumSelect
+            label="Decimal separator"
+            value={typography.decimalSeparator}
+            options={[
+              ["dot", "Dot"],
+              ["comma", "Comma"],
+            ]}
+            onChange={(next) => patchTypography({ decimalSeparator: next })}
+          />
+          <EnumSelect
+            label="Thousands separator"
+            value={typography.thousandsSeparator}
+            options={[
+              ["none", "None"],
+              ["space", "Space"],
+              ["comma", "Comma"],
+            ]}
+            onChange={(next) => patchTypography({ thousandsSeparator: next })}
+          />
+          <EnumSelect
+            label="Percent sign"
+            hint="Whether a percentage carries a space before the sign."
+            value={numbers.percentageSpacing}
+            options={PERCENTAGE_SPACING_OPTIONS}
+            onChange={(next) => patchNumbers({ percentageSpacing: next })}
+          />
+          <Field label="Spell out numbers up to" hint="Leave blank for no check.">
+            <Input
+              type="number"
+              min={0}
+              max={999}
               value={
-                abbreviations.requireFirstUseExpansion === undefined
-                  ? undefined
-                  : abbreviations.requireFirstUseExpansion
-                    ? "true"
-                    : "false"
+                numbers.numberWordThreshold === undefined ? "" : String(numbers.numberWordThreshold)
               }
-              options={FIRST_USE_EXPANSION_OPTIONS}
-              onChange={(next) =>
-                setFirstUseExpansion(next === undefined ? undefined : next === "true")
-              }
+              onChange={(_event, data) => setNumberWordThreshold(data.value)}
             />
-            <PairListField
-              label="Preferred short form (one “long form: short form” per line)"
-              hint="Preferred in text; first-use expansion still required if set."
-              value={abbreviations.preferredExpanded}
-              nouns={{ subject: "Preferred short form", left: "long form", right: "short form" }}
-              onChange={(next) => patchAbbreviations({ preferredExpanded: next })}
-            />
-            <LineListField
-              label="Forms that must never appear (one per line)"
-              hint="Short or long forms this house does not use at all."
-              value={abbreviations.prohibitedVariants}
-              onChange={(next) => patchAbbreviations({ prohibitedVariants: next })}
-            />
-            <OptionalEnumSelect
-              label="Full stops in abbreviations"
-              hint="As in e.g., i.e. and etc."
-              value={abbreviations.punctuation}
-              options={ABBREVIATION_PUNCTUATION_OPTIONS}
-              onChange={(next) =>
-                setPunctuation(next === "dotted" || next === "undotted" ? next : undefined)
-              }
-            />
-          </fieldset>
-        </ProfileSubsection>
-
-        <ProfileSubsection
-          id="language-numbers"
-          title="Numbers"
-          summary="Digit grouping, decimal marks, percentages and ranges."
-        >
-          <fieldset className="tf-standard-block">
-            <legend>Numbers</legend>
-            <EnumSelect
-              label="Percent sign"
-              hint="Whether a percentage carries a space before the sign."
-              value={numbers.percentageSpacing}
-              options={PERCENTAGE_SPACING_OPTIONS}
-              onChange={(next) => patchNumbers({ percentageSpacing: next })}
-            />
-            <Field label="Spell out numbers up to" hint="Leave blank for no check.">
-              <Input
-                type="number"
-                min={0}
-                max={999}
-                value={
-                  numbers.numberWordThreshold === undefined
-                    ? ""
-                    : String(numbers.numberWordThreshold)
-                }
-                onChange={(_event, data) => setNumberWordThreshold(data.value)}
-              />
-            </Field>
-            <EnumSelect
-              label="Negative numbers"
-              hint="How a negative figure is written."
-              value={numbers.negativeNumber}
-              options={NEGATIVE_NUMBER_OPTIONS}
-              onChange={(next) => patchNumbers({ negativeNumber: next })}
-            />
-            <EnumSelect
-              label="Ranges"
-              hint="What joins the two ends of a range."
-              value={numbers.rangeStyle}
-              options={RANGE_STYLE_OPTIONS}
-              onChange={(next) => patchNumbers({ rangeStyle: next })}
-            />
-          </fieldset>
-        </ProfileSubsection>
-
-        <ProfileSubsection
-          id="language-dates"
-          title="Dates"
-          summary="The date formats this house accepts, and their order."
-        >
-          <fieldset className="tf-standard-block">
-            <legend>Dates</legend>
-            {dates.formats.map((format, index) => (
-              <fieldset className="tf-standard-block" key={`date-format-${index}`}>
-                <legend>{`Date format ${index + 1}`}</legend>
-                {/*
-                 * Ids are derived from the row index rather than generated by a hook,
-                 * because a hook cannot be called inside this `map`. `useId` would be
-                 * the usual answer and would be wrong here.
-                 */}
-                <Field label="Shape">
-                  <Dropdown
-                    value={DATE_SHAPE_OPTIONS.find(([id]) => id === format.id)?.[1] ?? format.id}
-                    selectedOptions={[format.id]}
-                    onOptionSelect={(_event, data) => {
-                      if (data.optionValue !== undefined)
-                        patchDateFormat(index, { id: data.optionValue });
-                    }}
-                  >
-                    {DATE_SHAPE_OPTIONS.map(([id, text]) => (
-                      <Option key={id} value={id} text={text}>
-                        {text}
-                      </Option>
-                    ))}
-                  </Dropdown>
-                </Field>
-                <Field label="Written as" hint="For your reference, e.g. DD/MM/YYYY.">
-                  <Input
-                    value={format.format}
-                    onChange={(_event, data) => patchDateFormat(index, { format: data.value })}
-                  />
-                </Field>
-                <Radio
-                  name="tf-preferred-date-format"
-                  checked={format.preferred}
-                  onChange={() => preferDateFormat(index)}
-                  label="This is the shape new dates should be written in"
+          </Field>
+          <EnumSelect
+            label="Negative numbers"
+            hint="How a negative figure is written."
+            value={numbers.negativeNumber}
+            options={NEGATIVE_NUMBER_OPTIONS}
+            onChange={(next) => patchNumbers({ negativeNumber: next })}
+          />
+          <EnumSelect
+            label="Ranges"
+            hint="What joins the two ends of a range."
+            value={numbers.rangeStyle}
+            options={RANGE_STYLE_OPTIONS}
+            onChange={(next) => patchNumbers({ rangeStyle: next })}
+          />
+        </ProfileSetting>
+        <ProfileSetting id="language-dates">
+          {dates.formats.map((format, index) => (
+            <fieldset className="tf-standard-block" key={`date-format-${index}`}>
+              <legend>{`Date format ${index + 1}`}</legend>
+              {/*
+               * Ids are derived from the row index rather than generated by a hook,
+               * because a hook cannot be called inside this `map`. `useId` would be
+               * the usual answer and would be wrong here.
+               */}
+              <Field label="Shape">
+                <Dropdown
+                  value={DATE_SHAPE_OPTIONS.find(([id]) => id === format.id)?.[1] ?? format.id}
+                  selectedOptions={[format.id]}
+                  onOptionSelect={(_event, data) => {
+                    if (data.optionValue !== undefined)
+                      patchDateFormat(index, { id: data.optionValue });
+                  }}
+                >
+                  {DATE_SHAPE_OPTIONS.map(([id, text]) => (
+                    <Option key={id} value={id} text={text}>
+                      {text}
+                    </Option>
+                  ))}
+                </Dropdown>
+              </Field>
+              <Field label="Written as" hint="For your reference, e.g. DD/MM/YYYY.">
+                <Input
+                  value={format.format}
+                  onChange={(_event, data) => patchDateFormat(index, { format: data.value })}
                 />
-                <Button appearance="transparent" onClick={() => removeDateFormat(index)}>
-                  Remove
-                </Button>
-              </fieldset>
-            ))}
-            <Button appearance="transparent" onClick={addDateFormat}>
-              Add date format
-            </Button>
-            <Checkbox
-              checked={dates.requireUnambiguous}
-              onChange={(_event, data) => patchDates({ requireUnambiguous: data.checked === true })}
-              label="Refuse a date written in a shape that could be read two ways"
-            />
-          </fieldset>
-        </ProfileSubsection>
-
-        <ProfileSubsection
-          id="language-currency"
-          title="Currency"
-          summary="Amount format and magnitude wording."
-        >
-          <fieldset className="tf-standard-block">
-            <legend>Currency</legend>
-            <EnumSelect
-              label="Amounts are written with"
-              hint="A symbol, or a three-letter code."
-              value={currency.representation}
-              options={CURRENCY_REPRESENTATION_OPTIONS}
-              onChange={(next) => patchCurrency({ representation: next })}
-            />
-            <EnumSelect
-              label="Between the symbol and the amount"
-              value={currency.symbolSpacing}
-              options={CURRENCY_SPACING_OPTIONS}
-              onChange={(next) => patchCurrency({ symbolSpacing: next })}
-            />
-            {/*
-             * No thousands or decimal separator control here, deliberately.
-             *
-             * `typography` owns both document-wide, and a second control for the same
-             * characters is the two-owners defect ND-2 describes — a house that set
-             * `£1,000` here and `1,000` there would get two findings over one comma,
-             * and the planner would be entitled to refuse the whole plan. They are set
-             * in the Typography panel.
-             */}
-            <EnumSelect
-              label="How large amounts are written"
-              hint="Reported, never changed."
-              value={currency.magnitude}
-              options={CURRENCY_MAGNITUDE_OPTIONS}
-              onChange={(next) => patchCurrency({ magnitude: next })}
-            />
-          </fieldset>
-        </ProfileSubsection>
-
-        <ProfileSubsection
-          id="language-units"
-          title="Units"
-          summary="Preferred unit symbols and prohibited spellings."
-        >
-          <fieldset className="tf-standard-block">
-            <legend>Units</legend>
-            <EnumSelect
-              label="Between the value and the unit"
-              value={units.valueSpacing}
-              options={UNIT_VALUE_SPACING_OPTIONS}
-              onChange={(next) => patchUnits({ valueSpacing: next })}
-            />
-            <EnumSelect
-              label="Unit symbols are written in"
-              value={units.capitalisation}
-              options={UNIT_CAPITALISATION_OPTIONS}
-              onChange={(next) => patchUnits({ capitalisation: next })}
-            />
-            <PairListField
-              label="Preferred symbol (one “unit name: symbol” per line)"
-              value={units.symbols}
-              nouns={{ subject: "Preferred symbol", left: "unit name", right: "symbol" }}
-              onChange={(next) => patchUnits({ symbols: next })}
-            />
-          </fieldset>
-        </ProfileSubsection>
-
-        <ProfileSubsection
-          id="language-time"
-          title="Time"
-          summary="Time spacing, am/pm case, and clock convention."
-        >
-          <fieldset className="tf-standard-block">
-            <legend>Time</legend>
-            <OptionalEnumSelect
-              label="Between the time and its am/pm marker"
-              value={time.spacing}
-              options={TIME_SPACING_OPTIONS}
-              onChange={(next) =>
-                next === "space" || next === "tight"
-                  ? patchTime({ spacing: next })
-                  : clearTime("spacing")
-              }
-            />
-            <OptionalEnumSelect
-              label="Case of the am/pm marker"
-              value={time.meridiemCase}
-              options={TIME_MERIDIEM_CASE_OPTIONS}
-              onChange={(next) =>
-                next === "lower" || next === "upper"
-                  ? patchTime({ meridiemCase: next })
-                  : clearTime("meridiemCase")
-              }
-            />
-            <OptionalEnumSelect
-              label="Clock convention"
-              hint="Reported, never changed."
-              value={time.format}
-              options={TIME_FORMAT_OPTIONS}
-              onChange={(next) =>
-                next === "12" || next === "24" ? patchTime({ format: next }) : clearTime("format")
-              }
-            />
-          </fieldset>
-        </ProfileSubsection>
-
-        <ProfileSubsection
-          id="language-lists"
-          title="List consistency"
-          summary="Whether list items agree on capitals and end punctuation."
-        >
-          <fieldset className="tf-standard-block">
-            <legend>List consistency</legend>
-            <Checkbox
-              checked={profile.language.lists}
-              onChange={(_event, data) => patchLanguage({ lists: data.checked === true })}
-              label="Check that the items of one list agree"
-            />
-          </fieldset>
-        </ProfileSubsection>
-
-        <ProfileSubsection
-          id="language-delimiters"
-          title="Paired quotes and brackets"
-          summary="Whether a paragraph's quotes and brackets must pair up."
-        >
-          <fieldset className="tf-standard-block">
-            <legend>Delimiter pairing</legend>
-            <Checkbox
-              checked={profile.language.delimiterPairing}
-              onChange={(_event, data) =>
-                patchLanguage({ delimiterPairing: data.checked === true })
-              }
-              label="Report quotes and brackets that do not pair up"
-            />
-          </fieldset>
-        </ProfileSubsection>
-      </ProfileSection>
-
-      <ProfileSection
-        id="typography"
-        title="Typography"
-        summary="Dashes, quotes, ellipses, and whitespace and spacing conventions."
-        supported={capabilities === null ? null : true}
-      >
-        {/*
-         * The controls that used to live in a second panel further down the page.
-         *
-         * They were there and not here because this section was written as a
-         * summary — a Typography heading whose entire body pointed at another
-         * panel to say where its own settings were. That is D-1: two headings,
-         * one meaning, and a reader left to work out which owns the setting.
-         * Bringing them here makes this section the single owner, which is the
-         * same principle Phase 2 applied to the schema and Stage B to terminology.
-         *
-         * `EnumSelect`, not the Fluent `Dropdown` the old panel used. Every other
-         * dropdown on this page is an `EnumSelect`, so using Fluent here would
-         * make Typography the one section that looks different — the exact
-         * complaint that started this. Migrating the page to Fluent is a separate
-         * pass that has to move *everything* at once for the same reason.
-         */}
-        <ProfileSubsection id="typography-dashes" title="Dashes">
+              </Field>
+              <Radio
+                name="tf-preferred-date-format"
+                checked={format.preferred}
+                onChange={() => preferDateFormat(index)}
+                label="This is the shape new dates should be written in"
+              />
+              <Button appearance="transparent" onClick={() => removeDateFormat(index)}>
+                Remove
+              </Button>
+            </fieldset>
+          ))}
+          <Button appearance="transparent" onClick={addDateFormat}>
+            Add date format
+          </Button>
+          <Checkbox
+            checked={dates.requireUnambiguous}
+            onChange={(_event, data) => patchDates({ requireUnambiguous: data.checked === true })}
+            label="Refuse a date written in a shape that could be read two ways"
+          />
+        </ProfileSetting>
+        <ProfileSetting id="language-time">
+          <OptionalEnumSelect
+            label="Between the time and its am/pm marker"
+            value={time.spacing}
+            options={TIME_SPACING_OPTIONS}
+            onChange={(next) =>
+              next === "space" || next === "tight"
+                ? patchTime({ spacing: next })
+                : clearTime("spacing")
+            }
+          />
+          <OptionalEnumSelect
+            label="Case of the am/pm marker"
+            value={time.meridiemCase}
+            options={TIME_MERIDIEM_CASE_OPTIONS}
+            onChange={(next) =>
+              next === "lower" || next === "upper"
+                ? patchTime({ meridiemCase: next })
+                : clearTime("meridiemCase")
+            }
+          />
+          <OptionalEnumSelect
+            label="Clock convention"
+            hint="Reported, never changed."
+            value={time.format}
+            options={TIME_FORMAT_OPTIONS}
+            onChange={(next) =>
+              next === "12" || next === "24" ? patchTime({ format: next }) : clearTime("format")
+            }
+          />
+        </ProfileSetting>
+        <ProfileSetting id="language-currency">
           <EnumSelect
-            label="Em dash"
-            value={typography.emDash}
-            options={[
-              ["em", "Em dash (—)"],
-              ["hyphen", "Double hyphen (-- )"],
-            ]}
-            onChange={(next) => patchTypography({ emDash: next })}
+            label="Amounts are written with"
+            hint="A symbol, or a three-letter code."
+            value={currency.representation}
+            options={CURRENCY_REPRESENTATION_OPTIONS}
+            onChange={(next) => patchCurrency({ representation: next })}
           />
           <EnumSelect
-            label="En dash spacing"
-            hint="Whether an en dash takes a space on either side."
-            value={typography.enDashSpacing}
-            options={[
-              ["spaced", "Spaced"],
-              ["tight", "Tight"],
-            ]}
-            onChange={(next) => patchTypography({ enDashSpacing: next })}
+            label="Between the symbol and the amount"
+            value={currency.symbolSpacing}
+            options={CURRENCY_SPACING_OPTIONS}
+            onChange={(next) => patchCurrency({ symbolSpacing: next })}
           />
-        </ProfileSubsection>
-
-        <ProfileSubsection id="typography-quotes" title="Quotes" defaultOpen>
+          {/*
+           * No thousands or decimal separator control here, deliberately.
+           *
+           * `typography` owns both document-wide, and a second control for the same
+           * characters is the two-owners defect ND-2 describes — a house that set
+           * `£1,000` here and `1,000` there would get two findings over one comma,
+           * and the planner would be entitled to refuse the whole plan. They are set
+           * in the Typography panel.
+           */}
+          <EnumSelect
+            label="How large amounts are written"
+            hint="Reported, never changed."
+            value={currency.magnitude}
+            options={CURRENCY_MAGNITUDE_OPTIONS}
+            onChange={(next) => patchCurrency({ magnitude: next })}
+          />
+        </ProfileSetting>
+        <ProfileSetting id="language-units">
+          <EnumSelect
+            label="Between the value and the unit"
+            value={units.valueSpacing}
+            options={UNIT_VALUE_SPACING_OPTIONS}
+            onChange={(next) => patchUnits({ valueSpacing: next })}
+          />
+          <EnumSelect
+            label="Unit symbols are written in"
+            value={units.capitalisation}
+            options={UNIT_CAPITALISATION_OPTIONS}
+            onChange={(next) => patchUnits({ capitalisation: next })}
+          />
+          <PairListField
+            label="Preferred symbol (one “unit name: symbol” per line)"
+            value={units.symbols}
+            nouns={{ subject: "Preferred symbol", left: "unit name", right: "symbol" }}
+            onChange={(next) => patchUnits({ symbols: next })}
+          />
+        </ProfileSetting>
+      </ProfileGroup>
+      <ProfileGroup title="Punctuation">
+        <ProfileSetting id="typography-quotes">
           <EnumSelect
             label="Double quotes"
             value={typography.doubleQuotes}
@@ -1455,9 +1313,32 @@ export default function DeterministicStyleSections({
             ]}
             onChange={(next) => patchTypography({ apostrophes: next })}
           />
-        </ProfileSubsection>
-
-        <ProfileSubsection id="typography-ellipsis" title="Ellipsis">
+          <Checkbox
+            checked={profile.language.delimiterPairing}
+            onChange={(_event, data) => patchLanguage({ delimiterPairing: data.checked === true })}
+            label="Report quotes and brackets that do not pair up"
+          />
+        </ProfileSetting>
+        <ProfileSetting id="typography-dashes">
+          <EnumSelect
+            label="Em dash"
+            value={typography.emDash}
+            options={[
+              ["em", "Em dash (—)"],
+              ["hyphen", "Double hyphen (-- )"],
+            ]}
+            onChange={(next) => patchTypography({ emDash: next })}
+          />
+          <EnumSelect
+            label="En dash spacing"
+            hint="Whether an en dash takes a space on either side."
+            value={typography.enDashSpacing}
+            options={[
+              ["spaced", "Spaced"],
+              ["tight", "Tight"],
+            ]}
+            onChange={(next) => patchTypography({ enDashSpacing: next })}
+          />
           <EnumSelect
             label="Ellipsis"
             value={typography.ellipsis}
@@ -1468,58 +1349,8 @@ export default function DeterministicStyleSections({
             ]}
             onChange={(next) => patchTypography({ ellipsis: next })}
           />
-        </ProfileSubsection>
-
-        {/*
-         * The decimal and thousands separators belong here, not under
-         * Language → Numbers. They are declared only in `typography`, and the
-         * language numbers schema deliberately carries no separator fields —
-         * moving them the other way is the two-owners defect D2 was opened for,
-         * and it is why this group is named for what it holds rather than
-         * dropped into the section that looks similar.
-         */}
-        <ProfileSubsection
-          id="typography-separators"
-          title="Numbers and separators"
-          summary="How figures are grouped and where the decimal mark goes."
-        >
-          <EnumSelect
-            label="Decimal separator"
-            value={typography.decimalSeparator}
-            options={[
-              ["dot", "Dot"],
-              ["comma", "Comma"],
-            ]}
-            onChange={(next) => patchTypography({ decimalSeparator: next })}
-          />
-          <EnumSelect
-            label="Thousands separator"
-            value={typography.thousandsSeparator}
-            options={[
-              ["none", "None"],
-              ["space", "Space"],
-              ["comma", "Comma"],
-            ]}
-            onChange={(next) => patchTypography({ thousandsSeparator: next })}
-          />
-        </ProfileSubsection>
-
-        {/*
-         * The whitespace and spacing conventions.
-         *
-         * The section summary has promised these since the section was written —
-         * "dashes, quotes, ellipses, and the whitespace and spacing conventions" —
-         * and eight of the sixteen typography fields had no control anywhere in
-         * the pane, so the sentence described settings a user could not reach.
-         * Every one is read by `typography.ts` and produces a finding, so this is
-         * the same defect as D-1 at smaller scale: a field that exists, is read,
-         * and cannot be set.
-         */}
-        <ProfileSubsection
-          id="typography-spacing"
-          title="Whitespace and spacing"
-          summary="Whitespace runs, tabs, non-breaking spaces, and symbol spacing."
-        >
+        </ProfileSetting>
+        <ProfileSetting id="typography-spacing">
           <fieldset className="tf-standard-block">
             <legend>Whitespace</legend>
             <CompareToggle
@@ -1566,223 +1397,222 @@ export default function DeterministicStyleSections({
               onChange={(next) => patchTypography({ spaceAfterHyphen: next })}
             />
           </fieldset>
-        </ProfileSubsection>
-      </ProfileSection>
-
-      <ProfileSection
-        id="formatting"
-        title="Document formatting"
-        summary="The Word style each paragraph kind must carry."
-        supported={capabilities === null ? null : true}
-        uncheckedStandards={uncheckedStandards}
-      >
-        <Field label="Body style">
-          <Input
-            value={profile.formatting.bodyStyle.styleName}
-            onChange={(_event, data) =>
-              patchFormatting({
-                bodyStyle: { ...profile.formatting.bodyStyle, styleName: data.value },
-              })
-            }
-          />
-        </Field>
-
-        <fieldset className="tf-standard-block">
-          <legend>Named styles</legend>
-          <StyleTextField
-            label="Title style"
-            value={profile.formatting.titleStyle?.styleName}
-            onChange={(next) => patchNamedStyle("titleStyle", next)}
-          />
-          <StyleTextField
-            label="Subtitle style"
-            value={profile.formatting.subtitleStyle?.styleName}
-            onChange={(next) => patchNamedStyle("subtitleStyle", next)}
-          />
-          <StyleTextField
-            label="Caption style"
-            value={profile.formatting.captions?.styleName}
-            onChange={(next) => patchNamedStyle("captions", next)}
-          />
-        </fieldset>
-
-        <fieldset className="tf-standard-block">
-          <legend>Heading styles</legend>
-          {HEADING_LEVELS.map((level) => (
-            <StyleTextField
-              key={level}
-              label={`Heading ${level} style`}
-              value={profile.formatting.headings[level]?.styleName}
-              onChange={(next) => patchHeadingStyle(level, next)}
-            />
-          ))}
-        </fieldset>
-
-        {/*
-         * Marked "partly checked" rather than unsupported, because the body style
-         * above is always readable. Marking the whole section from
-         * `supportsTables` alone claimed the body editor was not checked on a
-         * table-less host, which is false, and stayed silent about the table
-         * editor on a host that has tables but no sections — also false, and in
-         * the direction that produces the false-compliance conclusion.
-         */}
-        <fieldset className="tf-standard-block">
-          <legend>Lists</legend>
-          <StyleTextField
-            label="List style"
-            value={lists?.styleName}
-            onChange={(next) => patchLists({ styleName: stringOrUndefined(next) })}
-          />
-          <NumberField
-            label="List level"
-            min={0}
-            max={8}
-            value={lists?.level}
-            onChange={(next) => patchLists({ level: numberOrUndefined(next) })}
-          />
-          <CompareToggle
-            what="lists"
-            checked={standardIsRequested(lists)}
-            onChange={(next) => patchLists({ requested: next })}
-          />
-        </fieldset>
-
-        <fieldset className="tf-standard-block">
-          <legend>Tables</legend>
-          <StyleTextField
-            label="Table style"
-            value={tables?.styleName}
-            onChange={(next) => patchTables({ styleName: stringOrUndefined(next) })}
-          />
-          <StyleTextField
-            label="Cell paragraph style"
-            value={tables?.cellStyleName}
-            onChange={(next) => patchTables({ cellStyleName: stringOrUndefined(next) })}
-          />
+        </ProfileSetting>
+        <ProfileSetting id="language-lists">
           <Checkbox
-            checked={tables?.headerRow === true}
-            onChange={(_event, data) => patchTables({ headerRow: data.checked ? true : undefined })}
-            label="The first row is a header row"
+            checked={profile.language.lists}
+            onChange={(_event, data) => patchLanguage({ lists: data.checked === true })}
+            label="Check that the items of one list agree"
           />
-          <NumberField
-            label="Header rows"
-            min={0}
-            max={10}
-            value={tables?.headerRowCount}
-            onChange={(next) => patchTables({ headerRowCount: numberOrUndefined(next) })}
-          />
-          <CompareToggle
-            what="tables"
-            checked={standardIsRequested(tables)}
-            onChange={(next) => patchTables({ requested: next })}
-          />
-        </fieldset>
-
-        <fieldset className="tf-standard-block">
-          <legend>Headers and footers</legend>
-          <StyleTextField
-            label="Header and footer style"
-            value={headersFooters?.styleName}
-            onChange={(next) => patchHeadersFooters({ styleName: stringOrUndefined(next) })}
-          />
-          <Checkbox
-            checked={headersFooters?.required === true}
-            onChange={(_event, data) =>
-              patchHeadersFooters({ required: data.checked ? true : undefined })
-            }
-            label="Every section must have a header and a footer"
-          />
-          <CompareToggle
-            what="headers and footers"
-            checked={standardIsRequested(headersFooters)}
-            onChange={(next) => patchHeadersFooters({ requested: next })}
-          />
-        </fieldset>
-
-        <fieldset className="tf-standard-block">
-          <legend>Page setup</legend>
-          <Field label="Orientation">
-            <Dropdown
-              value={
-                page?.orientation === "portrait"
-                  ? "Portrait"
-                  : page?.orientation === "landscape"
-                    ? "Landscape"
-                    : "Not specified"
-              }
-              selectedOptions={[page?.orientation ?? ""]}
-              onOptionSelect={(_event, data) =>
-                patchPage({
-                  orientation: data.optionValue === "" ? undefined : data.optionValue,
+        </ProfileSetting>
+        <ProfileSetting id="language-citations">{null}</ProfileSetting>
+      </ProfileGroup>
+      <ProfileGroup title="Layout">
+        <ProfileSetting id="formatting" unchecked={uncheckedStandards}>
+          <Field label="Body style">
+            <Input
+              value={profile.formatting.bodyStyle.styleName}
+              onChange={(_event, data) =>
+                patchFormatting({
+                  bodyStyle: { ...profile.formatting.bodyStyle, styleName: data.value },
                 })
               }
-            >
-              <Option value="" text="Not specified">
-                Not specified
-              </Option>
-              <Option value="portrait" text="Portrait">
-                Portrait
-              </Option>
-              <Option value="landscape" text="Landscape">
-                Landscape
-              </Option>
-            </Dropdown>
-          </Field>
-          {(["top", "bottom", "left", "right"] as const).map((edge) => (
-            <NumberField
-              key={edge}
-              label={`${edge.charAt(0).toUpperCase()}${edge.slice(1)} margin (points)`}
-              min={0}
-              max={500}
-              value={page?.margins?.[edge]}
-              onChange={(next) =>
-                patchPage({ margins: { ...page?.margins, [edge]: numberOrUndefined(next) } })
-              }
             />
-          ))}
-          <CompareToggle
-            what="page setup"
-            checked={standardIsRequested(page)}
-            onChange={(next) => patchPage({ requested: next })}
-          />
-        </fieldset>
-      </ProfileSection>
+          </Field>
 
-      <ProfileSection
-        id="structure"
-        title="Document structure"
-        summary="Whether a skipped heading level is a finding."
-        supported={capabilities === null ? null : true}
-      >
-        <Checkbox
-          checked={profile.structure.reportEmptyHeadings}
-          onChange={(_event, data) =>
-            patchStructure({ reportEmptyHeadings: data.checked === true })
-          }
-          label="Report empty headings"
-        />
-        <Checkbox
-          checked={profile.structure.reportUnknownStyles}
-          onChange={(_event, data) =>
-            patchStructure({ reportUnknownStyles: data.checked === true })
-          }
-          label="Report styles ToneForge does not recognise"
-        />
-        <Checkbox
-          checked={profile.structure.allowSkippedHeadingLevels === true}
-          onChange={(_event, data) =>
-            patchStructure({ allowSkippedHeadingLevels: data.checked === true })
-          }
-          label="Allow a skipped heading level"
-        />
-        <NumberField
-          label="Deepest heading level"
-          min={1}
-          max={9}
-          value={profile.structure.maxHeadingLevel}
-          onChange={(next) => patchStructure({ maxHeadingLevel: numberOrUndefined(next) })}
-        />
-      </ProfileSection>
+          <fieldset className="tf-standard-block">
+            <legend>Named styles</legend>
+            <StyleTextField
+              label="Title style"
+              value={profile.formatting.titleStyle?.styleName}
+              onChange={(next) => patchNamedStyle("titleStyle", next)}
+            />
+            <StyleTextField
+              label="Subtitle style"
+              value={profile.formatting.subtitleStyle?.styleName}
+              onChange={(next) => patchNamedStyle("subtitleStyle", next)}
+            />
+            <StyleTextField
+              label="Caption style"
+              value={profile.formatting.captions?.styleName}
+              onChange={(next) => patchNamedStyle("captions", next)}
+            />
+          </fieldset>
+
+          <fieldset className="tf-standard-block">
+            <legend>Heading styles</legend>
+            {HEADING_LEVELS.map((level) => (
+              <StyleTextField
+                key={level}
+                label={`Heading ${level} style`}
+                value={profile.formatting.headings[level]?.styleName}
+                onChange={(next) => patchHeadingStyle(level, next)}
+              />
+            ))}
+          </fieldset>
+
+          {/*
+           * Marked "partly checked" rather than unsupported, because the body style
+           * above is always readable. Marking the whole section from
+           * `supportsTables` alone claimed the body editor was not checked on a
+           * table-less host, which is false, and stayed silent about the table
+           * editor on a host that has tables but no sections — also false, and in
+           * the direction that produces the false-compliance conclusion.
+           */}
+          <fieldset className="tf-standard-block">
+            <legend>Lists</legend>
+            <StyleTextField
+              label="List style"
+              value={lists?.styleName}
+              onChange={(next) => patchLists({ styleName: stringOrUndefined(next) })}
+            />
+            <NumberField
+              label="List level"
+              min={0}
+              max={8}
+              value={lists?.level}
+              onChange={(next) => patchLists({ level: numberOrUndefined(next) })}
+            />
+            <CompareToggle
+              what="lists"
+              checked={standardIsRequested(lists)}
+              onChange={(next) => patchLists({ requested: next })}
+            />
+          </fieldset>
+
+          <fieldset className="tf-standard-block">
+            <legend>Tables</legend>
+            <StyleTextField
+              label="Table style"
+              value={tables?.styleName}
+              onChange={(next) => patchTables({ styleName: stringOrUndefined(next) })}
+            />
+            <StyleTextField
+              label="Cell paragraph style"
+              value={tables?.cellStyleName}
+              onChange={(next) => patchTables({ cellStyleName: stringOrUndefined(next) })}
+            />
+            <Checkbox
+              checked={tables?.headerRow === true}
+              onChange={(_event, data) =>
+                patchTables({ headerRow: data.checked ? true : undefined })
+              }
+              label="The first row is a header row"
+            />
+            <NumberField
+              label="Header rows"
+              min={0}
+              max={10}
+              value={tables?.headerRowCount}
+              onChange={(next) => patchTables({ headerRowCount: numberOrUndefined(next) })}
+            />
+            <CompareToggle
+              what="tables"
+              checked={standardIsRequested(tables)}
+              onChange={(next) => patchTables({ requested: next })}
+            />
+          </fieldset>
+
+          <fieldset className="tf-standard-block">
+            <legend>Headers and footers</legend>
+            <StyleTextField
+              label="Header and footer style"
+              value={headersFooters?.styleName}
+              onChange={(next) => patchHeadersFooters({ styleName: stringOrUndefined(next) })}
+            />
+            <Checkbox
+              checked={headersFooters?.required === true}
+              onChange={(_event, data) =>
+                patchHeadersFooters({ required: data.checked ? true : undefined })
+              }
+              label="Every section must have a header and a footer"
+            />
+            <CompareToggle
+              what="headers and footers"
+              checked={standardIsRequested(headersFooters)}
+              onChange={(next) => patchHeadersFooters({ requested: next })}
+            />
+          </fieldset>
+
+          <fieldset className="tf-standard-block">
+            <legend>Page setup</legend>
+            <Field label="Orientation">
+              <Dropdown
+                value={
+                  page?.orientation === "portrait"
+                    ? "Portrait"
+                    : page?.orientation === "landscape"
+                      ? "Landscape"
+                      : "Not specified"
+                }
+                selectedOptions={[page?.orientation ?? ""]}
+                onOptionSelect={(_event, data) =>
+                  patchPage({
+                    orientation: data.optionValue === "" ? undefined : data.optionValue,
+                  })
+                }
+              >
+                <Option value="" text="Not specified">
+                  Not specified
+                </Option>
+                <Option value="portrait" text="Portrait">
+                  Portrait
+                </Option>
+                <Option value="landscape" text="Landscape">
+                  Landscape
+                </Option>
+              </Dropdown>
+            </Field>
+            {(["top", "bottom", "left", "right"] as const).map((edge) => (
+              <NumberField
+                key={edge}
+                label={`${edge.charAt(0).toUpperCase()}${edge.slice(1)} margin (points)`}
+                min={0}
+                max={500}
+                value={page?.margins?.[edge]}
+                onChange={(next) =>
+                  patchPage({ margins: { ...page?.margins, [edge]: numberOrUndefined(next) } })
+                }
+              />
+            ))}
+            <CompareToggle
+              what="page setup"
+              checked={standardIsRequested(page)}
+              onChange={(next) => patchPage({ requested: next })}
+            />
+          </fieldset>
+        </ProfileSetting>
+        <ProfileSetting id="structure">
+          <Checkbox
+            checked={profile.structure.reportEmptyHeadings}
+            onChange={(_event, data) =>
+              patchStructure({ reportEmptyHeadings: data.checked === true })
+            }
+            label="Report empty headings"
+          />
+          <Checkbox
+            checked={profile.structure.reportUnknownStyles}
+            onChange={(_event, data) =>
+              patchStructure({ reportUnknownStyles: data.checked === true })
+            }
+            label="Report styles ToneForge does not recognise"
+          />
+          <Checkbox
+            checked={profile.structure.allowSkippedHeadingLevels === true}
+            onChange={(_event, data) =>
+              patchStructure({ allowSkippedHeadingLevels: data.checked === true })
+            }
+            label="Allow a skipped heading level"
+          />
+          <NumberField
+            label="Deepest heading level"
+            min={1}
+            max={9}
+            value={profile.structure.maxHeadingLevel}
+            onChange={(next) => patchStructure({ maxHeadingLevel: numberOrUndefined(next) })}
+          />
+        </ProfileSetting>
+      </ProfileGroup>
     </div>
   );
 }

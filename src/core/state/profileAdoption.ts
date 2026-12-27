@@ -6,13 +6,12 @@
  * Analysis reads `effectiveProfile(record)`: the active published revision when
  * one exists, otherwise the draft. A draft-only record is therefore patched in
  * place. When a revision is active, adoption publishes the patched active
- * profile so the constraint takes effect immediately; any existing unpublished
- * draft is restored unchanged afterwards instead of being promoted or
- * overwritten.
+ * profile so the constraint takes effect immediately. Unpublished edits stay
+ * unpublished, with the same choice added: without it, using them later would
+ * silently undo what the author chose on the finding.
  */
 import {
   effectiveProfile,
-  ProfileRecordSchema,
   publishDraft,
   updateDraft,
   type ProfileRecord,
@@ -52,7 +51,11 @@ export function applyProfileAdoptionPatch(patch: SparseProfilePatch, now: string
   const updated =
     unpublished === null
       ? published
-      : ProfileRecordSchema.parse({ ...published, name: record.name, draft: unpublished });
+      : updateDraft(
+          { ...published, name: record.name, draft: unpublished },
+          applyProfilePatch(unpublished, patch),
+          now,
+        ).record;
   saveProfileRecord(updated);
   return updated;
 }

@@ -259,32 +259,6 @@ textarea:focus-visible,
 }
 
 /*
- * The profile editor's action-row layout, moved out of JavaScript (S6).
- *
- * The panel, grid and single-button helpers were unreferenced legacy classes
- * and were deleted with the rest of the dead `.tf-*` rules (S15-F08). The
- * action row and its spacing remain because `ProfileEditor` renders them.
- */
-.tf-editor-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.tf-editor-actions-spaced {
-  margin-top: 12px;
-}
-
-.tf-editor-note {
-  margin-top: 12px;
-}
-
-.tf-editor-list {
-  margin: 8px 0 0;
-  padding-left: 20px;
-}
-
-/*
  * The heading ramp (S7).
  *
  * **Why four element rules and not four classes.** Roughly twenty-five `<h2>`s
@@ -333,21 +307,6 @@ h4 {
   color: var(--tf-danger);
   font-size: var(--tf-font-caption);
   margin: 4px 0;
-}
-
-/*
- * The blocker headline and its remedy.
-
- * A blocker is the only coverage state that stops Apply, so it is the only one
- * that gets a filled treatment rather than a coloured border. It sits above the
- * reasons because a reader who fixes nothing else will read it, and a reader
- * who scrolls to the bottom will not — which is why the same text is repeated
- * outside the collapsible on the page.
- */
-.tf-coverage-blocked {
-  margin: 0.25rem 0 0;
-  font-weight: 600;
-  color: var(--tf-danger);
 }
 
 /*
@@ -543,52 +502,6 @@ h4 {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.tf-lifecycle-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.tf-published-list {
-  list-style: none;
-  margin: 12px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-
-.tf-published-item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 0;
-  border-top: 1px solid var(--tf-border);
-}
-
-.tf-published-item > span:first-child {
-  flex: 1 1 12rem;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.tf-published-active {
-  color: var(--tf-accent);
-  font-weight: 600;
-}
-
-@media (max-width: 420px) {
-  .tf-published-item {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .tf-published-item > span:first-child {
-    flex: 1 1 auto;
-  }
 }
 
 /*

@@ -6769,7 +6769,7 @@ so it survives a repair that throws.
   [`src/taskpane/components/LlmConnectionSettings.tsx`](../src/taskpane/components/LlmConnectionSettings.tsx);
   [`src/taskpane/settings/llmSettingsModel.ts`](../src/taskpane/settings/llmSettingsModel.ts);
   [`src/taskpane/shell/AppHeader.tsx`](../src/taskpane/shell/AppHeader.tsx);
-  [`src/taskpane/pages/DeterministicStyle.tsx`](../src/taskpane/pages/DeterministicStyle.tsx);
+  `src/taskpane/pages/DeterministicStyle.tsx`;
   [`src/taskpane/App.tsx`](../src/taskpane/App.tsx);
   [`tests/unit/architecture/moduleBoundaries.test.ts`](../tests/unit/architecture/moduleBoundaries.test.ts);
   ADR-0130, ADR-0131.
@@ -8160,7 +8160,7 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
 - **Evidence**: [`refusedFixes.test.ts`](../tests/unit/analysis/deterministic/refusedFixes.test.ts),
   [`findingApply.test.tsx`](../tests/unit/workspace/findingApply.test.tsx),
   [`goToPassage.test.ts`](../tests/unit/taskpane/goToPassage.test.ts),
-  [`SemanticStyle.saving.test.tsx`](../tests/unit/taskpane/pages/SemanticStyle.saving.test.tsx) and
+  `SemanticStyle.saving.test.tsx` and
   [`PaneRouterProfileSave.test.tsx`](../tests/unit/taskpane/pages/PaneRouterProfileSave.test.tsx).
 
 ## ADR-0180 — Protection reads curly quotes, and a governance rule decides what is offered
@@ -8192,7 +8192,7 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   [`governanceRules.test.ts`](../tests/unit/analysis/deterministic/governanceRules.test.ts),
   [`semanticReviewApply.test.ts`](../tests/integration/semanticReviewApply.test.ts),
   [`valueAlignmentApply.test.ts`](../tests/integration/valueAlignmentApply.test.ts),
-  [`DeterministicStyle.draft.test.tsx`](../tests/unit/taskpane/pages/DeterministicStyle.draft.test.tsx) and
+  `DeterministicStyle.draft.test.tsx` and
   [`PaneRouterProfileSave.test.tsx`](../tests/unit/taskpane/pages/PaneRouterProfileSave.test.tsx).
 
 ## ADR-0181 — Quotation protection covers the quoted words, not the paragraph
@@ -8620,4 +8620,38 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   [`profileJoinBudget.test.ts`](../tests/unit/core/state/profileJoinBudget.test.ts) (worst case 122,900 bytes, limit
   262,144), [`semanticRecords.test.ts`](../tests/unit/core/state/semanticRecords.test.ts),
   [`persistenceOffice.test.ts`](../tests/unit/core/state/persistenceOffice.test.ts) and
-  [`SemanticStyle.saving.test.tsx`](../tests/unit/taskpane/pages/SemanticStyle.saving.test.tsx).
+  [`ProfilePage.test.tsx`](../tests/unit/taskpane/profile/ProfilePage.test.tsx).
+
+## ADR-0195 — One Profile page, and three verbs
+
+- **Status**: Accepted (2026-12-27). Seen in a browser. Not tried in Word, and no gate is closed.
+- **Context**: Style and Tone still had separate editors, pickers and histories, with six words for going back. A style
+  could not be learned. On a profile that had never been published, an edit reached reviews as soon as it was saved.
+- **Decision**:
+  1. **One page with three tabs** and one picker. Each setting is a row that shows its value. Pressing it opens the
+     setting in place, and Back returns to the row. [`rows.ts`](../src/taskpane/profile/rows.ts) is the one list behind
+     the page, the count of changes and the history.
+  2. **Three verbs.** _Use now_ saves a version and uses it. _Undo_ drops the changes not in use. _Go back to this
+     version_ uses an earlier one at once. Changes that were never used stay in the history.
+  3. **An edit never reaches a review until _Use now_.** It is kept as a draft while the author works. A profile that was
+     never published is published as it stands before its first edit.
+  4. **Style is learned on the computer.** The sample is read by the same code that finds mixed conventions. A
+     convention is offered after three uses, when one form has at least 80% of them. These limits are not calibrated.
+     The author keeps or leaves out each one. A mixed convention is named and not set.
+  5. **Tone is learned by an AI provider**, with the existing permission, checked again when the button is pressed.
+  6. **A name is a label, not a setting.** Renaming takes effect at once and makes no version. What is in use carries the
+     present name; a saved version keeps the name of its day.
+  7. **Protection is not part of a version.** Its changes also wait for _Use now_, but only until the pane closes, and
+     going back to a version does not change them.
+  8. **A choice saved from a finding is in use at once**, and is added to any waiting changes, so that using those later
+     does not undo it.
+- **Consequences**:
+  - A new profile made by learning, copying or a starting point is in use at once. Learning into an existing profile makes
+    changes that wait.
+  - Learning a style again changes only what was learned and kept. Everything else stays as it was.
+  - Settings the sample did not show are left as quiet as the schema allows, but a few ordinary defaults still apply.
+- **Evidence**: [`profileVersions.test.ts`](../tests/unit/core/domain/profileVersions.test.ts),
+  [`learnConventions.test.ts`](../tests/unit/analysis/deterministic/learnConventions.test.ts),
+  [`rows.test.ts`](../tests/unit/taskpane/profile/rows.test.ts),
+  [`ProfilePage.test.tsx`](../tests/unit/taskpane/profile/ProfilePage.test.tsx) and
+  [`profilePatch.test.ts`](../tests/unit/rules/variants/profilePatch.test.ts).

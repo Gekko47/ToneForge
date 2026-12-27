@@ -9,7 +9,7 @@
  * as a native element cannot silently fall outside the Fluent design system.
  *
  * The one native control that remains is `<input type="file">` in
- * `LearnSemanticStyle.tsx` — Fluent v9 has no file-picker component. It carries
+ * `SampleChooser.tsx` — Fluent v9 has no file-picker component. It carries
  * no marker because the marker system is deleted; the browser default is the
  * correct rendering for a file control.
  */
@@ -108,7 +108,7 @@ describe("high-contrast support (spec §50 criterion 29)", () => {
 });
 
 describe("native controls remaining", () => {
-  it("only the file input in LearnSemanticStyle remains, and it is type=file", () => {
+  it("only the file input in SampleChooser remains, and it is type=file", () => {
     const natives = nativeControls().filter((control) => !control.source.includes('type="file"'));
     expect(
       natives.map((control) => `${control.file} #${control.index}: ${control.source.slice(0, 60)}`),

@@ -20,30 +20,19 @@
  * that cannot hold a sentence cannot leak a paragraph.
  *
  * All 48 editable leaves of the sixteen dimensions are exposed here, grouped into
- * the sections the specification names and rendered as a `<details>` disclosure
- * each. The section heading is the accessible name; the summary line states the
- * current value so a collapsed section is still informative rather than a blind
- * spot. `formality.label` is derived from the score (R14) and is not a separate
+ * the sections the specification names and rendered as one profile row each
+ * (ADR-0195), which states its value when closed. `formality.label` is derived from the score (R14) and is not a separate
  * control; the score field covers it.
  */
 
 import React from "react";
-import {
-  Checkbox,
-  Combobox,
-  Field,
-  Input,
-  Option,
-  Textarea,
-  makeStyles,
-  tokens,
-} from "@fluentui/react-components";
+import { Checkbox, Combobox, Field, Input, Option, Textarea } from "@fluentui/react-components";
 import {
   formalityLabel,
   SemanticStyleProfileSchema,
   type SemanticStyleProfile,
 } from "../../core/domain/SemanticStyleProfile";
-import { DisclosurePanel } from "./common";
+import { ProfileSetting } from "../profile/ProfileRows";
 import ExpertToneFields from "./semantic/ExpertToneFields";
 import { LinesField } from "./semantic/LinesField";
 
@@ -304,37 +293,6 @@ function NumberField(props: {
   );
 }
 
-const useSectionStyles = makeStyles({
-  body: {
-    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
-  },
-  summary: {
-    color: tokens.colorNeutralForeground2,
-  },
-  fields: {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: tokens.spacingHorizontalM,
-  },
-});
-
-/** One collapsible group of controls. */
-function Section(props: {
-  title: string;
-  summary: string;
-  children: React.ReactNode;
-}): React.ReactNode {
-  const styles = useSectionStyles();
-  return (
-    <DisclosurePanel title={props.title} className="tf-section">
-      <div className={styles.body}>
-        <p className={styles.summary}>{props.summary}</p>
-        <div className={styles.fields}>{props.children}</div>
-      </div>
-    </DisclosurePanel>
-  );
-}
-
 export default function SemanticProfileEditor({
   semantic,
   onSave,
@@ -363,13 +321,8 @@ export default function SemanticProfileEditor({
   }
 
   return (
-    <section aria-labelledby="semantic-heading">
-      <h2 id="semantic-heading">Tone settings</h2>
-
-      <Section
-        title="Voice and tone"
-        summary={`${label(semantic.tone.primary)} tone, ${label(semantic.voice.person)} voice, formality ${semantic.formality.score}`}
-      >
+    <div aria-label="Tone settings">
+      <ProfileSetting id="tone-voice">
         <EnumField
           id="sem-tone-primary"
           label="Primary tone"
@@ -485,14 +438,9 @@ export default function SemanticProfileEditor({
             })
           }
         />
-      </Section>
+      </ProfileSetting>
 
-      <Section
-        title="Assertions and qualification"
-        summary={`${label(semantic.assertionStyle.strength)} assertions, ${label(
-          semantic.qualificationStyle.frequency,
-        )} qualification`}
-      >
+      <ProfileSetting id="tone-assertions">
         <EnumField
           id="sem-assertion-strength"
           label="Assertion strength"
@@ -569,16 +517,9 @@ export default function SemanticProfileEditor({
             })
           }
         />
-      </Section>
+      </ProfileSetting>
 
-      <Section
-        title="Evidence and uncertainty"
-        summary={
-          semantic.evidenceFraming.recordFirst
-            ? "Record first, then analysis"
-            : "Conclusion before evidence"
-        }
-      >
+      <ProfileSetting id="tone-evidence">
         <BooleanField
           id="sem-evidence-record-first"
           label="Record evidence first"
@@ -675,14 +616,9 @@ export default function SemanticProfileEditor({
             })
           }
         />
-      </Section>
+      </ProfileSetting>
 
-      <Section
-        title="Structure"
-        summary={`${semantic.sentenceArchitecture.targetWords}-word sentences, ${label(
-          semantic.paragraphArchitecture.ordering,
-        )} paragraphs`}
-      >
+      <ProfileSetting id="tone-structure">
         <EnumField
           id="sem-sentence-complexity"
           label="Sentence complexity"
@@ -805,14 +741,9 @@ export default function SemanticProfileEditor({
             })
           }
         />
-      </Section>
+      </ProfileSetting>
 
-      <Section
-        title="Agency, register and conclusions"
-        summary={`${label(semantic.agency.actorNaming)} actors, ${label(
-          semantic.rhetoricalStyle,
-        )} rhetoric`}
-      >
+      <ProfileSetting id="tone-agency">
         <EnumField
           id="sem-rhetorical"
           label="Rhetorical style"
@@ -867,12 +798,9 @@ export default function SemanticProfileEditor({
             })
           }
         />
-      </Section>
+      </ProfileSetting>
 
-      <Section
-        title="Technicality"
-        summary={`${label(semantic.technicality.density)} technicality`}
-      >
+      <ProfileSetting id="tone-technicality">
         <EnumField
           id="sem-technicality-density"
           label="Technicality density"
@@ -905,9 +833,9 @@ export default function SemanticProfileEditor({
             })
           }
         />
-      </Section>
+      </ProfileSetting>
 
-      <Section title="Expert reports" summary="Used by the Tone checks that need no AI">
+      <ProfileSetting id="tone-expert">
         <ExpertToneFields
           settings={semantic.lexicalPreferences}
           onChange={(next) =>
@@ -916,14 +844,9 @@ export default function SemanticProfileEditor({
             })
           }
         />
-      </Section>
+      </ProfileSetting>
 
-      <Section
-        title="Lexical preferences and notes"
-        summary={`${semantic.lexicalPreferences.toneAvoid.length} tone-avoided word${
-          semantic.lexicalPreferences.toneAvoid.length === 1 ? "" : "s"
-        }`}
-      >
+      <ProfileSetting id="tone-words">
         <LinesField
           id="sem-tone-avoid"
           label="Words to avoid for tone (one per line)"
@@ -970,7 +893,7 @@ export default function SemanticProfileEditor({
             })
           }
         />
-      </Section>
+      </ProfileSetting>
 
       {/*
         The form's own error, in the same voice as the control it is about. A
@@ -999,6 +922,6 @@ export default function SemanticProfileEditor({
           {label(semantic.legacyV1.vocabularyRegister)}.
         </p>
       )}
-    </section>
+    </div>
   );
 }

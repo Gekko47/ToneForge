@@ -76,9 +76,10 @@ vi.mock("../../../../src/reformat", () => ({
   })),
 }));
 
-vi.mock("../../../../src/taskpane/pages/DeterministicStyle", () => ({
-  default: function DeterministicStyleStub(): React.ReactNode {
-    return <div>Profile setup editor</div>;
+vi.mock("../../../../src/taskpane/profile/ProfilePage", () => ({
+  default: ({ tab }: { tab: "style" | "tone" | "protection" }): React.ReactNode => {
+    const page = { style: "profile", tone: "semantic-style", protection: "governance-policy" }[tab];
+    return <div data-page={page}>Profile setup editor</div>;
   },
 }));
 
@@ -147,24 +148,6 @@ describe("whole-pane live-region route matrix", () => {
         expect(politeLiveRegions()).toHaveLength(1);
       },
     );
-  });
-
-  it("mounts the governance policy editor with one polite live region and no Fluent Toaster regions", async () => {
-    mocks.state = baseState(true);
-    render(<PaneRouter initialPage="governance-policy" />);
-
-    expect(
-      await screen.findByRole("heading", { level: 2, name: "Protection" }, LAZY_PAGE),
-    ).toBeInTheDocument();
-
-    // The Fluent Toaster renders its own assertive and polite AriaLive regions
-    // unless the helper supplies `announce`. Only the shell region may exist.
-    const allLive = Array.from(document.querySelectorAll("[aria-live]"));
-    expect(allLive).toHaveLength(1);
-    expect(allLive[0]).toHaveAttribute("aria-live", "polite");
-    expect(allLive[0]).toHaveAttribute("data-shell-announcement", "true");
-    expect(document.querySelectorAll('[aria-live="assertive"]')).toHaveLength(0);
-    expect(politeLiveRegions()).toHaveLength(1);
   });
 
   it("keeps one polite live region while a Suspense fallback is showing", () => {

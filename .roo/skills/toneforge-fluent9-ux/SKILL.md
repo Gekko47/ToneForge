@@ -33,7 +33,7 @@ can be done next, and where focus goes. A state with no next step is unfinished.
 | Theme                              | `src/taskpane/theme/FluentV9Provider.tsx`, once at the root                             |
 | Styles                             | `makeStyles` with Fluent `tokens`; semantic colours from `src/taskpane/theme/tokens.ts` |
 | Icons                              | `src/taskpane/theme/icons.ts` only                                                      |
-| Status, loading, error, disclosure | `StatusBadge`, `StatePill`, `LoadingState`, `ErrorState`, `DisclosurePanel`             |
+| Status, loading, error, disclosure | `StatusBadge`, `LoadingState`, `ErrorState`, `DisclosurePanel`                          |
 | Commit bar, confirmation           | `StickyActionBar`, `useConfirmDialog`                                                   |
 | Page frame and title               | `PageContainer`, `PaneHeader` in `src/taskpane/shell/`                                  |
 | Speaking an outcome                | `src/taskpane/shell/announcementContext.tsx`, the pane's one live region                |

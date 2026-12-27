@@ -12,7 +12,7 @@ Pressing **Use current document** on Semantic Style produced:
 > call `context.sync()` on the associated request context.
 
 The wrapper sentence comes from
-[`LearnSemanticStyle.tsx:96`](../src/taskpane/components/semantic/LearnSemanticStyle.tsx:96),
+`LearnSemanticStyle.tsx:96`,
 so the failure is in one of the two calls it wraps: `getDocumentSnapshot()` or
 `getSelectionText()`.
 

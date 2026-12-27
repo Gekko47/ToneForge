@@ -12,10 +12,10 @@ const withoutComments = (source: string): string =>
   source.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
 
 /** A fixed sentence straight under a heading. A sentence that depends on state is not one. */
-const HELPER = /<\/h[2-4]>\s*<p className="tf-sub"[^>]*>\s*(?!\{)[A-Z]/;
+const HELPER = /<\/h[2-4]>\s*<p className=(?:"tf-sub"|\{shared\.\w+\})[^>]*>\s*(?!\{)[A-Z]/;
 
 /** Empty states: the sentence is the content, because there is nothing else to show. */
-const EMPTY_STATES = ["pages/GovernancePolicy.tsx"];
+const EMPTY_STATES = ["profile/ProtectionRows.tsx"];
 
 describe("helper text (UX-W1)", () => {
   it("reads the pane's components", () => {

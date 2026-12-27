@@ -560,18 +560,9 @@ theme, and keyboard/screen-reader setup before checking these flows.
 
 1. **First use:** With no profile, the pane opens on Full review with one line of help. **Add a profile** opens Profile.
    Open every place and tab, with and without a profile, and confirm the title and the marked menu item and tab.
-2. **Deterministic profile:** Create a new profile. Confirm the unsaved notice,
-   disabled Save before edits, saved-profile list excludes the unsaved draft,
-   and first save creates and activates it. Edit it, then request Reset, Restore,
-   Switch, and New profile separately: Cancel must preserve the edits; Confirm
-   must perform only the requested transition. Publish and activate an older
-   revision, and confirm the header and review page identify the active version.
-3. **Semantic profile:** Create a blank profile without a provider or sample.
-   Identify a sample and discard it; confirm no profile was persisted. Import
-   the identified style, inspect/edit its draft, then publish it. With consent
-   withheld, confirm local editing still works but learning/review do not run.
-   Switch and delete profiles, confirming each row’s target and destructive
-   dialog.
+2. **Profile:** Follow "Open gate — the Profile page" below.
+3. **Tone:** With no provider, choose **Standard settings** on the Tone tab and change a row. With consent withheld,
+   **Send and learn** is off and says why.
 4. **Consent and provider settings:** In LLM Settings, verify the two consent
    controls name distinct scopes: selected writing for semantic features and
    the whole document for Consistency Review. Check that missing-provider help
@@ -725,10 +716,8 @@ Re-run, in this order, and record the result of each:
    changes, review exactly one. Record that the button reads `Apply 1 reviewed
 change`, that the preview table shows one row, and — the part that matters —
    that the applied Word revision count is 1, not the plan's length.
-3. **Semantic profile management** (ADR-0068). With no semantic profile, confirm
-   **Create empty profile** reaches an editable profile without a sample or a
-   provider. Then create a second, switch between them, and confirm the pending
-   rewrite is dropped on the switch.
+3. **A tone needs no provider** (ADR-0068, ADR-0195). On the Tone tab, **Standard settings** gives an editable tone without
+   a sample or a provider.
 4. **No stale flash while typing** (ADR-0067). Type continuously for several
    seconds. Record whether the stale banner appears at all. It should appear
    only if a refresh genuinely fails — never merely because you are typing.
@@ -839,10 +828,25 @@ older version of the add-in. Before starting, write down the names of both, and 
 
 1. Open Word and then the pane. The profile named in the header is the old Style profile.
 2. **Profile**, **Style** and **Profile**, **Tone** show the settings you wrote down. **Protection** is unchanged.
-3. **Show every change** lists entries marked Style and Tone, and the last says they were joined.
+3. The menu beside the name, **History**, lists the versions of both, and one says they were joined.
 4. Every other profile is in the list. Choose one with only a tone: Protection says everything is protected.
 5. In **Settings**, each permission is as you left it.
 6. Close Word, open it again, and check the first two steps once more. On another computer with the same account, repeat.
+
+## Open gate — the Profile page (ADR-0195)
+
+Never tried in Word. Use a copy of a report you have not checked before, and a new profile, so your own is left alone.
+
+1. **Profile**, **New profile**, **Learn from this document**. The conventions listed are the ones the report uses. Untick
+   one and use the rest. The unticked one is not set.
+2. Select a paragraph first and repeat. The whole document is still read.
+3. Change two rows. The foot says "2 changes". Review again: nothing differs from before.
+4. Press **Use now** and review again. The findings follow the new choices.
+5. Change a row, close the pane and open it again. The change is still waiting. Press **Undo**.
+6. **History**, **Go back to this version** on the oldest. The next review follows it.
+7. Rename, copy and delete the copy. The name in the header follows each one.
+8. On **Protection**, turn a switch off. It takes effect only after **Use now**.
+9. Save a choice from a finding while a change is waiting. Press **Use now**. Both are in the profile.
 
 ## Open gate — one page in one runtime (ADR-0193)
 
@@ -1550,7 +1554,7 @@ exhibits. Connect no AI provider and allow no AI feature.
 4. Correct the date. The finding goes when the document is scanned again.
 5. Cite an exhibit that is not in the list. It is reported, and _What was checked_ gives the number of sources compared.
 6. Choose one form of the label in step 2 and apply it. Only the label changes, as a tracked change.
-7. In **Profile**, **Style**, press **Start from UK expert report**, then review again. Record any finding you disagree
+7. In **Profile**, **Style**, press **UK expert report** (in the menu, **New profile** first, if you have one), then review again. Record any finding you disagree
    with.
 
 Record the Word version, the length of the report, the time the scan took, and the wrong and missed findings.

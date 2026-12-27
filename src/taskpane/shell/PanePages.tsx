@@ -10,28 +10,33 @@ import DebuggingPanel from "../components/DebuggingPanel";
 import { LoadingState } from "../components/common/LoadingState";
 import { setupStatusFromState } from "../setupStatus";
 import { usePersistedState } from "../state/usePersistedState";
+import type { ProfileNotice } from "../profile/useOutcome";
 import type { PageNavigation } from "../usePageNavigation";
 import { useWorkspaceContext } from "../workspace/WorkspaceStoreProvider";
 import { consistencyPanelSummary } from "../workspace/coverageNotes";
 import AppHeader from "./AppHeader";
 import { AppShell } from "./AppShell";
-import { buildPaneHeader, governanceMarkersFromState } from "./buildPaneHeader";
+import { buildPaneHeader } from "./buildPaneHeader";
 
 const LlmSettings = lazy(() => import("../pages/LlmSettings"));
 const GeneralSettings = lazy(() => import("../pages/GeneralSettings"));
-const DeterministicStyle = lazy(() => import("../pages/DeterministicStyle"));
-const GovernancePolicy = lazy(() => import("../pages/GovernancePolicy"));
+const ProfilePage = lazy(() => import("../profile/ProfilePage"));
 const SemanticReview = lazy(() => import("../pages/SemanticReview"));
-const SemanticStyle = lazy(() => import("../pages/SemanticStyle"));
 const WorkspaceRoute = lazy(() => import("../workspace/WorkspaceRoute"));
+
+const PROFILE_TABS = {
+  profile: "style",
+  "semantic-style": "tone",
+  "governance-policy": "protection",
+} as const;
 
 export interface PanePagesProps {
   navigation: PageNavigation;
   profile: StyleProfile | null;
   arrival: TaskpaneNavigation | null;
-  /** When the profile page last saved, kept while the shells swap. */
-  profileSavedAt: string | null;
-  onProfileSaved: (at: string | null) => void;
+  /** What the profile page last did, kept while the shells swap. */
+  profileNotice: ProfileNotice | null;
+  onProfileNotice: (notice: ProfileNotice) => void;
   /** What only the shell that watches the document knows. */
   capabilities?: WordCapabilities | null;
   status?: DocumentObserverStatus | null;
@@ -42,8 +47,8 @@ export default function PanePages({
   navigation,
   profile,
   arrival,
-  profileSavedAt,
-  onProfileSaved,
+  profileNotice,
+  onProfileNotice,
   capabilities = null,
   status = null,
   acceptBlocker = null,
@@ -80,17 +85,19 @@ export default function PanePages({
       case "general-settings":
         return <GeneralSettings />;
       case "profile":
+      case "semantic-style":
+      case "governance-policy":
         return (
-          <DeterministicStyle
+          <ProfilePage
+            key={page}
+            tab={PROFILE_TABS[page]}
             capabilities={capabilities}
-            savedAt={profileSavedAt}
-            onSaved={onProfileSaved}
+            onOpenSettings={openSettings}
+            onOpenStyle={() => navigate("profile")}
+            notice={profileNotice}
+            onNotice={onProfileNotice}
           />
         );
-      case "governance-policy":
-        return <GovernancePolicy onOpenProfile={() => navigate("profile")} />;
-      case "semantic-style":
-        return <SemanticStyle onOpenSettings={openSettings} />;
       case "semantic-review":
         // The session is held above the page, so leaving does not discard a paid review.
         return (
@@ -151,7 +158,6 @@ export default function PanePages({
             semanticProfile,
             workspace: workspaceSummary,
             onNavigate: navigate,
-            governanceMarkers: governanceMarkersFromState(persisted),
           })}
         />
       }

@@ -1,29 +1,11 @@
 /** The pane header for each destination (ADR-0138), from state the pane holds. */
 import React from "react";
-import type { PersistedState } from "../../core/state/persistence";
 import type { SetupStatus } from "../setupStatus";
 import { placeLabel, type TaskPaneDestination } from "../routes";
 import type { WorkspaceSummary } from "../workspace/useWorkspaceShellState";
 import { PaneHeader } from "./PaneHeader";
 import ProfileSlot from "./ProfileSlot";
-import {
-  governanceHeaderMarkers,
-  semanticReviewHeaderMarkers,
-  styleHeaderMarkers,
-  workspaceHeaderMarkers,
-  type PaneMarker,
-} from "./headerMarkers";
-
-/** The governance markers for the active stored policy, or the house default. */
-export function governanceMarkersFromState(state: PersistedState): PaneMarker[] {
-  const id = state.activeGovernanceProfileId;
-  const stored = id === null ? undefined : state.governanceProfiles[id];
-  return governanceHeaderMarkers({
-    profileName: stored === undefined ? null : "Your settings",
-    policyRevision: stored === undefined ? null : stored.version,
-    protectedRangeCount: stored?.protection.userLockedRanges.length ?? 0,
-  });
-}
+import { semanticReviewHeaderMarkers, workspaceHeaderMarkers } from "./headerMarkers";
 
 /** Everything the pane header reads, gathered from state the pane holds. */
 interface PaneHeaderData {
@@ -33,7 +15,6 @@ interface PaneHeaderData {
   semanticProfile: { name: string; revision: number } | null;
   workspace: WorkspaceSummary | null;
   onNavigate: (destination: TaskPaneDestination) => void;
-  governanceMarkers: readonly PaneMarker[];
 }
 
 /**
@@ -86,23 +67,10 @@ export function buildPaneHeader(data: PaneHeaderData): React.ReactNode {
           }
         />
       );
+    // The profile page's own picker names the profile.
     case "profile":
-    case "semantic-style": {
-      // One profile, whichever half is set, so both tabs name the same one.
-      const inUse = data.profile ?? data.semanticProfile;
-      return (
-        <PaneHeader
-          title={title}
-          markers={styleHeaderMarkers({
-            profileName: inUse?.name ?? null,
-            profileRevision: inUse?.revision ?? null,
-            hasDraft: false,
-          })}
-        />
-      );
-    }
+    case "semantic-style":
     case "governance-policy":
-      return <PaneHeader title={title} markers={data.governanceMarkers} />;
     case "llm-settings":
     case "general-settings":
     case "troubleshooting":

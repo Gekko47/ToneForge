@@ -103,7 +103,7 @@ export function setupStatus(state: PersistedState, providerUsable: boolean): Set
       ready: semanticReady,
       blocked: semanticReady ? null : "Tone review needs a tone profile; create or learn one.",
       destination: "semantic-style",
-      control: "Profile → Tone → Start blank",
+      control: "Profile → Tone → Standard settings",
     },
     {
       id: "llmProvider",

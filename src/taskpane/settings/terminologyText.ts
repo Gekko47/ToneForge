@@ -1,7 +1,7 @@
 /**
  * The `term: replacement` line format, shared by every terminology editor.
  *
- * Extracted from `ProfileEditor` so the governance policy editor does not ship
+ * Kept apart from the profile rows so the governance policy editor does not ship
  * a second, subtly different parser. Two parsers for one format is how "it
  * saved but ignored my entry" happens: the format that one field accepts and
  * the other silently drops.

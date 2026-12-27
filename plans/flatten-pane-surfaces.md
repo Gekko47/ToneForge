@@ -46,10 +46,10 @@ Call sites: [`Dashboard.tsx`](../src/taskpane/shell/PaneRouter.tsx:112) Findings
 `CoverageBanner.tsx`,
 `ApplyResultBlock.tsx` (removed, ADR-0141),
 `IgnoredFindings.tsx`,
-[`ProfileSection.tsx`](../src/taskpane/components/ProfileSection.tsx:27),
-[`ProfileRecordSection.tsx`](../src/taskpane/components/ProfileRecordSection.tsx:36),
+`ProfileSection.tsx`,
+`ProfileRecordSection.tsx`,
 [`SemanticProfileEditor.tsx`](../src/taskpane/components/SemanticProfileEditor.tsx:216),
-[`LearnSemanticStyle.tsx`](../src/taskpane/components/semantic/LearnSemanticStyle.tsx:43),
+`LearnSemanticStyle.tsx`,
 [`OpenRouterConnectionSettings.tsx`](../src/taskpane/components/OpenRouterConnectionSettings.tsx:64),
 `ReviewWithoutProfile.tsx` (removed in Batch 13).
 

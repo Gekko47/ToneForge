@@ -269,7 +269,7 @@ describe("profile adoption with an active published profile", () => {
     window.localStorage.clear();
   });
 
-  it("adopts into the effective profile and preserves an existing unpublished draft", () => {
+  it("adopts into the effective profile and adds the choice to an existing unpublished draft", () => {
     const created = createProfileRecord(
       "Adoption test",
       "2026-01-01T00:00:00.000Z",
@@ -297,11 +297,13 @@ describe("profile adoption with an active published profile", () => {
     expect(effective?.variants).toEqual({ punctuation: { serialComma: "nonSerial" } });
     expect(effective?.revision).toBe(3);
     expect(updated.activePublishedRevision).toBe(3);
-    expect(updated.draft).toEqual(originalDraft);
-    expect(updated.draft?.variants).toBeUndefined();
+    expect(effective?.typography.doubleQuotes).toBe(active!.typography.doubleQuotes);
+    // Using the waiting edits later must not undo what was chosen on the finding.
+    expect(updated.draft?.variants).toEqual({ punctuation: { serialComma: "nonSerial" } });
     expect(updated.draft?.typography.doubleQuotes).toBe("straight");
-    expect(updated.revisions.at(-2)).toMatchObject({ action: "draft-updated", revision: 3 });
-    expect(updated.revisions.at(-1)).toMatchObject({ action: "published", revision: 3 });
+    expect(updated.revisions.at(-3)).toMatchObject({ action: "draft-updated", revision: 3 });
+    expect(updated.revisions.at(-2)).toMatchObject({ action: "published", revision: 3 });
+    expect(updated.revisions.at(-1)).toMatchObject({ action: "draft-updated", revision: 4 });
 
     const selected = selectActiveProfile(loadState());
     expect(selected?.variants).toEqual({ punctuation: { serialComma: "nonSerial" } });

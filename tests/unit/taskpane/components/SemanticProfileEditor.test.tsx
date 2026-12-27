@@ -1,7 +1,9 @@
+import React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import SemanticProfileEditor from "../../../../src/taskpane/components/SemanticProfileEditor";
+import ToneEditor from "../../../../src/taskpane/components/SemanticProfileEditor";
+import { EveryRowOpen, RowsClosed } from "../../../helpers/profileRows";
 import { createEmptySemanticStyleProfile } from "../../../../src/core/domain/SemanticStyleProfile";
 import type { SemanticStyleProfile } from "../../../../src/core/domain/SemanticStyleProfile";
 
@@ -23,23 +25,19 @@ const SEMANTIC: SemanticStyleProfile = {
   },
 };
 
+/** Every row open, so that each test can go straight to its field. */
+function SemanticProfileEditor(props: React.ComponentProps<typeof ToneEditor>): React.ReactNode {
+  return (
+    <EveryRowOpen half="semantic">
+      <ToneEditor {...props} />
+    </EveryRowOpen>
+  );
+}
+
 /** Fluent renders options in a portal, so choosing one is two clicks. */
 async function choose(label: string, option: string): Promise<void> {
   await userEvent.click(screen.getByRole("combobox", { name: label }));
   await userEvent.click(await screen.findByText(option));
-}
-
-/** Open all collapsed disclosure sections so field-level queries can find controls. */
-function openAllSections(): void {
-  Array.from({ length: 10 }).forEach(() => {
-    const collapsed = [
-      ...document.querySelectorAll<HTMLButtonElement>("button[aria-expanded]"),
-    ].filter((btn) => btn.getAttribute("aria-expanded") === "false");
-    if (collapsed.length === 0) return;
-    collapsed.forEach((btn) => {
-      fireEvent.click(btn);
-    });
-  });
 }
 
 describe("SemanticProfileEditor", () => {
@@ -56,7 +54,6 @@ describe("SemanticProfileEditor", () => {
      */
     const onSave = vi.fn();
     render(<SemanticProfileEditor semantic={SEMANTIC} onSave={onSave} />);
-    openAllSections();
 
     await choose("Primary tone", "Assertive");
 
@@ -72,7 +69,6 @@ describe("SemanticProfileEditor", () => {
      */
     const onSave = vi.fn();
     render(<SemanticProfileEditor semantic={SEMANTIC} onSave={onSave} />);
-    openAllSections();
 
     const field = screen.getByLabelText(/Sentence length/);
     await userEvent.clear(field);
@@ -92,7 +88,6 @@ describe("SemanticProfileEditor", () => {
      */
     const onSave = vi.fn();
     render(<SemanticProfileEditor semantic={SEMANTIC} onSave={onSave} />);
-    openAllSections();
 
     const field = screen.getByLabelText(/Sentence length/);
     await userEvent.clear(field);
@@ -109,7 +104,6 @@ describe("SemanticProfileEditor", () => {
   it("keeps the stored value when the number is cleared, rather than storing nothing", async () => {
     const onSave = vi.fn();
     render(<SemanticProfileEditor semantic={SEMANTIC} onSave={onSave} />);
-    openAllSections();
 
     const field = screen.getByLabelText(/Sentence length/);
     await userEvent.clear(field);
@@ -123,7 +117,6 @@ describe("SemanticProfileEditor", () => {
   it("splits the tone-avoid list into one entry per line and drops blanks", async () => {
     const onSave = vi.fn();
     render(<SemanticProfileEditor semantic={SEMANTIC} onSave={onSave} />);
-    openAllSections();
 
     const avoid = screen.getByLabelText(/Words to avoid for tone/i) as HTMLTextAreaElement;
     // One change event carrying the whole textarea value, rather than a
@@ -149,7 +142,6 @@ describe("SemanticProfileEditor", () => {
   it("keeps blank lines and trailing spaces visible while the field is being typed in", async () => {
     const onSave = vi.fn();
     render(<SemanticProfileEditor semantic={SEMANTIC} onSave={onSave} />);
-    openAllSections();
 
     const avoid = screen.getByLabelText(/Words to avoid for tone/i) as HTMLTextAreaElement;
     fireEvent.change(avoid, { target: { value: "very \n\nreally" } });
@@ -171,7 +163,6 @@ describe("SemanticProfileEditor", () => {
      */
     const onSave = vi.fn();
     const { rerender } = render(<SemanticProfileEditor semantic={SEMANTIC} onSave={onSave} />);
-    openAllSections();
 
     rerender(
       <SemanticProfileEditor
@@ -185,7 +176,6 @@ describe("SemanticProfileEditor", () => {
         onSave={onSave}
       />,
     );
-    openAllSections();
 
     await waitFor(() =>
       expect((screen.getByLabelText(/Sentence length/) as HTMLInputElement).value).toBe("30"),
@@ -195,7 +185,6 @@ describe("SemanticProfileEditor", () => {
   it("keeps the formality label consistent with the edited score", async () => {
     const onSave = vi.fn();
     render(<SemanticProfileEditor semantic={SEMANTIC} onSave={onSave} />);
-    openAllSections();
 
     const field = screen.getByLabelText(/^Formality \(/);
     await userEvent.clear(field);
@@ -217,21 +206,22 @@ describe("SemanticProfileEditor", () => {
      * carrier is surfaced, with the statement that nothing reads it.
      */
     render(
-      <SemanticProfileEditor
-        semantic={{
-          ...SEMANTIC,
-          legacyV1: {
-            readingGradeTarget: 14,
-            vocabularyRegister: "academic",
-            tone: "restrained",
-            voice: "third-person",
-            rhetoricalStyle: "direct",
-          },
-        }}
-        onSave={vi.fn()}
-      />,
+      <RowsClosed>
+        <ToneEditor
+          semantic={{
+            ...SEMANTIC,
+            legacyV1: {
+              readingGradeTarget: 14,
+              vocabularyRegister: "academic",
+              tone: "restrained",
+              voice: "third-person",
+              rhetoricalStyle: "direct",
+            },
+          }}
+          onSave={vi.fn()}
+        />
+      </RowsClosed>,
     );
-    openAllSections();
 
     expect(screen.getByText(/reading grade 14/i)).toBeInTheDocument();
     expect(screen.getByText(/not used/i)).toBeInTheDocument();
@@ -244,7 +234,6 @@ describe("SemanticProfileEditor", () => {
      * needed carrying", and the notice above would appear on every new profile.
      */
     render(<SemanticProfileEditor semantic={SEMANTIC} onSave={vi.fn()} />);
-    openAllSections();
 
     expect(screen.queryByText(/carried from an earlier style profile/i)).toBeNull();
   });
@@ -252,7 +241,6 @@ describe("SemanticProfileEditor", () => {
   it("sets which words to allow, and which sections hold no opinion", async () => {
     const onSave = vi.fn();
     render(<SemanticProfileEditor semantic={SEMANTIC} onSave={onSave} />);
-    openAllSections();
     const saved = (): SemanticStyleProfile["lexicalPreferences"] =>
       (onSave.mock.lastCall?.[0] as SemanticStyleProfile).lexicalPreferences;
 

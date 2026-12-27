@@ -1,6 +1,10 @@
 # Profile revision practices — a comparison, and what ToneForge should adopt
 
-**Status: proposal. Nothing in this document is implemented.** It is the written
+**Status: superseded in part by ADR-0195.** The page now keeps a draft by itself, and its words are _Use now_, _Undo_ and
+_Go back to this version_. One visit's edits share one revision, which answers the objection to autosave below. The label
+and the `expectedRevision` guard are still not built. The rest describes the pages as they were.
+
+**It was written as a proposal.** It is the written
 review that Phase 8 of
 [`plans/taskpane-modern-ux-refactor-plan.md`](../plans/taskpane-modern-ux-refactor-plan.md)
 gates itself on. The schema change it proposes — a `label` on a published

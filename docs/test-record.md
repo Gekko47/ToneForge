@@ -380,7 +380,34 @@ Tested on 27 December 2026 with automated tests, and in a browser with made-up s
 - **The two editors remain**, with the older words Publish, Activate, Restore and Recall. In the Tone list, names sit tight
   against their buttons. Both go in the next stage.
 
+## D3: one Profile page
+
+Tested on 27 December 2026 with automated tests, and by a script in a browser on the page as served.
+
+### Known to work
+
+| What           | Works for                                                                                                  |
+| -------------- | ---------------------------------------------------------------------------------------------------------- |
+| Starting       | From no profile to a working one in two presses with no typing. Learning six conventions from pasted text  |
+| Changing       | A change waits, is kept when the page is left, and reaches reviews only after Use now. Undo and going back |
+| Every profile  | Choose, rename, copy, delete. No two can share a name                                                      |
+| Learning       | A mixed convention is named and not set. Only what is ticked is used. Style learning calls no provider     |
+| Permission     | Tone learning sends nothing without it, including when it is withdrawn while the page is open              |
+| From a finding | A choice saved there also joins changes that are waiting                                                   |
+| Focus          | Goes back to the row, menu or button it left, and to the picker after a delete                             |
+| Layout         | 320 px light and high contrast, 600 px dark: no sideways scroll                                            |
+
+### Gaps
+
+- **Not tried in Word.** "Learn from this document" needs an open document, so only tests cover it.
+- **No screen reader was run on this stage**, and nobody but its maker has used the page.
+- **No live AI provider was used** to learn a tone.
+- **The limits for learning a style are not calibrated**: three uses, 80% in one form. No real report was tried.
+- **A learned profile still applies a few ordinary defaults** that the sample did not show.
+- **Protection changes not yet used are lost when the pane closes.**
+- **Two Back controls show in an open row**: one to the rows and one to the last place.
+
 ## Left out of earlier stages
 
 - The AI half of TN-12 (fact, opinion, assumption and instruction) and TN-16 (certainty) has not been built.
-- The one Profile page is the next part of the new interface.
+- Explanations behind an information button, and the last of the older styles, are the next part of the new interface.

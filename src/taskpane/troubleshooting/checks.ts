@@ -279,9 +279,9 @@ const CHECKS: readonly TroubleshootingCheck[] = [
     situation: "Selection has no tone to compare with",
     cause: "The profile's tone says how the writing should sound. It is not set.",
     remedy:
-      "Set it in Profile, Tone. Learn it from a few paragraphs, or start blank and fill it in yourself.",
+      "Set it in Profile, Tone. Learn it from a sample, or choose Standard settings and change them.",
     remedyTarget: {
-      label: "Profile → Tone → Start blank",
+      label: "Profile → Tone → Standard settings",
     },
   },
   {

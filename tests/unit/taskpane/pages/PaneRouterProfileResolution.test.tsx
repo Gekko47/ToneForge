@@ -119,9 +119,10 @@ vi.mock("../../../../src/reformat", () => ({
   }),
 }));
 
-vi.mock("../../../../src/taskpane/pages/DeterministicStyle", () => ({
-  default: function ProfileSetup(): React.ReactNode {
-    return <div data-page="profile">Profile setup editor</div>;
+vi.mock("../../../../src/taskpane/profile/ProfilePage", () => ({
+  default: ({ tab }: { tab: "style" | "tone" | "protection" }): React.ReactNode => {
+    const page = { style: "profile", tone: "semantic-style", protection: "governance-policy" }[tab];
+    return <div data-page={page}>Profile setup editor</div>;
   },
 }));
 

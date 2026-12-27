@@ -76,7 +76,9 @@ describe("ProfileRecord", () => {
     expect(materialiseProfile(activated, activated.published[1]!.profile).name).toBe(
       "Second publish",
     );
-    expect(effectiveProfile(activated)?.name).toBe("First publish");
+    // The version keeps its own name. What is in use carries the profile's present one.
+    expect(effectiveProfile(activated)?.revision).toBe(firstRevision);
+    expect(effectiveProfile(activated)?.name).toBe(activated.name);
   });
 
   it("restores a published version as a new draft without touching published", () => {

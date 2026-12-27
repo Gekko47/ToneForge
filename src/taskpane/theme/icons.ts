@@ -16,6 +16,7 @@ import {
   DocumentBulletList24Regular,
   ErrorCircle24Filled,
   Info24Regular,
+  MoreHorizontal24Regular,
   Navigation24Regular,
   PaintBrush24Regular,
   Settings24Regular,
@@ -66,6 +67,7 @@ export const toneForgeIcons = {
   refresh: ArrowClockwise24Regular,
   info: Info24Regular,
   navigation: Navigation24Regular,
+  more: MoreHorizontal24Regular,
 } satisfies Record<string, FluentIcon>;
 
 export type ToneForgeIconName = keyof typeof toneForgeIcons;

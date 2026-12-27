@@ -214,7 +214,7 @@ governance invariant or remove a safety check that currently works.
 | Shallow semantic schema, 8 fields                                      | [`StyleProfile.ts`](../src/core/domain/StyleProfile.ts:535) `SemanticProfileSchema`                                               | Exists                                                                   |
 | Governance editorial override of those 8 fields                        | [`GovernanceProfile.ts`](../src/core/domain/GovernanceProfile.ts:124) `EditorialPolicySchema`                                     | Exists, **the document omits it**                                        |
 | Semantic resolution (governance beats learned)                         | [`ResolvedPolicy.ts`](../src/core/domain/ResolvedPolicy.ts:144) `resolveSemantic()`                                               | Exists                                                                   |
-| Revision diffing over semantic fields                                  | [`versioning.ts`](../src/style/versioning.ts:99) `diffFields`                                                                     | Exists                                                                   |
+| Revision diffing over semantic fields                                  | `versioning.ts` `diffFields`                                                                                                      | Exists                                                                   |
 | Profile record: draft / published / audit trail                        | [`ProfileRecord.ts`](../src/core/domain/ProfileRecord.ts)                                                                         | Exists; **only rendered on the deterministic `Profile` page**            |
 | Sample capture (selection / document / pasted)                         | [`sampleCapture.ts`](../src/style/sampleCapture.ts)                                                                               | Exists, all three sources                                                |
 | Sample quality gate (40 words / 2 sentences)                           | [`sampleQuality.ts`](../src/style/sampleQuality.ts:30)                                                                            | Exists, weak                                                             |
@@ -322,15 +322,15 @@ including the bare-directory forms.
 **Document** (§4, §5, §36) lists files to modify and does **not** include
 [`GovernanceProfile.ts`](../src/core/domain/GovernanceProfile.ts),
 [`ResolvedPolicy.ts`](../src/core/domain/ResolvedPolicy.ts),
-[`versioning.ts`](../src/style/versioning.ts), or
-[`GovernancePolicy.tsx`](../src/taskpane/pages/GovernancePolicy.tsx).
+`versioning.ts`, or
+`GovernancePolicy.tsx`.
 
 **Repository**: `EditorialPolicySchema` mirrors the same eight semantic fields and
 [`resolveSemantic()`](../src/core/domain/ResolvedPolicy.ts:144) merges them into
 `ResolvedPolicy.semantic` using the `explicitFields` override list. If V2 replaces
 the learned shape without expanding editorial policy, a governance author who set
 `editorial.tone` would silently stop governing tone — with no error, no test, and
-no coverage change. [`versioning.ts`](../src/style/versioning.ts:99) would also
+no coverage change. `versioning.ts` would also
 emit no diff line for any new dimension.
 
 **Decision**: treat `GovernanceProfile.editorial` V2, `resolveSemantic()`,
@@ -786,7 +786,7 @@ observer-triggered call. `wordParagraphEvents` stays local.
 | [`src/core/domain/index.ts`](../src/core/domain/index.ts)                                                         | Export the two new domain modules                                                                                                                                                                                 | P1          |
 | [`src/core/state/persistence.ts`](../src/core/state/persistence.ts)                                               | `version` default 14; `STORAGE_KEY` v14; `LEGACY_STORAGE_KEYS` += v13; `semanticSampleEvidence`, `semanticReviewOutcomes`; `createSemanticProfileRecord(..., { activate })`; `setActiveSemanticProfile` unchanged | P1          |
 | [`src/core/state/migration.ts`](../src/core/state/migration.ts)                                                   | `CURRENT_STATE_VERSION = 14`; `migrateV13ToV14()`; `case 13:`; `normalizeSemanticRecords`, `normalizeSampleEvidence`, `normalizeReviewOutcomes`                                                                   | P1          |
-| [`src/style/versioning.ts`](../src/style/versioning.ts)                                                           | `diffFields` gains V2 groups                                                                                                                                                                                      | P1 (**D2**) |
+| `src/style/versioning.ts`                                                                                         | `diffFields` gains V2 groups                                                                                                                                                                                      | P1 (**D2**) |
 | [`src/style/sampleCapture.ts`](../src/style/sampleCapture.ts)                                                     | `source` union → `pasted_text \| text_file \| word_selection \| word_document`; `sampleHash` via `hashText`                                                                                                       | P1, P8      |
 | [`src/style/sampleQuality.ts`](../src/style/sampleQuality.ts)                                                     | Levels and warnings, additive                                                                                                                                                                                     | P8 (**D7**) |
 | [`src/style/learnStyle.ts`](../src/style/learnStyle.ts)                                                           | Returns draft without activating; evidence carries hash and level                                                                                                                                                 | P8          |

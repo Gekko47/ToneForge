@@ -84,10 +84,10 @@ Two headers exist, and they overlap.
 | Home                 | `<Text weight="semibold" size={500}>ToneForge</Text>`     | `Home.tsx`                                                             |
 | Deterministic Review | **none** (goes straight to a breadcrumb)                  | [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx:1776)              |
 | Semantic Review      | `<h1 class="tf-title">Semantic Review</h1>` + intro       | [`SemanticReview.tsx`](src/taskpane/pages/SemanticReview.tsx:489)      |
-| Semantic Style       | `<h1 class="tf-title">Semantic Style</h1>` + intro        | [`SemanticStyle.tsx`](src/taskpane/pages/SemanticStyle.tsx:268)        |
+| Semantic Style       | `<h1 class="tf-title">Semantic Style</h1>` + intro        | `SemanticStyle.tsx`                                                    |
 | Consistency Review   | **none** (breadcrumb only)                                | `ConsistencyReview.tsx` (since retired)                                |
-| Deterministic Style  | `<h1 class="tf-title">Deterministic Style Profile</h1>`   | [`Profile.tsx`](src/taskpane/pages/DeterministicStyle.tsx:56)          |
-| Governance           | `<h1 class="tf-title">Governance Policy</h1>`             | [`GovernancePolicy.tsx`](src/taskpane/pages/GovernancePolicy.tsx:47)   |
+| Deterministic Style  | `<h1 class="tf-title">Deterministic Style Profile</h1>`   | `Profile.tsx`                                                          |
+| Governance           | `<h1 class="tf-title">Governance Policy</h1>`             | `GovernancePolicy.tsx`                                                 |
 | Troubleshooting      | `<h1 class="tf-title">Troubleshooting & diagnostics</h1>` | [`DebuggingPanel.tsx`](src/taskpane/components/DebuggingPanel.tsx:279) |
 | LLM Settings         | `<h2 class="tf-title">LLM Settings</h2>`                  | [`LlmSettings.tsx`](src/taskpane/pages/LlmSettings.tsx:24)             |
 | General Settings     | `<h2 class="tf-title">General Settings</h2>`              | [`GeneralSettings.tsx`](src/taskpane/pages/GeneralSettings.tsx:30)     |
@@ -745,13 +745,13 @@ Wire one pane per step, keeping the suite green after each.
 ### Phase 5 — Remove the duplicated page titles
 
 - [ ] Delete the per-page `<h1>/<h2 class="tf-title">` from
-      [`Profile.tsx`](src/taskpane/pages/DeterministicStyle.tsx:56),
-      [`GovernancePolicy.tsx`](src/taskpane/pages/GovernancePolicy.tsx:47),
+      `Profile.tsx`,
+      `GovernancePolicy.tsx`,
       [`DebuggingPanel.tsx`](src/taskpane/components/DebuggingPanel.tsx:279),
       [`GeneralSettings.tsx`](src/taskpane/pages/GeneralSettings.tsx:30),
       [`LlmSettings.tsx`](src/taskpane/pages/LlmSettings.tsx:24),
       [`SemanticReview.tsx`](src/taskpane/pages/SemanticReview.tsx:489),
-      [`SemanticStyle.tsx`](src/taskpane/pages/SemanticStyle.tsx:268), and the
+      `SemanticStyle.tsx`, and the
       Home `<Text>ToneForge</Text>` at
       `Home.tsx`.
 - [ ] Move each deleted title's intro `tf-sub` paragraph: short intros become the

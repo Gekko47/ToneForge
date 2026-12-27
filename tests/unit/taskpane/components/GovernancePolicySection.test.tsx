@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import { v4 as uuidv4 } from "uuid";
 import GovernancePolicySection, {
@@ -281,6 +281,10 @@ function renderSection(
   renderWithFluent(<GovernancePolicySection policy={policy} onPolicySaved={() => {}} />);
 }
 
+function openRow(name: RegExp): void {
+  fireEvent.click(screen.getByRole("button", { name }));
+}
+
 describe("GovernancePolicySection", () => {
   it("renders every boolean protection flag in the policy schema", () => {
     const schemaFlags = Object.keys(ProtectionPolicySchema.shape)
@@ -292,6 +296,7 @@ describe("GovernancePolicySection", () => {
 
   it("marks exactly the safety-critical flags and no others", () => {
     renderSection();
+    openRow(/^Never change/);
     const critical = PROTECTION_FLAGS.filter((flag) => flag.safetyCritical);
     expect(critical.length).toBeGreaterThan(0);
     /*
@@ -309,6 +314,7 @@ describe("GovernancePolicySection", () => {
 
   it("carries each flag's explanation and marker in the checkbox's description", () => {
     renderSection();
+    openRow(/^Never change/);
     PROTECTION_FLAGS.forEach((flag) => {
       const checkbox = screen.getByLabelText(flag.label);
       // A tooltip is not a marker: it is invisible until hovered and absent
@@ -330,6 +336,7 @@ describe("GovernancePolicySection", () => {
   it("renders the reason an out-of-scope mandatory checkbox is disabled", () => {
     const base = createGovernanceProfile(createEmptyProfile("House", 1));
     renderSection({ ...base, scope: { ...base.scope, includeTables: false } });
+    openRow(/^What is checked/);
 
     const checkbox = screen.getByLabelText("Tables must be checked");
     // A disabled control can be neither hovered nor focused, so the old `title`
@@ -347,11 +354,13 @@ describe("GovernancePolicySection", () => {
 
   it("states no reason for a mandatory scope the analysis still reads", () => {
     renderSection();
+    openRow(/^What is checked/);
     expect(screen.getByLabelText("Tables must be checked")).not.toHaveAttribute("aria-describedby");
   });
 
   it("still asks before switching off a safety-critical protection, and only then", () => {
     renderSection();
+    openRow(/^Never change/);
     const critical = PROTECTION_FLAGS.find((flag) => flag.safetyCritical);
     const plain = PROTECTION_FLAGS.find((flag) => !flag.safetyCritical);
     if (critical === undefined || plain === undefined) {
@@ -366,31 +375,36 @@ describe("GovernancePolicySection", () => {
     expect(screen.getByRole("button", { name: "Keep it protected" })).toBeInTheDocument();
   });
 
-  it("puts a blocking problem above the fields it is about, not beside the button", () => {
-    /*
-     * The reason Save is disabled used to render under the whole form, next to
-     * the button it disables — so a reader reached it only after scrolling past
-     * every field, including the one being complained about. Position is the
-     * assertion: the warning must precede the first scope control.
-     */
-    renderSection();
-    /*
-     * Only the scope section, and only the boxes that are on: several scope
-     * flags default to off, so clicking every one would turn as many back on as
-     * it turned off and the policy would stay valid.
-     */
-    const scopeSection = document.querySelector('[aria-labelledby="policy-scope-heading"]');
-    expect(scopeSection).not.toBeNull();
-    const scopeBoxes = Array.from(
-      scopeSection?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? [],
+  it("says why changes cannot be used, beside the button that is off", () => {
+    const saved = vi.fn();
+    const policy = createGovernanceProfile(createEmptyProfile("House", 1));
+    renderWithFluent(<GovernancePolicySection policy={policy} onPolicySaved={saved} />);
+    openRow(/^What is checked/);
+    // Several kinds start off, so only those that are on are pressed.
+    SCOPE_FLAGS.filter(({ key }) => policy.scope[key]).forEach(({ label }) =>
+      fireEvent.click(screen.getByRole("checkbox", { name: label })),
     );
-    scopeBoxes.filter((box) => box.checked).forEach((box) => fireEvent.click(box));
+    const use = screen.getByRole("button", { name: "Use now" });
+    expect(use).toBeDisabled();
+    expect(use).toHaveAccessibleDescription(/keep one category/i);
 
-    const warning = screen.getByText(/keep one category/i);
-    const firstScopeControl = scopeBoxes[0];
-    expect(firstScopeControl).toBeDefined();
-    expect(
-      warning.compareDocumentPosition(firstScopeControl as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.queryByRole("button", { name: "Use now" })).toBeNull();
+    expect(saved).not.toHaveBeenCalled();
+  });
+
+  it("keeps changes that are not in use when the tab is left, and marks their row", () => {
+    const policy = createGovernanceProfile(createEmptyProfile("House", 1));
+    const { unmount } = renderWithFluent(
+      <GovernancePolicySection policy={policy} onPolicySaved={() => {}} />,
+    );
+    openRow(/^What is checked/);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Comments" }));
+    unmount();
+    renderSection(policy);
+    expect(screen.getByRole("button", { name: /^What is checked/ })).toHaveAccessibleName(
+      /changed$/,
+    );
+    expect(screen.getByRole("button", { name: "Use now" })).toBeEnabled();
   });
 });

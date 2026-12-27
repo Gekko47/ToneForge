@@ -15,12 +15,12 @@ has **six** native `<details>` beside it.
 
 ## 1. The inventory (this is the corrected finding)
 
-| Group  | What it really is                                 | Members                                                                                                                                                                                                                                                                                                                                  |
-| ------ | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A      | Native `<details>` wearing the named classes      | [`ProfileSection`](../src/taskpane/components/ProfileSection.tsx:87), [`ProfileSubsection`](../src/taskpane/components/ProfileSubsection.tsx:60), [`SemanticProfileEditor.Section`](../src/taskpane/components/SemanticProfileEditor.tsx:212), [`TerminologyBulkAdd`](../src/taskpane/components/TerminologyBulkAdd.tsx:99)              |
-| **A′** | **Native `<details>` outside the named classes**  | `FindingDetail`, `ConsistencyReviewResults` `WhyConfidence`, `ConsistencyReviewResults` `Checks performed`, [`ProfileEditor`](../src/taskpane/components/ProfileEditor.tsx:547) revision history, [`ProfileHistoryCompare`](../src/taskpane/components/ProfileHistoryCompare.tsx:54)                                                     |
-| B      | Controlled `Button` + `aria-expanded` disclosures | `CoverageBanner`, `ApplyResultBlock` (removed, ADR-0141), `IgnoredFindings`, [`Dashboard`](../src/taskpane/shell/PaneRouter.tsx:1772) findings + pending, [`ProfileRecordSection`](../src/taskpane/components/ProfileRecordSection.tsx:213) trail, [`SemanticStyle`](../src/taskpane/pages/SemanticStyle.tsx:387) diagnostics            |
-| C      | Plain cards — **not disclosures at all**          | `ReviewWithoutProfile` (removed in Batch 13), [`OpenRouterConnectionSettings`](../src/taskpane/components/OpenRouterConnectionSettings.tsx:200), [`LearnSemanticStyle`](../src/taskpane/components/semantic/LearnSemanticStyle.tsx:147), [`ProfileRecordSection`](../src/taskpane/components/ProfileRecordSection.tsx:130) outer section |
+| Group  | What it really is                                 | Members                                                                                                                                                                                                             |
+| ------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A      | Native `<details>` wearing the named classes      | `ProfileSection`, `ProfileSubsection`, [`SemanticProfileEditor.Section`](../src/taskpane/components/SemanticProfileEditor.tsx:212), [`TerminologyBulkAdd`](../src/taskpane/components/TerminologyBulkAdd.tsx:99)    |
+| **A′** | **Native `<details>` outside the named classes**  | `FindingDetail`, `ConsistencyReviewResults` `WhyConfidence`, `ConsistencyReviewResults` `Checks performed`, `ProfileEditor` revision history, `ProfileHistoryCompare`                                               |
+| B      | Controlled `Button` + `aria-expanded` disclosures | `CoverageBanner`, `ApplyResultBlock` (removed, ADR-0141), `IgnoredFindings`, [`Dashboard`](../src/taskpane/shell/PaneRouter.tsx:1772) findings + pending, `ProfileRecordSection` trail, `SemanticStyle` diagnostics |
+| C      | Plain cards — **not disclosures at all**          | `ReviewWithoutProfile` (removed in Batch 13), [`OpenRouterConnectionSettings`](../src/taskpane/components/OpenRouterConnectionSettings.tsx:200), `LearnSemanticStyle`, `ProfileRecordSection` outer section         |
 
 **A′ is the gap.** It is not in the deferred sentence, but it is exactly what the deferred sentence is
 about — a native disclosure that should be the shared primitive. Excluding it leaves the pane with six
@@ -122,8 +122,8 @@ Per-consumer notes:
 - **A6/A7 ConsistencyReviewResults** — `WhyConfidence` → `title` = `` `Why ${…}%?` ``; the bare
   `Checks performed` `<details>` → `DisclosurePanel`.
 - **A8 ProfileEditor revision history** — `title` = "Revision history"; body = the `<ul>`. **`.tf-editor-note`
-  stays**: two `<p>` elements ([`541`](../src/taskpane/components/ProfileEditor.tsx:541),
-  [`577`](../src/taskpane/components/ProfileEditor.tsx:577)) share it, so only the `<details>` migrates.
+  stays**: two `<p>` elements (`541`,
+  `577`) share it, so only the `<details>` migrates.
 - **A9 ProfileHistoryCompare** — `title` = "Technical field diff"; body = the `<pre>`.
 - **B1/B2 CoverageBanner, ApplyResultBlock** — controlled. **Callback fix (§4.2):** their prop is
   `onToggle: () => void` and the parent passes `() => setX(open => !open)`; pass
@@ -186,7 +186,7 @@ Pinned to the old DOM and rewritten (~26 assertions across 8 files):
   `sectionFrames` / `subSectionsOf` / `subSections` / `groupTitled` / `marker.closest("details")`.
   Re-express as behaviour: 4 section disclosures by name, the Language section's 7 groups by name, one
   group open by default.
-- [`ProfileEditor.test.tsx`](../tests/unit/taskpane/components/ProfileEditor.test.tsx:308) — opens
+- `ProfileEditor.test.tsx` — opens
   `details.tf-bulk-add` by `.open = true`; click the header instead.
 - [`terminologyBulkAdd.test.tsx`](../tests/unit/taskpane/components/terminologyBulkAdd.test.tsx:53) —
   `renderOpened` uses `.open = true`; click the header instead.
@@ -194,13 +194,13 @@ Pinned to the old DOM and rewritten (~26 assertions across 8 files):
   `.tf-finding-detail-region` presence / absence (A5).
 - `PhaseCComponents.test.tsx` —
   `.tf-finding-detail-region` count = 2 (A5/A6).
-- [`ProfileHistoryCompare.test.tsx`](../tests/unit/taskpane/components/ProfileHistoryCompare.test.tsx:25) —
+- `ProfileHistoryCompare.test.tsx` —
   `getByText("Technical field diff")` (A9).
 
 Verify (likely already green — they use `getByRole` + `aria-expanded`, and the migrated header is a real
 button): `ApplyResultBlock.test.tsx` (removed, ADR-0141),
 `findingsListIntegrity.test.tsx`,
-[`ProfileRecordSection.test.tsx`](../tests/unit/taskpane/components/ProfileRecordSection.test.tsx:167).
+`ProfileRecordSection.test.tsx`.
 
 New tests:
 

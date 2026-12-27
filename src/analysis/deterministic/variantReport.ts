@@ -16,6 +16,7 @@ import {
   type VariantFamilyAdapter,
   type VariantGroupSummary,
   type VariantOccurrence,
+  type VariantTallyContext,
 } from "../../rules/variants";
 
 export interface VariantReportCoverage {
@@ -45,7 +46,7 @@ function configuredExceptions(
 
 /** Build the typed variant groups and coverage counts for one deterministic run. */
 export function buildVariantReport(
-  ruleContext: DeterministicRuleContext,
+  ruleContext: VariantTallyContext & Pick<DeterministicRuleContext, "policy">,
   existingFindings: readonly DeterministicFinding[],
   adapters: readonly VariantFamilyAdapter[] = VARIANT_ADAPTERS,
 ): VariantReport {

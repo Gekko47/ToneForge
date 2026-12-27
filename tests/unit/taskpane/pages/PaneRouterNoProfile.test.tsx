@@ -23,9 +23,10 @@ vi.mock("../../../../src/core/state/persistence", async (importOriginal) => {
   };
 });
 
-vi.mock("../../../../src/taskpane/pages/DeterministicStyle", () => ({
-  default: function ProfileSetup(): React.ReactNode {
-    return <div data-page="profile">Profile setup editor</div>;
+vi.mock("../../../../src/taskpane/profile/ProfilePage", () => ({
+  default: ({ tab }: { tab: "style" | "tone" | "protection" }): React.ReactNode => {
+    const page = { style: "profile", tone: "semantic-style", protection: "governance-policy" }[tab];
+    return <div data-page={page}>Profile setup editor</div>;
   },
 }));
 
@@ -97,16 +98,6 @@ describe(
       if (TABBED.has(key)) {
         expect(screen.getByRole("tab", { selected: true })).toHaveAttribute("value", key);
       }
-    });
-
-    it("offers a profile from Protection", async () => {
-      render(<PaneRouter />);
-      await openDestination("governance-policy");
-
-      await screen.findByRole("heading", { name: "No profile yet" }, LAZY_PAGE);
-      await userEvent.click(screen.getByRole("button", { name: "Add a profile" }));
-
-      expect(await screen.findByText("Profile setup editor")).toBeInTheDocument();
     });
 
     it("goes back to the page a profile or setting was opened from", async () => {

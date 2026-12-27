@@ -96,10 +96,10 @@ describe("ProfileRecord v17 snapshot refs", () => {
     record = updateDraft(record, { ...profileWith("House", 3), name: "House v3" }, NOW).record;
 
     const active = effectiveProfile(record);
-    expect(active?.name).toBe("House v2");
+    expect(active?.revision).toBe(firstPublished);
     const activated = activatePublished(record, firstPublished, NOW);
     expect(activated.revision.profile.name).toBe("House v2");
-    expect(effectiveProfile(activated.record)?.name).toBe("House v2");
+    expect(effectiveProfile(activated.record)?.revision).toBe(firstPublished);
 
     const restored = restoreAsDraft(record, firstPublished, NOW);
     expect(restored.record.draft?.name).toBe("House v2");

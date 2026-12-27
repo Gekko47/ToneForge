@@ -184,6 +184,6 @@ describe("the heading ramp", () => {
     expect(headings().length).toBeGreaterThan(30);
     // `lastIndexOf`, not `split(":")[1]`: a Windows path contains a drive colon.
     const tags = headings().map((entry) => entry.slice(entry.lastIndexOf(":") + 1));
-    expect(new Set(tags)).toEqual(new Set(["h1", "h2", "h3", "h4"]));
+    expect(new Set(tags)).toEqual(new Set(["h1", "h2", "h3"]));
   });
 });

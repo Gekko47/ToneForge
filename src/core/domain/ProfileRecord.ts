@@ -360,20 +360,24 @@ export function materialiseProfile(record: ProfileRecord, ref: ProfileSnapshotRe
   return materialiseSnapshotProfile(baseProfile, ref);
 }
 
+/** A saved version keeps the name of its day. What is shown carries the present one. */
+function named<T extends StyleProfile | null>(record: ProfileRecord, profile: T): T {
+  if (profile === null || profile.name === record.name) return profile;
+  return { ...profile, name: record.name };
+}
+
 /** The profile analysis consumes: the active published version, else the draft. */
 export function effectiveProfile(record: ProfileRecord): StyleProfile | null {
   if (record.activePublishedRevision !== null) {
-    const active = record.published.find(
-      (entry) => entry.revision === record.activePublishedRevision,
-    );
-    if (active) return materialiseProfile(record, active.profile);
+    const active = record.published.find((e) => e.revision === record.activePublishedRevision);
+    if (active) return named(record, materialiseProfile(record, active.profile));
   }
-  return record.draft;
+  return named(record, record.draft);
 }
 
 /** The profile an editor shows: the newest draft, so an edit never starts from older text. */
 export function editableProfile(record: ProfileRecord): StyleProfile | null {
-  return record.draft ?? effectiveProfile(record);
+  return named(record, record.draft) ?? effectiveProfile(record);
 }
 
 /**

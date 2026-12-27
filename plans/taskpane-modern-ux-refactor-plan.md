@@ -69,7 +69,7 @@ no user-visible gain.
 Both flows persist one [`ProfileRecord`](../src/core/domain/ProfileRecord.ts:55)
 (`kind`, `draft`, `published[]`, `revisions[]`, `activePublishedRevision`,
 `nextRevision`) and both render
-[`ProfileRecordSection`](../src/taskpane/pages/SemanticStyle.tsx:10), which is
+`ProfileRecordSection`, which is
 where compare already lives.
 
 Missing against leading implementations:

@@ -622,7 +622,7 @@ It is not used. Meanwhile
 `GovernanceDashboard.tsx:71`,
 `PendingChanges.tsx:112`,
 `FindingCard.tsx:112`,
-[`ProfileRecordSection.tsx:215`](../src/taskpane/components/ProfileRecordSection.tsx),
+`ProfileRecordSection.tsx:215`,
 and the Dashboard's apply message all declare their own live regions.
 
 **Decision.** Adopt it in the Dashboard for the observer/apply message stream,
@@ -730,12 +730,12 @@ governance dashboard a real policy rather than a label derived from
   per-rule severity, auto-fix, and protected-behaviour controls; protection
   checkbox groups; scope checkbox groups; terminology editor reusing the
   `term: replacement` parser already proven in
-  [`ProfileEditor.tsx:159`](../src/taskpane/components/ProfileEditor.tsx).
+  `ProfileEditor.tsx:159`.
 - `src/taskpane/pages/DeterministicStyle.tsx` — render it alongside
   `ProfileRecordSection`.
 - `src/taskpane/components/ProfileEditor.tsx:33` — pass a current governance
   profile to `VersionDiff`, whose governance branch at
-  [`VersionDiff.tsx:32`](../src/taskpane/components/VersionDiff.tsx) already
+  `VersionDiff.tsx:32` already
   exists and has never been rendered with both arguments.
 
 **Planner work.** A rule with `autoFix: true` and `severity: "mandatory"` must

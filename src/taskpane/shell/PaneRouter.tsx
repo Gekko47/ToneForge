@@ -32,6 +32,7 @@ import type { StyleProfile, StyleProfileSchema } from "../../core/domain/StylePr
 import type { PersistedState } from "../../core/state/persistence";
 
 import { WorkspaceStoreProvider, useWorkspaceContext } from "../workspace/WorkspaceStoreProvider";
+import type { ProfileNotice } from "../profile/useOutcome";
 import PanePages from "./PanePages";
 
 function isWorkspacePage(page: TaskPaneDestination): boolean {
@@ -71,9 +72,9 @@ export interface PaneRouterProps {
 
 interface PaneShellProps {
   navigation: PageNavigation;
-  /** When the profile page last saved, kept while the shells swap. */
-  profileSavedAt: string | null;
-  onProfileSaved: (at: string | null) => void;
+  /** What the profile page last did, kept while the shells swap. */
+  profileNotice: ProfileNotice | null;
+  onProfileNotice: (notice: ProfileNotice) => void;
 }
 
 interface TaskpaneArrivalCallbacks {
@@ -161,14 +162,13 @@ export default function PaneRouter({
   // must swap the review to the new revision without a task-pane reload.
   const persisted = usePersistedState();
   const activeProfile = selectActiveProfile(persisted);
-  // Held above both shells: saving the first profile swaps them, and must not
-  // move the user off the page they are on.
+  // Held above both shells: the first profile swaps them, and must not change the page.
   const navigation = usePageNavigation(initialPage);
-  const [profileSavedAt, setProfileSavedAt] = useState<string | null>(null);
+  const [profileNotice, setProfileNotice] = useState<ProfileNotice | null>(null);
   useEffect(() => {
-    if (navigation.page !== "profile") setProfileSavedAt(null);
+    setProfileNotice(null);
   }, [navigation.page]);
-  const shell = { navigation, profileSavedAt, onProfileSaved: setProfileSavedAt };
+  const shell = { navigation, profileNotice, onProfileNotice: setProfileNotice };
 
   // The host can move the selection at any moment. Keeping this subscription at
   // the router level keeps the navigation guard truthful across both shells and
@@ -218,8 +218,8 @@ function PaneShellWithoutProfile({ navigation, ...saved }: PaneShellProps): Reac
 function PaneShellWithProfile({
   activeProfile,
   navigation,
-  profileSavedAt,
-  onProfileSaved,
+  profileNotice,
+  onProfileNotice,
 }: PaneShellProps & { activeProfile: StyleProfile }): React.ReactNode {
   const [caps, setCaps] = useState<WordCapabilities | null>(null);
   // Persisted state is read through the store, not `loadState()`, so a consent
@@ -381,21 +381,21 @@ function PaneShellWithProfile({
       hostUnavailable: status?.hostUnavailable ?? false,
     });
     if (sentence === lastAnnounced.current) return;
-    // A first save mounts this shell. "Profile saved." is spoken first; the
+    // A first profile mounts this shell. What was done is spoken first; the
     // standing host message, also in the banner, waits until the page is left.
-    if (profileSavedAt !== null && sentence !== null && sentence === hostBlocker) return;
+    if (profileNotice !== null && sentence !== null && sentence === hostBlocker) return;
     lastAnnounced.current = sentence;
     if (sentence === null) announcement.clear();
     else announceOwned(sentence);
-  }, [status, hostBlocker, profileSavedAt, announcement, announceOwned]);
+  }, [status, hostBlocker, profileNotice, announcement, announceOwned]);
 
   return (
     <PanePages
       navigation={navigation}
       profile={activeProfile}
       arrival={arrival}
-      profileSavedAt={profileSavedAt}
-      onProfileSaved={onProfileSaved}
+      profileNotice={profileNotice}
+      onProfileNotice={onProfileNotice}
       capabilities={caps}
       status={status}
       acceptBlocker={acceptBlocker}
