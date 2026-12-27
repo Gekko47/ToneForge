@@ -29,7 +29,7 @@ const PLACEHOLDERS: readonly RegExp[] = [
   /(?<![\p{L}\p{N}])NTD(?=\s*:)/gu,
   /\[\s*\]/gu,
   /(?<![\p{L}\p{N}./&-])(?:T\.B\.[ACD]\.?|TB[ACD]|TODO)(?![\p{L}\p{N}&-])/gu,
-  /[£$€]\s?[xX]+(?:[.,][xX]+)*(?![\p{L}\p{N}])/gu,
+  /[£$€]\s?(?:X|[xX]{2,})(?:[.,][xX]+)*(?![\p{L}\p{N}])/gu,
   /(?<![\p{L}\p{N}])(?:XX+|xx+)(?:[-/. ](?:XX+|xx+|\d{2,4}))*(?![\p{L}\p{N}])/gu,
   /(?<![\p{L}\p{N}])[xX] (?:days|weeks|months|years|hours|per cent)\b/gu,
   /(?<![\p{L}\p{N}])(?:dd[/-]mm[/-]yy(?:yy)?)(?![\p{L}\p{N}])/giu,
@@ -40,13 +40,18 @@ const PLACEHOLDERS: readonly RegExp[] = [
   /\b(?:Click or tap|Click) (?:here )?to enter (?:text|a date)\b/giu,
 ];
 /** Part XX and Article XXX are numerals; a blank beside "Signed" is where someone signs. */
+/** "xix. xx. xxi." numbers a list. */
+const NUMERALS_BESIDE = /\b[ivx]*[iv][ivx]*[.)]\s+x+$/u;
 const NUMERAL_BEFORE =
   /\b(?:part|article|chapter|title|volume|book|section|annex|appendix|schedule|protocol|olympiad|size)\s+$/iu;
+const NAME_BEFORE = /(?:^|\s)\p{Lu}\p{Ll}+\s$/u;
 const SIGNATURE = /\b(?:signed|signature|dated?|name|witness|sworn|affirmed)\b/iu;
 
-const DOUBLED = /(?<![\p{L}\p{N}'’-])(\p{L}+)[ \u00a0]+(\1)(?![\p{L}\p{N}'’-])/giu;
+const DOUBLED = /(?<![\p{L}\p{N}'’@-])(\p{L}+)[ \u00a0]+(\1)(?![\p{L}\p{N}'’-])/giu;
 /** "He had had", "said that that", "what it is is": good English, however it looks. */
 const MAY_REPEAT = new Set(["had", "that"]);
+/** Units heading two columns side by side. */
+const UNIT = /^(?:oz|kg|km|mm|cm|lb|lbs|ft|sq|m|g|t|kt|mt|ha|kwh?|mwh?|gwh?)$/u;
 const DETERMINER_NEXT = /^\s+(?:the|an?|he|she|it|they|we|i|his|her|their|there)\b/iu;
 const VERB_REPEAT = new Set(["is", "was", "are", "were", "did", "do", "does"]);
 const CLAUSE_BEFORE = /\b(?:it|he|she|they|we|you|i|who|this|that|there|one|\p{Lu}\p{L}+)\s+$/iu;
@@ -73,6 +78,14 @@ function mayRepeat(text: string): boolean {
   });
 }
 
+/** A line to sign on, or one drawn across the page; "a gap of ____ metres" is a blank. */
+function isRule(text: string, start: number, end: number): boolean {
+  if (SIGNATURE.test(text)) return true;
+  const inSentence =
+    /(?:\p{Ll}|[£$€])\s?$/u.test(text.slice(0, start)) && !NAME_BEFORE.test(text.slice(0, start));
+  return !inSentence && !/^\s?\p{Ll}/u.test(text.slice(end));
+}
+
 function placeholdersIn(text: string): Leftover[] {
   if (!MAY_HOLD.test(text)) return [];
   const found: Leftover[] = [];
@@ -81,8 +94,13 @@ function placeholdersIn(text: string): Leftover[] {
       const start = match.index;
       const end = start + match[0].length;
       if (found.some((other) => start < other.end && other.start < end)) continue;
-      if (/^x+$/iu.test(match[0]) && NUMERAL_BEFORE.test(text.slice(0, start))) continue;
-      if (match[0].startsWith("_") && SIGNATURE.test(text)) continue;
+      if (
+        /^x+$/iu.test(match[0]) &&
+        (NUMERAL_BEFORE.test(text.slice(0, start)) ||
+          NUMERALS_BESIDE.test(text.slice(Math.max(0, start - 8), end)))
+      )
+        continue;
+      if (match[0].startsWith("_") && isRule(text, start, end)) continue;
       found.push({ start, end, message: `"${match[0].trim()}" looks like an unfinished passage.` });
     }
   });
@@ -98,7 +116,7 @@ function doubledIn(text: string): Leftover[] {
     const after = text.slice(match.index + whole.length);
     // "told that that the works stopped" is a slip; "said that that was late" is not.
     const slip = word === "that" && DETERMINER_NEXT.test(after);
-    if (/^\p{Lu}/u.test(second) || (MAY_REPEAT.has(word) && !slip)) return [];
+    if (/^\p{Lu}/u.test(second) || (MAY_REPEAT.has(word) && !slip) || UNIT.test(word)) return [];
     if (VERB_REPEAT.has(word) && CLAUSE_BEFORE.test(text.slice(0, match.index))) return [];
     return [
       {

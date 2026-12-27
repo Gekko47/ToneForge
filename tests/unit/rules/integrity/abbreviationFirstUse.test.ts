@@ -34,6 +34,8 @@ describe("findAbbreviationFirstUse", () => {
     [["An extension of time (“EOT”) was sought.", "The EOT was granted."]],
     [["An extension of time (the “EOT”) was sought.", "The EOTs were granted."]],
     [["The EOT (extension of time) was sought.", "The EOT was granted."]],
+    [["The AWSA Works, Inc. (“AWSA”) built it.", "The AWSA paid."]],
+    [["Alder Works of Hove, S.A. (“AWSA”) built it.", "The AWSA paid."]],
     [["EOT means extension of time.", "The EOT was granted."]],
     [["The EOT was granted.", "# Glossary", "EOT – extension of time"]],
     [["The EOT was granted.", "# Glossary", "| EOT | Extension of time"]],
@@ -42,6 +44,16 @@ describe("findAbbreviationFirstUse", () => {
     [["Part II and Chapter XIV apply."]],
     [["# THE EOT CLAIM", "ALL THE WORKS WERE LATE"]],
     [["The letter said “the EOT is refused”."]],
+    [["DONG sold its share. KF Wind and STRABAG bought it."]],
+    [["The final sum is due. It was NOT the FINAL sum; it was not paid."]],
+    [["Homes were counted (ONS, 2023).", "Hoel AH. and Sundet JH, on crabs."]],
+    [["See the file at how_to_FINAL_RX_v4.pdf."]],
+    [["1.1\tThe EOT claim\t12"]],
+    [
+      [
+        "The EOT was late. EOT – extension of time LD – liquidated damages CDM – Construction Design and Management",
+      ],
+    ],
     [["Ruth Tamsin BENG CENG FISTRUCTE was appointed."]],
   ])("stays quiet for %j", (lines) => {
     expect(messages(lines)).toEqual([]);

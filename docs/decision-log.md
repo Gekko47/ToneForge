@@ -8489,3 +8489,33 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   [`compareReports.test.ts`](../tests/unit/analysis/earlier/compareReports.test.ts),
   [`readDocx.test.ts`](../tests/unit/analysis/earlier/readDocx.test.ts) and
   [`reportSheets.test.tsx`](../tests/unit/workspace/reportSheets.test.tsx).
+
+## ADR-0191 — A check that cannot tell stays quiet
+
+- **Status**: Accepted (2026-12-27). The owner asked for the checks to be strengthened so that nothing is wrongly
+  identified. Read on published reports as plain text: no Word host or live model was used, and no gate is closed.
+- **Context**: The checks were built on invented text. On real reports most of what some of them said was wrong. The
+  causes were few: numbers side by side, references into other documents, titles, names, and quoted law.
+- **Decision**:
+  1. **A wrong finding costs more than a missed one.** Where the text does not settle a question, nothing is reported.
+  2. What a mark or a number is, is decided once, in [`marks.ts`](../src/shared/utils/marks.ts). Style rules and variant
+     scanners share it.
+  3. [`otherDocuments.ts`](../src/rules/integrity/otherDocuments.ts) decides whether a reference points outside the report.
+     Clauses are never reported as missing. Where many references fail, the numbering was not read, so none is reported.
+  4. [`capitalisationTitles.ts`](../src/rules/variants/capitalisationTitles.ts) keeps the titles of other works out of the
+     comparison of capitals.
+  5. Local Tone raises measured shifts in formality (T3) and word choice (T15) only, from three examples. This narrows
+     ADR-0188. Other measures still feed the AI review.
+  6. **Every false cause that was corrected has a test in invented words, beside the nearest true slip**, so that a check
+     cannot pass by going quiet.
+  7. The reports stay outside the repository, and no test repeats their wording.
+- **Consequences**:
+  - Findings on the five reports used for correcting fell by between two fifths and 99%. All slips planted in earlier
+    stages are still found.
+  - On four reports read once, 20 of the 48 findings that were judged one by one were still wrong before correction. It
+    cannot be said that nothing is wrongly identified.
+  - The figures and limits are in [`test-record.md`](test-record.md).
+- **Evidence**: [`marks.test.ts`](../tests/unit/shared/utils/marks.test.ts),
+  [`lookAlikes.test.ts`](../tests/unit/rules/lookAlikes.test.ts),
+  [`lookAlikeForms.test.ts`](../tests/unit/rules/variants/lookAlikeForms.test.ts) and
+  [`realReports.test.ts`](../tests/unit/analysis/tone/local/realReports.test.ts).

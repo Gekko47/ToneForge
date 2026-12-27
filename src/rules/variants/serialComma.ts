@@ -194,6 +194,21 @@ function finalItem(text: string, from: number): ItemSpan | null {
   return { start, end: cursor, text: text.slice(start, cursor) };
 }
 
+/** "The Claimant, through its agents and staff, …" is an aside, not a list. */
+const OPENS_ASIDE =
+  /^(?:through|with|without|in|on|at|by|as|for|from|to|of|under|over|after|before|during|including|such|even|not|but|if|when|while|where|which|who|that|like|unlike|despite|among|since|until|together)(?!\p{L})/iu;
+/** Authors and places in a reference are listed as their publisher lists them. */
+const NAMED = /^\p{Lu}[\p{L}'’-]*(?:\s+\p{Lu}[\p{L}'’-]*)*$/u;
+
+function isList(items: readonly ItemSpan[], last: ItemSpan): boolean {
+  const all = [...items, last].map((item) => item.text);
+  // "paragraphs 16, 23, and 94" and "(7,500, or 61%)" are figures.
+  if (all.some((item) => /\d/u.test(item))) return false;
+  return (
+    !all.slice(1).every((item) => NAMED.test(item)) || all.every((item) => !item.includes(" "))
+  );
+}
+
 function scanSerialSeries(
   text: string,
   emit: (formId: string, start: number, end: number) => void,
@@ -213,6 +228,8 @@ function scanSerialSeries(
     if (items.length < 2) continue;
     const last = finalItem(text, cEnd);
     if (last === null) continue;
+    if (items.slice(1).some((item) => OPENS_ASIDE.test(item.text)) || !isList(items, last))
+      continue;
     const first = items[0];
     if (first === undefined || first.start < lastEmittedEnd) continue;
     const formId = serial ? "serial" : "nonSerial";

@@ -116,6 +116,8 @@ export function checkIntervals(text: string): FigureCheck {
     const match = AFTERWARDS.exec(following);
     // "of which 5 days were wet" counts part of the time.
     if (match === null || /^[\s,(]*of (?:which|these|those)\b/iu.test(following)) return;
+    // "…22 November 2010, the 5-year period" is a period named earlier.
+    if (/^\s*[,;]\s*(?:the|this|that|its)\s+\S+-(?:day|week|month|year)/iu.test(following)) return;
     const [, , size = "", kind = "", unit = ""] = match;
     const rest = match.groups?.["rest"] ?? "";
     if (FROM_ELSEWHERE.test(rest)) return;

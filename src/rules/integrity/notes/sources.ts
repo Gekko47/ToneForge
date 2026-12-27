@@ -79,7 +79,11 @@ export function documentsIn(text: string): NamedDocument[] {
         .replace("e-mail", "email")
         .replace(/^minute$/u, "minutes"),
       date: before ?? after ?? null,
-      reference: isDate ? null : (reference?.[1]?.toUpperCase() ?? null),
+      // "Annual Report 2009" gives a year, not a number.
+      reference:
+        isDate || /^(?:19|20)\d{2}$/u.test(reference?.[1] ?? "")
+          ? null
+          : (reference?.[1]?.toUpperCase() ?? null),
       start,
       end,
     };

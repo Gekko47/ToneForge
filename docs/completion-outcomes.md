@@ -127,7 +127,8 @@ All are required. **Order** is only the order of building: Must first, then Shou
 **Today:** ST-15 to ST-22 are built, not proven. Each reaches its figure below on invented text only (2026-12-26). The
 planted cases and the finished reports were written by the same hand as the checks, so they show that the checks work as
 designed and not how often they will be right on a real report. On wording kept back from the checks, slips of every
-kind were found 65% of the time, with no false findings ([test record](test-record.md)). None has been run in Word.
+kind were found 65% of the time, with no false findings ([test record](test-record.md)). On published reports some findings are wrong: of 48 judged one by
+one in four reports not seen before, 20 were (2026-12-27). None has been run in Word.
 
 | ID    | Test                                                                 | What it leaves out                                                                                   |
 | ----- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -170,18 +171,18 @@ sections, and never changes text by itself.
 
 ### Tone outcomes
 
-| ID    | Outcome                                                                                       | Today                                                                                         | Passes when                                                                                                  |
-| ----- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| TN-1  | Measurable tone shifts are found with no AI, provider or consent                              | Built, not proven: formality, firmness, qualification, uncertainty and word choice; not voice | With no provider and no consent, planted measurable shifts are found and 0 requests are sent                 |
-| TN-2  | Each section's purpose is identified and shown, and the author can correct it                 | Partly built: the purpose is shown on a finding, but the author cannot correct it             | 90% of section purposes are right; correcting one updates its findings                                       |
-| TN-3  | Tone is judged against what suits that section, so a firmer conclusion is not an error        | Built, not proven                                                                             | A firm conclusion after a cautious analysis gives 0 findings; the same wording inside the analysis gives one |
-| TN-4  | A sudden change between neighbouring paragraphs is reported, including in short paragraphs    | Built, not proven                                                                             | A planted jump between neighbours is found at the right paragraph, including those of 15 to 40 words         |
-| TN-5  | Gradual drift from start to end is reported once, not paragraph by paragraph                  | Not built: nothing looks for a steady change across sections                                  | A steady ten-section drift gives one finding                                                                 |
-| TN-6  | AI adds what cannot be measured: stance, register, evidence framing, agency, conclusions      | Built, not proven                                                                             | Live-model Tone targets are met for each AI-judged quality separately                                        |
-| TN-7  | A tone profile, if present, is an extra standard and does not replace the document's own norm | Built, not proven                                                                             | Adding a profile adds its findings and removes none of the document's own                                    |
-| TN-8  | Each anomaly shows the passage, what differs, what it was compared with, and why              | Built, not proven                                                                             | Every finding shows all four parts, and 4 of 5 readers can explain it                                        |
-| TN-9  | The author can fix it, write a replacement, ask for a suggestion, or skip, then re-check      | Built, not proven                                                                             | All four actions work, and the fixed passage passes a re-check                                               |
-| TN-10 | Quoted voices are ignored; short or mixed documents say "no clear norm" and do not guess      | Built, not proven                                                                             | Quoted text gives 0 findings; short and mixed documents say "no clear norm"                                  |
+| ID    | Outcome                                                                                       | Today                                                                             | Passes when                                                                                                  |
+| ----- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| TN-1  | Measurable tone shifts are found with no AI, provider or consent                              | Built, not proven: formality and word choice only (ADR-0191)                      | With no provider and no consent, planted measurable shifts are found and 0 requests are sent                 |
+| TN-2  | Each section's purpose is identified and shown, and the author can correct it                 | Partly built: the purpose is shown on a finding, but the author cannot correct it | 90% of section purposes are right; correcting one updates its findings                                       |
+| TN-3  | Tone is judged against what suits that section, so a firmer conclusion is not an error        | Built, not proven                                                                 | A firm conclusion after a cautious analysis gives 0 findings; the same wording inside the analysis gives one |
+| TN-4  | A sudden change between neighbouring paragraphs is reported, including in short paragraphs    | Built, not proven                                                                 | A planted jump between neighbours is found at the right paragraph, including those of 15 to 40 words         |
+| TN-5  | Gradual drift from start to end is reported once, not paragraph by paragraph                  | Not built: nothing looks for a steady change across sections                      | A steady ten-section drift gives one finding                                                                 |
+| TN-6  | AI adds what cannot be measured: stance, register, evidence framing, agency, conclusions      | Built, not proven                                                                 | Live-model Tone targets are met for each AI-judged quality separately                                        |
+| TN-7  | A tone profile, if present, is an extra standard and does not replace the document's own norm | Built, not proven                                                                 | Adding a profile adds its findings and removes none of the document's own                                    |
+| TN-8  | Each anomaly shows the passage, what differs, what it was compared with, and why              | Built, not proven                                                                 | Every finding shows all four parts, and 4 of 5 readers can explain it                                        |
+| TN-9  | The author can fix it, write a replacement, ask for a suggestion, or skip, then re-check      | Built, not proven                                                                 | All four actions work, and the fixed passage passes a re-check                                               |
+| TN-10 | Quoted voices are ignored; short or mixed documents say "no clear norm" and do not guess      | Built, not proven                                                                 | Quoted text gives 0 findings; short and mixed documents say "no clear norm"                                  |
 
 ### New Tone checks
 
@@ -190,7 +191,8 @@ TN-12 and of TN-16. `localTone.test.ts` finds all 40 planted uses for TN-11 and 
 and five short finished reports give no findings. All were invented by the same hand as the checks. On wording kept back
 from them, 24 of 38 slips were found and none of 25 correct passages was reported ([test record](test-record.md)). There,
 opinion worded as fact was found in 4 of 8 cases, so the 70% for TN-12 is **not** met, and no reviewer has judged any
-finding.
+finding. On four published reports not seen before, about 9 of 23 findings were worth asking, which is far below the
+target (2026-12-27).
 
 | ID    | Check                                                                                                                                                  | Why                                                                  | How                                                         | Order  | Passes when                                                                                      |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- | ----------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------ |

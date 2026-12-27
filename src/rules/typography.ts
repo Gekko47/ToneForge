@@ -29,6 +29,7 @@ import {
   isSingleQuoteMark,
   opensQuote,
 } from "../shared/utils/quoteDirection";
+import { groupsThousands, insideAddress, joinsWords, listsReferences } from "../shared/utils/marks";
 import { isNumericRangeDash } from "../shared/utils/rangeContext";
 
 export interface TypographyCheckOptions {
@@ -182,7 +183,8 @@ function checkEmDash(text: string, rules: TypographyRules): Finding[] {
   const findings: Finding[] = [];
 
   if (rules.emDash === "em") {
-    findMatches(text, /--/g).forEach((m) => {
+    findMatches(text, /(?<!-)--(?!-)/g).forEach((m) => {
+      if (insideAddress(text, m.start)) return;
       findings.push(
         makeFinding({
           category: "typography.emDash",
@@ -227,7 +229,7 @@ function checkEnDashSpacing(text: string, rules: TypographyRules): Finding[] {
   const enDashMatches = findMatches(text, new RegExp(EN_DASH, "g"));
 
   enDashMatches.forEach((m) => {
-    if (isNumericRangeDash(text, m.start, m.end)) return;
+    if (isNumericRangeDash(text, m.start, m.end) || joinsWords(text, m.start, m.end)) return;
     const before = m.start > 0 ? (text[m.start - 1] ?? "") : "";
     const after = m.end < text.length ? (text[m.end] ?? "") : "";
     const hasSpaceBefore = before.length > 0 && /\s/.test(before);
@@ -424,7 +426,7 @@ function checkDecimalSeparator(text: string, rules: TypographyRules): Finding[] 
     const separatorIndex = m.start + 1;
     const separator = text.charAt(separatorIndex);
     if (separator === undefined) return;
-    if (isThousandsGroupMark(text, separatorIndex)) return;
+    if (isThousandsGroupMark(text, separatorIndex) || listsReferences(text, separatorIndex)) return;
     findings.push(
       makeFinding({
         category: "typography.decimalSeparator",
@@ -449,7 +451,7 @@ function checkThousandsSeparator(text: string, rules: TypographyRules): Finding[
   const isDecimal = (m: { start: number }): boolean => text[m.start] === decimalChar;
   if (rules.thousandsSeparator === "none") {
     findMatches(text, /(?<=\d)[,.\u00a0\u202f](?=\d{3}(?!\d))/g).forEach((m) => {
-      if (isDecimal(m)) return;
+      if (isDecimal(m) || !groupsThousands(text, m.start)) return;
       findings.push(
         makeFinding({
           category: "typography.thousandsSeparator",
@@ -467,9 +469,7 @@ function checkThousandsSeparator(text: string, rules: TypographyRules): Finding[
   const wrongPattern = rules.thousandsSeparator === "comma" ? /[.\u00a0\u202f ]/g : /,/g;
   findMatches(text, wrongPattern).forEach((m) => {
     if (isDecimal(m)) return;
-    const before = m.start > 0 ? text[m.start - 1] : "";
-    const after = text.slice(m.end, m.end + 3);
-    if (before === undefined || !/\d/.test(before) || !/^\d{3}(?!\d)/.test(after)) return;
+    if (!groupsThousands(text, m.start)) return;
     findings.push(
       makeFinding({
         category: "typography.thousandsSeparator",
@@ -491,7 +491,7 @@ function checkEllipsis(text: string, rules: TypographyRules): Finding[] {
   const findings: Finding[] = [];
 
   if (rules.ellipsis === "ellipsis") {
-    findMatches(text, /\.\.\.|\. \. \./g).forEach((m) => {
+    findMatches(text, /(?<!\.\s?)(?:\.\.\.|\. \. \.)(?!\s?\.\s?\.)/g).forEach((m) => {
       findings.push(
         makeFinding({
           category: "typography.ellipsis",

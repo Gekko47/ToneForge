@@ -2,8 +2,8 @@
  * S3 abbreviation consistency (Batch 25 / R:B2.5).
  *
  * Reports one abbreviation expanded two ways, one defined expansion abbreviated
- * two ways, and later defined-term forms that differ only by number,
- * hyphenation or possessive. Competing definitions are `internal_inconsistency`
+ * two ways, and later defined-term forms that differ only by
+ * hyphenation. Competing definitions are `internal_inconsistency`
  * and later form drift is `possible_inconsistency`. First-use and
  * preferred-expansion findings stay with `language/abbreviations`, and wider
  * concept drift stays with C1.
@@ -44,25 +44,13 @@ const DOTS_REASON =
 const SHORT_REASON =
   "The same defined term is abbreviated two ways; the author chooses which abbreviation to use.";
 const DRIFT_REASON =
-  "The later form may be an intentional plural, hyphenation or possessive; this check reports the drift without rewriting it.";
+  "The later hyphen may be intended; this check reports it without rewriting it.";
 
 const FORM_LABELS: Readonly<Record<string, string>> = {
   [DEFINED_FORM_ID]: "Defined form",
   dotted: "With dots",
   undotted: "Without dots",
-  number: "Singular/plural form",
   hyphenation: "Hyphenation form",
-  possessive: "Possessive form",
-  "hyphenation+number": "Hyphenation and number form",
-  "hyphenation+possessive": "Hyphenation and possessive form",
-  "number+possessive": "Singular/plural and possessive form",
-  "hyphenation+number+possessive": "Hyphenation, number and possessive form",
-};
-
-const KIND_LABELS: Readonly<Record<string, string>> = {
-  number: "singular/plural number",
-  hyphenation: "hyphenation",
-  possessive: "possessive form",
 };
 
 function scanNodes(nodes: readonly DocumentNode[], emit: AbbreviationEmit): void {
@@ -205,13 +193,6 @@ function shortFindings(group: VariantGroupTally): Finding[] {
   );
 }
 
-function describeKinds(formId: string): string {
-  const labels = formId.split("+").map((kind) => KIND_LABELS[kind] ?? kind);
-  if (labels.length <= 1) return labels[0] ?? formId;
-  const last = labels[labels.length - 1] ?? formId;
-  return `${labels.slice(0, -1).join(", ")} and ${last}`;
-}
-
 function driftFindings(group: VariantGroupTally): Finding[] {
   const occurrences = orderedOccurrences(group);
   const baseline = occurrences.find((occurrence) => occurrence.formId === DEFINED_FORM_ID);
@@ -224,7 +205,7 @@ function driftFindings(group: VariantGroupTally): Finding[] {
         category: CATEGORY,
         profilePath: PROFILE_PATH,
         classification: "possible_inconsistency",
-        message: `"${occurrence.text}" differs from the defined term "${baseline.text}" only by ${describeKinds(occurrence.formId)}.`,
+        message: `"${occurrence.text}" differs from the defined term "${baseline.text}" only by hyphenation.`,
         evidence: `Defined form: "${baseline.text}"; later form: "${occurrence.text}".`,
         correctionReason: DRIFT_REASON,
       }),

@@ -47,8 +47,18 @@ function plainUse(name: string, before: string, after: string): boolean {
   if (/^(?:clearly|plainly)$/.test(name)) {
     return PLAIN_MANNER.test(after) || COMPARED_MANNER.test(before);
   }
+  // Projects and bids are rejected too; arguing it of a claim is the advocate's part.
+  if (/^(?:should|must) be (?:rejected|dismissed)$/.test(name)) {
+    return !/\b(?:claims?|case|arguments?|contentions?|defences?|positions?|allegations?|set-offs?|counterclaims?|applications?|appeals?|theor(?:y|ies)|evidence)\b[^.;]{0,40}$|\b(?:it|this|that|they)\s$/i.test(
+      before,
+    );
+  }
   return PLAIN_USES[name]?.test(after) === true;
 }
+
+/** "her talk, The Court’s Shocking Interest in Quays": a capital inside a sentence is a title. */
+const isInTitle = (word: string, before: string, after: string): boolean =>
+  /^(?!I )\p{Lu}\p{Ll}/u.test(word) && /[\p{L},]\s$/u.test(before) && /^,?\s\p{Lu}/u.test(after);
 
 const times = (count: number): string => (count === 1 ? "once" : `${count} times`);
 
@@ -72,7 +82,9 @@ export function findLoadedWords(
       const form = plain(match[0].replace(/\s+/g, " "));
       const end = match.index + match[0].length;
       if (!isOwn(sentence, match.index)) continue;
-      if (plainUse(form, sentence.text.slice(0, match.index), sentence.text.slice(end))) continue;
+      const before = sentence.text.slice(0, match.index);
+      const after = sentence.text.slice(end);
+      if (plainUse(form, before, after) || isInTitle(match[0], before, after)) continue;
       const name = list.names.get(form) ?? form;
       found.set(name, [...(found.get(name) ?? []), placeOf(sentence, match.index, end)]);
     }

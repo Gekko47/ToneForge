@@ -56,7 +56,7 @@ export const KIND_NOUNS: Readonly<Record<TargetKind, string>> = {
 const APPENDIX_HEADING_RE = /^(\s*)Appendix\s+([A-Za-z]|\d+)(?=[\s.:)\-\u2013\u2014]|$)/iu;
 const SCHEDULE_HEADING_RE = /^(\s*)Schedule\s+(\d+)(?=[\s.:)\-\u2013\u2014]|$)/iu;
 const PAREN_LETTER_HEADING_RE = /^(\s*)\(([A-Za-z])\)(?=[\s.:)]|$)/u;
-const NUMERIC_HEADING_RE = /^(\s*)(\d+(?:\.\d+)*)\.?(?=\s|$|[):])/u;
+const NUMERIC_HEADING_RE = /^(\s*)(\d{1,3}(?:\.\d{1,3})*)\.?(?=\s|$|[):])/u;
 const LETTER_HEADING_RE = /^(\s*)([A-Za-z])\.(?=\s|$)/u;
 const CAPTION_TARGET_RE =
   /^(\s*)(Figure|Table|Chart|Plate)\s+((?:[A-Z]\.?)?\d+(?:\.\d+)*)(?![-\u2013]\d)(?=[\s.:)\-\u2013\u2014]|$)/iu;
@@ -70,11 +70,7 @@ const PAREN_LABEL_RE = /^\(([A-Za-z])\)(?![\p{L}\p{N}_])/u;
 const LETTER_LABEL_RE = /^([A-Za-z])(?![\p{L}\p{N}_])/u;
 const LABEL_CONTINUATION_RE = /[\p{L}\p{N}_]/u;
 const NUMERIC_PARTS_RE = /^(.*\.)?(\d+)$/u;
-const WHITESPACE_SPLIT_RE = /\s+/u;
 const WHITESPACE_CHAR_RE = /\s/u;
-const LEADING_PUNCT_RE = /^[("'“‘\[{]+/u;
-const TRAILING_PUNCT_RE = /[.,;:!?)\]}"'”’]+$/u;
-const CAPITALISED_RE = /^\p{Lu}/u;
 
 export function sourceSpan(node: DocumentNode): Span | null {
   const source = node.sourceRange;
@@ -197,7 +193,9 @@ export function parseReferenceLabel(
     };
   }
   const letter = LETTER_LABEL_RE.exec(rest);
-  if (letter !== null) {
+  // "In this section I", "in section a" and "Section V.A" give no letter to look for.
+  const isWord = targetKind === "heading" && /^(?:I|a)\s+\p{Ll}/u.test(rest);
+  if (letter !== null && !isWord && !/^.\.[\p{L}\d]/u.test(rest)) {
     const display = letter[1] ?? "";
     return {
       label: { key: display.toLowerCase(), display },
@@ -271,32 +269,9 @@ export function readAs(node: DocumentNode): string {
   return node.type === "paragraph" && node.protectionReason === "caption" ? "caption" : node.type;
 }
 
-const OTHER_DOCUMENT_RE =
-  /(?<!\bthis\s)\b(?:act|agreement|contract|conditions|directions?|exhibit|guidance|judgment|letter|order|protocol|regulations?|report|statement|subcontract|sub-contract)\b[^.;]{0,12}$/iu;
+const PARAGRAPH_NUMBER_RE = /^\s*(\d{1,3}(?:\.\d{1,3})*)(?:[.)]\s*|\s+)(?=[\p{Lu}“"'‘(])/u;
 
-/** Whether the words just before a reference name another document. */
-export function followsAnotherDocument(text: string, start: number): boolean {
-  return OTHER_DOCUMENT_RE.test(text.slice(Math.max(0, start - 60), start));
-}
-
-export function isExternalReference(text: string, end: number): boolean {
-  const tokens = text
-    .slice(end)
-    .trimStart()
-    .split(WHITESPACE_SPLIT_RE)
-    .slice(0, 5)
-    .map((token) => token.replace(LEADING_PUNCT_RE, "").replace(TRAILING_PUNCT_RE, ""));
-  return tokens.slice(0, 3).some((token, index) => {
-    const lower = token.toLowerCase();
-    if (lower === "of") {
-      const next = tokens[index + 1];
-      return next !== undefined && (next.toLowerCase() === "the" || CAPITALISED_RE.test(next));
-    }
-    if (lower === "in") {
-      return (
-        tokens[index + 1]?.toLowerCase() === "the" && CAPITALISED_RE.test(tokens[index + 2] ?? "")
-      );
-    }
-    return false;
-  });
+/** The number typed at the start of a body paragraph: "47. In my opinion". */
+export function typedParagraphNumber(text: string): string | null {
+  return PARAGRAPH_NUMBER_RE.exec(text)?.[1] ?? null;
 }

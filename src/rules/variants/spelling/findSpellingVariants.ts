@@ -81,6 +81,9 @@ function tokensOf(text: string) {
   }));
 }
 
+/** "Two analyses" is a plural in every English, and is far commoner than "she analyses". */
+const PLURAL_NOUN = /^(?:anal|catal|paral|hydrol|dial)yses$/iu;
+
 /** Emit each single token and each known two-word compound phrase. */
 function scanSpellingText(
   text: string,
@@ -89,7 +92,7 @@ function scanSpellingText(
   const tokens = tokensOf(text);
   const consumed = new Set<number>();
   tokens.forEach((token, index) => {
-    if (consumed.has(index)) return;
+    if (consumed.has(index) || PLURAL_NOUN.test(token.text)) return;
     const single = SPELLING_SURFACES.get(token.text.toLowerCase());
     if (single !== undefined) {
       if (describesNoun(token.text, text.slice(token.end, token.end + 40)))

@@ -85,7 +85,10 @@ function namesIn(text: string, nodeIndex: number): FullName[] {
   return [...text.matchAll(SUFFIX)].flatMap((match) => {
     const suffix = match[1] ?? "";
     const { start, words } = wordsBefore(text, match.index);
-    if (words.length === 0) return [];
+    // "ACME LIMITED" on a title page is a style.
+    const isCapitals = words.length > 0 && words.every((word) => word === word.toUpperCase());
+    const isTitle = isCapitals && suffix === suffix.toUpperCase() && words.join("").length > 6;
+    if (words.length === 0 || isTitle) return [];
     const plain = suffix.replace(".", "").toLowerCase();
     // A full stop after "Ltd" also ends the sentence, so it is not part of the form there.
     const end = match.index + suffix.replace(/\.$/u, "").length;
@@ -110,6 +113,10 @@ function shortNameAfter(text: string, name: FullName): ShortName | null {
   const own =
     name.key.includes(short.toLowerCase()) || initials.join("").startsWith(short.toLowerCase());
   if (match[2] === undefined && match[1] === undefined && !own) return null;
+  // “Acme Judgment” names a decision about Acme, not Acme.
+  const parts = short.toLowerCase().split(/\s/u);
+  const shared = parts.filter((word) => name.key.split(" ").includes(word)).length;
+  if (shared > 0 && shared < parts.length) return null;
   return { text: short, nodeIndex: name.nodeIndex, from: name.end + match[0].length };
 }
 

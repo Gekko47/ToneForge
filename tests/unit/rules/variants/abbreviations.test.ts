@@ -117,8 +117,27 @@ describe("abbreviation definitions", () => {
   });
 });
 
+describe("brackets that define nothing", () => {
+  it.each([
+    "The catch was above the target (MSY). The stock fell below the limit (MSY).",
+    "RSH (emphasis added) was cited. RSH (original wording) was quoted.",
+    "See the first study (BR-104). See the second report (BR-104).",
+  ])("reads no short form in: %s", (text) => {
+    expect(run(text)).toEqual([]);
+  });
+
+  it("still sees one name written two ways", () => {
+    expect(
+      run([
+        { text: "The Institute of Harbour Research (IHR) reported." },
+        { text: "The Institute for Harbour Research (IHR) agreed." },
+      ]),
+    ).toHaveLength(1);
+  });
+});
+
 describe("later defined-term drift", () => {
-  it("reports plural, hyphenation and possessive drift as possible inconsistencies", () => {
+  it("reports a hyphen the definition does not have, and passes over plurals and possessives", () => {
     const findings = run([
       { text: "The Policy Holder (PH) signs the form." },
       { text: "Policy Holders must read the guide." },
@@ -127,12 +146,8 @@ describe("later defined-term drift", () => {
       { text: "The Quality Reviewer (QR) approves." },
       { text: "The Quality Reviewer's decision is final." },
     ]);
-    expect(findings).toHaveLength(3);
-    expect(findings.map((finding) => finding.actual)).toEqual([
-      "Policy Holders",
-      "Data-Protection Officer",
-      "Quality Reviewer's",
-    ]);
+    expect(findings).toHaveLength(1);
+    expect(findings.map((finding) => finding.actual)).toEqual(["Data-Protection Officer"]);
     expect(
       findings.every(
         (finding) =>
@@ -142,13 +157,9 @@ describe("later defined-term drift", () => {
       ),
     ).toBe(true);
     expect(findings.map((finding) => finding.deterministic?.groupKey)).toEqual([
-      "abbreviation:drift:policy holder",
       "abbreviation:drift:data protection officer",
-      "abbreviation:drift:quality reviewer",
     ]);
-    expect(findings[0]?.message).toContain("singular/plural number");
-    expect(findings[1]?.message).toContain("hyphenation");
-    expect(findings[2]?.message).toContain("possessive form");
+    expect(findings[0]?.message).toContain("hyphenation");
   });
 
   it("does not report exact uses, case-only variants or unrelated phrases", () => {
@@ -187,7 +198,7 @@ describe("abbreviation consistency alongside language/abbreviations", () => {
         {
           text:
             "The NHS issued guidance. The National Health Service (NHS) later adopted rules. " +
-            "National Health Services must comply.",
+            "The National-Health Service must comply.",
         },
       ],
       {
@@ -210,7 +221,7 @@ describe("abbreviation consistency alongside language/abbreviations", () => {
     expect(
       languageFindings.some((finding) => finding.category === "language.abbreviation.firstUse"),
     ).toBe(true);
-    expect(variantFindings.map((finding) => finding.actual)).toEqual(["National Health Services"]);
+    expect(variantFindings.map((finding) => finding.actual)).toEqual(["National-Health Service"]);
     expect(
       variantFindings.every(
         (finding) =>
@@ -243,13 +254,13 @@ describe("abbreviation adapter and registration", () => {
     expect(occurrence).toBeDefined();
     if (occurrence === undefined) return;
     const problems = roundTripCheck(ABBREVIATIONS_ADAPTER, [
-      { text, occurrence, targetFormId: "number", expectManual: true },
+      { text, occurrence, targetFormId: "hyphenation", expectManual: true },
     ]);
     expect(problems).toEqual([]);
     expect(ABBREVIATIONS_ADAPTER.groupLabel?.("abbreviation:expansion:CMS")).toBe(
       "Abbreviation expansions",
     );
-    expect(ABBREVIATIONS_ADAPTER.formLabel?.("number")).toBe("Singular/plural form");
+    expect(ABBREVIATIONS_ADAPTER.formLabel?.("hyphenation")).toBe("Hyphenation form");
   });
 
   it("registers the rule, adapter, profile paths and labels", () => {

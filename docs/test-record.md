@@ -4,7 +4,8 @@ What has been tested, what it is known to do, and where the gaps are. One sectio
 [`completion-outcomes.md`](completion-outcomes.md) says what must be true before the project is complete.
 
 **How to read it.** "Works" means an automated test passes on text written for the test. Nothing here has been run in Word,
-on a real report or with a live AI model unless it says so.
+on a real report or with a live AI model unless it says so. Published reports were first read in the last stage,
+[Fewer wrong findings](#fewer-wrong-findings-checked-on-real-reports).
 
 **Fresh wording.** Checks usually pass the tests written with them, so each stage from C2 is also tried on sentences written
 afterwards and not used to improve the checks. That score is the better guide to a real report. The sentences are still
@@ -86,7 +87,7 @@ slip you know is there that was not listed. Both can be added to the tests.
 | Legal conclusions (TN-15)      | "negligent", "in breach", "liable" in the expert's own voice. One press accepts them for the whole report                      |
 | Certainty (TN-16)              | Different levels of certainty for the same point within one section                                                            |
 | Sudden changes (TN-4)          | A jump between neighbouring paragraphs, including those of 15 to 40 words                                                      |
-| Measured shifts (TN-1)         | Formality, firmness, qualification, uncertainty and word choice, against the rest of the document                              |
+| Measured shifts (TN-1)         | Formality and word choice, against the rest of the document                                                                    |
 | With no provider or permission | Findings are listed under Tone and nothing is sent. Withdrawing permission keeps them                                          |
 | Profile settings               | Words to avoid, words to allow, sections that hold no opinion, and instructions that ask for legal conclusions                 |
 | Speed                          | 163 ms alone, 243 ms beside other tests, on 50,000 words outside Word. It runs after Style is shown                            |
@@ -221,6 +222,79 @@ Neither check uses AI.
 - **AI is not used** to compare the two reports. The plan allows it with its own permission; it has not been built.
 - **Choosing a file inside Word** has not been tried.
 - **Corrections** last until the pane closes.
+
+## Fewer wrong findings, checked on real reports
+
+From C1 to C5 every check was tried on invented text only. This stage ran the checks that need no AI on published expert
+reports and decisions, read what they said, and corrected the causes of wrong findings (2026-12-27).
+
+**What was read.** Fifteen published documents from international arbitrations, taken as PDF files and turned into plain
+text outside Word. They are not in this repository, and no test repeats their wording. Nothing was sent to an AI provider.
+
+### Before and after, on the five reports used for correcting
+
+"Style" is every finding of the Style engine with the expert report profile.
+
+| Report | Style, before | Style, after | Abbreviations, before | After | Tone, before | After |
+| ------ | ------------- | ------------ | --------------------- | ----- | ------------ | ----- |
+| 1      | 837           | 205          | 63                    | 10    | 26           | 11    |
+| 2      | 386           | 125          | 71                    | 20    | 27           | 16    |
+| 3      | 175           | 47           | 94                    | 4     | 2            | 1     |
+| 4      | 28,505        | 305          | 123                   | 12    | 40           | 7     |
+| 5      | 5             | 3            | 1                     | 0     | 4            | 1     |
+
+These reports were used to improve the checks, so the later figures flatter them.
+
+### On reports not seen before
+
+Two sets of four, by other authors. Each was run once before anything was changed because of it. The second is the better
+guide, because the checks had by then been corrected against the first.
+
+| Set    | Style findings in each report | Tone findings in each |
+| ------ | ----------------------------- | --------------------- |
+| First  | 59, 1,554, 169, 69            | 2, 23, 12, 14         |
+| Second | 139, 63, 46, 37               | 7, 5, 11, 0           |
+
+The 285 Style findings of the second set, as judged by the author of the checks and by nobody else:
+
+| Kind                                             | Findings | Judgement                                                                                      |
+| ------------------------------------------------ | -------- | ---------------------------------------------------------------------------------------------- |
+| Straight or curly quotation marks, and omissions | 195      | A sample was read. In each, the report does mix the two forms                                  |
+| Quotation marks that do not pair                 | 42       | Not judged. The PDF files break paragraphs, so most should not appear in Word                  |
+| Everything else                                  | 48       | All read. **28 fair, 20 wrong.** About twelve of the 20 have since been corrected at the cause |
+
+Of the 23 Tone findings, about **9 were worth asking**. Most of the others were a court's words that the PDF no longer
+showed as a quotation, terms of art in patent law ("obvious"), or entries in a list of publications.
+
+The checks that need two forms to compare, such as capitals and names, gave 77 groups in the second set. They were read
+quickly and not counted. Titles of other works were the main false cause, and that is corrected.
+
+**So findings are far fewer, and some are still wrong.** Style is at its least reliable on abbreviations, and Tone on
+quoted law. No accuracy target in the outcomes document has been met by this.
+
+### Serious faults found and corrected
+
+- "Q4 2018" was offered a change to "Q4,2018", and page or note numbers beside a figure were read as one large number.
+- The plural "analyses" could be changed to "analyzes".
+- Numbers in web addresses, section numbers and issue numbers were read as dates.
+- References to sections of a statute or of another report were reported as missing from this one.
+- An abbreviation defined after a company's name that ends in a full stop was reported as never spelled out.
+
+### What was given up
+
+- **Local Tone raises only formality and word choice** from its measurements, and needs three examples. Shifts in firmness,
+  qualification and uncertainty were mostly noise on real reports. The AI review still judges them.
+- **A missing heading is not reported** where the report's numbering could not be read well enough to be sure.
+- **Clauses are never reported as missing**, because a clause is nearly always in a contract.
+- **Nothing was lost on the planted and kept-back slips** of C2 and C3: every one that was found before is still found.
+
+### Gaps
+
+- **Word itself.** Word gives whole paragraphs, real notes and real tables; the PDF files did not. The counts will differ.
+- **Every judgement was made by the author of the checks.** Two independent readers are still needed.
+- **Kinds of report.** These are arbitration reports. No report for an English court was among them.
+- **Quoted text with no quotation marks**, such as an indented extract, is still read as your own words.
+- **Letters after a name, the title of a journal and "--" used for a blank** in a law report are still reported.
 
 ## Left out of earlier stages
 

@@ -25,7 +25,8 @@ export const ELLIPSIS_CHAR = "\u2026";
 const DOUBLE_QUOTE_PATTERN = /["\u201c\u201d]/gu;
 const APOSTROPHE_PATTERN = /(?<=[\p{L}])['\u2019](?=[\p{L}])/gu;
 const OUTER_QUOTE_PATTERN = /["\u201c'\u2018]/gu;
-const ELLIPSIS_PATTERN = /\. \. \.|\.\.\.|\u2026/gu;
+/** A longer run of dots leads the eye across a contents page. */
+const ELLIPSIS_PATTERN = /(?<!\.\s?)(?:\. \. \.|\.\.\.)(?!\s?\.\s?\.)|\u2026/gu;
 const DASH_PATTERN = /[-\u2013\u2014]/gu;
 const EM_DASH_PATTERN = /\u2014/gu;
 

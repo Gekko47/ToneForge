@@ -11,6 +11,8 @@
 - Findings from different engines on one sentence are linked; none is merged or hidden.
 - First-run tips on Home, a [user guide](user-guide.md), a [calibration protocol](calibration-protocol.md) and
   recorded [performance figures](perf-baselines.md).
+- Checks that need no AI were read on published reports and corrected, so far fewer findings are wrong; some still
+  are ([test record](test-record.md), ADR-0191).
 - Not verified: Word host, live models, accuracy on real documents.
 
 ## Unreleased — Narrow-pane refactor: names, copy, stages, and sizing (2026-10-20)

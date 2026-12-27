@@ -16,6 +16,7 @@ import {
 } from "./capitalisationDefinitions";
 import { emitPhraseGroups } from "./capitalisationPhrases";
 import { STOP_WORDS } from "./capitalisationLexicon";
+import { titleRanges } from "./capitalisationTitles";
 import type { VariantScannerHitOptions } from "./types";
 
 export const DEFINED_GROUP_PREFIX = "capitalisation:defined:";
@@ -168,7 +169,7 @@ function prepareNodes(nodes: readonly DocumentNode[]): {
     prepared.push({
       nodeIndex,
       text,
-      ranges: sites.map((site) => ({ start: site.siteStart, end: site.siteEnd })),
+      ranges: sites.map((s) => ({ start: s.siteStart, end: s.siteEnd })).concat(titleRanges(text)),
       tokens: tokenizeWords(text),
     });
     sites.forEach((site) => {
@@ -194,6 +195,7 @@ interface CasingCounts {
   title: number;
   theTitle?: boolean;
   theLower?: boolean;
+  unlikeWord?: boolean;
 }
 
 function tokenMatch(
@@ -216,39 +218,82 @@ function tokenMatch(
   if (match === undefined || match.span === null) return false;
   const key = `${DEFINED_GROUP_PREFIX}${match.definition.normalized}`;
   const formId = termCasePattern(text.slice(match.span.start, match.span.end));
+  // Beside a defined "Project", "a project" is any project; "the project" is a slip.
+  const isGeneral =
+    match.definition.words.length === 1 &&
+    formId === "lower" &&
+    !follows(text, tokens, tokenIndex, /^(?:the|this|that|each|such|said)$/iu);
+  // “Higher-risk building” means …: the capital only opens the definition.
+  const { term } = match.definition;
+  const opensOnly =
+    formId === "lower" &&
+    // “Tranche 1” is one tranche of several.
+    (/\d/u.test(term) ||
+      (match.definition.words.length > 1 && term.slice(1) === term.slice(1).toLowerCase()));
+  // "Principal Designer" is another role than a defined “designer”.
+  const inLongerName =
+    match.definition.words.length === 1 &&
+    follows(text, tokens, tokenIndex, /^\p{Lu}\p{Ll}+$/u) &&
+    !follows(text, tokens, tokenIndex, /^(?:The|This|That|Each|Such|Said)$/u);
+  if (isGeneral || opensOnly || inLongerName || inCapitalsRun(text, tokens, tokenIndex))
+    return true;
   emit(nodeIndex, key, formId, match.span.start, match.span.end);
   ranges.push({ start: match.span.start, end: match.span.end });
   return true;
 }
 
-/**
- * Record a word written after "the".
- *
- * The determiner makes "the Board" and "the board" one noun, so a single use of
- * each is enough to compare them. A capital followed by another capital is part
- * of a longer name and is left out.
- */
-function noteDeterminer(
-  counts: CasingCounts,
-  formId: "upper" | "lower" | "title",
+const BESIDE = /^[ \t\u00a0]+$/u;
+/** "the Council for the Regions", where the noun ends a longer name. */
+const NAME_LEADS_IN = /\p{Lu}\p{L}+\s(?:of|for|and|to)\sthe\s$/u;
+/** "the Phase 2 report", "the Regulations (England)", "the Safety & Health Act". */
+const NAME_GOES_ON = /^[ \t\u00a0]*(?:[\d(&/-]|(?:of|and|for)\s+(?:the\s+)?\p{Lu}|\p{Lu})/u;
+
+function follows(
   text: string,
   tokens: readonly WordToken[],
   index: number,
-): void {
+  before: RegExp,
+): boolean {
   const previous = tokens[index - 1];
   const token = tokens[index];
-  if (formId === "upper" || previous === undefined || token === undefined) return;
-  if (previous.text.toLowerCase() !== "the") return;
-  if (!/^[ \t\u00a0]+$/u.test(text.slice(previous.end, token.start))) return;
-  if (formId === "lower") {
-    counts.theLower = true;
-    return;
-  }
-  const following = tokens[index + 1];
-  // "the Court of Appeal" is a name, whatever "the court" may be.
-  if (following?.text === "of" && /^\p{Lu}/u.test(tokens[index + 2]?.text ?? "")) return;
-  if (following === undefined || !/^\p{Lu}/u.test(following.text)) counts.theTitle = true;
+  if (previous === undefined || token === undefined || !before.test(previous.text)) return false;
+  return BESIDE.test(text.slice(previous.end, token.start));
 }
+
+/**
+ * Whether a word is a noun that stands alone after "the".
+ *
+ * The determiner makes "the Board" and "the board" one noun. Without it, or inside a longer
+ * name, a capital says nothing: "Building" in "Building Safety Act" is not "the building".
+ */
+function isTheNoun(text: string, tokens: readonly WordToken[], index: number): boolean {
+  const token = tokens[index];
+  if (token === undefined || !follows(text, tokens, index, /^the$/iu)) return false;
+  const before = text.slice(Math.max(0, token.start - 40), token.start);
+  if (/^\p{Lu}/u.test(token.text) && NAME_LEADS_IN.test(before)) return false;
+  return !NAME_GOES_ON.test(text.slice(token.end));
+}
+
+/** One word of "THE COSTS OF THE ARBITRATION": capitals there are a style, not a spelling. */
+function inCapitalsRun(text: string, tokens: readonly WordToken[], index: number): boolean {
+  const token = tokens[index];
+  if (token === undefined || wordCase(token.text) !== "upper") return false;
+  const isBeside = (other: WordToken | undefined): boolean =>
+    other !== undefined &&
+    wordCase(other.text) === "upper" &&
+    /^[\s,;:&'’"“”()-]*$/u.test(
+      text.slice(Math.min(other.end, token.end), Math.max(other.start, token.start)),
+    );
+  return isBeside(tokens[index - 1]) || isBeside(tokens[index + 1]);
+}
+
+const ROMAN = /^[ivxlcdm]+$/u;
+/** Small words that are also somebody's initials: "about us" is not the US. */
+const ALSO_A_WORD =
+  /^(?:am|us|it|or|no|in|is|as|at|an|of|on|to|do|go|he|we|me|my|so|if|be|by|up|co|id|pa|out|who|all|may|art|aid|set|act|arc|cat|map|fit|gas|hot|era|pop|rib|sap|tax|war|dr|mr|ms|mrs|st|jr|sr)$/u;
+/** In small letters, a long word is a word: "social justice" beside a body called JUSTICE. */
+const isPlainWord = (key: string, form: string): boolean =>
+  ALSO_A_WORD.test(key) || (form === "lower" && key.length > 4);
 
 function collectTokenGroups(
   prepared: readonly PreparedNode[],
@@ -298,42 +343,52 @@ function collectTokenGroups(
       if (token.text.length < 2) return;
       if (STOP_WORDS.has(key)) return;
       const formId = wordCase(token.text);
-      if (formId === "mixed") return;
+      if (formId === "mixed" || inCapitalsRun(text, tokens, tokenIndex)) return;
       let counts = countsByKey.get(key);
       if (counts === undefined) {
         counts = { upper: 0, lower: 0, title: 0 };
         countsByKey.set(key, counts);
       }
       counts[formId] += 1;
-      noteDeterminer(counts, formId, text, tokens, tokenIndex);
+      if (formId !== "upper" && !isPlainWord(key, formId)) counts.unlikeWord = true;
+      if (formId === "upper" || !isTheNoun(text, tokens, tokenIndex)) return;
+      if (formId === "title") counts.theTitle = true;
+      else counts.theLower = true;
     });
   });
 
   const candidateGroups = new Map<string, string>();
   countsByKey.forEach((counts, key) => {
-    const acronym = counts.upper >= 1 && counts.title + counts.lower >= 1 && key.length >= 2;
-    const recurring = counts.title >= 2 && counts.lower >= 2 && key.length >= 3;
+    // "FINAL" beside many uses of "final" is a word in capitals, not an acronym.
+    const other = counts.title + counts.lower;
+    const acronym =
+      counts.unlikeWord === true && counts.upper >= 2 && counts.upper >= other && !ROMAN.test(key);
     const split = counts.theTitle === true && counts.theLower === true;
-    if (!acronym && !recurring && !split) return;
+    if (!acronym && !split) return;
     candidateGroups.set(key, `${acronym ? ACRONYM_GROUP_PREFIX : RECURRING_GROUP_PREFIX}${key}`);
   });
   if (candidateGroups.size === 0) return;
 
   prepared.forEach(({ nodeIndex, text, ranges, tokens }) => {
-    tokens.forEach((token) => {
+    tokens.forEach((token, tokenIndex) => {
       // Few words are in a group, so that is asked before the slower questions.
       const groupKey = candidateGroups.get(token.text.toLowerCase());
       if (groupKey === undefined || token.text.length < 2) return;
       if (isSentenceInitial(text, token.start)) return;
       if (overlaps(ranges, token.start, token.end)) return;
       const formId = wordCase(token.text);
-      if (formId === "mixed") return;
+      if (formId === "mixed" || inCapitalsRun(text, tokens, tokenIndex)) return;
+      if (groupKey.startsWith(RECURRING_GROUP_PREFIX) && !isTheNoun(text, tokens, tokenIndex)) {
+        return;
+      }
+      if (groupKey.startsWith(ACRONYM_GROUP_PREFIX) && formId !== "upper") {
+        if (isPlainWord(token.text.toLowerCase(), formId)) return;
+      }
       emit(nodeIndex, groupKey, formId, token.start, token.end);
     });
   });
 }
 
-/** Collect every capitalisation occurrence for one examined document. */
 export function scanCapitalisationText(
   nodes: readonly DocumentNode[],
   emit: CapitalisationEmit,

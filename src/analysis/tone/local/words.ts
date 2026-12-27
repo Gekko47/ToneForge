@@ -123,7 +123,7 @@ export const COURT_ADDRESSED =
 
 /** "Clearly marked" describes a mark; "clearly wrong" argues. */
 export const PLAIN_MANNER =
-  /^\s+(?:and\s+\w+\s+)?(?:marked|labelled|visible|legible|identif\w+|defined|stated|states|set out|sets out|show\w*|written|drawn|numbered|distinguish\w*|separat\w+|recorded|records|audible|readable|signed|seen|see|described|expressed|displayed|indicated|heard)\b/i;
+  /^\s+(?:and\s+\w+\s+)?(?:demonstrat\w+|detail\w*|known|acknowledg\w+|communicat\w+|explain\w*|understood|document\w*|articulat\w+|allocat\w+|assign\w*|specif\w+|marked|labelled|visible|legible|identif\w+|defined|stated|states|set out|sets out|show\w*|written|drawn|numbered|distinguish\w*|separat\w+|recorded|records|audible|readable|signed|seen|see|described|expressed|displayed|indicated|heard)\b/i;
 export const COMPARED_MANNER = /\b(?:more|less|as|not|so|how|too|very|less than|most)\s+$/i;
 /** "Of course" and "with respect" have plain uses. */
 export const PLAIN_USES: Readonly<Record<string, RegExp>> = {
@@ -131,6 +131,8 @@ export const PLAIN_USES: Readonly<Record<string, RegExp>> = {
   "i submit": /^\s+(?:this|the|my|a|an|these)\s+(?:\w+\s+)?(?:report|invoice|document|statement)/i,
   "of course": /^\s+(?:of|correction|work|\d)\b/i,
   incredibly: /^$/,
+  // A document put in, not a point argued: "it is submitted to the regulator".
+  "it is submitted": /^\s+(?:to|for|by|with|in|on|at|before|after|and|as|electronically|online)\b/i,
   "must fail": /^\s+(?:safe|before|at)\b/i,
 };
 
@@ -148,10 +150,11 @@ export const LEGAL_CONCLUSIONS: readonly RegExp[] = [
   /\b(?:un|)lawfully?\s+terminat\w+|\bwrongful(?:ly)?\s+terminat\w+|\bunlawful(?:ly)?\b/gi,
   /\b(?:did|does|do|has|have) not (?:comply|complied) with\s+(?:its|their|his|her|the|any)\s+(?:\w+\s+)?(?:obligations?|dut(?:y|ies)|contract|agreement)\b/gi,
   /\bow(?:ed|es)\s+(?:[^.,;]{1,40}\s+)?(?:a|the|no)\s+(?:\w+\s+)?duty\b/gi,
-  /\blawful(?:ly)?\b|\blegally\s+\w+/gi,
+  /\blegally\s+(?:liable|responsible|obliged|bound|entitled|culpable|at fault)\b/gi,
+  /\b(?:was|were|is|are|acted)\s+(?:not\s+)?lawful(?:ly)?\b|\blawfully\s+\w+ed\b/gi,
   /\bfail(?:ed|s|ure)\s+(?:in|to (?:meet|discharge|comply with|perform))\s+(?:its|their|his|her|the|a)\s+(?:\w+\s+)?(?:duty|duties|obligations?)\b/gi,
   /\b(?:broke|broken|breaks)\s+(?:the\s+)?(?:terms?|contract|agreement|law)\b/gi,
-  /\b(?:must|should|has to|have to|is bound to|ought to)\s+(?:\w+\s+)?(?:pay|compensate|indemnify|reimburse)\b/gi,
+  /\b(?:must|should|has to|have to|is bound to|ought to)\s+(?:\w+\s+)?(?:pay(?! (?:\w+ )?(?:attention|regard|heed)\b)|compensate(?! for\b)|indemnify|reimburse)\b/gi,
   /\bliability\s+(?:for\s+[^.,;]{1,40}\s+)?(?:rests|lies|falls|is with|attaches)\b/gi,
   /\bfraudulent(?:ly)?\b|\bdishonest(?:ly)?\b/gi,
   /\bentitled to (?:damages|terminate|rescind|repudiate|reject|cancel|withhold|suspend|recover|refuse|claim)\b/gi,
@@ -160,4 +163,4 @@ export const LEGAL_CONCLUSIONS: readonly RegExp[] = [
 
 /** The sentence leaves the point to the court, or puts it as a condition. */
 export const LEAVES_TO_COURT =
-  /\b(?:matter|question|issue)s?\b[^.]{0,40}\bfor the (?:court|tribunal|judge|arbitrator|adjudicator|parties|lawyers)\b|\bnot for me\b|\bI (?:express|offer|give|have) no (?:view|opinion|comment)\b|\bI (?:do|am) not (?:comment|express|asked)\b|\bif\b|\bliability period\b|\blimited liability\b/i;
+  /\b(?:matter|question|issue)s?\b[^.]{0,40}\bfor the (?:court|tribunal|judge|arbitrator|adjudicator|parties|lawyers)\b|\bnot for me\b|\bI (?:express|offer|give|have) no (?:view|opinion|comment)\b|\bI (?:do|am) not (?:comment|express|asked)\b|\bif\b|\balleged(?:ly)?\b|\bwould (?:not )?have been\b|\b(?:would|could|might|may)\s+(?:not\s+)?(?:be|constitute|amount to)\b|\bliability period\b|\blimited liability\b/i;

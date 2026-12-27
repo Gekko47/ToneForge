@@ -63,6 +63,16 @@ function run(entries: readonly Entry[], variants?: StyleProfileVariants) {
 }
 
 describe("configured usage conventions", () => {
+  it.each([
+    ["I gave a talk, Harbour Update: What’s the Next Tide?, in 2019.", 0],
+    ["She wrote Why a Harbour Isn’t a Port in 2019.", 0],
+    ["What’s the cause? It isn’t clear.", 2],
+    ["In 2019 I’m told Harbour Works paid.", 1],
+  ])("leaves the title of another work alone: %s", (text, count) => {
+    const found = run([{ text }], { usage: { contractions: "avoid" } });
+    expect(found).toHaveLength(count);
+  });
+
   it("is inert when every toggle is unspecified or explicitly allowed", () => {
     expect(resolveVariants({ variants: {} }).usage).toEqual({
       contractions: "unspecified",

@@ -1,8 +1,7 @@
 /** What a note is for, decided from its words alone. */
+import { followsAnotherDocument, isExternalReference } from "../otherDocuments";
 import {
   REFERENCE_WORD_RE,
-  followsAnotherDocument,
-  isExternalReference,
   parseReferenceLabel,
   parseReferenceRange,
   referenceWordInfo,

@@ -25,15 +25,15 @@ const JUDGEMENTS: readonly RegExp[] = [
     "i",
   ),
   /\b(?:unreasonable|inadequate|excessive|unjustified|unrealistic|poor|substandard|careless)\s+(?:design|workmanship|planning|supervision|management|detailing|allowance|rates?|programme|quality|coordination|resourcing)\b/i,
-  /\bcaused\b(?!\s+by\s+(?:a |an |the )?(?:heavy |high |severe )?(?:weather|storm|rain|flood|fire|wind|lightning))/i,
+  /(?<!\bnot (?:yet )?)\bcaused\b(?! (?:by|to) \w+ing\b)(?!\s+by\s+(?:a |an |the )?(?:heavy |high |severe )?(?:weather|storm|rain|flood|fire|wind|lightning))/i,
   /\b(?:main|principal|primary|real|effective|sole|root|dominant|true|likely|probable|only) (?:cause|reason)\b|\b(?:is|was|are|were) the (?:cause|result|consequence) of\b/i,
   /\b(?:attributable|down) to\b|\b(?:is|was|were|are) (?:largely |mainly |entirely |solely |partly )?due to (?:the|an?|its|their|his|her|poor|late|lack|insufficient|inadequate)\b|\bresulted from\b|\bbrought about by\b|\b(?:stems?|stemmed|arose|arises?) from\b|\bthe (?:\w+ )?reason (?:that|why|for)\b/i,
   /\bresponsible for (?:the |this |that |these |all )?(?:\w+ )?(?:delay|delays|defects?|damage|failure|loss|overrun|cracks?|cracking|leak|errors?)\b/i,
-  /\b(?:should|ought to|need not|could) (?:not |never )?have\b(?!\s+(?:started|finished|been (?:issued|completed|received|delivered)) (?:on|by)\b)/i,
+  /\b(?:should|ought to|need not|could easily|could and should|could not|could(?= have been (?:\w+ly )?(?:avoided|prevented|reduced|mitigated|finished|completed|saved|foreseen))) (?:not |never )?have\b(?!\s+(?:started|finished|been (?:issued|completed|received|delivered)) (?:on|by)\b)/i,
   /\b(?:failed|broke|leaked|cracked|collapsed|stopped|overran|happened|occurred|came about|was late|were late)\b[^.;]{0,30}\bbecause\b/i,
   /\b(?:fell|falls|fall) short of\b|\b(?:no|without) (?:proper |good )?(?:basis|justification|excuse)\b/i,
   /\bfailed to (?:take|provide|plan|manage|check|warn|notify|coordinate|supervise|act|allow|consider|mitigate|give|make|issue|follow)\b/i,
-  /\bwould (?:not |never |still |otherwise )?have\b(?! been (?:about |around |some )?[£$€]?\d)/i,
+  /\b(?:but for|otherwise|without|had|better|competent|proper|earlier)\b[^.;]{0,80}\bwould (?:not |never |still |otherwise )?have\b(?! been (?:about |around |some )?[£$€]?\d)|\bwould otherwise have\b/i,
   /\b(?:late|delay|slow|short|shortage|lack|failure|absence|change|poor|early)\w*\b[^.;]{0,50}\b(?:delayed|pushed|forced|led to|prevented|prolonged|held up|contributed to|drove|meant that)\b/i,
   /\b(?:better|proper|competent) (?:planning|management|supervision|workmanship|contractor|design)\b/i,
 ];
@@ -46,7 +46,22 @@ const SOURCED =
 const CITED =
   /\b(?:exhibit|figure|table|photograph|appendix)\s+[A-Z\d]|\b(?:records?|logs?|results?) shows?\b/i;
 
+/** A rule, a condition or what happens in general is not a verdict on these events. */
+const GENERAL =
+  /\b(?:if|unless|whether|where|whenever|might|must|shall|can|will|would (?:not )?be|typically|generally|usually|normally|often|in general|in such cases|requir(?:es|ed|ing|ements?)|depends?|intended to|designed to)\b/i;
+const MAY = /\bmay\b/;
+/** Joint authors, and a line of a reading list. */
+const OURS_OR_CITED =
+  /\b[Ww]e (?:find|consider|conclude|believe|think|agree|disagree|understand|estimate)\b|\b[Ii]n our (?:view|opinion)\b|\b(?:[Cc]ourt|[Tt]ribunal|[Jj]udge|[Aa]rbitrator|[Aa]djudicator|Board) (?:\w+ )?(?:held|found|ruled|decided|concluded|determined)\b|\bstatutes?\b|\bJustice \p{Lu}|\.{5}|\bJournal\b|https?:|\bet al\b/u;
+/** What was, or should have been: a verdict looks back. */
+const LOOKS_BACK =
+  /\b(?:was|were|did|had|caused|failed|fell|resulted|stemmed|arose|delayed|prevented|forced|led|contributed|pushed|prolonged|overran|broke|leaked|cracked|collapsed|managed|planned|supervised|performed|executed|resourced|handled)\b|\b(?:should|ought to|could|need|would) (?:not |never )?have\b/i;
+const FAULT =
+  /\b(?:is|are) (?:\w+ly )?(?:to blame|at fault|responsible for|defective|inadequate|excessive|unreasonable|unrealistic|unsafe|substandard|wrong|incorrect|overstated|understated|inflated|exaggerated|the (?:cause|result|consequence) of|due to)\b|\b(?:main|principal|primary|real|root|dominant|true|likely|probable) cause\b|\b(?:far|much) too\b|\bstems? from\b/i;
+
 const judgementIn = (text: string): RegExpExecArray | null => {
+  if ([GENERAL, MAY, OURS_OR_CITED].some((pattern) => pattern.test(text))) return null;
+  if (!(LOOKS_BACK.test(text) || FAULT.test(text))) return null;
   for (const pattern of JUDGEMENTS) {
     const found = pattern.exec(text);
     if (found !== null) return found;

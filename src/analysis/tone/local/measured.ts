@@ -14,13 +14,15 @@ import type { SectionPurpose } from "./voice";
 
 /**
  * What code measures well enough to raise with nobody to give a second opinion.
+ * Certainty, qualification and doubt (T5, T6, T8) are left out: on real reports they
+ * follow the subject of a passage, and almost every shift they gave was not one.
  * Voice (T2) is left out: a factual section is rightly impersonal, and a change from
  * "I" to "we" is found between paragraphs.
  */
-const RAISED: ReadonlySet<ToneDimensionId> = new Set(["T3", "T5", "T6", "T8", "T15"]);
+const RAISED: ReadonlySet<ToneDimensionId> = new Set(["T3", "T15"]);
 
-/** One word can move a measurement, so one sentence is not enough to show a shift. */
-const MIN_EXAMPLES = 2;
+/** One word can move a measurement, so one or two sentences are not enough to show a shift. */
+const MIN_EXAMPLES = 3;
 
 export interface MeasuredInput {
   readonly segments: readonly ToneSegment[];

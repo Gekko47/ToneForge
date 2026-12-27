@@ -35,6 +35,7 @@ import type {
 } from "../core/domain/StyleProfile";
 import { DATE_SHAPE_LABELS, LOCALE_DATE_SHAPES } from "../core/domain/StyleProfile";
 import { isIdentifierRangeContext } from "../shared/utils/rangeContext";
+import { isColumnSymbol, mayBeDate, unpairedMarks } from "../shared/utils/marks";
 import { MONTH_NAMES, monthNumber } from "../shared/utils/text";
 /** A heading, used to resolve a rule scoped to one section. */
 export interface SectionMark {
@@ -1489,9 +1490,8 @@ export function findDateIssues(options: LanguageCheckOptions): Finding[] {
     /\b\d{4}[-/.]\d{1,2}[-/.]\d{1,2}\b|\b\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\b|\b\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}\b/gu;
 
   [...text.matchAll(dateLike)].forEach((match) => {
-    const start = match.index;
-    const found = match[0];
-    if (start === undefined || found === undefined) return;
+    const { index: start, 0: found } = match;
+    if (start === undefined || !mayBeDate(text, start, start + found.length)) return;
     const shape = describeDateShape(found);
     if (shape === preferred.id) return;
 
@@ -1567,7 +1567,10 @@ export function findCurrencyIssues(options: LanguageCheckOptions): Finding[] {
   if (currency.representation === "symbol") {
     // Built from `CURRENCY_CODES`, the same constant the magnitude marker reads
     // (E5, GA-8), so the two code lists cannot diverge.
-    const writtenAsCode = new RegExp(`(?<!\\p{L})\\d[\\d.,\\s]*\\s?(?:${CURRENCY_CODES})\\b`, "gu");
+    const writtenAsCode = new RegExp(
+      `(?<![\\p{L}\\d.,${CURRENCY_SYMBOL_CHARS}])\\d+(?:[.,]\\d+|[ \\u00a0]\\d{3})*\\s?(?:${CODES_WITH_SYMBOL})\\b(?!\\s*\\d)`,
+      "gu",
+    );
     [...text.matchAll(writtenAsCode)].forEach((match) => {
       const start = match.index;
       if (start === undefined) return;
@@ -1641,7 +1644,9 @@ export function findCurrencyIssues(options: LanguageCheckOptions): Finding[] {
     text,
     /\d+(?:[.,]\d+)*/gu,
     symbolBefore,
-  ).map((gap) => ({ ...gap, wantsSpace: symbolWantsSpace }));
+  )
+    .filter((gap) => !isColumnSymbol(text, gap.start, gap.end))
+    .map((gap) => ({ ...gap, wantsSpace: symbolWantsSpace }));
   const codeAfter = new RegExp(`(\\d[\\d.,]*)([ \\t]*)(?=(?:${CURRENCY_CODES})\\b)`, "gu");
   [...text.matchAll(codeAfter)].forEach((match) => {
     const amount = match[1] ?? "";
@@ -1649,7 +1654,7 @@ export function findCurrencyIssues(options: LanguageCheckOptions): Finding[] {
     const start = (match.index ?? 0) + amount.length;
     spacingGaps.push({ start, end: start + gap.length, wantsSpace: true });
   });
-  const codeBefore = new RegExp(`(?:${CURRENCY_CODES})([ \\t]*)(?=\\d)`, "gu");
+  const codeBefore = new RegExp(`(?<!\\p{L})(?:${CURRENCY_CODES})([ \\t]*)(?=\\d)`, "gu");
   [...text.matchAll(codeBefore)].forEach((match) => {
     const gap = match[1] ?? "";
     const start = (match.index ?? 0) + match[0].length - gap.length;
@@ -1771,6 +1776,8 @@ const CURRENCY_CODES =
  * `R` of an ordinary word would match. `R$` is added only where a symbol *group*
  * is built.
  */
+/** The others have no symbol to write instead. */
+const CODES_WITH_SYMBOL = "USD|GBP|EUR|JPY|CNY|INR|KRW|BRL|ZAR";
 const CURRENCY_SYMBOL_CHARS = "$£€¥₹₩";
 
 /** The currency symbol group: single characters plus the `R$` compound. */
@@ -2104,13 +2111,6 @@ export function findTimeIssues(options: LanguageCheckOptions): Finding[] {
   return findings.sort((left, right) => left.range.start - right.range.start);
 }
 
-/** Every offset in a line at which one of the glyphs occurs. */
-function glyphOffsets(line: string, glyphs: readonly string[]): number[] {
-  if (glyphs.length === 0) return [];
-  const pattern = new RegExp(glyphs.map(escapeRegExp).join("|"), "gu");
-  return [...line.matchAll(pattern)].map((match) => match.index ?? 0);
-}
-
 /**
  * A8 — delimiter pairing.
  *
@@ -2142,11 +2142,10 @@ export function findDelimiterPairingIssues(options: LanguageCheckOptions): Findi
   const findings: Finding[] = [];
 
   let lineStart = 0;
-  text.split(/[\n\r\v]/).forEach((line) => {
+  text.split(/[\n\r\v]/).forEach((line, index, lines) => {
     checks.forEach(([glyphs, label]) => {
-      const offsets = glyphOffsets(line, glyphs);
-      if (offsets.length % 2 === 0) return;
-      const first = offsets[0] ?? 0;
+      const [first] = unpairedMarks(line, glyphs, lines[index + 1]);
+      if (first === undefined) return;
       findings.push(
         makeFinding({
           category: "language.delimiterPairing",

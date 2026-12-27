@@ -154,10 +154,9 @@ describe("number, date, time and range mixing", () => {
     expect(hyphen[0]?.expected).toBe("50–60");
     expect(hyphen[0]?.deterministic?.groupKey).toBe("numbers:range");
 
-    const worded = run("Ranges are 10–20, 30–40 and 50 to 60.", {}, { profileFree: true });
-    expect(worded).toHaveLength(1);
-    expect(worded[0]?.actual).toBe("50 to 60");
-    expect(worded[0]?.expected).toBe("50 – 60");
+    // "to" is how a sentence says it, and a falling pair is not a range.
+    expect(run("Ranges are 10–20, 30–40 and 50 to 60.", {}, { profileFree: true })).toEqual([]);
+    expect(run("Ranges are 10–20, 30–40 and 90-60.", {}, { profileFree: true })).toEqual([]);
 
     expect(run("Ranges are 10–20 and 30–40.", {}, { profileFree: true })).toEqual([]);
   });
@@ -308,12 +307,26 @@ describe("number, date, time and range mixing", () => {
   });
 
   it("reports minority ordinal forms", () => {
-    const findings = run("Placements are 1st, 2nd and third.");
+    const findings = run("Take the 1st, the 2nd and the third.");
     expect(findings).toHaveLength(1);
     expect(findings[0]?.actual).toBe("third");
     expect(findings[0]?.expected).toBe("3rd");
     expect(findings[0]?.deterministic?.groupKey).toBe("numbers:ordinal");
-    expect(run("Placements are 1st and 2nd.")).toEqual([]);
+    expect(run("Take the 1st and the 2nd.")).toEqual([]);
+  });
+
+  it.each([
+    "See 3.3.94 and 1.1.10. It opened on 25/12/2026.",
+    "It opened on 29/10/2023 and closed on 04/11/2023.",
+    "The sum of 10,800 rose from 1000 by 12,400.",
+    "The catch was 8.475 tonnes of 10,800 and 12,400 sold.",
+    "Rows 600 900 and 65 43 126 follow 10,800 and 12,400.",
+    "Order 25000 and drawing 30200 cost 10,800 and 12,400.",
+    "We first tested the 25th sample on the 1st of May.",
+    "In real 2011 dollars the cost is $40 and $50.",
+    "Call +1.212.789.3681 about the 10,800 and 12,400.",
+  ])("reads no mixed convention in: %s", (text) => {
+    expect(run(text, {}, { profileFree: true })).toEqual([]);
   });
 
   it("excludes years, identifiers, dates and times from separator and range scans", () => {
@@ -344,8 +357,8 @@ describe("number variant adapter round trip", () => {
   it("renders exact targets and reports manual targets", () => {
     const problems = roundTripCheck(NUMBER_DATE_ADAPTER, [
       {
-        text: "3000.00",
-        occurrence: occurrenceIn("3000.00", "numbers:separator-thousands", "none"),
+        text: "30000.00 was paid",
+        occurrence: occurrenceIn("30000.00 was paid", "numbers:separator-thousands", "none"),
         targetFormId: "comma",
       },
       {
@@ -381,7 +394,7 @@ describe("number variant adapter round trip", () => {
       {
         text: "10–20",
         occurrence: occurrenceIn("10–20", "numbers:range", "en-dash"),
-        targetFormId: "to",
+        targetFormId: "hyphen",
       },
       {
         text: "50%",
@@ -394,13 +407,13 @@ describe("number variant adapter round trip", () => {
         targetFormId: "unspaced",
       },
       {
-        text: "1st",
-        occurrence: occurrenceIn("1st", "numbers:ordinal", "numeric-ordinal"),
+        text: "the 1st",
+        occurrence: occurrenceIn("the 1st", "numbers:ordinal", "numeric-ordinal"),
         targetFormId: "word-ordinal",
       },
       {
-        text: "third",
-        occurrence: occurrenceIn("third", "numbers:ordinal", "word-ordinal"),
+        text: "the third",
+        occurrence: occurrenceIn("the third", "numbers:ordinal", "word-ordinal"),
         targetFormId: "numeric-ordinal",
       },
       {
@@ -419,12 +432,6 @@ describe("number variant adapter round trip", () => {
         text: "1,234.56",
         occurrence: occurrenceIn("1,234.56", "numbers:separator-thousands", "comma"),
         targetFormId: "dot",
-        expectManual: true,
-      },
-      {
-        text: "21st",
-        occurrence: occurrenceIn("21st", "numbers:ordinal", "numeric-ordinal"),
-        targetFormId: "word-ordinal",
         expectManual: true,
       },
     ]);

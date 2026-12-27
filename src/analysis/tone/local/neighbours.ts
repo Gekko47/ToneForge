@@ -24,6 +24,12 @@ const SHOWN_MARKS = 3;
 
 /** "Never" and "proved" are as often facts as emphasis. */
 const FACTUAL_BOOSTERS = new Set(["never", "always", "prove", "proves", "proven", "proved"]);
+/** Plain words of careful prose; two of them are not heat, nor speech. */
+const MILD = new Set(
+  "very particularly highly actually things thing really quite especially extremely significantly substantially considerably strongly entirely completely fully".split(
+    " ",
+  ),
+);
 const LOADED = new Set(LOADED_WORDS.flat().map((word) => word.toLowerCase()));
 
 const QUALITIES = ["informal", "firm", "hedged", "heated", "we", "author"] as const;
@@ -39,6 +45,7 @@ interface Paragraph {
 
 function qualityOf(hit: MarkerHit): Quality | "I" | null {
   if (LOADED.has(hit.word)) return hit.classId === "boosters" ? "firm" : "heated";
+  if (MILD.has(hit.word)) return null;
   switch (hit.classId) {
     case "contractions":
     case "colloquialisms":
@@ -133,8 +140,12 @@ const TEXT: Readonly<Record<Quality, { headline: string; summary: string; why: s
   },
 };
 
+/** "You" alone may quote a rule or address the reader of a guide. */
+const isPlainYou = ({ text }: Mark): boolean => /^you(?:r|rs|rself)?$/i.test(text);
+
 const has = (paragraph: Paragraph, quality: Quality): boolean =>
-  paragraph.marks[quality].length >= (quality === "author" ? 1 : MIN_MARKS);
+  paragraph.marks[quality].length >= (quality === "author" ? 1 : MIN_MARKS) &&
+  !(quality === "informal" && paragraph.marks.informal.every(isPlainYou));
 
 /** Whether `one` has the quality and `other`, beside it, plainly has not. */
 function jumps(one: Paragraph, other: Paragraph, quality: Quality): boolean {

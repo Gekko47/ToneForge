@@ -80,7 +80,13 @@ function titled(entry: PhraseText): Phrase[] {
     // "The Project Manager" opens a sentence; the role starts at the second word.
     const lead = length > 2 && STOP_WORDS.has(tokens[at]?.text.toLowerCase() ?? "") ? 1 : 0;
     const size = length - lead;
-    const phrase = size >= 2 && size <= LONGEST ? phraseAt(entry, at + lead, size, TITLE) : null;
+    const end = tokens[at + length - 1]?.end ?? text.length;
+    // "the Building Regulations 2010" and "the Fire Safety (England) Regulations" are titles.
+    const goesOn = /^[ \u00a0]*(?:[\d(&/-]|(?:of|and|for)\s+(?:the\s+)?\p{Lu})/u.test(
+      text.slice(end),
+    );
+    const phrase =
+      !goesOn && size >= 2 && size <= LONGEST ? phraseAt(entry, at + lead, size, TITLE) : null;
     if (phrase !== null) found.push(phrase);
     at += Math.max(length, 1);
   }
@@ -114,11 +120,10 @@ export function emitPhraseGroups(entries: readonly PhraseText[], emit: Capitalis
   );
 
   seen.forEach((list, key) => {
-    const written = (form: Phrase["form"]) => list.filter(({ phrase }) => phrase.form === form);
-    const [title, lower] = [written("title"), written("lower")];
-    const named = [title, lower].every((uses) => uses.some(({ phrase }) => phrase.determined));
-    if (!named && (title.length < 2 || lower.length < 2)) return;
-    list.forEach(({ entry, phrase }) => {
+    // "fire safety" describes; "the Project Manager" names. Only names are compared.
+    const named = list.filter(({ phrase }) => phrase.determined);
+    if (new Set(named.map(({ phrase }) => phrase.form)).size < 2) return;
+    named.forEach(({ entry, phrase }) => {
       const { start, end, form } = phrase;
       emit(entry.nodeIndex, `${PHRASE_GROUP_PREFIX}${key}`, form, start, end);
       entry.ranges.push({ start, end });

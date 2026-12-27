@@ -6,8 +6,8 @@
  * heading, caption and body paragraph nodes are classified; other node types
  * are excluded with a reason. Nodes without a usable `sourceRange` are counted
  * unsupported and never guessed. Quoted ranges (`quotationsByNode`), nodes
- * outside governance and references followed within three tokens by `of the`,
- * `of <Capitalised>` or `in the <Capitalised>` are exempt. Missing targets are
+ * outside governance and references that name another document on either side
+ * (`otherDocuments.ts`) are exempt. Missing targets are
  * always `possible_inconsistency` because numbering may be auto-generated;
  * quoted, protected, external and field-code/auto-numbered limits are recorded
  * in the exported coverage result. Findings are report-only and never
@@ -16,12 +16,11 @@
 import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
 import { excludedFromConsistency, quotationsByNode } from "../protection";
 import { parseNumberLabel } from "./numberLabels";
+import { followsAnotherDocument, isExternalReference } from "./otherDocuments";
 import {
   REFERENCE_WORD_RE,
   SUPPORTED_NODE_TYPES,
   extractTarget,
-  followsAnotherDocument,
-  isExternalReference,
   overlaps,
   overlapsQuoted,
   parseReferenceLabel,
@@ -30,6 +29,7 @@ import {
   referenceWordInfo,
   sourceSpan,
   startsAppendix,
+  typedParagraphNumber,
   type ReferenceLabel,
   type Span,
 } from "./referencePatterns";
@@ -63,7 +63,7 @@ export function scanInternalReferences(
   const quotations = quotationsByNode(examinedNodes);
   const targets: TargetRecord[] = [];
   const references: ReferenceRecord[] = [];
-  const automatic: AutomaticTargets = { labels: new Set(), highest: 0 };
+  const automatic: AutomaticTargets = { labels: new Set(), highest: 0, typed: new Set() };
   let part = 0;
   const excluded = new Map<string, { nodeType: string; count: number; reason: string }>();
   let supportedNodes = 0;
@@ -109,6 +109,8 @@ export function scanInternalReferences(
       automatic.labels.add(shown.display.toLowerCase());
       automatic.highest = Math.max(automatic.highest, Number.parseInt(shown.display, 10) || 0);
     }
+    const typed = type === "heading" || type === "caption" ? null : typedParagraphNumber(text);
+    if (typed !== null) automatic.typed.add(typed);
     if (type === "heading" || type === "caption") {
       const target = extractTarget(type, text);
       if (target === null) {
@@ -143,7 +145,8 @@ export function scanInternalReferences(
         exemptQuotedOccurrences += 1;
         return;
       }
-      if (isExternalReference(text, end)) {
+      const namesAnotherDocument = followsAnotherDocument(text, wordStart);
+      if (namesAnotherDocument || isExternalReference(text, end)) {
         exemptExternalReferences += 1;
         return;
       }
@@ -155,7 +158,6 @@ export function scanInternalReferences(
         documentStart: span.start + wordStart,
         documentEnd: span.start + end,
         evidence: text.slice(wordStart, end),
-        namesAnotherDocument: followsAnotherDocument(text, wordStart),
       });
     });
   });
