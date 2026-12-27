@@ -23,8 +23,8 @@ findings → labels, grouping → coverage gate
 3. `actionable: false` produces no change. Do not invent one to improve a count.
 4. A conflict, stale plan, failed precondition or protected range is an explicit
    refusal with a reason: never a silent skip, and never "the rest succeeded".
-5. Incomplete coverage is stated, and blocks full-document claims. The verdict comes
-   from `src/taskpane/coverageVerdict.ts`; do not derive it again elsewhere.
+5. Incomplete coverage is stated, and blocks full-document claims. The wording
+   comes from `src/taskpane/workspace/checkedFacts.ts`; do not derive it again elsewhere.
 6. Mutation and verification are separate outcomes. Success is announced after
    readback.
 7. Group names come from `src/taskpane/findingLabels.ts`, not from a category string.

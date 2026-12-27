@@ -26,6 +26,7 @@ import {
   writeVariantValue,
   type StyleProfileVariants,
 } from "../../core/domain/StyleProfileVariants";
+import { explained } from "./common/explained";
 import {
   VARIANT_SETTING_DESCRIPTORS,
   type VariantSettingDescriptor,
@@ -63,7 +64,7 @@ function ToggleSetting({
   const current = readVariantValue(value, descriptor);
   const checked = typeof current === "boolean" ? current : descriptor.defaultValue;
   return (
-    <Field label={descriptor.label} hint={descriptor.help}>
+    <Field label={explained(descriptor.label, descriptor.help)}>
       <Switch
         aria-label={descriptor.label}
         checked={checked}
@@ -87,7 +88,7 @@ function SelectSetting({
   const selectedLabel =
     descriptor.options.find((option) => option.value === selectedValue)?.label ?? selectedValue;
   return (
-    <Field label={descriptor.label} hint={descriptor.help}>
+    <Field label={explained(descriptor.label, descriptor.help)}>
       <Dropdown
         aria-label={descriptor.label}
         value={selectedLabel}

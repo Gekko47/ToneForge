@@ -77,8 +77,7 @@ export interface FluentV9ProviderProps {
  *
  * It also owns the theme *preference* (light/dark/system) and the reduced-motion
  * preference. The `tf-theme-dark`/`tf-theme-light` classes are applied to
- * `documentElement` so the stylesheet's `--tf-*` tokens — still used by
- * not-yet-migrated components — flip with the theme.
+ * `documentElement` so the browser draws its own parts, such as scrollbars, to match.
  *
  * `applyStylesToPortals={false}` is load-bearing. A v9 `Dropdown`/`Combobox`
  * renders its listbox through a `Portal` whose mount node is created in

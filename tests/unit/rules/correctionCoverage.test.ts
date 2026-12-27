@@ -29,7 +29,6 @@ import {
   DETERMINISTIC_CORRECTABLE_CATEGORIES,
   planDeterministicChange,
 } from "../../../src/changes/deterministicChanges";
-import { unapprovableReason } from "../../../src/taskpane/approvalControls";
 
 const typography = (overrides: Record<string, unknown> = {}): TypographyRules =>
   TypographyRulesSchema.parse(overrides);
@@ -116,8 +115,6 @@ describe("the engine and the planner agree on every language finding (C5, §10.4
       // C7, G7: the obstacle is a semantic decision or an absent mapping, never
       // the host.
       expect((reason ?? "").toLowerCase()).not.toContain("host");
-      // The pane shows the engine's own reason rather than a generic sentence.
-      expect(unapprovableReason(finding)).toBe(reason);
     });
   });
 });

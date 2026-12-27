@@ -28,16 +28,17 @@ can be done next, and where focus goes. A state with no next step is unfinished.
 
 ## Building blocks
 
-| Need                               | Use                                                                                     |
-| ---------------------------------- | --------------------------------------------------------------------------------------- |
-| Theme                              | `src/taskpane/theme/FluentV9Provider.tsx`, once at the root                             |
-| Styles                             | `makeStyles` with Fluent `tokens`; semantic colours from `src/taskpane/theme/tokens.ts` |
-| Icons                              | `src/taskpane/theme/icons.ts` only                                                      |
-| Status, loading, error, disclosure | `StatusBadge`, `LoadingState`, `ErrorState`, `DisclosurePanel`                          |
-| Commit bar, confirmation           | `StickyActionBar`, `useConfirmDialog`                                                   |
-| Page frame and title               | `PageContainer`, `PaneHeader` in `src/taskpane/shell/`                                  |
-| Speaking an outcome                | `src/taskpane/shell/announcementContext.tsx`, the pane's one live region                |
-| Places, tabs and page titles       | `src/taskpane/routes.ts`                                                                |
+| Need                                   | Use                                                                                     |
+| -------------------------------------- | --------------------------------------------------------------------------------------- |
+| Theme                                  | `src/taskpane/theme/FluentV9Provider.tsx`, once at the root                             |
+| Styles                                 | `makeStyles` with Fluent `tokens`; semantic colours from `src/taskpane/theme/tokens.ts` |
+| Icons                                  | `src/taskpane/theme/icons.ts` only                                                      |
+| Status, loading, error, disclosure     | `StatusBadge`, `LoadingState`, `ErrorState`, `DisclosurePanel`                          |
+| Icon-only button, optional explanation | `IconButton`, `explained()`                                                             |
+| Commit bar, confirmation               | `StickyActionBar`, `useConfirmDialog`                                                   |
+| Page frame and title                   | `PageContainer`, `PaneHeader` in `src/taskpane/shell/`                                  |
+| Speaking an outcome                    | `src/taskpane/shell/announcementContext.tsx`, the pane's one live region                |
+| Places, tabs and page titles           | `src/taskpane/routes.ts`                                                                |
 
 Shared components are exported from `src/taskpane/components/common/index.ts`. Check
 there and in `src/taskpane/workspace/components/` before creating one.

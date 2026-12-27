@@ -90,20 +90,15 @@ describe("the native-control marker is gone", () => {
   it("the focus-visible rule remains, unscoped", () => {
     const css = readStylesheet();
     expect(css).toContain("button:focus-visible");
-    expect(css).toContain("outline: 2px solid var(--tf-accent)");
+    expect(css).toContain("outline: 2px solid var(--colorBrandForeground1)");
   });
 });
 
 describe("high-contrast support (spec §50 criterion 29)", () => {
-  it("maps the residual --tf-* surfaces to system colours under forced-colors", () => {
+  it("marks the place you are at with a border, because shadows and tints are removed", () => {
     const css = readStylesheet();
-    // Fluent components honour forced-colors themselves; the hand-authored
-    // `--tf-*` surfaces do not, so one block must redefine them to system
-    // colours or the pane keeps its light/dark values in Windows High Contrast.
-    expect(css).toContain("@media (forced-colors: active)");
-    expect(css).toContain("--tf-text: CanvasText");
-    expect(css).toContain("--tf-accent: LinkText");
-    expect(css).toContain("--tf-surface: Canvas");
+    const block = css.slice(css.indexOf("@media (forced-colors: active)"));
+    expect(block).toMatch(/button\.is-active \{\s*border-left: 3px solid Highlight/);
   });
 });
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Button } from "@fluentui/react-components";
 import { Dismiss24Regular, Navigation24Regular } from "@fluentui/react-icons";
+import { IconButton } from "../components/common/IconButton";
 import { PLACES, placeOf, type TaskPaneDestination } from "../routes";
 import PlaceTabs from "./PlaceTabs";
 
@@ -61,12 +62,10 @@ export default function AppHeader({
   return (
     <header className="tf-app-header">
       <div ref={triggerRef}>
-        <Button
-          appearance="subtle"
+        <IconButton
+          name="Open navigation"
           size="small"
           icon={<Navigation24Regular />}
-          title="Open navigation"
-          aria-label="Open navigation"
           aria-expanded={isOpen}
           onClick={() => setIsOpen(true)}
         />
@@ -111,11 +110,9 @@ export default function AppHeader({
           >
             <header className="tf-nav-panel-header">
               <h2 id="tf-navigation-title">ToneForge navigation</h2>
-              <Button
-                appearance="subtle"
+              <IconButton
+                name="Close navigation"
                 icon={<Dismiss24Regular />}
-                title="Close navigation"
-                aria-label="Close navigation"
                 onClick={closeAndRestoreFocus}
               />
             </header>

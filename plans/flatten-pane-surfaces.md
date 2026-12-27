@@ -183,7 +183,7 @@ is incomplete.
 5. **The overlay steps within the opened type.** `N remaining` counts that type,
    matching the Editor's "5 remaining" under Spelling.
 6. **Grouping is by type**, keyed on `ruleId` with a `category` fallback —
-   already built and tested in [`findingsByType.ts`](../src/taskpane/findingsByType.ts).
+   already built and tested in `findingsByType.ts`.
 7. **Pending Changes is removed from this page.** Immediate apply leaves nothing
    to accumulate; the apply pipeline and review gate stay.
 

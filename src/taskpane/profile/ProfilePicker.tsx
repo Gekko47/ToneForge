@@ -1,7 +1,6 @@
 /** Which profile is in use, and what can be done with it. The same on all three tabs. */
 import React from "react";
 import {
-  Button,
   Dropdown,
   Menu,
   MenuDivider,
@@ -14,6 +13,7 @@ import {
   tokens,
 } from "@fluentui/react-components";
 import type { ProfileSummary } from "../../core/state/profileSelectors";
+import { IconButton } from "../components/common/IconButton";
 import { toneForgeIcons } from "../theme/icons";
 import { meaning } from "../theme/tokens";
 
@@ -75,10 +75,8 @@ export function ProfilePicker({
       {inUse === null ? null : (
         <Menu>
           <MenuTrigger disableButtonEnhancement>
-            <Button
-              appearance="subtle"
-              aria-label="Profile options"
-              title="Profile options"
+            <IconButton
+              name="Profile options"
               data-profile-menu=""
               icon={<More aria-hidden="true" />}
             />

@@ -521,4 +521,3 @@ The fastest companies were then compared with OpenRouter's own choice, two runs 
 ## Left out of earlier stages
 
 - The AI half of TN-12 (fact, opinion, assumption and instruction) and TN-16 (certainty) has not been built.
-- Explanations behind an information button, and the last of the older styles, are the next part of the new interface.

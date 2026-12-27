@@ -37,7 +37,7 @@ export function RedactionSettingsSection({
 
   return (
     <section className="tf-settings-section" aria-label="What may be sent">
-      <h2 className="tf-role-title">What may be sent</h2>
+      <h2>What may be sent</h2>
       <div className="tf-settings-fields">
         {AI_FEATURES.map((descriptor) => {
           const enabled = settings[descriptor.flagKey] === true;

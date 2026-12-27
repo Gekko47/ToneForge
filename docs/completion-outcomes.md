@@ -526,7 +526,7 @@ value in a profile row, and the main button. Never a whole sentence.
 | UX-C1 | General text is plain and at least 7:1 in both themes; every other text at least 4.5:1; bars, borders that matter and focus at least 3:1 | Built, not proven: a test measures the pairs in use in both themes; older styles are not all covered |
 | UX-C2 | Each colour has one meaning everywhere, as in the table                                                                                  | Built, not proven: seen in Word in dark, and in a browser in light and high contrast                 |
 | UX-C3 | The most important item on each screen is noticed first                                                                                  | Not built                                                                                            |
-| UX-C4 | Every button, pane, panel, menu, message and dialog uses the same named colours from one file                                            | Partly built: an older second palette remains                                                        |
+| UX-C4 | Every button, pane, panel, menu, message and dialog uses the same named colours from one file                                            | Built, not proven: one palette, the Fluent theme (ADR-0200)                                          |
 | UX-C5 | In high contrast, bars, highlights and the current tab stay visible in the system's colours                                              | Partly built: findings seen in one browser, not in Windows high contrast                             |
 
 ### Layout: four places instead of twelve
@@ -589,8 +589,8 @@ tests and a browser run pass with made-up data. Real saved profiles in Word have
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | UX-W1 | No helper paragraph under a heading. If a label needs explaining, improve the label first                                                     | Partly built: a few explanations remain in Profile and Settings                       |
 | UX-W2 | Titles up to 60 characters, buttons up to 30, warnings up to 20 words with the next step. Each fact appears once per screen                   | Partly built                                                                          |
-| UX-W3 | An optional explanation sits behind one small ⓘ beside the label, up to 25 words, and works by mouse, keyboard and touch (Fluent `InfoLabel`) | Not built                                                                             |
-| UX-W4 | Every icon-only button has a tooltip matching its spoken name; shortened text shows in full                                                   | Partly built                                                                          |
+| UX-W3 | An optional explanation sits behind one small ⓘ beside the label, up to 25 words, and works by mouse, keyboard and touch (Fluent `InfoLabel`) | Built, not proven: seen by keyboard in a browser (ADR-0200)                           |
+| UX-W4 | Every icon-only button has a tooltip matching its spoken name; shortened text shows in full                                                   | Built, not proven: every icon-only button has one (ADR-0200)                          |
 | UX-W5 | **Never only in a tooltip:** why something is unavailable, what text is sent and where, errors, and what a button will do                     | Partly built                                                                          |
 | UX-W6 | One word per thing across ribbon, pane, messages and guide: Style, Tone, Substance, Profile, AI provider                                      | Partly built: places and ribbon agree; older words remain inside Profile and Settings |
 
@@ -603,7 +603,7 @@ tests and a browser run pass with made-up data. Real saved profiles in Word have
 | UX-D3 | The list, header and ribbon never show different counts or states                                         | Built, not proven                                                               |
 | UX-D4 | AI is connected once and used by Tone, Substance and Selection. A second model is an advanced option      | Built, not proven: one connection; the second model is optional and folded away |
 | UX-D5 | Permission is asked where it is needed; Settings only shows and withdraws it                              | Partly built                                                                    |
-| UX-D6 | No screen, component or style is left that nothing uses                                                   | Partly built                                                                    |
+| UX-D6 | No screen, component or style is left that nothing uses                                                   | Built, not proven: no unused screen or style is left in the pane (ADR-0200)     |
 
 ### Ease of use and access
 

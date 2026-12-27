@@ -40,6 +40,7 @@ import {
   Textarea,
 } from "@fluentui/react-components";
 import { ProfileGroup, ProfileSetting } from "../profile/ProfileRows";
+import { explained } from "./common/explained";
 import { EnumSelect, OptionalEnumSelect } from "./settingSelects";
 import { isUnset, markSettings, type UnsettableSetting } from "../../core/domain/unsetSettings";
 import { LANGUAGE_NAMES } from "../profile/rows";
@@ -213,17 +214,17 @@ function CompareToggle({
  */
 function LineListField({
   label,
-  hint,
+  info,
   value,
   onChange,
 }: {
   label: string;
-  hint?: string;
+  info?: string;
   value: readonly string[];
   onChange: (next: string[]) => void;
 }): React.ReactNode {
   return (
-    <Field label={label} hint={hint ?? ""}>
+    <Field label={explained(label, info)}>
       <Textarea
         rows={3}
         value={formatTermList(value)}
@@ -244,13 +245,13 @@ function LineListField({
  */
 function PairListField({
   label,
-  hint,
+  info,
   value,
   nouns,
   onChange,
 }: {
   label: string;
-  hint?: string;
+  info?: string;
   value: Record<string, string>;
   nouns: TermNouns;
   onChange: (next: Record<string, string>) => void;
@@ -258,8 +259,7 @@ function PairListField({
   const [error, setError] = React.useState<string | null>(null);
   return (
     <Field
-      label={label}
-      hint={hint ?? ""}
+      label={explained(label, info)}
       {...(error === null ? {} : { validationMessage: error, validationState: "error" as const })}
     >
       <Textarea
@@ -976,13 +976,13 @@ export default function DeterministicStyleSections({
         <ProfileSetting id="language-capitalisation">
           <LineListField
             label="Proper nouns (one per line)"
-            hint="Always capitalised; lower-case uses are reported."
+            info="Always capitalised; lower-case uses are reported."
             value={capitalisation.properNouns}
             onChange={(next) => patchCapitalisation({ properNouns: next })}
           />
           <LineListField
             label="Words that must never be capitalised (one per line)"
-            hint="Common nouns this house writes in lower case, such as “programme”."
+            info="Common nouns this house writes in lower case, such as “programme”."
             value={capitalisation.prohibitedCapitalised}
             onChange={(next) => patchCapitalisation({ prohibitedCapitalised: next })}
           />
@@ -997,7 +997,7 @@ export default function DeterministicStyleSections({
         <ProfileSetting id="language-abbreviations">
           <PairListField
             label="Approved abbreviations (one “short form: long form” per line)"
-            hint="Permitted short forms and their expansions."
+            info="Permitted short forms and their expansions."
             value={abbreviations.approved}
             nouns={{ subject: "Approved abbreviation", left: "short form", right: "long form" }}
             onChange={(next) => patchAbbreviations({ approved: next })}
@@ -1018,20 +1018,20 @@ export default function DeterministicStyleSections({
           />
           <PairListField
             label="Preferred short form (one “long form: short form” per line)"
-            hint="Preferred in text; first-use expansion still required if set."
+            info="Preferred in text; first-use expansion still required if set."
             value={abbreviations.preferredExpanded}
             nouns={{ subject: "Preferred short form", left: "long form", right: "short form" }}
             onChange={(next) => patchAbbreviations({ preferredExpanded: next })}
           />
           <LineListField
             label="Forms that must never appear (one per line)"
-            hint="Short or long forms this house does not use at all."
+            info="Short or long forms this house does not use at all."
             value={abbreviations.prohibitedVariants}
             onChange={(next) => patchAbbreviations({ prohibitedVariants: next })}
           />
           <OptionalEnumSelect
             label="Full stops in abbreviations"
-            hint="As in e.g., i.e. and etc."
+            info="As in e.g., i.e. and etc."
             value={abbreviations.punctuation}
             options={ABBREVIATION_PUNCTUATION_OPTIONS}
             onChange={(next) =>
@@ -1067,7 +1067,7 @@ export default function DeterministicStyleSections({
           />
           <EnumSelect
             label="Percent sign"
-            hint="Whether a percentage carries a space before the sign."
+            info="Whether a percentage carries a space before the sign."
             value={numbers.percentageSpacing}
             unset={unset("language.numbers.percentageSpacing")}
             options={PERCENTAGE_SPACING_OPTIONS}
@@ -1086,14 +1086,14 @@ export default function DeterministicStyleSections({
           </Field>
           <EnumSelect
             label="Negative numbers"
-            hint="How a negative figure is written."
+            info="How a negative figure is written."
             value={numbers.negativeNumber}
             options={NEGATIVE_NUMBER_OPTIONS}
             onChange={(next) => patchNumbers({ negativeNumber: next })}
           />
           <EnumSelect
             label="Ranges"
-            hint="What joins the two ends of a range."
+            info="What joins the two ends of a range."
             value={numbers.rangeStyle}
             options={RANGE_STYLE_OPTIONS}
             onChange={(next) => patchNumbers({ rangeStyle: next })}
@@ -1288,7 +1288,7 @@ export default function DeterministicStyleSections({
           />
           <EnumSelect
             label="En dash spacing"
-            hint="Whether an en dash takes a space on either side."
+            info="Whether an en dash takes a space on either side."
             value={typography.enDashSpacing}
             unset={unset("typography.enDashSpacing")}
             options={[
@@ -1324,7 +1324,7 @@ export default function DeterministicStyleSections({
             />
             <EnumSelect
               label="A non-breaking space is"
-              hint="Preserving is how a house style keeps “10 kg” together."
+              info="Preserving is how a house style keeps “10 kg” together."
               value={typography.nonBreakingSpace}
               options={[
                 ["flag", "Flagged as a deviation"],

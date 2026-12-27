@@ -128,7 +128,7 @@ export default function TerminologyBulkAdd({
   return (
     <DisclosurePanel title="Add many terms" className={styles.root}>
       <div className={styles.body}>
-        <label className="tf-field">
+        <label>
           <span id={`${id}-label`}>Paste terms, one per line</span>
           <Textarea
             rows={4}

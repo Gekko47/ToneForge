@@ -169,7 +169,7 @@ Same key, three more consequences:
 - `IgnoredFindings` uses
   `entry.fingerprint` as the React key, which collides the moment two entries
   share a rule.
-- [`isIgnoredFinding`](../src/taskpane/isIgnoredFinding.ts:40) falls back on
+- `isIgnoredFinding` falls back on
   `sameNode` plus a 400-character tolerance. Typography findings carry
   `nodeIds: []`, so `sameNode([], [])` is vacuously true and the tolerance is the
   only thing separating nearby occurrences.
@@ -415,7 +415,7 @@ range.start` alone satisfies neither, and `nodeId` can be absent.
       [`persistIgnore`](../src/core/state/persistence.ts) and
       [`restoreFinding`](../src/core/state/persistence.ts) on the occurrence identity
       so a second same-rule occurrence never deletes the first.
-- [ ] Update [`isIgnoredFinding`](../src/taskpane/isIgnoredFinding.ts) to
+- [ ] Update `isIgnoredFinding` to
       distinguish nearby same-rule occurrences, including findings with empty
       `nodeIds` where `sameNode` is vacuously true.
 - [ ] Key `IgnoredFindings`

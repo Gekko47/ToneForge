@@ -5,6 +5,7 @@
  */
 import React, { useState } from "react";
 import { Button, makeStyles, tokens } from "@fluentui/react-components";
+import { IconButton } from "../../components/common/IconButton";
 import { toneForgeIcons } from "../../theme/icons";
 import StartPanel, { sendStateOf, type StartPanelProps } from "./StartPanel";
 import { useSheetStyles } from "./sheetStyles";
@@ -98,9 +99,8 @@ export default function RunBar({
       return (
         <div className={styles.done}>
           <p className={shared.note}>{reviewed}</p>
-          <Button
-            appearance="subtle"
-            aria-label="Review again"
+          <IconButton
+            name="Review again"
             icon={<Again aria-hidden="true" />}
             onClick={() => setAsked(true)}
           />

@@ -1,19 +1,3 @@
-:root,
-.tf-theme-light {
-  --tf-bg: #f5f5f5;
-  --tf-surface: #ffffff;
-  --tf-surface-subtle: #fafafa;
-  --tf-text: #242424;
-  --tf-muted: #616161;
-  --tf-accent: #0f6cbd;
-  --tf-accent-hover: #115ea3;
-  --tf-border: #e0e0e0;
-  --tf-warning-bg: #fff4ce;
-  --tf-warning-border: #d6a100;
-  --tf-danger: #a4262c;
-  --tf-success: #0b6a0b;
-}
-
 /*
  * The type ramp (S7/S9).
  *
@@ -32,8 +16,7 @@
  * Spacing is on the 4px grid Office uses, so a pane's padding is a multiple of
  * the same unit the type is measured in.
  */
-:root,
-.tf-theme-light {
+:root {
   --tf-font-title: 21px;
   --tf-font-subtitle: 17px;
   --tf-font-body: 14px;
@@ -48,24 +31,11 @@
   --tf-margin-page: 20px;
 }
 
-/* Inside the Fluent provider every colour is the Fluent theme's own, so the
-   legacy rules match the components beside them (ADR-0130). The literals above
-   only serve the surfaces drawn before the provider exists. */
+/* Colours are the Fluent theme's own, named here as they are in `theme/` (ADR-0200). A
+   fallback serves the one message drawn before the theme exists. */
 .fui-FluentProvider {
   /* The theme colours end at this element, so it fills the pane. */
   min-height: 100%;
-  --tf-bg: var(--colorNeutralBackground1);
-  --tf-surface: var(--colorNeutralBackground1);
-  --tf-surface-subtle: var(--colorNeutralBackground2);
-  --tf-text: var(--colorNeutralForeground1);
-  --tf-muted: var(--colorNeutralForeground2);
-  --tf-accent: var(--colorBrandForeground1);
-  --tf-accent-hover: var(--colorBrandForeground2);
-  --tf-border: var(--colorNeutralStroke2);
-  --tf-warning-bg: var(--colorStatusWarningBackground1);
-  --tf-warning-border: var(--colorStatusWarningBackground3);
-  --tf-danger: var(--colorStatusDangerForeground1);
-  --tf-success: var(--colorStatusSuccessForeground1);
 }
 
 /* `color-scheme` lets the user agent render its own widgets — select popups,
@@ -77,18 +47,6 @@
 
 .tf-theme-dark {
   color-scheme: dark;
-  --tf-bg: #1b1a19;
-  --tf-surface: #252423;
-  --tf-surface-subtle: #292827;
-  --tf-text: #f3f2f1;
-  --tf-muted: #c8c6c4;
-  --tf-accent: #4aaaf0;
-  --tf-accent-hover: #62c7f7;
-  --tf-border: #484644;
-  --tf-warning-bg: #4a3c00;
-  --tf-warning-border: #f0c000;
-  --tf-danger: #f1707b;
-  --tf-success: #6ccb5f;
 }
 
 /* The theme class is applied to `document.documentElement` by `ThemeProvider`.
@@ -116,18 +74,11 @@ body {
 .tf-evidence-quote {
   margin: 8px 0;
   padding: 4px 0 4px 10px;
-  border-left: 3px solid var(--tf-border);
-  color: var(--tf-text);
+  border-left: 3px solid var(--colorNeutralStroke2);
+  color: var(--colorNeutralForeground1);
 }
 
-/*
- * Whole-document actions.
- *
- * Distinct from `.tf-finding-actions` on purpose: these rewrite or re-read every
- * finding, so they must not read as per-finding controls sitting in a card.
- * Left-aligned with a gap, the same as the card actions, so the two read as
- * related rows of the same pane.
- */
+/* A row of actions on a page. */
 .tf-actions {
   display: flex;
   flex-wrap: wrap;
@@ -146,8 +97,7 @@ body {
  * (AppShell, CoverageBanner), which is why it kept coming back.
  *
  * This rule is the anti-regression convention: a section is a block of content
- * on the pane's own surface, separated by whitespace and an optional top
- * divider. No border, no fill, no radius. A new section uses this and the box
+ * on the pane's own surface, separated by whitespace. No border, no fill, no radius. A new section uses this and the box
  * cannot be reintroduced without a deliberate edit here.
  */
 .tf-section {
@@ -161,11 +111,6 @@ body {
 /* A Fluent Card used as a plain section lines up with its neighbours. */
 .tf-section.fui-Card {
   padding: 0;
-}
-
-.tf-section-divider {
-  border-top: 1px solid var(--tf-border);
-  padding-top: 12px;
 }
 
 /*
@@ -197,7 +142,7 @@ body {
 /* The one native control left, drawn like the buttons beside it. */
 input[type="file"] {
   max-width: 100%;
-  color: var(--tf-muted);
+  color: var(--colorNeutralForeground2);
   font: inherit;
   font-size: var(--tf-font-caption);
 }
@@ -208,8 +153,8 @@ input[type="file"]::file-selector-button {
   padding: 5px 12px;
   border: 1px solid var(--colorNeutralStroke1);
   border-radius: 4px;
-  background: var(--tf-surface);
-  color: var(--tf-text);
+  background: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
   font: inherit;
   font-size: var(--tf-font-body);
   font-weight: 600;
@@ -217,7 +162,7 @@ input[type="file"]::file-selector-button {
 }
 
 input[type="file"]::file-selector-button:hover {
-  background: var(--tf-surface-subtle);
+  background: var(--colorNeutralBackground2);
 }
 
 /*
@@ -232,7 +177,7 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--tf-accent);
+  outline: 2px solid var(--colorBrandForeground1);
   outline-offset: 2px;
 }
 
@@ -243,19 +188,8 @@ textarea:focus-visible,
  * pane edge. Every real control keeps its own outline.
  */
 .tf-app-main:focus-visible {
-  outline: 2px solid var(--tf-accent);
+  outline: 2px solid var(--colorBrandForeground1);
   outline-offset: -2px;
-}
-
-/*
- * ReviewWithoutProfile: horizontal inset for content outside the Card.
- * The pane is full-bleed; these elements need horizontal padding.
- */
-.tf-review-no-profile-status {
-  padding: 0 16px;
-}
-.tf-review-no-profile-actions {
-  padding: 0 16px;
 }
 
 /*
@@ -304,7 +238,7 @@ h4 {
 }
 
 .tf-error {
-  color: var(--tf-danger);
+  color: var(--colorStatusDangerForeground1);
   font-size: var(--tf-font-caption);
   margin: 4px 0;
 }
@@ -328,7 +262,7 @@ h4 {
 
 .tf-standard-block legend {
   padding: 0;
-  color: var(--tf-text);
+  color: var(--colorNeutralForeground1);
   font-size: var(--tf-font-body);
   font-weight: 600;
 }
@@ -344,7 +278,7 @@ h4 {
  */
 .tf-subheading {
   margin: 0.9rem 0 0.2rem;
-  color: var(--tf-text);
+  color: var(--colorNeutralForeground1);
   font-size: var(--tf-font-caption);
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -368,8 +302,8 @@ h4 {
   min-height: 40px;
   /* The bar is opaque so scrolled content does not bleed through it. It is
      still a divider, not a box: its only edge is the line beneath it. */
-  background: var(--tf-surface);
-  border-bottom: 1px solid var(--tf-border);
+  background: var(--colorNeutralBackground1);
+  border-bottom: 1px solid var(--colorNeutralStroke2);
   /* The bar is full-bleed: the shell no longer insets it, so the bar carries
      its own 16px horizontal padding, which aligns the title and trigger with
      the content inside a full-bleed card below. */
@@ -392,8 +326,8 @@ h4 {
   width: min(320px, calc(100% - 48px));
   height: 100%;
   overflow: auto;
-  border-right: 1px solid var(--tf-border);
-  background: var(--tf-surface);
+  border-right: 1px solid var(--colorNeutralStroke2);
+  background: var(--colorNeutralBackground1);
   box-shadow: 8px 0 24px rgb(0 0 0 / 18%);
 }
 
@@ -405,7 +339,7 @@ h4 {
   gap: 8px;
   min-height: 56px;
   padding: 8px 8px 8px 16px;
-  border-bottom: 1px solid var(--tf-border);
+  border-bottom: 1px solid var(--colorNeutralStroke2);
 }
 
 .tf-nav-panel-header h2 {
@@ -430,13 +364,13 @@ h4 {
 .tf-nav-drawer button:hover:not(:disabled),
 .tf-nav-drawer button.is-active {
   border-color: transparent;
-  background: var(--tf-surface-subtle);
-  color: var(--tf-accent);
+  background: var(--colorNeutralBackground2);
+  color: var(--colorBrandForeground1);
 }
 
 .tf-nav-drawer button.is-active {
   background: var(--colorBrandBackground2);
-  box-shadow: inset 3px 0 0 var(--tf-accent);
+  box-shadow: inset 3px 0 0 var(--colorBrandForeground1);
   font-weight: 600;
 }
 
@@ -444,13 +378,13 @@ h4 {
    such as a Fluent Dropdown. Muted, small, and never the only label. */
 .tf-settings-note {
   margin: 0 0 8px;
-  color: var(--tf-muted);
+  color: var(--colorNeutralForeground2);
   font-size: var(--tf-font-caption);
 }
 
 .tf-debug-warning {
   padding-left: 8px;
-  border-left: 3px solid var(--tf-warning-border);
+  border-left: 3px solid var(--colorStatusWarningBackground3, currentColor);
 }
 
 .sr-only {
@@ -466,7 +400,7 @@ h4 {
 }
 
 .tf-sub {
-  color: var(--tf-muted);
+  color: var(--colorNeutralForeground2);
   font-size: var(--tf-font-caption);
   margin-top: 4px;
   display: block;
@@ -482,7 +416,7 @@ h4 {
 .tf-settings-section + .tf-settings-section {
   margin-top: 16px;
   padding-top: 16px;
-  border-top: 1px solid var(--tf-border);
+  border-top: 1px solid var(--colorNeutralStroke2);
 }
 
 .tf-settings-section > :first-child {
@@ -504,36 +438,11 @@ h4 {
   gap: 8px;
 }
 
-/*
- * Windows High Contrast (forced-colors) — spec §50 criterion 29.
- *
- * Fluent v9 components already honour forced-colors, but the residual `--tf-*`
- * surfaces in this stylesheet are hand-authored and would keep their light or
- * dark values, which the OS then overrides inconsistently. Redefining the
- * variables to system colours in one place fixes every consumer at once, since
- * every rule below reads `var(--tf-*)`.
- *
- * The semantic tones collapse to `CanvasText` on purpose: forced-colors removes
- * colour, and the pane already carries meaning in text and icons rather than in
- * colour alone (criterion 27), so nothing is lost.
- */
+/* High contrast: the system replaces every colour and removes shadows, so the place you
+   are at needs a border. */
 @media (forced-colors: active) {
-  :root,
-  .tf-theme-light,
-  .tf-theme-dark,
-  .fui-FluentProvider {
-    --tf-bg: Canvas;
-    --tf-surface: Canvas;
-    --tf-surface-subtle: Canvas;
-    --tf-text: CanvasText;
-    --tf-muted: CanvasText;
-    --tf-accent: LinkText;
-    --tf-accent-hover: LinkText;
-    --tf-border: CanvasText;
-    --tf-warning-bg: Canvas;
-    --tf-warning-border: CanvasText;
-    --tf-danger: CanvasText;
-    --tf-success: CanvasText;
+  .tf-nav-drawer button.is-active {
+    border-left: 3px solid Highlight;
   }
 }
 

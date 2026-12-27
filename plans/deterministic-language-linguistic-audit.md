@@ -226,7 +226,7 @@ future reader does not re-add them.
 
 ### 6.3 Which report-only findings need the UI revision
 
-The pane's [`unapprovableReason()`](src/taskpane/approvalControls.ts:19) uses
+The pane's `unapprovableReason()` uses
 `deterministic.correctionReason` when present and otherwise the fallback
 **"Detected, but ToneForge cannot safely correct this property in this Word
 host."**
@@ -263,7 +263,7 @@ Approve that does nothing**. C1 removes this class; C5 asserts it.
 - A `correctionAvailable: false` finding renders **without an Approve button** —
   `FindingDetail.tsx:182` omits
   it rather than disabling it, leaving "Go to text".
-- The refusal sentence is [`unapprovableReason()`](src/taskpane/approvalControls.ts:19).
+- The refusal sentence is `unapprovableReason()`.
 - Because language findings set no reason (G4), every one — a missing term, a
   spelled-out numeral, an ambiguous date, an unmappable code — is shown the
   host-scoped sentence, which is wrong: the obstacle is a semantic decision, an
@@ -362,7 +362,7 @@ recommended execution order; dependencies noted.
 | **C3** | Add a `correctionReason` parameter to [`makeFinding()`](src/rules/language.ts:175) and set it on all 9 report-only language categories with the true cause | G4, G7 | every `correctionAvailable: false` finding carries a reason that is not host-scoped |
 | **C4** | Extend the `language.currency.spacing` marker to the code list | G5 | `GBP100` is found and corrected to `GBP 100` |
 | **C6** | Add a shape formatter for `dmy`/`mdy`/`year-first`/`day-month-year` (preserve the source's separator and year width; `day-month-year` output spells the month); make `language.date.format` conditionally correctable; split `language/dates` so `language.date.ambiguous` stays report-only. **Category-set moves required:** remove `language.date.format` from [`DETERMINISTIC_REPORTED_ONLY_CATEGORIES`](src/changes/deterministicChanges.ts:119), add it to `DETERMINISTIC_CORRECTABLE_CATEGORIES`, add a planner case — moving only one side fails the "never declares a category both correctable and reported-only" invariant | G6 | field-ordered dates carry a `replaceText`; `numeric` stays report-only with a reason; both category sets and the planner agree |
-| **C7** | Replace the host-scoped fallback in [`unapprovableReason()`](src/taskpane/approvalControls.ts:19) with a neutral fallback that does not assert a host limitation. **GA-9 rider:** reword the `actionable === false` sibling branch ([`approvalControls.ts:20`](src/taskpane/approvalControls.ts:20)) with the same neutrality, and update the tests asserting the current fallback string (in C5) | G7, GA-9 | a report-only language finding shows its specific reason; both fallback branches are neutral; fallback-string tests updated |
+| **C7** | Replace the host-scoped fallback in `unapprovableReason()` with a neutral fallback that does not assert a host limitation. **GA-9 rider:** reword the `actionable === false` sibling branch (`approvalControls.ts:20`) with the same neutrality, and update the tests asserting the current fallback string (in C5) | G7, GA-9 | a report-only language finding shows its specific reason; both fallback branches are neutral; fallback-string tests updated |
 | **C5** | Targeted verification tests (depends on C1–C4, C6, C7) | — | see §10.4 |
 
 Dependency: C1 before C5; C3 before C5; C6 before the date-related C5 cases.
@@ -454,7 +454,7 @@ code-confirmation evidence that justifies them.
 | G2 — the tight en-dash range is the dash alone | [`typography.ts:227`](src/rules/typography.ts:227) |
 | G3 — the closing quote glyph is returned unconditionally | [`deterministicChanges.ts:354`](src/changes/deterministicChanges.ts:354) |
 | G4 — `makeFinding` has no `correctionReason` parameter | [`language.ts:175`](src/rules/language.ts:175) |
-| G7 — the host-scoped fallback | [`approvalControls.ts:26`](src/taskpane/approvalControls.ts:26) |
+| G7 — the host-scoped fallback | `approvalControls.ts:26` |
 | The 7 formatting report-only categories all carry reasons | [`analyzer.ts:344`](src/formatting/analyzer.ts:344) |
 | 24 registered rules | [`ruleRegistry.ts:414`](src/analysis/deterministic/ruleRegistry.ts:414) |
 | E7 blast radius — `HouseStyleSchema` also holds `spellingVariant` | [`StyleProfile.ts:685`](src/core/domain/StyleProfile.ts:685) |

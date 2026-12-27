@@ -460,15 +460,15 @@ markers need (A5).
 
 The brief's required content, mapped to a marker and a source:
 
-| Fact                            | Marker                          | Source                                                                                               | Empty / absent                                     |
-| ------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| Active deterministic style name | `Style`                         | `activeProfile.name`                                                                                 | "No active style"                                  |
-| Revision number                 | `Style` (same marker, `· r{n}`) | `activeProfile.revision`                                                                             | omitted                                            |
-| Last document scan timestamp    | `Last scan`                     | `observerStatus.lastScan`                                                                            | omitted (no scan yet)                              |
-| Document scope                  | `Scope`                         | `deterministicCoverage.examinedScopes` via `scopeLabel`                                              | omitted (nothing examined)                         |
-| Issue counts by severity        | `Open`                          | [`summarizeOpenFindings`](src/taskpane/findingsSummary.ts:87) → mandatory / advisory / informational | "No open findings"                                 |
-| Scan status                     | status marker                   | [`DocumentScanPhase`](src/word/documentObserver.ts:28) mapped to the vocabulary                      | `Not checked`                                      |
-| Staleness                       | freshness marker                | `status.stale`, `status.hostUnavailable`                                                             | `Fresh`, or `Stale`, or `Unavailable` on host loss |
+| Fact                            | Marker                          | Source                                                                          | Empty / absent                                     |
+| ------------------------------- | ------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Active deterministic style name | `Style`                         | `activeProfile.name`                                                            | "No active style"                                  |
+| Revision number                 | `Style` (same marker, `· r{n}`) | `activeProfile.revision`                                                        | omitted                                            |
+| Last document scan timestamp    | `Last scan`                     | `observerStatus.lastScan`                                                       | omitted (no scan yet)                              |
+| Document scope                  | `Scope`                         | `deterministicCoverage.examinedScopes` via `scopeLabel`                         | omitted (nothing examined)                         |
+| Issue counts by severity        | `Open`                          | `summarizeOpenFindings` → mandatory / advisory / informational                  | "No open findings"                                 |
+| Scan status                     | status marker                   | [`DocumentScanPhase`](src/word/documentObserver.ts:28) mapped to the vocabulary | `Not checked`                                      |
+| Staleness                       | freshness marker                | `status.stale`, `status.hostUnavailable`                                        | `Fresh`, or `Stale`, or `Unavailable` on host loss |
 
 Notes:
 
@@ -478,7 +478,7 @@ Notes:
   result, so the header and the Findings section cannot disagree — the exact
   defect the summary module documents.
 - **The verdict is not repeated.** "Compliant within checked scope" is a
-  compliance claim ([`coverageVerdict.ts`](src/taskpane/coverageVerdict.ts:62))
+  compliance claim (`coverageVerdict.ts`)
   and stays on the coverage banner, where the reasoning lives. The header shows
   status and counts, not a verdict.
 - **Staleness is a marker, not a `MessageBar`.** The banner
@@ -876,9 +876,9 @@ Body must state the _why_ (a11y + density) and cite ADR-0138.
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Page title / label                             | [`routeLabel`](src/taskpane/routes.ts:170), [`ROUTES`](src/taskpane/routes.ts:74)                                                  |
 | Scan phase, last scan, stale, host-unavailable | [`DocumentObserverStatus`](src/word/documentObserver.ts:43)                                                                        |
-| Severity counts                                | [`summarizeOpenFindings`](src/taskpane/findingsSummary.ts:87)                                                                      |
+| Severity counts                                | `summarizeOpenFindings`                                                                                                            |
 | Scope labels                                   | `scopeLabel`                                                                                                                       |
-| Coverage verdict (not shown in header)         | [`coverageVerdict`](src/taskpane/coverageVerdict.ts:55)                                                                            |
+| Coverage verdict (not shown in header)         | `coverageVerdict`                                                                                                                  |
 | Active profiles                                | [`selectActiveProfile`](src/core/state/profileSelectors.ts) in [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx:1608)           |
 | Setup completeness and blocker text            | [`setupStatus`](src/taskpane/setupStatus.ts:83)                                                                                    |
 | Apply blocker text                             | [`applyReadiness`](src/taskpane/settings/applyReadiness.ts:72)                                                                     |

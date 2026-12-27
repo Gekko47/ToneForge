@@ -22,7 +22,7 @@ import {
 } from "../../../../src/core/domain/StyleProfile";
 import type { DeterministicStyleProfile } from "../../../../src/core/domain/StyleProfile";
 import { PROFILE_ROWS } from "../../../../src/taskpane/profile/rows";
-import { EveryRowOpen, RowsClosed } from "../../../helpers/profileRows";
+import { CONTROL, EveryRowOpen, RowsClosed } from "../../../helpers/profileRows";
 import type { WordCapabilities } from "../../../../src/word/capabilityProbe";
 
 const BASE = DeterministicStyleProfileSchema.parse({
@@ -110,7 +110,7 @@ async function selectDropdownOption(
   label: string | RegExp,
   optionName: string | RegExp,
 ): Promise<void> {
-  fireEvent.click(screen.getByLabelText(label));
+  fireEvent.click(screen.getByLabelText(label, CONTROL));
   const option = await screen.findByRole("option", { name: optionName });
   fireEvent.click(option);
 }
@@ -150,9 +150,9 @@ describe("the Style rows (UX-P4, UX-P5)", () => {
     renderSections(CAPABLE);
     const inRow = (id: string) =>
       within(document.querySelector<HTMLElement>(`[data-row="${id}"]`)!);
-    expect(inRow("language-numbers").getByLabelText("Percent sign")).toBeInTheDocument();
+    expect(inRow("language-numbers").getByLabelText("Percent sign", CONTROL)).toBeInTheDocument();
     expect(inRow("language-numbers").getByLabelText("Decimal separator")).toBeInTheDocument();
-    expect(inRow("language-dates").queryByLabelText("Percent sign")).toBeNull();
+    expect(inRow("language-dates").queryByLabelText("Percent sign", CONTROL)).toBeNull();
     expect(inRow("language-spelling").getByLabelText("English")).toBeInTheDocument();
   });
 
@@ -236,7 +236,7 @@ describe("DeterministicStyleSections", () => {
       "Left margin (points)",
       "Right margin (points)",
     ].forEach((label) => {
-      expect(screen.getByLabelText(label)).toBeInTheDocument();
+      expect(screen.getByLabelText(label, CONTROL)).toBeInTheDocument();
     });
   });
 
@@ -264,7 +264,7 @@ describe("DeterministicStyleSections", () => {
       "Compare headers and footers against the document",
       "Compare page setup against the document",
     ].forEach((label) => {
-      expect(screen.getByLabelText(label)).toBeInTheDocument();
+      expect(screen.getByLabelText(label, CONTROL)).toBeInTheDocument();
     });
   });
 
@@ -560,7 +560,7 @@ describe("DeterministicStyleSections", () => {
 
     it("writes the approved abbreviation list", () => {
       const { onChange } = renderSections(CAPABLE);
-      fireEvent.change(screen.getByLabelText(/Approved abbreviations/), {
+      fireEvent.change(screen.getByLabelText(/Approved abbreviations/, CONTROL), {
         target: { value: "e.g.: for example" },
       });
 
@@ -571,7 +571,7 @@ describe("DeterministicStyleSections", () => {
 
     it("writes the preferred short form, which the rule now reads", () => {
       const { onChange } = renderSections(CAPABLE);
-      fireEvent.change(screen.getByLabelText(/Preferred short form/), {
+      fireEvent.change(screen.getByLabelText(/Preferred short form/, CONTROL), {
         target: { value: "for example: e.g." },
       });
 
@@ -582,7 +582,7 @@ describe("DeterministicStyleSections", () => {
 
     it("reports a malformed abbreviation line in the field's own vocabulary", () => {
       renderSections(CAPABLE);
-      fireEvent.change(screen.getByLabelText(/Preferred short form/), {
+      fireEvent.change(screen.getByLabelText(/Preferred short form/, CONTROL), {
         target: { value: "for example" },
       });
 
@@ -622,7 +622,7 @@ describe("DeterministicStyleSections", () => {
 
     it("writes the banned variant list", () => {
       const { onChange } = renderSections(CAPABLE);
-      fireEvent.change(screen.getByLabelText(/Forms that must never appear/), {
+      fireEvent.change(screen.getByLabelText(/Forms that must never appear/, CONTROL), {
         target: { value: "etc.\nNB" },
       });
 
@@ -641,12 +641,12 @@ describe("DeterministicStyleSections", () => {
 
     it("writes the proper-noun and prohibited-capital lists", () => {
       const { onChange } = renderSections(CAPABLE);
-      fireEvent.change(screen.getByLabelText(/Proper nouns/), {
+      fireEvent.change(screen.getByLabelText(/Proper nouns/, CONTROL), {
         target: { value: "ToneForge" },
       });
       expect(lastProfile(onChange).language.capitalisation.properNouns).toEqual(["ToneForge"]);
 
-      fireEvent.change(screen.getByLabelText(/must never be capitalised/), {
+      fireEvent.change(screen.getByLabelText(/must never be capitalised/, CONTROL), {
         target: { value: "programme" },
       });
       expect(lastProfile(onChange).language.capitalisation.prohibitedCapitalised).toEqual([
@@ -850,14 +850,14 @@ describe("DeterministicStyleSections", () => {
     it("finds that control on the page for every field", () => {
       renderSections(CAPABLE);
       Object.values(OWNED).forEach((label) => {
-        expect(screen.getByLabelText(label)).toBeInTheDocument();
+        expect(screen.getByLabelText(label, CONTROL)).toBeInTheDocument();
       });
     });
 
     it("has exactly one control per field, so nothing is edited from two places", () => {
       renderSections(CAPABLE);
       Object.entries(OWNED).forEach(([field, label]) => {
-        expect({ field, matches: screen.getAllByLabelText(label) }).toEqual({
+        expect({ field, matches: screen.getAllByLabelText(label, CONTROL) }).toEqual({
           field,
           matches: [expect.anything()],
         });

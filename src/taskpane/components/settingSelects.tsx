@@ -1,6 +1,7 @@
 /** The dropdowns of the profile rows, with or without a "Not set". */
 import React from "react";
 import { Dropdown, Field, Option } from "@fluentui/react-components";
+import { explained } from "./common/explained";
 
 /**
  * A dropdown over a closed set of profile values.
@@ -12,6 +13,7 @@ import { Dropdown, Field, Option } from "@fluentui/react-components";
 export function EnumSelect<T extends string>({
   label,
   hint,
+  info,
   value,
   options,
   unset,
@@ -19,6 +21,8 @@ export function EnumSelect<T extends string>({
 }: {
   label: string;
   hint?: string;
+  /** What a reader could do without, behind an information button. */
+  info?: string;
   value: T;
   /** For a setting that can be left unset: whether it is, and how to unset it. */
   unset?: { readonly now: boolean; readonly choose: () => void };
@@ -28,7 +32,7 @@ export function EnumSelect<T extends string>({
   const selected = options.find(([id]) => id === value);
   const blank = unset?.now === true;
   return (
-    <Field label={label} {...(hint === undefined ? {} : { hint })}>
+    <Field label={explained(label, info)} {...(hint === undefined ? {} : { hint })}>
       <Dropdown
         value={blank ? "Not set" : (selected?.[1] ?? value)}
         selectedOptions={[blank ? "" : value]}
@@ -64,19 +68,22 @@ export function EnumSelect<T extends string>({
 export function OptionalEnumSelect({
   label,
   hint,
+  info,
   value,
   options,
   onChange,
 }: {
   label: string;
   hint?: string;
+  /** What a reader could do without, behind an information button. */
+  info?: string;
   value: string | undefined;
   options: readonly (readonly [string, string])[];
   onChange: (next: string | undefined) => void;
 }): React.ReactNode {
   const selected = value === undefined ? undefined : options.find(([id]) => id === value);
   return (
-    <Field label={label} hint={hint ?? ""}>
+    <Field label={explained(label, info)} hint={hint ?? ""}>
       <Dropdown
         value={selected?.[1] ?? "Not set"}
         selectedOptions={[value ?? ""]}

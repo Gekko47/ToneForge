@@ -6613,7 +6613,7 @@ so it survives a repair that throws.
   [`src/core/domain/StyleProfile.ts`](../src/core/domain/StyleProfile.ts);
   [`src/analysis/deterministic/ruleRegistry.ts`](../src/analysis/deterministic/ruleRegistry.ts);
   [`src/changes/deterministicChanges.ts`](../src/changes/deterministicChanges.ts);
-  [`src/taskpane/approvalControls.ts`](../src/taskpane/approvalControls.ts);
+  `src/taskpane/approvalControls.ts`;
   [`tests/unit/rules/correctionCoverage.test.ts`](../tests/unit/rules/correctionCoverage.test.ts);
   ADR-0051, ADR-0052.
 
@@ -6652,7 +6652,7 @@ so it survives a repair that throws.
   - Removed: the `houseStyle` domain and icon entries, which outlived E7 as mappings for a
     category no rule can emit.
 - **Evidence**: [`src/taskpane/findingLabels.ts`](../src/taskpane/findingLabels.ts);
-  [`src/taskpane/findingsByType.ts`](../src/taskpane/findingsByType.ts);
+  `src/taskpane/findingsByType.ts`;
   `src/taskpane/components/FindingDetail.tsx`;
   `src/taskpane/components/FindingDetailOverlay.tsx`;
   [`tests/unit/taskpane/findingLabels.test.ts`](../tests/unit/taskpane/findingLabels.test.ts); ADR-0124, ADR-0154.
@@ -8812,3 +8812,20 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   [`toneDecisionModel.test.ts`](../tests/integration/toneDecisionModel.test.ts),
   [`toneRole.test.ts`](../tests/unit/taskpane/settings/toneRole.test.ts) and
   [`startPanelDestination.test.ts`](../tests/unit/workspace/startPanelDestination.test.ts).
+
+## ADR-0200 — Explanations on request, one palette, and nothing unused in the pane
+
+- **Status**: Accepted (2026-12-27). Seen in a browser at 320 px in light, dark and high contrast.
+- **Context**: Four interface outcomes were left: UX-W3, UX-W4, UX-C4 and UX-D6. Helper lines stood under most profile
+  settings, icon buttons relied on the browser's `title`, which a keyboard cannot reach, and the stylesheet kept a second
+  set of colours.
+- **Decision**:
+  1. **`explained()` puts an optional explanation behind ⓘ** beside the label. What a setting will do, why it is
+     unavailable and what is sent stay in view, and so do the lines under each protection.
+  2. **`IconButton` is the only way to draw an icon alone.** Its spoken name is also its tooltip. A test finds any other.
+  3. **The stylesheet has no colours of its own.** It uses the Fluent theme's names, and keeps only its sizes and spaces.
+     In high contrast the system chooses the colours, and the current place in the menu has a border.
+  4. **Seven unused modules, one unused component and four unused styles were removed**, with the tests that covered only them.
+- **Consequences**: a new helper line needs a reason to stay in view. Unused files outside the pane were not removed.
+- **Evidence**: [`iconAndInfo.test.tsx`](../tests/unit/taskpane/components/iconAndInfo.test.tsx) and
+  [`theme.test.ts`](../tests/unit/taskpane/theme.test.ts).

@@ -281,10 +281,11 @@ describe("StyleVariantSettings", () => {
     expect(container.querySelector('[data-testid="variant-value"]')).toHaveTextContent("null");
   });
 
-  it("renders descriptor labels and help text", () => {
+  it("renders descriptor labels, with the help behind an information button", async () => {
     render(<Harness descriptors={[TOGGLE, SELECT]} />);
-    expect(screen.getByText("Turns the demo flag on.")).toBeInTheDocument();
-    expect(screen.getByText("Choose the demo mode.")).toBeInTheDocument();
+    expect(screen.queryByText("Turns the demo flag on.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Demo flag/ }));
+    expect(await screen.findByText("Turns the demo flag on.")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Demo flag" })).not.toBeChecked();
   });
 

@@ -4,6 +4,7 @@
  */
 import React, { useState } from "react";
 import { Button, makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
+import { IconButton } from "../../components/common/IconButton";
 import { toneForgeIcons } from "../../theme/icons";
 import { meaning } from "../../theme/tokens";
 import type { ReviewPassage } from "../reviewItem";
@@ -112,11 +113,10 @@ export default function PassageBlock({
       <div className={styles.head}>
         <h3 className={shared.heading}>{heading}</h3>
         {goTo !== undefined && onGoTo !== undefined ? (
-          <Button
-            appearance="subtle"
+          <IconButton
+            name={goToName(passage)}
             className={shared.natural}
             icon={<GoIcon aria-hidden="true" />}
-            aria-label={goToName(passage)}
             disabled={!goTo.enabled || passage.unavailable !== undefined}
             {...(reason === undefined ? {} : { "aria-describedby": reasonId })}
             onClick={() => onGoTo(goTo)}
