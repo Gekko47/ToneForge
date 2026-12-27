@@ -59,6 +59,7 @@ const CLASSIFICATION_LABEL: Readonly<Record<Classification, string>> = {
 };
 
 const FIGURE_SUMMARY = "The working and the figure given do not agree.";
+const DATE_SUMMARY = "The date, day or time given here cannot be right as written.";
 const FIGURE_REASON = "A reader who checks one sum and finds it wrong will doubt the rest.";
 
 const SEVERITY_PRIORITY: Readonly<
@@ -275,6 +276,8 @@ function itemFor(
   const classification = classificationOf(finding);
   // Dates and sums concern what the report says, so they are listed under Substance.
   const isFigure = finding.category.startsWith("figures.");
+  const figureSummary =
+    finding.category === "figures.date" ? DATE_SUMMARY : isFigure ? FIGURE_SUMMARY : undefined;
   const passage = passageOf(finding, actions.place);
   const beside = comparedNote(finding, STYLE_RESOLUTION_IDS.goToNote);
   const label = passage.label;
@@ -296,7 +299,7 @@ function itemFor(
     confidence: classification === "possible_inconsistency" ? "moderate" : "high",
     headline: finding.message,
     ...(isFigure ? { confidenceLabel: "Worked out on this computer" } : {}),
-    summary: isFigure ? FIGURE_SUMMARY : CLASSIFICATION_SUMMARY[classification],
+    summary: figureSummary ?? CLASSIFICATION_SUMMARY[classification],
     ...(reason === undefined ? {} : { notice: reason }),
     whyItMatters: isFigure ? FIGURE_REASON : "Consistent wording helps readers trust the document.",
     passages: [passage, ...beside.passages],

@@ -3,6 +3,7 @@ import type { ConsistencyReport } from "../../analysis/consistency/contracts/rep
 import type { DeterministicReviewReport } from "../../analysis/deterministic/contracts";
 import { loadState } from "../../core/state/persistence";
 import { selectActiveProfile } from "../../core/state/profileSelectors";
+import { providerLabel } from "../settings/settingsModel";
 import {
   generalProviderNameFromState,
   isGeneralRoleConfigured,
@@ -125,7 +126,7 @@ export function checkedFacts(input: CheckedInput): CheckedFacts {
       {
         label: "AI provider",
         value: isGeneralRoleConfigured(state)
-          ? generalProviderNameFromState(state)
+          ? providerLabel(generalProviderNameFromState(state))
           : "None connected",
       },
     ],

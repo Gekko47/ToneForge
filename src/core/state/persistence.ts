@@ -142,16 +142,16 @@ const StateSchema = z.object({
        * v9. The third and separate consent, belonging only to the cross-report
        * consistency engine.
        *
-       * This is not derived from `semanticOptIn` and must never be. A user who
-       * agreed to send a selection for a style review has not agreed to send a
-       * whole document to be compared pairwise against itself by a
-       * non-deterministic engine. Defaults to false, so a pre-v9 user who has
-       * never seen this control cannot have it silently switched on.
+       * This is not derived from `semanticOptIn` and must never be: agreeing to
+       * send a selection is not agreeing to send a whole document. Defaults to
+       * false, so a pre-v9 user cannot have it silently switched on.
        */
       consistencyReviewConsent: z.boolean().default(false),
       semanticOptIn: z.boolean().default(false),
       // v16: Tone review's independent consent (default false, never derived).
       toneReviewConsent: z.boolean().default(false),
+      // Comparing opinions with an earlier report by AI (ADR-0203): its own consent, never derived.
+      earlierReviewConsent: z.boolean().default(false),
       // v16: metadata-only latest grant/revoke per feature; never a gate.
       aiConsentRecord: AiConsentRecordSchema.default({}),
       firstRunTipsDismissed: z.boolean().optional(),

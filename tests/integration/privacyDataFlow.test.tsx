@@ -97,7 +97,7 @@ async function runBoth(answer: Answer): Promise<void> {
   );
   const send = await screen.findByRole("button", { name: /Send [\d,]+ words and review/ });
   expect(screen.getByText(/Exact text is sent, nothing is stored\./)).toBeInTheDocument();
-  expect(screen.getByText(/To: openrouter · m/)).toBeInTheDocument();
+  expect(screen.getByText(/To: OpenRouter · m/)).toBeInTheDocument();
   await userEvent.setup().click(send);
   await waitFor(() => expect(screen.queryByRole("button", { name: "Cancel review" })).toBeNull(), {
     timeout: 10_000,

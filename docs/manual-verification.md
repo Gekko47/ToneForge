@@ -1608,3 +1608,16 @@ Never run in Word. Use a copy of a finished report and an earlier version of it.
 9. Press **Remove**. Nothing of the earlier report is left on screen.
 
 Record the Word version, the length of both reports and how long the comparison took.
+
+## Open gate — AI, Take back and connections in Word (ADR-0202 to ADR-0205)
+
+Run once by script in Word 16.0 on Windows ([test record](test-record.md#the-ai-inside-word-27-december-2026)). No person has
+done it. Use a copy of a report.
+
+1. In **Settings**, **AI**, connect with your own OpenAI or Claude key. The key field empties, and a model can be chosen.
+2. Allow Tone and Substance and press **Send**. Read every finding, and record each one you disagree with and why.
+3. Change a group of at least ten places, then press **Take back**. All of them return, and older tracked changes stay.
+4. Change a group, type a word elsewhere with tracking on, then press **Take back**. It refuses and changes nothing.
+5. Repeat step 3 while a co-author has the document open. Record what happens.
+6. With an earlier report chosen, allow comparing opinions and press **Send**. Withdraw the permission in Settings. What the AI
+   found goes, and the local comparison stays.

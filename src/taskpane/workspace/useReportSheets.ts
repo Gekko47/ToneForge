@@ -14,7 +14,7 @@ export function useReportSheets(
   report: ConsistencyReport | null,
   store: WorkspaceStore,
   { sheet }: { sheet: ListSheetKind | null },
-  onOutcome: ReportOutcome,
+  { onOutcome, onConnect }: { onOutcome: ReportOutcome; onConnect: () => void },
 ): { sheets: ReportSheets; links: readonly { kind: ListSheetKind; count?: number }[] } {
   const { statuses } = useSyncExternalStore(
     store.subscribe,
@@ -23,7 +23,7 @@ export function useReportSheets(
   );
   const argument = useArgumentLists(report, store, statuses, onOutcome);
   const requirements = useRequirementList(structure, onOutcome);
-  const earlier = useEarlierReport(structure, sheet === "earlier", onOutcome);
+  const earlier = useEarlierReport(structure, sheet === "earlier", onOutcome, onConnect);
   const toCheck = requirements.rows.filter(
     ({ state }) => state === "notFound" || state === "differs",
   ).length;

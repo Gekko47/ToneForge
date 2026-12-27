@@ -99,7 +99,8 @@ export function profileQuestions(context: SegmentContext): Questions {
 }
 
 /** Never across a line break, because a passage holds one paragraph to a line. */
-const SENTENCE = /[^.!?\n]+(?:[.!?](?![”"’)\]]*\s+[A-Z“"[(])[^.!?\n]*)*[.!?]*[”"’)\]]*/g;
+const SENTENCE =
+  /[^.!?\n]+(?:[.!?](?![”"’)\]\p{Cc}]*\s+[A-Z“"[(])[^.!?\n]*)*[.!?]*(?:[”"’)\]]|(?!\n)\p{Cc})*/gu;
 /** The most sentences one question offers as its answers. */
 const MOST_SENTENCES = 20;
 

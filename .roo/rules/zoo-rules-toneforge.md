@@ -10,6 +10,7 @@ Fluent UI 9, Office.js, Zod, webpack and Vitest.
   interpret, and are always optional.
 - **One way to change the document.** `ChangePlan` → `applyReviewedPlan` →
   `src/word/revisionAdapter.ts`, always as tracked changes the user approved.
+  **Take back** only rejects what that change has just made (`src/word/takeBack.ts`, ADR-0204).
 - **No text leaves without consent** for that specific feature. Consent is never derived
   from another flag.
 - **No credential is stored** by the add-in or committed. Do not read or print `.env`.

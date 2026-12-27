@@ -103,6 +103,7 @@ describe("persistence with Office roamingSettings", () => {
         consistencyReviewConsent: false,
         semanticOptIn: false,
         toneReviewConsent: false,
+        earlierReviewConsent: false,
         aiConsentRecord: {},
         decisionFallbackPolicy: "unresolved" as const,
       },

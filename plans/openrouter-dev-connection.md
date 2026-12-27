@@ -43,7 +43,7 @@ request falls through to static serving and 404s. The prefix is required.
 1. [`env.ts:43`](../src/core/config/env.ts:43) already accepts `LLM_BROKER_URL` in its Zod schema
 2. [`gatewayClient.ts:128`](../src/ai/gateway/gatewayClient.ts:128) already validates it — a same-origin path (`/`) is accepted
 3. [`LlmConnectionSettings.tsx:34`](../src/taskpane/components/LlmConnectionSettings.tsx:34) already reads `env.LLM_BROKER_URL` and passes it to `OpenRouterConnectionSettings`
-4. [`OpenRouterConnectionSettings.tsx:84`](../src/taskpane/components/OpenRouterConnectionSettings.tsx:84) already creates a gateway client with that origin
+4. [`OpenRouterConnectionSettings.tsx:84`](../src/taskpane/components/ProviderConnectionSettings.tsx:84) already creates a gateway client with that origin
 5. The dev gateway middleware is already mounted on the dev server
 
 ## Connection Steps (After Fix)

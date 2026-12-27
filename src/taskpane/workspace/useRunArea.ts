@@ -1,5 +1,7 @@
 /** The two AI controllers behind one run bar, and what each last reported. */
+import { useRef } from "react";
 import type { ConsistencyReport } from "../../analysis/consistency/contracts/report";
+import type { DocumentStructure } from "../../analysis/structure";
 import { aiFeatureDescriptor } from "../settings/aiFeatureDisclosure";
 import type { RunBarProps, RunFailure, RunLine } from "./components/RunBar";
 import type { EngineRow } from "./components/StartPanel";
@@ -31,6 +33,8 @@ export interface RunAreaOptions {
   onRun: (record: AiRunRecord) => void;
   onOpenSettings: () => void;
   style?: Pick<DocumentOnlyReviewController, "report" | "governance"> | undefined;
+  /** The document as last read. */
+  live?: DocumentStructure | null | undefined;
 }
 
 function reviewedLine(record: AiRunRecord): string {
@@ -47,12 +51,31 @@ export function useRunArea(options: RunAreaOptions) {
     style?.governance()?.scope.checkNotesAgainstText === true
       ? (style.report?.notes?.explanations ?? [])
       : [];
-  const substance = useWorkspaceSubstanceRun({ onResult: options.onReport, notes: explanatory });
-  const tone = useWorkspaceToneRun(options.onToneResult, toneResult?.report.revision ?? null);
-  const controllers = { tone, substance };
-  const combined = useCombinedRun(controllers, lens, (engine) => {
-    options.onRun({ words: controllers[engine].words, at: new Date().toISOString() });
+  const substance = useWorkspaceSubstanceRun({
+    onResult: options.onReport,
+    notes: explanatory,
+    live: options.live,
   });
+  const tone = useWorkspaceToneRun(
+    options.onToneResult,
+    toneResult?.report.revision ?? null,
+    options.live,
+  );
+  const controllers = { tone, substance };
+  /* What Send said it would send: a finished run forgets its size and measures again. */
+  const sent = useRef<number | null>(null);
+  const combined = useCombinedRun(controllers, lens, () => {
+    options.onRun({ words: sent.current, at: new Date().toISOString() });
+  });
+  const send = (only?: "tone" | "substance"): void => {
+    const sizes = AI_ENGINES.flatMap((id) =>
+      (only === undefined ? combined.selected[id] : id === only)
+        ? (controllers[id].words ?? [])
+        : [],
+    );
+    sent.current = sizes.length === 0 ? null : Math.max(...sizes);
+    combined.send(only);
+  };
 
   /* One line covers the whole Send, so it must name the notes whichever engine shows it. */
   const sendsNotes = combined.selected.substance && substance.runPanel.phase === "ready";
@@ -128,7 +151,7 @@ export function useRunArea(options: RunAreaOptions) {
               }`,
             },
           }),
-      onSend: () => combined.send(),
+      onSend: () => send(),
       onConnect: options.onOpenSettings,
       onManage: options.onOpenSettings,
       ...(combined.granted ? { onStopRechecks: combined.stopRechecks } : {}),
@@ -141,7 +164,7 @@ export function useRunArea(options: RunAreaOptions) {
       ? {}
       : { reviewed: reviewedLine(options.aiRun) }),
     failures,
-    onRetry: (id) => combined.send(id),
+    onRetry: (id) => send(id),
     notes,
     errors,
   };

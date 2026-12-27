@@ -14,6 +14,7 @@ description: Work with ToneForge's AI layer - providers, gateway, role bindings,
 | Selection                    | `src/analysis/semantic/semanticReviewEngine.ts` | `semanticOptIn`                                       | A proposal; one tracked change if approved      |
 | Tone                         | `src/analysis/tone/toneEngine.ts`               | `toneReviewConsent` and a per-run confirmation        | An advisory report. See `toneforge-tone-review` |
 | Substance                    | `src/analysis/consistency/indexedEngine.ts`     | `consistencyReviewConsent` and a per-run confirmation | An advisory report. See `toneforge-consistency` |
+| Earlier report, opinions     | `src/analysis/earlier/askAboutViews.ts`         | `earlierReviewConsent` and a Send per comparison      | Changed opinions, listed for the author         |
 | Style learning (interpreted) | `src/style/profiler.ts`                         | An explicit opt-in                                    | A draft profile. See `toneforge-style-profile`  |
 
 The old deviation and rewrite engines were removed (ADR-0055). Do not bring them back.
@@ -23,7 +24,8 @@ The old deviation and rewrite engines were removed (ADR-0055). Do not bring them
 - `src/ai/providers/LlmProvider.ts` is the contract. Remote adapters extend
   `GatewayRoutedAdapter` and translate only the request and response shapes.
 - `src/ai/gateway/` is the only code that talks to the credential service. The add-in
-  never holds a key beyond the single submission of an OpenRouter key.
+  never holds a key beyond submitting it once. OpenRouter, OpenAI and Claude differ only in
+  `scripts/dev-gateway-providers.mjs` (ADR-0205).
 - Two roles, `general` and `consistency_decision`, bind a connection to a model
   (`src/core/domain/LlmRole.ts`). `src/taskpane/settings/providerComposition.ts` builds
   the registry for each role.

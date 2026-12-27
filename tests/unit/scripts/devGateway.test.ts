@@ -340,13 +340,13 @@ describe("createDevGatewayBroker", () => {
     expect(res.statusCode).toBe(400);
   });
 
-  it("rejects a non-OpenRouter provider for an API-key connection", async () => {
+  it("rejects an unknown provider for an API-key connection", async () => {
     const res = response();
     await createDevGatewayBroker({ expectedNonce: NONCE })(
       request({
         method: "POST",
         url: `${GATEWAY_PATH_PREFIX}/connections/api-key`,
-        body: { provider: "anthropic", apiKey: "sk-or-test" },
+        body: { provider: "mock", apiKey: "sk-or-test" },
       }) as never,
       res as never,
       vi.fn(),
@@ -607,7 +607,7 @@ describe("createDevGatewayBroker", () => {
     const broker = createDevGatewayBroker({
       expectedNonce: NONCE,
       connections,
-      deploymentManaged: { apiKey: "sk-or-deploy-secret", baseUrl: OPENROUTER_DEFAULT_BASE_URL },
+      deploymentManaged: { apiKey: "sk-or-deploy-secret", baseUrl: "https://api.openai.com/v1" },
     });
 
     const authorizeRes = response();
@@ -768,7 +768,7 @@ describe("createDevGatewayBroker", () => {
     await createDevGatewayBroker({
       expectedNonce: NONCE,
       connections,
-      deploymentManaged: { apiKey: "sk-or-deploy-secret", baseUrl: OPENROUTER_DEFAULT_BASE_URL },
+      deploymentManaged: { apiKey: "sk-or-deploy-secret", baseUrl: "https://api.openai.com/v1" },
     })(
       request({
         method: "POST",

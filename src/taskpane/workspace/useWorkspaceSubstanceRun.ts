@@ -8,7 +8,7 @@
  * owns it above the page; the in-memory extraction cache is cleared on revoke,
  * document switch and unmount.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CONSISTENCY_DEFAULT_MAX_ADJUDICATIONS,
   CONSISTENCY_DEFAULT_MAX_PER_SUBJECT,
@@ -21,7 +21,7 @@ import {
   type ConsistencyReport,
   type ExtractionCache,
 } from "../../analysis/consistency";
-import { buildConsistencyDocument } from "../../analysis/structure";
+import { buildConsistencyDocument, type DocumentStructure } from "../../analysis/structure";
 import { getStructuredSnapshot } from "../../word/documentReader";
 import { hashText } from "../../shared/utils/text";
 import { loadState } from "../../core/state/persistence";
@@ -94,12 +94,15 @@ export interface WorkspaceSubstanceRunOptions {
   onResult: (report: ConsistencyReport | null) => void;
   /** Explanatory notes to send too: none unless the author asked for notes to be read. */
   notes?: (() => readonly NoteWithSentence[]) | undefined;
+  /** The document as last read, so that the size shown follows each edit. */
+  live?: DocumentStructure | null | undefined;
 }
 
 /** Own one Substance run for the workspace page. */
 export function useWorkspaceSubstanceRun({
   onResult,
   notes = () => [],
+  live = null,
 }: WorkspaceSubstanceRunOptions): WorkspaceSubstanceRun {
   const persisted = usePersistedState();
   const [runDocument, setRunDocument] = useState<RunDocument | null>(null);
@@ -339,13 +342,20 @@ export function useWorkspaceSubstanceRun({
     if (outcome.status === "needs-send") setMessage(outcome.reason);
   }
 
+  const words = useMemo(
+    () =>
+      runDocument === null || live === null
+        ? (runDocument?.disclosure.approximateWords ?? null)
+        : live.blocks.reduce((total, { text }) => total + (text.match(/\S+/g)?.length ?? 0), 0),
+    [runDocument, live],
+  );
   const runPanel = deriveRunPanelState({
     consentGranted,
     providerConfigured,
     running: progress !== null,
     providerName,
     modelName,
-    wordCount: runDocument?.disclosure.approximateWords ?? null,
+    wordCount: words,
     notes: notes().length,
     ...(allowedAt === undefined ? {} : { allowedAt }),
   });
@@ -367,7 +377,7 @@ export function useWorkspaceSubstanceRun({
     },
     cancel,
     run: send,
-    words: runDocument?.disclosure.approximateWords ?? null,
+    words,
     stopRechecks: () => {
       grantRef.current = null;
     },

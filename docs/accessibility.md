@@ -50,7 +50,7 @@
   `SampleChooser` has its own visible label.
 - Field-level validation in Fluent `Field` controls is associated with the field
   it describes, but not every error is field-associated: section-level errors
-  are section text, `OpenRouterConnectionSettings`
+  are section text, `ProviderConnectionSettings`
   links its connection error to the action buttons with `aria-describedby`
   rather than to the key or URL fields, and the profile name field shows its
   own error.
@@ -86,7 +86,7 @@ visible label; it may never be the only carrier of a refusal or a disclosure.
 This list is not exhaustive. Pre-existing busy/no-input disabled states still
 disable a control without a separate `aria-describedby` reason because no
 distinct visible reason is rendered beside them. Known examples are
-`OpenRouterConnectionSettings`' Connect and Disconnect while a connection request
+`ProviderConnectionSettings`' Connect and Disconnect while a connection request
 is in flight, `LearnTone`'s start button when no sample is captured,
 when a thin sample awaits acknowledgement, or while identification is running,
 `DebuggingPanel`'s Copy diagnostics with no output, and `ModelPicker`'s Refresh

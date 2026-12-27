@@ -50,6 +50,8 @@ function Entry({
   const shared = useSheetStyles();
   const when = versionName(entry);
   const more = entry.changes.length - SHOWN;
+  /* Versions saved in one minute share a time, so the name also says what each one changed. */
+  const about = entry.changes[0]?.title ?? (first ? "first version" : "same settings");
   return (
     <li className={styles.entry}>
       <h3 className={styles.head}>{when}</h3>
@@ -71,7 +73,7 @@ function Entry({
       ) : (
         <>
           {entry.used ? null : <span className={shared.note}>Never used</span>}
-          <Button aria-label={`Go back to this version, ${when}`} onClick={onGoBack}>
+          <Button aria-label={`Go back to this version, ${when}, ${about}`} onClick={onGoBack}>
             Go back to this version
           </Button>
         </>

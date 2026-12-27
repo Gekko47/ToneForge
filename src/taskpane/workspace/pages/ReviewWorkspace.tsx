@@ -3,8 +3,7 @@
  * stays mounted while a sheet is open, so switching tab or opening a finding
  * never re-scans, unmounts a run controller or cancels a review.
  */
-import React, { useCallback, useMemo, useRef, useState } from "react";
-import { useSyncExternalStore } from "react";
+import React, { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button, makeStyles, tokens } from "@fluentui/react-components";
 import { LoadingState } from "../../components/common/LoadingState";
 import { useShellAnnouncementOnChange } from "../../shell/announcementContext";
@@ -75,6 +74,14 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
   const aiRun = props.aiRun === undefined ? ownRun : props.aiRun;
 
   const style = useWorkspaceStyleReview(hasProfile, props.styleScan);
+  const stale = useWorkspaceStale({
+    store,
+    styleReport: style.report,
+    retryStyle: () => void style.rescan(),
+    refreshStyle: style.refresh,
+    ...(props.readStructure === undefined ? {} : { readStructure: props.readStructure }),
+    ...(props.contentSignal === undefined ? {} : { contentSignal: props.contentSignal }),
+  });
   const area = useRunArea({
     lens,
     report: consistencyResult,
@@ -85,14 +92,7 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
     onRun: props.onAiRun ?? setOwnRun,
     onOpenSettings: props.onOpenSettings,
     style,
-  });
-  const stale = useWorkspaceStale({
-    store,
-    styleReport: style.report,
-    retryStyle: () => void style.rescan(),
-    refreshStyle: style.refresh,
-    ...(props.readStructure === undefined ? {} : { readStructure: props.readStructure }),
-    ...(props.contentSignal === undefined ? {} : { contentSignal: props.contentSignal }),
+    live: stale.structure,
   });
   const place = useMemo(
     () => (stale.structure === null ? undefined : placeIn(stale.structure)),
@@ -145,7 +145,10 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
     canUpdateProfile: onUpdateProfile !== undefined,
     onOutcome,
   });
-  const { sheets, links } = useReportSheets(stale, consistencyResult, store, navigation, onOutcome);
+  const { sheets, links } = useReportSheets(stale, consistencyResult, store, navigation, {
+    onOutcome,
+    onConnect: props.onOpenSettings,
+  });
   const { select, substance, tone, toneReplacement, writing } = queues;
   closeRef.current = queues.closePanels;
 

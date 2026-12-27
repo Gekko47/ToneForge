@@ -16,6 +16,7 @@ const SETTINGS: PersistedState["settings"] = {
   consistencyReviewConsent: false,
   semanticOptIn: false,
   toneReviewConsent: false,
+  earlierReviewConsent: false,
   aiConsentRecord: {
     toneReview: { action: "granted", at: "2026-12-19T10:00:00.000Z", via: "run-panel" },
   },

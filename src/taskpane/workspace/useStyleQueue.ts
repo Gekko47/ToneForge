@@ -16,6 +16,7 @@ import type { ResolutionOption } from "./resolutions";
 import type { ReviewItem } from "./reviewItem";
 import { applyFindings } from "./services/findingApplyService";
 import { applyStyleGroupResolution } from "./services/styleResolutionService";
+import { applyWithTakeBack, type TakeBack } from "./services/takeBackService";
 import { occurrenceTargetFinding } from "./styleGroupTargets";
 
 export interface StyleQueueOptions {
@@ -30,6 +31,7 @@ export interface StyleQueueOptions {
   onOutcome: ReportOutcome;
 }
 
+const TAKEN_BACK = "Taken back. The text is as it was.";
 const APPLY_FAILED = "Apply failed. Try again or skip this item.";
 
 interface Applied {
@@ -48,11 +50,36 @@ export function useStyleQueue(options: StyleQueueOptions): StyleQueue {
   const { report, store, place, canUpdateProfile } = options;
   const latest = useRef(options);
   latest.current = options;
-  const busy = useRef(false);
+  /* Who is at work, and whether it is still writing or only scanning again. */
+  const busy = useRef<{ writing: boolean } | null>(null);
   const [writing, setWriting] = useState(false);
   const dispatchRef = useRef<(item: ReviewItem, resolution: ResolutionOption) => void>(
     () => undefined,
   );
+
+  /* The scan finds them again, and a finding that returns is open again. */
+  const back = useCallback(async (key: string, takeBack: TakeBack): Promise<void> => {
+    // Offered while the scan after the write still runs, so a press then must count.
+    if (busy.current?.writing === true) return;
+    const mine = { writing: true };
+    busy.current = mine;
+    setWriting(true);
+    const { onOutcome, rescan } = latest.current;
+    try {
+      const { refusal } = await takeBack();
+      onOutcome({
+        key,
+        anywhere: true,
+        ...(refusal === null ? { text: TAKEN_BACK } : { refused: true, text: refusal }),
+      });
+      await rescan();
+    } catch (cause: unknown) {
+      onOutcome({ key, refused: true, anywhere: true, text: messageOf(cause, APPLY_FAILED) });
+    } finally {
+      if (busy.current === mine) busy.current = null;
+      setWriting(busy.current !== null);
+    }
+  }, []);
 
   /* One write at a time: apply, keep what was fixed, then scan again. */
   const write = useCallback(
@@ -62,12 +89,14 @@ export function useStyleQueue(options: StyleQueueOptions): StyleQueue {
       apply: () => Promise<Applied>,
       view: () => void,
     ): Promise<void> => {
-      if (busy.current) return;
-      busy.current = true;
+      if (busy.current !== null) return;
+      const mine = { writing: true };
+      busy.current = mine;
       setWriting(true);
       const { onOutcome, rescan } = latest.current;
       try {
-        const outcome = await apply();
+        const started = latest.current.report?.documentIdentity.contentHash ?? "";
+        const { outcome, takeBack } = await applyWithTakeBack(started, apply);
         if (!outcome.verified) {
           onOutcome({ key, refused: true, text: outcome.refusal ?? APPLY_FAILED });
           // The document may have moved since the scan; scan it as it is now.
@@ -76,16 +105,18 @@ export function useStyleQueue(options: StyleQueueOptions): StyleQueue {
         }
         const sentence = changedSentence(outcome.changedCount);
         settled.forEach((entry) => store.settle(entry, sentence));
-        onOutcome({ key, text: sentence, view });
+        mine.writing = false;
+        const offer = takeBack === null ? {} : { takeBack: () => void back(key, takeBack) };
+        onOutcome({ key, text: sentence, view, ...offer });
         await rescan();
       } catch (cause: unknown) {
         onOutcome({ key, refused: true, text: messageOf(cause, APPLY_FAILED) });
       } finally {
-        busy.current = false;
-        setWriting(false);
+        if (busy.current === mine) busy.current = null;
+        setWriting(busy.current !== null);
       }
     },
-    [store],
+    [store, back],
   );
 
   useEffect(() => {

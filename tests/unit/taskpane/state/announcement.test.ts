@@ -17,7 +17,6 @@ import {
 function state(overrides: Partial<AnnouncementInput> = {}): AnnouncementInput {
   return {
     scanPhase: "notStarted",
-    findingCount: 0,
     error: null,
     applyMessage: null,
     reviewMessage: null,
@@ -31,21 +30,15 @@ describe("deriveAnnouncement", () => {
     expect(deriveAnnouncement(state())).toBeNull();
   });
 
-  it("announces a completed scan with its finding count", () => {
-    expect(deriveAnnouncement(state({ scanPhase: "fresh", findingCount: 3 }))).toBe(
-      "Scan complete. 3 findings.",
-    );
-  });
-
-  it("uses the singular for one finding rather than '1 findings'", () => {
-    expect(deriveAnnouncement(state({ scanPhase: "fresh", findingCount: 1 }))).toBe(
-      "Scan complete. 1 finding.",
+  it("announces a completed scan and leaves the number to the list", () => {
+    expect(deriveAnnouncement(state({ scanPhase: "fresh" }))).toBe(
+      "Style scan complete. There are findings to look at.",
     );
   });
 
   it("distinguishes a clean document from a scan that found nothing to say", () => {
-    expect(deriveAnnouncement(state({ scanPhase: "clean", findingCount: 0 }))).toBe(
-      "Scan complete. No findings.",
+    expect(deriveAnnouncement(state({ scanPhase: "clean" }))).toBe(
+      "Style scan complete. No findings.",
     );
   });
 
@@ -60,7 +53,6 @@ describe("deriveAnnouncement", () => {
         applyMessage: "Applied and verified 2 change(s).",
         reviewMessage: "Consent is required.",
         scanPhase: "fresh",
-        findingCount: 2,
       }),
     );
     expect(sentence).toBe("The check did not finish. the host refused the read");
@@ -71,7 +63,6 @@ describe("deriveAnnouncement", () => {
       state({
         applyMessage: "Applied and verified 2 change(s).",
         scanPhase: "fresh",
-        findingCount: 2,
       }),
     );
     expect(sentence).toBe("Applied and verified 2 change(s).");
@@ -79,7 +70,7 @@ describe("deriveAnnouncement", () => {
 
   it("puts a review blocker ahead of a background scan", () => {
     const sentence = deriveAnnouncement(
-      state({ reviewMessage: "Consent is required.", scanPhase: "fresh", findingCount: 2 }),
+      state({ reviewMessage: "Consent is required.", scanPhase: "fresh" }),
     );
     expect(sentence).toBe("Consent is required.");
   });
@@ -104,9 +95,9 @@ describe("deriveAnnouncement", () => {
   it("treats an empty message as no message rather than announcing nothing", () => {
     // An empty string is a real failure mode of a message prop, and reading it
     // as a settled state would clear the queue mid-run.
-    expect(
-      deriveAnnouncement(state({ applyMessage: "", scanPhase: "fresh", findingCount: 1 })),
-    ).toBe("Scan complete. 1 finding.");
+    expect(deriveAnnouncement(state({ applyMessage: "", scanPhase: "fresh" }))).toBe(
+      "Style scan complete. There are findings to look at.",
+    );
   });
 
   it("returns null once a scan is no longer running and nothing else has said anything", () => {

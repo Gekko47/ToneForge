@@ -36,6 +36,8 @@ export interface ModelSegment {
   readonly sectionFunction?: SectionFunction;
   /** Answers about each paragraph alone. Only a decision model gives them. */
   readonly marks?: readonly ParagraphMarks[];
+  /** How likely each answer about one or two sentences is "yes". */
+  readonly likely?: Readonly<Record<string, number>>;
 }
 
 export interface ParsedProfile {

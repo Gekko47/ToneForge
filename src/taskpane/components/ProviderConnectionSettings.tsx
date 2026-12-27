@@ -1,5 +1,5 @@
 import React from "react";
-import { Button, Card, Field, Input } from "@fluentui/react-components";
+import { Button, Card, Dropdown, Field, Input, Option } from "@fluentui/react-components";
 import {
   createProviderGatewayClient,
   describeGatewayError,
@@ -11,17 +11,18 @@ import type { ProviderConnection } from "../../core/domain/index";
 import { loadState, saveState, type PersistedState } from "../../core/state/index";
 import { logger } from "../../shared/utils/logger";
 import {
-  OPENROUTER_DEFAULT_BASE_URL,
+  CONNECTABLE_PROVIDERS,
+  PROVIDER_BASE_URL,
+  providerOption,
   validateApiKeyInput,
   validateOpenRouterBaseUrl,
 } from "../settings/settingsModel";
-import { CONTROL_LABEL } from "../../shared/utils/controlLabels";
 import ModelPicker from "./ModelPicker";
 import { useConfirmDialog } from "./common/ConfirmDialog";
 import { Notice } from "./common/Notice";
 
 /**
- * OpenRouter connection controls.
+ * Connect one company's AI with the person's own key: OpenRouter, OpenAI or Claude.
  *
  * The credential rule this component exists to enforce: **the key is typed
  * here and goes nowhere else.** It is held in component state, sent once to the
@@ -36,7 +37,7 @@ import { Notice } from "./common/Notice";
  * cannot outlive the pane.
  */
 
-export interface OpenRouterConnectionSettingsProps {
+export interface ProviderConnectionSettingsProps {
   /** The loopback gateway origin the key is submitted to. */
   gatewayOrigin: string;
   /** The currently persisted connection, if one exists. */
@@ -53,17 +54,21 @@ export interface OpenRouterConnectionSettingsProps {
   selectedModel: string;
 }
 
+/** Short, because each is part of a button and a field label. */
+const COMPANY = { openrouter: "OpenRouter", openai: "OpenAI", anthropic: "Claude" } as const;
+
 type Phase = "idle" | "connecting" | "loadingModels" | "ready" | "error";
 
-export default function OpenRouterConnectionSettings({
+export default function ProviderConnectionSettings({
   gatewayOrigin,
   connection,
   onConnectionChange,
   onSelectModel,
   selectedModel,
-}: OpenRouterConnectionSettingsProps): React.ReactNode {
+}: ProviderConnectionSettingsProps): React.ReactNode {
   const [apiKey, setApiKey] = React.useState("");
-  const [baseUrl, setBaseUrl] = React.useState(OPENROUTER_DEFAULT_BASE_URL);
+  const [provider, setProvider] = React.useState<keyof typeof COMPANY>("openrouter");
+  const [openRouterUrl, setOpenRouterUrl] = React.useState(PROVIDER_BASE_URL.openrouter);
   const [phase, setPhase] = React.useState<Phase>("idle");
   const [error, setError] = React.useState<string | null>(null);
   const errorId = React.useId();
@@ -93,6 +98,18 @@ export default function OpenRouterConnectionSettings({
   );
 
   const connected = connection !== undefined;
+  const company = COMPANY[provider];
+  const busy = phase === "connecting" || phase === "loadingModels";
+
+  /** A key typed for one company must never be sent to the next one chosen. */
+  function chooseProvider(next: string | undefined): void {
+    const chosen = CONNECTABLE_PROVIDERS.find((option) => option === next);
+    if (chosen === undefined || chosen === provider) return;
+    setProvider(chosen);
+    setApiKey("");
+    setError(null);
+    setPhase("idle");
+  }
 
   function persistConnection(next: ProviderConnection | undefined): void {
     const current = loadState();
@@ -113,7 +130,8 @@ export default function OpenRouterConnectionSettings({
    * leave the same clean state.
    */
   async function connect(): Promise<void> {
-    const baseError = validateOpenRouterBaseUrl(baseUrl);
+    const baseUrl = provider === "openrouter" ? openRouterUrl.trim() : PROVIDER_BASE_URL[provider];
+    const baseError = provider === "openrouter" ? validateOpenRouterBaseUrl(baseUrl) : null;
     if (baseError) {
       setError(baseError);
       setPhase("error");
@@ -131,7 +149,7 @@ export default function OpenRouterConnectionSettings({
     setError(null);
     setPhase("connecting");
     try {
-      const issued = await client().submitBrokerApiKey("openrouter", submitted, baseUrl.trim());
+      const issued = await client().submitBrokerApiKey(provider, submitted, baseUrl);
       persistConnection(issued);
       setPhase("loadingModels");
       const fetched = await client().fetchModelCatalog(issued);
@@ -145,8 +163,8 @@ export default function OpenRouterConnectionSettings({
       }
       // The connection id is a credential-adjacent reference, so the log records
       // only that a connection exists and how many models it offers.
-      logger.info("OpenRouter connection established", {
-        provider: "openrouter",
+      logger.info("AI connection established", {
+        provider,
         modelCount: fetched.models.length,
       });
       setPhase("ready");
@@ -162,7 +180,7 @@ export default function OpenRouterConnectionSettings({
     const existing = connection;
     if (existing === undefined) return;
     const confirmed = await confirm({
-      title: "Disconnect OpenRouter?",
+      title: `Disconnect ${company}?`,
       message:
         "Reviews that use it stop working until you connect again. You will need your API key.",
       confirmLabel: "Disconnect",
@@ -175,7 +193,7 @@ export default function OpenRouterConnectionSettings({
     } catch (caught: unknown) {
       // The local record is cleared regardless: leaving a `connected` record
       // behind after the user pressed Disconnect would be the worse failure.
-      logger.warn("OpenRouter disconnect call failed; clearing the local record anyway", {
+      logger.warn("The disconnect call failed; clearing the local record anyway", {
         kind: caught instanceof Error ? caught.name : "unknown",
       });
     }
@@ -200,9 +218,30 @@ export default function OpenRouterConnectionSettings({
     <div>
       {dialog}
       <Card className="tf-section" appearance="subtle">
-        <Field label="OpenRouter address">
-          <Input value={baseUrl} onChange={(_event, data) => setBaseUrl(data.value)} />
-        </Field>
+        {connected ? null : (
+          <Field label="Company">
+            <Dropdown
+              value={providerOption(provider).text}
+              selectedOptions={[provider]}
+              onOptionSelect={(_event, data) => chooseProvider(data.optionValue)}
+              disabled={busy}
+            >
+              {CONNECTABLE_PROVIDERS.map((option) => (
+                <Option key={option} value={option}>
+                  {providerOption(option).text}
+                </Option>
+              ))}
+            </Dropdown>
+          </Field>
+        )}
+        {provider === "openrouter" ? (
+          <Field label="OpenRouter address">
+            <Input
+              value={openRouterUrl}
+              onChange={(_event, data) => setOpenRouterUrl(data.value)}
+            />
+          </Field>
+        ) : null}
         {/*
           The failure sits above the action it came from, not beneath it. A
           reader reaches the reason before the button rather than after it, and
@@ -219,16 +258,16 @@ export default function OpenRouterConnectionSettings({
               onClick={() => {
                 void disconnect();
               }}
-              disabled={phase === "connecting" || phase === "loadingModels"}
+              disabled={busy}
               aria-describedby={error ? errorId : undefined}
             >
-              Disconnect OpenRouter
+              Disconnect {company}
             </Button>
           </>
         ) : (
           <>
             <Field
-              label="OpenRouter API key"
+              label={`${company} API key`}
               hint="Sent once to the service on this computer, then cleared."
             >
               <Input
@@ -243,10 +282,10 @@ export default function OpenRouterConnectionSettings({
               onClick={() => {
                 void connect();
               }}
-              disabled={phase === "connecting" || phase === "loadingModels"}
+              disabled={busy}
               aria-describedby={error ? errorId : undefined}
             >
-              {CONTROL_LABEL.connectOpenRouter}
+              Connect {company}
             </Button>
           </>
         )}

@@ -44,6 +44,14 @@ function clearFeatureWork(feature: AiFeature): void {
   });
 }
 
+/** The one persisted flag that each feature's gate reads. */
+const FLAGS = {
+  semanticReview: "semanticOptIn",
+  consistencyReview: "consistencyReviewConsent",
+  toneReview: "toneReviewConsent",
+  earlierReview: "earlierReviewConsent",
+} as const satisfies Record<AiFeature, keyof PersistedState["settings"]>;
+
 function writeConsent(
   feature: AiFeature,
   action: "granted" | "revoked",
@@ -57,12 +65,7 @@ function writeConsent(
     [feature]: { action, at, via },
   });
   const enabled = action === "granted";
-  const withFlag: PersistedState["settings"] =
-    feature === "semanticReview"
-      ? { ...settings, semanticOptIn: enabled }
-      : feature === "consistencyReview"
-        ? { ...settings, consistencyReviewConsent: enabled }
-        : { ...settings, toneReviewConsent: enabled };
+  const withFlag: PersistedState["settings"] = { ...settings, [FLAGS[feature]]: enabled };
   const next: PersistedState = {
     ...state,
     settings: { ...withFlag, aiConsentRecord: record },

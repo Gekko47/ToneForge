@@ -19,7 +19,8 @@ export interface ReportSentence {
   readonly roots: ReadonlySet<string>;
 }
 
-const ENDS = /[.!?]["”’)\]]*\s+(?=["“‘([]?[A-Z0-9])/g;
+/** Word gives a footnote mark as a control character. */
+const ENDS = /[.!?]["”’)\]\p{Cc}]*\s+(?=["“‘([]?[A-Z0-9])/gu;
 const NOT_AN_END =
   /(?:\b(?:Mr|Mrs|Ms|Dr|Prof|Nos?|[Cc]ls?|[Pp]aras?|Figs?|[Aa]pp|[Aa]pprox|e\.g|i\.e|Ltd|vs?|[A-Z])|^\s*\(?[\da-z]{1,3}\)?)\.$/;
 

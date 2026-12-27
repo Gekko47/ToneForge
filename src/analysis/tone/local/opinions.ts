@@ -134,26 +134,51 @@ export function findMisplacedOpinion(
   }));
 }
 
+/** How many sentences say that they are the author's opinion. */
+export const opinionsIntroduced = (sentences: readonly VoiceSentence[]): number =>
+  sentences.filter((sentence) => OPINION.test(sentence.text)).length;
+
+/** Sentences with no source and no words to say that they are an opinion. */
+function withNoIntroduction(
+  sentences: readonly VoiceSentence[],
+  settings: LocalToneSettings,
+): VoiceSentence[] {
+  const factual = new Set(settings.factualSections);
+  // In a report that never introduces an opinion, there is no pattern to depart from.
+  if (opinionsIntroduced(sentences) < 2) return [];
+  let introduced = -1;
+  let cited = -1;
+  return sentences.filter((sentence) => {
+    if (OPINION.test(sentence.text)) introduced = sentence.paragraph;
+    if (introduced === sentence.paragraph) return false;
+    if (CITED.test(sentence.text)) cited = sentence.paragraph;
+    if (cited === sentence.paragraph) return false;
+    if (factual.has(sentence.purpose) || OPINION_SECTIONS.has(sentence.purpose)) return false;
+    return !SOURCED.test(ownText(sentence));
+  });
+}
+
+/** Of those, the ones whose words do not show here whether they are a judgement (TN-12). */
+export const possibleOpinions = (
+  sentences: readonly VoiceSentence[],
+  settings: LocalToneSettings,
+): VoiceSentence[] =>
+  withNoIntroduction(sentences, settings).filter(
+    (sentence) =>
+      sentence.reported.length === 0 &&
+      !sentence.text.includes("\u00a4") &&
+      !OURS_OR_CITED.test(sentence.text) &&
+      judgementIn(sentence.text) === null,
+  );
+
 /** A judgement given with nothing to say that it is one (TN-12). */
 export function findOpinionAsFact(
   sentences: readonly VoiceSentence[],
   settings: LocalToneSettings,
 ): LocalToneFinding[] {
-  const factual = new Set(settings.factualSections);
-  // In a report that never introduces an opinion, there is no pattern to depart from.
-  if (sentences.filter((sentence) => OPINION.test(sentence.text)).length < 2) return [];
-  let introduced = -1;
-  let cited = -1;
-  return bySection(sentences, (sentence) => {
-    if (OPINION.test(sentence.text)) introduced = sentence.paragraph;
-    if (introduced === sentence.paragraph) return null;
-    if (CITED.test(sentence.text)) cited = sentence.paragraph;
-    if (cited === sentence.paragraph) return null;
-    if (factual.has(sentence.purpose) || OPINION_SECTIONS.has(sentence.purpose)) return null;
-    const own = ownText(sentence);
-    if (SOURCED.test(own) || judgementIn(own) === null) return null;
-    return wholePlace(sentence);
-  }).map(({ section, places }) => ({
+  return bySection(withNoIntroduction(sentences, settings), (sentence) =>
+    judgementIn(ownText(sentence)) === null ? null : wholePlace(sentence),
+  ).map(({ section, places }) => ({
     key: `tone-local-opinion-${section.sectionId}`,
     check: "opinionAsFact",
     priority: "medium",

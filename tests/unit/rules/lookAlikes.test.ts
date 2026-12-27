@@ -33,6 +33,7 @@ describe("references into other documents", () => {
   it.each([
     "The duty is in section 7 of the Harbour Safety Act 2011.",
     "The Harbour Safety Act 2011, section 7, sets the duty.",
+    "In accordance with Procedural Order No. 1, paragraph 17, I state that I wrote this report.",
     "I refer to her second report, section 6.",
     "The price is in the schedule (R-0042, section 7).",
     "See section 6 of my first report.",

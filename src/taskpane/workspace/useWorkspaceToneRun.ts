@@ -7,8 +7,8 @@
  * the caller; the answer cache lives here and is cleared on revoke, document
  * switch and unmount.
  */
-import { useEffect, useRef, useState } from "react";
-import { buildStructure } from "../../analysis/structure";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { buildStructure, type DocumentStructure } from "../../analysis/structure";
 import type { ToneReport } from "../../analysis/tone/contracts/report";
 import type { ToneReviewScope } from "../../analysis/tone/contracts/request";
 import { TONE_MAX_CONCURRENCY } from "../../analysis/tone/constants";
@@ -78,8 +78,8 @@ interface Measured {
   words: number;
 }
 
-function measure(snapshot: Awaited<ReturnType<typeof getStructuredSnapshot>>): Measured {
-  const segmentation = segmentStructure(buildStructure(structureInputFrom(snapshot)));
+function measure(structure: DocumentStructure): Measured {
+  const segmentation = segmentStructure(structure);
   return {
     preflight: buildTonePreflight(segmentation),
     words: segmentation.segments.reduce((total, segment) => total + segment.wordCount, 0),
@@ -108,9 +108,15 @@ function profilePolicy() {
 export function useWorkspaceToneRun(
   onResult: (result: ToneResult | null) => void,
   shownRevision: string | null,
+  /** The document as last read, so that the size shown follows each edit. */
+  live: DocumentStructure | null = null,
 ): WorkspaceToneRun {
   const persisted = usePersistedState();
-  const [measured, setMeasured] = useState<Measured | null>(null);
+  const [atFirst, setMeasured] = useState<Measured | null>(null);
+  const measured = useMemo(
+    () => (atFirst === null || live === null ? atFirst : measure(live)),
+    [atFirst, live],
+  );
   const [chosenScope, setScope] = useState<ToneReviewScope | null>(null);
   const [progress, setProgress] = useState<ToneProgress | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -172,7 +178,7 @@ export function useWorkspaceToneRun(
         const snapshot = await getStructuredSnapshot();
         if (!active) return;
         forgetOtherDocument(snapshot.documentId ?? snapshot.contentHash);
-        setMeasured(measure(snapshot));
+        setMeasured(measure(buildStructure(structureInputFrom(snapshot))));
       } catch (error: unknown) {
         if (active) setMessage(error instanceof Error ? error.message : String(error));
       }

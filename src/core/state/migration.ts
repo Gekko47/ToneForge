@@ -46,6 +46,7 @@ const DEFAULT_SETTINGS: PersistedState["settings"] = {
   consistencyReviewConsent: false,
   semanticOptIn: false,
   toneReviewConsent: false,
+  earlierReviewConsent: false,
   aiConsentRecord: {},
   autoScan: true,
   decisionFallbackPolicy: "unresolved",
@@ -928,12 +929,11 @@ function normalizeSettings(raw: unknown): PersistedState["settings"] {
     llmProvider: isProviderId(stored.llmProvider)
       ? stored.llmProvider
       : DEFAULT_SETTINGS.llmProvider,
-    // A consent flag gates whether raw document text leaves the add-in, so anything
-    // stored that is not literally `true`, such as "yes" or 1, reads as a refusal.
-    // Everything else here is a preference, and a wrong value is merely wrong.
+    // A consent flag gates what leaves the add-in, so only a literal `true` is consent.
     consistencyReviewConsent: stored.consistencyReviewConsent === true,
     semanticOptIn: stored.semanticOptIn === true,
     toneReviewConsent: stored.toneReviewConsent === true,
+    earlierReviewConsent: stored.earlierReviewConsent === true,
     aiConsentRecord: parseAiConsentRecord(stored.aiConsentRecord),
     ...(stored.firstRunTipsDismissed === true ? { firstRunTipsDismissed: true } : {}),
     ...storedReportRules(stored.reportRules),

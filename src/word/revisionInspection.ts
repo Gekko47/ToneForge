@@ -7,7 +7,7 @@
  * bad range costs one row, not the whole read.
  *
  * Non-destructive: this module never calls accept, reject, acceptAll, or
- * rejectAll (ADR-0012). It reads only.
+ * rejectAll (ADR-0012). It reads only. Taking back a written group is `takeBack.ts` (ADR-0204).
  */
 
 import { runInWord } from "../shared/office/officeHelpers";

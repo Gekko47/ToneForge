@@ -20,7 +20,7 @@ has **six** native `<details>` beside it.
 | A      | Native `<details>` wearing the named classes      | `ProfileSection`, `ProfileSubsection`, [`SemanticProfileEditor.Section`](../src/taskpane/components/SemanticProfileEditor.tsx:212), [`TerminologyBulkAdd`](../src/taskpane/components/TerminologyBulkAdd.tsx:99)    |
 | **A′** | **Native `<details>` outside the named classes**  | `FindingDetail`, `ConsistencyReviewResults` `WhyConfidence`, `ConsistencyReviewResults` `Checks performed`, `ProfileEditor` revision history, `ProfileHistoryCompare`                                               |
 | B      | Controlled `Button` + `aria-expanded` disclosures | `CoverageBanner`, `ApplyResultBlock` (removed, ADR-0141), `IgnoredFindings`, [`Dashboard`](../src/taskpane/shell/PaneRouter.tsx:1772) findings + pending, `ProfileRecordSection` trail, `SemanticStyle` diagnostics |
-| C      | Plain cards — **not disclosures at all**          | `ReviewWithoutProfile` (removed in Batch 13), [`OpenRouterConnectionSettings`](../src/taskpane/components/OpenRouterConnectionSettings.tsx:200), `LearnSemanticStyle`, `ProfileRecordSection` outer section         |
+| C      | Plain cards — **not disclosures at all**          | `ReviewWithoutProfile` (removed in Batch 13), [`OpenRouterConnectionSettings`](../src/taskpane/components/ProviderConnectionSettings.tsx:200), `LearnSemanticStyle`, `ProfileRecordSection` outer section           |
 
 **A′ is the gap.** It is not in the deferred sentence, but it is exactly what the deferred sentence is
 about — a native disclosure that should be the shared primitive. Excluding it leaves the pane with six

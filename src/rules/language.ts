@@ -824,7 +824,7 @@ export function findCapitalisationIssues(options: LanguageCheckOptions): Finding
        * Committee met."` opens a quoted sentence, not a mid-sentence use.
        */
       const before = text.slice(0, range.start);
-      const preceding = before.replace(/[\s"'(\[]*$/u, "");
+      const preceding = before.replace(/[\s"'(\[\p{Cc}]*$/u, "");
       const last = preceding.at(-1);
       if (last === undefined || /[.!?]/u.test(last)) return;
       const found = text.slice(range.start, range.end);

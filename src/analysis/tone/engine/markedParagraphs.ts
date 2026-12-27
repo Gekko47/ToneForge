@@ -7,11 +7,12 @@
 import type { SectionFunction } from "../../structure/types";
 import type { DepartureCandidate } from "../compare/departures";
 import type { ToneDimensionId } from "../contracts/dimensions";
-import type { ToneIssue } from "../contracts/issue";
+import type { StatementKind, ToneIssue } from "../contracts/issue";
 import type { ObservedFieldId } from "../contracts/observedFields";
 import { ownSentences, shortened } from "../model/decisionReading";
 import { MARK_KINDS, type MarkKind, type ParagraphMarks } from "../model/paragraphMarks";
 import type { ToneSegment } from "../segment/segmenter";
+import type { ModelEvidenceSpan } from "../contracts/observation";
 import { hashText } from "../../../shared/utils/text";
 import { buildIssue, type IssueContext } from "./issues";
 
@@ -24,7 +25,7 @@ const CALM_AT_MOST = 0.3;
 /** Fewer paragraphs than this show no typical one. */
 const FEWEST_PARAGRAPHS = 5;
 
-interface MarkWording {
+export interface PlainWording {
   readonly dimension: ToneDimensionId;
   readonly field: ObservedFieldId;
   readonly observed: string;
@@ -35,7 +36,7 @@ interface MarkWording {
   readonly reviewPrompts: readonly string[];
 }
 
-const WORDING: Readonly<Record<MarkKind, MarkWording>> = {
+const WORDING: Readonly<Record<MarkKind, PlainWording>> = {
   overclaimed: {
     dimension: "T5",
     field: "assertionStyle.strength",
@@ -96,21 +97,21 @@ function unusualKinds(all: readonly ParagraphMarks[]): ReadonlySet<MarkKind> {
   );
 }
 
-function candidateFor(
-  kind: MarkKind,
+/** A finding with its own plain wording, resting on set questions and not on a comparison. */
+export function plainIssue(
+  kind: MarkKind | StatementKind,
+  wording: PlainWording,
   segment: ToneSegment,
-  { start, end }: ParagraphMarks,
-  sectionFunction: SectionFunction,
-): DepartureCandidate | undefined {
-  const { dimension, field, observed, usual } = WORDING[kind];
-  const evidence = ownSentences(segment)
-    .filter((sentence) => sentence.start >= start && sentence.end <= end)
-    .slice(0, 1)
-    .map(shortened);
+  { evidence, about }: { evidence: readonly ModelEvidenceSpan[]; about: string },
+  context: IssueContext,
+): ToneIssue | undefined {
+  const { dimension, field, observed, usual, headline, description, whyItMatters } = wording;
   if (evidence.length === 0) return undefined;
-  const id = hashText([kind, segment.sectionId, segment.text.slice(start, end)].join("|"));
-  return {
-    id: `tone-${id}`,
+  const sectionFunction: SectionFunction =
+    context.observations.find(({ segmentId }) => segmentId === segment.segmentId)
+      ?.sectionFunction ?? "unknown";
+  const candidate: DepartureCandidate = {
+    id: `tone-${hashText([kind, segment.sectionId, about].join("|"))}`,
     dimension,
     field,
     subcategory: kind,
@@ -128,6 +129,20 @@ function candidateFor(
     judged: true,
     confidence: "moderate",
   };
+  const issue = buildIssue(candidate, { verdict: "confirmed" }, context);
+  if (issue === undefined) return undefined;
+  return {
+    ...issue,
+    explanation: `${description} ${whyItMatters}`,
+    presentation: {
+      headline,
+      description,
+      whyItMatters,
+      reviewPrompts: [...wording.reviewPrompts],
+      source: "template",
+      templateHeadline: headline,
+    },
+  };
 }
 
 export function markedIssues(
@@ -135,9 +150,6 @@ export function markedIssues(
   context: IssueContext,
 ): ToneIssue[] {
   const unusual = unusualKinds([...marks.values()].flat());
-  const functions = new Map(
-    context.observations.map((entry) => [entry.segmentId, entry.sectionFunction]),
-  );
   return [...marks].flatMap(([segmentId, paragraphs]) => {
     const segment = context.segments.get(segmentId);
     if (segment === undefined) return [];
@@ -148,25 +160,13 @@ export function markedIssues(
         (each) => unusual.has(each) && paragraph.likely[each] >= STANDS_OUT,
       );
       if (kind === undefined) return [];
-      const fn = functions.get(segmentId) ?? "unknown";
-      const candidate = candidateFor(kind, segment, paragraph, fn);
-      const issue = candidate && buildIssue(candidate, { verdict: "confirmed" }, context);
-      if (issue === undefined) return [];
-      const { headline, description, whyItMatters, reviewPrompts } = WORDING[kind];
-      return [
-        {
-          ...issue,
-          explanation: `${description} ${whyItMatters}`,
-          presentation: {
-            headline,
-            description,
-            whyItMatters,
-            reviewPrompts: [...reviewPrompts],
-            source: "template" as const,
-            templateHeadline: headline,
-          },
-        },
-      ];
+      const { start, end } = paragraph;
+      const evidence = ownSentences(segment)
+        .filter((sentence) => sentence.start >= start && sentence.end <= end)
+        .slice(0, 1)
+        .map(shortened);
+      const about = segment.text.slice(start, end);
+      return plainIssue(kind, WORDING[kind], segment, { evidence, about }, context) ?? [];
     });
   });
 }

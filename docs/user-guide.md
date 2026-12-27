@@ -59,8 +59,9 @@ are highlighted and bold.
      a sentence, so press **It is answered** or **Not an issue** when it has.
    - **Acknowledge and skip** and **Not an issue** leave the document alone. **Undo** reverses the last one, and
      the **Skipped** view has **Reopen**.
-6. Changes are made as tracked changes. One **Undo** in Word takes back one place. To take back a whole group, select
-   the text and press **Reject** on Word's **Review** tab. With tracked editing off, ToneForge offers to turn it on and does not
+6. Changes are made as tracked changes. One **Undo** in Word takes back one place. **Take back**, shown
+   after a group is changed, takes back the whole group. Once other tracked changes have been made it changes nothing; use
+   **Reject** on Word's **Review** tab instead. With tracked editing off, ToneForge offers to turn it on and does not
    offer the change.
 7. After you edit, Style is checked again by itself. A note above the list says when Tone or Substance items
    may have changed; **Re-check** looks again. Re-checks that
@@ -105,7 +106,9 @@ a report meets the rules.
 
 **Compare with an earlier report** asks you for a Word file: your earlier report, or a joint statement. It lists changed
 figures, dates and conclusions, with both passages, and asks whether your report explains each one. The file is read on your
-computer. It is never sent or saved, and is dropped when you press **Remove** or close the pane.
+computer, never saved, and dropped when you press **Remove** or close the pane. Some opinions change in words that the
+computer cannot compare. With a decision model connected, you can allow ToneForge to send only those opinions, from both
+reports, and press **Send**. Nothing from the earlier file is sent otherwise.
 
 **Copy review log**, in the _Open_ menu, copies what you decided. Decisions are kept until you close the
 document, even if you close the pane, and are not saved with it.
@@ -139,7 +142,9 @@ same sentence; neither replaces the other.
 Style, Substance's check of dates and sums, and the Tone findings marked _Found on this computer_ stay on your computer.
 The rest of Tone and Substance send the exact text of the reviewed passages to the provider you
 choose, only after you allow that feature and press Send. ToneForge does not store your document text or the
-provider's answers. What the provider keeps is governed by its own terms. With OpenRouter, many companies may run
+provider's answers. What the provider keeps is governed by its own terms. In **Settings**, **AI**, you can connect OpenRouter,
+OpenAI or Claude with your own key, which ToneForge does not save. Some checks need a decision model, which only
+OpenRouter offers. With OpenRouter, many companies may run
 the same model. To let only one of them receive your text, choose it under **Provider for this model** in **Settings**,
 **AI**. You can withdraw each permission in
 **Settings**, **AI**. See [privacy and security](privacy-security.md). If you add a second model, it receives text

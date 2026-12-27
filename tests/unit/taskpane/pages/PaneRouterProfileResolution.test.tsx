@@ -311,7 +311,7 @@ describe("Dashboard profile resolution", () => {
         expect(
           screen
             .getAllByRole("status")
-            .some((node) => /Scan complete/.test(node.textContent ?? "")),
+            .some((node) => /scan complete/i.test(node.textContent ?? "")),
         ).toBe(true),
       { timeout: 3000 },
     );

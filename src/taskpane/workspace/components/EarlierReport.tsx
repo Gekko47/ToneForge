@@ -2,7 +2,9 @@
 import React, { useRef } from "react";
 import { Button, mergeClasses } from "@fluentui/react-components";
 import { useShellAnnouncementOnChange } from "../../shell/announcementContext";
+import AskViews, { type AskViewsProps } from "./AskViews";
 import { useSheetStyles } from "./sheetStyles";
+import { readable } from "../words";
 
 export interface ChangeRow {
   key: string;
@@ -19,6 +21,8 @@ export interface EarlierReportProps {
   rows: readonly ChangeRow[];
   /** What was compared, in plain words. */
   notes: readonly string[];
+  /** Offered while some opinions are not settled by their words. */
+  ask: AskViewsProps | null;
   onPick: (file: File) => void;
   onRemove: () => void;
   goTo: (key: string) => void;
@@ -31,6 +35,7 @@ export default function EarlierReport({
   failure,
   rows,
   notes,
+  ask,
   onPick,
   onRemove,
   goTo,
@@ -42,7 +47,7 @@ export default function EarlierReport({
   const said = (when: string, { text, section }: ChangeRow["before"]): React.ReactNode => (
     <div>
       <p className={styles.note}>{section === "" ? when : `${when}: ${section}`}</p>
-      <p className={styles.text}>{text}</p>
+      <p className={styles.text}>{readable(text)}</p>
     </div>
   );
   return (
@@ -50,7 +55,7 @@ export default function EarlierReport({
       <div className={styles.tight}>
         <p className={styles.note}>
           {file === null
-            ? "Choose your earlier report, or a joint statement. It is read on this computer, and never sent or saved."
+            ? "Choose your earlier report, or a joint statement. It is read on this computer and never saved."
             : `Compared with ${file}`}
         </p>
         <div className={styles.row}>
@@ -92,6 +97,7 @@ export default function EarlierReport({
             </p>
           ))}
         </div>
+        {ask === null ? null : <AskViews {...ask} />}
       </div>
       {rows.length === 0 ? null : (
         <ul className={mergeClasses(styles.list, styles.apart)}>

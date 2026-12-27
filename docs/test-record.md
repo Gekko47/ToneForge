@@ -547,12 +547,59 @@ were an invented report of about 400 words with planted faults, and two publishe
 
 ### Gaps
 
-- **One Undo takes back one place, not a group.** Word gives add-ins no way to join them. Rejecting on the Review tab does.
-- **Tone and Substance with AI were not run inside Word**, because that needs a provider set up in the user's own settings.
-- **Not tried in Word:** creating or changing a profile, notes, report requirements, light theme, high contrast,
-  co-authors, and any other version of Word.
-- The informal-paragraph finding shows the same paragraph once for each word it marks.
+Most of the gaps found here were closed the same day: see the next section.
+
+- Co-authors and any other version of Word have not been tried.
+
+## The AI inside Word, 27 December 2026
+
+Word 16.0 on Windows, in a temporary document, driven by script. The general model was `openai/gpt-oss-120b` and the decision
+model `typesafe/jev-1.16`, both through OpenRouter. The texts were invented, or published expert reports. The settings that
+were there before were put back afterwards.
+
+### Known to work in Word
+
+| What                                      | Result                                                                                                        |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Tone and Substance, an invented report    | Every planted problem found in 8 to 9.5 seconds, 509 words                                                    |
+| The same, a published report              | 25.5 seconds for 3,345 words. 11 findings, read below                                                         |
+| Footnotes                                 | Two wrong sums found locally, and a note that contradicts its sentence found by AI                            |
+| An earlier report                         | 3 of 3 planted changes: a cost and a cause locally, and another cause by AI. A reworded opinion stayed quiet  |
+| Report requirements                       | The Practice Direction 35 list works, and never says that a report meets the rules                            |
+| Profile                                   | Learn from the document, use, edit, history, go back, copy and delete                                         |
+| Light, dark, high contrast, 320 to 600 px | Nothing overlaps or runs off the side. High contrast was imitated, not set in Windows                         |
+| A group of 30 changes                     | Written in 4.5 seconds. One **Take back** removed all of them in 4.3 seconds                                  |
+| Take back after a later edit              | Refused, rejected nothing, and said what to do                                                                |
+| OpenAI and Claude connections             | Both answered through OpenRouter's matching addresses, outside Word. No key from either company was available |
+
+### Faults found and corrected
+
+- A sentence followed by a footnote mark was joined to the next one, in every check.
+- The word count beside **Send** did not follow edits. **Take back** was ignored while the text was being scanned again.
+- One paragraph could be questioned by the AI and by the local check. "I am to answer two questions" was read as a question.
+- Without a house rule, only the commoner form of a word was offered.
+- "Procedural Order No. 1, paragraph 17" was read as a paragraph of the report itself.
+
+### The 11 findings on the published report
+
+I read them against the text. No independent person has.
+
+| Judgement            | Findings                                                                                                                                                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Worth asking         | Two date forms, two mixed capitals, and two judgements stated as facts                                                                                                                                     |
+| Doubtful             | Two pay-application statements: signed at the start and not the end, against "signed". Two statements, one with its own reasons beside it. A comma style found in a passage quoted without quotation marks |
+| Caused by the file   | An opinion cut off by a page break in the extracted text. A quotation mark lost in the same way was not confirmed                                                                                          |
+| Wrong, now corrected | The paragraph of a procedural order                                                                                                                                                                        |
+
+### Gaps
+
+- **How often findings are wrong has not been judged by anyone else.** One report was read this way in Word.
+- **Co-authors and other versions of Word**, including Mac and the web, have not been tried.
+- **No key from OpenAI or Anthropic** has been tried.
+- The opinions reported with no reason vary a little from run to run.
+- In the last correction, only the automated test was run, not Word again.
 
 ## Left out of earlier stages
 
-- The AI half of TN-12 (fact, opinion, assumption and instruction) and TN-16 (certainty) has not been built.
+- The AI half of TN-12 and TN-16 was built later (ADR-0202). It asks about opinions worded as fact and about certainty, and not
+  about assumptions or instructions.

@@ -58,6 +58,7 @@ describe("persistence", () => {
         consistencyReviewConsent: false,
         semanticOptIn: false,
         toneReviewConsent: false,
+        earlierReviewConsent: false,
         aiConsentRecord: {},
         decisionFallbackPolicy: "unresolved",
       },

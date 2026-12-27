@@ -17,7 +17,9 @@
   recorded [performance figures](perf-baselines.md).
 - Checks that need no AI were read on published reports and corrected, so far fewer findings are wrong; some still
   are ([test record](test-record.md), ADR-0191).
-- Not verified: Word host, live models, accuracy on real documents.
+- **Take back** undoes a whole group in one step (ADR-0204). OpenAI and Claude can be connected as well as OpenRouter
+  (ADR-0205). AI can compare opinions with an earlier report, with its own permission (ADR-0203).
+- Not verified: every Word host, and accuracy on real documents.
 
 ## Unreleased — Narrow-pane refactor: names, copy, stages, and sizing (2026-10-20)
 

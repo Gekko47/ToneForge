@@ -31,9 +31,19 @@ const structure = inventedStructure([
   "The late steel delayed the roof by 57 days.",
 ]);
 
+const connect = vi.fn();
 function Sheets({ kind }: { kind: "requirements" | "earlier" }): React.ReactNode {
   const [store] = useState(createWorkspaceStore);
-  const { sheets, links } = useReportSheets({ structure }, null, store, { sheet: kind }, vi.fn());
+  const { sheets, links } = useReportSheets(
+    { structure },
+    null,
+    store,
+    { sheet: kind },
+    {
+      onOutcome: vi.fn(),
+      onConnect: connect,
+    },
+  );
   return (
     <AnnouncementProvider>
       <p>{links.map(({ kind: name, count }) => `${name}=${count ?? "none"}`).join(" ")}</p>

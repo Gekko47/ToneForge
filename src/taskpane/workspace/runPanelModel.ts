@@ -7,6 +7,7 @@
  * lets a run start and silently compare nothing.
  */
 import { formatConsentDate } from "../settings/aiFeatureDisclosure";
+import { providerLabel } from "../settings/settingsModel";
 
 export type RunPanelPhase = "consent-off" | "no-provider" | "ready" | "running";
 export type RunPanelPrimaryKind = "allow" | "connect" | "send" | "cancel";
@@ -107,7 +108,7 @@ export function deriveRunPanelState(input: RunPanelInput): RunPanelModel {
   const model = input.modelName.trim();
   const words = input.wordCount === null ? "" : ` · ${wordsLabel(input.wordCount)}`;
   const destinationLine = showDestination
-    ? `To: ${input.providerName}${model.length > 0 ? ` · ${model}` : ""}${words}`
+    ? `To: ${providerLabel(input.providerName)}${model.length > 0 ? ` · ${model}` : ""}${words}`
     : null;
 
   return {

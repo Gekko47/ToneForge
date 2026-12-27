@@ -641,7 +641,7 @@ dropped the moment that request settles — success or failure. The submission i
 non-retrying so the key is not resent after a transient failure. Only the opaque
 connection reference comes back, and only that is persisted.
 
-[`OpenRouterConnectionSettings.tsx`](../src/taskpane/components/OpenRouterConnectionSettings.tsx)
+[`OpenRouterConnectionSettings.tsx`](../src/taskpane/components/ProviderConnectionSettings.tsx)
 exists as a separate component precisely so the key cannot leak into the shared
 settings draft: `LlmSettingsDraft` has no field that could hold one, so the
 ordinary save path is incapable of persisting it.
@@ -8845,3 +8845,78 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   co-authors too, which has not been tried. A version before WordApi 1.6 can still miss edits.
 - **Evidence**: [`changeEvents.test.ts`](../tests/unit/word/changeEvents.test.ts) and the
   [test record](test-record.md#the-finished-interface-in-word-27-december-2026).
+
+## ADR-0202 — A decision model reads single sentences for Tone
+
+- **Status**: Accepted (2026-12-27). Extends ADR-0188 and ADR-0199.
+- **Context**: the local checks see "in my opinion" and "it is possible that", but not a judgement written as if it were a fact
+  (TN-12), nor one point held with two degrees of certainty in different words (TN-16). A short paragraph between two long
+  ones was left out, so nothing read it.
+- **Decision**:
+  1. Code picks the sentences: bare statements in the author's own words, and pairs in one section that differ in certainty.
+     A decision model answers yes or no about each. Code words the finding. With no decision model this does not run.
+  2. Both are questions to the author, so they are never listed under Fix first. One section gives one finding.
+  3. Where most opinions in a report stand without an introduction, none is reported, because that is how it is written.
+  4. A paragraph already marked for its tone is not questioned a second time, by the AI or by the local check.
+  5. A paragraph too short to stand alone joins a long neighbour, which may then run slightly over the usual limit.
+  6. A sentence is known to end even when a footnote mark follows its full stop. Word gives that mark as a control character,
+     and every check that splits sentences had joined the two sentences around it.
+- **Consequences**: no new permission. The sentences are part of the text that Tone already sends. Sentences left out by a limit,
+  or with no usable answer, are counted under What was checked. The limits come from a few invented sentences and are
+  uncalibrated.
+- **Evidence**: [`toneStatements.test.ts`](../tests/integration/toneStatements.test.ts),
+  [`footnoteMarks.test.ts`](../tests/unit/rules/footnoteMarks.test.ts) and the
+  [test record](test-record.md#the-ai-inside-word-27-december-2026).
+
+## ADR-0203 — Comparing opinions with an earlier report by AI has its own permission
+
+- **Status**: Accepted (2026-12-27). Amends ADR-0163 and ADR-0190.
+- **Context**: the comparison with an earlier report runs on this computer and sees changed figures, dates and some
+  conclusions. It cannot see an opinion that changed in other words. ADR-0190 left that part for its own permission.
+- **Decision**:
+  1. `earlierReviewConsent` is a fourth, independent permission. It is off by default, is never derived from another, and
+     is written only by `grantFeatureConsent` and `revokeFeatureConsent`.
+  2. Each comparison also needs its own Send. Only opinions the words do not settle are sent, two at a time.
+  3. Only a decision model is asked. Without one, the sheet offers to connect it, and the local comparison stands.
+  4. An opinion that proves to be the same in other words is taken off the list.
+  5. The answers are held beside the earlier file, and go with it, with a change to either report, or with the permission.
+- **Consequences**: text from a second document can now leave the computer. The sheet, Settings and the privacy page say so.
+  At most 400 pairs are asked about; any beyond that are counted. The limits are uncalibrated.
+- **Evidence**: [`askAboutViews.test.ts`](../tests/unit/analysis/earlier/askAboutViews.test.ts) and
+  [`askViews.test.tsx`](../tests/unit/workspace/askViews.test.tsx).
+
+## ADR-0204 — A group of changes can be taken back in one step
+
+- **Status**: Accepted (2026-12-27). Seen in Word 16.0 on Windows. Amends ADR-0012.
+- **Context**: one Undo in Word takes back one place, so a group of 30 needed 30. Word gives add-ins no way to join them, and
+  `document.undo()` can undo the author's own work. Until now ToneForge read tracked changes and never rejected one.
+- **Decision**:
+  1. After a verified group change, the result line offers **Take back**. It rejects the tracked changes that change made.
+  2. [`takeBack.ts`](../src/word/takeBack.ts) is the only place that rejects one. Word gives a tracked change no identity, so the
+     whole list is read before and after the write. What is new is ours.
+  3. If the list is no longer exactly the one the write left, nothing is rejected, and the line says to use the Review tab.
+     If a new change reads like an older one, Take back is not offered.
+  4. The text is then read back and compared with the text before the change.
+- **Consequences**: adding or altering text still has one path. An edit made after the change ends the offer when it alters the
+  list of tracked changes. Versions without the tracked change list do not offer it.
+- **Evidence**: [`takeBack.test.ts`](../tests/unit/word/takeBack.test.ts),
+  [`takeBack.test.ts`](../tests/unit/reformat/takeBack.test.ts) and the
+  [test record](test-record.md#the-ai-inside-word-27-december-2026).
+
+## ADR-0205 — OpenAI and Claude can be connected with a user's own key
+
+- **Status**: Accepted (2026-12-27). Amends ADR-0050. Production custody of keys stays undecided.
+- **Context**: only OpenRouter could be connected from Settings. The OpenAI and Claude adapters existed with no way to
+  give them a key.
+- **Decision**:
+  1. **Settings, AI** has one **Company** list: OpenRouter, OpenAI and Claude. All three keys are treated as OpenRouter's
+     was: sent once to the service on this computer, cleared from the form, and never saved.
+  2. [`dev-gateway-providers.mjs`](../scripts/dev-gateway-providers.mjs) holds each company's address, headers, model list and
+     routes. A route that a company does not have is refused before anything is sent.
+  3. A key goes to its own company's address. Any other address must be approved, as before.
+  4. Only OpenRouter offers a decision model. The second model can use the first model's connection.
+- **Consequences**: with OpenAI or Claude alone, the checks that need a decision model do not run, and the older way of reading
+  is used.
+- **Evidence**: [`directProviders.test.ts`](../tests/unit/ai/providers/directProviders.test.ts) and
+  [`devGatewayProviders.test.ts`](../tests/unit/scripts/devGatewayProviders.test.ts). Both adapters answered through
+  OpenRouter's matching addresses. **No key from OpenAI or Anthropic has been tried.**

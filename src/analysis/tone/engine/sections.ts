@@ -48,6 +48,17 @@ export function classifyStructure(structure: DocumentStructure): ClassifiedSecti
 const HEADLINE_DIMENSIONS: readonly ToneDimensionId[] = ["T1", "T3", "T5"];
 const MAX_TONE_WORDS = 3;
 
+/** One plain word for each manner of writing, where its name is two. */
+const STANCE_WORDS: Readonly<Record<string, string>> = {
+  neutral_objective: "neutral",
+  cautious_reserved: "cautious",
+  persuasive_advocacy: "persuasive",
+  advisory_recommendatory: "advisory",
+  conversational_informal: "conversational",
+  critical_evaluative: "critical",
+  empathetic_supportive: "supportive",
+};
+
 export function describeTone(
   entries: Iterable<{ readonly dimension: ToneDimensionId; readonly value: unknown }>,
 ): string[] {
@@ -56,7 +67,9 @@ export function describeTone(
     const entry = list.find(
       (item) => item.dimension === dimension && typeof item.value === "string",
     );
-    return entry === undefined ? [] : [valueWords(entry.value as string)];
+    return entry === undefined
+      ? []
+      : [STANCE_WORDS[entry.value as string] ?? valueWords(entry.value as string)];
   });
   return [...new Set(words)].slice(0, MAX_TONE_WORDS);
 }

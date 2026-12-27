@@ -188,6 +188,17 @@ describe("summariseGroups", () => {
     expect(oneOf.resolutions.some((option) => option.id === "adopt_form:organisation")).toBe(true);
   });
 
+  it("offers the rarer form too when no house rule settles it", () => {
+    const text = "organisation organisation organization";
+    const adopts = (group: VariantGroupSummary) =>
+      group.resolutions.filter(({ id }) => id.startsWith("adopt_form:")).map(({ id }) => id);
+    expect(adopts(summaryFor(text, [adapter()])[0]!)).toContain("adopt_form:organization");
+    const ruled = adapter({
+      profileExpectation: () => ({ mode: "single", formId: "organisation" }),
+    });
+    expect(adopts(summaryFor(text, [ruled])[0]!)).toEqual([]);
+  });
+
   it("makes update_profile available only when the adapter can patch the dominant form", () => {
     const withPatch = summaryFor("organization organization organisation", [
       adapter({

@@ -86,6 +86,18 @@ describe("the requirements checklist", () => {
     expect(state(["style:TOC 1"])).toBe("notFound");
   });
 
+  it("knows who the expert is from a name and calling, and an insult from an address", () => {
+    const states = (line: string) =>
+      Object.fromEntries(check(["# 1. Report", line]).map(({ id, state }) => [id, state]));
+    expect(
+      states("I am Dr Helen Marsh, a chartered civil engineer with twenty years of experience."),
+    ).toMatchObject({ qualifications: "found" });
+    expect(states("Mr Dale's report is an insult to the court.")).toMatchObject({
+      addressed: "notFound",
+    });
+    expect(states("This report is to assist the court.")).toMatchObject({ addressed: "found" });
+  });
+
   it("never says that a report complies", () => {
     const said = REQUIREMENTS.map(({ label, onlyIf }) => `${label} ${onlyIf ?? ""}`).join(" ");
     expect(said).not.toMatch(/\bcomplian(?:t|ce)\b|\bsatisf|\bpass(?:es|ed)?\b/i);

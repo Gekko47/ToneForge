@@ -10,6 +10,7 @@ import { meaning } from "../../theme/tokens";
 import type { ReviewPassage } from "../reviewItem";
 import type { ResolutionOption } from "../resolutions";
 import { useSheetStyles } from "./sheetStyles";
+import { readable } from "../words";
 
 const useStyles = makeStyles({
   head: {
@@ -64,22 +65,22 @@ function marked(passage: ReviewPassage, className: string): React.ReactNode[] {
   let at = 0;
   (passage.marks ?? []).forEach(([start, end]) => {
     if (start < at || end > passage.excerpt.length) return;
-    parts.push(passage.excerpt.slice(at, start));
+    parts.push(readable(passage.excerpt.slice(at, start)));
     parts.push(
       <mark key={start} className={className}>
-        {passage.excerpt.slice(start, end)}
+        {readable(passage.excerpt.slice(start, end))}
       </mark>,
     );
     at = end;
   });
-  parts.push(passage.excerpt.slice(at));
+  parts.push(readable(passage.excerpt.slice(at)));
   return parts;
 }
 
 /** Two passages can share a section, so the button also says which words it goes to. */
 function goToName({ label, excerpt, marks }: ReviewPassage): string {
   const mark = marks?.[0];
-  const words = mark === undefined ? "" : excerpt.slice(mark[0], mark[1]).trim();
+  const words = mark === undefined ? "" : readable(excerpt.slice(mark[0], mark[1])).trim();
   return words === "" || words.length > 40 ? `Go to ${label}` : `Go to ${words} in ${label}`;
 }
 

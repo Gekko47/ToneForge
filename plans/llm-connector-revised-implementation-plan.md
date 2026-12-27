@@ -194,7 +194,7 @@ core/state/persistence.ts
 
 Re-keying from `ProviderId` to `connectionId` is what makes two credentials for one
 provider storable. Call sites to replace: [`connectionFromSettings()`](src/taskpane/settings/providerComposition.ts:47),
-[`OpenRouterConnectionSettings.persistConnection()`](src/taskpane/components/OpenRouterConnectionSettings.tsx:101),
+[`OpenRouterConnectionSettings.persistConnection()`](src/taskpane/components/ProviderConnectionSettings.tsx:101),
 [`RedactionSettingsSection`](src/taskpane/components/RedactionSettingsSection.tsx),
 `isRemoteProviderConfigured`, and their tests.
 
@@ -269,7 +269,7 @@ flowchart TD
 | [`src/taskpane/pages/LlmSettings.tsx`](src/taskpane/pages/LlmSettings.tsx:8)                                                                          | Render the Fluent dashboard                                                                                                           |
 | [`src/taskpane/components/LlmConnectionSettings.tsx`](src/taskpane/components/LlmConnectionSettings.tsx)                                              | Compose dashboard sections; retire the four flat cards                                                                                |
 | [`src/taskpane/components/RedactionSettingsSection.tsx`](src/taskpane/components/RedactionSettingsSection.tsx)                                        | Split into role connection cards + consent + redaction                                                                                |
-| [`src/taskpane/components/OpenRouterConnectionSettings.tsx`](src/taskpane/components/OpenRouterConnectionSettings.tsx:54)                             | Persist by `connectionId`; reusable per role                                                                                          |
+| [`src/taskpane/components/OpenRouterConnectionSettings.tsx`](src/taskpane/components/ProviderConnectionSettings.tsx:54)                               | Persist by `connectionId`; reusable per role                                                                                          |
 | [`src/taskpane/settings/settingsModel.ts`](src/taskpane/settings/settingsModel.ts:98)                                                                 | Draft includes role bindings; provider options updated                                                                                |
 | `src/taskpane/pages/ConsistencyReview.tsx` (since retired)                                                                                            | Build general and decision registries; pass both                                                                                      |
 | [`src/taskpane/pages/SemanticReview.tsx`](src/taskpane/pages/SemanticReview.tsx:341) / `SemanticStyle.tsx`                                            | Use the general-role registry                                                                                                         |

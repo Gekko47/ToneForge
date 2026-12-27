@@ -40,7 +40,7 @@ export function normalizeModelEntry(raw) {
 }
 
 /** OpenRouter attributes requests to a site; nothing here identifies the user. */
-function requestHeaders(connection) {
+export function requestHeaders(connection) {
   return {
     Authorization: `Bearer ${connection.apiKey}`,
     "HTTP-Referer": "https://github.com/Gekko47/ToneForge",
@@ -104,7 +104,7 @@ export async function listModelHosts(fetchImpl, connection, model) {
   return { status: 200, hosts: [...hosts.values()] };
 }
 
-const hasModel = (body) =>
+export const hasModel = (body) =>
   typeof body.model === "string" && body.model.trim().length > 0 && body.model.length <= 200;
 
 /** Reuse the bounded chat-completion schema shape the existing broker enforces. */

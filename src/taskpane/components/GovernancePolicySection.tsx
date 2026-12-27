@@ -331,7 +331,7 @@ export default function GovernancePolicySection({
               }
             />
           ))}
-          <h3 className="tf-subheading">Always included</h3>
+          <h3 className="tf-subheading">Main text</h3>
           {SCOPE_FLAGS.filter((flag) => flag.widens).map((flag) => (
             <Checkbox
               key={flag.key}

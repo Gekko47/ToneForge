@@ -43,6 +43,26 @@ describe("SB-14 questions, given a true judge", () => {
   });
 });
 
+describe("the sentence that introduces the questions", () => {
+  it.each([
+    ["I have been instructed to answer two questions.", 1],
+    ["I was asked to address the following issues.", 1],
+    ["I have been asked to answer the question of who caused the delay.", 2],
+  ])("%s", async (line, count) => {
+    const { report } = await argumentOf(
+      [
+        "# 1. Instructions",
+        line,
+        "What caused the delay to the slab?",
+        "# 2. Opinion",
+        "In my opinion rain did.",
+      ],
+      [],
+    );
+    expect(report.questions).toHaveLength(count);
+  });
+});
+
 describe("statements that only look like denials", () => {
   it.each(DENIAL_LOOK_ALIKES)("%s / %s", async (first, second) => {
     const { report } = await argumentOf(["# 3. Facts", first, "# 6. Findings", second]);

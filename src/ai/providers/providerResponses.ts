@@ -28,13 +28,13 @@ export const ChatCompletionsResponseSchema = z.object({
           typeof message.content === "string" || stoppedAtLimit(finish_reason),
       ),
   ),
-  model: z.string().optional(),
+  model: z.string().nullish(),
   usage: z
     .object({
       prompt_tokens: z.number().int().nonnegative().optional(),
       completion_tokens: z.number().int().nonnegative().optional(),
     })
-    .optional(),
+    .nullish(),
 });
 
 /** OpenRouter's decisions envelope. Each answer is checked where its question is known. */
@@ -67,13 +67,13 @@ const AnthropicContentBlockSchema = z
 export const AnthropicResponseSchema = z.object({
   content: z.array(AnthropicContentBlockSchema),
   stop_reason: z.unknown(),
-  model: z.string().optional(),
+  model: z.string().nullish(),
   usage: z
     .object({
       input_tokens: z.number().int().nonnegative().optional(),
       output_tokens: z.number().int().nonnegative().optional(),
     })
-    .optional(),
+    .nullish(),
 });
 
 /**
@@ -84,4 +84,9 @@ export const AnthropicResponseSchema = z.object({
  */
 export function invalidProviderResponse(provider: string): LlmError {
   return new LlmError(`${provider} returned an invalid response`, provider, false, 200);
+}
+
+/** The provider's own safeguards declined the text. Asking again gets the same reply. */
+export function declinedByProvider(provider: string): LlmError {
+  return new LlmError(`${provider} declined to answer`, provider, false, 200);
 }

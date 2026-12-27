@@ -12,7 +12,7 @@ function splitStatementsWithSections(text: string): { text: string; section: str
     const joined = buffer.join("\n");
     buffer = [];
     joined
-      .split(/(?<=[.!?])\s+/)
+      .split(/(?<=[.!?]\p{Cc}*)\s+/u)
       .map((sentence) => sentence.trim())
       .filter((sentence) => sentence.length > 0)
       .forEach((sentence) => result.push({ text: sentence, section }));

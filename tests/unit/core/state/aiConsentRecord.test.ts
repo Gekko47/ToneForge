@@ -53,10 +53,15 @@ function v15(overrides: Record<string, unknown> = {}): Record<string, unknown> {
 }
 
 describe("AI consent record schema", () => {
-  it("keeps only the three feature keys and latest metadata entry", () => {
+  it("keeps only the feature keys and latest metadata entry", () => {
     expect(Object.keys(AiConsentRecordSchema.shape)).toEqual([...AI_CONSENT_FEATURES]);
     expect(Object.keys(AiConsentEntrySchema.shape)).toEqual(["action", "at", "via"]);
-    expect(AI_CONSENT_FEATURES).toEqual(["semanticReview", "consistencyReview", "toneReview"]);
+    expect(AI_CONSENT_FEATURES).toEqual([
+      "semanticReview",
+      "consistencyReview",
+      "toneReview",
+      "earlierReview",
+    ]);
   });
 
   it("accepts the latest grant per feature", () => {

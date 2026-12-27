@@ -135,7 +135,7 @@ describe("ModelPicker", () => {
     renderPicker();
 
     await waitFor(() => expect(screen.getByTestId("model-picker-list")).toBeInTheDocument());
-    expect(screen.getByText(/3 available/)).toBeInTheDocument();
+    expect(screen.getByText(/Choose one of 3/)).toBeInTheDocument();
   });
 
   it("filters the list by substring as the user types", async () => {

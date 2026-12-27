@@ -15,7 +15,7 @@ export const NON_BREAKING_SPACE = "\u00a0";
 /** Split text into sentences on `.`, `!`, `?` boundaries. */
 export function splitSentences(text: string): string[] {
   return text
-    .split(/(?<=[.!?])\s+/)
+    .split(/(?<=[.!?]\p{Cc}*)\s+/u)
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
 }

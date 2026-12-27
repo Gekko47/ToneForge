@@ -5,6 +5,7 @@ import type * as ConsistencyModule from "../../../src/analysis/consistency";
 import { ConsistencyReportSchema, type ConsistencyReport } from "../../../src/analysis/consistency";
 import { loadState, saveState } from "../../../src/core/state/persistence";
 import { revokeFeatureConsent } from "../../../src/taskpane/settings/aiConsentActions";
+import { inventedStructure } from "../../helpers/inventedTone";
 import { __resetPersistedStore } from "../../../src/taskpane/state/usePersistedState";
 import { useWorkspaceSubstanceRun } from "../../../src/taskpane/workspace/useWorkspaceSubstanceRun";
 
@@ -88,8 +89,9 @@ function installConsent(consent: boolean): void {
 function Harness({
   onResult,
   notes,
+  live,
 }: Parameters<typeof useWorkspaceSubstanceRun>[0]): React.ReactNode {
-  const run = useWorkspaceSubstanceRun({ onResult, notes });
+  const run = useWorkspaceSubstanceRun({ onResult, notes, live });
   return (
     <div>
       <span data-testid="phase">{run.runPanel.phase}</span>
@@ -157,6 +159,15 @@ describe("useWorkspaceSubstanceRun preflight freshness", () => {
     await user.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => expect(mocks.runConsistencyReview).toHaveBeenCalledTimes(2));
     expect(onResult).toHaveBeenCalledTimes(2);
+  });
+
+  it("counts the document as it was last read, not as it was at first", async () => {
+    mocks.getStructuredSnapshot.mockResolvedValue(SNAPSHOT_ONE);
+    const { rerender } = render(<Harness onResult={vi.fn()} live={null} />);
+    await waitForReady();
+    const edited = inventedStructure(["One two three four", "Five six seven"]);
+    rerender(<Harness onResult={vi.fn()} live={edited} />);
+    expect(screen.getByTestId("destination")).toHaveTextContent("· 7 words");
   });
 
   it("sends notes only when it is given some, read again at Send", async () => {

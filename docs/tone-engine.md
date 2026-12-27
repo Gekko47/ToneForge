@@ -24,7 +24,8 @@ confidence drops one step, and What was checked shows how many passages were aff
 When the second model is a decision model, it does the reading (`model/decisionReading.ts`). It answers set questions about
 each passage and each paragraph, and a difference is checked by asking the opposite question instead of a second reading.
 `engine/markedParagraphs.ts` reports a paragraph that claims complete certainty, chats, sounds heated or criticises a
-person, when the rest of the report does not (ADR-0199).
+person, when the rest of the report does not (ADR-0199). `engine/statementChecks.ts` asks about single sentences: whether a
+bare statement is really the author's judgement, and whether one point is held with two degrees of certainty (ADR-0202).
 
 ## What is sent
 

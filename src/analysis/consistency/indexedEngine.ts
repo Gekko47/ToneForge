@@ -243,7 +243,7 @@ export async function runConsistencyReview(
     options.onProgress?.({
       phase: "extracting",
       fraction: 0.4,
-      message: "Extracting claims…",
+      message: "Reading each section…",
     });
     await assertCurrent(options, request.document.revision);
     const batches = buildExtractionBatches(request.document);
@@ -296,7 +296,7 @@ export async function runConsistencyReview(
     options.onProgress?.({
       phase: "normalising",
       fraction: 0.55,
-      message: "Normalising claims…",
+      message: "Matching names, dates and figures…",
     });
     await assertCurrent(options, request.document.revision);
     const normalised = normaliseClaims(resolved.claims);
@@ -306,7 +306,7 @@ export async function runConsistencyReview(
     options.onProgress?.({
       phase: "indexing",
       fraction: 0.65,
-      message: "Building indices…",
+      message: "Sorting the statements…",
     });
     await assertCurrent(options, request.document.revision);
     const indices = buildIndices(normalised);
@@ -314,7 +314,7 @@ export async function runConsistencyReview(
     options.onProgress?.({
       phase: "comparing",
       fraction: 0.75,
-      message: "Retrieving candidates…",
+      message: "Pairing statements to compare…",
     });
     await assertCurrent(options, request.document.revision);
     const retrieved = retrieveCandidates({
@@ -335,7 +335,7 @@ export async function runConsistencyReview(
     options.onProgress?.({
       phase: "comparing",
       fraction: 0.8,
-      message: "Running deterministic resolution…",
+      message: "Comparing statements…",
     });
     await assertCurrent(options, request.document.revision);
 
@@ -421,7 +421,7 @@ export async function runConsistencyReview(
       options.onProgress?.({
         phase: "adjudicating",
         fraction: 0.85,
-        message: "Compiling DecisionPlan and adjudicating…",
+        message: "Checking the unclear ones…",
       });
       await assertCurrent(options, request.document.revision);
 
@@ -554,7 +554,7 @@ export async function runConsistencyReview(
         options.onProgress?.({
           phase: "consolidating",
           fraction: 0.9,
-          message: "Deriving outcomes and computing confidence…",
+          message: "Gathering the results…",
         });
         await assertCurrent(options, request.document.revision);
 

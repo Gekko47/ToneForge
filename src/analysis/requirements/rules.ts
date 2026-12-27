@@ -83,7 +83,7 @@ export const REQUIREMENTS: readonly Requirement[] = [
     label: "Addressed to the court",
     rules: { pd35: "3.1" },
     words: anyOf(
-      String.raw`\b(?:report|evidence|opinion|statement)\b[^.]{0,60}\b(?:to|for|assist|assistance of|help) (?:the |this )?(?:honourable )?(?:[\w&]+ ){0,6}court\b`,
+      String.raw`\b(?:report|evidence|opinion|statement)\b(?:(?!\b(?:insult|affront|contempt|discourtesy|disservice|misleading|misled)\b)[^.]){0,60}\b(?:to|for|assist|assistance of|help) (?:the |this )?(?:honourable )?(?:[\w&]+ ){0,6}court\b`,
       String.raw`\baddressed to (?:the |this )?(?:honourable )?(?:[\w&]+ ){0,6}court\b`,
       String.raw`^\s*(?:to|in|before):? (?:the |this )?(?:honourable )?(?:[\w&]+ ){0,6}court\b`,
     ),
@@ -105,6 +105,7 @@ export const REQUIREMENTS: readonly Requirement[] = [
     ),
     words: anyOf(
       String.raw`\bI (?:am|have been) an? (?:[\w-]+ ){0,4}(?:chartered|registered|qualified|consultant|professor|fellow|member|accountant|engineer|surveyor|architect|valuer|planner|physician|surgeon|scientist|specialist)\b`,
+      String.raw`\bI am [\w.'’-]+(?: [\w.'’-]+){0,4}, (?:an? )?(?:[\w-]+ ){0,4}(?:chartered|registered|qualified|consultant|professor|fellow|member|accountant|engineer|surveyor|architect|valuer|planner|physician|surgeon|scientist|specialist)\b`,
       String.raw`\bI (?:hold|have|obtained|gained|took) (?:an?|the|my) (?:\w+ ){0,4}(?:degree|diploma|doctorate|qualification|masters?|phd)\b`,
       String.raw`\bI (?:have )?(?:\w+ )?(?:qualified|trained|graduated|practi[sc]ed?|speciali[sz]ed?)\b`,
       String.raw`\bI have (?:\w+[ -]){1,4}years\b`,

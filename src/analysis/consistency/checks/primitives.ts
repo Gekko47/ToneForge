@@ -10,7 +10,7 @@
  * of ToneForge. They take statements and return comparisons.
  */
 
-const SENTENCE_BOUNDARY = /(?<=[.!?])\s+/;
+const SENTENCE_BOUNDARY = /(?<=[.!?]\p{Cc}*)\s+/u;
 
 /**
  * Split text into trimmed, non-empty sentences.

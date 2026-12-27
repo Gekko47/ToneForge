@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   getStructuredSnapshot: vi.fn(),
   applyStyleGroupResolution: vi.fn(),
   appliedRequests: [] as unknown[],
+  tracked: vi.fn(),
+  reject: vi.fn(),
 }));
 
 vi.mock("../../src/word/analysisAcquisition", () => ({
@@ -32,6 +34,12 @@ vi.mock("../../src/word/capabilityProbe", async (importOriginal) => {
   const actual = await importOriginal<typeof CapabilityProbeModule>();
   return { ...actual, probeWordCapabilities: () => mocks.probe() };
 });
+
+vi.mock("../../src/word/takeBack", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  readTrackedList: () => mocks.tracked(),
+  rejectWritten: (after: unknown, ours: unknown) => mocks.reject(after, ours),
+}));
 
 vi.mock("../../src/word/documentReader", () => ({
   getStructuredSnapshot: () => mocks.getStructuredSnapshot(),
@@ -122,6 +130,7 @@ describe("J4 - fix a Style group", () => {
     mocks.getStructuredSnapshot.mockReset();
     mocks.applyStyleGroupResolution.mockReset();
     mocks.appliedRequests = [];
+    mocks.tracked.mockResolvedValue(null);
     mocks.probe.mockResolvedValue(NO_PROFILE_WORD_CAPABILITIES);
     mocks.acquire.mockImplementation((options: AcquiredOptions) =>
       Promise.resolve(
@@ -187,6 +196,19 @@ describe("J4 - fix a Style group", () => {
     expect(store.getSnapshot().itemsByEngine.style.map((item) => item.key)).toContain(
       "typography:double-quotes",
     );
+  });
+
+  it("takes the change back even while the scan after it is still running", async () => {
+    seedActiveProfile({ doubleQuotes: "straight" });
+    mocks.tracked.mockResolvedValueOnce(["theirs"]).mockResolvedValueOnce(["theirs", "ours"]);
+    mocks.reject.mockResolvedValue(true);
+    renderWorkspace();
+    const user = userEvent.setup();
+    const fix = await screen.findByRole("button", { name: /^Change \d+ to Straight$/ });
+    mocks.acquire.mockImplementation(() => new Promise(() => undefined));
+    await user.click(fix);
+    await user.click(await screen.findByRole("button", { name: "Take back" }));
+    await waitFor(() => expect(mocks.reject).toHaveBeenCalledWith(["theirs", "ours"], [1]));
   });
 
   it("fixes a group requiring a decision in at most three actions", async () => {

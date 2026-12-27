@@ -36,7 +36,7 @@ describe("a reply that was cut off", () => {
 
   it.each([
     ["length", true],
-    ["stop", undefined],
+    ["stop", false],
     [null, undefined],
   ])("is read from an OpenAI-shaped finish reason %j", async (reason, expected) => {
     const fetchImpl = answering({
@@ -53,12 +53,13 @@ describe("a reply that was cut off", () => {
       connection: createOpenRouterConnection("c"),
     });
     expect((await openai.complete({ prompt: "p" })).truncated).toBe(expected);
-    expect((await openrouter.complete({ prompt: "p" })).truncated).toBe(expected);
+    // OpenRouter passes on many companies' reasons, so only its warning is believed.
+    expect((await openrouter.complete({ prompt: "p" })).truncated).toBe(expected || undefined);
   });
 
   it.each([
     ["max_tokens", true],
-    ["end_turn", undefined],
+    ["end_turn", false],
     [null, undefined],
   ])("is read from an Anthropic stop reason %j", async (reason, expected) => {
     const adapter = new AnthropicAdapter({

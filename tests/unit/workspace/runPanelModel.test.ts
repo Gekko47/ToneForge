@@ -53,7 +53,7 @@ describe("deriveRunPanelState", () => {
       label: "Send 12,400 words and review",
       disabled: false,
     });
-    expect(state.destinationLine).toBe("To: openrouter · gpt-test · 12,400 words");
+    expect(state.destinationLine).toBe("To: OpenRouter · gpt-test · 12,400 words");
     expect(state.disclosure).toBe("Exact text is sent, nothing is stored.");
     expect(state.exclusions).toBe(
       "Body text only: headers, footers, notes and comments are left out.",
@@ -73,7 +73,7 @@ describe("deriveRunPanelState", () => {
     expect(state.consentStatus).toBe("Allowed (date not recorded)");
     expect(state.consentLine).toBe("Allowed (date not recorded) · Manage in Settings");
     expect(state.primary.label).toBe("Send 1 word and review");
-    expect(state.destinationLine).toBe("To: openrouter · 1 word");
+    expect(state.destinationLine).toBe("To: OpenRouter · 1 word");
   });
 
   it("disables Send only while the local document size is not yet measured", () => {
@@ -88,7 +88,7 @@ describe("deriveRunPanelState", () => {
     expect(state.primary.label).toBe("Send and review");
     expect(state.primary.disabled).toBe(true);
     expect(state.primary.disabledReason).toBe("Measuring the document…");
-    expect(state.destinationLine).toBe("To: openrouter · gpt-test");
+    expect(state.destinationLine).toBe("To: OpenRouter · gpt-test");
   });
 
   it("shows Cancel while running only when both gates are still present", () => {

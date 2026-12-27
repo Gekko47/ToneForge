@@ -29,7 +29,8 @@ lens and actions, and synthetic fixtures ([engine overview](../../../docs/tone-e
 
 [`local/`](local/localTone.ts) needs no provider or consent (ADR-0188). `reviewToneLocally` takes the shared structure
 and returns findings and counts; `voice.ts` decides which words are the author's own, and every other file there goes
-through it. Of the measured dimensions it raises only T3 and T15 (ADR-0191). Nothing in `local/` may import a provider or `model/`.
+through it. `possibleOpinions` and `possibleSwaps` there only pick sentences; `engine/statementChecks.ts` asks a decision
+model about them (ADR-0202). Of the measured dimensions it raises only T3 and T15 (ADR-0191). Nothing in `local/` may import a provider or `model/`.
 
 ## Boundaries
 

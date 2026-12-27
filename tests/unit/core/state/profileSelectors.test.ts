@@ -51,6 +51,7 @@ function state(records: ProfileRecord[], activeProfileId: string | null = null):
       consistencyReviewConsent: false,
       semanticOptIn: false,
       toneReviewConsent: false,
+      earlierReviewConsent: false,
       aiConsentRecord: {},
       decisionFallbackPolicy: "unresolved",
     },

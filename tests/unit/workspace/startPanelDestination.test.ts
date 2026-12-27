@@ -23,14 +23,14 @@ describe("the destination beside Send", () => {
   it("covers both reviews when both are ticked", () => {
     const rows = [row("tone", "d/decider"), row("substance", "g/writer and d/decider")];
     expect(sendStateOf(rows).shown?.model.destinationLine).toBe(
-      "To: openrouter · g/writer and d/decider · 100 words",
+      "To: OpenRouter · g/writer and d/decider · 100 words",
     );
   });
 
   it("names only Tone's model when Tone is sent alone", () => {
     const rows = [row("tone", "d/decider"), row("substance", "g/writer and d/decider", false)];
     expect(sendStateOf(rows).shown?.model.destinationLine).toBe(
-      "To: openrouter · d/decider · 100 words",
+      "To: OpenRouter · d/decider · 100 words",
     );
   });
 });

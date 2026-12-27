@@ -8,7 +8,6 @@
 export const CONTROL_LABEL = {
   aiConnection: "AI connection",
   secondModel: "Second AI model",
-  connectOpenRouter: "Connect OpenRouter",
   acceptFinding: "Accept",
   acceptAllOfType: "Accept all of this type",
   model: "Model",
@@ -16,8 +15,8 @@ export const CONTROL_LABEL = {
 } as const;
 
 export const REMEDY_PATH = {
-  generalProvider: `Settings → AI → ${CONTROL_LABEL.aiConnection} → ${CONTROL_LABEL.connectOpenRouter}`,
-  decisionProvider: `Settings → AI → ${CONTROL_LABEL.secondModel} → ${CONTROL_LABEL.connectOpenRouter}`,
+  generalProvider: `Settings → AI → ${CONTROL_LABEL.aiConnection}`,
+  decisionProvider: `Settings → AI → ${CONTROL_LABEL.secondModel}`,
   decisionModel: `Settings → AI → ${CONTROL_LABEL.secondModel} → ${CONTROL_LABEL.model}`,
   acceptFindings: `Full review → ${CONTROL_LABEL.acceptFinding} on each finding you want applied`,
   acceptFindingsControl: `Full review → ${CONTROL_LABEL.acceptFinding}`,

@@ -13,6 +13,14 @@ import {
 } from "../settings/settingsModel";
 import { Notice } from "./common/Notice";
 
+/** How each company writes a model's name, for a person who has to type one. */
+const EXAMPLE_MODEL: Record<ProviderId, string> = {
+  openrouter: "openai/gpt-oss-120b",
+  openai: "gpt-6-luna",
+  anthropic: "claude-opus-5-6",
+  mock: "",
+};
+
 export interface ModelPickerProps {
   provider: ProviderId;
   value: string;
@@ -198,11 +206,11 @@ export default function ModelPicker({
 
   if (connection === undefined) {
     return (
-      <Field label="Model" hint="Leave blank to use the default model.">
+      <Field label="Model" hint="Type the model name.">
         <Input
           value={value}
           onChange={(_event, data) => onChange(data.value)}
-          placeholder="gpt-4o-mini"
+          placeholder={EXAMPLE_MODEL[provider]}
         />
       </Field>
     );
@@ -225,7 +233,7 @@ export default function ModelPicker({
           <Input
             value={value}
             onChange={(_event, data) => onChange(data.value)}
-            placeholder="gpt-4o-mini"
+            placeholder={EXAMPLE_MODEL[provider]}
           />
         </Field>
         <div className="tf-settings-actions">
@@ -287,7 +295,9 @@ export default function ModelPicker({
       ) : null}
       {filtered.length === 0 ? <p className="tf-sub">No models match your search.</p> : null}
       <p className="tf-settings-note">
-        {options.length} available. Leave blank to use the default.
+        {value.trim().length === 0
+          ? `Choose one of ${options.length} before you review.`
+          : `${options.length} available.`}
       </p>
       <div className="tf-settings-actions">
         <Button onClick={() => void refresh()} disabled={loading}>

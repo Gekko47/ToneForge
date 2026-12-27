@@ -48,8 +48,39 @@ function locationOf(passages: readonly ReviewPassage[]): string {
   return more === 0 ? first : `${first} and ${more} more ${more === 1 ? "section" : "sections"}`;
 }
 
-function resolutionsOf<P>(finding: PlacedFinding<P>, again: boolean): ResolutionOption[] {
-  const goTo = finding.places.map((_place, index): ResolutionOption => ({
+interface Shown<P> {
+  readonly place: P;
+  readonly passage: ReviewPassage;
+}
+
+const sameWords = (one: ReviewPassage, other: ReviewPassage): boolean =>
+  one.excerpt === other.excerpt &&
+  one.label === other.label &&
+  one.role === other.role &&
+  one.locator.nodeId === other.locator.nodeId;
+
+/** One quote for each stretch of text, with every marked word in it marked. */
+function shownFor<P>(places: readonly P[], passageOf: (place: P) => ReviewPassage): Shown<P>[] {
+  return places.reduce<Shown<P>[]>((shown, place) => {
+    const passage = passageOf(place);
+    const { marks = [] } = passage;
+    const at = shown.findIndex(
+      (each) => marks.length > 0 && each.passage.marks && sameWords(each.passage, passage),
+    );
+    const seen = shown[at];
+    if (seen === undefined) return [...shown, { place, passage }];
+    const both = [...(seen.passage.marks ?? []), ...marks].sort(([one], [other]) => one - other);
+    const merged = { ...seen, passage: { ...seen.passage, marks: both } };
+    return shown.map((each, index) => (index === at ? merged : each));
+  }, []);
+}
+
+function resolutionsOf<P>(
+  finding: PlacedFinding<P>,
+  shown: readonly Shown<P>[],
+  again: boolean,
+): ResolutionOption[] {
+  const goTo = shown.map((_place, index): ResolutionOption => ({
     id: `${GO_TO}:${index}`,
     kind: "edit",
     label: "Go to",
@@ -107,8 +138,12 @@ export function buildPlacedItems<P, F extends PlacedFinding<P>>(
   actions: PlacedActions<F, P>,
 ) {
   const byKey = new Map(findings.map((finding) => [finding.key, finding]));
+  const shownByKey = new Map(
+    findings.map((finding) => [finding.key, shownFor(finding.places, passageOf)]),
+  );
   const items = findings.map((finding): ReviewItem => {
-    const passages = finding.places.map(passageOf);
+    const shown = shownByKey.get(finding.key) ?? [];
+    const passages = shown.map(({ passage }) => passage);
     const { key, headline, summary, whyItMatters } = finding;
     return {
       ...look(finding),
@@ -118,7 +153,7 @@ export function buildPlacedItems<P, F extends PlacedFinding<P>>(
       whyItMatters,
       passages,
       location: locationOf(passages),
-      resolutions: resolutionsOf(finding, actions.again?.(finding) === true),
+      resolutions: resolutionsOf(finding, shown, actions.again?.(finding) === true),
       related: [],
     };
   });
@@ -131,8 +166,8 @@ export function buildPlacedItems<P, F extends PlacedFinding<P>>(
       else if (resolution.id === ACCEPT) actions.accept(finding);
       else if (resolution.id === AGAIN) actions.sendAgain?.();
       else {
-        const place = finding.places[resolution.passage ?? 0];
-        if (place !== undefined) actions.goTo(finding, place);
+        const chosen = shownByKey.get(item.key)?.[resolution.passage ?? 0];
+        if (chosen !== undefined) actions.goTo(finding, chosen.place);
       }
     },
   };

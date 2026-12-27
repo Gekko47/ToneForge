@@ -10,7 +10,7 @@
  * therefore never see a change. Saving a consent toggle or a provider connection
  * in Settings re-rendered only the section that saved, so another surface kept
  * showing the pre-save value until the user navigated away and back. That is the
- * same trap `OpenRouterConnectionSettings` had to work around locally.
+ * same trap `ProviderConnectionSettings` had to work around locally.
  *
  * **Reference stability is the whole design here.** `useSyncExternalStore`
  * re-renders forever if `getSnapshot` returns a fresh object each call, so the

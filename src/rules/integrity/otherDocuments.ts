@@ -8,7 +8,7 @@
 const DOCUMENT =
   "act|addendum|affidavit|agreement|annex|award|bible|code|conditions|contract|convention|decision|declaration|decree|deed|defence|directions?|directive|exhibit|guidance|guidelines?|judgment|law|lease|letter|manual|memorandum|memorial|module|notice|order|plan|pleadings?|procedure|protocol|regulations?|reply|report|rules|specification|standard|statement|statute|sub-?contract|submissions?|terms|treaty|volume";
 const BEFORE = new RegExp(
-  `(?<!\\bthis\\s)\\b(?:${DOCUMENT}|art(?:icle|\\.)|chapter)(?!\\p{L})[^.;]{0,12}$`,
+  `(?<!\\bthis\\s)\\b(?:${DOCUMENT}|art(?:icle|\\.)|chapter)(?!\\p{L})(?:\\s+Nos?\\.\\s*\\d+)?[^.;]{0,12}$`,
   "iu",
 );
 /** "the Expert Report of Ada Vance at paragraph". */

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
-import OpenRouterConnectionSettings from "../../../../src/taskpane/components/OpenRouterConnectionSettings";
+import ProviderConnectionSettings from "../../../../src/taskpane/components/ProviderConnectionSettings";
 import { GatewayError } from "../../../../src/ai/gateway";
 import {
   ModelCatalogSchema,
@@ -97,9 +97,9 @@ function catalog(overrides: Record<string, unknown> = {}): ModelCatalog {
   });
 }
 
-function renderSection(props: Partial<ComponentProps<typeof OpenRouterConnectionSettings>> = {}) {
+function renderSection(props: Partial<ComponentProps<typeof ProviderConnectionSettings>> = {}) {
   return render(
-    <OpenRouterConnectionSettings
+    <ProviderConnectionSettings
       gatewayOrigin={GATEWAY_ORIGIN}
       connection={undefined}
       selectedModel=""
@@ -109,7 +109,7 @@ function renderSection(props: Partial<ComponentProps<typeof OpenRouterConnection
   );
 }
 
-describe("OpenRouterConnectionSettings", () => {
+describe("ProviderConnectionSettings", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.loadState.mockReturnValue({ version: 8, providerConnections: {}, settings: {} });
@@ -293,7 +293,7 @@ describe("OpenRouterConnectionSettings", () => {
     await waitFor(() => expect(mocks.fetchModelCatalog).toHaveBeenCalled());
 
     rerender(
-      <OpenRouterConnectionSettings
+      <ProviderConnectionSettings
         gatewayOrigin={GATEWAY_ORIGIN}
         connection={connection()}
         selectedModel=""
@@ -384,7 +384,7 @@ describe("OpenRouterConnectionSettings", () => {
     render(
       <>
         <div data-testid="first">
-          <OpenRouterConnectionSettings
+          <ProviderConnectionSettings
             gatewayOrigin={GATEWAY_ORIGIN}
             connection={undefined}
             selectedModel=""
@@ -392,7 +392,7 @@ describe("OpenRouterConnectionSettings", () => {
           />
         </div>
         <div data-testid="second">
-          <OpenRouterConnectionSettings
+          <ProviderConnectionSettings
             gatewayOrigin={GATEWAY_ORIGIN}
             connection={undefined}
             selectedModel=""
@@ -427,5 +427,41 @@ describe("OpenRouterConnectionSettings", () => {
     expect(secondErrorBar?.contains(secondErrorText)).toBe(true);
     expect(firstErrorBar?.contains(secondErrorText)).toBe(false);
     expect(secondErrorBar?.contains(firstErrorText)).toBe(false);
+  });
+});
+
+describe("choosing another company", () => {
+  beforeEach(() => {
+    mocks.loadState.mockReturnValue({ version: 8, providerConnections: {}, settings: {} });
+    mocks.fetchModelCatalog.mockResolvedValue(catalog());
+  });
+
+  async function choose(user: ReturnType<typeof userEvent.setup>, name: string): Promise<void> {
+    await user.click(screen.getByRole("combobox", { name: "Company" }));
+    await user.click(screen.getByRole("option", { name }));
+  }
+
+  it.each([
+    ["OpenAI", "OpenAI", "openai", "https://api.openai.com/v1"],
+    ["Claude (Anthropic)", "Claude", "anthropic", "https://api.anthropic.com/v1"],
+  ])("connects %s at its own address", async (option, company, provider, address) => {
+    const user = userEvent.setup();
+    mocks.submitBrokerApiKey.mockResolvedValue(connection({ provider }));
+    renderSection();
+    await choose(user, option);
+    expect(screen.queryByLabelText("OpenRouter address")).toBeNull();
+    await user.type(screen.getByLabelText(`${company} API key`), API_KEY);
+    await user.click(screen.getByRole("button", { name: `Connect ${company}` }));
+    await waitFor(() =>
+      expect(mocks.submitBrokerApiKey).toHaveBeenCalledWith(provider, API_KEY, address),
+    );
+  });
+
+  it("forgets a key typed for the company before", async () => {
+    const user = userEvent.setup();
+    renderSection();
+    await user.type(screen.getByLabelText("OpenRouter API key"), API_KEY);
+    await choose(user, "OpenAI");
+    expect(screen.getByLabelText("OpenAI API key")).toHaveValue("");
   });
 });

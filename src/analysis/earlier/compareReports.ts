@@ -1,5 +1,6 @@
 /**
- * What has changed since an earlier report or joint statement (SB-22). No AI.
+ * What has changed since an earlier report or joint statement (SB-22). No AI: the opinions
+ * whose words alone do not show a change are handed to `askAboutViews.ts`, which is optional.
  *
  * Practice Direction 35, paragraphs 2.5 and 9.8, asks an expert to explain a change of
  * view. This puts the earlier words beside the present ones and asks whether the change is
@@ -26,7 +27,7 @@ import { scanSentences } from "../structure/sentences";
 import type { DocumentStructure } from "../structure/types";
 import type { EarlierParagraph } from "./readDocx";
 
-export type ChangeKind = "figure" | "date" | "conclusion" | "firmness" | "removed";
+export type ChangeKind = "figure" | "date" | "conclusion" | "firmness" | "removed" | "view";
 
 export interface EarlierPlace {
   readonly text: string;
@@ -55,6 +56,17 @@ export interface EarlierComparison {
   readonly same: number;
   /** Opinions worded differently, where no change of substance could be seen. */
   readonly reworded: number;
+  /** Other sentences with nothing like them in the present report. */
+  readonly missing: number;
+  /** Earlier opinions the words alone do not settle, with the present ones nearest to each. */
+  readonly unsettled: readonly UnsettledView[];
+}
+
+export interface UnsettledView {
+  /** The change already listed for it, if its words suggest that it is gone. */
+  readonly key?: string;
+  readonly before: EarlierPlace;
+  readonly now: readonly EarlierPlace[];
 }
 
 type Sentence = ReportSentence & { readonly nodeId: string; readonly plain: string };
@@ -136,8 +148,25 @@ function namesIn(text: string): Set<string> {
 /** "The cause of the collapse was scour". */
 const CAUSE_WAS = /\bcause of [^.;,]{3,60}? (?:is|was) ([^.;,]{3,80})/i;
 
+/** "The roof leaked because the joint was open": what happened, then why. */
+const HAPPENED_BECAUSE =
+  /^(.*\b(?:failed|cracked|collapsed|leaked|flooded|broke|moved|settled|sank|occurred|happened|arose|(?:was|were) (?:late|delayed|damaged)))\b,? because (?!of\b)([^.;]{3,120})/i;
+
+/** Two accounts of one event are about the same thing, however unlike their reasons. */
+function likeness(a: Sentence, b: Sentence): number {
+  const [one, other] = [HAPPENED_BECAUSE.exec(a.text)?.[1], HAPPENED_BECAUSE.exec(b.text)?.[1]];
+  const alike = overlap(a, b);
+  if (one === undefined || other === undefined) return alike;
+  const [event, present] = [rootsOf(one), rootsOf(other)].map(
+    (roots) => new Set([...roots].filter((root) => !/^(?:opinion|view)/.test(root))),
+  );
+  if (event === undefined || present === undefined || event.size < 2) return alike;
+  return [...event].every((root) => present.has(root)) ? Math.max(alike, ALIKE) : alike;
+}
+
 function causeOf(text: string): Set<string> {
-  const phrase = (CAUSE_WAS.exec(text) ?? CAUSE.exec(text))?.[1];
+  const phrase =
+    HAPPENED_BECAUSE.exec(text)?.[2] ?? (CAUSE_WAS.exec(text) ?? CAUSE.exec(text))?.[1];
   return phrase === undefined ? new Set() : rootsOf(phrase);
 }
 
@@ -189,6 +218,23 @@ const isView = (sentence: Sentence): boolean =>
     CAUSE.test(sentence.text) ||
     /\bcauses? of\b/i.test(sentence.text));
 
+/**
+ * Among sentences equally like the earlier one, that which also states its kind of figure or
+ * date is the new version of it. "As stated above" is not, and would hide a changed figure.
+ */
+function versionOf(
+  before: Sentence,
+  versions: readonly { readonly other: Sentence; readonly alike: number }[],
+): Sentence | undefined {
+  const [first] = versions;
+  const states = ({ text }: Sentence): boolean =>
+    changedFigure(before.text, text) !== null || changedDate(before.text, text) !== null;
+  const repeats = ({ text }: Sentence): boolean =>
+    figuresIn(before.text).some((own) => figuresIn(text).some((it) => sameFigure(own, it)));
+  const tied = versions.filter(({ alike }) => alike === first?.alike).map(({ other }) => other);
+  return tied.find(repeats) ?? tied.find(states) ?? first?.other;
+}
+
 type Difference = Pick<ReportChange, "kind" | "was" | "is">;
 
 function differenceBetween(before: Sentence, now: Sentence): Difference | null {
@@ -215,6 +261,8 @@ const ALIKE_VIEWS = 0.5;
 /** Less than this, and an earlier opinion has nothing like it now. */
 const UNLIKE = 0.4;
 const FEWEST_WORDS = 2;
+/** Present opinions offered for each earlier one. */
+const NEAREST = 5;
 
 export function compareReports(
   earlier: readonly EarlierParagraph[],
@@ -230,7 +278,11 @@ export function compareReports(
   const related = relatedIn(now);
   const byId = new Map(now.map((sentence) => [sentence.id, sentence]));
   const changes: ReportChange[] = [];
-  let [same, reworded] = [0, 0];
+  const unsettled: UnsettledView[] = [];
+  const views = new Set(
+    now.filter((own) => isView(own) && !known.has(own.plain)).map(({ id }) => id),
+  );
+  let [same, reworded, missing] = [0, 0, 0];
   before.forEach((sentence) => {
     if (written.has(sentence.plain)) {
       same += 1;
@@ -239,7 +291,7 @@ export function compareReports(
     if (sentence.roots.size < FEWEST_WORDS) return;
     const near = related(sentence, () => true, { limit: 12 }).flatMap(({ id }) => {
       const other = byId.get(id);
-      return other === undefined ? [] : [{ other, alike: overlap(sentence, other) }];
+      return other === undefined ? [] : [{ other, alike: likeness(sentence, other) }];
     });
     // A sentence that has not changed is not a new version of another one.
     const versions = near
@@ -249,7 +301,7 @@ export function compareReports(
           !known.has(other.plain),
       )
       .sort((a, b) => b.alike - a.alike);
-    const [best] = versions;
+    const best = versionOf(sentence, versions);
     const report = (change: Difference, other?: Sentence): void => {
       changes.push({
         key: `${change.kind}|${sentence.plain}|${other?.plain ?? ""}`,
@@ -258,15 +310,29 @@ export function compareReports(
         ...(other === undefined ? {} : { now: place(other) }),
       });
     };
+    const leaveOpen = (key?: string): void => {
+      const nearest = related(sentence, ({ id }) => views.has(id), { limit: NEAREST });
+      const offered = nearest.flatMap(({ id }) => byId.get(id) ?? []).map(place);
+      if (offered.length === 0) return;
+      unsettled.push({
+        ...(key === undefined ? {} : { key }),
+        before: place(sentence),
+        now: offered,
+      });
+    };
     if (best === undefined) {
-      if (isOwnOpinion(sentence) && !near.some(({ alike }) => alike >= UNLIKE)) {
-        report({ kind: "removed" });
-      }
+      const gone = isOwnOpinion(sentence) && !near.some(({ alike }) => alike >= UNLIKE);
+      if (gone) report({ kind: "removed" });
+      if (isView(sentence)) leaveOpen(gone ? changes.at(-1)?.key : undefined);
+      else missing += 1;
       return;
     }
-    const difference = differenceBetween(sentence, best.other);
-    if (difference !== null) report(difference, best.other);
-    else if (isView(sentence)) reworded += 1;
+    const difference = differenceBetween(sentence, best);
+    if (difference !== null) report(difference, best);
+    else if (isView(sentence)) {
+      reworded += 1;
+      leaveOpen();
+    }
   });
-  return { changes, read: before.length, same, reworded };
+  return { changes, read: before.length, same, reworded, missing, unsettled };
 }

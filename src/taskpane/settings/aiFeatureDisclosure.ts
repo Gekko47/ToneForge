@@ -8,7 +8,8 @@ import type { AiFeature } from "../../core/state/aiConsentRecord";
  */
 export interface AiFeatureDescriptor {
   feature: AiFeature;
-  flagKey: "semanticOptIn" | "consistencyReviewConsent" | "toneReviewConsent";
+  flagKey:
+    "semanticOptIn" | "consistencyReviewConsent" | "toneReviewConsent" | "earlierReviewConsent";
   title: string;
   switchLabel: string;
   disclosure: string;
@@ -40,6 +41,15 @@ export const AI_FEATURES: readonly AiFeatureDescriptor[] = [
     disclosure:
       "Tone sends the document text in batches to your AI provider. Results are kept only until ToneForge closes.",
     recordName: "Tone",
+  },
+  {
+    feature: "earlierReview",
+    flagKey: "earlierReviewConsent",
+    title: "Earlier report",
+    switchLabel: "Allow comparing opinions",
+    disclosure:
+      "Opinions from your earlier report and this one are sent to your AI provider. Neither is saved.",
+    recordName: "Comparing opinions",
   },
 ];
 

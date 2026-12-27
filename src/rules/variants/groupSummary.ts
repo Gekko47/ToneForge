@@ -211,7 +211,8 @@ function adoptFormOptions(
   expectation: VariantProfileExpectation,
   dominant: string | null,
 ): ResolutionOption[] {
-  if (expectation.mode !== "one_of" && dominant !== null) return [];
+  // A house rule settles the form. Without one the author may prefer the rarer form.
+  if (expectation.mode === "single" && dominant !== null) return [];
   return group.forms.slice(0, 4).map((form) => {
     const id: ResolutionOptionId = `adopt_form:${form.formId}`;
     const label = adapter?.formLabel?.(form.formId, group.groupKey) ?? form.formId;

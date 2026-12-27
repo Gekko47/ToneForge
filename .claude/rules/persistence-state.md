@@ -41,8 +41,8 @@ credential.
 - Ordinary state holds provider, model, broker configuration, and consent —
   **never a key**. State v16 introduced three independent
   consent flags (`semanticOptIn`, `consistencyReviewConsent`, `toneReviewConsent`,
-  each default `false`) and `aiConsentRecord`, metadata-only latest
-  `{ action, at, via }` per feature. The record is never a gate and holds no
+  each default `false`), and `earlierReviewConsent` (ADR-0203) works the same way.
+  `aiConsentRecord` holds the metadata-only latest `{ action, at, via }` per feature. It is never a gate and holds no
   document text; `src/taskpane/settings/aiConsentActions.ts` is the single writer,
   and revoking clears registered feature work.
 

@@ -48,9 +48,9 @@ the rules; these are the procedures.
 
 ## Consent
 
-`semanticOptIn` (Selection), `consistencyReviewConsent` (Substance) and
-`toneReviewConsent` (Tone) are independent. They are written only by
-`grantFeatureConsent` and `revokeFeatureConsent`. New AI work registers its cleanup
+`semanticOptIn` (Selection), `consistencyReviewConsent` (Substance), `toneReviewConsent`
+(Tone) and `earlierReviewConsent` (opinions in an earlier report) are independent. They are
+written only by `grantFeatureConsent` and `revokeFeatureConsent`. New AI work registers its cleanup
 with `registerFeatureWork`, so that revoking stops it and clears its results.
 `aiConsentRecord` is a history, never a gate.
 

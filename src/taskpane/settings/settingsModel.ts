@@ -22,6 +22,16 @@ import type { ModelCatalog, ModelDescriptor, ProviderId } from "../../core/domai
  */
 export const OPENROUTER_DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
 
+/**
+ * Where each company's key is used. The service on this computer calls it; the add-in
+ * never does. Only OpenRouter's can be changed, for an account that needs another.
+ */
+export const PROVIDER_BASE_URL: Record<Exclude<ProviderId, "mock">, string> = {
+  openrouter: OPENROUTER_DEFAULT_BASE_URL,
+  openai: "https://api.openai.com/v1",
+  anthropic: "https://api.anthropic.com/v1",
+};
+
 export interface ProviderOption {
   key: ProviderId;
   text: string;
@@ -53,14 +63,14 @@ export const PROVIDER_OPTIONS: ProviderOption[] = [
   {
     key: "openai",
     text: "OpenAI",
-    authNote: "Set up by your organisation. ToneForge never sees the key.",
-    unavailableReason: "Not available yet. Your organisation has to set up this connection.",
+    authNote: "You supply the key. It is sent once and not stored.",
+    unavailableReason: null,
   },
   {
     key: "anthropic",
-    text: "Anthropic",
-    authNote: "Set up by your organisation. ToneForge never sees the key.",
-    unavailableReason: "Not available yet. Signing in with Anthropic is not switched on.",
+    text: "Claude (Anthropic)",
+    authNote: "You supply the key. It is sent once and not stored.",
+    unavailableReason: null,
   },
 ];
 
@@ -77,10 +87,16 @@ export function providerOption(provider: ProviderId): ProviderOption {
   );
 }
 
-/** Only OpenRouter takes a user-held key, so only OpenRouter shows a key field. */
-export function providerAcceptsUserApiKey(provider: ProviderId): boolean {
-  return provider === "openrouter";
+/** A company's name as people know it, from the name the code uses. */
+export function providerLabel(name: string): string {
+  return PROVIDER_OPTIONS.find(({ key }) => key === name)?.text ?? name;
 }
+
+/** The companies a person can connect with their own key. */
+export const CONNECTABLE_PROVIDERS = Object.keys(PROVIDER_BASE_URL) as Exclude<
+  ProviderId,
+  "mock"
+>[];
 
 /**
  * Why the consistency consent is a separate control, in the user's own terms.

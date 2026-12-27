@@ -2,6 +2,7 @@
 import React from "react";
 import { Button, mergeClasses } from "@fluentui/react-components";
 import { useSheetStyles } from "./sheetStyles";
+import { readable } from "../words";
 
 export type Correction = "answered" | "notAnswered" | "notAsked";
 
@@ -46,7 +47,7 @@ function Quoted({ place, what }: { place: ListedPlace; what: string }): React.Re
   const styles = useSheetStyles();
   return (
     <div className={styles.row}>
-      <p className={styles.text}>{place.text}</p>
+      <p className={styles.text}>{readable(place.text)}</p>
       <Button size="small" aria-label={`Go to ${what}`} onClick={place.goTo}>
         Go to
       </Button>

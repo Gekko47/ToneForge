@@ -5,8 +5,10 @@ export interface Outcome {
   readonly text: string;
   /** A refused change keeps the sheet where it is. */
   readonly refused?: boolean | undefined;
-  /** Offered for status changes only; document changes are undone in Word. */
+  /** Offered for status changes only. */
   readonly undo?: boolean | undefined;
+  /** Takes back the changes this wrote, all at once, while the document is unchanged. */
+  readonly takeBack?: (() => void) | undefined;
   /** The document changed, so the reviews of it need looking at again. */
   readonly wrote?: boolean | undefined;
   readonly view?: (() => void) | undefined;

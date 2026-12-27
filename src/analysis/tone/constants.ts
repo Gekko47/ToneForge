@@ -58,7 +58,7 @@ export const TONE_MAX_QUOTE_CHARS = 80;
 export const TONE_MAX_RETRIES = 3;
 
 /** UNCALIBRATED: profiled segments kept in the in-memory session cache. */
-export const TONE_CACHE_MAX_ENTRIES = 1_000;
+export const TONE_CACHE_MAX_ENTRIES = 4_000;
 
 /** Bumped when the registry or model vocabulary changes; part of the cache key. */
 export const TONE_REGISTRY_VERSION = 1;
@@ -110,6 +110,10 @@ export const TONE_MAX_ADJUDICATION_SEGMENT_CHARS = 1_200;
 
 /** UNCALIBRATED: maximum characters of each neighbouring context in an adjudication prompt. */
 export const TONE_MAX_ADJUDICATION_CONTEXT_CHARS = 300;
+
+/** UNCALIBRATED: sentences, and pairs of sentences, a decision model is asked about in one run. */
+export const TONE_MAX_STATEMENTS = 400;
+export const TONE_MAX_STATEMENT_PAIRS = 400;
 
 /** Cards expanded by default in the Tone lens. */
 export const TONE_ISSUES_SHOWN_DEFAULT = 12;

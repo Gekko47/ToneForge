@@ -47,6 +47,14 @@ describe("the sentences a finding may quote", () => {
     own.forEach(({ start, end, excerpt }) => expect(TEXT.slice(start, end)).toBe(excerpt));
   });
 
+  it("end at a footnote mark, which stays with its own sentence", () => {
+    const noted = toneSegment("s3", "It took eleven weeks.\u0002 The cost rose.");
+    expect(ownSentences(noted).map(({ excerpt }) => excerpt)).toEqual([
+      "It took eleven weeks.\u0002",
+      "The cost rose.",
+    ]);
+  });
+
   it("are cut to the length a finding may hold, and still match the text", () => {
     const long = toneSegment("s2", `${"word ".repeat(60)}end.`);
     const [span] = ownSentences(long).map(shortened);

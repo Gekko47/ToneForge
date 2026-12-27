@@ -48,7 +48,15 @@ export function LlmConnectionSettings({
   function handleReuseGeneralChange(role: LlmRole, reuse: boolean): void {
     if (role !== "consistency_decision") return;
     try {
-      updateBindings((bindings) => setReuseGeneral(bindings, reuse));
+      updateBindings((bindings) => {
+        const general = bindings?.general;
+        // Nothing is bound yet, so the first connection gives the record its start.
+        if (reuse && general !== undefined && bindings?.consistency_decision === undefined) {
+          const { provider, connectionId } = general;
+          return setRoleBinding(bindings, { role, provider, connectionId, reuseGeneral: true });
+        }
+        return setReuseGeneral(bindings, reuse);
+      });
     } catch (caught: unknown) {
       // A reuse toggle with no general binding is a no-op rather than a crash.
       logger.warn("Could not set reuse-general", {
@@ -122,7 +130,7 @@ export function LlmConnectionSettings({
   function handleConnect(role: LlmRole, connection: ProviderConnection): void {
     try {
       // The connection is merged into `providerConnections` in the same
-      // `onStateChange` call as the binding. `OpenRouterConnectionSettings`
+      // `onStateChange` call as the binding. `ProviderConnectionSettings`
       // persists the connection before calling back, so the `state` prop is stale
       // by the time this runs — setting only the binding would drop the
       // just-persisted connection.

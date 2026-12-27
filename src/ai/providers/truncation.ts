@@ -32,8 +32,22 @@ function endsInsideJson(text: string): boolean {
   });
 }
 
+/**
+ * The least a reply is allowed when the model thinks first.
+ *
+ * Its thinking counts against the same limit, so a caller's figure, which is for the
+ * answer alone, would stop the reply before the answer began.
+ */
+export const ROOM_TO_THINK = 16_000;
+
 export function looksTruncated(response: LlmResponse, maxTokens?: number): boolean {
   if (response.truncated === true) return true;
-  if (maxTokens !== undefined && (response.usage?.outputTokens ?? 0) >= maxTokens) return true;
+  // Told that it finished, only an answer left open can say otherwise.
+  if (
+    response.truncated === undefined &&
+    maxTokens !== undefined &&
+    (response.usage?.outputTokens ?? 0) >= maxTokens
+  )
+    return true;
   return endsInsideJson(response.text);
 }

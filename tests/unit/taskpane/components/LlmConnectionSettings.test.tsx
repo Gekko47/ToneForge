@@ -7,7 +7,7 @@ import { ProviderConnectionSchema } from "../../../../src/core/domain/ProviderCo
 import { LlmRoleBindingsSchema } from "../../../../src/core/domain/LlmRole";
 
 /*
- * The heavy children (ModelPicker, ConnectionTestButton, OpenRouterConnectionSettings)
+ * The heavy children (ModelPicker, ConnectionTestButton, ProviderConnectionSettings)
  * have their own tests. What is tested here is the dashboard's orchestration:
  * binding a role, disconnecting, the reuse-general toggle, the connect flow,
  * and the info message when no general binding exists.
@@ -34,7 +34,7 @@ vi.mock("../../../../src/taskpane/components/ConnectionTestButton", () => ({
   ConnectionTestButton: () => <div data-testid="connection-test-button" />,
 }));
 
-vi.mock("../../../../src/taskpane/components/OpenRouterConnectionSettings", () => ({
+vi.mock("../../../../src/taskpane/components/ProviderConnectionSettings", () => ({
   default: (props: { onConnectionChange?: (conn: unknown) => void }) => (
     <div data-testid="openrouter-settings">
       <button
@@ -314,6 +314,27 @@ describe("LlmConnectionSettings", () => {
 
     const nextState = firstStateChangeArg(onStateChange);
     expect(nextState.llmRoleBindings?.consistency_decision?.reuseGeneral).toBe(true);
+  });
+
+  it("starts the second model on the first connection, with no second key", async () => {
+    const onStateChange = vi.fn();
+    const bindings = LlmRoleBindingsSchema.parse({
+      general: { role: "general", provider: "openai", connectionId: "c1", selectedModel: "one" },
+    });
+    const conns = { c1: makeConnection("c1", "openai") };
+    const state = makeState({ llmRoleBindings: bindings, providerConnections: conns });
+    render(<LlmConnectionSettings state={state} onStateChange={onStateChange} />);
+
+    await userEvent.click(screen.getByRole("button", { name: /Second AI model/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Use the first connection" }));
+
+    // The model is still to be chosen: the first one must not check its own answers.
+    expect(firstStateChangeArg(onStateChange).llmRoleBindings?.consistency_decision).toEqual({
+      role: "consistency_decision",
+      provider: "openai",
+      connectionId: "c1",
+      reuseGeneral: true,
+    });
   });
 
   it("renders the model picker for a configured role", () => {

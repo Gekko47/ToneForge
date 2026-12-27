@@ -58,6 +58,11 @@ export function OutcomeLine({
           Undo
         </Button>
       ) : null}
+      {outcome.takeBack !== undefined ? (
+        <Button appearance="transparent" className={styles.quiet} onClick={outcome.takeBack}>
+          Take back
+        </Button>
+      ) : null}
       {outcome.view !== undefined ? (
         <Button appearance="transparent" className={styles.quiet} onClick={outcome.view}>
           View

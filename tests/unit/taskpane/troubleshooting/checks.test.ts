@@ -173,12 +173,12 @@ describe("the troubleshooting registry", () => {
       "Settings → General → Tracked changes → Let ToneForge change the document",
       "Full review → Accept",
       "Profile → Tone → Standard settings",
-      "Settings → AI → AI connection → Connect OpenRouter",
+      "Settings → AI → AI connection",
       "Settings → Help → What was read",
       "Selection → Use current selection",
       "Selection → Use current selection, then narrow the selection in Word",
       "Selection → Regenerate review",
-      "Settings → AI → AI connection → Connect OpenRouter",
+      "Settings → AI → AI connection",
       "ToneForge ribbon tab → Selection",
       "Selection → Use current selection, then select the whole paragraph in Word",
     ]);
@@ -309,9 +309,7 @@ describe("the troubleshooting registry", () => {
     );
     // Selected by id: a missing provider is its own note and is reported first.
     const noModelNote = noModel.find((note) => note.id === "consistency-review-partial");
-    expect(noModelNote?.remedyTarget.label).toBe(
-      "Settings → AI → AI connection → Connect OpenRouter",
-    );
+    expect(noModelNote?.remedyTarget.label).toBe("Settings → AI → AI connection");
 
     const bounded = diagnoseSituation(
       healthy({
@@ -378,7 +376,7 @@ describe("the troubleshooting registry", () => {
     );
     const note = notes.find((n) => n.id === "decision-role-unbound");
     expect(note).toBeDefined();
-    expect(note?.remedyTarget.label).toBe("Settings → AI → Second AI model → Connect OpenRouter");
+    expect(note?.remedyTarget.label).toBe("Settings → AI → Second AI model");
     // The deterministic results are complete; the note must not imply otherwise.
     expect(note?.cause).toMatch(/other findings are complete/i);
   });

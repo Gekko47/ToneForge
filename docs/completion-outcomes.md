@@ -128,7 +128,7 @@ All are required. **Order** is only the order of building: Must first, then Shou
 planted cases and the finished reports were written by the same hand as the checks, so they show that the checks work as
 designed and not how often they will be right on a real report. On wording kept back from the checks, slips of every
 kind were found 65% of the time, with no false findings ([test record](test-record.md)). On published reports some findings are wrong: of 48 judged one by
-one in four reports not seen before, 20 were (2026-12-27). None has been run in Word.
+one in four reports not seen before, 20 were (2026-12-27). Some have been seen in Word on Windows.
 
 | ID    | Test                                                                 | What it leaves out                                                                                   |
 | ----- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -186,8 +186,8 @@ sections, and never changes text by itself.
 
 ### New Tone checks
 
-All are required. **Today** (2026-12-26): built on the computer and not proven, with two parts missing: the AI half of
-TN-12 and of TN-16. `localTone.test.ts` finds all 40 planted uses for TN-11 and none in quotations or reported positions,
+All are required. **Today** (2026-12-27): built and not proven. The AI half of TN-12 asks only whether a bare statement is an
+opinion, and that of TN-16 whether one point is held with two degrees of certainty (ADR-0202). `localTone.test.ts` finds all 40 planted uses for TN-11 and none in quotations or reported positions,
 and five short finished reports give no findings. All were invented by the same hand as the checks. On wording kept back
 from them, 24 of 38 slips were found and none of 25 correct passages was reported ([test record](test-record.md)). There,
 opinion worded as fact was found in 4 of 8 cases, so the 70% for TN-12 is **not** met, and no reviewer has judged any
@@ -227,9 +227,9 @@ compares values, dates, units and scope. AI is asked only about pairs that code 
 | SB-3  | Conflicting names, roles and attributes are found                                    | Built, not proven                                             | Planted name, role and attribute conflicts meet the Substance targets, including across distant sections                         |
 | SB-4  | Terms are used as defined, and status is stated one way                              | Partly built: some proven conflicts are hidden by a threshold | A term used against its definition and two opposite statuses are found; no proven conflict is hidden                             |
 | SB-5  | A statement and its direct denial are found                                          | Built, not proven: one live trial on an invented report       | 20 statements with direct denials: at least 16 found, and 0 of 20 look-alikes reported                                           |
-| SB-6  | Summary, body, findings and conclusions agree                                        | Built, not proven: no live model yet                          | A figure changed only in the summary is found, and so is a conclusion with no matching finding                                   |
+| SB-6  | Summary, body, findings and conclusions agree                                        | Built, not proven: tried with a live model, not measured      | A figure changed only in the summary is found, and so is a conclusion with no matching finding                                   |
 | SB-7  | Assumptions, scope, limits and scenarios carry through                               | Partly built: assumptions done, scope and scenarios as before | A dropped assumption, scope limit or scenario is found in 80% of planted cases                                                   |
-| SB-8  | Each question asked is answered                                                      | Built, not proven: no live model yet                          | Of ten questions asked, the two unanswered are named and the eight answered are not                                              |
+| SB-8  | Each question asked is answered                                                      | Built, not proven: tried with a live model, not measured      | Of ten questions asked, the two unanswered are named and the eight answered are not                                              |
 | SB-9  | Facts in tables, captions and notes are compared with the text, or named as not read | Partly built: notes only when asked                           | A table figure that differs from the text is found; every unread area is named                                                   |
 | SB-10 | Real differences of period, scenario, party or rounding stay quiet                   | Built, not proven                                             | 40 explained differences give at most 2 findings                                                                                 |
 | SB-11 | Both statements are quoted exactly; the tool never says which is right               | Built, not proven                                             | Both quotes match the document exactly every time; no wording picks a winner                                                     |
@@ -246,11 +246,13 @@ problems were reported and nothing else was (`heldBack.test.ts`, 2026-12-26). SB
 their 80% is **not** met. How often a real model answers correctly is unknown, so none of these pass tests is met. The
 marked-up reports in `tests/fixtures/live/argument` are ready for that run.
 
-**SB-18 and SB-22** ([ADR-0190](decision-log.md)) use no AI. SB-18 names each of its 25 items, with its rule, when that
+**SB-18 and SB-22** ([ADR-0190](decision-log.md)) use no AI, except that SB-22 can ask about reworded opinions, with its
+own permission (ADR-0203). SB-18 names each of its 25 items, with its rule, when that
 item is taken out of a complete invented report (`checkRequirements.test.ts`, 2026-12-26). On unusual wording kept back
 from it, it recognises 4 of 26, so a report that says these things in its own way will see "Not found" too often. SB-22
 finds all 30 planted changes and stays quiet on 15 rewordings (`compareReports.test.ts`). On changes kept back from it,
-the first run found 12 of 16, so 90% is **not** met beyond its own tests. Neither has been run in Word.
+the first run found 12 of 16, so 90% is **not** met beyond its own tests. Both have been
+tried once in Word, on invented text ([test record](test-record.md)).
 
 **SB-13 and SB-20.** `checkFigures.test.ts` finds
 all 40 planted slips and every planted claim error, and is quiet on its look-alikes and five finished reports
@@ -286,7 +288,7 @@ TN-16 looks at certainty inside one section. SB-17 compares the same opinion acr
 ## Reading the whole report
 
 Both checks are required. EN-7 is built, not proven in Word. EN-6 is built, not proven: AI compares what
-explanatory notes mean, and no live model has been tried.
+explanatory notes mean. One planted case was found with a live model in Word.
 
 ### EN-6: footnotes against the text
 
@@ -348,13 +350,13 @@ says numbering was not checked.
 
 ## Engines together, and safe changes
 
-| ID   | Outcome                                                                                               | Today                                          | Passes when                                                                 |
-| ---- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------- |
-| EN-1 | Each difference has one owner; related findings link without merging                                  | Built, not proven                              | The worked document shows no difference twice                               |
-| EN-2 | One Send covers both AI engines, and one engine failing does not lose the others                      | Built, not proven                              | Stopping any one engine leaves the others' results in place                 |
-| EN-3 | Partial, sampled, cancelled or failed runs never read as clean, and unread parts are named            | Built, not proven                              | Every way of stopping short is forced once, and none reads as clean         |
-| EN-4 | Every change is previewed, tracked, exact and read back; a refused change alters nothing and says why | Built, 43 of 200 changes made in Word, 0 wrong | 200 changes in Word: 0 wrong text, all tracked, one Undo reverses each      |
-| EN-5 | Re-checks send only changed text                                                                      | Built, not proven                              | Editing one paragraph sends that paragraph and its comparison partners only |
+| ID   | Outcome                                                                                               | Today                                                                                     | Passes when                                                                 |
+| ---- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| EN-1 | Each difference has one owner; related findings link without merging                                  | Built, not proven                                                                         | The worked document shows no difference twice                               |
+| EN-2 | One Send covers both AI engines, and one engine failing does not lose the others                      | Built, not proven                                                                         | Stopping any one engine leaves the others' results in place                 |
+| EN-3 | Partial, sampled, cancelled or failed runs never read as clean, and unread parts are named            | Built, not proven                                                                         | Every way of stopping short is forced once, and none reads as clean         |
+| EN-4 | Every change is previewed, tracked, exact and read back; a refused change alters nothing and says why | Built, 73 of 200 changes made in Word, 0 wrong. **Take back** reverses a group (ADR-0204) | 200 changes in Word: 0 wrong text, all tracked, one Undo reverses each      |
+| EN-5 | Re-checks send only changed text                                                                      | Built, not proven                                                                         | Editing one paragraph sends that paragraph and its comparison partners only |
 
 ### Wording of every finding
 
@@ -567,8 +569,8 @@ FULL REVIEW                         PROFILE
 
 | ID     | Outcome                                                                                                                                                                  | Today                                                                                                     |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| UX-P1  | One profile holds style, tone and protection, with one picker and one name                                                                                               | Built, not proven: one page, one picker (ADR-0195), not tried in Word                                     |
-| UX-P2  | Three ways to start, the same for everything: from this document, from a sample, or blank. Style is learned on the computer; tone wording is added by AI only if allowed | Built, not proven: learning from the open document has not been tried in Word                             |
+| UX-P1  | One profile holds style, tone and protection, with one picker and one name                                                                                               | Built, not proven: one page, one picker (ADR-0195), tried once in Word                                    |
+| UX-P2  | Three ways to start, the same for everything: from this document, from a sample, or blank. Style is learned on the computer; tone wording is added by AI only if allowed | Built, not proven: learning from the open document was tried once in Word                                 |
 | UX-P3  | Learning shows what it found as the same rows, each kept or changed, before anything is used                                                                             | Built, not proven: each item can be kept or left out before use, and changed afterwards                   |
 | UX-P4  | Each row shows its current value, so a profile reads at a glance without opening sections                                                                                | Built, not proven: seen in a browser                                                                      |
 | UX-P5  | Every setting lives in one place; "Not set" always means "not checked against a house rule"                                                                              | Built, not proven: each setting has one row, and "Not set" is stored                                      |
@@ -607,14 +609,14 @@ tests and a browser run pass with made-up data. Real saved profiles in Word have
 
 ### Ease of use and access
 
-| ID    | Outcome                                                                                                              | Today                                                                                                              |
-| ----- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| UX-E1 | First Style finding with no setup: open the pane, then at most one press                                             | Built, not proven: the pane opens on the review, so no press is needed                                             |
-| UX-E2 | An exact fix takes one press; skipping ten findings takes 11                                                         | Built, not proven                                                                                                  |
-| UX-E3 | From "Add a profile" to a working profile in at most three presses, without typing                                   | Not built                                                                                                          |
-| UX-E4 | Findings start within the first 210 px, and two are visible at 320 × 640                                             | Built, not proven                                                                                                  |
-| UX-E5 | Every state (empty, running, partial, stopped, out of date, error, done) says what happened and offers one next step | Partly built                                                                                                       |
-| UX-A1 | Works at 320–600 px and 400% zoom, in light, dark and high contrast, by keyboard and screen reader (WCAG 2.2 AA)     | Partly built: walked with the keyboard and NVDA in Word on Windows; light and high contrast seen in a browser only |
+| ID    | Outcome                                                                                                              | Today                                                                                                                     |
+| ----- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| UX-E1 | First Style finding with no setup: open the pane, then at most one press                                             | Built, not proven: the pane opens on the review, so no press is needed                                                    |
+| UX-E2 | An exact fix takes one press; skipping ten findings takes 11                                                         | Built, not proven                                                                                                         |
+| UX-E3 | From "Add a profile" to a working profile in at most three presses, without typing                                   | Not built                                                                                                                 |
+| UX-E4 | Findings start within the first 210 px, and two are visible at 320 × 640                                             | Built, not proven                                                                                                         |
+| UX-E5 | Every state (empty, running, partial, stopped, out of date, error, done) says what happened and offers one next step | Partly built                                                                                                              |
+| UX-A1 | Works at 320–600 px and 400% zoom, in light, dark and high contrast, by keyboard and screen reader (WCAG 2.2 AA)     | Partly built: walked with the keyboard and NVDA in Word on Windows; light theme seen in Word, high contrast only imitated |
 
 ### How the interface is passed
 

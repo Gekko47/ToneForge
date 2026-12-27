@@ -2,6 +2,7 @@
 import React from "react";
 import { Button, Checkbox, mergeClasses } from "@fluentui/react-components";
 import { useSheetStyles } from "./sheetStyles";
+import { readable } from "../words";
 
 export interface RequirementRow {
   id: string;
@@ -51,7 +52,9 @@ function Row({
       {there || onlyIf === undefined ? null : (
         <p className={styles.note}>{`Needed only if ${onlyIf}.`}</p>
       )}
-      {text === undefined ? null : <p className={styles.note}>{`“${shortened(text)}”`}</p>}
+      {text === undefined ? null : (
+        <p className={styles.note}>{`“${readable(shortened(text))}”`}</p>
+      )}
       {missing.length === 0 ? null : (
         <>
           <p className={styles.note}>The rule also says:</p>

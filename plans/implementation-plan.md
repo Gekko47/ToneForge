@@ -337,7 +337,7 @@ during render.
 Nothing re-renders when a Settings section saves, so a consent or provider change
 made in Settings is not visible until the user navigates away and back. The
 OpenRouter component already documents the same trap it hit
-([`OpenRouterConnectionSettings.tsx:38`](../src/taskpane/components/OpenRouterConnectionSettings.tsx)).
+([`OpenRouterConnectionSettings.tsx:38`](../src/taskpane/components/ProviderConnectionSettings.tsx)).
 
 **New file.** `src/taskpane/state/usePersistedState.ts`
 

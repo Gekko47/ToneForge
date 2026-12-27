@@ -17,6 +17,7 @@ import {
   generalProviderNameFromState,
   isGeneralRoleConfigured,
 } from "./providerComposition";
+import { providerLabel } from "./settingsModel";
 
 export interface ToneRole {
   readonly role: LlmRole;
@@ -46,7 +47,7 @@ export function substanceModelsFromState(state: PersistedState): string {
   if (second === undefined) return general;
   const { provider, model } = second;
   if (provider !== generalProviderNameFromState(state)) {
-    return `${general} and ${provider} · ${model}`.trim();
+    return `${general} and ${providerLabel(provider)} · ${model}`.trim();
   }
   return model === "" || model === general ? general : `${general} and ${model}`;
 }

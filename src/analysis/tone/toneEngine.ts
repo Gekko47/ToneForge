@@ -18,6 +18,7 @@ import type { SegmentObservation } from "./contracts/observation";
 import { buildCoverage, summarise, TONE_LIMITS } from "./engine/coverage";
 import { buildIssue, type IssueContext } from "./engine/issues";
 import { markedIssues } from "./engine/markedParagraphs";
+import { NO_STATEMENTS, readStatements } from "./engine/statementChecks";
 import { NOT_READ_AGAIN, readAgain } from "./engine/secondReading";
 import { classifyStructure, describeTone } from "./engine/sections";
 import { adjudicateCandidates, type Adjudication } from "./model/adjudicate";
@@ -195,6 +196,10 @@ export async function runToneReview(
       named.set(segment.sectionId, fn);
     }
   });
+  const purposes = classified.sections.map((section) => ({
+    ...section,
+    function: named.get(section.id) ?? section.function,
+  }));
   const observations: SegmentObservation[] = profile.observations.map((observation) => ({
     ...observation,
     sectionFunction: named.get(observation.sectionId) ?? observation.sectionFunction,
@@ -233,6 +238,9 @@ export async function runToneReview(
         maxTokensCeiling: options.maxTokensCeiling,
         limit: options.maxAdjudications,
       });
+  const statements = cancelled
+    ? NO_STATEMENTS
+    : await readStatements(structure, purposes, sampling.segments, reading);
   adjudicated.verdicts.forEach((verdict, id) => verdicts.set(id, verdict));
   finish("adjudicate");
   await assertFresh();
@@ -260,7 +268,7 @@ export async function runToneReview(
     }
     return buildIssue(candidate, verdict, context) ?? [];
   });
-  const issues = [...marked, ...compared];
+  const issues = [...marked, ...statements.issues(context, marked), ...compared];
   const sections = classified.sections.map((section) => {
     const fn = named.get(section.id);
     return {
@@ -307,6 +315,7 @@ export async function runToneReview(
       sectionsWithUnknownFunction: sections.filter((section) => section.function === "unknown")
         .length,
       noDominantBaseline: baselines.noDominantBaseline,
+      statementsNotRead: statements.notRead,
       cancelled,
       disputedPassages: observations.filter(({ dimensions }) =>
         dimensions.some(({ disputed }) => (disputed?.length ?? 0) > 0),

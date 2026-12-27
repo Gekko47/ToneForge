@@ -1,8 +1,8 @@
 /**
  * An earlier report, held only while the pane is open (SB-22).
  *
- * The text lives in this hook and nowhere else: it is not saved, sent, logged or put in the
- * review log. Removing the file, choosing another or closing the pane drops it.
+ * The text lives in this hook and nowhere else: it is not saved, logged or put in the review
+ * log, and only the opinions that `useViewsAsked` is told to Send are sent. Removing the file, choosing another or closing the pane drops it.
  */
 import { useEffect, useRef, useState } from "react";
 import {
@@ -17,6 +17,7 @@ import { usePaneVisibility } from "../state/usePaneVisibility";
 import { goToPassage } from "./goToPassage";
 import { placeFinding } from "./placeFinding";
 import type { ReportOutcome } from "./outcome";
+import { useViewsAsked } from "./useViewsAsked";
 
 const FAILURES: Readonly<Record<ReadFailure, string>> = {
   notWord: "This file could not be read. Choose a Word document (.docx).",
@@ -36,22 +37,33 @@ function titleOf({ kind, was = "", is = "" }: ReportChange): string {
       return "This opinion is held more, or less, firmly";
     case "removed":
       return "This opinion was not found in this report";
+    case "view":
+      return "This opinion seems to have changed";
   }
 }
 
 const counted = (count: number, one: string, many: string): string =>
   `${count} ${count === 1 ? one : many}`;
 
-function notesOf({ read, same, reworded, changes }: EarlierComparison, open: number): string[] {
-  const explained = changes.length - open;
+function notesOf(
+  { read, same, reworded, missing }: EarlierComparison,
+  open: number,
+  explained: number,
+  asked: boolean,
+): string[] {
   return [
     open === 0
       ? "No change left to explain was found."
       : `${counted(open, "change", "changes")} to explain.`,
     ...(explained > 0 ? [`${explained} marked by you as explained.`] : []),
     `${same} of ${counted(read, "sentence is", "sentences are")} the same in both.`,
-    ...(reworded > 0
+    ...(reworded > 0 && !asked
       ? [`${counted(reworded, "opinion is", "opinions are")} worded differently. Read them again.`]
+      : []),
+    ...(missing > 0
+      ? [
+          `${counted(missing, "other sentence was", "other sentences were")} not found in this report.`,
+        ]
       : []),
   ];
 }
@@ -61,6 +73,7 @@ export function useEarlierReport(
   /** Whether its sheet is on screen. */
   open: boolean,
   onOutcome: ReportOutcome,
+  onConnect: () => void,
 ): EarlierReportProps {
   const [held, setHeld] = useState<{
     name: string;
@@ -85,7 +98,12 @@ export function useEarlierReport(
       setComparison(compareReports(held.paragraphs, structure));
     }
   }, [held, structure, open]);
-  const left = comparison?.changes.filter(({ key }) => !explained.has(key)) ?? [];
+  const { panel, found } = useViewsAsked(comparison, onConnect);
+  const changes = [
+    ...(comparison?.changes.filter(({ key }) => found?.settled.has(key) !== true) ?? []),
+    ...(found?.changes ?? []),
+  ];
+  const left = changes.filter(({ key }) => !explained.has(key));
 
   const drop = (): void => {
     pick.current += 1;
@@ -119,7 +137,11 @@ export function useEarlierReport(
       before: change.before,
       now: change.now,
     })),
-    notes: comparison === null ? [] : notesOf(comparison, left.length),
+    notes:
+      comparison === null
+        ? []
+        : notesOf(comparison, left.length, changes.length - left.length, found !== null),
+    ask: panel,
     onPick: (file) => void read(file),
     onRemove: drop,
     goTo: (key) => {

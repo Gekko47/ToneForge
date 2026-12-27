@@ -140,6 +140,8 @@ const TONE_LIMITS: Readonly<Record<ToneLimitation["code"], (count: number) => st
   not_checked_again: (count) => `${many(count, "difference", WAS)} not checked a second time.`,
   measurement_kept: (count) =>
     `The AI disagreed with a measurement in ${many(count, "passage")}. The measurement was kept.`,
+  statements_not_read: (count) =>
+    `The AI did not check ${many(count, "statement")} for opinion or certainty.`,
 };
 
 export function toneNotes(coverage: ToneCoverage): string[] {

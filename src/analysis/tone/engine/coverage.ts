@@ -36,6 +36,8 @@ export interface CoverageInput {
   readonly cancelled: boolean;
   /** Passages where the model disagreed with a measurement, which was kept. */
   readonly disputedPassages: number;
+  /** Sentences a decision model was not asked about, or gave no answer on. */
+  readonly statementsNotRead: number;
 }
 
 export function buildCoverage(input: CoverageInput): ToneCoverage {
@@ -54,6 +56,7 @@ export function buildCoverage(input: CoverageInput): ToneCoverage {
   note("minor_not_listed", input.candidatesCapped);
   note("not_checked_again", adjudication.capped + adjudication.skipped);
   note("measurement_kept", input.disputedPassages);
+  note("statements_not_read", input.statementsNotRead);
   const complete =
     !input.cancelled &&
     !sampling.sampled &&
@@ -61,7 +64,8 @@ export function buildCoverage(input: CoverageInput): ToneCoverage {
     profile.segmentsUnparseable === 0 &&
     input.candidatesCapped === 0 &&
     adjudication.capped === 0 &&
-    adjudication.skipped === 0;
+    adjudication.skipped === 0 &&
+    input.statementsNotRead === 0;
   return {
     complete,
     eligibleCharacters: segmentation.eligibleCharacters,

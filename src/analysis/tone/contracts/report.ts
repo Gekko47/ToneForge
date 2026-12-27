@@ -41,6 +41,7 @@ export const TONE_LIMITATION_CODES = [
   "minor_not_listed",
   "not_checked_again",
   "measurement_kept",
+  "statements_not_read",
 ] as const;
 
 export const ToneLimitationSchema = z

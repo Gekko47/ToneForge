@@ -54,6 +54,52 @@ function samePoint(left: Graded, right: Graded): boolean {
   return shared >= 3 && shared / Math.min(left.words.size, right.words.size) >= 0.6;
 }
 
+/** What a court or tribunal decided is not the author's own certainty. */
+const DECIDED =
+  /\b(?:court|tribunal|judge|arbitrators?|adjudicator|panel|board)s?\b[^.]{0,40}\b(?:found|held|reasoned|ruled|decided|determined|ordered)\b/i;
+/** Sentences that share less than this much of the shorter one are on different points. */
+const SHARED_SUBJECT = 0.3;
+
+/** Doubt in words the scale above does not hold. */
+const DOUBT =
+  /\b(?:appears?|seems?|suggests?|some (?:indication|evidence|sign)|one (?:explanation|possibility)|cannot (?:be )?(?:exclude[d]?|rule[d]? out)|not (?:certain|clear|sure))\b/i;
+
+/**
+ * Two sentences of one section that share a subject, where only one shows doubt or each
+ * shows a different degree of it. Whether they make the same point needs a reader.
+ */
+export function possibleSwaps(
+  sentences: readonly VoiceSentence[],
+): (readonly [VoiceSentence, VoiceSentence])[] {
+  const usable = sentences.flatMap((sentence) => {
+    const own = sentence.text;
+    if (
+      sentence.reported.length > 0 ||
+      own.includes("\u00a4") ||
+      /\bif\b|\?/i.test(own) ||
+      DECIDED.test(own)
+    )
+      return [];
+    const found = LEVELS.findIndex(({ words }) => words.test(own));
+    const level = found >= 0 ? found : DOUBT.test(own) ? 0 : 2;
+    return [{ sentence, level, words: stems(own), graded: grade(sentence) }];
+  });
+  const pairs = usable.flatMap((left, index) =>
+    usable.slice(index + 1).flatMap((right) => {
+      if (left.sentence.sectionId !== right.sentence.sectionId || left.level === right.level)
+        return [];
+      const shared = [...left.words].filter((word) => right.words.has(word)).length;
+      const least = SHARED_SUBJECT * Math.min(left.words.size, right.words.size);
+      if (shared < Math.max(2, least)) return [];
+      const known =
+        left.graded !== null && right.graded !== null && samePoint(left.graded, right.graded);
+      return known ? [] : [{ pair: [left.sentence, right.sentence] as const, shared }];
+    }),
+  );
+  // The likeliest first, for when a limit leaves some out.
+  return pairs.sort((a, b) => b.shared - a.shared).map(({ pair }) => pair);
+}
+
 const quoted = ({ sentence, at }: Graded): string => sentence.raw.slice(at[0], at[1]).toLowerCase();
 
 export function findCertaintySwaps(sentences: readonly VoiceSentence[]): LocalToneFinding[] {

@@ -5,7 +5,7 @@ import type { ProviderConnection } from "../../core/domain/ProviderConnection";
 import { ConnectionTestButton } from "./ConnectionTestButton";
 import { ModelHostPicker } from "./ModelHostPicker";
 import ModelPicker from "./ModelPicker";
-import OpenRouterConnectionSettings from "./OpenRouterConnectionSettings";
+import ProviderConnectionSettings from "./ProviderConnectionSettings";
 import { ROLE_LABELS } from "../settings/llmSettingsModel";
 import { Notice } from "./common/Notice";
 
@@ -14,7 +14,7 @@ const PROVIDER_NAME: Record<ProviderConnection["provider"], string> = {
   mock: "the offline test model",
   openrouter: "OpenRouter",
   openai: "OpenAI",
-  anthropic: "Anthropic",
+  anthropic: "Claude (Anthropic)",
 };
 
 export interface RoleConnectionCardProps {
@@ -57,7 +57,7 @@ export function RoleConnectionCard({
   // The toggle is shown whenever the decision role has a binding to hold the
   // flag, even if its connection is missing or disconnected — otherwise a stale
   // binding could not be switched to reuse the general connection. With no
-  // binding there is no record to hold `reuseGeneral`, so the toggle is omitted.
+  // binding there is no record to hold the flag, so one button makes it instead.
   const showReuseToggle = canReuseGeneral && binding !== undefined;
 
   return (
@@ -67,7 +67,7 @@ export function RoleConnectionCard({
         <>
           <Notice intent="success">
             Connected to {PROVIDER_NAME[connection.provider]},{" "}
-            {binding?.selectedModel ?? connection.selectedModel ?? "its default model"}
+            {binding?.selectedModel ?? connection.selectedModel ?? "no model chosen yet"}
           </Notice>
           <ConnectionTestButton connection={connection} gatewayOrigin={gatewayOrigin} />
           {showReuseToggle ? (
@@ -105,15 +105,10 @@ export function RoleConnectionCard({
               onChange={(_event, data) => onReuseGeneralChange(data.checked)}
             />
           ) : null}
-          {/*
-            ponytail: seam for a future provider dropdown. This is the single
-            point where a provider selector with preset URLs and config flows
-            will be inserted — the card renders the connection settings for the
-            chosen provider here, so a `provider` prop can later select between
-            OpenRouter / OpenAI / Anthropic connection wizards without touching
-            the rest of the card.
-          */}
-          <OpenRouterConnectionSettings
+          {canReuseGeneral && binding === undefined ? (
+            <Button onClick={() => onReuseGeneralChange(true)}>Use the first connection</Button>
+          ) : null}
+          <ProviderConnectionSettings
             gatewayOrigin={gatewayOrigin}
             connection={undefined}
             onConnectionChange={(conn) => {

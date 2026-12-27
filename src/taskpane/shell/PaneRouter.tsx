@@ -369,7 +369,6 @@ function PaneShellWithProfile({
   useEffect(() => {
     const sentence = deriveAnnouncement({
       scanPhase: status?.phase ?? "notStarted",
-      findingCount: status?.findings.length ?? 0,
       error: status?.error ?? null,
       applyMessage: null,
       // A blocked host is announced through the same region. It is a state, not

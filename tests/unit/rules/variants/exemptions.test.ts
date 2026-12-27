@@ -42,6 +42,7 @@ describe("variant exemptions", () => {
   it("exempts a capitalised occurrence mid-sentence as proper-name adjacency", () => {
     expect(reasonAt("We visited Organisation House yesterday.", "Organisation")).toBe("properName");
     expect(reasonAt("Organisation is the first word.", "Organisation")).toBeUndefined();
+    expect(reasonAt("It grew.\u0002 Organisation is next.", "Organisation")).toBeUndefined();
     expect(reasonAt("He said, Organisation is next.", "Organisation")).toBe("properName");
   });
 

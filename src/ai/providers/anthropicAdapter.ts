@@ -12,9 +12,13 @@
  */
 
 import { GatewayRoutedAdapter, type GatewayAdapterOptions } from "./gatewayAdapter";
-import { AnthropicResponseSchema, invalidProviderResponse } from "./providerResponses";
+import {
+  AnthropicResponseSchema,
+  declinedByProvider,
+  invalidProviderResponse,
+} from "./providerResponses";
 import type { LlmRequest, LlmResponse } from "./LlmProvider";
-import { stoppedAtLimit } from "./truncation";
+import { ROOM_TO_THINK, stoppedAtLimit } from "./truncation";
 import {
   ProviderConnectionSchema,
   type ProviderConnection,
@@ -24,6 +28,7 @@ export type AnthropicAdapterOptions = GatewayAdapterOptions;
 
 export class AnthropicAdapter extends GatewayRoutedAdapter {
   readonly name = "anthropic";
+  protected override readonly route = "messages";
 
   constructor(opts: AnthropicAdapterOptions) {
     super(opts);
@@ -37,8 +42,8 @@ export class AnthropicAdapter extends GatewayRoutedAdapter {
       // message with role "system".
       ...(request.systemPrompt ? { system: request.systemPrompt } : {}),
       messages: [{ role: "user", content: request.prompt }],
-      temperature: request.temperature ?? 0.3,
-      ...(request.maxTokens !== undefined ? { max_tokens: request.maxTokens } : {}),
+      // Always required. No temperature is sent, because Claude no longer accepts one.
+      max_tokens: Math.max(request.maxTokens ?? 0, ROOM_TO_THINK),
     };
   }
 
@@ -46,9 +51,10 @@ export class AnthropicAdapter extends GatewayRoutedAdapter {
     const parsed = AnthropicResponseSchema.safeParse(payload);
     if (!parsed.success) throw invalidProviderResponse(this.name);
     const json = parsed.data;
+    if (json.stop_reason === "refusal") throw declinedByProvider(this.name);
     // The response is a content-block array; concatenate the text blocks.
     const text = json.content
-      .filter((block) => block.type === "text" || block.text !== undefined)
+      .filter((block) => block.type === "text")
       .map((block) => block.text ?? "")
       .join("");
 
@@ -60,7 +66,9 @@ export class AnthropicAdapter extends GatewayRoutedAdapter {
       text,
       model: json.model ?? this.connection.selectedModel ?? "unknown",
       usage,
-      ...(stoppedAtLimit(json.stop_reason) ? { truncated: true } : {}),
+      ...(typeof json.stop_reason === "string"
+        ? { truncated: stoppedAtLimit(json.stop_reason) }
+        : {}),
     };
   }
 }
@@ -73,7 +81,7 @@ export function createAnthropicConnection(
   return ProviderConnectionSchema.parse({
     connectionId,
     provider: "anthropic",
-    authMode: "oauth",
+    authMode: "brokerApiKey",
     status: "connected",
     ...overrides,
   });

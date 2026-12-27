@@ -58,6 +58,40 @@ describe("a later report against an earlier one", () => {
     expect(changes.map(({ kind }) => kind)).toEqual(["firmness"]);
   });
 
+  it("finds a changed figure when another sentence only refers to it", () => {
+    const lines = (cost: string) => [
+      "# 5. Conclusions",
+      "In my opinion, the reasonable cost of the remedial work is as stated above.",
+      "# 4. Opinion",
+      `The reasonable cost of the remedial work is ${cost}.`,
+    ];
+    const { changes } = compareReports(
+      paragraphs(["# 4. Opinion", "The reasonable cost of the remedial work is £398,000."]),
+      inventedStructure(lines("£412,500")),
+    );
+    expect(changes).toMatchObject([{ kind: "figure", was: "£398,000", is: "£412,500" }]);
+  });
+
+  it.each([
+    ["the joints were not sealed before the backfill was placed", ["conclusion"]],
+    ["the piling punctured the membrane", []],
+  ])("compares why a thing failed: because %s", (reason, kinds) => {
+    const { changes } = compare(
+      "In my opinion, the waterproofing failed because the membrane was punctured during piling.",
+      `In my opinion, the waterproofing failed because ${reason}.`,
+    );
+    expect(changes.map(({ kind }) => kind)).toEqual(kinds);
+  });
+
+  it("counts a statement that is no longer there", () => {
+    const { changes, missing } = compareReports(
+      paragraphs(["# 3. Facts", "The gang had eleven men on the night shift."]),
+      inventedStructure(["# 3. Facts", "Rain fell on two days in March."]),
+    );
+    expect(changes).toEqual([]);
+    expect(missing).toBe(1);
+  });
+
   it("shows both passages and what each one says", () => {
     const [change] = compare(
       "The late steel delayed the roof by 42 days.",

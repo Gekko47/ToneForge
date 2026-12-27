@@ -21,7 +21,6 @@ export type ScanPhase = DocumentObserverStatus["phase"] | "notStarted";
 
 export interface AnnouncementInput {
   scanPhase: ScanPhase;
-  findingCount: number;
   /** A scan error, if the observer reported one. */
   error: string | null;
   /** The result or refusal from the last apply attempt. */
@@ -32,16 +31,15 @@ export interface AnnouncementInput {
   hostUnavailable: boolean;
 }
 
-function scanSentence(scanPhase: ScanPhase, findingCount: number): string {
+function scanSentence(scanPhase: ScanPhase): string {
   switch (scanPhase) {
     case "scanning":
       return "Scanning the document.";
     case "fresh":
-      return findingCount === 1
-        ? "Scan complete. 1 finding."
-        : `Scan complete. ${findingCount} findings.`;
+      // The list groups what the scan counts one by one, so it gives the number.
+      return "Style scan complete. There are findings to look at.";
     case "clean":
-      return "Scan complete. No findings.";
+      return "Style scan complete. No findings.";
     case "notStarted":
     default:
       // Nothing has happened yet, so there is nothing to say. Announcing
@@ -77,6 +75,6 @@ export function deriveAnnouncement(input: AnnouncementInput): string | null {
   if (input.applyMessage !== null && input.applyMessage.length > 0) {
     return input.applyMessage;
   }
-  const scan = scanSentence(input.scanPhase, input.findingCount);
+  const scan = scanSentence(input.scanPhase);
   return scan.length > 0 ? scan : null;
 }

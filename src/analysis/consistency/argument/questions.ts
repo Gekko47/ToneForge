@@ -16,10 +16,14 @@ const ASKS = /^(?:whether|what|how|when|why|who|which|to what extent|the extent 
 const ASKED_TO =
   /\bI (?:have been|was|am) (?:asked|instructed) (?:whether|what|how|when|why|which|to (?!assume)(?:advise|consider|assess|calculate|determine|identify|comment|state|establish|give|value|say|answer|explain)\b)/i;
 
+/** "I am to answer two questions." only introduces them. */
+const INTRODUCES =
+  /\b(?:answer|address|consider|respond to|deal with) (?:the |these |those )?(?:\w+ ){0,2}(?:questions|issues|matters)(?: (?:set out|listed|stated|given|posed|put|below|above|in)\b[^?]*)?[.:]?$/i;
+
 /** A question set out in the instructions, or a sentence that says what was asked. */
 function asks({ text, section }: ReportSentence): boolean {
   const words = text.replace(NUMBERING, "");
-  if (words.endsWith(":")) return false;
+  if (words.endsWith(":") || INTRODUCES.test(words.trim())) return false;
   if (ASKED_TO.test(words)) return true;
   // In a list of what was asked, every numbered line was asked, however it is worded.
   return (
@@ -32,7 +36,8 @@ export function questionsIn(input: ArgumentInput): ReportSentence[] {
   return input.sentences.filter(
     (sentence) =>
       asks(sentence) ||
-      input.questions.some(({ start, end }) => start < sentence.end && end > sentence.start),
+      (!INTRODUCES.test(sentence.text.trim()) &&
+        input.questions.some(({ start, end }) => start < sentence.end && end > sentence.start)),
   );
 }
 

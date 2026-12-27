@@ -19,7 +19,7 @@ const GIVES_THE_REASON = /^(?:This is because|The reasons? (?:is|are|for this)|M
 
 /** What the report is and is not, which needs no reason: "my duty to the court overrides …". */
 const ABOUT_THE_REPORT =
-  /\b(?:my (?:overriding |primary )?duty|my duties|scope of (?:this|my) (?:report|instructions)|does not (?:indicate|mean|imply|signify) (?:that I agree|my agreement))\b/i;
+  /\b(?:my (?:overriding |primary )?duty|my duties|scope of (?:this|my) (?:report|instructions)|reserve (?:my|the) (?:position|right|opinion)s?|does not (?:indicate|mean|imply|signify) (?:that I agree|my agreement))\b/i;
 
 /** The same opinion said twice needs its basis given once. */
 const RESTATED = 0.75;
