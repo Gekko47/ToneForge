@@ -1,10 +1,9 @@
 /** A profile's versions, newest first, each with the one thing that can be done with it. */
 import React from "react";
 import { Button, makeStyles, tokens } from "@fluentui/react-components";
-import type { ProfileRecord } from "../../core/domain/ProfileRecord";
 import { SheetFrame } from "../workspace/components/ReviewSheet";
 import { useSheetStyles } from "../workspace/components/sheetStyles";
-import { profileHistory, type HistoryEntry } from "./history";
+import type { HistoryEntry } from "./history";
 
 const SHOWN = 4;
 
@@ -26,8 +25,10 @@ const useStyles = makeStyles({
   changes: { margin: 0, paddingLeft: tokens.spacingHorizontalL },
 });
 
-export function versionDate(iso: string): string {
-  return new Date(iso).toLocaleString("en-GB", {
+/** A version of protection saved before dates were kept has only its number. */
+export function versionName({ at, revision }: HistoryEntry): string {
+  if (at === null) return `Version ${revision}`;
+  return new Date(at).toLocaleString("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -47,7 +48,7 @@ function Entry({
 }): React.ReactNode {
   const styles = useStyles();
   const shared = useSheetStyles();
-  const when = versionDate(entry.at);
+  const when = versionName(entry);
   const more = entry.changes.length - SHOWN;
   return (
     <li className={styles.entry}>
@@ -80,29 +81,33 @@ function Entry({
 }
 
 export interface ProfileHistoryProps {
-  record: ProfileRecord;
+  entries: readonly HistoryEntry[];
   onBack: () => void;
   onGoBack: (revision: number, when: string) => void;
 }
 
-export function ProfileHistory({ record, onBack, onGoBack }: ProfileHistoryProps): React.ReactNode {
+export function ProfileHistory({
+  entries,
+  onBack,
+  onGoBack,
+}: ProfileHistoryProps): React.ReactNode {
   const shared = useSheetStyles();
-  const entries = React.useMemo(() => profileHistory(record), [record]);
   return (
     <SheetFrame
       title="History"
       backLabel="Profile"
       onBack={onBack}
       // The button that was pressed goes with the change, so the title takes focus again.
-      focusKey={`history:${record.activePublishedRevision ?? "none"}`}
+      focusKey={`history:${entries.find(({ inUse }) => inUse)?.revision ?? "none"}`}
     >
+      {entries.length === 0 ? <p className={shared.text}>There is no version yet.</p> : null}
       <ol className={shared.list} aria-label="Versions, newest first">
         {entries.map((entry, index) => (
           <Entry
             key={entry.revision}
             entry={entry}
             first={index === entries.length - 1}
-            onGoBack={() => onGoBack(entry.revision, versionDate(entry.at))}
+            onGoBack={() => onGoBack(entry.revision, versionName(entry))}
           />
         ))}
       </ol>

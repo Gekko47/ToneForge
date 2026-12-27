@@ -397,15 +397,39 @@ Tested on 27 December 2026 with automated tests, and by a script in a browser on
 | Focus          | Goes back to the row, menu or button it left, and to the picker after a delete                             |
 | Layout         | 320 px light and high contrast, 600 px dark: no sideways scroll                                            |
 
+### The gaps found first, and what was done
+
+| Gap                                         | Now                                                                                                    |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| A learned profile applied ordinary defaults | 15 settings can be "Not set", and are then not checked                                                 |
+| Protection changes were lost                | Stored as a draft. Protection has its own history. Seen in a browser after a reload                    |
+| Two Back controls in an open row            | One. Seen in a browser                                                                                 |
+| No screen reader                            | NVDA and the keyboard in Edge: starting, rows, Protection, History, going back. Two faults, both fixed |
+| Learning tried on no real report            | Tried on four published documents, below                                                               |
+
+NVDA said nothing when a protection was about to be turned off, because the question appeared further down the page: it
+is a dialog now. The last outcome was read again on each tab: it is said once. Cancelling a dialog left focus nowhere: it
+returns to the control that asked.
+
+### Learning from real documents
+
+Dr Lane's Phase 2 recommendations for the Grenfell Tower Inquiry, two reservoir reviews published by the government
+(Toddbrook, and reservoir safety) and a High Court judgment, as plain text taken from the PDFs on this computer. Between 6 and 12
+conventions were learned from each. Selected counts were compared with a plain text search, not every one.
+
+Three wrong findings came out of it and were fixed (ADR-0195). After that, a learned profile reviewed the first 1,200 lines
+of its own document and flagged only the odd ones out, such as 6 straight quotation marks among 208 curly, and one
+"12:00" in a report that writes "9:45am".
+
+This is four documents, with no second reader. It does not calibrate the limits of three uses and 80%.
+
 ### Gaps
 
 - **Not tried in Word.** "Learn from this document" needs an open document, so only tests cover it.
-- **No screen reader was run on this stage**, and nobody but its maker has used the page.
 - **No live AI provider was used** to learn a tone.
-- **The limits for learning a style are not calibrated**: three uses, 80% in one form. No real report was tried.
-- **A learned profile still applies a few ordinary defaults** that the sample did not show.
-- **Protection changes not yet used are lost when the pane closes.**
-- **Two Back controls show in an open row**: one to the rows and one to the last place.
+- **The limits for learning a style are not calibrated.**
+- **NVDA was driven by a script.** Nobody who relies on a screen reader has tried the page.
+- **A profile saved before this keeps the ordinary defaults.** Learn it again, or choose "Not set" in its rows.
 
 ## Left out of earlier stages
 

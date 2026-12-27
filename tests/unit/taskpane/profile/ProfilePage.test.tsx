@@ -7,7 +7,7 @@ import { createExpertReportProfile } from "../../../../src/core/domain/expertRep
 import { withTone } from "../../../../src/core/domain/profileHalves";
 import { effectiveProfile } from "../../../../src/core/domain/ProfileRecord";
 import { createEmptySemanticStyleProfile } from "../../../../src/core/domain/SemanticStyleProfile";
-import { createEmptyProfile, type StyleProfile } from "../../../../src/core/domain/StyleProfile";
+import type { StyleProfile } from "../../../../src/core/domain/StyleProfile";
 import { loadState, saveState } from "../../../../src/core/state";
 import { selectActiveRecord } from "../../../../src/core/state/profileSelectors";
 import { learnStyleDraft } from "../../../../src/style/learnStyle";
@@ -15,6 +15,10 @@ import ProfilePage, { type ProfileTab } from "../../../../src/taskpane/profile/P
 import type { ProfileNotice } from "../../../../src/taskpane/profile/useOutcome";
 import { createAndUse } from "../../../../src/taskpane/profile/profileActions";
 import { isGeneralRoleConfigured } from "../../../../src/taskpane/settings/providerComposition";
+import {
+  AnnouncementProvider,
+  useShellAnnouncement,
+} from "../../../../src/taskpane/shell/announcementContext";
 import { __resetPersistedStore } from "../../../../src/taskpane/state/usePersistedState";
 import { renderWithFluent } from "../../../helpers/fluentV9";
 
@@ -54,6 +58,12 @@ function reviewed(): StyleProfile {
 
 const press = (name: string | RegExp): Promise<void> =>
   userEvent.click(screen.getByRole("button", { name }));
+
+/** Answer a dialog. After a menu, jsdom can leave it marked as hidden. A browser does not. */
+async function answer(name: string): Promise<void> {
+  const button = await screen.findByRole("button", { name, hidden: true }, { timeout: 5000 });
+  await userEvent.click(button);
+}
 
 async function menu(item: string): Promise<void> {
   await press("Profile options");
@@ -110,7 +120,22 @@ describe("starting a profile (UX-P2)", () => {
 
     expect(reviewed().name).toBe("My style");
     expect(JSON.stringify(reviewed().language)).toContain('"percentageSpacing":"space"');
-    expect(reviewed().language.units).toEqual(createEmptyProfile("My style").language.units);
+    // What was not kept, or not shown, is not set. It is not the default.
+    expect(reviewed().unset).toContain("language.units.valueSpacing");
+    expect(reviewed().unset).toContain("typography.thousandsSeparator");
+    expect(reviewed().unset).not.toContain("language.numbers.percentageSpacing");
+    expect(screen.getByRole("button", { name: /^Units/ })).toHaveAccessibleName("Units: Not set");
+
+    // Choosing the very value that was the default is a choice.
+    await press(/^Units/);
+    await userEvent.click(screen.getByLabelText("Between the value and the unit"));
+    await userEvent.click(await screen.findByRole("option", { name: /^Space/ }));
+    expect(screen.getByText("1 change")).toBeInTheDocument();
+    await press("Use now");
+    expect(reviewed().unset).not.toContain("language.units.valueSpacing");
+    await userEvent.click(screen.getByLabelText("Between the value and the unit"));
+    await userEvent.click(await screen.findByRole("option", { name: "Not set" }));
+    expect(screen.getByText("1 change")).toBeInTheDocument();
     expect(learnStyleDraft).not.toHaveBeenCalled();
   });
 });
@@ -141,6 +166,36 @@ describe("changing a profile (UX-P4, P6 to P9)", () => {
     show();
     expect(screen.getByRole("button", { name: /^Spelling/ })).toHaveAccessibleName(/American/);
     expect(screen.getByRole("button", { name: "Use now" })).toBeEnabled();
+  });
+
+  it("does not say the last outcome again on another tab", async () => {
+    let count = 0;
+    function Heard(): null {
+      count = useShellAnnouncement().sequence;
+      return null;
+    }
+    const page = (tab: ProfileTab, notice: ProfileNotice): React.ReactElement => (
+      <AnnouncementProvider>
+        <Heard />
+        <ProfilePage
+          key={tab}
+          tab={tab}
+          onOpenSettings={vi.fn()}
+          onOpenStyle={vi.fn()}
+          notice={notice}
+          onNotice={vi.fn()}
+        />
+      </AnnouncementProvider>
+    );
+    const said = { text: "House is in use." };
+    const { rerender } = renderWithFluent(page("style", said));
+    await waitFor(() => expect(count).toBe(1));
+    rerender(page("protection", said));
+    await waitFor(() =>
+      expect(document.querySelector("[data-page=governance-policy]")).not.toBeNull(),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(count).toBe(1);
   });
 
   it("goes back to the row it was opened from", async () => {
@@ -189,7 +244,7 @@ describe("changing a profile (UX-P4, P6 to P9)", () => {
     expect(inUse()).toHaveTextContent("House two");
 
     await menu("Delete");
-    await userEvent.click(await screen.findByRole("button", { name: "Delete profile" }));
+    await answer("Delete profile");
     await waitFor(() => expect(inUse()).toHaveTextContent("House"));
     expect(Object.values(loadState().profileRecords).map((record) => record.name)).toEqual([
       "House",
@@ -200,7 +255,7 @@ describe("changing a profile (UX-P4, P6 to P9)", () => {
   it("changes nothing when a delete is refused", async () => {
     show();
     await menu("Delete");
-    await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    await answer("Cancel");
     // The page is hidden from assistive technology until the dialog has closed.
     await waitFor(() => expect(inUse()).toHaveTextContent("House"));
   });
@@ -211,6 +266,78 @@ describe("changing a profile (UX-P4, P6 to P9)", () => {
       expect(inUse()).toHaveTextContent("House");
       unmount();
     }
+  });
+});
+
+describe("protection (UX-P7, UX-P8)", () => {
+  const CAPTIONS = "Never change captions";
+  const captions = (): boolean => {
+    const { activeProfileId, governanceProfiles } = loadState();
+    return governanceProfiles[activeProfileId!]!.protection.protectCaptions;
+  };
+
+  beforeEach(() => createAndUse("House", createExpertReportProfile()));
+
+  async function switchCaptionsOff(): Promise<void> {
+    await press(/^Never change/);
+    await userEvent.click(screen.getByRole("checkbox", { name: CAPTIONS }));
+    await answer("Yes, turn it off");
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: CAPTIONS })).not.toBeChecked());
+  }
+
+  it("keeps a change that is not in use when the pane closes, and never applies it", async () => {
+    const { unmount } = show("protection");
+    await switchCaptionsOff();
+    unmount();
+    // A new pane reads what was stored, and nothing else.
+    __resetPersistedStore();
+    expect(captions()).toBe(true);
+    show("protection");
+    expect(screen.getByRole("button", { name: /^Never change/ })).toHaveAccessibleName(/changed$/);
+    await press("Use now");
+    expect(captions()).toBe(false);
+    expect(loadState().protectionDrafts).toEqual({});
+  });
+
+  it("has its own history, and asks before going back switches a protection off", async () => {
+    show("protection");
+    await switchCaptionsOff();
+    await press("Use now");
+    await userEvent.click(screen.getByRole("checkbox", { name: CAPTIONS }));
+    await press("Use now");
+    expect(captions()).toBe(true);
+
+    await press("Profile");
+    await menu("History");
+    const list = screen.getByRole("list", { name: /Versions/ });
+    expect(within(list).getByText(`${CAPTIONS}: Off to On`)).toBeInTheDocument();
+    const [middle] = screen.getAllByRole("button", { name: /^Go back to this version/ });
+    await userEvent.click(middle!);
+    await answer("Cancel");
+    expect(captions()).toBe(true);
+    await waitFor(() => expect(document.body).not.toHaveFocus());
+    await userEvent.click(middle!);
+    const dialog = await screen.findByRole("dialog", { hidden: true });
+    expect(dialog).toHaveTextContent(CAPTIONS);
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Go back to this version", hidden: true }),
+    );
+    await waitFor(() => expect(captions()).toBe(false));
+  });
+
+  it("is left as it is by going back on Style", async () => {
+    const { unmount } = show("protection");
+    await switchCaptionsOff();
+    await press("Use now");
+    unmount();
+    show();
+    await chooseEnglish("American");
+    await press("Use now");
+    await press("Profile");
+    await menu("History");
+    await press(/^Go back to this version/);
+    expect(reviewed().language.locale).toBe("en-GB");
+    expect(captions()).toBe(false);
   });
 });
 

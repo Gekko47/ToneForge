@@ -34,7 +34,7 @@ import type {
   TerminologyRule,
 } from "../core/domain/StyleProfile";
 import { DATE_SHAPE_LABELS, LOCALE_DATE_SHAPES } from "../core/domain/StyleProfile";
-import { isIdentifierRangeContext } from "../shared/utils/rangeContext";
+import { isIdentifierRangeContext, isWordedRange } from "../shared/utils/rangeContext";
 import { isColumnSymbol, mayBeDate, unpairedMarks } from "../shared/utils/marks";
 import { MONTH_NAMES, monthNumber } from "../shared/utils/text";
 /** A heading, used to resolve a rule scoped to one section. */
@@ -1206,19 +1206,16 @@ export function findNumberIssues(options: LanguageCheckOptions): Finding[] {
     const start = match.index;
     if (start === undefined) return;
     const found = match[0];
-    if (insideDate(start) || isIdentifierRangeContext(text, start, start + found.length)) return;
+    const end = start + found.length;
+    if (insideDate(start) || isIdentifierRangeContext(text, start, end)) return;
+    if (isWordedRange(text, start, found)) return;
     const foundTo = /(^|\s)to(\s|$)/u.test(found);
     const foundDash = found.includes("-") ? "-" : found.includes("–") ? "–" : "—";
     /*
      * Skip only when the form found is the form wanted, and compare the axis
-     * the profile actually constrains.
-     *
-     * The previous test was `foundTo === wantsTo`, which returns early for
-     * *every* dash under a dash profile — `10-20` with an en-dash profile is
-     * `false === false`, so the finding was dropped before it was built and
-     * dash corrections were unreachable in practice. Under a dash profile the
-     * question is which dash, not whether the word `to` appeared; only a `to`
-     * profile constrains the axis `foundTo` measures.
+     * the profile actually constrains. Under a dash profile the question is which
+     * dash, not whether the word `to` appeared; only a `to` profile constrains
+     * the axis `foundTo` measures.
      */
     if (wantsTo) {
       if (foundTo) return;
@@ -1999,7 +1996,7 @@ export function findUnitIssues(options: LanguageCheckOptions): Finding[] {
 const TIME_MERIDIEM = /(\d{1,2}(?::\d{2})?)([ \t]*)([AaPp][Mm])(?![\p{L}])/gu;
 
 /** A 24-hour clock time, as `17:30`, with no am/pm marker. */
-const TIME_TWENTY_FOUR = /(?<![\d:])(?:[01]?\d|2[0-3]):[0-5]\d(?![\d:])/gu;
+const TIME_TWENTY_FOUR = /(?<![\d:])(?:[01]?\d|2[0-3]):[0-5]\d(?![\d:]|[ \t]*[ap]\.?m)/giu;
 
 export function findTimeIssues(options: LanguageCheckOptions): Finding[] {
   const { text, rules } = options;

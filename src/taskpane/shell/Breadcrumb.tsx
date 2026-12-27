@@ -39,7 +39,11 @@ export function Breadcrumb({ parent, onBack, className }: BreadcrumbProps): Reac
   const BackIcon = toneForgeIcons.back;
   if (parent === null) return null;
   return (
-    <nav aria-label="Breadcrumb" className={mergeClasses(styles.root, className)}>
+    <nav
+      aria-label="Breadcrumb"
+      data-breadcrumb=""
+      className={mergeClasses(styles.root, className)}
+    >
       <Button appearance="subtle" icon={<BackIcon />} className={styles.button} onClick={onBack}>
         {`Back to ${placeLabel(parent)}`}
       </Button>

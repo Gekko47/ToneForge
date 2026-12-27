@@ -78,8 +78,10 @@ Each setting is a row that shows its value. Press one to change it. Your changes
 them until you press **Use now**. **Undo** drops them.
 
 One profile holds your **Style**, **Tone** and **Protection**. The menu beside its name has **New profile**, **Rename**,
-**Copy**, **History** and **Delete**. In **History**, **Go back to this version** uses an earlier one at once. Protection is
-not part of a version, and its unused changes are lost when you close the pane.
+**Copy**, **History** and **Delete**. In **History**, **Go back to this version** uses an earlier one at once. Protection has a
+**History** of its own, on its tab, so going back on Style never changes what is protected.
+
+After learning a style, anything your sample did not show says **Not set** and is not checked. Choose a value to set it.
 
 On the **Tone** tab, **Learn from a sample** sends your sample to your AI provider, and needs your permission first.
 

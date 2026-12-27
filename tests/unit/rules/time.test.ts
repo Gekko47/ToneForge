@@ -160,3 +160,11 @@ describe("the setting is wired end to end", () => {
     expect(DETERMINISTIC_CORRECTABLE_CATEGORIES.has(FORMAT)).toBe(false);
   });
 });
+
+describe("a 12-hour house", () => {
+  it("does not read a time with its am or pm as a 24-hour one", () => {
+    const text = "It opened at 9:45am, 10:00 am, 11:30AM and 2:30 p.m. that day.";
+    expect(timeFindings(text, { format: "12" })).toEqual([]);
+    expect(timeFindings("It closed at 17:30.", { format: "12" })).toHaveLength(1);
+  });
+});

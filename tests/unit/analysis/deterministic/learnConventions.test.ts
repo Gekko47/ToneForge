@@ -46,6 +46,18 @@ describe("learning a style on the computer (UX-P2)", () => {
     expect(mixed).toEqual(["Percentage spacing"]);
   });
 
+  it("does not settle on a dash for a writer who also writes 10 to 20", () => {
+    const dashes = "See pages 1-2, 3-4, 5-6, 7-8 and 10-12.";
+    expect(learnConventions(dashes).conventions.map(({ label }) => label)).toEqual([
+      "Range notation",
+    ]);
+    const { conventions, mixed } = learnConventions(
+      `${dashes} It takes 10 to 20 or 30 to 40 days.`,
+    );
+    expect(conventions).toEqual([]);
+    expect(mixed).toEqual(["Range notation"]);
+  });
+
   it("changes only what is kept", () => {
     const { conventions } = learnConventions(BRITISH.join("\n"));
     const base = createLearnedBase("House");

@@ -7,9 +7,10 @@ import {
   type GovernanceProfile,
   type GovernanceRule,
   type ProtectionPolicy,
-  type ScopePolicy,
 } from "../../core/domain/GovernanceProfile";
-import { updateGovernancePolicy } from "../../core/state/persistence";
+import type { PolicyDraft, RuleDraft } from "../../core/domain/ProtectionDraft";
+import { updateGovernancePolicy } from "../../core/state/protection";
+import { useProtectionDraft } from "../profile/useProtectionDraft";
 import { useConfirmDialog } from "./common/ConfirmDialog";
 import { NoteCheckSwitch } from "./NoteCheckSwitch";
 import { Notice } from "./common/Notice";
@@ -45,33 +46,6 @@ import { ProfileRowsContext, ProfileSetting } from "../profile/ProfileRows";
  *    report a clean document over a document nothing looked at, so an
  *    all-excluded policy is refused with an explanation rather than saved.
  */
-
-interface RuleDraft {
-  id: string;
-  source: (typeof GOVERNANCE_RULE_SOURCES)[number];
-  description: string;
-  severity: GovernanceRule["severity"];
-  autoFix: boolean;
-}
-
-/**
- * What this page edits.
- *
- * No terminology. Preferred terms, banned terms and required terms were removed
- * from the governance profile: this page governs *protection and editability* —
- * what may be scanned, what may be changed, what must be left alone — while house
- * wording is a deterministic-review standard authored on the style profile.
- *
- * They are not merely moved off this page. Two of the three were read by nothing
- * here or anywhere else, so a user could fill them in and watch nothing happen;
- * the third governed wording from a record whose stated job was safety. The
- * deterministic editor now owns all three.
- */
-interface PolicyDraft {
-  rules: RuleDraft[];
-  protection: ProtectionPolicy;
-  scope: ScopePolicy;
-}
 
 function ruleToDraft(rule: GovernanceRule): RuleDraft {
   return {
@@ -129,16 +103,6 @@ export interface GovernancePolicySectionProps {
   header?: React.ReactNode;
 }
 
-/**
- * Changes not in use yet, for as long as the pane is open. A change of protection
- * is not a version of the profile, so there is no stored draft to hold it.
- */
-const waiting = new Map<string, PolicyDraft>();
-
-function waitingKey(policy: GovernanceProfile): string {
-  return `${policy.id}:${policy.version}`;
-}
-
 type ProtectionRow = "protection" | "scope" | "rules";
 
 const ROW_TITLES: Record<ProtectionRow, string> = {
@@ -166,35 +130,15 @@ export default function GovernancePolicySection({
   header = null,
 }: GovernancePolicySectionProps): React.ReactNode {
   const { confirm, dialog } = useConfirmDialog();
-  const key = waitingKey(policy);
+  const key = `${policy.id}:${policy.version}`;
   const saved = React.useMemo(() => toDraft(policy), [key]);
-  const [draft, setDraft] = React.useState<PolicyDraft>(() => waiting.get(key) ?? saved);
+  const { draft, setDraft, changed, stop } = useProtectionDraft(policy.id, key, saved);
   const [open, setOpen] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const root = React.useRef<HTMLDivElement>(null);
-  // A protection flag switched off is held until confirmed, so the act of
-  // exploring a looser policy cannot itself change what Apply will write.
-  const [pendingProtection, setPendingProtection] = React.useState<keyof ProtectionPolicy | null>(
-    null,
-  );
-
-  const seeded = React.useRef(key);
-  React.useEffect(() => {
-    // The same content under a new version, or another profile's policy.
-    if (seeded.current === key) return;
-    seeded.current = key;
-    setDraft(waiting.get(key) ?? saved);
-    setError(null);
-  }, [key, saved]);
+  React.useEffect(() => setError(null), [key]);
 
   const problem = policyProblem(draft);
-  const changed = (["protection", "scope", "rules"] as const).filter(
-    (row) => JSON.stringify(draft[row]) !== JSON.stringify(saved[row]),
-  );
-  React.useEffect(() => {
-    if (changed.length > 0) waiting.set(key, draft);
-    else waiting.delete(key);
-  }, [draft, key, changed.length]);
 
   const left = React.useRef<string | null>(null);
   React.useEffect(() => {
@@ -260,19 +204,29 @@ export default function GovernancePolicySection({
     }
   }
 
-  function toggleProtection(key: keyof ProtectionPolicy, checked: boolean): void {
+  /*
+   * An important protection is switched off only once that is confirmed, so looking
+   * around cannot change what Apply will write. A dialog, because a question that
+   * appears further down the page is not heard by anyone who cannot see it.
+   */
+  async function toggleProtection(key: keyof ProtectionPolicy, checked: boolean): Promise<void> {
     const flag = PROTECTION_FLAGS.find((entry) => entry.key === key);
     if (flag?.safetyCritical === true && !checked) {
-      setPendingProtection(key);
-      return;
+      const agreed = await confirm({
+        // The title is what a screen reader reads out, so it says which one.
+        title: `Turn off “${flag.label}”?`,
+        message: "ToneForge may then offer to change text of this kind.",
+        confirmLabel: "Yes, turn it off",
+        cancelLabel: "Keep it protected",
+        danger: true,
+      });
+      if (!agreed) return;
     }
-    patch({ protection: { ...draft.protection, [key]: checked } });
-  }
-
-  function confirmProtection(): void {
-    if (pendingProtection === null) return;
-    patch({ protection: { ...draft.protection, [pendingProtection]: false } });
-    setPendingProtection(null);
+    setError(null);
+    setDraft((previous) => ({
+      ...previous,
+      protection: { ...previous.protection, [key]: checked },
+    }));
   }
 
   function save(): void {
@@ -281,6 +235,7 @@ export default function GovernancePolicySection({
       setError(issue);
       return;
     }
+    stop();
     try {
       const next = updateGovernancePolicy(policy.id, {
         ...policy,
@@ -350,7 +305,7 @@ export default function GovernancePolicySection({
                 label={flag.label}
                 aria-describedby={`policy-protection-detail-${flag.key}`}
                 checked={draft.protection[flag.key]}
-                onChange={(_event, data) => toggleProtection(flag.key, data.checked === true)}
+                onChange={(_event, data) => void toggleProtection(flag.key, data.checked === true)}
               />
               <p id={`policy-protection-detail-${flag.key}`} className="tf-sub">
                 {flag.safetyCritical ? <strong>Important. </strong> : null}
@@ -358,16 +313,6 @@ export default function GovernancePolicySection({
               </p>
             </div>
           ))}
-          {pendingProtection !== null && (
-            <div>
-              <Notice intent="warning">
-                {PROTECTION_FLAGS.find((flag) => flag.key === pendingProtection)?.label} will be
-                turned off. ToneForge may then offer to change text of this kind.
-              </Notice>
-              <Button onClick={confirmProtection}>Yes, turn it off</Button>
-              <Button onClick={() => setPendingProtection(null)}>Keep it protected</Button>
-            </div>
-          )}
         </ProfileSetting>
         <ProfileSetting id="scope" title={ROW_TITLES.scope}>
           <NoteCheckSwitch
@@ -519,7 +464,6 @@ export default function GovernancePolicySection({
           onUndo={() => {
             setDraft(saved);
             setError(null);
-            setPendingProtection(null);
             onUndone?.();
           }}
         />

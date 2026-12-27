@@ -363,11 +363,9 @@ export interface DeterministicRule {
  *
  * `houseStyle.spellingVariant` is the field that was invisible. No rule reads
  * it, and its own comment in `PROFILE_FIELD_PATHS` said `METADATA_ONLY_PROFILE_PATHS`
- * was "the place a field with no rule says so" — while the list was empty and the
- * field was absent from the profile list too. The decision existed as prose and
- * nowhere else. It is listed in both places now, and
- * `tests/unit/analysis/deterministic/profileBehaviour.test.ts` walks the schemas
- * so the next such field fails rather than passing unnoticed.
+ * was "the place a field with no rule says so" while the list was empty. It is in
+ * both now, and `profileBehaviour.test.ts` walks the schemas so the next one fails.
+ * `unset` is no setting: the engine reads it to drop findings nobody chose.
  *
  * `houseStyle.capitalization.titleCaseWords` joins it under E7 (ADR-0129). The
  * legacy title-case rule is deleted and `language.capitalisation.properNouns` —
@@ -380,6 +378,7 @@ export interface DeterministicRule {
 export const METADATA_ONLY_PROFILE_PATHS: readonly string[] = [
   "houseStyle.capitalization.titleCaseWords",
   "houseStyle.spellingVariant",
+  "unset",
 ];
 
 /**
@@ -458,6 +457,7 @@ export const PROFILE_FIELD_PATHS: readonly string[] = [
    */
   "houseStyle.capitalization.titleCaseWords",
   "houseStyle.spellingVariant",
+  "unset",
 
   // Typography (spec §5).
   "typography.emDash",

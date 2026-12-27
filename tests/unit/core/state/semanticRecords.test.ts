@@ -7,6 +7,7 @@
  * writer functions in isolation.
  */
 
+import { updateGovernancePolicy } from "../../../../src/core/state/protection";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -18,7 +19,6 @@ import {
   removeProfile,
   saveSemanticReviewOutcome,
   saveSemanticSampleEvidence,
-  updateGovernancePolicy,
 } from "../../../../src/core/state/persistence";
 import { createEmptyProfile } from "../../../../src/core/domain/StyleProfile";
 import { newProfileId } from "../../../../src/core/domain/ProfileRecord";

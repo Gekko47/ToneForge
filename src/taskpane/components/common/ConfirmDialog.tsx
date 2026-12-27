@@ -22,6 +22,22 @@ const useStyles = makeStyles({
   },
 });
 
+/** How often, and for how long, a closing dialog is waited for: a second in all. */
+const FOCUS_CHECK_MS = 100;
+const FOCUS_CHECKS = 11;
+
+/**
+ * Give focus back to the control that asked, once the dialog has let go of it.
+ * Fluent does this only for a dialog opened by its own trigger. Focus that has
+ * gone somewhere else is left alone.
+ */
+function returnFocus(opener: HTMLElement | null, checks = FOCUS_CHECKS): void {
+  if (opener === null || !opener.isConnected || checks === 0) return;
+  if (document.activeElement === document.body) opener.focus();
+  if (document.activeElement === opener) return;
+  setTimeout(() => returnFocus(opener, checks - 1), FOCUS_CHECK_MS);
+}
+
 export interface ConfirmOptions {
   title: string;
   message: string;
@@ -48,12 +64,16 @@ export function useConfirmDialog(): ConfirmDialogHandle {
   const [options, setOptions] = React.useState<ConfirmOptions | null>(null);
   const resolverRef = React.useRef<((value: boolean) => void) | null>(null);
 
+  const openerRef = React.useRef<HTMLElement | null>(null);
+
   const confirm = React.useCallback((next: ConfirmOptions): Promise<boolean> => {
     return new Promise<boolean>((resolve) => {
       // Settle any pending resolver before replacing it, so a new confirmation
       // request does not leave the previous promise hanging forever.
       resolverRef.current?.(false);
       resolverRef.current = resolve;
+      const opener = document.activeElement;
+      openerRef.current = opener instanceof HTMLElement ? opener : null;
       setOptions(next);
     });
   }, []);
@@ -62,6 +82,7 @@ export function useConfirmDialog(): ConfirmDialogHandle {
     resolverRef.current?.(value);
     resolverRef.current = null;
     setOptions(null);
+    returnFocus(openerRef.current);
   }, []);
 
   const dialog = (

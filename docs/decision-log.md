@@ -8641,15 +8641,21 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   5. **Tone is learned by an AI provider**, with the existing permission, checked again when the button is pressed.
   6. **A name is a label, not a setting.** Renaming takes effect at once and makes no version. What is in use carries the
      present name; a saved version keeps the name of its day.
-  7. **Protection is not part of a version.** Its changes also wait for _Use now_, but only until the pane closes, and
-     going back to a version does not change them.
+  7. **Protection has versions of its own**, so that going back on Style never loosens it. Its changes wait for _Use now_
+     as a stored draft (`protectionDrafts`), which reviews and Apply never read and which lapses when another version is
+     used. **History** on that tab lists each switch that changed. Going back asks first if it turns an important
+     protection off. A refresh of the style copy inside a policy is not a new version, and 20 are kept.
   8. **A choice saved from a finding is in use at once**, and is added to any waiting changes, so that using those later
      does not undo it.
 - **Consequences**:
   - A new profile made by learning, copying or a starting point is in use at once. Learning into an existing profile makes
     changes that wait.
   - Learning a style again changes only what was learned and kept. Everything else stays as it was.
-  - Settings the sample did not show are left as quiet as the schema allows, but a few ordinary defaults still apply.
+  - **"Not set" is stored.** The schema gives 15 settings a value nobody chose, so a learned profile flagged its own
+    sample. [`unsetSettings.ts`](../src/core/domain/unsetSettings.ts) lists them; a path in `StyleProfile.unset` is not
+    checked. Choosing any value, the default included, takes it off the list. Profiles saved earlier keep their defaults.
+  - Learning was tried on four published documents, which showed three wrong findings, now fixed: a time with its "am"
+    read as 24-hour, "from 2009 to 2010" marked as a range, and a dash learned for a writer who also writes "10 to 20".
 - **Evidence**: [`profileVersions.test.ts`](../tests/unit/core/domain/profileVersions.test.ts),
   [`learnConventions.test.ts`](../tests/unit/analysis/deterministic/learnConventions.test.ts),
   [`rows.test.ts`](../tests/unit/taskpane/profile/rows.test.ts),

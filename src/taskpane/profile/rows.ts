@@ -11,6 +11,7 @@ import {
   type StyleProfile,
 } from "../../core/domain/StyleProfile";
 import type { ProfileHalf } from "../../core/domain/profileHalves";
+import { isUnset } from "../../core/domain/unsetSettings";
 import { resolveVariants } from "../../core/domain/StyleProfileVariants";
 
 export interface ProfileRow {
@@ -165,16 +166,21 @@ export const PROFILE_ROWS: readonly ProfileRow[] = [
       "typography.thousandsSeparator",
       "variants.numbers",
     ],
-    ({ typography }, { numbers }) => {
+    (profile, { numbers }) => {
+      const { typography } = profile;
       const mark = { none: "", space: " ", comma: "," }[typography.thousandsSeparator];
+      const thousands = !isUnset(profile, "typography.thousandsSeparator");
+      const point = !isUnset(profile, "typography.decimalSeparator");
       const decimal = typography.decimalSeparator === "dot" ? "." : ",";
       return brief([
-        `1${mark}234${decimal}5`,
-        numbers.percentageSpacing === "space" ? "10 %" : "10%",
+        thousands || point ? `1${thousands ? mark : ""}234${point ? `${decimal}5` : ""}` : false,
+        !isUnset(profile, "language.numbers.percentageSpacing") &&
+          (numbers.percentageSpacing === "space" ? "10 %" : "10%"),
       ]);
     },
   ),
-  style("language-dates", "Dates", ["language.dates"], (_profile, { dates, locale }) => {
+  style("language-dates", "Dates", ["language.dates"], (profile, { dates, locale }) => {
+    if (isUnset(profile, "language.dates.formats")) return NOT_SET;
     const chosen = dates.formats.find((format) => format.preferred) ?? dates.formats[0];
     if (chosen === undefined) return `${LOCALE_DATE_SHAPES[locale].format}, from the language`;
     const label = (DATE_SHAPE_LABELS as Record<string, string>)[chosen.id] ?? chosen.format;
@@ -188,13 +194,17 @@ export const PROFILE_ROWS: readonly ProfileRow[] = [
       time.meridiemCase !== undefined && `${words(time.meridiemCase)} case`,
     ]),
   ),
-  style("language-currency", "Currency", ["language.currency"], (_profile, { currency }) => {
+  style("language-currency", "Currency", ["language.currency"], (profile, { currency }) => {
+    const named = !isUnset(profile, "language.currency.representation");
+    const spaced = !isUnset(profile, "language.currency.symbolSpacing");
+    if (!named && !spaced) return NOT_SET;
     const gap = currency.symbolSpacing === "space" ? " " : "";
     return currency.representation === "symbol" ? `£${gap}100` : `GBP${gap}100`;
   }),
-  style("language-units", "Units", ["language.units", "variants.units"], (_profile, { units }) =>
+  style("language-units", "Units", ["language.units", "variants.units"], (profile, { units }) =>
     brief([
-      units.valueSpacing === "space" ? "10 kg" : "10kg",
+      !isUnset(profile, "language.units.valueSpacing") &&
+        (units.valueSpacing === "space" ? "10 kg" : "10kg"),
       counted(Object.keys(units.symbols).length, "chosen symbol"),
     ]),
   ),
@@ -224,20 +234,30 @@ export const PROFILE_ROWS: readonly ProfileRow[] = [
       "typography.apostrophes",
       "language.delimiterPairing",
     ],
-    ({ typography }) =>
-      typography.doubleQuotes === typography.singleQuotes &&
-      typography.doubleQuotes === typography.apostrophes
-        ? words(typography.doubleQuotes)
-        : `Double ${typography.doubleQuotes}, single ${typography.singleQuotes}`,
+    (profile) => {
+      const { doubleQuotes, singleQuotes, apostrophes } = profile.typography;
+      const kinds = [
+        !isUnset(profile, "typography.doubleQuotes") && ["Double", doubleQuotes],
+        !isUnset(profile, "typography.singleQuotes") && ["single", singleQuotes],
+        !isUnset(profile, "typography.apostrophes") && ["apostrophes", apostrophes],
+      ].filter((kind) => kind !== false) as [string, string][];
+      const forms = new Set(kinds.map(([, form]) => form));
+      if (kinds.length === 3 && forms.size === 1) return words(doubleQuotes);
+      return brief(kinds.map(([kind, form], at) => (at === 0 ? words(kind) : kind) + ` ${form}`));
+    },
   ),
   style(
     "typography-dashes",
     "Dashes and ellipses",
     ["typography.emDash", "typography.enDashSpacing", "typography.ellipsis"],
-    ({ typography }) =>
+    (profile) =>
       brief([
-        typography.emDash === "em" ? "Em dash" : "Hyphen for a dash",
-        { ellipsis: "…", "three-dots": "...", "spaced-dots": ". . ." }[typography.ellipsis],
+        !isUnset(profile, "typography.emDash") &&
+          (profile.typography.emDash === "em" ? "Em dash" : "Hyphen for a dash"),
+        !isUnset(profile, "typography.ellipsis") &&
+          { ellipsis: "…", "three-dots": "...", "spaced-dots": ". . ." }[
+            profile.typography.ellipsis
+          ],
       ]),
   ),
   style(
@@ -263,10 +283,11 @@ export const PROFILE_ROWS: readonly ProfileRow[] = [
       return checks === 0 ? "Not checked" : `${checks} of 6 checked`;
     },
   ),
-  style("formatting", "Word styles", ["formatting"], ({ formatting }) =>
+  style("formatting", "Word styles", ["formatting"], (profile) =>
     brief([
-      `Body: ${formatting.bodyStyle.styleName}`,
-      counted(Object.values(formatting.headings).filter(Boolean).length, "heading style"),
+      !isUnset(profile, "formatting.bodyStyle") &&
+        `Body: ${profile.formatting.bodyStyle.styleName}`,
+      counted(Object.values(profile.formatting.headings).filter(Boolean).length, "heading style"),
     ]),
   ),
   style("structure", "Headings", ["structure"], ({ structure }) =>

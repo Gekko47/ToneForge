@@ -28,8 +28,10 @@ import { LearnStyle } from "./LearnStyle";
 import { LearnTone } from "./LearnTone";
 import { NewProfile } from "./NewProfile";
 import { ProfileHistory } from "./ProfileHistory";
+import { profileHistory } from "./history";
 import { ProfilePicker } from "./ProfilePicker";
 import { ProfileRowsContext, type ProfileRowsState } from "./ProfileRows";
+import { ProtectionHistory } from "./ProtectionHistory";
 import { ProtectionRows } from "./ProtectionRows";
 import { RenameProfile } from "./RenameProfile";
 import { StyleRows } from "./StyleRows";
@@ -352,9 +354,11 @@ export default function ProfilePage({
           />
         );
       case "history":
-        return (
+        return tab === "protection" ? (
+          <ProtectionHistory recordId={record.id} onBack={close} onSay={say} />
+        ) : (
           <ProfileHistory
-            record={record}
+            entries={profileHistory(record)}
             onBack={close}
             onGoBack={(revision, when) => {
               draft.goBack(revision);

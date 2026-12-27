@@ -149,6 +149,8 @@ describe("the metadata-only list says what it claims to", () => {
     expect(METADATA_ONLY_PROFILE_PATHS).toEqual([
       "houseStyle.capitalization.titleCaseWords",
       "houseStyle.spellingVariant",
+      // Read by the engine, to drop findings for settings nobody chose.
+      "unset",
     ]);
   });
 

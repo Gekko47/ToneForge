@@ -16,11 +16,8 @@ import { logger } from "../../shared/utils/logger";
 import { type StyleProfile } from "../domain/StyleProfile";
 import { ProviderConnectionSchema } from "../domain/ProviderConnection";
 import { DecisionFallbackPolicySchema, LlmRoleBindingsSchema } from "../domain/LlmRole";
-import {
-  createGovernanceProfile,
-  GovernanceProfileSchema,
-  type GovernanceProfile,
-} from "../domain/GovernanceProfile";
+import { createGovernanceProfile, GovernanceProfileSchema } from "../domain/GovernanceProfile";
+import { StoredPolicyDraftSchema, withPolicyVersion } from "../domain/ProtectionDraft";
 import {
   createRecord,
   effectiveProfile,
@@ -55,6 +52,8 @@ const StateSchema = z.object({
   governanceProfiles: z.record(z.string().uuid(), GovernanceProfileSchema).default({}),
   governanceHistory: z.record(z.string().uuid(), z.array(GovernanceProfileSchema)).default({}),
   activeGovernanceProfileId: z.string().uuid().nullable().default(null),
+  /** Changes of protection not in use yet, by profile. */
+  protectionDrafts: z.record(z.string().uuid(), StoredPolicyDraftSchema).optional(),
   /**
    * Findings the user chose to ignore, keyed by fingerprint.
    *
@@ -557,16 +556,6 @@ function rawContainsLegacyCredential(raw: unknown): boolean {
   );
 }
 
-function appendGovernanceSnapshot(
-  history: readonly GovernanceProfile[],
-  profile: GovernanceProfile,
-): GovernanceProfile[] {
-  const latest = history[history.length - 1];
-  return latest && JSON.stringify(latest) === JSON.stringify(profile)
-    ? [...history]
-    : [...history, profile];
-}
-
 /**
  * Persist a profile record together with its governance policy.
  *
@@ -592,52 +581,10 @@ export function saveProfileRecord(record: ProfileRecord): void {
       : GovernanceProfileSchema.parse({ ...createGovernanceProfile(style), id: parsed.id });
     state.governanceProfiles[parsed.id] = nextGovernance;
     const history = state.governanceHistory[parsed.id] ?? [nextGovernance];
-    state.governanceHistory[parsed.id] = appendGovernanceSnapshot(history, nextGovernance);
+    state.governanceHistory[parsed.id] = withPolicyVersion(history, nextGovernance);
   }
 
   saveState(state);
-}
-
-/**
- * Replace a record's governance policy, versioning and recording the change.
- *
- * `saveProfileRecord` is the only other writer of governance data and it
- * refreshes only the wrapped style, so before this the normative half of the
- * contract — rules, scope, protection, editorial — was written by nobody and
- * was permanently the schema defaults.
- *
- * Every save bumps `version` and appends to `governanceHistory`, so the audit
- * trail is not optional: a policy the author cannot see the history of is a
- * policy they cannot safely change. `ChangePlan` already cites
- * `governancePolicyRevision`, so a plan built under an older policy is refused
- * at apply time.
- *
- * Throws rather than writing a policy that would silently protect nothing. The
- * failure a caller most needs to hear about is "you just excluded every kind of
- * content from analysis", and a schema with no rule against it would accept it.
- */
-export function updateGovernancePolicy(
-  id: string,
-  policy: Omit<GovernanceProfile, "version"> & { version?: number },
-): GovernanceProfile {
-  const state = loadState();
-  const previous = state.governanceProfiles[id];
-  if (!previous) {
-    throw new Error(`updateGovernancePolicy: no governance profile for "${id}"`);
-  }
-  const next = GovernanceProfileSchema.parse({
-    ...policy,
-    id,
-    version: previous.version + 1,
-  });
-  if (policy.style.id !== previous.style.id) {
-    throw new Error("updateGovernancePolicy: a policy cannot change the style profile it governs");
-  }
-  state.governanceProfiles[id] = next;
-  const history = state.governanceHistory[id] ?? [];
-  state.governanceHistory[id] = appendGovernanceSnapshot(history, next);
-  saveState(state);
-  return next;
 }
 
 /**
@@ -692,6 +639,8 @@ export function removeProfile(id: string): void {
   const nextGovernanceProfiles = { ...state.governanceProfiles };
   delete nextGovernanceProfiles[id];
   state.governanceProfiles = nextGovernanceProfiles;
+  const { [id]: _draft, ...nextDrafts } = state.protectionDrafts ?? {};
+  state.protectionDrafts = nextDrafts;
   const nextEvidence = { ...state.semanticSampleEvidence };
   delete nextEvidence[id];
   state.semanticSampleEvidence = nextEvidence;

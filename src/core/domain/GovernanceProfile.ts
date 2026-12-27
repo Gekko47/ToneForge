@@ -496,11 +496,11 @@ export type GovernanceRule = z.infer<typeof GovernanceRuleSchema>;
 export const GovernanceProfileSchema = z.object({
   id: z.string().uuid(),
   version: z.number().int().positive().default(1),
+  savedAt: z.string().datetime().optional(),
   style: StyleProfileSchema,
   rules: z.array(GovernanceRuleSchema).default([]),
   /*
-   * No `terminology`. Governance governs protection and editability; house wording
-   * is a deterministic-review standard and is authored on the profile itself. See
+   * No `terminology`. House wording is authored on the profile itself. See
    * the note where `TerminologyPolicySchema` used to be declared.
    *
    * A stored record carrying the key still parses - Zod strips unknown keys - so no

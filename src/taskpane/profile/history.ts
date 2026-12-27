@@ -9,7 +9,7 @@ import { changedRows, type RowChange } from "./rowChanges";
 
 export interface HistoryEntry {
   readonly revision: number;
-  readonly at: string;
+  readonly at: string | null;
   readonly inUse: boolean;
   /** False for changes that were made and never used. */
   readonly used: boolean;

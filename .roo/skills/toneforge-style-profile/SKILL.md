@@ -26,6 +26,7 @@ both:  draft → Use now → effectiveProfile
 | Interpretation by a model     | `src/style/profiler.ts`                                     |
 | Turning a sample into a draft | `src/style/learnStyle.ts`                                   |
 | Learning a style, no model    | `src/analysis/deterministic/learnConventions.ts`            |
+| A setting nobody chose        | `src/core/domain/unsetSettings.ts`                          |
 | Use now, Undo, go back        | `src/core/domain/profileVersions.ts`                        |
 | Draft, publish, activate      | `src/core/domain/ProfileRecord.ts`                          |
 | The page, its rows and drafts | `src/taskpane/profile/`                                     |

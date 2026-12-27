@@ -1,6 +1,7 @@
 /** What differs between two versions of a profile, row by row, and taking some rows from one. */
 import { hasStyle, hasTone } from "../../core/domain/profileHalves";
 import type { StyleProfile } from "../../core/domain/StyleProfile";
+import { isUnset, UNSETTABLE_SETTINGS } from "../../core/domain/unsetSettings";
 import { NOT_SET, PROFILE_ROWS, type ProfileRow } from "./rows";
 
 function read(profile: StyleProfile, path: string): unknown {
@@ -29,7 +30,14 @@ function canonical(value: unknown): string {
 }
 
 function rowDiffers(row: ProfileRow, from: StyleProfile, to: StyleProfile): boolean {
-  return row.paths.some((path) => canonical(read(from, path)) !== canonical(read(to, path)));
+  const belongs = (setting: string): boolean =>
+    row.paths.some((path) => setting === path || setting.startsWith(`${path}.`));
+  return (
+    row.paths.some((path) => canonical(read(from, path)) !== canonical(read(to, path))) ||
+    UNSETTABLE_SETTINGS.some(
+      (setting) => belongs(setting) && isUnset(from, setting) !== isUnset(to, setting),
+    )
+  );
 }
 
 export interface RowChange {

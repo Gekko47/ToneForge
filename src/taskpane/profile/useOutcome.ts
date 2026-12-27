@@ -7,6 +7,9 @@ export interface ProfileNotice {
   readonly text: string;
 }
 
+/** The page is drawn again for another tab. What was said before is not news there. */
+const spoken = new WeakSet<ProfileNotice>();
+
 /** How long a closing dialog is waited for: a second in all. */
 const FOCUS_CHECKS = 11;
 const FOCUS_CHECK_MS = 100;
@@ -28,7 +31,8 @@ export function useOutcome(
 
   React.useEffect(() => {
     if (notice === null) return undefined;
-    announce(notice.text);
+    if (!spoken.has(notice)) announce(notice.text);
+    spoken.add(notice);
     // The control that was pressed often goes with the change it made, and a
     // dialog lets go of focus only once it has closed.
     let checks = 0;

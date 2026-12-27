@@ -5,6 +5,7 @@ import type { WordCapabilities } from "../../word/capabilityProbe";
 import DeterministicStyleSections from "../components/DeterministicStyleSections";
 import StyleVariantSettings from "../components/StyleVariantSettings";
 import { VARIANT_SETTING_DESCRIPTORS } from "../components/variantSettingDescriptors";
+import { markSettings } from "../../core/domain/unsetSettings";
 import { ProfileRowsContext, type ProfileRowsState } from "./ProfileRows";
 import { profileRow } from "./rows";
 
@@ -43,8 +44,14 @@ export function StyleRows({ profile, capabilities, rows, edit }: StyleRowsProps)
       <DeterministicStyleSections
         profile={profile}
         capabilities={capabilities}
-        onChange={({ language, typography, formatting, structure }) =>
-          edit((current) => ({ ...current, language, typography, formatting, structure }))
+        onChange={({ language, typography, formatting, structure, unset = [] }) =>
+          edit((current) =>
+            markSettings(
+              { ...current, language, typography, formatting, structure, unset: [] },
+              unset,
+              false,
+            ),
+          )
         }
       />
     </ProfileRowsContext.Provider>

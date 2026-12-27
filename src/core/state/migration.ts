@@ -4,6 +4,7 @@
  */
 
 import { z } from "zod";
+import { storedProtectionDrafts } from "../domain/ProtectionDraft";
 import { storedReportRules } from "../domain/reportRules";
 import { StyleProfileSchema, type StyleProfile } from "../domain/StyleProfile";
 import { GovernanceProfileSchema, type GovernanceProfile } from "../domain/GovernanceProfile";
@@ -137,7 +138,7 @@ function readJoinedState(obj: Record<string, unknown>): PersistedState {
     activeSemanticProfileId: _a,
     ...state
   } = readCurrentState(obj);
-  return state;
+  return { ...state, ...storedProtectionDrafts(obj.protectionDrafts) };
 }
 
 function defaultState(): PersistedState {
@@ -567,8 +568,7 @@ function readLegacyState(obj: Record<string, unknown>): TwoStoreState {
         ? activeProfileId
         : null),
     settings: normalizeSettings(obj.settings),
-    // Pre-v8 state predates provider connections entirely, so there is nothing
-    // to derive; the settings themselves still migrate through normalizeSettings.
+    // Pre-v8 state predates provider connections, so there is nothing to derive.
     providerConnections: {},
     llmRoleBindings: createEmptyRoleBindings(),
   };

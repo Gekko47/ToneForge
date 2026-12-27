@@ -193,6 +193,7 @@ export interface VariantRulePolicyView {
       }
     | undefined;
   readonly profile: {
+    readonly unset?: readonly string[] | undefined;
     readonly variants?: StyleProfileVariants | undefined;
     readonly language?:
       | {

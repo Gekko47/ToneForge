@@ -2,7 +2,7 @@
 
 ## Keyboard navigation
 
-- Interactive controls are Fluent UI v9 components (`Button`, `Checkbox`, `Switch`, `Dropdown`, `Combobox`) or native form controls where Fluent has no equivalent (the file input in `LearnSemanticStyle`). Native HTML `<button>` and `<a>` are not the universal rule: a read-only `StatePill` is a focusable `<span>` with `role="note"`.
+- Interactive controls are Fluent UI v9 components (`Button`, `Checkbox`, `Switch`, `Dropdown`, `Combobox`) or native form controls where Fluent has no equivalent (the file input in `SampleChooser`). Native HTML `<button>` and `<a>` are not the universal rule.
 - Tab order follows DOM order; no `tabindex` overrides that break natural flow. The navigation drawer traps Tab while open, closes on Escape, and restores focus to its trigger.
 - Focus indicators are visible: a global `:focus-visible` outline in `taskpane.css` covers native and Fluent controls, and the pane's `<main>` has an inset outline when focused.
 
@@ -47,13 +47,13 @@
 
 - Inputs are named through Fluent `Field` labels or explicit
   `aria-label`/`aria-labelledby` attributes; the native file input in
-  `LearnSemanticStyle` has its own visible label.
+  `SampleChooser` has its own visible label.
 - Field-level validation in Fluent `Field` controls is associated with the field
   it describes, but not every error is field-associated: section-level errors
   are section text, `OpenRouterConnectionSettings`
   links its connection error to the action buttons with `aria-describedby`
-  rather than to the key or URL fields, and `ProfileEditor` associates field
-  validation only for the name field.
+  rather than to the key or URL fields, and the profile name field shows its
+  own error.
 
 ## Deterministic review and apply readiness
 
@@ -87,7 +87,7 @@ This list is not exhaustive. Pre-existing busy/no-input disabled states still
 disable a control without a separate `aria-describedby` reason because no
 distinct visible reason is rendered beside them. Known examples are
 `OpenRouterConnectionSettings`' Connect and Disconnect while a connection request
-is in flight, `LearnSemanticStyle`'s Identify style when no sample is captured,
+is in flight, `LearnTone`'s start button when no sample is captured,
 when a thin sample awaits acknowledgement, or while identification is running,
 `DebuggingPanel`'s Copy diagnostics with no output, and `ModelPicker`'s Refresh
 model list while loading. Their button text or adjacent labels indicate the
@@ -220,5 +220,7 @@ Style and local Tone findings in a sample document. Heard and working: the ribbo
 menu; every tab of Profile and Settings; the list, a finding, choosing a form, a change, skip, **Undo**, reopen, next and
 previous; the status menu; the sheets for requirements, an earlier report and what was checked; and **Esc** back to the row.
 
-Not heard: a live AI review, a filled questions or assumptions list, saving a profile, Narrator or JAWS, a Mac, or the web.
+Later the same day the Profile page was heard in Edge: starting a profile, its rows, Protection, its history and going back.
+
+Not heard: a live AI review, a filled questions or assumptions list, learning a profile, Narrator or JAWS, a Mac, or the web.
 A person who relies on a screen reader has not tried it. No host gate is closed by this.

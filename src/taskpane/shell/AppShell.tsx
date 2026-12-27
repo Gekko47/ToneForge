@@ -9,6 +9,8 @@ const useStyles = makeStyles({
   body: {
     paddingLeft: tokens.spacingHorizontalL,
     paddingRight: tokens.spacingHorizontalL,
+    /* An open sheet has its own way back. Two would leave the reader to guess. */
+    "&:has([data-sheet]) [data-breadcrumb]": { display: "none" },
   },
 });
 

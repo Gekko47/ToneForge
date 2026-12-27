@@ -838,10 +838,8 @@ export const ProfileKindSchema = z.enum(["deterministic", "semantic", "combined"
 export type ProfileKind = z.infer<typeof ProfileKindSchema>;
 
 /**
- * Spec §4.1: the four sections Deterministic Review compares against.
- *
- * Assembled here rather than stored as one object so a consumer can reach a
- * single section without parsing the rest. `semantic` is deliberately absent:
+ * Spec §4.1: the four sections Deterministic Review compares against, so that a
+ * consumer can reach one without parsing the rest. `semantic` is deliberately absent:
  * the rules never read the tone half, and a "deterministic style profile"
  * carrying a tone and a register would be the blending spec §0 rules out.
  */
@@ -853,6 +851,8 @@ export const DeterministicStyleProfileSchema = z.object({
   }),
   structure: DocumentStructureProfileSchema.default({}),
   variants: StyleProfileVariantsSchema.optional(),
+  /** Settings nobody has chosen, by path. See `unsetSettings.ts`. */
+  unset: z.array(z.string()).optional(),
 });
 export type DeterministicStyleProfile = z.infer<typeof DeterministicStyleProfileSchema>;
 
@@ -864,6 +864,7 @@ export function deterministicProfileOf(profile: StyleProfile): DeterministicStyl
     formatting: profile.formatting,
     structure: profile.structure,
     ...(profile.variants === undefined ? {} : { variants: profile.variants }),
+    ...(profile.unset === undefined ? {} : { unset: profile.unset }),
   };
 }
 
@@ -899,6 +900,7 @@ export const StyleProfileSchema = z.object({
   structure: DocumentStructureProfileSchema.default({}),
   /** Optional sparse variant root; absent unless a family value is non-default (D18). */
   variants: StyleProfileVariantsSchema.optional(),
+  unset: z.array(z.string()).optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
   sourceSampleIds: z.array(z.string().uuid()).default([]),
@@ -907,11 +909,8 @@ export const StyleProfileSchema = z.object({
 export type StyleProfile = z.infer<typeof StyleProfileSchema>;
 
 /**
- * A blank profile scaffold.
- *
- * `revision` defaults to 1 because that is the number the record assigns on
- * first save. Revision 0 is rejected by the schema: no persisted profile or
- * ChangePlan may cite it.
+ * A blank profile scaffold. `revision` is 1, the number a record assigns first:
+ * no persisted profile or ChangePlan may cite revision 0.
  */
 export function createEmptyProfile(
   name: string,

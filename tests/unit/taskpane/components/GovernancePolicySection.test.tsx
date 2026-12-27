@@ -14,7 +14,7 @@ import {
   type GovernanceProfile,
 } from "../../../../src/core/domain/GovernanceProfile";
 import { isProtectedNode } from "../../../../src/rules/protection";
-import { updateGovernancePolicy } from "../../../../src/core/state/persistence";
+import { updateGovernancePolicy } from "../../../../src/core/state/protection";
 import { createRecord, newProfileId } from "../../../../src/core/domain/ProfileRecord";
 import { createEmptyProfile, StyleProfileSchema } from "../../../../src/core/domain/StyleProfile";
 import {
@@ -368,11 +368,13 @@ describe("GovernancePolicySection", () => {
     }
 
     fireEvent.click(screen.getByLabelText(plain.label));
-    expect(screen.queryByText(/will be turned off/i)).toBeNull();
+    expect(screen.queryByText(/^Turn off/)).toBeNull();
 
     fireEvent.click(screen.getByLabelText(critical.label));
-    expect(screen.getByText(/will be turned off/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Keep it protected" })).toBeInTheDocument();
+    expect(screen.getByText(`Turn off “${critical.label}”?`)).toBeInTheDocument();
+    // A dialog, which a screen reader reads out, and not a note further down the page.
+    expect(screen.getByRole("dialog", { hidden: true })).toHaveTextContent("Keep it protected");
+    expect(screen.getByLabelText(critical.label)).toBeChecked();
   });
 
   it("says why changes cannot be used, beside the button that is off", () => {
@@ -394,7 +396,10 @@ describe("GovernancePolicySection", () => {
   });
 
   it("keeps changes that are not in use when the tab is left, and marks their row", () => {
-    const policy = createGovernanceProfile(createEmptyProfile("House", 1));
+    const profile = createEmptyProfile("House");
+    const record = createRecord(newProfileId(), "House", new Date().toISOString(), profile);
+    saveProfileRecord(record);
+    const policy = selectGovernancePolicy(loadState(), record.id)!;
     const { unmount } = renderWithFluent(
       <GovernancePolicySection policy={policy} onPolicySaved={() => {}} />,
     );

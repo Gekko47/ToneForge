@@ -105,8 +105,9 @@ Protection says what ToneForge may change without asking. Its rows are **Never c
 | State                      | What the page shows                                                                                     |
 | -------------------------- | ------------------------------------------------------------------------------------------------------- |
 | No style in the profile    | "Everything is protected", with **Add a style**                                                         |
-| Changes waiting            | The same bar as Style and Tone. They are kept while the pane is open, and are not a version             |
-| Safety-critical turned off | Names the flag and asks: "Yes, turn it off" or "Keep it protected"                                      |
+| Changes waiting            | The same bar as Style and Tone. They are kept when the pane closes                                      |
+| Safety-critical turned off | A dialog names it and asks: "Yes, turn it off" or "Keep it protected"                                   |
+| History                    | Its own versions, with each switch that changed. Going back asks first if it turns an important one off |
 | Nothing left to check      | **Use now** is off, and the reason takes the place of the count                                         |
 | Scope row excluded         | Its "must be checked" row is off, and text names the control that turns it back on (`aria-describedby`) |
 

@@ -3,6 +3,7 @@
  * reviewed-apply path, and no item leads with a button that cannot be pressed.
  */
 
+import { updateGovernancePolicy } from "../../../src/core/state/protection";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,7 +20,6 @@ import {
   loadState,
   saveProfileRecord,
   setActiveProfile,
-  updateGovernancePolicy,
 } from "../../../src/core/state/persistence";
 import type { DocumentNode } from "../../../src/core/domain/DocumentSnapshot";
 import type { ApplyReviewedPlanOptions } from "../../../src/reformat/orchestrator";

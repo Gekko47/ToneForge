@@ -9,6 +9,7 @@
  */
 import { DocumentNodeSchema } from "../../core/domain/DocumentSnapshot";
 import { createEmptyProfile, type StyleProfile } from "../../core/domain/StyleProfile";
+import { markSettings, UNSETTABLE_SETTINGS } from "../../core/domain/unsetSettings";
 import { applyProfilePatch, type SparseProfilePatch } from "../../core/domain/StyleProfileVariants";
 import { VARIANT_ADAPTERS } from "../../rules/variants";
 import { documentOnlyPolicy } from "./documentOnlyPolicy";
@@ -39,6 +40,13 @@ export interface LearnedStyle {
 const REGIONAL_FAMILIES = new Set(["our", "re", "yse", "ll", "ence", "ogue"]);
 
 const DATE_GROUP = "numbers:date";
+
+/**
+ * "10 to 20". The review does not offer it as a mark to change, but a writer who
+ * uses it beside "10-20" has not settled on a dash, so it counts against one.
+ */
+const WORDED_RANGE = /\d[%\p{L}]{0,3}\s+to\s+\d/gu;
+const RANGE_SETTING = "language.numbers.rangeStyle";
 
 /** The date shapes a profile can name, by what the review calls them. */
 const DATE_FORMATS: Readonly<Record<string, { id: string; format: string }>> = {
@@ -156,6 +164,9 @@ export function learnConventions(text: string): LearnedStyle {
     });
   });
 
+  const ranges = settings.get(RANGE_SETTING);
+  if (ranges !== undefined) ranges.other += text.match(WORDED_RANGE)?.length ?? 0;
+
   const conventions: LearnedConvention[] = [];
   const mixed: string[] = [];
   settings.forEach(({ key, label, choices, other }) => {
@@ -177,12 +188,12 @@ export function learnConventions(text: string): LearnedStyle {
  * A profile that insists on nothing the sample did not show.
  *
  * The ordinary defaults would flag "£8.2 million" or a tab in the very document
- * the style was learned from.
+ * the style was learned from. Keeping a choice sets it.
  */
 export function createLearnedBase(name: string): StyleProfile {
   const blank = createEmptyProfile(name);
   const { numbers, currency } = blank.language;
-  return {
+  const quiet: StyleProfile = {
     ...blank,
     typography: { ...blank.typography, flagTabs: false, nonBreakingSpace: "preserve" },
     language: {
@@ -191,6 +202,7 @@ export function createLearnedBase(name: string): StyleProfile {
       currency: { ...currency, magnitude: "asWritten" },
     },
   };
+  return markSettings(quiet, UNSETTABLE_SETTINGS, false);
 }
 
 /** Put the kept choices into a profile. */

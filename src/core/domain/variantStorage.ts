@@ -6,6 +6,7 @@
  * stay readable and under the source cap; `StyleProfileVariants.ts` re-exports
  * this module's public surface.
  */
+import { markSettings } from "./unsetSettings";
 import type { StyleProfile } from "./StyleProfile";
 import type { StyleProfileVariants } from "./StyleProfileVariants";
 
@@ -259,5 +260,6 @@ export function applyProfilePatch(profile: StyleProfile, patch: SparseProfilePat
     ? (clonePlain(existing) as Record<string, unknown>)
     : {};
   setNested(section, rest, patch.value);
-  return { ...profile, [rootKey]: section } as unknown as StyleProfile;
+  const next = { ...profile, [rootKey]: section } as unknown as StyleProfile;
+  return markSettings(next, [patch.path.join(".")], true);
 }

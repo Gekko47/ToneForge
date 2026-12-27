@@ -845,7 +845,8 @@ Never tried in Word. Use a copy of a report you have not checked before, and a n
 5. Change a row, close the pane and open it again. The change is still waiting. Press **Undo**.
 6. **History**, **Go back to this version** on the oldest. The next review follows it.
 7. Rename, copy and delete the copy. The name in the header follows each one.
-8. On **Protection**, turn a switch off. It takes effect only after **Use now**.
+8. On **Protection**, turn a switch off, close the pane and open it again. The change is still waiting, and takes effect
+   only after **Use now**. Its **History** goes back, and asks first if that turns an important protection off.
 9. Save a choice from a finding while a change is waiting. Press **Use now**. Both are in the profile.
 
 ## Open gate — one page in one runtime (ADR-0193)

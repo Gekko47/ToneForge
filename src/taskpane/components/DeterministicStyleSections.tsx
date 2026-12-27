@@ -40,6 +40,8 @@ import {
   Textarea,
 } from "@fluentui/react-components";
 import { ProfileGroup, ProfileSetting } from "../profile/ProfileRows";
+import { EnumSelect, OptionalEnumSelect } from "./settingSelects";
+import { isUnset, markSettings, type UnsettableSetting } from "../../core/domain/unsetSettings";
 import { LANGUAGE_NAMES } from "../profile/rows";
 import TerminologyBulkAdd from "./TerminologyBulkAdd";
 import { newTerminologyRule, nextTermId } from "../terminologyRows";
@@ -274,95 +276,6 @@ function PairListField({
 }
 
 /**
- * A dropdown over a closed set of profile values.
- *
- * The vocabulary is passed rather than derived, because the sentence a user reads
- * is not always the stored value: `parenthesis` is stored as an enum member and
- * shown as “(5) rather than −5”.
- */
-function EnumSelect<T extends string>({
-  label,
-  hint,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  hint?: string;
-  value: T;
-  options: readonly (readonly [T, string])[];
-  onChange: (next: T) => void;
-}): React.ReactNode {
-  const selected = options.find(([id]) => id === value);
-  return (
-    <Field label={label} {...(hint === undefined ? {} : { hint })}>
-      <Dropdown
-        value={selected?.[1] ?? value}
-        selectedOptions={[value]}
-        onOptionSelect={(_event, data) => onChange((data.optionValue ?? value) as T)}
-      >
-        {options.map(([id, text]) => (
-          <Option key={id} value={id}>
-            {text}
-          </Option>
-        ))}
-      </Dropdown>
-    </Field>
-  );
-}
-
-/**
- * The same dropdown with a third, unset state.
- *
- * `headingCase` and `requireFirstUseExpansion` are `optional()` in the schema
- * because “the house has not said” is a real answer, distinct from “the house said
- * no”. A two-state control cannot express that, and collapsing three states into two
- * is how an unanswered question comes to read as a yes — which is exactly what
- * `requireFirstUseExpansion` was doing while no rule read it.
- *
- * “Not set” reports `undefined` and the caller *removes* the key rather than
- * writing `undefined`, because `exactOptionalPropertyTypes` treats the two as
- * different values.
- */
-function OptionalEnumSelect({
-  label,
-  hint,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  hint?: string;
-  value: string | undefined;
-  options: readonly (readonly [string, string])[];
-  onChange: (next: string | undefined) => void;
-}): React.ReactNode {
-  const selected = value === undefined ? undefined : options.find(([id]) => id === value);
-  return (
-    <Field label={label} hint={hint ?? ""}>
-      <Dropdown
-        value={selected?.[1] ?? "Not set"}
-        selectedOptions={[value ?? ""]}
-        onOptionSelect={(_event, data) =>
-          onChange(
-            data.optionValue === undefined || data.optionValue === ""
-              ? undefined
-              : data.optionValue,
-          )
-        }
-      >
-        <Option value="">Not set</Option>
-        {options.map(([id, text]) => (
-          <Option key={id} value={id}>
-            {text}
-          </Option>
-        ))}
-      </Dropdown>
-    </Field>
-  );
-}
-
-/**
  * A terminology rule with no replacement.
  *
  * `exactOptionalPropertyTypes` distinguishes an absent field from `undefined`, so
@@ -548,14 +461,21 @@ export default function DeterministicStyleSections({
   onChange,
   capabilities,
 }: DeterministicStyleSectionsProps): React.ReactNode {
-  const patchLanguage = (values: Record<string, unknown>): void =>
+  /** `chosen` names the settings this edit sets, so that they stop being unset. */
+  const patchLanguage = (values: Record<string, unknown>, chosen: readonly string[] = []): void =>
     onChange(
       set(
-        profile,
+        markSettings(profile, chosen, true),
         "language",
         LanguageConventionProfileSchema.parse({ ...profile.language, ...values }),
       ),
     );
+  const under = (section: string, values: object): string[] =>
+    Object.keys(values).map((key) => `${section}.${key}`);
+  const unset = (setting: UnsettableSetting): { now: boolean; choose: () => void } => ({
+    now: isUnset(profile, setting),
+    choose: () => onChange(markSettings(profile, [setting], false)),
+  });
   /*
    * `patchTypography` used not to exist, and the comment explaining why is worth
    * keeping in its new form.
@@ -573,7 +493,11 @@ export default function DeterministicStyleSections({
    */
   const patchTypography = (values: Record<string, unknown>): void =>
     onChange(
-      set(profile, "typography", TypographyRulesSchema.parse({ ...profile.typography, ...values })),
+      set(
+        markSettings(profile, under("typography", values), true),
+        "typography",
+        TypographyRulesSchema.parse({ ...profile.typography, ...values }),
+      ),
     );
 
   /*
@@ -617,19 +541,31 @@ export default function DeterministicStyleSections({
 
   const numbers = profile.language.numbers;
   const patchNumbers = (values: Record<string, unknown>): void =>
-    patchLanguage({ numbers: NumberProfileSchema.parse({ ...numbers, ...values }) });
+    patchLanguage(
+      { numbers: NumberProfileSchema.parse({ ...numbers, ...values }) },
+      under("language.numbers", values),
+    );
 
   const dates = profile.language.dates;
   const patchDates = (values: Record<string, unknown>): void =>
-    patchLanguage({ dates: DateProfileSchema.parse({ ...dates, ...values }) });
+    patchLanguage(
+      { dates: DateProfileSchema.parse({ ...dates, ...values }) },
+      Array.isArray(values.formats) && values.formats.length > 0 ? ["language.dates.formats"] : [],
+    );
 
   const currency = profile.language.currency;
   const patchCurrency = (values: Record<string, unknown>): void =>
-    patchLanguage({ currency: CurrencyProfileSchema.parse({ ...currency, ...values }) });
+    patchLanguage(
+      { currency: CurrencyProfileSchema.parse({ ...currency, ...values }) },
+      under("language.currency", values),
+    );
 
   const units = profile.language.units;
   const patchUnits = (values: Record<string, unknown>): void =>
-    patchLanguage({ units: UnitProfileSchema.parse({ ...units, ...values }) });
+    patchLanguage(
+      { units: UnitProfileSchema.parse({ ...units, ...values }) },
+      under("language.units", values),
+    );
 
   /*
    * Read once, like every other subsection above.
@@ -747,6 +683,16 @@ export default function DeterministicStyleSections({
         DocumentFormattingProfileSchema.parse({ ...profile.formatting, ...values }),
       ),
     );
+  /** Blank is "not set", as it is for every other named style. */
+  const setBodyStyle = (styleName: string): void => {
+    const chosen = stringOrUndefined(styleName) !== undefined;
+    const marked = markSettings(profile, ["formatting.bodyStyle"], chosen);
+    if (!chosen) onChange(marked);
+    else {
+      const bodyStyle = { ...profile.formatting.bodyStyle, styleName };
+      onChange(set(marked, "formatting", { ...profile.formatting, bodyStyle }));
+    }
+  };
   const patchStructure = (values: Record<string, unknown>): void =>
     onChange(
       set(
@@ -1101,6 +1047,7 @@ export default function DeterministicStyleSections({
           <EnumSelect
             label="Decimal separator"
             value={typography.decimalSeparator}
+            unset={unset("typography.decimalSeparator")}
             options={[
               ["dot", "Dot"],
               ["comma", "Comma"],
@@ -1110,6 +1057,7 @@ export default function DeterministicStyleSections({
           <EnumSelect
             label="Thousands separator"
             value={typography.thousandsSeparator}
+            unset={unset("typography.thousandsSeparator")}
             options={[
               ["none", "None"],
               ["space", "Space"],
@@ -1121,6 +1069,7 @@ export default function DeterministicStyleSections({
             label="Percent sign"
             hint="Whether a percentage carries a space before the sign."
             value={numbers.percentageSpacing}
+            unset={unset("language.numbers.percentageSpacing")}
             options={PERCENTAGE_SPACING_OPTIONS}
             onChange={(next) => patchNumbers({ percentageSpacing: next })}
           />
@@ -1237,12 +1186,14 @@ export default function DeterministicStyleSections({
             label="Amounts are written with"
             hint="A symbol, or a three-letter code."
             value={currency.representation}
+            unset={unset("language.currency.representation")}
             options={CURRENCY_REPRESENTATION_OPTIONS}
             onChange={(next) => patchCurrency({ representation: next })}
           />
           <EnumSelect
             label="Between the symbol and the amount"
             value={currency.symbolSpacing}
+            unset={unset("language.currency.symbolSpacing")}
             options={CURRENCY_SPACING_OPTIONS}
             onChange={(next) => patchCurrency({ symbolSpacing: next })}
           />
@@ -1267,12 +1218,14 @@ export default function DeterministicStyleSections({
           <EnumSelect
             label="Between the value and the unit"
             value={units.valueSpacing}
+            unset={unset("language.units.valueSpacing")}
             options={UNIT_VALUE_SPACING_OPTIONS}
             onChange={(next) => patchUnits({ valueSpacing: next })}
           />
           <EnumSelect
             label="Unit symbols are written in"
             value={units.capitalisation}
+            unset={unset("language.units.capitalisation")}
             options={UNIT_CAPITALISATION_OPTIONS}
             onChange={(next) => patchUnits({ capitalisation: next })}
           />
@@ -1289,6 +1242,7 @@ export default function DeterministicStyleSections({
           <EnumSelect
             label="Double quotes"
             value={typography.doubleQuotes}
+            unset={unset("typography.doubleQuotes")}
             options={[
               ["curly", "Curly"],
               ["straight", "Straight"],
@@ -1298,6 +1252,7 @@ export default function DeterministicStyleSections({
           <EnumSelect
             label="Single quotes"
             value={typography.singleQuotes}
+            unset={unset("typography.singleQuotes")}
             options={[
               ["curly", "Curly"],
               ["straight", "Straight"],
@@ -1307,6 +1262,7 @@ export default function DeterministicStyleSections({
           <EnumSelect
             label="Apostrophes"
             value={typography.apostrophes}
+            unset={unset("typography.apostrophes")}
             options={[
               ["curly", "Curly"],
               ["straight", "Straight"],
@@ -1323,6 +1279,7 @@ export default function DeterministicStyleSections({
           <EnumSelect
             label="Em dash"
             value={typography.emDash}
+            unset={unset("typography.emDash")}
             options={[
               ["em", "Em dash (—)"],
               ["hyphen", "Double hyphen (-- )"],
@@ -1333,6 +1290,7 @@ export default function DeterministicStyleSections({
             label="En dash spacing"
             hint="Whether an en dash takes a space on either side."
             value={typography.enDashSpacing}
+            unset={unset("typography.enDashSpacing")}
             options={[
               ["spaced", "Spaced"],
               ["tight", "Tight"],
@@ -1342,6 +1300,7 @@ export default function DeterministicStyleSections({
           <EnumSelect
             label="Ellipsis"
             value={typography.ellipsis}
+            unset={unset("typography.ellipsis")}
             options={[
               ["ellipsis", "Single character (…)"],
               ["three-dots", "Three dots (...)"],
@@ -1411,12 +1370,12 @@ export default function DeterministicStyleSections({
         <ProfileSetting id="formatting" unchecked={uncheckedStandards}>
           <Field label="Body style">
             <Input
-              value={profile.formatting.bodyStyle.styleName}
-              onChange={(_event, data) =>
-                patchFormatting({
-                  bodyStyle: { ...profile.formatting.bodyStyle, styleName: data.value },
-                })
+              value={
+                isUnset(profile, "formatting.bodyStyle")
+                  ? ""
+                  : profile.formatting.bodyStyle.styleName
               }
+              onChange={(_event, data) => setBodyStyle(data.value)}
             />
           </Field>
 
