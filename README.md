@@ -131,6 +131,15 @@ reports, are below. The owner confirms them after the first real run.
 
 For what works now, read the [user guide](docs/user-guide.md).
 
+## Example
+
+<img src="docs/images/full-review.png" width="360" alt="The Full review pane listing 11 findings on a sample report: three for Substance, such as a sum that does not add up; three for Tone, such as loaded wording; and five for Style, such as mixed spelling and an unfinished passage.">
+
+_The **Full review** pane as built today, on a short invented expert report. All
+11 findings come from checks that run on your computer, with no AI and no profile.
+The picture was taken in a browser with a stand-in for Word, so it is not evidence
+of how the pane behaves in Word._
+
 ## Development
 
 You need Node.js 26 ([`.nvmrc`](.nvmrc) pins `26.12.1`), npm 12.0.2 or later, and
