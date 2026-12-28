@@ -7,11 +7,9 @@ import "@testing-library/jest-dom/vitest";
 // Raise the async-query timeout from the 1000ms default to 20s. Under parallel
 // load, a findByRole call can take seconds to resolve when the
 // event loop is saturated — the default timeout is far too tight and causes
-// intermittent "Unable to find" failures that pass in isolation. Raised from 10s
-// to 20s after a Fluent dialog's action button, which mounts in a portal after
-// its opening animation, was not found within 10s during a coverage run and was
-// found in under a second on its own. This is the single global fix; per-test
-// timeouts are unnecessary.
+// intermittent "Unable to find" failures that pass in isolation. This is the
+// single global setting; per-test timeouts are unnecessary. A dialog button that
+// is never found is not slowness: see the layout stubs below.
 configure({ asyncUtilTimeout: 20_000 });
 
 /*
@@ -221,6 +219,24 @@ if (typeof window !== "undefined") {
     value: nodeFilterStub,
     writable: true,
     configurable: true,
+  });
+}
+
+// jsdom has no layout: `document.body` measures 0x0 and every `offsetParent` is
+// null. Tabster reads that as nothing on the page being visible, so a Fluent
+// dialog finds no button to focus and focuses its own surface, and 250 ms later
+// Tabster sets `aria-hidden` on the dialog. A role query that had not looked by
+// then never found the dialog's buttons, however long it waited. These two
+// answers are what a rendered pane gives; hidden elements still have no parent.
+if (typeof HTMLElement !== "undefined") {
+  HTMLBodyElement.prototype.getBoundingClientRect = () =>
+    ({ x: 0, y: 0, top: 0, left: 0, right: 320, bottom: 600, width: 320, height: 600 }) as DOMRect;
+  Object.defineProperty(HTMLElement.prototype, "offsetParent", {
+    configurable: true,
+    get(this: HTMLElement): Element | null {
+      const hidden = this.closest('[hidden], [style*="display: none"]') !== null;
+      return hidden ? null : this.parentElement;
+    },
   });
 }
 
