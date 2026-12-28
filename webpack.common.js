@@ -7,18 +7,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const common = {
   mode: "development",
   entry: {
-    /*
-     * `semantic` is a SECOND PAGE of the one task pane, not a second pane.
-     *
-     * The context menu is a task pane command (ADR-0107) so it runs no JavaScript
-     * of ours and cannot ask an open pane to navigate; Microsoft documents that a
-     * command sharing a `TaskpaneId` has its pane contents replaced with its own
-     * `SourceLocation` (ADR-0109). This entry is that page, and it exists because
-     * a page is the only instruction such a command can carry.
-     */
+    // One page: the pane, and the functions its ribbon buttons run (ADR-0193).
     taskpane: "./src/taskpane/index.tsx",
-    semantic: "./src/taskpane/semantic.tsx",
-    commands: "./src/commands/commands.ts",
   },
   output: {
     path: path.resolve(__dirname, "dist"),

@@ -81,13 +81,13 @@ Two headers exist, and they overlap.
 
 | Page                 | Heading today                                             | Where                                                                  |
 | -------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Home                 | `<Text weight="semibold" size={500}>ToneForge</Text>`     | [`Home.tsx`](src/taskpane/pages/Home.tsx:99)                           |
+| Home                 | `<Text weight="semibold" size={500}>ToneForge</Text>`     | `Home.tsx`                                                             |
 | Deterministic Review | **none** (goes straight to a breadcrumb)                  | [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx:1776)              |
 | Semantic Review      | `<h1 class="tf-title">Semantic Review</h1>` + intro       | [`SemanticReview.tsx`](src/taskpane/pages/SemanticReview.tsx:489)      |
-| Semantic Style       | `<h1 class="tf-title">Semantic Style</h1>` + intro        | [`SemanticStyle.tsx`](src/taskpane/pages/SemanticStyle.tsx:268)        |
+| Semantic Style       | `<h1 class="tf-title">Semantic Style</h1>` + intro        | `SemanticStyle.tsx`                                                    |
 | Consistency Review   | **none** (breadcrumb only)                                | `ConsistencyReview.tsx` (since retired)                                |
-| Deterministic Style  | `<h1 class="tf-title">Deterministic Style Profile</h1>`   | [`Profile.tsx`](src/taskpane/pages/DeterministicStyle.tsx:56)          |
-| Governance           | `<h1 class="tf-title">Governance Policy</h1>`             | [`GovernancePolicy.tsx`](src/taskpane/pages/GovernancePolicy.tsx:47)   |
+| Deterministic Style  | `<h1 class="tf-title">Deterministic Style Profile</h1>`   | `Profile.tsx`                                                          |
+| Governance           | `<h1 class="tf-title">Governance Policy</h1>`             | `GovernancePolicy.tsx`                                                 |
 | Troubleshooting      | `<h1 class="tf-title">Troubleshooting & diagnostics</h1>` | [`DebuggingPanel.tsx`](src/taskpane/components/DebuggingPanel.tsx:279) |
 | LLM Settings         | `<h2 class="tf-title">LLM Settings</h2>`                  | [`LlmSettings.tsx`](src/taskpane/pages/LlmSettings.tsx:24)             |
 | General Settings     | `<h2 class="tf-title">General Settings</h2>`              | [`GeneralSettings.tsx`](src/taskpane/pages/GeneralSettings.tsx:30)     |
@@ -460,15 +460,15 @@ markers need (A5).
 
 The brief's required content, mapped to a marker and a source:
 
-| Fact                            | Marker                          | Source                                                                                               | Empty / absent                                     |
-| ------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| Active deterministic style name | `Style`                         | `activeProfile.name`                                                                                 | "No active style"                                  |
-| Revision number                 | `Style` (same marker, `· r{n}`) | `activeProfile.revision`                                                                             | omitted                                            |
-| Last document scan timestamp    | `Last scan`                     | `observerStatus.lastScan`                                                                            | omitted (no scan yet)                              |
-| Document scope                  | `Scope`                         | `deterministicCoverage.examinedScopes` via `scopeLabel`                                              | omitted (nothing examined)                         |
-| Issue counts by severity        | `Open`                          | [`summarizeOpenFindings`](src/taskpane/findingsSummary.ts:87) → mandatory / advisory / informational | "No open findings"                                 |
-| Scan status                     | status marker                   | [`DocumentScanPhase`](src/word/documentObserver.ts:28) mapped to the vocabulary                      | `Not checked`                                      |
-| Staleness                       | freshness marker                | `status.stale`, `status.hostUnavailable`                                                             | `Fresh`, or `Stale`, or `Unavailable` on host loss |
+| Fact                            | Marker                          | Source                                                                          | Empty / absent                                     |
+| ------------------------------- | ------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Active deterministic style name | `Style`                         | `activeProfile.name`                                                            | "No active style"                                  |
+| Revision number                 | `Style` (same marker, `· r{n}`) | `activeProfile.revision`                                                        | omitted                                            |
+| Last document scan timestamp    | `Last scan`                     | `observerStatus.lastScan`                                                       | omitted (no scan yet)                              |
+| Document scope                  | `Scope`                         | `deterministicCoverage.examinedScopes` via `scopeLabel`                         | omitted (nothing examined)                         |
+| Issue counts by severity        | `Open`                          | `summarizeOpenFindings` → mandatory / advisory / informational                  | "No open findings"                                 |
+| Scan status                     | status marker                   | [`DocumentScanPhase`](src/word/documentObserver.ts:28) mapped to the vocabulary | `Not checked`                                      |
+| Staleness                       | freshness marker                | `status.stale`, `status.hostUnavailable`                                        | `Fresh`, or `Stale`, or `Unavailable` on host loss |
 
 Notes:
 
@@ -478,7 +478,7 @@ Notes:
   result, so the header and the Findings section cannot disagree — the exact
   defect the summary module documents.
 - **The verdict is not repeated.** "Compliant within checked scope" is a
-  compliance claim ([`coverageVerdict.ts`](src/taskpane/coverageVerdict.ts:62))
+  compliance claim (`coverageVerdict.ts`)
   and stays on the coverage banner, where the reasoning lives. The header shows
   status and counts, not a verdict.
 - **Staleness is a marker, not a `MessageBar`.** The banner
@@ -696,7 +696,7 @@ records why. Do not run both header edits concurrently.
 - [ ] `src/taskpane/shell/headerMarkers.ts`: a **pure** module that maps the raw
       dashboard inputs to `PaneMarker[]` per page — no React, no Office, so it is
       unit-testable without a host (mirrors
-      [`homeState.ts`](src/taskpane/pages/homeState.ts:1)).
+      `homeState.ts`).
 - [ ] Tests: `tests/unit/taskpane/shell/paneHeader.test.tsx` (levels, truncation
       `title` attributes, warning is `role="note"`), and
       `tests/unit/taskpane/shell/headerMarkers.test.ts` (empty/error inputs).
@@ -745,15 +745,15 @@ Wire one pane per step, keeping the suite green after each.
 ### Phase 5 — Remove the duplicated page titles
 
 - [ ] Delete the per-page `<h1>/<h2 class="tf-title">` from
-      [`Profile.tsx`](src/taskpane/pages/DeterministicStyle.tsx:56),
-      [`GovernancePolicy.tsx`](src/taskpane/pages/GovernancePolicy.tsx:47),
+      `Profile.tsx`,
+      `GovernancePolicy.tsx`,
       [`DebuggingPanel.tsx`](src/taskpane/components/DebuggingPanel.tsx:279),
       [`GeneralSettings.tsx`](src/taskpane/pages/GeneralSettings.tsx:30),
       [`LlmSettings.tsx`](src/taskpane/pages/LlmSettings.tsx:24),
       [`SemanticReview.tsx`](src/taskpane/pages/SemanticReview.tsx:489),
-      [`SemanticStyle.tsx`](src/taskpane/pages/SemanticStyle.tsx:268), and the
+      `SemanticStyle.tsx`, and the
       Home `<Text>ToneForge</Text>` at
-      [`Home.tsx`](src/taskpane/pages/Home.tsx:99).
+      `Home.tsx`.
 - [ ] Move each deleted title's intro `tf-sub` paragraph: short intros become the
       header `description`; long intros (Semantic Review, Semantic Style) become
       the first section description so the header stays dense.
@@ -876,9 +876,9 @@ Body must state the _why_ (a11y + density) and cite ADR-0138.
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Page title / label                             | [`routeLabel`](src/taskpane/routes.ts:170), [`ROUTES`](src/taskpane/routes.ts:74)                                                  |
 | Scan phase, last scan, stale, host-unavailable | [`DocumentObserverStatus`](src/word/documentObserver.ts:43)                                                                        |
-| Severity counts                                | [`summarizeOpenFindings`](src/taskpane/findingsSummary.ts:87)                                                                      |
+| Severity counts                                | `summarizeOpenFindings`                                                                                                            |
 | Scope labels                                   | `scopeLabel`                                                                                                                       |
-| Coverage verdict (not shown in header)         | [`coverageVerdict`](src/taskpane/coverageVerdict.ts:55)                                                                            |
+| Coverage verdict (not shown in header)         | `coverageVerdict`                                                                                                                  |
 | Active profiles                                | [`selectActiveProfile`](src/core/state/profileSelectors.ts) in [`Dashboard.tsx`](src/taskpane/shell/PaneRouter.tsx:1608)           |
 | Setup completeness and blocker text            | [`setupStatus`](src/taskpane/setupStatus.ts:83)                                                                                    |
 | Apply blocker text                             | [`applyReadiness`](src/taskpane/settings/applyReadiness.ts:72)                                                                     |

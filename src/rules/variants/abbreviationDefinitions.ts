@@ -46,6 +46,49 @@ export interface AbbreviationDefinition {
 
 const PAREN_PATTERN = /\(([^()\n]{1,80})\)/gu;
 const ONLY_WHITESPACE_PATTERN = /^\s*$/u;
+/** "(BR-104)" and "(FTI-03)" are exhibits, not short forms. */
+const EXHIBIT_PATTERN = /-\d|\d{2}/u;
+
+const lettersOf = (short: string): string => short.replace(/[^\p{L}]/gu, "").toLowerCase();
+
+/** The words must give the letters in order: "extension of time" gives EOT. */
+export function initialsMatch(words: string, short: string): boolean {
+  const letters = lettersOf(short);
+  let at = 0;
+  for (const word of words.toLowerCase().match(/\p{L}+/gu) ?? []) {
+    if (word.charAt(0) === letters[at]) at += 1;
+  }
+  return at === letters.length;
+}
+
+/** "quality assurance" can give QAS, and "aluminium" the second letter of "ACM". */
+function lettersMatch(words: string, short: string): boolean {
+  const letters = lettersOf(short);
+  if (!words.toLowerCase().startsWith(letters.charAt(0))) return false;
+  let at = 0;
+  for (const letter of words.toLowerCase()) if (letter === letters[at]) at += 1;
+  return at === letters.length;
+}
+
+/**
+ * The part of a phrase that a short form stands for, or null where it stands for none of it:
+ * "above the target (MSY)" and "RSH (emphasis added)" define nothing.
+ */
+function ownWords(text: string, range: ExpansionRange, short: string): ExpansionRange | null {
+  if (EXHIBIT_PATTERN.test(short)) return null;
+  const from = tokenizeWords(range.text)
+    .map((token) => ({
+      start: range.start + token.start,
+      end: range.end,
+      text: text.slice(range.start + token.start, range.end),
+    }))
+    .reverse();
+  return (
+    from.find((words) => initialsMatch(words.text, short)) ??
+    from.find((words) => words.text.includes(" ") && lettersMatch(words.text, short)) ??
+    null
+  );
+}
 
 function precedingExpansion(
   text: string,
@@ -118,7 +161,8 @@ export function findAbbreviationDefinitions(
     const trimmed = content.trim();
     if (trimmed.length === 0) continue;
     if (isAbbreviation(trimmed)) {
-      const expansion = precedingExpansion(text, tokens, parenStart);
+      const before = precedingExpansion(text, tokens, parenStart);
+      const expansion = before === null ? null : ownWords(text, before, trimmed);
       if (expansion === null) continue;
       definitions.push({
         nodeIndex,
@@ -133,10 +177,12 @@ export function findAbbreviationDefinitions(
       });
       continue;
     }
-    const expansion = parentheticalExpansion(content, contentStart);
-    if (expansion === null) continue;
+    const inside = parentheticalExpansion(content, contentStart);
+    if (inside === null) continue;
     const abbreviation = precedingAbbreviation(text, parenStart);
     if (abbreviation === null) continue;
+    const expansion = ownWords(text, inside, abbreviation.text);
+    if (expansion === null) continue;
     definitions.push({
       nodeIndex,
       siteStart: abbreviation.start,

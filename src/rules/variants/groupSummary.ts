@@ -183,7 +183,7 @@ function followDocumentOption(
       "Match the document",
       0,
       0,
-      "There is no single dominant form to follow",
+      "The document does not favour one form",
     );
   }
   const targets = group.occurrences.filter((item) => item.formId !== dominant);
@@ -211,7 +211,8 @@ function adoptFormOptions(
   expectation: VariantProfileExpectation,
   dominant: string | null,
 ): ResolutionOption[] {
-  if (expectation.mode !== "one_of" && dominant !== null) return [];
+  // A house rule settles the form. Without one the author may prefer the rarer form.
+  if (expectation.mode === "single" && dominant !== null) return [];
   return group.forms.slice(0, 4).map((form) => {
     const id: ResolutionOptionId = `adopt_form:${form.formId}`;
     const label = adapter?.formLabel?.(form.formId, group.groupKey) ?? form.formId;
@@ -243,7 +244,7 @@ function updateProfileOption(
 ): ResolutionOption {
   const label = "Update your profile to match the document";
   if (dominant === null) {
-    return resolution("update_profile", label, 0, 0, "The document has no single dominant form");
+    return resolution("update_profile", label, 0, 0, "The document does not favour one form");
   }
   if (adapter?.profilePatch === undefined || adapter.profilePatch(dominant, groupKey) === null) {
     return resolution(
@@ -266,7 +267,7 @@ function isSafeOneClick(
 ): boolean {
   if (adapter === undefined) return false;
   if (!LOW_RISK_FAMILIES.has(group.family)) return false;
-  if (status !== "mixed") return false;
+  if (status !== "mixed" && status !== "profile_conflict") return false;
   if (expectation.mode !== "single") return false;
   if (!rendersGroupExactly(adapter, group.groupKey)) return false;
   const matching = findings.filter((finding) => finding.deterministic?.groupKey === group.groupKey);

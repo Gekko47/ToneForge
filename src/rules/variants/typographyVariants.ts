@@ -9,6 +9,7 @@
  * explicit `serial`/`nonSerial` preference yields policy violations, with no
  * planner entry or automatic correction.
  */
+import { isUnset, type UnsettableSetting } from "../../core/domain/unsetSettings";
 import type { Finding } from "../../core/domain/Finding";
 import {
   resolveVariants,
@@ -159,11 +160,19 @@ const GROUP_LABELS: Readonly<Record<string, string>> = {
   [SERIAL_COMMA_GROUP]: "Serial comma",
 };
 
+const UNSETTABLE_GROUPS: Readonly<Record<string, UnsettableSetting>> = {
+  [DOUBLE_QUOTES]: "typography.doubleQuotes",
+  [APOSTROPHES]: "typography.apostrophes",
+  [ELLIPSIS]: "typography.ellipsis",
+};
+
 function typographyExpectation(
   policy: VariantRulePolicyView,
   groupKey?: string,
 ): VariantProfileExpectation {
   if (policy.profileFree === true) return { mode: "silent" };
+  const setting = groupKey === undefined ? undefined : UNSETTABLE_GROUPS[groupKey];
+  if (setting !== undefined && isUnset(policy.profile, setting)) return { mode: "silent" };
   if (groupKey === DOUBLE_QUOTES) {
     return { mode: "single", formId: policy.typography.doubleQuotes };
   }

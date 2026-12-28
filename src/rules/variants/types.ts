@@ -187,12 +187,13 @@ export interface VariantRulePolicyView {
     | {
         readonly numbers?:
           | {
-              readonly rangeStyle?: "enDash" | "hyphen" | "to" | undefined;
+              readonly rangeStyle?: "enDash" | "hyphen" | "to" | "asWritten" | undefined;
             }
           | undefined;
       }
     | undefined;
   readonly profile: {
+    readonly unset?: readonly string[] | undefined;
     readonly variants?: StyleProfileVariants | undefined;
     readonly language?:
       | {
@@ -232,5 +233,7 @@ export interface VariantRuleContext extends VariantTallyContext {
 export interface ProfilePatch {
   readonly path: readonly string[];
   readonly value: unknown;
+  /** Put the value in the list at `path`, and keep what is there. */
+  readonly add?: true;
 }
 export type VariantProfilePatch = ProfilePatch;

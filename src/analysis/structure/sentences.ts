@@ -90,7 +90,8 @@ const MONTH_ABBREVIATIONS: ReadonlySet<string> = new Set([
 ]);
 
 const ABBREVIATIONS: ReadonlySet<string> = new Set(PROTECTED_ABBREVIATIONS);
-const CLOSING_MARKS = new Set(["'", '"', "\u2019", "\u201d", ")", "]", "}", "\u00bb"]);
+/** The last is the character that Word gives for a footnote or endnote mark. */
+const CLOSING_MARKS = new Set(["'", '"', "\u2019", "\u201d", ")", "]", "}", "\u00bb", "\u0002"]);
 const REPEATED_TERMINATORS = new Set([".", "!", "?"]);
 
 function isWhitespace(char: string): boolean {

@@ -397,7 +397,7 @@ const config = [
         fetch: "readable",
         AbortController: "readable",
         Blob: "readable",
-        // Read by `LearnSemanticStyle` for a `.txt` import. The validator is
+        // Read by `SampleChooser` for a `.txt` import. The validator is
         // DOM-free by design (D8), so the only place a `File` may be named is
         // the component that owns the `<input type="file">`.
         File: "readable",
@@ -1367,18 +1367,11 @@ const config = [
                 "../workflow/*",
                 "../routes",
                 "../activeGovernance",
-                "../approvalControls",
-                "../autoPreview",
                 "../batchApproval",
-                "../coverageVerdict",
                 "../findingFingerprint",
                 "../findingGroups",
                 "../findingLabels",
-                "../findingLocation",
                 "../findingNavigation",
-                "../findingsByType",
-                "../findingsSummary",
-                "../isIgnoredFinding",
                 "../occurrenceIdentity",
                 "../officeInit",
                 "../pendingChangeCards",

@@ -149,6 +149,24 @@ describe("a suspended document observer", () => {
     observer.stopObserver();
   });
 
+  it("reports the first words put into a document that opened blank", async () => {
+    const { observer, changed } = start();
+    body.text = "";
+    observer.setReviewSuspended(changed);
+    observer.startObserver();
+    await vi.runAllTimersAsync();
+    observer.onDocumentChanged();
+    await vi.runAllTimersAsync();
+    expect(changed).not.toHaveBeenCalled();
+
+    body.text = "hello -- there";
+    observer.onDocumentChanged();
+    await vi.runAllTimersAsync();
+
+    expect(changed).toHaveBeenCalledTimes(1);
+    observer.stopObserver();
+  });
+
   it("reviews again once resumed", async () => {
     const { observer, onStatus, changed } = start();
     observer.startObserver();

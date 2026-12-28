@@ -97,7 +97,7 @@ describe("R5 decision: SystemOneResponseMapper", () => {
     [
       "binary non-boolean",
       BINARY_QUESTION,
-      { answer: "yes" },
+      { answer: "perhaps" },
       "Expected boolean for binary question, got string",
     ],
     [
@@ -134,6 +134,39 @@ describe("R5 decision: SystemOneResponseMapper", () => {
       ]);
     },
   );
+
+  it.each([
+    [true, true],
+    [false, false],
+    ["yes", true],
+    ["No", false],
+    [" TRUE ", true],
+    ["false", false],
+    ["unclear", "unclear"],
+  ])("reads the binary answer %j the prompt permits", (given, expected) => {
+    const text = JSON.stringify([{ questionId: BINARY_QUESTION.id, answer: given }]);
+    const [answer] = new SystemOneResponseMapper().map(response(text), planWith(BINARY_QUESTION));
+    expect(answer?.answer).toBe(expected);
+  });
+
+  it("reads a choice in any case as the option it names", () => {
+    const text = JSON.stringify([{ questionId: CHOICE_QUESTION.id, answer: " B " }]);
+    const [answer] = new SystemOneResponseMapper().map(response(text), planWith(CHOICE_QUESTION));
+    expect(answer?.answer).toBe("b");
+  });
+
+  it("keeps an answer whose optional fields are null", () => {
+    const text = JSON.stringify([
+      { questionId: BINARY_QUESTION.id, answer: true, confidence: null, reasoning: null },
+    ]);
+    const [answer] = new SystemOneResponseMapper().map(response(text), planWith(BINARY_QUESTION));
+    expect(answer).toEqual({
+      question: BINARY_QUESTION.id,
+      answer: true,
+      confidence: 0.5,
+      provenance: "system_one",
+    });
+  });
 
   it.each([
     ["below zero", -0.1],

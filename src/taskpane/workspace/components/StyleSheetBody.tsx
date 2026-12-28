@@ -1,6 +1,7 @@
 /** Forms, counts and the places to change for one Style finding (§5.4). */
 import React from "react";
-import { Button, ProgressBar, makeStyles, tokens } from "@fluentui/react-components";
+import { Button, ProgressBar, makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
+import { meaning } from "../../theme/tokens";
 import { placementOf, type ResolutionOption } from "../resolutions";
 import PassageBlock from "./PassageBlock";
 import { goToFor, type SheetBodyProps } from "./SheetBodies.shared";
@@ -15,6 +16,13 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase200,
   },
   label: { overflowWrap: "anywhere" },
+  chosen: {
+    backgroundColor: meaning.actTint,
+    borderTopColor: meaning.act,
+    borderRightColor: meaning.act,
+    borderBottomColor: meaning.act,
+    borderLeftColor: meaning.act,
+  },
 });
 
 const SHOWN = 5;
@@ -75,9 +83,11 @@ export default function StyleSheetBody({
             {choices.map((choice) => (
               <Button
                 key={choice.id}
-                className={shared.natural}
+                className={mergeClasses(
+                  shared.natural,
+                  selected?.id === choice.id && styles.chosen,
+                )}
                 aria-pressed={selected?.id === choice.id}
-                appearance={selected?.id === choice.id ? "outline" : "secondary"}
                 disabled={!choice.enabled}
                 {...(choice.enabled ? {} : { "aria-describedby": `reason-${choice.id}` })}
                 onClick={() => onChoose(choice.id)}

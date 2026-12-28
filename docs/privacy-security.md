@@ -8,7 +8,7 @@ security posture and known limitations.
 
 - **Credentials**: API keys are not ordinary settings, the Settings form never
   persists one (no field in `LlmSettingsDraft` or `ProviderConnection` can hold
-  a key), and keys are not compiled into Webpack browser assets. State v17 (the
+  a key), and keys are not compiled into Webpack browser assets. State v18 (the
   v16 migration and later) removes legacy `openAiApiKey` values and purges older
   storage records while preserving user consent; retained profile snapshots are
   hash-verified deltas against one base profile per record and still contain no
@@ -24,8 +24,8 @@ security posture and known limitations.
   schema, and does not log prompts, document text, request/response bodies, or
   authorization headers. The development gateway holds a deployment-managed
   credential in memory for that route; no user API key is required there.
-- **OpenRouter transient user key**: OpenRouter is the one user-held-key
-  exception (ADR-0050). `OpenRouterConnectionSettings.tsx`, mounted from the LLM
+- **Transient user keys**: OpenRouter, OpenAI and Claude each take a key the user
+  holds (ADR-0050, ADR-0205). `ProviderConnectionSettings.tsx`, mounted from the LLM
   Settings page through `RoleConnectionCard.tsx`, holds the key in component
   state only, submits it once over the loopback same-origin (or session-nonce)
   channel, and drops it when that request settles —
@@ -38,25 +38,28 @@ security posture and known limitations.
   formal threat model remain release decisions; unsupported production live-AI
   use must stay disabled rather than falling back to a browser-held key.
 - **Dual-role LLM bindings**: the `llmRoleBindings` persisted in state v15
-  contain only opaque connection identifiers (`connectionId`) and model names
-  (`selectedModel`). No credential, token, or key material is stored. A
+  contain only opaque connection identifiers (`connectionId`), model names
+  (`selectedModel`) and, for OpenRouter, the short name of the one company allowed to
+  run the model (`modelHost`, ADR-0196). With a company chosen, a request names it and
+  allows no other; without one, OpenRouter chooses who receives the text. No credential, token, or key material is stored. A
   reflection test (`assertRoleSchemasAreSecretFree` in
   `src/core/domain/LlmRole.ts`) enforces this at the schema level — any new
   string field that is not in the known-safe set causes the test to fail.
 - **Document text**: read locally for deterministic analysis. It is sent to an
   LLM only after the user explicitly enables the corresponding feature consent
   and, for Tone, a fresh per-run confirmation.
-- **Review consents**: three independent flags gate model egress —
+- **Review consents**: four independent flags gate model egress —
   `semanticOptIn` for Selected-text review, `consistencyReviewConsent` for
-  Substance (cross-report consistency), and `toneReviewConsent` for Tone. All
+  Substance (cross-report consistency), `toneReviewConsent` for Tone, and
+  `earlierReviewConsent` for comparing opinions with an earlier report (ADR-0203). All
   default to `false`, none is derived from another, and disabling one never
-  enables another (introduced in state v16, preserved in state v17). The retired
+  enables another (introduced in state v16, preserved since). The retired
   spot and full-document consent flags are migration-only (ADR-0055).
 - **Consent record**: every grant and revoke writes the latest
   `{ action, at, via }` for that feature into `aiConsentRecord` (`via` is
   `"settings"` or `"run-panel"`). It is metadata only, holds no document text,
   and is never a gate — the boolean flags remain the gates. Settings shows the
-  record line and a Revoke control, so an inline grant is always visible; a flag
+  record line and takes the permission back, but does not grant one (ADR-0209), so an inline grant is always visible; a flag
   granted before the record existed reads "Allowed (date not recorded)".
   `grantFeatureConsent` and `revokeFeatureConsent` in
   `src/taskpane/settings/aiConsentActions.ts` are the single writers, and
@@ -79,14 +82,15 @@ All rows describe code in this repository; none has been verified in a Word
 host or against a live model. The three engines remain separate reports and
 each has its own persisted feature flag; no flag implies another.
 
-| Engine / path                         | What can cross to a provider                                                                                  | Gates and safeguards                                                                                                                                                                                                                                                                                                                                                       | What is kept                                                                                                                                                                                                                                                                                                                          |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Style** (deterministic, existing)   | Nothing. The document is read locally for rules and formatting checks.                                        | No provider call; deterministic purity boundaries.                                                                                                                                                                                                                                                                                                                         | Local findings and coverage in the pane; no credential or document text in logs.                                                                                                                                                                                                                                                      |
-| **Tone** (advisory)                   | Eligible document text, segmented and batched, for stage-1 profile and bounded adjudication.                  | Persisted `toneReviewConsent === true` **and** a transient per-run confirmation (`allowUnredacted: true`) minted only by Send (or Ask inside the replacement panel); every prompt builder throws unless `includeRawText: true`; responses Zod-validated; calls bounded by caps and abort-aware; session caches in memory only, keyed by text hash/versions/provider/model. | `ToneReport` and review items in the workspace session only; captured revision and profile/governance provenance; no document text or model output persisted or logged; caches cleared on consent revoke, document switch and disposal.                                                                                               |
-| **Substance** (C1–C10, existing)      | Claim-extraction batches and bounded adjudication prompts for the reviewed document snapshot.                 | Persisted `consistencyReviewConsent === true` **and** the per-run confirmation; extraction is never reached from the typing path or an observer; coverage records sampling, exclusions and skipped work; prompts validate with Zod; provider errors name only a check id and error name.                                                                                   | Report in the pane session; no credential persisted or logged. The session extraction cache (validated batch responses keyed by a hash of batch text plus prompt/schema version, provider and model) is bounded in memory only, never persisted or logged, and cleared on consent revoke, document switch, cancellation and disposal. |
-| **Combined review** (Review document) | Nothing directly: one Send coordinates the ticked engines on one captured document revision.                  | One confirmation lists the selected engines; each selected AI engine still requires its own persisted flag granted inline and its own prompt gate; engine failures are isolated; no flattened score or certificate.                                                                                                                                                        | Separate per-engine reports, coverage and related links; one `AnalysisContext`/revision and one `ResolvedPolicy` with bound provenance.                                                                                                                                                                                               |
-| **Consent record** (metadata)         | Nothing.                                                                                                      | Every grant and revoke records `{feature, action, at, via}` where `via` is `"settings"` or `"run-panel"`; the record is **never a gate** — the boolean flags remain the gates — and holds no document text.                                                                                                                                                                | Shown in Settings (for example "Tone review — allowed from the Review panel on 19 Dec 2026"), so an inline grant is never invisible; flags granted before the record existed read "Allowed (date not recorded)".                                                                                                                      |
-| **Re-check session grant**            | Text of the same document, to the same provider and model as the last Send, when the author presses Re-check. | A Send grants re-checks of that document, provider and model. Nothing runs unless pressed. The grant ends on consent revoke, a change of document, provider or model, pane close, or **Stop AI re-checks**; after that, Send is needed again.                                                                                                                              | In memory only; never persisted or logged.                                                                                                                                                                                                                                                                                            |
+| Engine / path                           | What can cross to a provider                                                                                                                                                                                                                                                                                                | Gates and safeguards                                                                                                                                                                                                                                                                                                                                                       | What is kept                                                                                                                                                                                                                                                                                                                          |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Style** (deterministic, existing)     | Nothing. The document is read locally for rules and formatting checks. Footnotes are read only if you switch that on. The dates and sums shown under Substance are worked out here too, and also send nothing (ADR-0187), as is the part of Tone marked "Found on this computer" (ADR-0188).                                | No provider call; deterministic purity boundaries.                                                                                                                                                                                                                                                                                                                         | Local findings and coverage in the pane; no credential or document text in logs.                                                                                                                                                                                                                                                      |
+| **Tone** (advisory)                     | Eligible document text, segmented and batched, for stage-1 profile and bounded adjudication.                                                                                                                                                                                                                                | Persisted `toneReviewConsent === true` **and** a transient per-run confirmation (`allowUnredacted: true`) minted only by Send (or Ask inside the replacement panel); every prompt builder throws unless `includeRawText: true`; responses Zod-validated; calls bounded by caps and abort-aware; session caches in memory only, keyed by text hash/versions/provider/model. | `ToneReport` and review items in the workspace session only; captured revision and profile/governance provenance; no document text or model output persisted or logged; caches cleared on consent revoke, document switch and disposal.                                                                                               |
+| **Substance** (C1–C10, existing)        | Claim-extraction batches and bounded adjudication prompts for the reviewed document snapshot. Also its sentences, in requests that ask how questions, opinions, reasons and assumptions relate (ADR-0189). Explanatory footnotes and endnotes only when the note check is on as well, and then the run panel says how many. | Persisted `consistencyReviewConsent === true` **and** the per-run confirmation; extraction is never reached from the typing path or an observer; coverage records sampling, exclusions and skipped work; prompts validate with Zod; provider errors name only a check id and error name.                                                                                   | Report in the pane session; no credential persisted or logged. The session extraction cache (validated batch responses keyed by a hash of batch text plus prompt/schema version, provider and model) is bounded in memory only, never persisted or logged, and cleared on consent revoke, document switch, cancellation and disposal. |
+| **Earlier report** (ADR-0190, ADR-0203) | Opinions from the earlier file and from this report that their words do not settle, two at a time, to the decision model only. The comparison itself sends nothing.                                                                                                                                                         | Persisted `earlierReviewConsent === true` **and** a Send for each comparison, both read again at Send; the builder throws unless `includeRawText: true`.                                                                                                                                                                                                                   | In memory only, beside the earlier file; dropped with it, on an edit, and on consent revoke.                                                                                                                                                                                                                                          |
+| **Combined review** (Full review)       | Nothing directly: one Send coordinates the ticked engines on one captured document revision.                                                                                                                                                                                                                                | One confirmation lists the selected engines; each selected AI engine still requires its own persisted flag granted inline and its own prompt gate; engine failures are isolated; no flattened score or certificate.                                                                                                                                                        | Separate per-engine reports, coverage and related links; one `AnalysisContext`/revision and one `ResolvedPolicy` with bound provenance.                                                                                                                                                                                               |
+| **Consent record** (metadata)           | Nothing.                                                                                                                                                                                                                                                                                                                    | Every grant and revoke records `{feature, action, at, via}` where `via` is `"settings"` or `"run-panel"`; the record is **never a gate** — the boolean flags remain the gates — and holds no document text.                                                                                                                                                                | Shown in Settings (for example "Tone review — allowed from the Review panel on 19 Dec 2026"), so an inline grant is never invisible; flags granted before the record existed read "Allowed (date not recorded)".                                                                                                                      |
+| **Re-check session grant**              | Text of the same document, to the same provider and model as the last Send, when the author presses Re-check.                                                                                                                                                                                                               | A Send grants re-checks of that document, provider and model. Nothing runs unless pressed. The grant ends on consent revoke, a change of document, provider or model, pane close, or **Stop AI re-checks**; after that, Send is needed again.                                                                                                                              | In memory only; never persisted or logged.                                                                                                                                                                                                                                                                                            |
 
 UI copy never uses the word "unredacted"; the technical field name remains
 `allowUnredacted` to avoid a state migration. Preflight makes no provider call
@@ -368,12 +372,34 @@ publishes fixed lines or removes the required Agents Toolkit peer.
 - Address the `zod@3.25.76` high advisory (major `zod@4.6.7` migration) and the
   remaining dev-only audit findings before any Phase 6 work begins.
 
+## Which model receives the text (ADR-0199)
+
+Substance sends the report to the first model. If a second model is set, it also receives sentences or quotations from
+the report. If the second model is a decision model, Tone sends the text to it and not to the first. The line beside
+**Send** names every model that will receive text. Each review still needs its own permission.
+
 ## Tone session grant and cache (Batch 43)
 
 A Tone **Send** grants **Re-check** for the same document, provider and model. Re-check runs only when pressed,
 and sends only passages whose text changed; unchanged passages are answered from an in-memory cache. The grant,
 the cache and the results are cleared when Tone consent is withdrawn. The author's replacement wording is never
 sent, stored or logged.
+
+## Closing the pane (ADR-0193)
+
+The pane and the ribbon commands share one page, which Word keeps running until the document closes. So closing the pane
+hides it; it does not unload it. On closing, ToneForge stops watching the document, drops an earlier report and ends the
+re-check grant. Findings and decisions stay in memory, so they are there when the pane is opened again. **A review that
+was already confirmed carries on**, within what was confirmed, until it finishes or the document closes. Collapsing the
+pane to Word's side strip sends no event, so nothing is dropped then.
+
+## An earlier report (SB-22, ADR-0190)
+
+The author can choose one Word file to compare with the open document. It is unpacked and read in the task pane, with no
+library and no network. Its text and name are held in memory by one hook (`useEarlierReport.ts`), and dropped on **Remove**,
+when another file is chosen, and when the pane is closed or another add-in's pane takes its place. Neither is stored, logged, put in the review log or given to a
+provider. The size of the file, and of what it unpacks to, is limited. `reportSheets.test.tsx` checks storage, logs and
+requests. The choice of rules for the requirements checklist is stored; what the checklist finds is not.
 
 ## Substance re-check and decision cache (Batch 52)
 
@@ -383,3 +409,7 @@ within the grant of the last **Send** for the same document, provider and model;
 Model answers for unchanged statement pairs are reused from memory, keyed by a hash of the statements, questions,
 prompt version, provider and model. That cache is never persisted or logged, and is cleared on consent revoke,
 document switch and disposal.
+
+The answers about questions, reasons and assumptions (ADR-0189) are kept in the same cache under the same rules. Their
+re-check only looks for the quoted words in the document. The note switch is read again when Send is pressed, so
+notes are not sent after it has been turned off.

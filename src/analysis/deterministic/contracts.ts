@@ -16,6 +16,7 @@
  * so a leak fails at the type boundary rather than at a review of the engine.
  */
 
+import { FigureCoverageSchema, NoteCoverageSchema, SourceCoverageSchema } from "./localCoverage";
 import { z } from "zod";
 import { FindingBaseSchema, refineFindingTarget } from "../../core/domain/Finding";
 import type { DeterministicClassification, Finding } from "../../core/domain/Finding";
@@ -122,6 +123,9 @@ export const DeterministicCoverageSchema = z.object({
   complete: z.boolean().default(false),
   blockers: z.array(CoverageBlockerSchema).default([]),
 
+  /** Checks that did not run because Word could not give the facts. */
+  uncheckedReads: z.array(z.enum(["numbering", "crossReferences"])).default([]),
+
   /**
    * Rule groups the run skipped, with the reason in the user's terms.
    *
@@ -185,6 +189,8 @@ export const DeterministicFindingGroupSchema = z.object({
 });
 export type DeterministicFindingGroup = z.infer<typeof DeterministicFindingGroupSchema>;
 
+export type { FigureCoverage, NoteCoverage, SourceCoverage } from "./localCoverage";
+
 /** Counts, split the way the Review UI groups them (spec §22). */
 export const DeterministicReviewSummarySchema = z.object({
   total: z.number().int().nonnegative().default(0),
@@ -234,6 +240,10 @@ export type DeterministicReviewSummary = z.infer<typeof DeterministicReviewSumma
  * for another, which is why the review session binds both.
  */
 export const DeterministicReviewReportSchema = z.object({
+  /** How far notes were compared with the text. Absent on a report built without a scan. */
+  notes: NoteCoverageSchema.optional(),
+  figures: FigureCoverageSchema.optional(),
+  sources: SourceCoverageSchema.optional(),
   /** A literal, not a free string: this report *is* the deterministic one. */
   reviewType: z.literal("deterministic"),
   /** Protected captions and quoting paragraphs that were compared for consistency only. */

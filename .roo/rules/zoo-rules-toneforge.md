@@ -10,6 +10,7 @@ Fluent UI 9, Office.js, Zod, webpack and Vitest.
   interpret, and are always optional.
 - **One way to change the document.** `ChangePlan` → `applyReviewedPlan` →
   `src/word/revisionAdapter.ts`, always as tracked changes the user approved.
+  **Take back** only rejects what that change has just made (`src/word/takeBack.ts`, ADR-0204).
 - **No text leaves without consent** for that specific feature. Consent is never derived
   from another flag.
 - **No credential is stored** by the add-in or committed. Do not read or print `.env`.
@@ -51,6 +52,8 @@ npm run dev                                # pane at https://localhost:3000/task
 ## Finding information
 
 `ROADMAP.md` is the canonical status, and wins over other documents.
+`docs/completion-outcomes.md` says what must be true, and proved, before the project is
+complete.
 `docs/decision-log.md` (over 500 KB), `docs/project-state.md` and `ROADMAP.md` are too
 large to read whole: grep for an ADR number, module or feature. `docs/architecture.md`
 holds the module boundaries and `docs/ux-state-matrix.md` the UI states. Much of `plans/`

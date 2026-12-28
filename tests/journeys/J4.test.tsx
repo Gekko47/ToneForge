@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   getStructuredSnapshot: vi.fn(),
   applyStyleGroupResolution: vi.fn(),
   appliedRequests: [] as unknown[],
+  tracked: vi.fn(),
+  reject: vi.fn(),
 }));
 
 vi.mock("../../src/word/analysisAcquisition", () => ({
@@ -32,6 +34,12 @@ vi.mock("../../src/word/capabilityProbe", async (importOriginal) => {
   const actual = await importOriginal<typeof CapabilityProbeModule>();
   return { ...actual, probeWordCapabilities: () => mocks.probe() };
 });
+
+vi.mock("../../src/word/takeBack", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  readTrackedList: () => mocks.tracked(),
+  rejectWritten: (after: unknown, ours: unknown) => mocks.reject(after, ours),
+}));
 
 vi.mock("../../src/word/documentReader", () => ({
   getStructuredSnapshot: () => mocks.getStructuredSnapshot(),
@@ -71,8 +79,8 @@ interface ApplyRequest {
 
 const QUOTE_TEXT = 'He said "yes" and "more" and \u201cno\u201d.';
 const QUOTE_FIXED_TEXT = 'He said "yes" and "more" and "no".';
-const UNITS_TEXT = "The route is 5 km and 6 km and 7km.";
-const UNITS_FIXED_TEXT = "The route is 5 km and 6 km and 7 km.";
+const DOTS_TEXT = "Costs, e.g. plant, e.g. labour and eg fuel.";
+const DOTS_FIXED_TEXT = "Costs, e.g. plant, e.g. labour and e.g. fuel.";
 
 function seedActiveProfile(typography: Partial<StyleProfile["typography"]> = {}): string {
   const base = createEmptyProfile("J4 profile");
@@ -97,7 +105,6 @@ function renderWorkspace() {
         onConsistencyResult={vi.fn()}
         lens="style"
         hasProfile
-        onOpenProfile={vi.fn()}
         onOpenSettings={vi.fn()}
         onUpdateProfile={(patch) => {
           applyProfileAdoptionPatch(patch, new Date().toISOString());
@@ -123,6 +130,7 @@ describe("J4 - fix a Style group", () => {
     mocks.getStructuredSnapshot.mockReset();
     mocks.applyStyleGroupResolution.mockReset();
     mocks.appliedRequests = [];
+    mocks.tracked.mockResolvedValue(null);
     mocks.probe.mockResolvedValue(NO_PROFILE_WORD_CAPABILITIES);
     mocks.acquire.mockImplementation((options: AcquiredOptions) =>
       Promise.resolve(
@@ -144,7 +152,7 @@ describe("J4 - fix a Style group", () => {
     mocks.applyStyleGroupResolution.mockImplementation(async (request: ApplyRequest) => {
       mocks.appliedRequests.push(request);
       if (request.groupKey === "typography:double-quotes") mocks.documentText = QUOTE_FIXED_TEXT;
-      if (request.groupKey.startsWith("units:")) mocks.documentText = UNITS_FIXED_TEXT;
+      if (request.groupKey.startsWith("abbreviation:")) mocks.documentText = DOTS_FIXED_TEXT;
       return {
         applied: true,
         verified: true,
@@ -190,13 +198,26 @@ describe("J4 - fix a Style group", () => {
     );
   });
 
+  it("takes the change back even while the scan after it is still running", async () => {
+    seedActiveProfile({ doubleQuotes: "straight" });
+    mocks.tracked.mockResolvedValueOnce(["theirs"]).mockResolvedValueOnce(["theirs", "ours"]);
+    mocks.reject.mockResolvedValue(true);
+    renderWorkspace();
+    const user = userEvent.setup();
+    const fix = await screen.findByRole("button", { name: /^Change \d+ to Straight$/ });
+    mocks.acquire.mockImplementation(() => new Promise(() => undefined));
+    await user.click(fix);
+    await user.click(await screen.findByRole("button", { name: "Take back" }));
+    await waitFor(() => expect(mocks.reject).toHaveBeenCalledWith(["theirs", "ours"], [1]));
+  });
+
   it("fixes a group requiring a decision in at most three actions", async () => {
     seedActiveProfile();
-    mocks.documentText = UNITS_TEXT;
+    mocks.documentText = DOTS_TEXT;
     const { store } = renderWorkspace();
     const counter = countUserEvents();
 
-    await counter.user.click(await screen.findByRole("button", { name: /Unit spacing/ }));
+    await counter.user.click(await screen.findByRole("button", { name: /Dots in e\.g\./ }));
     const forms = within(screen.getByRole("group", { name: "Which form?" })).getAllByRole("button");
     await counter.user.click(forms.find((form) => !form.hasAttribute("disabled"))!);
     await counter.user.click(screen.getByRole("button", { name: /^Change 1 to / }));
@@ -204,7 +225,7 @@ describe("J4 - fix a Style group", () => {
     await waitFor(() =>
       expect(mocks.applyStyleGroupResolution).toHaveBeenCalledWith(
         expect.objectContaining({
-          groupKey: expect.stringMatching(/^units:/),
+          groupKey: expect.stringMatching(/^abbreviation:/),
           optionId: "follow_document",
         }),
       ),
@@ -236,8 +257,9 @@ describe("J4 - fix a Style group", () => {
     await waitFor(() =>
       expect(screen.getByText("Your profile expects Straight.")).toBeInTheDocument(),
     );
-    expect((await screen.findAllByText(/Use straight double quote/)).length).toBeGreaterThan(0);
-    await waitFor(() => expect(screen.queryAllByText(/Use curly double quote/).length).toBe(0));
+    // The group carries the change, so the same marks are not listed again one by one.
+    expect(await screen.findByText(/^Change 2 to Straight$/)).toBeInTheDocument();
+    expect(screen.queryAllByText(/Use (?:straight|curly) double quote/)).toEqual([]);
 
     const record = loadState().profileRecords[profileId];
     expect(record?.activePublishedRevision).toBeGreaterThan(1);

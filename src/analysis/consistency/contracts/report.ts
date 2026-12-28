@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ArgumentReportSchema } from "./argument";
 import { ComparisonViewSchema, ExplainedDifferenceSchema } from "./comparison";
 import { XCoverageCategorySchema } from "./coverageCategories";
 import { ConsistencyCheckIdSchema } from "./checkIds";
@@ -48,6 +49,8 @@ export const ConsistencyIssueSchema = z.object({
     sectionLeft: z.string(),
     sectionRight: z.string(),
   }),
+  /** The name each statement gives the same thing, left then right (C1). */
+  names: z.tuple([z.string().trim().min(1), z.string().trim().min(1)]).optional(),
   suggestedText: z.string().optional(),
   suggestedNodeId: z.string().optional(),
   verdict: ConsistencyVerdictSchema.optional(),
@@ -84,6 +87,32 @@ export type ConsistencyIssue = z.infer<typeof ConsistencyIssueSchema>;
 
 export type ConsistencyVerification = z.infer<typeof ConsistencyVerificationSchema>;
 
+/** Why part of the document was not checked. The page holds the wording. */
+export const CONSISTENCY_LIMITATION_CODES = [
+  "no_provider",
+  "sending_not_allowed",
+  "section_unread",
+  "statement_unusable",
+  "comparison_cap",
+  "decision_cap",
+  "undecided",
+  "no_decision_model",
+  "decision_failed",
+  "decision_unreadable",
+  "argument_unanswered",
+  "argument_cap",
+] as const;
+
+export const ConsistencyLimitationSchema = z.object({
+  code: z.enum(CONSISTENCY_LIMITATION_CODES),
+  /** How many statements, comparisons or sections it affected. */
+  count: z.number().int().min(1),
+  /** The headings of the sections it affected, where it names any. */
+  sections: z.array(z.string().trim().min(1)).optional(),
+});
+
+export type ConsistencyLimitation = z.infer<typeof ConsistencyLimitationSchema>;
+
 /**
  * What the run covered, and what it did not.
  *
@@ -102,7 +131,7 @@ export const ConsistencyCoverageSchema = z.object({
   adjudicationsUsed: z.number().int().min(0),
   adjudicationsAvailable: z.number().int().min(0),
   perCheck: z.record(z.string(), z.number().int().min(0)),
-  limitations: z.array(z.string()),
+  limitations: z.array(ConsistencyLimitationSchema),
   modelAdjudicated: z.number().int().min(0),
   /**
    * Claims the evidence validator quarantined because their
@@ -148,6 +177,8 @@ export const ConsistencyCoverageSchema = z.object({
   valueReparseOverrides: z.number().int().min(0).optional(),
   confirmationUnavailable: z.number().int().min(0).optional(),
   confirmationDisagreed: z.number().int().min(0).optional(),
+  disagreedNotShown: z.number().int().min(0).optional(),
+  confirmationUnclear: z.number().int().min(0).optional(),
   confirmationCapped: z.number().int().min(0).optional(),
   confirmationCorroborated: z.number().int().min(0).optional(),
 });
@@ -168,6 +199,8 @@ export const ConsistencyReportSchema = z.object({
   usedModel: z.boolean(),
   /** Differences considered and not raised (Batch 49). */
   explained: z.array(ExplainedDifferenceSchema).optional(),
+  /** Questions, opinions, reasons and assumptions (ADR-0189). */
+  argument: ArgumentReportSchema.optional(),
   startedAt: z.string(),
   finishedAt: z.string(),
 });

@@ -62,6 +62,12 @@ describe("shared sentence scanner", () => {
     expect(spanTexts('He said "Stop." Then left.')).toEqual(['He said "Stop."', "Then left."]);
   });
 
+  it("ends a sentence that carries a footnote mark", () => {
+    expect(
+      spanTexts("It took eleven weeks.\u0002 The cost rose.\u0002\u0002 Then it stopped."),
+    ).toEqual(["It took eleven weeks.\u0002", "The cost rose.\u0002\u0002", "Then it stopped."]);
+  });
+
   it("treats line breaks as sentence boundaries", () => {
     expect(spanTexts("First line without period\nSecond paragraph ends.")).toEqual([
       "First line without period",

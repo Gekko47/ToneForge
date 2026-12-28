@@ -13,12 +13,20 @@
  */
 
 import { GatewayRoutedAdapter, type GatewayAdapterOptions } from "./gatewayAdapter";
-import { ChatCompletionsResponseSchema, invalidProviderResponse } from "./providerResponses";
+import {
+  ChatCompletionsResponseSchema,
+  declinedByProvider,
+  invalidProviderResponse,
+} from "./providerResponses";
 import type { LlmRequest, LlmResponse } from "./LlmProvider";
+import { ROOM_TO_THINK, stoppedAtLimit } from "./truncation";
 import {
   ProviderConnectionSchema,
   type ProviderConnection,
 } from "../../core/domain/ProviderConnection";
+
+/** The older models, which do not think first. Only these accept a chosen temperature. */
+const ANSWERS_AT_ONCE = /^(ft:)?gpt-[34]/i;
 
 export type OpenAiAdapterOptions = GatewayAdapterOptions;
 
@@ -31,14 +39,25 @@ export class OpenAiAdapter extends GatewayRoutedAdapter {
 
   protected buildRequestBody(request: LlmRequest): unknown {
     const model = this.connection.selectedModel;
+    const answersAtOnce = ANSWERS_AT_ONCE.test(model ?? "");
+    const limit = request.maxTokens;
+    // OpenAI refuses this unless the messages themselves ask for JSON.
+    const asksForJson = /json/i.test(`${request.systemPrompt ?? ""}${request.prompt}`);
     return {
       ...(model ? { model } : {}),
       messages: [
         ...(request.systemPrompt ? [{ role: "system", content: request.systemPrompt }] : []),
         { role: "user", content: request.prompt },
       ],
-      temperature: request.temperature ?? 0.3,
-      ...(request.maxTokens !== undefined ? { max_tokens: request.maxTokens } : {}),
+      // Not kept by OpenAI for later retrieval.
+      store: false,
+      ...(answersAtOnce ? { temperature: request.temperature ?? 0.3 } : {}),
+      ...(limit === undefined
+        ? {}
+        : { max_completion_tokens: answersAtOnce ? limit : Math.max(limit, ROOM_TO_THINK) }),
+      ...(request.jsonObject === true && asksForJson
+        ? { response_format: { type: "json_object" } }
+        : {}),
     };
   }
 
@@ -51,10 +70,13 @@ export class OpenAiAdapter extends GatewayRoutedAdapter {
     if (json.usage?.completion_tokens !== undefined) {
       usage.outputTokens = json.usage.completion_tokens;
     }
+    const reason = json.choices[0]?.finish_reason;
+    if (reason === "content_filter") throw declinedByProvider(this.name);
     return {
       text: json.choices[0]?.message.content ?? "",
       model: json.model ?? this.connection.selectedModel ?? "unknown",
       usage,
+      ...(typeof reason === "string" ? { truncated: stoppedAtLimit(reason) } : {}),
     };
   }
 }
@@ -67,7 +89,7 @@ export function createOpenAiConnection(
   return ProviderConnectionSchema.parse({
     connectionId,
     provider: "openai",
-    authMode: "deploymentManaged",
+    authMode: "brokerApiKey",
     status: "connected",
     ...overrides,
   });

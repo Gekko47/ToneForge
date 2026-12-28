@@ -59,7 +59,11 @@ export function sendStateOf(rows: readonly EngineRow[]): SendState {
     label: sendable
       ? `Send ${words.toLocaleString("en-US")} ${words === 1 ? "word" : "words"} and review`
       : "Send and review",
-    shown: ready[0] ?? rows.find((row) => row.model.destinationLine !== null),
+    // Substance goes to every model Tone does, and to more, so its line covers both.
+    shown:
+      ready.find((row) => row.id === "substance") ??
+      ready[0] ??
+      rows.find((row) => row.model.destinationLine !== null),
   };
 }
 
@@ -111,7 +115,7 @@ export default function StartPanel({
   const { shown } = send;
   return (
     <section className={styles.stack} aria-label="AI run panel">
-      <p className={styles.note}>Style, how it is written, is checked on this computer.</p>
+      <p className={styles.note}>Style, dates and sums are checked on this computer.</p>
       {rows.map((row) => (
         <React.Fragment key={row.id}>
           <Row row={row} onManage={onManage} />

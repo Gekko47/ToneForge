@@ -23,6 +23,7 @@
 import type { DeterministicRuleContext, DeterministicPlanContext } from "./contracts";
 import type { DeterministicFinding } from "./contracts";
 import type { Change } from "../../core/domain/Change";
+import { paragraphScopes } from "./paragraphScopes";
 import { deterministicProfileOf } from "../../core/domain/StyleProfile";
 import { findTypographyIssues } from "../../rules/typography";
 import {
@@ -39,10 +40,10 @@ import {
   type LanguageCheckOptions,
 } from "../../rules/language";
 import { scanFormattingIssues } from "./formattingScan";
-import { findInternalReferenceIssues } from "../../rules/integrity/internalReferences";
 import type { DeterministicClassification, Finding } from "../../core/domain/Finding";
-import { VARIANT_RULES } from "./rules/variantRules";
+import { VARIANT_PROFILE_PATHS, VARIANT_RULES } from "./rules/variantRules";
 import { FORMATTING_RULES } from "./rules/formattingRules";
+import { INTEGRITY_RULES } from "./rules/integrityRules";
 
 /*
  * The categories `typography/dashes` is responsible for.
@@ -190,11 +191,9 @@ function language(
   scan: (options: LanguageCheckOptions) => Finding[],
   categories: readonly string[],
 ): DeterministicFinding[] {
-  const scanOptions: LanguageCheckOptions = {
-    text: ruleContext.context.text,
-    rules: ruleContext.policy.language,
-  };
-  return selectCategories(scan(scanOptions), categories) as DeterministicFinding[];
+  const { context, policy } = ruleContext;
+  const found = scan({ text: context.text, rules: policy.language, ...paragraphScopes(context) });
+  return selectCategories(found, categories) as DeterministicFinding[];
 }
 
 /**
@@ -363,11 +362,9 @@ export interface DeterministicRule {
  *
  * `houseStyle.spellingVariant` is the field that was invisible. No rule reads
  * it, and its own comment in `PROFILE_FIELD_PATHS` said `METADATA_ONLY_PROFILE_PATHS`
- * was "the place a field with no rule says so" — while the list was empty and the
- * field was absent from the profile list too. The decision existed as prose and
- * nowhere else. It is listed in both places now, and
- * `tests/unit/analysis/deterministic/profileBehaviour.test.ts` walks the schemas
- * so the next such field fails rather than passing unnoticed.
+ * was "the place a field with no rule says so" while the list was empty. It is in
+ * both now, and `profileBehaviour.test.ts` walks the schemas so the next one fails.
+ * `unset` is no setting: the engine reads it to drop findings nobody chose.
  *
  * `houseStyle.capitalization.titleCaseWords` joins it under E7 (ADR-0129). The
  * legacy title-case rule is deleted and `language.capitalisation.properNouns` —
@@ -380,6 +377,7 @@ export interface DeterministicRule {
 export const METADATA_ONLY_PROFILE_PATHS: readonly string[] = [
   "houseStyle.capitalization.titleCaseWords",
   "houseStyle.spellingVariant",
+  "unset",
 ];
 
 /**
@@ -458,6 +456,7 @@ export const PROFILE_FIELD_PATHS: readonly string[] = [
    */
   "houseStyle.capitalization.titleCaseWords",
   "houseStyle.spellingVariant",
+  "unset",
 
   // Typography (spec §5).
   "typography.emDash",
@@ -492,23 +491,7 @@ export const PROFILE_FIELD_PATHS: readonly string[] = [
   "structure.reportEmptyHeadings",
   "structure.reportUnknownStyles",
 
-  // Style variant families (Batches 20+; sparse optional sections).
-  "variants.units.internalConsistency",
-  "variants.units.systemMix",
-  "variants.numbers.internalConsistency",
-  "variants.punctuation.serialComma",
-  "variants.capitalisation.internalConsistency",
-  "variants.abbreviations.internalConsistency",
-  "variants.spelling.internalConsistency",
-  "variants.spelling.enforceLocale",
-  "variants.spelling.exceptions",
-  "variants.spelling.preferred",
-  "variants.citation.style",
-  "variants.citation.internalConsistency",
-  "variants.usage.contractions",
-  "variants.usage.firstPerson",
-  "variants.usage.fragmentsInLists",
-  "variants.usage.passive",
+  ...VARIANT_PROFILE_PATHS,
 ];
 
 /**
@@ -1011,19 +994,7 @@ export const DETERMINISTIC_RULES: readonly DeterministicRule[] = [
     correctable: false,
     analyze: (ruleContext) => formatting(ruleContext, ["formatting.unknownStyle"]),
   },
-  {
-    id: "integrity/internalReferences",
-    group: "integrity",
-    scope: "paragraph",
-    category: "integrity.reference",
-    emits: ["integrity.reference"],
-    filterCategories: [],
-    profilePaths: [],
-    requiresProfile: false,
-    classification: "possible_inconsistency",
-    correctable: false,
-    analyze: (ruleContext) => findInternalReferenceIssues(ruleContext),
-  },
+  ...INTEGRITY_RULES,
   ...VARIANT_RULES,
   ...FORMATTING_RULES,
 ];

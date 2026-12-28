@@ -77,6 +77,33 @@ The existing deterministic review is three separate runs of that test alone (abo
 132.9 ms baseline plus 25%. In one run alongside the other suites it read 188 ms of CPU, within the guard's 2×
 tolerance but over the ceiling, so only an isolated run is a fair measurement.
 
+Every budget is enforced by `npm run test`. `npm run test:coverage` records timings and does not enforce them (owner's
+decision, 2026-12-26): instrumentation about doubles the time, and two budgets failed CI there by 3 and 11 ms while
+passing in the normal run.
+
+With the expert-report checks (2026-12-26, same computer), the same test run alone six times read 125, 125, 140, 141,
+156 and 172 ms of CPU (118–124 ms wall): a median of 140.5 ms, with one run over the 166 ms ceiling. The CPU clock
+moves in steps of about 16 ms, so single runs vary by that much. The synthetic document no longer repeats words by
+chance; the previous commit read 125–126 ms of CPU on the new text. The capitals rule was then trimmed, and alone it takes
+about the 25 ms it took before this stage.
+
+### Tone on this computer
+
+A 50,000-word document made of invented reports, median of five runs, 2026-12-26: 163 ms alone and 243 ms beside other
+tests. It runs apart from the Style scan. The test allows 250 ms with the usual tolerance of 2. Word is not measured.
+
+### Questions, reasons and assumptions
+
+An invented 50,000-word report that reaches every limit, one run, 2026-12-26: 0.26 s on the computer, 49 requests and about
+507,000 characters sent, beyond what Substance sent before. 240 comparisons are asked for and the rest are counted under
+_What was checked_. The provider's own time is not measured, nor is Word.
+
+### Requirements and earlier reports
+
+An invented 50,000-word report, one run beside other tests, 2026-12-26: the checklist took 39 ms. Comparing it with an
+earlier version in which every sentence is alike took 0.8 s. The comparison runs only while its sheet is open, so typing
+does not wait for it. Word is not measured.
+
 ### Bundle
 
 | Initial entry | Now (bytes) | 2026-12-19 baseline |  Change |
@@ -92,8 +119,8 @@ release gate in the consolidated plan words it. The growth of `commands` has not
 ### Model-bound wall clock
 
 Calls, not seconds, are fixed by the document. Seconds depend on the provider and have not been measured
-against a live one. Tone runs `ceil(batches / 3)` rounds plus at most 24 adjudications; Substance extracts in
-`ceil(batches / 2)` rounds plus at most 60 adjudications. In Combined review at most three calls are in flight
+against a live one. Tone runs `ceil(batches / 6)` rounds plus at most 24 adjudications; Substance extracts in
+`ceil(batches / 6)` rounds plus at most 60 adjudications. In Combined review at most six calls are in flight
 across both engines.
 
 | Document     | Tone batches (rounds) | Substance extraction batches (rounds) |
@@ -109,6 +136,6 @@ add 300 s. The run panel states that duration depends on the provider and shows 
 ### Word-host timing protocol (pending human evidence)
 
 1. Open a sanitised 50,000-word document in desktop Word and, separately, Word on the web.
-2. Run Review document, then each of the Style, Tone and Substance pages.
+2. Open Full review, then each of its Style, Tone and Substance tabs.
 3. Record seconds from the click to the first result and to completion, and the provider and model.
 4. Record peak memory, and whether Word stayed responsive while typing during a run.

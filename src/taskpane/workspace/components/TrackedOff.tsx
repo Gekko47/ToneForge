@@ -4,7 +4,7 @@ import { Button } from "@fluentui/react-components";
 import { useSheetStyles } from "./sheetStyles";
 
 export const TRACKED_OFF_SENTENCE =
-  "Changes are made as tracked changes, and tracked editing is off.";
+  "Changes are made as tracked changes, and changes are switched off.";
 
 export interface TrackedOffProps {
   onTurnOn: () => void;

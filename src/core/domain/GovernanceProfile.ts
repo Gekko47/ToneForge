@@ -36,7 +36,8 @@ export const ScopePolicySchema = z.object({
   includeBody: z.boolean().default(true),
   includeHeadersFooters: z.boolean().default(false),
   includeComments: z.boolean().default(false),
-  includeFootnotesEndnotes: z.boolean().default(false),
+  /** Read notes to compare them with the text (EN-6). Never permission to change or send one. */
+  checkNotesAgainstText: z.boolean().default(false),
   includeTextBoxes: z.boolean().default(false),
   includeShapes: z.boolean().default(false),
   includeSmartArt: z.boolean().default(false),
@@ -53,9 +54,8 @@ export const ScopePolicySchema = z.object({
    * is missing" case that reads as complete. Spec §8.5 gates sections the same
    * way it gates headers and footers: in by default, and the author's to turn off.
    *
-   * A defaulted field, so no migration is needed — that is what `.default()` is
-   * for, and the spec's "no back-migration" answer is honoured by construction
-   * rather than by a migration step.
+   * A defaulted field, so no migration is needed, and the spec's "no
+   * back-migration" answer is honoured by construction.
    */
   includeSections: z.boolean().default(true),
   includeLists: z.boolean().default(true),
@@ -496,11 +496,11 @@ export type GovernanceRule = z.infer<typeof GovernanceRuleSchema>;
 export const GovernanceProfileSchema = z.object({
   id: z.string().uuid(),
   version: z.number().int().positive().default(1),
+  savedAt: z.string().datetime().optional(),
   style: StyleProfileSchema,
   rules: z.array(GovernanceRuleSchema).default([]),
   /*
-   * No `terminology`. Governance governs protection and editability; house wording
-   * is a deterministic-review standard and is authored on the profile itself. See
+   * No `terminology`. House wording is authored on the profile itself. See
    * the note where `TerminologyPolicySchema` used to be declared.
    *
    * A stored record carrying the key still parses - Zod strips unknown keys - so no

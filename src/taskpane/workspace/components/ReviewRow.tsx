@@ -3,7 +3,8 @@
  * Memoised with stable callbacks, so progress ticks do not render rows.
  */
 import React from "react";
-import { Badge, Button, makeStyles, tokens } from "@fluentui/react-components";
+import { Badge, Button, makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
+import { meaning } from "../../theme/tokens";
 import type { ItemStatus } from "../statuses";
 import { ITEM_STATUS_LABELS } from "../statuses";
 import { useSheetStyles } from "./sheetStyles";
@@ -19,7 +20,10 @@ const useStyles = makeStyles({
     borderLeft: "3px solid transparent",
     paddingLeft: tokens.spacingHorizontalS,
   },
-  high: { borderLeftColor: tokens.colorStatusDangerForeground1 },
+  high: { borderLeftColor: meaning.fixFirst },
+  medium: { borderLeftColor: meaning.differsBar },
+  /* High contrast draws transparent borders, and a minor row has no bar. */
+  low: { "@media (forced-colors: active)": { borderLeftColor: "Canvas" } },
   open: {
     display: "flex",
     justifyContent: "space-between",
@@ -30,6 +34,8 @@ const useStyles = makeStyles({
     height: "auto",
     minHeight: "32px",
     padding: 0,
+    /* High contrast draws the border, so the words need room inside it. */
+    "@media (forced-colors: active)": { padding: "4px 8px" },
     textAlign: "left",
     fontSize: tokens.fontSizeBase300,
     lineHeight: tokens.lineHeightBase300,
@@ -67,7 +73,8 @@ export interface ReviewRowProps {
   headline: string;
   /** "Substance · Section 2 and 5.2"; the lens name is left out on a lens tab. */
   location: string;
-  high: boolean;
+  /** Decides the bar: red to fix first, amber for worth a look, none for minor. */
+  level: "high" | "medium" | "low";
   status: ItemStatus;
   quickFix?: string | undefined;
   busy?: boolean | undefined;
@@ -80,7 +87,7 @@ function ReviewRow({
   itemKey,
   headline,
   location,
-  high,
+  level,
   status,
   quickFix,
   busy = false,
@@ -92,11 +99,13 @@ function ReviewRow({
   const shared = useSheetStyles();
   const reopen = status === "acknowledged" || status === "notAnIssue";
   return (
-    <li className={high ? `${styles.root} ${styles.high}` : styles.root} data-row={itemKey}>
+    <li className={mergeClasses(styles.root, styles[level])} data-row={itemKey} data-level={level}>
       <Button appearance="transparent" className={styles.open} onClick={() => onOpen(itemKey)}>
         <span className={styles.words}>
-          {high ? <span className="sr-only">High priority: </span> : null}
+          {level === "high" ? <span className="sr-only">Fix first: </span> : null}
           <span className={styles.headline}>{headline}</span>
+          {/* Read out as one name, so the two lines need a stop between them. */}
+          <span className="sr-only">. </span>
           <span className={styles.where}>{location}</span>
         </span>
         <span aria-hidden="true">›</span>

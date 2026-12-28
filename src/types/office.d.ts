@@ -348,10 +348,8 @@ declare global {
      * to author under a chosen name is insertOoxml with explicit w:ins
      * or w:del markup carrying w:author.
      *
-     * type is one of Added, Deleted, Formatted, or None.
-     * date is an ISO string or null when the host does not provide one.
-     * text is the inserted or deleted text. getRange() resolves the
-     * change to a Range for offset inspection; it may throw on a host that
+     * type is one of Added, Deleted, Formatted, or None. date may be null.
+     * getRange() resolves the change to a Range for offset inspection; it may throw on a host that
      * does not support it, so callers must guard per-row.
      */
     interface TrackedChange {
@@ -360,6 +358,8 @@ declare global {
       text: string;
       type: string;
       getRange: () => Range;
+      /** Called only by `src/word/takeBack.ts` (ADR-0204). */
+      reject?: () => void;
       load: (propertyNames: string | string[]) => TrackedChange;
     }
 
@@ -459,13 +459,8 @@ declare global {
      */
     interface Addin {
       /**
-       * Shows the task pane associated with the add-in.
-       *
-       * Takes **no pane id** \u2014 there is no overload \u2014 and only promises to show
-       * "the task pane associated with the add-in". When the host cannot resolve
-       * one it has been observed opening the shared runtime's function file
-       * instead (ADR-0107). Prefer a task pane command in the manifest, where
-       * Office resolves the pane itself.
+       * Shows the page the shared runtime names, in the add-in's one task pane. Word leaves
+       * a collapsed pane collapsed, so `showTaskpane` hides it first (ADR-0193).
        */
       showAsTaskpane(): Promise<void>;
       /** Hides the task pane. Visibility only \u2014 it does not unload the pane. */

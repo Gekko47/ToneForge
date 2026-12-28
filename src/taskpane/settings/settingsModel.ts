@@ -22,6 +22,16 @@ import type { ModelCatalog, ModelDescriptor, ProviderId } from "../../core/domai
  */
 export const OPENROUTER_DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
 
+/**
+ * Where each company's key is used. The service on this computer calls it; the add-in
+ * never does. Only OpenRouter's can be changed, for an account that needs another.
+ */
+export const PROVIDER_BASE_URL: Record<Exclude<ProviderId, "mock">, string> = {
+  openrouter: OPENROUTER_DEFAULT_BASE_URL,
+  openai: "https://api.openai.com/v1",
+  anthropic: "https://api.anthropic.com/v1",
+};
+
 export interface ProviderOption {
   key: ProviderId;
   text: string;
@@ -47,22 +57,20 @@ export const PROVIDER_OPTIONS: ProviderOption[] = [
   {
     key: "openrouter",
     text: "OpenRouter",
-    authNote: "You supply the key; sent once to local gateway, not stored.",
+    authNote: "You supply the key. It is sent once and not stored.",
     unavailableReason: null,
   },
   {
     key: "openai",
     text: "OpenAI",
-    authNote: "Deployment-managed. The gateway holds the credential; the add-in never sees it.",
-    unavailableReason:
-      "Unavailable in this build. A deployment-managed OpenAI connection needs a production gateway, which is not configured.",
+    authNote: "You supply the key. It is sent once and not stored.",
+    unavailableReason: null,
   },
   {
     key: "anthropic",
-    text: "Anthropic",
-    authNote: "Deployment-managed. The gateway holds the credential; the add-in never sees it.",
-    unavailableReason:
-      "Unavailable in this build. Signing in with Anthropic is not enabled, so there is no way to establish this connection.",
+    text: "Claude (Anthropic)",
+    authNote: "You supply the key. It is sent once and not stored.",
+    unavailableReason: null,
   },
 ];
 
@@ -79,10 +87,16 @@ export function providerOption(provider: ProviderId): ProviderOption {
   );
 }
 
-/** Only OpenRouter takes a user-held key, so only OpenRouter shows a key field. */
-export function providerAcceptsUserApiKey(provider: ProviderId): boolean {
-  return provider === "openrouter";
+/** A company's name as people know it, from the name the code uses. */
+export function providerLabel(name: string): string {
+  return PROVIDER_OPTIONS.find(({ key }) => key === name)?.text ?? name;
 }
+
+/** The companies a person can connect with their own key. */
+export const CONNECTABLE_PROVIDERS = Object.keys(PROVIDER_BASE_URL) as Exclude<
+  ProviderId,
+  "mock"
+>[];
 
 /**
  * Why the consistency consent is a separate control, in the user's own terms.
@@ -92,7 +106,7 @@ export function providerAcceptsUserApiKey(provider: ProviderId): boolean {
  * still be able to see why this toggle is not covered by the two above it.
  */
 export const CONSISTENCY_CONSENT_EXPLANATION =
-  "Consistency Review sends the whole document to a language model. This consent is separate from Semantic Review and other permissions.";
+  "Substance sends the whole document to a language model. This consent is separate from Selection and other permissions.";
 
 export const LlmSettingsDraftSchema = z.object({
   openAiBaseUrl: z.string(),
@@ -104,18 +118,6 @@ export const LlmSettingsDraftSchema = z.object({
 });
 
 export type LlmSettingsDraft = z.infer<typeof LlmSettingsDraftSchema>;
-
-export const INITIAL_SECTION_STATUS: SectionStatus = {
-  dirty: false,
-  error: null,
-  savedAt: null,
-};
-
-export interface SectionStatus {
-  dirty: boolean;
-  error: string | null;
-  savedAt: string | null;
-}
 
 export function toLlmDraft(settings: PersistedState["settings"]): LlmSettingsDraft {
   return {
@@ -199,6 +201,25 @@ export interface ModelDropdownOption {
 }
 
 /**
+ * Models that ToneForge has been run with, on invented and published reports. The runs are
+ * in `docs/test-record.md`. Add one only with a recorded run; tested is not the same as proven.
+ */
+const TESTED_MODELS: Partial<Record<ProviderId, readonly string[]>> = {
+  openrouter: ["openai/gpt-oss-120b", "typesafe/jev-1.16"],
+};
+export const isTestedModel = (provider: ProviderId, modelId: string): boolean =>
+  TESTED_MODELS[provider]?.includes(modelId) === true;
+
+/** OpenRouter lists what each model can do. No other company's list says. */
+export const cannotKeepFormat = (provider: ProviderId, model: ModelDescriptor): boolean =>
+  provider === "openrouter" && !model.supportsStructuredOutput && !answersOnlyQuestions(model);
+
+/** A decision model returns answers to set questions and no text. */
+export function answersOnlyQuestions(model: ModelDescriptor): boolean {
+  return model.outputModalities.length === 1 && model.outputModalities[0] === "decisions";
+}
+
+/**
  * Turn a fetched catalog into dropdown options.
  *
  * A deprecated model stays visible but is labelled and sorted last: silently
@@ -248,11 +269,11 @@ export function validateBrokerBaseUrl(value: string): string | null {
   try {
     url = new URL(trimmed);
   } catch {
-    return "Broker base URL is not a valid URL.";
+    return "That is not a web address.";
   }
   const schemeOk = url.protocol === "http:" || url.protocol === "https:";
   if (!schemeOk || !isAllowedGatewayOrigin(trimmed)) {
-    return "Broker base URL must be an HTTP(S) loopback URL without credentials, a query, or a fragment.";
+    return "Use the address of the service on this computer, with no key or query in it.";
   }
   return null;
 }
@@ -278,16 +299,4 @@ export function applyLlmDraft(
   if (normalized.openAiModel) next.openAiModel = normalized.openAiModel;
   else delete next.openAiModel;
   return next;
-}
-
-export function markDirty(): SectionStatus {
-  return { dirty: true, error: null, savedAt: null };
-}
-
-export function markSaved(): SectionStatus {
-  return { dirty: false, error: null, savedAt: new Date().toISOString() };
-}
-
-export function markError(current: SectionStatus, error: string): SectionStatus {
-  return { ...current, error };
 }

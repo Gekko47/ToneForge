@@ -80,7 +80,7 @@ describe("the heading ramp", () => {
   it("uses Microsoft's six-step sizes, in px, from the Office add-in table", () => {
     const source = selectorsOnly();
     expect(source).toContain("--tf-font-title: 21px");
-    expect(source).toContain("--tf-font-subtitle: 17px");
+    expect(source).toContain("--tf-font-subtitle: 16px");
     expect(source).toContain("--tf-font-body: 14px");
     expect(source).toContain("--tf-font-caption: 12px");
     expect(source).toContain("--tf-font-annotation: 11px");
@@ -184,6 +184,6 @@ describe("the heading ramp", () => {
     expect(headings().length).toBeGreaterThan(30);
     // `lastIndexOf`, not `split(":")[1]`: a Windows path contains a drive colon.
     const tags = headings().map((entry) => entry.slice(entry.lastIndexOf(":") + 1));
-    expect(new Set(tags)).toEqual(new Set(["h1", "h2", "h3", "h4"]));
+    expect(new Set(tags)).toEqual(new Set(["h1", "h2", "h3"]));
   });
 });

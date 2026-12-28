@@ -7,6 +7,7 @@
  * lets a run start and silently compare nothing.
  */
 import { formatConsentDate } from "../settings/aiFeatureDisclosure";
+import { providerLabel } from "../settings/settingsModel";
 
 export type RunPanelPhase = "consent-off" | "no-provider" | "ready" | "running";
 export type RunPanelPrimaryKind = "allow" | "connect" | "send" | "cancel";
@@ -20,6 +21,8 @@ export interface RunPanelInput {
   modelName: string;
   /** Measured document word count, or null before the local size read. */
   wordCount: number | null;
+  /** Notes that would be sent with the text. */
+  notes?: number | undefined;
   /** ISO timestamp of the latest recorded grant, if one exists. */
   allowedAt?: string | undefined;
 }
@@ -49,6 +52,8 @@ export interface RunPanelModel {
 
 const DISCLOSURE = "Exact text is sent, nothing is stored.";
 const EXCLUSIONS = "Body text only: headers, footers, notes and comments are left out.";
+const withNotes = (notes: number): string =>
+  `Body text and ${notes} explanatory ${notes === 1 ? "note" : "notes"}: headers, footers, other notes and comments are left out.`;
 const DURATION = "Duration depends on the provider.";
 
 function formatWordCount(words: number): string {
@@ -101,9 +106,8 @@ export function deriveRunPanelState(input: RunPanelInput): RunPanelModel {
 
   const showDestination = phase === "ready" || phase === "running";
   const model = input.modelName.trim();
-  const words = input.wordCount === null ? "" : ` · ${wordsLabel(input.wordCount)}`;
   const destinationLine = showDestination
-    ? `To: ${input.providerName}${model.length > 0 ? ` · ${model}` : ""}${words}`
+    ? `To: ${providerLabel(input.providerName)}${model.length > 0 ? ` · ${model}` : ""}`
     : null;
 
   return {
@@ -115,7 +119,7 @@ export function deriveRunPanelState(input: RunPanelInput): RunPanelModel {
     primary,
     destinationLine,
     disclosure: DISCLOSURE,
-    exclusions: EXCLUSIONS,
+    exclusions: (input.notes ?? 0) > 0 ? withNotes(input.notes ?? 0) : EXCLUSIONS,
     durationLine: DURATION,
   };
 }

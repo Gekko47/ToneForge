@@ -10,7 +10,7 @@
  * resolution out. It never calls a provider.
  */
 
-import { relationGate } from "./relationGates";
+import { mayContradict, relationGate } from "./relationGates";
 import type { ConsistencyCandidate, ConsistencyCheckId } from "../contracts";
 import type { NormalisedClaim } from "../normalisation";
 import {
@@ -398,8 +398,8 @@ function answerEQuestions(
     });
   }
 
-  // E-VALUE-INCOMPATIBLE: values with unit conversion
-  const valueAnswer = answerValueIncompatibility(left, right);
+  const comparable = mayContradict(left, right, checkId);
+  const valueAnswer = comparable ? answerValueIncompatibility(left, right) : null;
   if (valueAnswer !== null) {
     answers.push(valueAnswer);
   } else {
@@ -645,7 +645,7 @@ function answerEQuestions(
   }
 
   // E-STATUS-MUTUALLY-EXCLUSIVE: C7, deterministic from exclusive states
-  const statusAnswer = answerStatusMutuallyExclusive(left, right);
+  const statusAnswer = comparable ? answerStatusMutuallyExclusive(left, right) : null;
   if (statusAnswer !== null) {
     answers.push(statusAnswer);
   } else {

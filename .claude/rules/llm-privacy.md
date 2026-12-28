@@ -3,7 +3,7 @@ paths:
   - "src/ai/**"
   - "src/core/config/**"
   - "src/core/domain/ProviderConnection.ts"
-  - "src/taskpane/components/OpenRouterConnectionSettings.tsx"
+  - "src/taskpane/components/ProviderConnectionSettings.tsx"
   - "src/taskpane/components/RedactionSettingsSection.tsx"
   - "src/analysis/semantic/reviewPrompt.ts"
   - ".env"
@@ -41,33 +41,33 @@ a URL, not in a log line.
   compiles only an allowlisted, non-secret set. The gitignored `.env` is read
   only by the Node-side development broker.
 
-### 3. OpenRouter's key is transient and gateway-held
+### 3. A user's key is transient and gateway-held
 
-OpenRouter is the one provider taking a user-held key. It lives in **component
+OpenRouter, OpenAI and Claude take a user-held key (ADR-0205). It lives in **component
 state only**, is submitted **once** over the loopback same-origin and
 nonce-protected channel, and is **dropped when the request settles**, success or
 failure. Only the opaque connection reference is persisted, and the key is held
 in the local development gateway's memory (ADR-0050). Keep it in
-`OpenRouterConnectionSettings.tsx`, a separate component, so it cannot leak into
+`ProviderConnectionSettings.tsx`, a separate component, so it cannot leak into
 `LlmSettingsDraft` — which has no field that could hold one.
 
 ### 4. One consent governs one feature
 
-`semanticOptIn`, `consistencyReviewConsent` and `toneReviewConsent` are
-independent; the spot and full-document consents are retired and kept only for
+`semanticOptIn`, `consistencyReviewConsent`, `toneReviewConsent` and
+`earlierReviewConsent` (ADR-0203) are independent; the spot and full-document consents are retired and kept only for
 migration. None implies another, each defaults to `false`, and migration sets it
 to `false` rather than deriving it. A change letting one consent enable another
-contradicts ADR-0052/ADR-0163. State v17 persists all three flags (introduced in
-v16); `grantFeatureConsent` and `revokeFeatureConsent` in
+contradicts ADR-0052/ADR-0163. The state persists every flag; `grantFeatureConsent` and `revokeFeatureConsent` in
 `src/taskpane/settings/aiConsentActions.ts` are the single writers, and revoking
 clears registered in-memory feature work. The consent record
 (`aiConsentRecord`: latest `{action, at, via}` per feature key
-`semanticReview`/`consistencyReview`/`toneReview`) is metadata only, holds no
+`semanticReview`/`consistencyReview`/`toneReview`/`earlierReview`) is metadata only, holds no
 document text, and is never a gate — the boolean flags remain the gates. Every
 grant (including an inline grant) is visible in Settings, and a flag granted
 before the record existed reads "Allowed (date not recorded)". Session grants for
 re-check cover only already-disclosed text for the same provider/model/document
-lineage and end on revoke, provider change, pane close or _Stop AI re-checks_.
+lineage and end on revoke, provider change, closing the pane (which only hides it, ADR-0193) or
+_Stop AI re-checks_.
 UI copy never says "unredacted"; the internal `allowUnredacted` field is a gate,
 not a redaction pipeline. Tone requires both its persisted flag and a transient
 per-run confirmation; its prompt builders keep the `includeRawText === true`

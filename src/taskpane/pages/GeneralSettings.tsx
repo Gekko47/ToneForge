@@ -1,15 +1,7 @@
 import React from "react";
 import ScanningSettingsSection from "../components/ScanningSettingsSection";
-import { Breadcrumb } from "../shell";
-import type { TaskPaneDestination } from "../routes";
 import StylingSettingsSection from "../components/StylingSettingsSection";
 import TrackedEditingSettingsSection from "../components/TrackedEditingSettingsSection";
-
-export interface GeneralSettingsProps {
-  onBack: () => void;
-  /** The page this breadcrumb returns to: the previous page, or Home. */
-  parent: TaskPaneDestination | null;
-}
 
 /**
  * The project-wide settings that are not about a provider.
@@ -23,10 +15,9 @@ export interface GeneralSettingsProps {
  * none of them governs whether text may leave the add-in, and the LLM page's
  * redaction section is the single consent surface.
  */
-export default function GeneralSettings({ onBack, parent }: GeneralSettingsProps): React.ReactNode {
+export default function GeneralSettings(): React.ReactNode {
   return (
     <div data-page="general-settings">
-      <Breadcrumb parent={parent} onBack={onBack} />
       <ScanningSettingsSection />
       <TrackedEditingSettingsSection />
       <StylingSettingsSection />

@@ -158,7 +158,7 @@ function isProperNameContext(text: string, start: number, end: number): boolean 
   const hit = text.slice(start, end);
   if (!/^\p{Lu}/u.test(hit)) return false;
   let index = start - 1;
-  while (index >= 0 && /[ \t]/u.test(text[index] ?? "")) index -= 1;
+  while (index >= 0 && /[ \t]|(?![\n\r])\p{Cc}/u.test(text[index] ?? "")) index -= 1;
   if (index >= 0 && !/[.!?\n\r]/u.test(text[index] ?? "")) return true;
   return isOrganisationRun(text, start);
 }

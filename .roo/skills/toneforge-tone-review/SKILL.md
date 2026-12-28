@@ -11,16 +11,17 @@ Overview: `docs/tone-engine.md`. Details: `src/analysis/tone/README.md`.
 
 ## Map
 
-| Folder in `src/analysis/tone/`      | Holds                                                 |
-| ----------------------------------- | ----------------------------------------------------- |
-| `contracts/`                        | Dimensions, observed fields, issue and report schemas |
-| `sections/`, `segment/`             | Section purpose; segments, sampling and batches       |
-| `measure/`                          | Local measurement. Pure, with no model                |
-| `model/`                            | Prompts, vocabulary, parsing, cache, adjudication     |
-| `baseline/`, `compare/`             | What is normal here; departures and severity          |
-| `engine/`, `toneEngine.ts`          | Orchestration, issues and coverage                    |
-| `presentation/`, `bridge.ts`        | Plain wording and the advisory findings               |
-| `recheck.ts`, `checkReplacement.ts` | Cheap re-check, and the local check of new wording    |
+| Folder in `src/analysis/tone/`      | Holds                                                                |
+| ----------------------------------- | -------------------------------------------------------------------- |
+| `contracts/`                        | Dimensions, observed fields, issue and report schemas                |
+| `sections/`, `segment/`             | Section purpose; segments, sampling and batches                      |
+| `measure/`                          | Local measurement. Pure, with no model                               |
+| `model/`                            | Prompts, vocabulary, parsing, cache, adjudication                    |
+| `baseline/`, `compare/`             | What is normal here; departures and severity                         |
+| `engine/`, `toneEngine.ts`          | Orchestration, issues and coverage                                   |
+| `local/`                            | Checks with no AI or consent (ADR-0188); the author's own words only |
+| `presentation/`, `bridge.ts`        | Plain wording and the advisory findings                              |
+| `recheck.ts`, `checkReplacement.ts` | Cheap re-check, and the local check of new wording                   |
 
 In the pane: `src/taskpane/workspace/presenters/toneItems.ts`,
 `src/taskpane/workspace/useWorkspaceToneRun.ts` and
@@ -32,9 +33,14 @@ In the pane: `src/taskpane/workspace/presenters/toneItems.ts`,
   with different jobs are allowed to sound different.
 - **Measure before asking.** T2, T3, T5, T6, T8, T10–T13 and T15 are measured, some
   with model help; only T1, T4, T7, T9, T14 and T16 rely on the model alone.
+- **One AI reading is not enough.** `src/analysis/tone/engine/secondReading.ts` asks again about a difference that rests on one passage.
+- **A decision model reads Tone when there is one** (ADR-0199). It answers set questions in
+  `src/analysis/tone/model/decisionReading.ts`, and the opposite question is its second check.
 - **Two gates** before any prompt is built: `toneReviewConsent` and the per-run
   confirmation. Results and caches live in memory and are cleared when consent is
-  withdrawn, the document changes or the pane closes.
+  withdrawn, the document changes or closes. Closing the pane only hides it (ADR-0193).
+- **`local/` stays local.** No provider, prompt or `model/` import. Findings are questions,
+  and `voice.ts` decides whose words they are.
 - **Quotations are not the author's voice.** Keep them marked and out of the baseline.
 - **Wording comes from templates**, with evidence quoted from the document. Text
   written by the model is not stored in a finding's message.

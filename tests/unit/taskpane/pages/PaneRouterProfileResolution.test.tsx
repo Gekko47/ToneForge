@@ -1,15 +1,14 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyProfile, StyleProfileSchema } from "../../../../src/core/domain/StyleProfile";
 import { createRecord } from "../../../../src/core/domain/ProfileRecord";
 import { sampleFinding } from "../../../fixtures/sampleDocs";
-import { findHome } from "../../../helpers/homePage";
-import { TASKPANE_DESTINATIONS } from "../../../../src/taskpane/routes";
+import { LAZY_PAGE, PAGE_BODY, findPlace, openDestination } from "../../../helpers/places";
+import { TASKPANE_DESTINATIONS, placeLabel } from "../../../../src/taskpane/routes";
 import {
   consumeTaskpaneTarget,
   setTaskpaneTarget,
-  TASKPANE_NAVIGATION_KEY,
 } from "../../../../src/shared/office/taskpaneNavigation";
 
 const mocks = vi.hoisted(() => ({
@@ -69,6 +68,7 @@ const storeHarness = vi.hoisted(() => {
 vi.mock("../../../../src/core/state/persistence", () => ({
   loadState: () => mocks.loadState(),
   loadProfileRecord: (id: string) => mocks.loadState().profileRecords[id] ?? null,
+  loadSemanticSampleEvidence: () => null,
   saveState: vi.fn(),
   ignoreFinding: vi.fn(),
   restoreFinding: vi.fn(),
@@ -119,15 +119,10 @@ vi.mock("../../../../src/reformat", () => ({
   }),
 }));
 
-// The first-run editor only needs to report that the user navigated back; the
-// profile itself is persisted by the editor, not by this page.
-vi.mock("../../../../src/taskpane/pages/DeterministicStyle", () => ({
-  default: function ProfileSetup({ onBack }: { onBack: () => void }): React.ReactNode {
-    return (
-      <button type="button" onClick={onBack}>
-        Leave profile setup
-      </button>
-    );
+vi.mock("../../../../src/taskpane/profile/ProfilePage", () => ({
+  default: ({ tab }: { tab: "style" | "tone" | "protection" }): React.ReactNode => {
+    const page = { style: "profile", tone: "semantic-style", protection: "governance-policy" }[tab];
+    return <div data-page={page}>Profile setup editor</div>;
   },
 }));
 
@@ -135,15 +130,11 @@ import { __resetPersistedStore } from "../../../../src/taskpane/state/usePersist
 
 import PaneRouter from "../../../../src/taskpane/shell/PaneRouter";
 
-const LAZY_PAGE = { timeout: 5000 } as const;
-
 function emptyState() {
   return {
     version: 7,
     profileRecords: {} as Record<string, unknown>,
     activeProfileId: null,
-    semanticProfileRecords: {},
-    activeSemanticProfileId: null,
     ignoredFindings: [],
     reviewedFindings: [],
     governanceProfiles: {},
@@ -174,20 +165,12 @@ describe("Dashboard profile resolution", () => {
   });
 
   it("adopts a profile created in setup without reloading the task pane", async () => {
-    const user = userEvent.setup();
     const profile = StyleProfileSchema.parse(createEmptyProfile("Learned style profile"));
     mocks.loadState.mockReturnValue(emptyState());
 
     render(<PaneRouter />);
-    // The Home command centre, not the editor itself: the editor is reached
-    // from the navigation drawer.
-    await findHome();
-    await user.click(screen.getByRole("button", { name: "Open navigation" }));
-    await user.click(
-      within(screen.getByRole("navigation", { name: "Task pane navigation" })).getByRole("button", {
-        name: "Style profile",
-      }),
-    );
+    await openDestination("profile");
+    await screen.findByText("Profile setup editor", {}, LAZY_PAGE);
 
     const record = createRecord(profile.id, profile.name, profile.createdAt, profile);
     mocks.loadState.mockReturnValue({
@@ -195,15 +178,16 @@ describe("Dashboard profile resolution", () => {
       profileRecords: { [record.id]: record },
       activeProfileId: record.id,
     });
-    await user.click(await screen.findByRole("button", { name: "Leave profile setup" }));
     // The profile is persisted by the editor; publish that write so the
     // store-derived `activeProfile` picks the record up.
-    storeHarness.notify();
+    act(() => storeHarness.notify());
 
     await waitFor(() => expect(mocks.prepareReformatHost).toHaveBeenCalled());
     expect(mocks.reload).not.toHaveBeenCalled();
     // Office-dependent wiring is established by the dashboard, not by a reload.
     expect(mocks.createDocumentObserver).toHaveBeenCalled();
+    // The author stays where they saved.
+    expect(screen.getByText("Profile setup editor")).toBeInTheDocument();
   });
 
   it("does not replay a consumed arrival instruction when switching to the profiled shell", async () => {
@@ -211,19 +195,11 @@ describe("Dashboard profile resolution", () => {
     setTaskpaneTarget("debugging");
     render(<PaneRouter />);
 
-    expect(
-      await screen.findByRole("heading", { name: "Troubleshooting" }, LAZY_PAGE),
-    ).toBeInTheDocument();
+    await findPlace("Settings");
     const regionBefore = document.querySelector('[data-shell-announcement="true"]');
     expect(regionBefore).not.toBeNull();
-    const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Open navigation" }));
-    await user.click(
-      within(screen.getByRole("navigation", { name: "Task pane navigation" })).getByRole("button", {
-        name: "Home",
-      }),
-    );
-    await findHome();
+    await openDestination("workspace");
+    await findPlace("Full review");
 
     const profile = StyleProfileSchema.parse(createEmptyProfile("Transition profile"));
     const record = createRecord(profile.id, profile.name, profile.createdAt, profile);
@@ -234,39 +210,15 @@ describe("Dashboard profile resolution", () => {
     });
     act(() => storeHarness.notify());
 
-    await findHome();
-    expect(screen.queryByRole("heading", { name: "Troubleshooting" })).not.toBeInTheDocument();
-    expect(window.localStorage.getItem(TASKPANE_NAVIGATION_KEY)).toBeNull();
+    await findPlace("Full review");
+    expect(screen.queryByRole("heading", { name: "Settings" })).not.toBeInTheDocument();
+    expect(consumeTaskpaneTarget()).toBeNull();
     const regions = document.querySelectorAll('[data-shell-announcement="true"]');
     expect(regions).toHaveLength(1);
     expect(regions[0]).toBe(regionBefore);
   });
 
-  it("returns to Home when leaving the editor without a profile", async () => {
-    const user = userEvent.setup();
-    mocks.loadState.mockReturnValue(emptyState());
-
-    render(<PaneRouter />);
-    await user.click(screen.getByRole("button", { name: "Open navigation" }));
-    await user.click(
-      within(screen.getByRole("navigation", { name: "Task pane navigation" })).getByRole("button", {
-        name: "Style profile",
-      }),
-    );
-    await user.click(await screen.findByRole("button", { name: "Leave profile setup" }));
-
-    // Leaving the editor returns to Home rather than reloading the pane.
-    await findHome();
-    expect(mocks.reload).not.toHaveBeenCalled();
-  });
-
-  it.each(
-    TASKPANE_DESTINATIONS.filter(({ key }) => key !== "landing").map(({ key, label }) => ({
-      key,
-      label,
-    })),
-  )("renders the $label destination with an active deterministic profile", async ({ label }) => {
-    const user = userEvent.setup();
+  it.each(TASKPANE_DESTINATIONS)("opens $key with a profile", async ({ key }) => {
     const profile = StyleProfileSchema.parse(createEmptyProfile("Route parity profile"));
     const record = createRecord(profile.id, profile.name, profile.createdAt, profile);
     mocks.loadState.mockReturnValue({
@@ -276,22 +228,29 @@ describe("Dashboard profile resolution", () => {
     });
 
     render(<PaneRouter />);
-    await findHome();
-    await user.click(screen.getByRole("button", { name: "Open navigation" }));
-    const navigation = screen.getByRole("navigation", { name: "Task pane navigation" });
-    await user.click(within(navigation).getByRole("button", { name: label }));
+    await openDestination(key);
 
-    expect(
-      await screen.findByRole("heading", { level: 1, name: label }, LAZY_PAGE),
-    ).toBeInTheDocument();
+    await waitFor(() => expect(document.querySelector(PAGE_BODY[key])).not.toBeNull(), LAZY_PAGE);
+    await findPlace(placeLabel(key));
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
 
-    await user.click(screen.getByRole("button", { name: "Open navigation" }));
-    expect(
-      within(screen.getByRole("navigation", { name: "Task pane navigation" })).getByRole("button", {
-        name: label,
-      }),
-    ).toHaveAttribute("aria-current", "page");
+  it("names the profile in use on Full review, and opens it from there", async () => {
+    const profile = StyleProfileSchema.parse(createEmptyProfile("Report style"));
+    const record = createRecord(profile.id, profile.name, profile.createdAt, profile);
+    mocks.loadState.mockReturnValue({
+      ...emptyState(),
+      profileRecords: { [record.id]: record },
+      activeProfileId: record.id,
+    });
+
+    render(<PaneRouter />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Report style, open profile" }),
+    );
+
+    expect(await screen.findByText("Profile setup editor", {}, LAZY_PAGE)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Back to Full review" })).toBeInTheDocument();
   });
 
   /**
@@ -352,7 +311,7 @@ describe("Dashboard profile resolution", () => {
         expect(
           screen
             .getAllByRole("status")
-            .some((node) => /Scan complete/.test(node.textContent ?? "")),
+            .some((node) => /scan complete/i.test(node.textContent ?? "")),
         ).toBe(true),
       { timeout: 3000 },
     );

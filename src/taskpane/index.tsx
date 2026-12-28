@@ -1,11 +1,10 @@
 /**
- * The landing page of the one ToneForge pane.
+ * The one page of the add-in: the pane, and the functions its ribbon buttons run.
  *
- * `semantic.html` is the *same* pane on a different page (ADR-0109), and it
- * imports `start` from `bootstrap.tsx` rather than from this file: importing this
- * module would run its own `start()` as a side effect and mount a second time,
- * which is the very duplication this arrangement exists to avoid.
+ * Microsoft's shared runtime puts both in one page, so a button can open the pane without
+ * losing the review in it (ADR-0193).
  */
+import "../commands/commands";
 import { start } from "./bootstrap";
 
 start();

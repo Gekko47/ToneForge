@@ -1,5 +1,5 @@
 import React from "react";
-import { Button, MessageBar } from "@fluentui/react-components";
+import { Button } from "@fluentui/react-components";
 import {
   createProviderGatewayClient,
   describeGatewayError,
@@ -8,6 +8,7 @@ import {
   type ConnectionTestResult,
 } from "../../ai/gateway";
 import type { ProviderConnection } from "../../core/domain/ProviderConnection";
+import { Notice } from "./common/Notice";
 
 export interface ConnectionTestButtonProps {
   connection: ProviderConnection | undefined;
@@ -65,7 +66,7 @@ export function ConnectionTestButton({
       setError(
         caught instanceof GatewayError
           ? describeGatewayError(caught.kind)
-          : "Connection test failed.",
+          : "The connection could not be tested. Try again.",
       );
     } finally {
       setTesting(false);
@@ -73,7 +74,7 @@ export function ConnectionTestButton({
   }
 
   return (
-    <div className="tf-connection-test">
+    <div>
       <Button
         onClick={() => {
           void test();
@@ -84,11 +85,11 @@ export function ConnectionTestButton({
       </Button>
       {testing ? <span className="tf-settings-note">Testing…</span> : null}
       {result ? (
-        <MessageBar intent={result.ok ? "success" : "error"}>
-          {result.ok ? `Connected — ${result.detail}` : `Failed — ${result.detail}`}
-        </MessageBar>
+        <Notice intent={result.ok ? "success" : "error"}>
+          {result.ok ? `Connected. ${result.detail}` : `Not connected. ${result.detail}`}
+        </Notice>
       ) : null}
-      {error ? <MessageBar intent="error">{error}</MessageBar> : null}
+      {error ? <Notice intent="error">{error}</Notice> : null}
     </div>
   );
 }

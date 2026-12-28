@@ -37,7 +37,7 @@ export const USAGE_GROUP = {
 } as const;
 
 const CONTRACTION_RE =
-  /\b(?:i['’]m|i['’]ve|i['’]ll|i['’]d|you['’]re|you['’]ve|you['’]ll|you['’]d|he['’]s|he['’]ll|he['’]d|she['’]s|she['’]ll|she['’]d|it['’]s|it['’]ll|it['’]d|we['’]re|we['’]ve|we['’]ll|we['’]d|they['’]re|they['’]ve|they['’]ll|they['’]d|that['’]s|that['’]ll|that['’]d|there['’]s|there['’]ll|there['’]d|who['’]s|who['’]ll|who['’]d|what['’]s|what['’]ll|what['’]d|where['’]s|where['’]d|when['’]s|when['’]d|why['’]s|why['’]d|how['’]s|how['’]d|let['’]s|isn['’]t|aren['’]t|wasn['’]t|weren['’]t|don['’]t|doesn['’]t|didn['’]t|haven['’]t|hasn['’]t|hadn['’]t|won['’]t|wouldn['’]t|shan['’]t|shouldn['’]t|can['’]t|couldn['’]t|mightn['’]t|mustn['’]t|needn['’]t|daren['’]t|oughtn['’]t)\b/giu;
+  /\b(?:i['’]m|i['’]ve|i['’]ll|i['’]d|you['’]re|you['’]ve|you['’]ll|you['’]d|he['’]s|he['’]ll|he['’]d|she['’]s|she['’]ll|she['’]d|it['’]s|it['’]ll|it['’]d|we['’]re|we['’]ve|we['’]ll|we['’]d|they['’]re|they['’]ve|they['’]ll|they['’]d|that['’]s|that['’]ll|that['’]d|there['’]s|there['’]ll|there['’]d|who['’]s(?! who\b)|who['’]ll|who['’]d|what['’]s|what['’]ll|what['’]d|where['’]s|where['’]d|when['’]s|when['’]d|why['’]s|why['’]d|how['’]s|how['’]d|let['’]s|isn['’]t|aren['’]t|wasn['’]t|weren['’]t|don['’]t|doesn['’]t|didn['’]t|haven['’]t|hasn['’]t|hadn['’]t|won['’]t|wouldn['’]t|shan['’]t|shouldn['’]t|can['’]t|couldn['’]t|mightn['’]t|mustn['’]t|needn['’]t|daren['’]t|oughtn['’]t)\b/giu;
 const FIRST_PERSON_RE =
   /\b(?:I|we|We|us|Us|our|Our|ours|Ours|ourselves|Ourselves|me|Me|my|My|mine|Mine|myself|Myself)(?!['’])\b/gu;
 
@@ -262,8 +262,25 @@ function emitMatches(
   });
 }
 
+/** "Update: What's the Latest Trend" is the title of something, not the author's sentence. */
+function isInTitle(text: string, start: number, end: number): boolean {
+  return (
+    /^(?!I['’])\p{Lu}/u.test(text.slice(start, end)) &&
+    /[\p{L},:]\s$/u.test(text.slice(0, start)) &&
+    /^\s+(?:(?:a|an|the)\s+)?\p{Lu}/u.test(text.slice(end))
+  );
+}
+
 function scanText(text: string, emit: TextEmit): void {
-  emitMatches(text, CONTRACTION_RE, USAGE_GROUP.contractions, "contraction", emit);
+  emitMatches(
+    text,
+    CONTRACTION_RE,
+    USAGE_GROUP.contractions,
+    "contraction",
+    (group, form, from, to) => {
+      if (!isInTitle(text, from, to)) emit(group, form, from, to);
+    },
+  );
   emitMatches(text, FIRST_PERSON_RE, USAGE_GROUP.firstPerson, "first-person", emit);
   emitMatches(text, PASSIVE_RE, USAGE_GROUP.passive, "passive", emit);
 }

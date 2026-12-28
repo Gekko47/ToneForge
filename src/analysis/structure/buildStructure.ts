@@ -37,6 +37,7 @@ export interface StructureDiff {
 
 const CONTAINER_NODE_TYPES: ReadonlySet<string> = new Set(["body", "section"]);
 const HEADING_LEVEL_PATTERN = /^heading\s*([1-9])$/i;
+const PARAGRAPH_MARK = /^(?:\r\n?|\n|\r?\u0007)?$/;
 const PREAMBLE_TITLE = "Preamble";
 
 function assertAnalysisWindow(fullText: string, start: number, end: number): void {
@@ -62,8 +63,10 @@ function mappedRange(node: DocumentNode, fullText: string): { start: number; end
   if (!Number.isInteger(start) || !Number.isInteger(end)) return null;
   if (start < 0 || end < start || end > fullText.length) return null;
   const text = node.text ?? "";
-  if (fullText.slice(start, end) !== text) return null;
-  return { start, end };
+  const held = fullText.slice(start, end);
+  // Word's paragraph range ends after the paragraph mark, which its text leaves out.
+  if (!held.startsWith(text) || !PARAGRAPH_MARK.test(held.slice(text.length))) return null;
+  return { start, end: start + text.length };
 }
 
 function overlapWithWindow(

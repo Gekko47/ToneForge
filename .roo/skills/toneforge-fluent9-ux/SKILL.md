@@ -10,7 +10,7 @@ clear next step, and never overstates what was checked.
 
 ## Read first
 
-- Findings list, sheet, run bar or Review selection:
+- Findings list, sheet, run bar or Selection:
   `references/findings-surface.md`, then the matching section of
   `plans/toneforge-findings-ux-spec.md` (ADR-0170).
 - Any other page: its section in `docs/ux-state-matrix.md`.
@@ -28,17 +28,17 @@ can be done next, and where focus goes. A state with no next step is unfinished.
 
 ## Building blocks
 
-| Need                               | Use                                                                                     |
-| ---------------------------------- | --------------------------------------------------------------------------------------- |
-| Theme                              | `src/taskpane/theme/FluentV9Provider.tsx`, once at the root                             |
-| Styles                             | `makeStyles` with Fluent `tokens`; semantic colours from `src/taskpane/theme/tokens.ts` |
-| Icons                              | `src/taskpane/theme/icons.ts` only                                                      |
-| Status, loading, error, disclosure | `StatusBadge`, `StatePill`, `LoadingState`, `ErrorState`, `DisclosurePanel`             |
-| Commit bar, confirmation           | `StickyActionBar`, `useConfirmDialog`                                                   |
-| Page frame and title               | `PageContainer`, `PaneHeader` in `src/taskpane/shell/`                                  |
-| Speaking an outcome                | `src/taskpane/shell/announcementContext.tsx`, the pane's one live region                |
-| Section copy                       | `src/taskpane/copy/sectionCopy.ts`                                                      |
-| Destinations                       | `src/taskpane/routes.ts`                                                                |
+| Need                                   | Use                                                                                     |
+| -------------------------------------- | --------------------------------------------------------------------------------------- |
+| Theme                                  | `src/taskpane/theme/FluentV9Provider.tsx`, once at the root                             |
+| Styles                                 | `makeStyles` with Fluent `tokens`; semantic colours from `src/taskpane/theme/tokens.ts` |
+| Icons                                  | `src/taskpane/theme/icons.ts` only                                                      |
+| Status, loading, error, disclosure     | `StatusBadge`, `LoadingState`, `ErrorState`, `DisclosurePanel`                          |
+| Icon-only button, optional explanation | `IconButton`, `explained()`                                                             |
+| Commit bar, confirmation               | `StickyActionBar`, `useConfirmDialog`                                                   |
+| Page frame and title                   | `PageContainer`, `PaneHeader` in `src/taskpane/shell/`                                  |
+| Speaking an outcome                    | `src/taskpane/shell/announcementContext.tsx`, the pane's one live region                |
+| Places, tabs and page titles           | `src/taskpane/routes.ts`                                                                |
 
 Shared components are exported from `src/taskpane/components/common/index.ts`. Check
 there and in `src/taskpane/workspace/components/` before creating one.
@@ -51,6 +51,8 @@ there and in `src/taskpane/workspace/components/` before creating one.
 - No fixed width or minimum above 200 px. `space-between` rows also wrap. Comparisons
   stack.
 - Group with space or a divider. No box inside a box. The pane is already the card.
+- Each colour has one meaning (ADR-0192), named in `meaning` in `src/taskpane/theme/tokens.ts`.
+  Use it as a bar, a word or a highlight beside text, never as a filled panel.
 - No raw colours, no new `--tf-*` tokens and no new legacy CSS (ADR-0130).
 - Text people read or act on is 14 px, labels 12 px. Targets are at least 32 px high.
 

@@ -3,7 +3,7 @@
  * does not throw away wording the author has typed.
  */
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type * as CapabilityProbeModule from "../../../src/word/capabilityProbe";
@@ -12,6 +12,7 @@ import { ConsistencyReportSchema } from "../../../src/analysis/consistency";
 import type { ConsistencyReport } from "../../../src/analysis/consistency/contracts/report";
 import { AnnouncementProvider } from "../../../src/taskpane/shell/announcementContext";
 import { createWorkspaceStore } from "../../../src/taskpane/workspace/queueStore";
+import type { ProfileAdoptionPatch } from "../../../src/taskpane/workspace/presenters/styleGroupOptions";
 import ReviewWorkspace from "../../../src/taskpane/workspace/pages/ReviewWorkspace";
 import {
   createNoProfileDocumentContext,
@@ -51,7 +52,7 @@ vi.mock("../../../src/taskpane/workspace/services/semanticService", async (impor
 
 vi.mock("../../../src/reformat", () => ({ isTrackedEditingEnabled: () => true }));
 
-function issueReport(): ConsistencyReport {
+function issueReport(names?: readonly [string, string]): ConsistencyReport {
   return ConsistencyReportSchema.parse({
     revision: "r1",
     issues: [
@@ -71,6 +72,7 @@ function issueReport(): ConsistencyReport {
           sectionRight: "Section 4.1",
         },
         reason: "Engine spotted a date disagreement.",
+        ...(names === undefined ? {} : { names }),
       },
     ],
     coverage: {
@@ -91,18 +93,21 @@ function issueReport(): ConsistencyReport {
   });
 }
 
-async function openConflict() {
+async function openConflict(
+  names?: readonly [string, string],
+  onUpdateProfile?: (patch: ProfileAdoptionPatch) => void,
+) {
   const user = userEvent.setup();
   render(
     <AnnouncementProvider>
       <ReviewWorkspace
         store={createWorkspaceStore()}
-        consistencyResult={issueReport()}
+        consistencyResult={issueReport(names)}
         onConsistencyResult={vi.fn()}
         lens="substance"
         hasProfile={false}
-        onOpenProfile={vi.fn()}
         onOpenSettings={vi.fn()}
+        {...(onUpdateProfile === undefined ? {} : { onUpdateProfile })}
       />
     </AnnouncementProvider>,
   );
@@ -149,5 +154,28 @@ describe("Substance decisions", () => {
     expect(screen.queryByRole("button", { name: "Write a replacement" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByRole("button", { name: "Write a replacement" })).toBeInTheDocument();
+  });
+
+  it("keeps the chosen name in the profile, after asking (ST-3)", async () => {
+    const update = vi.fn();
+    const user = await openConflict(["Quay Wall", "Harbour Wall"], update);
+    await user.click(screen.getByRole("button", { name: /Section 4\.1, is right/ }));
+    await user.click(await screen.findByRole("button", { name: "Always use “Harbour Wall”" }));
+    expect(update).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole("button", { name: "Update profile" }));
+
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update.mock.calls[0]?.[0]).toMatchObject({
+      path: ["language", "terminology"],
+      value: { source: "Quay Wall", replacement: "Harbour Wall" },
+      add: true,
+    });
+  });
+
+  it("says what is needed to keep a name when there is no profile", async () => {
+    const user = await openConflict(["Quay Wall", "Harbour Wall"]);
+    await user.click(screen.getByRole("button", { name: /Section 4\.1, is right/ }));
+    expect(await screen.findByRole("button", { name: "Always use “Harbour Wall”" })).toBeDisabled();
+    expect(screen.getByText("Add a profile to keep one name.")).toBeInTheDocument();
   });
 });

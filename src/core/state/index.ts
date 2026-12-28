@@ -1,6 +1,7 @@
 export {
   clearPersistedCredentials,
   createProfileRecord,
+  createProfileRecordFrom,
   loadProfileRecord,
   loadState,
   saveProfileRecord,

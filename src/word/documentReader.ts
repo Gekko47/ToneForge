@@ -5,10 +5,11 @@
  */
 
 import { runInWord } from "../shared/office/officeHelpers";
-import { supportsWordApiDesktop14 } from "../shared/office/requirements";
 import { splitParagraphs, splitSentences, countWords, hashText } from "../shared/utils/text";
 import { paragraphProtectionReason } from "../rules/protection";
-import { toAcceptAllParagraph } from "./paragraphView";
+import { placeParagraphs } from "./paragraphView";
+import { readParagraphOffsets } from "./paragraphOffsets";
+import { acceptAllText, type TextRun } from "./acceptAllText";
 import {
   DocumentSnapshotSchema,
   type DocumentSnapshot as DocumentSnapshotSchemaType,
@@ -150,6 +151,8 @@ export interface BodyTextViews {
   rawText: string;
   /** Whether the host served the accept-all view. */
   reviewed: boolean;
+  /** The tracked deletions as `rawText` offsets; absent when the host cannot say. */
+  deleted?: readonly TextRun[];
 }
 
 export async function readBodyTextViews(context: Office.Context): Promise<BodyTextViews> {
@@ -182,7 +185,10 @@ export async function readBodyTextViews(context: Office.Context): Promise<BodyTe
     await context.sync();
     // An empty reviewed text is a legitimate result, not a failure: the accept-all
     // view of a body whose every paragraph is a pending deletion is empty.
-    return { fullText: reviewedRange.value ?? "", rawText, reviewed: true };
+    // It is `body.text` less the deletions, never Word's own marks (ADR-0206).
+    const accepted = acceptAllText(reviewedRange.value ?? "", rawText);
+    if (accepted === null) return { fullText: rawText, rawText, reviewed: false };
+    return { fullText: accepted.text, rawText, reviewed: true, deleted: accepted.deleted };
   } catch {
     // The reviewed-range call, load, or sync can fail on a real host; fall back to raw text.
     return { fullText: rawText, rawText, reviewed: false };
@@ -360,7 +366,8 @@ export async function getStructuredSnapshot(
      * against the raw view, which is what `Range.set`/`Range.select` count.
      * See ADR-0144.
      */
-    const { fullText, rawText, reviewed } = await readBodyTextViews(context);
+    const views = await readBodyTextViews(context);
+    const { fullText, rawText, reviewed } = views;
     paragraphs?.load("items");
     await context.sync();
 
@@ -371,90 +378,21 @@ export async function getStructuredSnapshot(
     });
     await context.sync();
 
-    /*
-     * Paragraph offsets from the Word range API.
-     *
-     * `Paragraph.getRange("Whole")` (WordApi 1.1) returns the paragraph's own range
-     * with `start`/`end` offsets in the raw body text — the same coordinate space
-     * `Range.set`/`Range.select` count. This replaces the `indexOf` reconstruction
-     * that previously searched for each paragraph's text in `rawText`.
-     *
-     * The read is isolated per paragraph: a host that refuses `getRange` for one
-     * paragraph costs that paragraph's offsets, not the whole scan.
-     */
-    if (supportsWordApiDesktop14(context)) {
-      const rangeProxies: Array<{ start?: number; end?: number } | null> = [];
-      items.forEach((paragraph) => {
-        if (typeof paragraph.getRange !== "function") {
-          rangeProxies.push(null);
-          return;
-        }
-        try {
-          const range = paragraph.getRange("Whole");
-          range?.load?.(["start", "end"]);
-          rangeProxies.push(range);
-        } catch {
-          rangeProxies.push(null);
-        }
-      });
-      let offsetsSynced = false;
-      try {
-        await context.sync();
-        offsetsSynced = true;
-      } catch {
-        // sync failure: offsets unavailable; the loop below falls back.
-      }
-      /*
-       * A failed sync leaves every proxy unpopulated, so none of them can be
-       * trusted: skip the assignment entirely and let the `indexOf` fallback
-       * below resolve the offsets. Each read is guarded too, so one unreadable
-       * offset costs that paragraph's offsets rather than the whole scan.
-       */
-      if (offsetsSynced) {
-        items.forEach((paragraph, i) => {
-          const range = rangeProxies[i];
-          try {
-            if (range && typeof range.start === "number" && typeof range.end === "number") {
-              paragraph.startOffset = range.start;
-              paragraph.endOffset = range.end;
-            }
-          } catch {
-            // One unreadable offset costs that paragraph's offsets, not the scan.
-          }
-        });
-      }
-    }
+    const { offsets } = await readParagraphOffsets(context, items);
 
     const fromCollection = items.length > 0;
-    let analysisCursor = 0;
-    let rawCursor = 0;
+    const places = placeParagraphs(items, offsets, views);
     const nodes: DocumentNode[] = items.map((paragraph, index) => {
-      const text = typeof paragraph.text === "string" ? paragraph.text : "";
       /*
        * Two coordinate spaces, kept explicit. `sourceRange.startOffset`/
        * `endOffset` are accept-all analysis offsets so they compare directly
        * with finding/change ranges; `rawStartOffset`/`rawEndOffset` carry the
-       * raw body positions Word range APIs count, including tracked deletions.
-       * See ADR-0144.
+       * positions Word range APIs count, including tracked deletions.
+       * See ADR-0144 and ADR-0206.
        */
-      let rawStart = paragraph.startOffset;
-      let rawEnd = paragraph.endOffset;
-      if (rawStart === undefined) {
-        const startOffset = rawText.indexOf(text, rawCursor);
-        rawStart = startOffset >= 0 ? startOffset : rawCursor;
-      }
-      if (rawEnd === undefined) rawEnd = rawStart + text.length;
-      rawCursor = rawEnd;
-      const view = toAcceptAllParagraph(
-        text,
-        { fullText, rawText },
-        rawStart,
-        rawEnd,
-        analysisCursor,
-      );
+      const { rawStart, rawEnd, view } = places[index]!;
       const { startOffset, endOffset } = view;
       const node = buildParagraphNode(paragraph, index, view.text);
-      analysisCursor = Math.max(analysisCursor, endOffset);
       return {
         ...node,
         sourceRange: {

@@ -9,8 +9,9 @@ export const PRIORITY_WORDS: Readonly<Record<ReviewPriority, string>> = {
   info: "Minor",
 };
 
-export const CONFIDENCE_WORDS: Readonly<Record<Confidence, string>> = {
-  high: "Clear",
+/** Only doubt is worth a word; a badge reading "Clear" also looked like a button. */
+export const CONFIDENCE_WORDS: Readonly<Record<Confidence, string | null>> = {
+  high: null,
   moderate: "Likely",
   low: "Possible",
 };
@@ -48,8 +49,11 @@ export function orderItems(items: readonly ReviewItem[]): ReviewItem[] {
   );
 }
 
+/** Document words as people see them: Word gives a footnote mark as a control character. */
+export const readable = (text: string): string => text.replace(/(?!\s)\p{Cc}/gu, "");
+
 export function locationOf(item: ReviewItem): string {
-  if (item.location !== undefined) return item.location;
+  if (item.location !== undefined) return readable(item.location);
   const labels = [...new Set(item.passages.map((passage) => passage.label))];
   return labels.length === 0 ? "Whole document" : labels.slice(0, 2).join(" and ");
 }

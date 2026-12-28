@@ -1,7 +1,7 @@
 import React from "react";
 import { Button, makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
 import { toneForgeIcons } from "../theme/icons";
-import { routeLabel, type TaskPaneDestination } from "../routes";
+import { placeLabel, type TaskPaneDestination } from "../routes";
 
 const useStyles = makeStyles({
   root: {
@@ -16,9 +16,9 @@ const useStyles = makeStyles({
 
 export interface BreadcrumbProps {
   /**
-   * The page this control returns to, or `null` for the root.
+   * The page this one was opened from, or `null` when it was not.
    *
-   * The label is derived from the parent's entry in `ROUTES`, so a breadcrumb
+   * The label is the parent's place, so a breadcrumb
    * cannot say one thing and navigate somewhere else (ADR-0102, ADR-0137).
    */
   parent: TaskPaneDestination | null;
@@ -39,9 +39,13 @@ export function Breadcrumb({ parent, onBack, className }: BreadcrumbProps): Reac
   const BackIcon = toneForgeIcons.back;
   if (parent === null) return null;
   return (
-    <nav aria-label="Breadcrumb" className={mergeClasses(styles.root, className)}>
+    <nav
+      aria-label="Breadcrumb"
+      data-breadcrumb=""
+      className={mergeClasses(styles.root, className)}
+    >
       <Button appearance="subtle" icon={<BackIcon />} className={styles.button} onClick={onBack}>
-        {`Back to ${routeLabel(parent)}`}
+        {`Back to ${placeLabel(parent)}`}
       </Button>
     </nav>
   );

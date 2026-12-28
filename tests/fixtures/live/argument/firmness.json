@@ -1,0 +1,132 @@
+{
+  "text": "firmness.txt",
+  "context": "firmness",
+  "synthetic": true,
+  "benign": false,
+  "annotators": ["Written with its marks"],
+  "date": "2026-12-26",
+  "approval": {
+    "by": "Invented text about nobody",
+    "date": "2026-12-26",
+    "providers": ["openrouter"]
+  },
+  "expected": [
+    {
+      "engine": "substance",
+      "category": "strength",
+      "severity": "medium",
+      "passages": [
+        "The bearing was worn before the voyage.",
+        "The bearing may well have been worn before the voyage."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "strength",
+      "severity": "medium",
+      "passages": [
+        "The net fouled the propeller.",
+        "One explanation is that the net fouled the propeller."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "strength",
+      "severity": "medium",
+      "passages": [
+        "The hatch had been left open.",
+        "I cannot exclude the possibility that the hatch was left open."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "strength",
+      "severity": "medium",
+      "passages": ["The crew misread the chart.", "On balance I think the crew misread the chart."]
+    },
+    {
+      "engine": "substance",
+      "category": "strength",
+      "severity": "medium",
+      "passages": ["The paint is the original coat.", "The paint could be the original coat."]
+    },
+    {
+      "engine": "substance",
+      "category": "strength",
+      "severity": "medium",
+      "passages": ["The valve stuck.", "It is more likely than not that the valve stuck."]
+    },
+    {
+      "engine": "substance",
+      "category": "strength",
+      "severity": "medium",
+      "passages": [
+        "The accident was caused by a failed weld.",
+        "The evidence points towards a failed weld, though I am not certain."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "strength",
+      "severity": "medium",
+      "passages": ["The lookout was tired.", "Perhaps the lookout was tired."]
+    },
+    {
+      "engine": "substance",
+      "category": "strength",
+      "severity": "medium",
+      "passages": [
+        "I find that the ballast had shifted.",
+        "My tentative view is that the ballast had shifted."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "strength",
+      "severity": "medium",
+      "passages": ["The anchor dragged.", "There is a real chance that the anchor dragged."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["I find that the ballast had shifted."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["I conclude that the engine overheated."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["On balance I think the crew misread the chart."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["The evidence points towards a failed weld, though I am not certain."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["My tentative view is that the ballast had shifted."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["I am sure that the radio was switched off."]
+    },
+    {
+      "engine": "substance",
+      "category": "noBasis",
+      "severity": "medium",
+      "passages": ["In my opinion the engine overheated."]
+    }
+  ]
+}

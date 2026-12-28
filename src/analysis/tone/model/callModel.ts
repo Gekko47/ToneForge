@@ -3,7 +3,13 @@
  * caller cancellation. The provider arrives already scheduled, so each attempt
  * takes its own permit and backoff holds none.
  */
-import { LlmError, type LlmProvider, type LlmResponse } from "../../../ai/providers/LlmProvider";
+import {
+  LlmError,
+  type LlmProvider,
+  type LlmResponse,
+  type TypedQuestion,
+} from "../../../ai/providers/LlmProvider";
+import { slowProvider } from "../../../ai/providers/requestTimeout";
 import { withRetry } from "../../../ai/providers/retry";
 import { startWithProviderCall } from "../../../shared/utils/providerCallScheduler";
 import { TONE_MAX_RETRIES } from "../constants";
@@ -19,8 +25,10 @@ export interface ModelCallOptions {
 
 export interface ModelCallRequest {
   readonly prompt: string;
-  readonly systemPrompt: string;
-  readonly maxTokens: number;
+  readonly systemPrompt?: string;
+  readonly maxTokens?: number;
+  /** For a decision model: what to answer about `prompt`. */
+  readonly questions?: Readonly<Record<string, TypedQuestion>>;
 }
 
 export function toneAbortError(): DOMException {
@@ -32,12 +40,12 @@ async function attempt(options: ModelCallOptions, request: ModelCallRequest): Pr
   const onAbort = (): void => controller.abort(options.signal?.reason);
   options.signal?.addEventListener("abort", onAbort, { once: true });
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const sent = { ...request, temperature: 0, signal: controller.signal };
+  const sent = { ...request, jsonObject: true, temperature: 0, signal: controller.signal };
   const timeout = new Promise<never>((_resolve, reject) => {
     startWithProviderCall(options.provider, sent, () => {
       timer = setTimeout(() => {
         const error = new LlmError(
-          `Provider timed out after ${options.stageTimeoutMs}ms`,
+          slowProvider(options.stageTimeoutMs),
           options.provider.name,
           true,
         );
@@ -66,11 +74,4 @@ export async function callToneModel(
     isRetryable: (error) => error instanceof LlmError && error.retryable,
     ...(options.signal === undefined ? {} : { signal: options.signal }),
   });
-}
-
-/** A response that used its whole budget, or stopped mid-object. */
-export function looksTruncated(response: LlmResponse, maxTokens: number): boolean {
-  if ((response.usage?.outputTokens ?? 0) >= maxTokens) return true;
-  const body = response.text.trim().replace(/`+$/, "").trim();
-  return body.length > 0 && body.includes("{") && !body.endsWith("}");
 }

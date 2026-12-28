@@ -215,6 +215,8 @@ describe("variant snapshot budget", () => {
     expect(pruneStyleProfileVariants({ abbreviations: {} })).toBeUndefined();
     expect(resolveVariants({ variants: {} }).abbreviations).toEqual({
       internalConsistency: true,
+      firstUse: true,
+      known: [],
     });
     expect(
       writeVariantValue(

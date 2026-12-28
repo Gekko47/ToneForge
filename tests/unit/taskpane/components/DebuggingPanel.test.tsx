@@ -1,6 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createRecord } from "../../../../src/core/domain/ProfileRecord";
+import { createEmptyProfile } from "../../../../src/core/domain/StyleProfile";
 import DebuggingPanel from "../../../../src/taskpane/components/DebuggingPanel";
 import { AnnouncementProvider } from "../../../../src/taskpane/shell/announcementContext";
 
@@ -36,11 +38,22 @@ vi.mock("../../../../src/taskpane/settings/providerComposition", () => ({
   isDecisionRoleConfigured: mocks.isDecisionRoleConfigured,
 }));
 
+const PROFILE_ID = "3f1c8f2e-6f2a-4a3f-9a5e-2f0a1b2c3d4e";
+const NOW = "2026-01-01T00:00:00.000Z";
+
 /** A state with nothing standing in the way, so only the asked-for note shows. */
 function healthyState(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     settings: { autoScan: true, semanticOptIn: true, decisionFallbackPolicy: "unresolved" },
-    activeSemanticProfileId: "rec-1",
+    activeProfileId: PROFILE_ID,
+    profileRecords: {
+      [PROFILE_ID]: createRecord(
+        PROFILE_ID,
+        "Voice",
+        NOW,
+        createEmptyProfile("Voice", 1, "semantic"),
+      ),
+    },
     providerConnections: {},
     llmRoleBindings: {},
     ...overrides,
@@ -56,14 +69,14 @@ beforeEach(() => {
 describe("DebuggingPanel", () => {
   it("shows the situation the user is actually in", () => {
     mocks.isTrackedEditingEnabled.mockReturnValue(false);
-    render(<DebuggingPanel onBack={vi.fn()} />);
+    render(<DebuggingPanel />);
 
-    expect(screen.getByText(/apply is refused/i)).toBeInTheDocument();
+    expect(screen.getByText(/will not change the document/i)).toBeInTheDocument();
     expect(screen.queryByText(/findings stop updating/i)).not.toBeInTheDocument();
   });
 
   it("says plainly when nothing is standing in the way", () => {
-    render(<DebuggingPanel onBack={vi.fn()} />);
+    render(<DebuggingPanel />);
     expect(screen.getByText(/nothing is currently standing in the way/i)).toBeInTheDocument();
   });
 
@@ -71,17 +84,14 @@ describe("DebuggingPanel", () => {
     // The remedy text explains; the target tells you where to act. Without the
     // target the note is advice rather than a step.
     mocks.isTrackedEditingEnabled.mockReturnValue(false);
-    render(<DebuggingPanel onBack={vi.fn()} />);
+    render(<DebuggingPanel />);
 
-    expect(screen.getByText(/Allow ToneForge to apply tracked changes/i)).toBeInTheDocument();
+    expect(screen.getByText(/Let ToneForge change the document/i)).toBeInTheDocument();
   });
 
   it("reports an Accept blocked by the review gate", () => {
     render(
-      <DebuggingPanel
-        onBack={vi.fn()}
-        acceptBlocker="Coverage is incomplete. Re-scan the document before applying changes."
-      />,
+      <DebuggingPanel acceptBlocker="Coverage is incomplete. Re-scan the document before applying changes." />,
     );
 
     expect(screen.getByText(/Accept is unavailable/i)).toBeInTheDocument();
@@ -91,7 +101,7 @@ describe("DebuggingPanel", () => {
   });
 
   it("does not report the Accept blocker when the gate allows Accept", () => {
-    render(<DebuggingPanel onBack={vi.fn()} acceptBlocker={null} />);
+    render(<DebuggingPanel acceptBlocker={null} />);
     expect(screen.queryByText(/Accept is unavailable/i)).not.toBeInTheDocument();
   });
 
@@ -102,16 +112,17 @@ describe("DebuggingPanel", () => {
     mocks.prepareReformatHost.mockResolvedValue({ supportsRevisions: true });
     const { container } = render(
       <AnnouncementProvider>
-        <DebuggingPanel onBack={vi.fn()} />
+        <DebuggingPanel />
       </AnnouncementProvider>,
     );
 
-    await userEvent.click(screen.getByRole("button", { name: /probe word capabilities/i }));
+    await userEvent.click(screen.getByRole("button", { name: /check what word supports/i }));
     await waitFor(() =>
       expect(container.querySelectorAll('[aria-live="polite"], [role="status"]')).toHaveLength(1),
     );
-    await userEvent.click(screen.getByRole("button", { name: /diagnose office runtime/i }));
-    await waitFor(() => expect(container.querySelectorAll("pre")).toHaveLength(2));
+    await userEvent.click(screen.getByRole("button", { name: /check office/i }));
+    await waitFor(() => expect(container.querySelectorAll("pre")).toHaveLength(1));
+    expect(screen.getByRole("list", { name: "What this version of Word supports" })).toBeVisible();
 
     expect(container.querySelectorAll('[aria-live="polite"], [role="status"]')).toHaveLength(1);
   });
@@ -125,19 +136,19 @@ describe("DebuggingPanel", () => {
     mocks.prepareReformatHost.mockResolvedValue({ supportsRevisions: true });
     const { container } = render(
       <AnnouncementProvider>
-        <DebuggingPanel onBack={vi.fn()} />
+        <DebuggingPanel />
       </AnnouncementProvider>,
     );
 
-    await userEvent.click(screen.getByRole("button", { name: /probe word capabilities/i }));
-    await waitFor(() => expect(container.querySelectorAll("pre")).toHaveLength(1));
+    await userEvent.click(screen.getByRole("button", { name: /check what word supports/i }));
+    expect(await screen.findByText("Revisions: yes")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: /copy diagnostics/i }));
+    await userEvent.click(screen.getByRole("button", { name: /copy results/i }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     await waitFor(
       () =>
         expect(document.querySelector('[data-shell-announcement="true"]')).toHaveTextContent(
-          /diagnostics copied to the clipboard/i,
+          /results copied/i,
         ),
       { timeout: 3000 },
     );
@@ -153,18 +164,18 @@ describe("DebuggingPanel", () => {
     mocks.prepareReformatHost.mockResolvedValue({ supportsRevisions: true });
     render(
       <AnnouncementProvider>
-        <DebuggingPanel onBack={vi.fn()} />
+        <DebuggingPanel />
       </AnnouncementProvider>,
     );
     const status = document.querySelector('[data-shell-announcement="true"]');
 
-    await userEvent.click(screen.getByRole("button", { name: /probe word capabilities/i }));
-    await waitFor(() => expect(status).toHaveTextContent(/capability probe finished/i), {
+    await userEvent.click(screen.getByRole("button", { name: /check what word supports/i }));
+    await waitFor(() => expect(status).toHaveTextContent(/word was checked/i), {
       timeout: 3000,
     });
 
-    await userEvent.click(screen.getByRole("button", { name: /diagnose office runtime/i }));
-    await waitFor(() => expect(status).toHaveTextContent(/office runtime diagnosis finished/i), {
+    await userEvent.click(screen.getByRole("button", { name: /check office/i }));
+    await waitFor(() => expect(status).toHaveTextContent(/office was checked/i), {
       timeout: 3000,
     });
   });
@@ -177,12 +188,10 @@ describe("DebuggingPanel", () => {
         settings: { autoScan: true, semanticOptIn: false, decisionFallbackPolicy: "unresolved" },
       }),
     );
-    render(<DebuggingPanel onBack={vi.fn()} />);
+    render(<DebuggingPanel />);
 
-    expect(
-      screen.getByText(/sending your text to a provider is switched off/i),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Allow semantic analysis/i)).toBeInTheDocument();
+    expect(screen.getByText(/not allowed to send your text/i)).toBeInTheDocument();
+    expect(screen.getByText(/Allow Selection/i)).toBeInTheDocument();
   });
 
   it("reports unresolved comparisons when no decision model is bound", () => {
@@ -196,7 +205,6 @@ describe("DebuggingPanel", () => {
 
     render(
       <DebuggingPanel
-        onBack={vi.fn()}
         consistency={{
           usedModel: true,
           complete: true,
@@ -207,13 +215,12 @@ describe("DebuggingPanel", () => {
       />,
     );
 
-    expect(screen.getByText(/left some comparisons unresolved/i)).toBeInTheDocument();
+    expect(screen.getByText(/left some conflicts unclear/i)).toBeInTheDocument();
   });
 
   it("reports a parse failure when the decision model returns unreadable output", () => {
     render(
       <DebuggingPanel
-        onBack={vi.fn()}
         consistency={{
           usedModel: true,
           complete: true,
@@ -230,7 +237,6 @@ describe("DebuggingPanel", () => {
   it("says nothing about the decision role when the run left nothing unresolved", () => {
     render(
       <DebuggingPanel
-        onBack={vi.fn()}
         consistency={{
           usedModel: true,
           complete: true,
@@ -241,7 +247,7 @@ describe("DebuggingPanel", () => {
       />,
     );
 
-    expect(screen.queryByText(/left some comparisons unresolved/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/left some conflicts unclear/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/answers could not be read/i)).not.toBeInTheDocument();
   });
 });

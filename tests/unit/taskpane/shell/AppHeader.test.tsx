@@ -22,13 +22,13 @@ describe("AppHeader", () => {
 
     await user.click(trigger);
     const navigation = screen.getByRole("navigation", { name: "Task pane navigation" });
-    expect(within(navigation).getByRole("button", { name: "Style" })).toHaveAttribute(
+    expect(within(navigation).getByRole("button", { name: "Full review" })).toHaveAttribute(
       "aria-current",
       "page",
     );
     expect(trigger).toHaveAttribute("aria-expanded", "true");
 
-    await user.click(within(navigation).getByRole("button", { name: "AI providers and features" }));
+    await user.click(within(navigation).getByRole("button", { name: "Settings" }));
     expect(onNavigate).toHaveBeenCalledWith("llm-settings");
     await vi.waitFor(() => expect(trigger).toHaveAttribute("aria-expanded", "false"));
   });
@@ -105,132 +105,35 @@ describe("AppHeader", () => {
     });
   });
 
-  /*
-   * The two semantic destinations, and what they mean for the ribbon.
-   *
-   * D10: one command, `ToneForgeSemantic`, opening Semantic Review. Style is a
-   * second *pane* destination reached from here and from the Review page, not a
-   * second ribbon button — `duplicateNavigationTargets()` in
-   * `commands.test.ts` is what enforces the one-command half of that, and this
-   * is what enforces the two-destination half.
-   */
-  describe("the semantic destinations", () => {
-    it("offers both, and each navigates to its own page", async () => {
-      const user = userEvent.setup();
-      const onNavigate = vi.fn();
-      const { rerender } = render(
-        <AppHeader
-          activePage="semantic-review"
-          onNavigate={onNavigate}
-          paneHeader={<PaneHeader title="Review selection" />}
-        />,
-      );
+  it("lists the four places and nothing else", async () => {
+    render(<AppHeader activePage="semantic-style" onNavigate={vi.fn()} paneHeader={null} />);
 
-      await user.click(screen.getByRole("button", { name: "Open navigation" }));
-      const navigation = screen.getByRole("navigation", { name: "Task pane navigation" });
-      // The drawer is a `<nav>`, so the breadcrumb on the page is not a second
-      // match for this query.
-      expect(within(navigation).getByRole("button", { name: "Review selection" })).toHaveAttribute(
-        "aria-current",
-        "page",
-      );
-      await user.click(within(navigation).getByRole("button", { name: "Tone profile" }));
-      expect(onNavigate).toHaveBeenCalledWith("semantic-style");
+    await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+    const menu = screen.getByRole("navigation", { name: "Task pane navigation" });
+    const entries = within(menu).getAllByRole("button");
+    expect(entries.map((entry) => entry.textContent)).toEqual([
+      "Full review",
+      "Selection",
+      "Profile",
+      "Settings",
+    ]);
+    // A tab inside a place marks its place.
+    expect(entries.filter((entry) => entry.hasAttribute("aria-current"))).toEqual([entries[2]]);
+  });
 
-      // And the style page is a destination in its own right, not a mode of the
-      // review page — otherwise `aria-current` would never be able to mark it.
-      rerender(
-        <AppHeader
-          activePage="semantic-style"
-          onNavigate={onNavigate}
-          paneHeader={<PaneHeader title="Tone profile" />}
-        />,
-      );
-      await user.click(screen.getByRole("button", { name: "Open navigation" }));
-      const again = screen.getByRole("navigation", { name: "Task pane navigation" });
-      expect(within(again).getByRole("button", { name: "Tone profile" })).toHaveAttribute(
-        "aria-current",
-        "page",
-      );
-    });
+  it("shows the tabs of Profile and Settings, and only there", async () => {
+    const onNavigate = vi.fn();
+    const { rerender } = render(<AppHeader activePage="profile" onNavigate={onNavigate} />);
 
-    it("groups the three lens entries together and the two profiles together", async () => {
-      const user = userEvent.setup();
-      render(
-        <AppHeader
-          activePage="review"
-          onNavigate={vi.fn()}
-          paneHeader={<PaneHeader title="Style" />}
-        />,
-      );
+    expect(screen.getAllByRole("tab").map((tab) => tab.getAttribute("value"))).toEqual([
+      "profile",
+      "semantic-style",
+      "governance-policy",
+    ]);
+    await userEvent.click(screen.getByRole("tab", { name: "Protection" }));
+    expect(onNavigate).toHaveBeenCalledWith("governance-policy");
 
-      await user.click(screen.getByRole("button", { name: "Open navigation" }));
-      const navigation = screen.getByRole("navigation", { name: "Task pane navigation" });
-
-      // The unified IA (spec §6.1): the three lens entries are primary and sit
-      // under Review; the two profile editors are secondary and sit under Styles.
-      const reviewGroup = within(navigation).getByRole("group", { name: "Review" });
-      expect(within(reviewGroup).getByRole("button", { name: "Style" })).toBeInTheDocument();
-      expect(within(reviewGroup).getByRole("button", { name: "Substance" })).toBeInTheDocument();
-      expect(
-        within(reviewGroup).getByRole("button", { name: "Review selection" }),
-      ).toBeInTheDocument();
-
-      const stylesGroup = within(navigation).getByRole("group", { name: "Styles" });
-      expect(
-        within(stylesGroup).getByRole("button", { name: "Style profile" }),
-      ).toBeInTheDocument();
-      expect(within(stylesGroup).getByRole("button", { name: "Tone profile" })).toBeInTheDocument();
-    });
-
-    it("uses plain-language labels while keeping the keys stable", async () => {
-      const user = userEvent.setup();
-      const onNavigate = vi.fn();
-      render(
-        <AppHeader
-          activePage="review"
-          onNavigate={onNavigate}
-          paneHeader={<PaneHeader title="Style" />}
-        />,
-      );
-
-      await user.click(screen.getByRole("button", { name: "Open navigation" }));
-      const navigation = screen.getByRole("navigation", { name: "Task pane navigation" });
-
-      // The label changed; the key did not, so the ribbon arrival mapping and
-      // the persisted page keep working (ADR-0131).
-      expect(within(navigation).queryByRole("button", { name: "Deterministic Style" })).toBeNull();
-      expect(within(navigation).queryByRole("button", { name: "Governance Policy" })).toBeNull();
-
-      await user.click(within(navigation).getByRole("button", { name: "Style profile" }));
-      expect(onNavigate).toHaveBeenCalledWith("profile");
-      await user.click(screen.getByRole("button", { name: "Open navigation" }));
-      await user.click(
-        within(screen.getByRole("navigation", { name: "Task pane navigation" })).getByRole(
-          "button",
-          {
-            name: "Governance",
-          },
-        ),
-      );
-      expect(onNavigate).toHaveBeenCalledWith("governance-policy");
-    });
-
-    it("no longer offers the single 'Semantic' page the split replaced", async () => {
-      const user = userEvent.setup();
-      render(
-        <AppHeader
-          activePage="review"
-          onNavigate={vi.fn()}
-          paneHeader={<PaneHeader title="Deterministic Review" />}
-        />,
-      );
-
-      await user.click(screen.getByRole("button", { name: "Open navigation" }));
-      const navigation = screen.getByRole("navigation", { name: "Task pane navigation" });
-      // A name that now means nothing is worse than no name: it is a destination
-      // the pane cannot open.
-      expect(within(navigation).queryByRole("button", { name: "Semantic" })).toBeNull();
-    });
+    rerender(<AppHeader activePage="workspace" onNavigate={onNavigate} />);
+    expect(screen.queryByRole("tab")).toBeNull();
   });
 });

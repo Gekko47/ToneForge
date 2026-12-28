@@ -26,6 +26,7 @@ import {
   writeVariantValue,
   type StyleProfileVariants,
 } from "../../core/domain/StyleProfileVariants";
+import { explained } from "./common/explained";
 import {
   VARIANT_SETTING_DESCRIPTORS,
   type VariantSettingDescriptor,
@@ -42,10 +43,6 @@ const useStyles = makeStyles({
     display: "flex",
     flexDirection: "column",
     gap: tokens.spacingVerticalM,
-    marginTop: tokens.spacingVerticalL,
-  },
-  heading: {
-    margin: 0,
   },
 });
 
@@ -67,7 +64,7 @@ function ToggleSetting({
   const current = readVariantValue(value, descriptor);
   const checked = typeof current === "boolean" ? current : descriptor.defaultValue;
   return (
-    <Field label={descriptor.label} hint={descriptor.help}>
+    <Field label={explained(descriptor.label, descriptor.help)}>
       <Switch
         aria-label={descriptor.label}
         checked={checked}
@@ -91,7 +88,7 @@ function SelectSetting({
   const selectedLabel =
     descriptor.options.find((option) => option.value === selectedValue)?.label ?? selectedValue;
   return (
-    <Field label={descriptor.label} hint={descriptor.help}>
+    <Field label={explained(descriptor.label, descriptor.help)}>
       <Dropdown
         aria-label={descriptor.label}
         value={selectedLabel}
@@ -150,16 +147,14 @@ function PreferenceMapSetting({
 }): React.ReactNode {
   const current = readVariantPreferenceMap(value, descriptor);
   return (
-    <Field label={descriptor.label} hint={descriptor.help}>
-      <div>
-        {descriptor.families.map((family) => {
-          const selected = current[family.value] ?? descriptor.defaultValue;
-          const selectedLabel =
-            selected === "a" ? "First form" : selected === "b" ? "Second form" : "Unspecified";
-          return (
+    <>
+      {descriptor.families.map((family) => {
+        const selected = current[family.value] ?? descriptor.defaultValue;
+        const { a, b } = family;
+        const selectedLabel = selected === "a" ? a : selected === "b" ? b : "Not set";
+        return (
+          <Field key={family.value} label={family.label}>
             <Dropdown
-              key={family.value}
-              aria-label={`Preferred spelling: ${family.label}`}
               value={selectedLabel}
               selectedOptions={[selected]}
               onOptionSelect={(_event, data) => {
@@ -169,14 +164,14 @@ function PreferenceMapSetting({
                 }
               }}
             >
-              <Option value="">Unspecified</Option>
-              <Option value="a">First form</Option>
-              <Option value="b">Second form</Option>
+              <Option value="">Not set</Option>
+              <Option value="a">{a}</Option>
+              <Option value="b">{b}</Option>
             </Dropdown>
-          );
-        })}
-      </div>
-    </Field>
+          </Field>
+        );
+      })}
+    </>
   );
 }
 
@@ -188,10 +183,7 @@ export default function StyleVariantSettings({
   const styles = useStyles();
   if (descriptors.length === 0) return null;
   return (
-    <section className={styles.root} aria-labelledby="style-variant-settings-heading">
-      <h2 id="style-variant-settings-heading" className={styles.heading}>
-        Variants
-      </h2>
+    <div className={styles.root}>
       {descriptors.map((descriptor) => {
         if (descriptor.control === "toggle") {
           return (
@@ -232,6 +224,6 @@ export default function StyleVariantSettings({
           />
         );
       })}
-    </section>
+    </div>
   );
 }

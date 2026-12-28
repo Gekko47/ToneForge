@@ -13,12 +13,36 @@ import { findNumberVariantIssues } from "../../../rules/variants/numberDateVaria
 import { findCapitalisationVariantIssues } from "../../../rules/variants/capitalisation";
 import { findAbbreviationVariantIssues } from "../../../rules/variants/abbreviations";
 import { findCitationVariantIssues } from "../../../rules/variants/citationVariants";
+import { findNameVariantIssues } from "../../../rules/variants/nameForms";
 import { findUsageConventionIssues } from "../../../rules/variants/usageConventions";
 import { findSpellingVariantIssues } from "../../../rules/variants/spelling/findSpellingVariants";
 import {
   findSerialCommaVariantIssues,
   findTypographyVariantIssues,
 } from "../../../rules/variants/typographyVariants";
+
+/** Every setting the variant families read (sparse optional sections). */
+export const VARIANT_PROFILE_PATHS = [
+  "variants.units.internalConsistency",
+  "variants.units.systemMix",
+  "variants.numbers.internalConsistency",
+  "variants.punctuation.serialComma",
+  "variants.capitalisation.internalConsistency",
+  "variants.abbreviations.internalConsistency",
+  "variants.abbreviations.firstUse",
+  "variants.abbreviations.known",
+  "variants.spelling.internalConsistency",
+  "variants.spelling.enforceLocale",
+  "variants.spelling.exceptions",
+  "variants.spelling.preferred",
+  "variants.citation.style",
+  "variants.citation.internalConsistency",
+  "variants.usage.contractions",
+  "variants.usage.firstPerson",
+  "variants.usage.fragmentsInLists",
+  "variants.usage.passive",
+  "variants.names.internalConsistency",
+] as const;
 
 export const VARIANT_RULES: readonly DeterministicRule[] = [
   {
@@ -174,5 +198,19 @@ export const VARIANT_RULES: readonly DeterministicRule[] = [
     correctable: false,
     analyze: (ruleContext) =>
       findUsageConventionIssues(ruleContext) as unknown as DeterministicFinding[],
+  },
+  {
+    id: "language/variantNames",
+    group: "language",
+    scope: "text",
+    category: "language.variant.names",
+    emits: ["language.variant.names"],
+    filterCategories: ["language.variant.names"],
+    profilePaths: ["variants.names.internalConsistency"],
+    requiresProfile: false,
+    classification: "possible_inconsistency",
+    correctable: false,
+    analyze: (ruleContext) =>
+      findNameVariantIssues(ruleContext, VARIANT_SCANNERS) as unknown as DeterministicFinding[],
   },
 ];

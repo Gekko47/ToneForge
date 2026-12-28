@@ -6,6 +6,7 @@
  * so changing route changes the lens without remounting anything.
  */
 import React from "react";
+import FirstRunTips from "../components/FirstRunTips";
 import type { TaskPaneDestination } from "../routes";
 import { useWorkspaceContext } from "./WorkspaceStoreProvider";
 import ReviewWorkspace, { type WorkspaceLens } from "./pages/ReviewWorkspace";
@@ -15,7 +16,6 @@ export interface WorkspaceRouteProps {
   page: TaskPaneDestination;
   hasProfile: boolean;
   onNavigate: (destination: TaskPaneDestination) => void;
-  onOpenProfile: () => void;
   onOpenSettings: () => void;
   onUpdateProfile?: (patch: ProfileAdoptionPatch) => void | Promise<void>;
 }
@@ -38,33 +38,34 @@ export default function WorkspaceRoute({
   page,
   hasProfile,
   onNavigate,
-  onOpenProfile,
   onOpenSettings,
   onUpdateProfile,
 }: WorkspaceRouteProps): React.ReactNode {
   const context = useWorkspaceContext();
   return (
-    <ReviewWorkspace
-      store={context.store}
-      consistencyResult={context.consistencyResult}
-      onConsistencyResult={context.setConsistencyResult}
-      toneResult={context.toneResult}
-      onToneResult={context.setToneResult}
-      lens={lensFor(page)}
-      onLensChange={(lens) => onNavigate(LENS_ROUTES[lens])}
-      styleScan={{
-        scan: context.styleScan,
-        setScan: context.setStyleScan,
-        request: context.scanRequest,
-      }}
-      contentSignal={context.contentSignal}
-      aiRun={context.aiRun}
-      onAiRun={context.setAiRun}
-      onSummary={context.setWorkspaceSummary}
-      hasProfile={hasProfile}
-      onOpenProfile={onOpenProfile}
-      onOpenSettings={onOpenSettings}
-      {...(onUpdateProfile === undefined ? {} : { onUpdateProfile })}
-    />
+    <>
+      {context.workspaceSummary?.sheetOpen === true ? null : <FirstRunTips />}
+      <ReviewWorkspace
+        store={context.store}
+        consistencyResult={context.consistencyResult}
+        onConsistencyResult={context.setConsistencyResult}
+        toneResult={context.toneResult}
+        onToneResult={context.setToneResult}
+        lens={lensFor(page)}
+        onLensChange={(lens) => onNavigate(LENS_ROUTES[lens])}
+        styleScan={{
+          scan: context.styleScan,
+          setScan: context.setStyleScan,
+          request: context.scanRequest,
+        }}
+        contentSignal={context.contentSignal}
+        aiRun={context.aiRun}
+        onAiRun={context.setAiRun}
+        onSummary={context.setWorkspaceSummary}
+        hasProfile={hasProfile}
+        onOpenSettings={onOpenSettings}
+        {...(onUpdateProfile === undefined ? {} : { onUpdateProfile })}
+      />
+    </>
   );
 }

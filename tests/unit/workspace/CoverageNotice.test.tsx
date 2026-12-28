@@ -41,4 +41,10 @@ describe("CoverageNotice", () => {
     expect(screen.getByText("Examined 0 of 0 parts.")).toBeInTheDocument();
     expect(screen.getByText("Everything in scope was examined.")).toBeInTheDocument();
   });
+
+  it("never calls an unread document examined", () => {
+    render(<CoverageNotice examined={0} total={12} />);
+    expect(screen.getByText("Examined 0 of 12 parts.")).toBeInTheDocument();
+    expect(screen.queryByText("Everything in scope was examined.")).toBeNull();
+  });
 });

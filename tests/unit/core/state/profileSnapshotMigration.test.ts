@@ -93,7 +93,7 @@ describe("state v17 profile snapshot migration", () => {
     const id = newProfileId();
     const result = migrate(v16State(id, wholeRecord(id)));
     expect(result.version).toBe(CURRENT_STATE_VERSION);
-    expect(CURRENT_STATE_VERSION).toBe(17);
+    expect(CURRENT_STATE_VERSION).toBe(18);
     const record = result.profileRecords[id];
     if (!record) throw new Error("expected the migrated record");
     expectRecordContent(record);
@@ -105,7 +105,7 @@ describe("state v17 profile snapshot migration", () => {
     const id = newProfileId();
     const v15 = { ...v16State(id, wholeRecord(id)), version: 15 };
     const result = migrate(v15);
-    expect(result.version).toBe(17);
+    expect(result.version).toBe(18);
     const record = result.profileRecords[id];
     if (!record) throw new Error("expected the migrated record");
     expectRecordContent(record);
@@ -119,10 +119,11 @@ describe("state v17 profile snapshot migration", () => {
     const result = migrate({
       ...v16State(id, wholeRecord(id, "semantic")),
       version: 13,
+      profileRecords: {},
       semanticProfileRecords: { [id]: wholeRecord(id, "semantic") },
     });
-    expect(result.version).toBe(17);
-    const record = result.semanticProfileRecords[id];
+    expect(result.version).toBe(18);
+    const record = result.profileRecords[id];
     if (!record) throw new Error("expected the migrated semantic record");
     expect(record.kind).toBe("semantic");
     expectRecordContent(record);
@@ -140,7 +141,7 @@ describe("state v17 profile snapshot migration", () => {
       activeProfileId: profile.id,
       settings: {},
     });
-    expect(result.version).toBe(17);
+    expect(result.version).toBe(18);
     const record = result.profileRecords[profile.id];
     if (!record) throw new Error("expected the migrated legacy record");
     expect(materialiseProfile(record, record.published[0]!.profile).name).toBe("Legacy approved");
@@ -151,14 +152,14 @@ describe("state v17 profile snapshot migration", () => {
     expect(record.revisions[0]!.profile).not.toHaveProperty("variants");
   });
 
-  it("is idempotent on a stored v17 payload", () => {
+  it("is idempotent on a stored payload", () => {
     const id = newProfileId();
     const once = migrate(v16State(id, wholeRecord(id)));
     const twice = migrate(JSON.parse(JSON.stringify(once)));
     expect(twice).toEqual(once);
   });
 
-  it("loads a v16 legacy storage payload into v17 and purges the old key", () => {
+  it("loads a v16 legacy storage payload into the current version and purges the old key", () => {
     (globalThis as { Office?: unknown }).Office = undefined;
     window.localStorage.clear();
     const id = newProfileId();
@@ -168,16 +169,16 @@ describe("state v17 profile snapshot migration", () => {
     );
 
     const loaded = loadState();
-    expect(loaded.version).toBe(17);
+    expect(loaded.version).toBe(18);
     const record = loaded.profileRecords[id];
     if (!record) throw new Error("expected the migrated record");
     expectRecordContent(record);
     expect(window.localStorage.getItem("ToneForge.State.v16")).toBeNull();
-    const stored = JSON.parse(window.localStorage.getItem("ToneForge.State.v17") ?? "{}") as {
+    const stored = JSON.parse(window.localStorage.getItem("ToneForge.State.v18") ?? "{}") as {
       version?: number;
       profileRecords?: Record<string, unknown>;
     };
-    expect(stored.version).toBe(17);
+    expect(stored.version).toBe(18);
     expect(stored.profileRecords?.[id]).toBeDefined();
     expect(loadState()).toEqual(loaded);
   });
@@ -190,7 +191,7 @@ describe("state v17 profile snapshot migration", () => {
       ...v16State(id, record),
       version: 17,
     });
-    expect(result.version).toBe(17);
+    expect(result.version).toBe(18);
     expect(result.profileRecords[id]?.baseProfile?.name).toBe("House");
     expect(result.profileRecords[id]?.baseProfile?.variants).toEqual(base.variants);
     expect(result.profileRecords[id]?.revisions[0]?.profile).toHaveProperty("baseHash");

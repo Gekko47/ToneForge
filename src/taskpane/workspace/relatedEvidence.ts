@@ -1,7 +1,7 @@
 /** Turn queue items into linkable evidence, and links back into card chips. */
 import type { RelatedEvidence, RelatedLink } from "../../analysis/combined/relatedFindings";
 import type { ConsistencyIssue } from "../../analysis/consistency/contracts/report";
-import type { ReviewItem } from "./reviewItem";
+import { isScanned, type ReviewItem } from "./reviewItem";
 import { ENGINE_LABELS } from "./statuses";
 
 const STYLE_TAGS = ["spelling", "abbreviation", "units", "terminology"] as const;
@@ -32,7 +32,7 @@ export type NodeLocator = (offset: number | undefined, quote: string) => string 
  */
 function passagesOf(item: ReviewItem, nodeAt: NodeLocator): RelatedEvidence["passages"] {
   return item.passages.map(({ locator, excerpt }) =>
-    item.engine === "substance"
+    item.engine === "substance" && !isScanned(item)
       ? { nodeId: nodeAt(locator.startOffset, excerpt), excerpt }
       : { nodeId: locator.nodeId, start: locator.startOffset, excerpt },
   );

@@ -31,6 +31,7 @@ export const SUPPORTED_NODE_TYPES: ReadonlySet<string> = new Set([
   "heading",
   "caption",
   "paragraph",
+  "listItem",
 ] satisfies readonly string[]);
 
 export const REFERENCE_KINDS: readonly TargetKind[] = [
@@ -55,9 +56,12 @@ export const KIND_NOUNS: Readonly<Record<TargetKind, string>> = {
 const APPENDIX_HEADING_RE = /^(\s*)Appendix\s+([A-Za-z]|\d+)(?=[\s.:)\-\u2013\u2014]|$)/iu;
 const SCHEDULE_HEADING_RE = /^(\s*)Schedule\s+(\d+)(?=[\s.:)\-\u2013\u2014]|$)/iu;
 const PAREN_LETTER_HEADING_RE = /^(\s*)\(([A-Za-z])\)(?=[\s.:)]|$)/u;
-const NUMERIC_HEADING_RE = /^(\s*)(\d+(?:\.\d+)*)\.?(?=\s|$|[):])/u;
+const NUMERIC_HEADING_RE = /^(\s*)(\d{1,3}(?:\.\d{1,3})*)\.?(?=\s|$|[):])/u;
 const LETTER_HEADING_RE = /^(\s*)([A-Za-z])\.(?=\s|$)/u;
-const CAPTION_TARGET_RE = /^(\s*)(Figure|Table|Chart|Plate)\s+(\d+)(?=[\s.:)\-\u2013\u2014]|$)/iu;
+const CAPTION_TARGET_RE =
+  /^(\s*)(Figure|Table|Chart|Plate)\s+((?:[A-Z]\.?)?\d+(?:\.\d+)*)(?![-\u2013]\d)(?=[\s.:)\-\u2013\u2014]|$)/iu;
+/** A caption repeated because its table runs on is not a second caption. */
+const CONTINUED_RE = /\bcont(?:inued|['\u2019]?d)?\b/iu;
 export const REFERENCE_WORD_RE =
   /(?<![\p{L}\p{N}_])(sections?|paragraphs?|paras?\.?|clauses?|appendi(?:x|ces)|schedules?|figures?|tables?|charts?)(?![\p{L}\p{N}_])/giu;
 const CONNECTOR_RE = /^\s*(to|and|[\u2013\u2014-])\s*/iu;
@@ -66,11 +70,7 @@ const PAREN_LABEL_RE = /^\(([A-Za-z])\)(?![\p{L}\p{N}_])/u;
 const LETTER_LABEL_RE = /^([A-Za-z])(?![\p{L}\p{N}_])/u;
 const LABEL_CONTINUATION_RE = /[\p{L}\p{N}_]/u;
 const NUMERIC_PARTS_RE = /^(.*\.)?(\d+)$/u;
-const WHITESPACE_SPLIT_RE = /\s+/u;
 const WHITESPACE_CHAR_RE = /\s/u;
-const LEADING_PUNCT_RE = /^[("'“‘\[{]+/u;
-const TRAILING_PUNCT_RE = /[.,;:!?)\]}"'”’]+$/u;
-const CAPITALISED_RE = /^\p{Lu}/u;
 
 export function sourceSpan(node: DocumentNode): Span | null {
   const source = node.sourceRange;
@@ -125,7 +125,7 @@ function matchHeadingTarget(text: string): TargetSpec | null {
 
 function matchCaptionTarget(text: string): TargetSpec | null {
   const match = CAPTION_TARGET_RE.exec(text);
-  if (match === null) return null;
+  if (match === null || CONTINUED_RE.test(text)) return null;
   const kind = (match[2] ?? "").toLowerCase() as TargetKind;
   const display = match[3] ?? "";
   return targetSpec(kind, display, (match[0]?.length ?? 0) - display.length);
@@ -193,7 +193,9 @@ export function parseReferenceLabel(
     };
   }
   const letter = LETTER_LABEL_RE.exec(rest);
-  if (letter !== null) {
+  // "In this section I", "in section a" and "Section V.A" give no letter to look for.
+  const isWord = targetKind === "heading" && /^(?:I|a)\s+\p{Ll}/u.test(rest);
+  if (letter !== null && !isWord && !/^.\.[\p{L}\d]/u.test(rest)) {
     const display = letter[1] ?? "";
     return {
       label: { key: display.toLowerCase(), display },
@@ -249,24 +251,27 @@ export function parseReferenceRange(
   };
 }
 
-export function isExternalReference(text: string, end: number): boolean {
-  const tokens = text
-    .slice(end)
-    .trimStart()
-    .split(WHITESPACE_SPLIT_RE)
-    .slice(0, 5)
-    .map((token) => token.replace(LEADING_PUNCT_RE, "").replace(TRAILING_PUNCT_RE, ""));
-  return tokens.slice(0, 3).some((token, index) => {
-    const lower = token.toLowerCase();
-    if (lower === "of") {
-      const next = tokens[index + 1];
-      return next !== undefined && (next.toLowerCase() === "the" || CAPITALISED_RE.test(next));
-    }
-    if (lower === "in") {
-      return (
-        tokens[index + 1]?.toLowerCase() === "the" && CAPITALISED_RE.test(tokens[index + 2] ?? "")
-      );
-    }
-    return false;
-  });
+const APPENDIX_START_RE = /^\s*(?:appendix|annex|schedule|exhibit)\b/iu;
+
+/** Whether this heading starts an appendix, where numbering may begin again. */
+export function startsAppendix(node: DocumentNode): boolean {
+  return (
+    APPENDIX_START_RE.test(node.numbering?.label ?? "") ||
+    (node.type === "heading" && APPENDIX_START_RE.test(node.text ?? ""))
+  );
+}
+
+/**
+ * How this rule reads a node. Word gives a caption as a protected paragraph; its
+ * number is read, and nothing here can change it.
+ */
+export function readAs(node: DocumentNode): string {
+  return node.type === "paragraph" && node.protectionReason === "caption" ? "caption" : node.type;
+}
+
+const PARAGRAPH_NUMBER_RE = /^\s*(\d{1,3}(?:\.\d{1,3})*)(?:[.)]\s*|\s+)(?=[\p{Lu}“"'‘(])/u;
+
+/** The number typed at the start of a body paragraph: "47. In my opinion". */
+export function typedParagraphNumber(text: string): string | null {
+  return PARAGRAPH_NUMBER_RE.exec(text)?.[1] ?? null;
 }

@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { LlmProvider } from "../../../../../src/ai/providers/LlmProvider";
 import { CONSISTENCY_CONFIRMATION_CAP } from "../../../../../src/analysis/consistency/constants";
 import type { ConsistencyIssue } from "../../../../../src/analysis/consistency/contracts";
 import {
   confirmationPrompt,
+  emptyVerificationCounters,
   evidenceGate,
   quotedValues,
   valuesAgreeOnReparse,
@@ -56,7 +57,12 @@ async function grade(
   provider?: LlmProvider,
   identity: typeof adjudicator | undefined = adjudicator,
 ) {
-  return verifyIssues([subject], { document: DOCUMENT, provider, adjudicator: identity });
+  return verifyIssues([subject], {
+    document: DOCUMENT,
+    provider,
+    model: "other-model",
+    adjudicator: identity,
+  });
 }
 
 describe("G1 evidence gate", () => {
@@ -68,7 +74,7 @@ describe("G1 evidence gate", () => {
   it("withholds and counts a quote the document does not contain", async () => {
     const result = await verifyIssues(
       [issue({ evidence: { ...issue().evidence, right: "Never written." } })],
-      { document: DOCUMENT, provider: undefined, adjudicator: undefined },
+      { document: DOCUMENT, provider: undefined, model: "", adjudicator: undefined },
     );
     expect(result.issues).toEqual([]);
     expect(result.counters.unverifiedEvidence).toBe(1);
@@ -83,6 +89,7 @@ describe("G1 evidence gate", () => {
     const result = await verifyIssues([moved], {
       document,
       provider: undefined,
+      model: "",
       adjudicator: undefined,
     });
     expect(result.issues[0]?.verification?.tier).toBe("possible");
@@ -114,7 +121,7 @@ describe("G2 value re-parse", () => {
     const right = "It runs 10,000 m.";
     const result = await verifyIssues(
       [issue({ checkId: "C6", evidence: { ...issue().evidence, left, right } })],
-      { document: `${left} ${right}`, provider: undefined, adjudicator: undefined },
+      { document: `${left} ${right}`, provider: undefined, model: "", adjudicator: undefined },
     );
     expect(result.issues[0]?.verification?.tier).toBe("possible");
     expect(result.counters.valueReparseOverrides).toBe(1);
@@ -157,6 +164,7 @@ describe("G3 confirmation", () => {
     const result = await verifyIssues([judged], {
       document: DOCUMENT,
       provider,
+      model: "other-model",
       adjudicator: identity,
     });
     expect(result.issues[0]?.verification?.tier).toBe("possible");
@@ -164,16 +172,85 @@ describe("G3 confirmation", () => {
     expect(result.issues[0]?.verification?.label).not.toMatch(/second model|independent/);
   });
 
-  it.each(["no", "unclear"])("demotes when the second model says %s", async (answer) => {
-    const result = await grade(judged, second(answer));
-    expect(result.counters.confirmationDisagreed).toBe(1);
-    expect(result.issues[0]?.verification?.tier).toBe("possible");
+  /* The owner's decision of 27 December 2026 (ADR-0199). */
+  it.each([
+    ["openai/gpt-oss-120b", "typesafe/jev-1.16", true],
+    ["openai/gpt-oss-120b", "openai/gpt-5-mini", false],
+    ["openai/gpt-oss-120b", "OpenAI/gpt-5-mini", false],
+    ["gpt-oss-120b", "typesafe/jev-1.16", false],
+    ["openrouter/auto", "typesafe/jev-1.16", false],
+  ])("through one provider, %s may confirm %s: %s", async (model, judge, allowed) => {
+    const provider = { ...second("yes", model), name: "openrouter" };
+    const { issues } = await verifyIssues([judged], {
+      document: DOCUMENT,
+      provider,
+      model,
+      adjudicator: { provider: "openrouter", model: judge },
+    });
+    expect(issues[0]?.verification?.tier).toBe(allowed ? "second_model" : "possible");
+    expect(provider.calls).toHaveLength(allowed ? 1 : 0);
+  });
+
+  it("does not count an answer that came from the judge's own maker after all", async () => {
+    const provider = { ...second("yes", "typesafe/other"), name: "openrouter" };
+    const { counters } = await verifyIssues([judged], {
+      document: DOCUMENT,
+      provider,
+      model: "openai/gpt-oss-120b",
+      adjudicator: { provider: "openrouter", model: "typesafe/jev-1.16" },
+    });
+    expect(counters.confirmationUnavailable).toBe(1);
+  });
+
+  it.each([
+    ["yes", "confirmationCorroborated", "confirmed by a second model"],
+    [" NO ", "confirmationDisagreed", "not confirmed: a second model disagreed"],
+    ["Unclear", "confirmationUnclear", "not confirmed: a second model could not tell"],
+    ["perhaps", "confirmationUnavailable", "not confirmed"],
+  ] as const)("gives the reply %j its own result and words", async (answer, counter, label) => {
+    const { issues, counters } = await grade(judged, second(answer));
+    expect(counters).toEqual({ ...emptyVerificationCounters(), [counter]: 1 });
+    expect(issues[0]?.verification?.label).toBe(label);
+  });
+
+  it("leaves out a disputed pair only when its statements share few words", async () => {
+    const other = "The lift was painted green on twenty days.";
+    const apart = { ...judged, evidence: { ...judged.evidence, right: other } };
+    const context = { document: `${LEFT}\n\n${other}`, model: "other-model", adjudicator };
+    const refused = await verifyIssues([apart], { ...context, provider: second("no") });
+    expect(refused.issues).toEqual([]);
+    expect(refused.counters).toEqual({ ...emptyVerificationCounters(), disagreedNotShown: 1 });
+    const unsure = await verifyIssues([apart], { ...context, provider: second("unclear") });
+    expect(unsure.issues).toHaveLength(1);
+  });
+
+  it("asks once more for a reply it cannot read, within the cap", async () => {
+    const replies = ["I think so.", '{"contradiction":"yes"}'];
+    const complete = vi.fn(async () => ({ text: replies.shift() ?? "", model: "other-model" }));
+    const result = await grade(judged, { name: "general", complete });
+    expect(result.counters.confirmationCorroborated).toBe(1);
+    expect(complete).toHaveBeenCalledTimes(2);
+
+    const unreadable = second("perhaps");
+    const many = Array.from({ length: CONSISTENCY_CONFIRMATION_CAP }, () => judged);
+    await verifyIssues(many, {
+      document: DOCUMENT,
+      provider: unreadable,
+      model: "other-model",
+      adjudicator,
+    });
+    expect(unreadable.calls).toHaveLength(CONSISTENCY_CONFIRMATION_CAP);
   });
 
   it("stops calling at the cap", async () => {
     const provider = second();
     const many = Array.from({ length: CONSISTENCY_CONFIRMATION_CAP + 2 }, () => judged);
-    const result = await verifyIssues(many, { document: DOCUMENT, provider, adjudicator });
+    const result = await verifyIssues(many, {
+      document: DOCUMENT,
+      provider,
+      model: "other-model",
+      adjudicator,
+    });
     expect(provider.calls).toHaveLength(CONSISTENCY_CONFIRMATION_CAP);
     expect(result.counters.confirmationCapped).toBe(2);
   });

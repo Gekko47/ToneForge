@@ -53,7 +53,7 @@ Work through the passes the diff touches, most dangerous first.
 
 - Is partial coverage, a cancelled run or a failed engine ever shown as clean or
   complete?
-- Do counts agree between header, tabs, list and Home?
+- Do counts agree between header, tabs and list?
 - Does success appear only after readback, and does the wording match what happened?
 - Do comments, docs or messages claim Word, live-model or screen-reader
   verification nobody performed?

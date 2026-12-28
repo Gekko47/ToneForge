@@ -29,3 +29,23 @@ export const toneForgeTokens = {
   danger: tokens.colorStatusDangerBackground1,
   focus: tokens.colorStrokeFocus2,
 } as const;
+
+/**
+ * What each colour means, everywhere in the pane (ADR-0192). A colour is a bar, a word or
+ * a highlight, never a filled panel, and always has a word or bold beside it.
+ */
+export const meaning = {
+  /** Act here, or you are here. */
+  act: tokens.colorBrandForeground1,
+  actTint: tokens.colorBrandBackground2,
+  /** These words differ. */
+  differs: tokens.colorStatusWarningBackground2,
+  /** Worth a look. */
+  differsBar: tokens.colorStatusWarningBackground3,
+  /** Fix first, or it failed. */
+  fixFirst: tokens.colorStatusDangerForeground1,
+  dangerFill: tokens.colorStatusDangerBackground3,
+  dangerFillHover: tokens.colorStatusDangerBackground3Hover,
+  onDanger: tokens.colorNeutralForegroundStaticInverted,
+  done: tokens.colorStatusSuccessForeground1,
+} as const;

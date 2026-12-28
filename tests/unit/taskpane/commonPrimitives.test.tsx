@@ -228,12 +228,17 @@ describe("common primitives", () => {
     }
 
     renderWithFluent(<ConfirmHost />);
+    screen.getByRole("button", { name: /^Remove/ }).focus();
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     expect(await screen.findByText("Remove rule")).toBeInTheDocument();
     // Wait for the dialog to fully render before clicking Cancel — under parallel
     // load the button may still be aria-hidden mid-transition when fireEvent runs.
     fireEvent.click(await screen.findByRole("button", { name: "Cancel", hidden: true }));
     await waitFor(() => expect(screen.getByText("cancelled")).toBeInTheDocument());
+    // The button that asked has focus again, and not the page body.
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Remove/ })).toHaveFocus(), {
+      timeout: 2000,
+    });
     resetGriffelStyles();
   });
 

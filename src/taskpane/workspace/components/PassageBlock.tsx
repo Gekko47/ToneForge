@@ -4,10 +4,13 @@
  */
 import React, { useState } from "react";
 import { Button, makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
+import { IconButton } from "../../components/common/IconButton";
 import { toneForgeIcons } from "../../theme/icons";
+import { meaning } from "../../theme/tokens";
 import type { ReviewPassage } from "../reviewItem";
 import type { ResolutionOption } from "../resolutions";
 import { useSheetStyles } from "./sheetStyles";
+import { readable } from "../words";
 
 const useStyles = makeStyles({
   head: {
@@ -32,7 +35,8 @@ const useStyles = makeStyles({
     overflow: "hidden",
   },
   mark: {
-    backgroundColor: tokens.colorStatusWarningBackground1,
+    backgroundColor: meaning.differs,
+    color: tokens.colorNeutralForeground1,
     fontWeight: tokens.fontWeightSemibold,
     textDecorationLine: "underline",
   },
@@ -61,16 +65,23 @@ function marked(passage: ReviewPassage, className: string): React.ReactNode[] {
   let at = 0;
   (passage.marks ?? []).forEach(([start, end]) => {
     if (start < at || end > passage.excerpt.length) return;
-    parts.push(passage.excerpt.slice(at, start));
+    parts.push(readable(passage.excerpt.slice(at, start)));
     parts.push(
       <mark key={start} className={className}>
-        {passage.excerpt.slice(start, end)}
+        {readable(passage.excerpt.slice(start, end))}
       </mark>,
     );
     at = end;
   });
-  parts.push(passage.excerpt.slice(at));
+  parts.push(readable(passage.excerpt.slice(at)));
   return parts;
+}
+
+/** Two passages can share a section, so the button also says which words it goes to. */
+function goToName({ label, excerpt, marks }: ReviewPassage): string {
+  const mark = marks?.[0];
+  const words = mark === undefined ? "" : readable(excerpt.slice(mark[0], mark[1])).trim();
+  return words === "" || words.length > 40 ? `Go to ${label}` : `Go to ${words} in ${label}`;
 }
 
 export interface PassageBlockProps {
@@ -103,11 +114,10 @@ export default function PassageBlock({
       <div className={styles.head}>
         <h3 className={shared.heading}>{heading}</h3>
         {goTo !== undefined && onGoTo !== undefined ? (
-          <Button
-            appearance="subtle"
+          <IconButton
+            name={goToName(passage)}
             className={shared.natural}
             icon={<GoIcon aria-hidden="true" />}
-            aria-label={`Go to ${passage.label}`}
             disabled={!goTo.enabled || passage.unavailable !== undefined}
             {...(reason === undefined ? {} : { "aria-describedby": reasonId })}
             onClick={() => onGoTo(goTo)}

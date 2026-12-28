@@ -105,7 +105,8 @@ describe("spelling internal consistency", () => {
     FAMILY_FORMS.forEach(({ family, forms }) => {
       forms.forEach((pair) => {
         const [a, b] = pair;
-        if (a === undefined || b === undefined) return;
+        // "Analyses" is also a plural noun, so it is never counted as a spelling.
+        if (a === undefined || b === undefined || a.endsWith("yses")) return;
         const findings = run(`${a} and ${a} and ${b}.`);
         expect(findings, `${family}: ${b}`).toHaveLength(1);
         expect(findings[0]).toMatchObject({
@@ -125,6 +126,10 @@ describe("spelling internal consistency", () => {
         expect(findings[0]?.deterministic?.correctionReason?.length ?? 0).toBeGreaterThan(0);
       });
     });
+  });
+
+  it("leaves the plural noun “analyses” alone in American spelling", () => {
+    expect(run("We analyze it, and analyzed both analyses.")).toEqual([]);
   });
 
   it("preserves lower, Capitalised and UPPER case in the expected counterpart", () => {

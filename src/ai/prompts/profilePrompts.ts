@@ -4,6 +4,8 @@
  * unless the user explicitly opts in.
  */
 
+import { DOCUMENT_DATA_RULE, documentData } from "../../shared/utils/documentData";
+
 export interface ProfilePromptOptions {
   includeRawText: boolean;
 }
@@ -178,8 +180,9 @@ export function buildProfilePromptV2(
     "Choose the enum values that fit; do not invent new ones. If the sample does not",
     "settle a dimension, give the most likely value rather than omitting the key.",
     constraints.length > 0 ? `Constraints: ${constraints.join("; ")}` : "",
+    DOCUMENT_DATA_RULE,
     "Writing sample:",
-    sampleText,
+    documentData(sampleText),
   ]
     .filter(Boolean)
     .join("\n");

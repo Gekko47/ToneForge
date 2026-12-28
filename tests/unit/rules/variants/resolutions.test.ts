@@ -86,15 +86,15 @@ describe("buildResolution", () => {
     expect(buildResolution(summary, "update_profile", occurrences).profilePatch).toBeUndefined();
   });
 
-  it("offers no change that apply would refuse for removing a figure", () => {
+  it("writes a figure the document's way, which apply reads as the same figure", () => {
     const { groups, occurrences } = fixture("The figures are 1,000 and 2,000 and 3000.");
     const summary = groupFor(groups, "numbers:separator-thousands");
     const option = summary.resolutions.find((entry) => entry.id === "follow_document");
-    expect(option).toMatchObject({ changeCount: 0, manualCount: 1 });
+    expect(option).toMatchObject({ changeCount: 1, manualCount: 0 });
     const resolution = buildResolution(summary, "follow_document", occurrences);
-    expect(resolution.findings).toEqual([]);
-    expect(resolution.manual).toHaveLength(1);
-    expect(resolution.manual[0]?.reason).toContain("“3000”");
+    expect(resolution.findings.map(({ actual, expected }) => [actual, expected])).toEqual([
+      ["3000", "3,000"],
+    ]);
   });
 
   it("builds follow_profile changes for the single profile form and marks them policy violations", () => {

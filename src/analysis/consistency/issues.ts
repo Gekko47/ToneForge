@@ -22,6 +22,7 @@ import {
 import type { ConfidenceProfile } from "./contracts";
 import type { ConsistencyCandidate } from "./contracts";
 import type { NormalisedClaim } from "./normalisation";
+import { twoNames } from "./presentation/twoNames";
 import { coverageCategoriesForIssue } from "./presentation/coverageCategories";
 
 /** One E-answer, from either the resolver or the decision model. */
@@ -40,7 +41,7 @@ export interface IssueInput {
   /** The resolved driving pair, overriding candidate claim order when present. */
   readonly pairClaimIds?: readonly [string, string];
   readonly dOutcome: DOutcome;
-  readonly confidence: ConfidenceProfile;
+  readonly confidence: Pick<ConfidenceProfile, "point">;
   readonly deterministicAnswers: readonly IssueAnswer[];
   readonly modelAnswers: readonly IssueAnswer[];
   readonly reasonCodes: readonly string[];
@@ -176,8 +177,18 @@ export function buildIssue(input: IssueInput): ConsistencyIssue | null {
     modelAnswers: input.modelAnswers,
   });
 
+  const names =
+    input.checkId === "C1"
+      ? twoNames(
+          input.candidate.subject,
+          left.claim.evidence.exactText,
+          right.claim.evidence.exactText,
+        )
+      : null;
+
   return {
     ...(coverageCategories.length === 0 ? {} : { coverageCategories }),
+    ...(names === null ? {} : { names }),
     checkId: input.checkId,
     fingerprint: input.candidate.fingerprint,
     title: descriptor.title,
@@ -193,8 +204,8 @@ export function buildIssue(input: IssueInput): ConsistencyIssue | null {
     evidence: {
       left: left.claim.evidence.exactText,
       right: right.claim.evidence.exactText,
-      sectionLeft: left.claim.evidence.sectionPath.at(-1) ?? left.claim.evidence.sectionId ?? "",
-      sectionRight: right.claim.evidence.sectionPath.at(-1) ?? right.claim.evidence.sectionId ?? "",
+      sectionLeft: left.claim.evidence.sectionPath.at(-1) ?? "",
+      sectionRight: right.claim.evidence.sectionPath.at(-1) ?? "",
     },
     verdict: verdictOf(input.dOutcome),
     outcome: input.dOutcome,

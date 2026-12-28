@@ -28,6 +28,10 @@ export interface LlmRegistryOptions {
   /** Deployment-configured gateway origin used by remote adapters. */
   gatewayBaseUrl?: string;
   connection?: ProviderConnection;
+  /** OpenRouter only: the model is a decision model. */
+  modelKind?: "decisions";
+  /** OpenRouter only: the one company allowed to run the model. */
+  modelHost?: string;
   mock?: ConstructorParameters<typeof MockAdapter>[0];
   fetchImpl?: typeof fetch;
   /** Request timeout in milliseconds. Defaults to 30s when omitted. */
@@ -81,6 +85,8 @@ export class LlmRegistry {
         ? new OpenRouterAdapter({
             gatewayBaseUrl,
             connection,
+            ...(opts.modelKind ? { modelKind: opts.modelKind } : {}),
+            ...(opts.modelHost ? { modelHost: opts.modelHost } : {}),
             ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}),
             ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
             ...(opts.maxRetries !== undefined ? { maxRetries: opts.maxRetries } : {}),

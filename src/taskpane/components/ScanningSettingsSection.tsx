@@ -1,77 +1,40 @@
 /**
- * When the pane scans the document.
- *
- * The setting already existed, was migrated, and was honoured by the
- * pane — the observer only subscribes when it is on. What was missing was
- * any way to change it, so it was a stored intention with no control behind it.
- *
- * It is its own section rather than another toggle inside Styling, because that
- * section states outright that no document behaviour is affected by it. Folding
- * a scan toggle in there would have made that sentence false, and a false claim
- * in a component header is worse than a missing control.
+ * When the pane checks the document. Off by choice is a stored setting, never the default
+ * written back over it.
  */
 
 import React from "react";
 import { Switch } from "@fluentui/react-components";
 import { loadState, saveState } from "../../core/state/persistence";
-import {
-  INITIAL_SECTION_STATUS,
-  markDirty,
-  markSaved,
-  type SectionStatus,
-} from "../settings/settingsModel";
-import { SECTION_COPY } from "../copy/sectionCopy";
-import SettingsSectionCard from "./SettingsSectionCard";
 
-/**
- * Why turning this off still leaves the pane useful.
- *
- * Stated in the section rather than only in documentation, because the obvious
- * fear is that switching it off disables ToneForge. It does not: the manual
- * scan still works, and that is the way back.
- */
+/** The obvious fear is that this turns ToneForge off, so the way back is always visible. */
 export const AUTO_SCAN_OFF_NOTE =
-  "ToneForge will stop scanning as you type. Re-scan now on Deterministic Review still works; " +
-  "existing findings stay.";
+  "ToneForge will not check as you type. Review again on Full review still works.";
 
 export default function ScanningSettingsSection(): React.ReactNode {
-  const [committed, setCommitted] = React.useState(() => loadState().settings.autoScan);
-  const [draft, setDraft] = React.useState(committed);
-  const [status, setStatus] = React.useState<SectionStatus>(INITIAL_SECTION_STATUS);
-  const dirty = status.dirty || draft !== committed;
+  const [on, setOn] = React.useState(() => loadState().settings.autoScan);
+  const noteId = React.useId();
 
-  function save(): void {
+  function change(next: boolean): void {
     const current = loadState();
-    saveState({ ...current, settings: { ...current.settings, autoScan: draft } });
-    setCommitted(draft);
-    setStatus(markSaved());
+    saveState({ ...current, settings: { ...current.settings, autoScan: next } });
+    setOn(next);
   }
 
   return (
-    <SettingsSectionCard
-      title="Scanning"
-      description={SECTION_COPY["settings.scanning"].thesis}
-      status={{ ...status, dirty }}
-      saveLabel="Save scanning"
-      onSave={save}
-      onCancel={() => {
-        setDraft(committed);
-        setStatus(INITIAL_SECTION_STATUS);
-      }}
-    >
+    <section className="tf-settings-section" aria-labelledby="scanning-heading">
+      <h2 id="scanning-heading">Checking</h2>
       <Switch
-        label="Scan automatically as the document changes"
-        checked={draft}
-        onChange={(_event, data) => {
-          setDraft(data.checked);
-          setStatus(markDirty());
-        }}
+        label="Check as I type"
+        aria-describedby={on ? undefined : noteId}
+        checked={on}
+        onChange={(_event, data) => change(data.checked)}
       />
-      <p className="tf-sub">
-        {draft
-          ? "Findings update as you pause; nothing changes without your approval."
-          : AUTO_SCAN_OFF_NOTE}
-      </p>
-    </SettingsSectionCard>
+      {on ? null : (
+        <p id={noteId} className="tf-sub">
+          {AUTO_SCAN_OFF_NOTE}
+        </p>
+      )}
+    </section>
   );
 }

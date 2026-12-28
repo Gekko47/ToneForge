@@ -2,9 +2,8 @@ import React from "react";
 import { v4 as uuidv4 } from "uuid";
 import { Button } from "@fluentui/react-components";
 import SemanticReviewScope from "../components/semantic/SemanticReviewScope";
-import { Breadcrumb } from "../shell";
-import { parentRoute } from "../routes";
 import RevisionSheet from "../components/semantic/RevisionSheet";
+import { noRevisionTitle } from "../semantic/noRevision";
 import { useTrackedEditingSwitch } from "../workspace/useTrackedEditingSwitch";
 import { validatePreservation } from "../../analysis/semantic/preservationValidator";
 import { semanticGate, type SemanticGateInput } from "../semantic/gates";
@@ -12,7 +11,7 @@ import { deriveSemanticAnnouncement } from "../state/semanticAnnouncement";
 import { useShellAnnouncementOnChange } from "../shell/announcementContext";
 import { readSelectionScope, type SelectionScope } from "../../word/selectionScope";
 import { stopWatchingDocumentSelection, watchDocumentSelection } from "../../word/selectionWatcher";
-import { watchTaskpaneVisibility } from "../../shared/office/taskpaneVisibility";
+import { usePaneVisibility } from "../state/usePaneVisibility";
 import { reviewSemanticSelection } from "../../analysis/semantic/semanticReviewEngine";
 import {
   advanceSession,
@@ -40,12 +39,8 @@ import { emitTelemetry } from "../../analysis/semantic/telemetry";
 import type { SemanticReviewSession } from "../../core/domain/SemanticReviewSession";
 import { applyApprovedSemanticRevision } from "../../reformat/semanticApply";
 import { activeProtection } from "../activeGovernance";
-import {
-  loadSemanticProfileRecord,
-  loadState,
-  saveSemanticReviewOutcome,
-} from "../../core/state/persistence";
-import { effectiveProfile } from "../../core/domain/ProfileRecord";
+import { loadState, saveSemanticReviewOutcome } from "../../core/state/persistence";
+import { selectActiveProfile } from "../../core/state/profileSelectors";
 import { generalRegistryFromState, isGeneralRoleConfigured } from "../settings/providerComposition";
 import { env } from "../../core/config/env";
 import type { TaskpaneNavigation } from "../../shared/office/taskpaneNavigation";
@@ -70,7 +65,6 @@ import type { LlmAttemptTiming } from "../../ai/providers/LlmProvider";
  * the actions.
  */
 export interface SemanticReviewProps {
-  onBack: () => void;
   onOpenSettings: () => void;
   /** Opens the Semantic Style destination, for the "no profile" remedy. */
   onOpenSemanticStyle: () => void;
@@ -170,7 +164,6 @@ function responseIssuesFromDetail(
 }
 
 export default function SemanticReview({
-  onBack,
   onOpenSettings,
   onOpenSemanticStyle,
   navigation: _navigation,
@@ -251,9 +244,7 @@ export default function SemanticReview({
 
   const state = loadState();
   const settings = state.settings;
-  const activeSemanticId = state.activeSemanticProfileId;
-  const record = activeSemanticId === null ? null : loadSemanticProfileRecord(activeSemanticId);
-  const profile = record === null ? null : effectiveProfile(record);
+  const profile = selectActiveProfile(state, "semantic");
 
   /**
    * Reading the selection when the pane is summoned, with no button press.
@@ -264,21 +255,8 @@ export default function SemanticReview({
    * text is completing the gesture they started, not starting work they did not
    * ask for.
    *
-   * Two arrivals, because there are two states the pane can be in:
-   *
-   * 1. **A fresh pane**, which happens when none was open. Its mount *is* the
-   *    arrival, so it reads once here.
-   * 2. **A pane already open**, which Office re-raises rather than recreating
-   *    (Microsoft: commands sharing a `TaskpaneId` keep "the pane container
-   *    remain open"). Its `onVisibilityModeChanged` is the arrival, and it is the
-   *    only signal that fires here \u2014 a task pane command writes no instruction
-   *    and no channel is involved, which matters because `localStorage` is blocked
-   *    on the host that reported the problem (ADR-0106).
-   *
-   * Both call the same `readSelection` as **Use current selection**, which
-   * already handles a dragged selection and a caret expanded to its paragraph
-   * (ADR-0105, verified in a real Word). This is that working code invoked at the
-   * right moment \u2014 not new capability.
+   * Opening this page is one arrival. The other is the pane being shown again with this
+   * page already open, because closing the pane does not unload it (ADR-0193).
    *
    * **A paid-for review is never discarded to satisfy an arrival.** If a proposal
    * is on screen the re-read is skipped, for the same reason the caret watcher
@@ -290,26 +268,12 @@ export default function SemanticReview({
     // render the user did not ask for.
   }, []);
 
-  React.useEffect(() => {
-    let active = true;
-    let removeVisibilityHandler: (() => Promise<void>) | null = null;
-
-    void watchTaskpaneVisibility(() => {
-      // A paid-for review is never discarded to satisfy an arrival, for the same
-      // reason the caret watcher skips it below.
-      if (!active || heldResult.current !== null) return;
-      void readSelection();
-    }).then((remove) => {
-      // `null` means the host has no such event, so there is nothing to remove.
-      if (!active) void remove?.();
-      else removeVisibilityHandler = remove;
-    });
-
-    return () => {
-      active = false;
-      void removeVisibilityHandler?.();
-    };
-  }, []);
+  usePaneVisibility({
+    onShown: () => {
+      // A review already paid for stays, as it does when the caret moves.
+      if (heldResult.current === null) void readSelection();
+    },
+  });
 
   /**
    * Whether a review is currently on screen, readable from a stale closure.
@@ -338,11 +302,11 @@ export default function SemanticReview({
   React.useEffect(() => {
     let active = true;
     void watchDocumentSelection(() => {
-      if (!active || heldResult.current !== null) return;
-      void readSelection();
-    }).then((subscribed) => {
+      if (!active) return;
+      setTrackingSelection(true); // Word can accept the request and never send one (ADR-0201).
+      if (heldResult.current === null) void readSelection();
+    }).then(() => {
       if (!active) void stopWatchingDocumentSelection();
-      else setTrackingSelection(subscribed);
     });
     return () => {
       active = false;
@@ -562,7 +526,7 @@ export default function SemanticReview({
       setStage("done");
       setStatus(
         reviewed.proposedRevision === undefined
-          ? "The model found nothing to change in this selection."
+          ? `Review finished. ${noRevisionTitle(reviewed)}.`
           : "Review ready. Compare the two columns and decide.",
       );
     } catch (error: unknown) {
@@ -786,14 +750,12 @@ export default function SemanticReview({
 
   return (
     <div data-page="semantic-review">
-      <Breadcrumb parent={parentRoute("semantic-review")} onBack={onBack} />
-
       {/*
         The outcome stays visible text; polite updates are spoken through the
         shell's live region (ADR-0062), and an assertive error carries
         `role="alert"` here because it is an interruption rather than a status.
       */}
-      {announcement !== null && (
+      {announcement !== null && (status !== null || error !== null) && (
         <p
           className={announcement.assertive ? "tf-error" : "tf-sub"}
           role={announcement.assertive ? "alert" : undefined}
@@ -854,6 +816,7 @@ export default function SemanticReview({
           original={scope?.anchor.selectedText ?? ""}
           assessment={result.assessment}
           refusalReason={result.refusalReason}
+          noRevisionTitle={noRevisionTitle(result)}
           revision={
             checked === null || proposed === undefined
               ? undefined
@@ -913,10 +876,6 @@ export default function SemanticReview({
         onOpenSettings={onOpenSettings}
         onOpenSemanticStyle={onOpenSemanticStyle}
       />
-
-      <div className="tf-actions">
-        <Button onClick={onOpenSemanticStyle}>Semantic Style</Button>
-      </div>
     </div>
   );
 }

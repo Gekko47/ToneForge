@@ -20,7 +20,11 @@ const MODEL_SECRET = "MODEL-OUTPUT-MARKER";
 const mocks = vi.hoisted(() => ({ provider: undefined as unknown }));
 
 vi.mock("../../src/word/analysisAcquisition", () => ({
-  acquireAnalysisContext: async () => createNoProfileDocumentContext(),
+  // Notes read for the local check must never reach a prompt (EN-6).
+  acquireAnalysisContext: async () => ({
+    ...createNoProfileDocumentContext(),
+    notes: [{ kind: "footnote", index: 0, text: "Paid 2 + 2 = 5 NOTE-MARKER" }],
+  }),
 }));
 vi.mock("../../src/word/capabilityProbe", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -86,7 +90,6 @@ async function runBoth(answer: Answer): Promise<void> {
           page="workspace"
           hasProfile={false}
           onNavigate={() => undefined}
-          onOpenProfile={() => undefined}
           onOpenSettings={() => undefined}
         />
       </WorkspaceStoreProvider>
@@ -94,7 +97,7 @@ async function runBoth(answer: Answer): Promise<void> {
   );
   const send = await screen.findByRole("button", { name: /Send [\d,]+ words and review/ });
   expect(screen.getByText(/Exact text is sent, nothing is stored\./)).toBeInTheDocument();
-  expect(screen.getByText(/To: openrouter · m/)).toBeInTheDocument();
+  expect(screen.getByText(/To: OpenRouter · m/)).toBeInTheDocument();
   await userEvent.setup().click(send);
   await waitFor(() => expect(screen.queryByRole("button", { name: "Cancel review" })).toBeNull(), {
     timeout: 10_000,
@@ -103,7 +106,7 @@ async function runBoth(answer: Answer): Promise<void> {
   await screen.findByRole("button", { name: /Review again|words and review/ });
 }
 
-const leaked = [ODD, "unquestionably", "w0 w0", MODEL_SECRET];
+const leaked = ["NOTE-MARKER", ODD, "unquestionably", "w0 w0", MODEL_SECRET];
 
 describe("privacy data flow across a combined run", () => {
   beforeEach(() => {
@@ -129,6 +132,7 @@ describe("privacy data flow across a combined run", () => {
     const record = kept();
     // The run did send document text, and the capture does see storage.
     expect(sentPrompts.join(" ")).toContain("unquestionably");
+    expect(sentPrompts.join(" ")).not.toContain("NOTE-MARKER");
     expect(record).toContain("toneReviewConsent");
     leaked.forEach((marker) => expect(record).not.toContain(marker));
   });

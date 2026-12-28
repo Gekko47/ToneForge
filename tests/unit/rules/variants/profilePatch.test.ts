@@ -103,7 +103,7 @@ describe("variant profile patches", () => {
       value: "code",
     });
     expect(NUMBER_DATE_ADAPTER.profilePatch?.("dot", "numbers:separator-thousands")).toBeNull();
-    expect(NUMBER_DATE_ADAPTER.profilePatch?.("iso", "numbers:date")).toBeNull();
+    expect(NUMBER_DATE_ADAPTER.profilePatch?.("numeric-ambiguous", "numbers:date")).toBeNull();
     expect(NUMBER_DATE_ADAPTER.profilePatch?.("spelled", "numbers:currency")).toBeNull();
     expect(NUMBER_DATE_ADAPTER.profilePatch?.("plain", "numbers:time-meridiem")).toBeNull();
   });
@@ -135,7 +135,8 @@ describe("variant profile patches", () => {
     expect(
       CAPITALISATION_ADAPTER.profilePatch?.("mixed", "capitalisation:recurring:term"),
     ).toBeNull();
-    expect(ABBREVIATIONS_ADAPTER.profilePatch).toBeUndefined();
+    expect(ABBREVIATIONS_ADAPTER.profilePatch?.("short", "abbreviation:long:EOT")).toBeNull();
+    expect(ABBREVIATIONS_ADAPTER.profilePatch?.("undotted", "abbreviation:dots:uk")).toBeNull();
   });
 
   it("maps a dominant serial or non-serial form through buildResolution with no findings", () => {
@@ -165,26 +166,12 @@ describe("variant profile patches", () => {
     ).toEqual({ path: ["variants", "punctuation", "serialComma"], value: "serial" });
   });
 
-  it("keeps update_profile unavailable for abbreviations and unexpressible groups", () => {
-    const abbreviation = fixture(
-      "Content Management System (CMS) stores records. The Content Management System (CMS) is audited.",
-    );
-    const group = abbreviation.groups.find((entry) => entry.family === "abbreviations");
-    expect(group).toBeDefined();
-    const option = group!.resolutions.find((entry) => entry.id === "update_profile");
-    expect(option).toMatchObject({
-      available: false,
-      unavailableReason: "The profile cannot express this preference yet",
-    });
-    expect(
-      buildResolution(group!, "update_profile", abbreviation.occurrences).profilePatch,
-    ).toBeUndefined();
-
-    const dateText = "The review is due on 2026-12-25, on 2026-12-26 and on 25 December 2026.";
-    const dateFixture = fixture(dateText);
-    const dateGroup = groupFor(dateFixture.groups, "numbers:date");
-    expect(dateGroup.dominant).toBe("iso");
-    expect(dateGroup.resolutions.find((entry) => entry.id === "update_profile")).toMatchObject({
+  it("keeps update_profile unavailable for groups the profile cannot express", () => {
+    const text = "Then 12% came, then 13% came, and 14 per cent left.";
+    const { groups } = fixture(text);
+    const group = groupFor(groups, "numbers:percent");
+    expect(group.dominant).toBe("percent-symbol");
+    expect(group.resolutions.find((entry) => entry.id === "update_profile")).toMatchObject({
       available: false,
       unavailableReason: "The profile cannot express this preference yet",
     });
@@ -269,7 +256,7 @@ describe("profile adoption with an active published profile", () => {
     window.localStorage.clear();
   });
 
-  it("adopts into the effective profile and preserves an existing unpublished draft", () => {
+  it("adopts into the effective profile and adds the choice to an existing unpublished draft", () => {
     const created = createProfileRecord(
       "Adoption test",
       "2026-01-01T00:00:00.000Z",
@@ -297,11 +284,13 @@ describe("profile adoption with an active published profile", () => {
     expect(effective?.variants).toEqual({ punctuation: { serialComma: "nonSerial" } });
     expect(effective?.revision).toBe(3);
     expect(updated.activePublishedRevision).toBe(3);
-    expect(updated.draft).toEqual(originalDraft);
-    expect(updated.draft?.variants).toBeUndefined();
+    expect(effective?.typography.doubleQuotes).toBe(active!.typography.doubleQuotes);
+    // Using the waiting edits later must not undo what was chosen on the finding.
+    expect(updated.draft?.variants).toEqual({ punctuation: { serialComma: "nonSerial" } });
     expect(updated.draft?.typography.doubleQuotes).toBe("straight");
-    expect(updated.revisions.at(-2)).toMatchObject({ action: "draft-updated", revision: 3 });
-    expect(updated.revisions.at(-1)).toMatchObject({ action: "published", revision: 3 });
+    expect(updated.revisions.at(-3)).toMatchObject({ action: "draft-updated", revision: 3 });
+    expect(updated.revisions.at(-2)).toMatchObject({ action: "published", revision: 3 });
+    expect(updated.revisions.at(-1)).toMatchObject({ action: "draft-updated", revision: 4 });
 
     const selected = selectActiveProfile(loadState());
     expect(selected?.variants).toEqual({ punctuation: { serialComma: "nonSerial" } });

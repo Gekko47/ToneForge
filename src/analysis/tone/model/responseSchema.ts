@@ -3,8 +3,10 @@
  *
  * The answer is untrusted. One bad segment, field or quote is dropped on its
  * own; only an answer that is not the expected object loses the whole batch.
- * Quotes must be exact substrings outside quoted ranges.
+ * A quote must be the document's words outside quoted ranges. Capitals, dashes and quotation
+ * marks may differ, because models change them, and the words kept are the document's own.
  */
+import type { ParagraphMarks } from "./paragraphMarks";
 import { z } from "zod";
 import { parseModelJson } from "../../../ai/providers/modelJson";
 import type { SectionFunction } from "../../structure/types";
@@ -32,6 +34,10 @@ export interface ModelDimension {
 export interface ModelSegment {
   readonly dimensions: readonly ModelDimension[];
   readonly sectionFunction?: SectionFunction;
+  /** Answers about each paragraph alone. Only a decision model gives them. */
+  readonly marks?: readonly ParagraphMarks[];
+  /** How likely each answer about one or two sentences is "yes". */
+  readonly likely?: Readonly<Record<string, number>>;
 }
 
 export interface ParsedProfile {
@@ -49,7 +55,9 @@ const SegmentSchema = z.object({
 
 function fieldValues(entry: ModelField, raw: unknown): ObservedValue[] {
   if (entry.values === "boolean") {
-    return typeof raw === "boolean" ? [{ field: entry.field, value: raw }] : [];
+    // The labels are listed as words, so a model may answer with the word.
+    const value = raw === "true" ? true : raw === "false" ? false : raw;
+    return typeof value === "boolean" ? [{ field: entry.field, value }] : [];
   }
   const allowed = entry.values;
   const answers = entry.max === undefined || !Array.isArray(raw) ? [raw] : raw;
@@ -57,6 +65,16 @@ function fieldValues(entry: ModelField, raw: unknown): ObservedValue[] {
     .filter((value): value is string => typeof value === "string" && allowed.includes(value))
     .slice(0, entry.max ?? 1)
     .map((value) => ({ field: entry.field, value }));
+}
+
+/** One character for one, so a place in the result is the same place in the text. */
+function plain(text: string): string {
+  return text
+    .replace(/[\u2010-\u2015]/g, "-")
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/\u00a0|\u202f/g, " ")
+    .replace(/[A-Z]/g, (letter) => letter.toLowerCase());
 }
 
 function overlapsQuotation(segment: ToneSegment, start: number, end: number): boolean {
@@ -69,17 +87,22 @@ function evidenceFrom(
 ): { evidence: ModelEvidenceSpan[]; invalid: number } {
   const evidence: ModelEvidenceSpan[] = [];
   let invalid = 0;
+  const text = plain(segment.text);
   (Array.isArray(quotes) ? quotes : []).slice(0, TONE_MAX_QUOTES_PER_SEGMENT).forEach((quote) => {
-    const start =
-      typeof quote === "string" && quote.length > 0 && quote.length <= TONE_MAX_QUOTE_CHARS
-        ? segment.text.indexOf(quote)
-        : -1;
-    const end = start + (typeof quote === "string" ? quote.length : 0);
+    const wanted = typeof quote === "string" ? quote.trim() : "";
+    // The whole quote must be there, though only its start is kept when it is too long.
+    const start = wanted === "" ? -1 : text.indexOf(plain(wanted));
+    const end = start + Math.min(wanted.length, TONE_MAX_QUOTE_CHARS);
     if (start < 0 || overlapsQuotation(segment, start, end)) {
       invalid += 1;
       return;
     }
-    evidence.push({ segmentId: segment.segmentId, start, end, excerpt: quote as string });
+    evidence.push({
+      segmentId: segment.segmentId,
+      start,
+      end,
+      excerpt: segment.text.slice(start, end),
+    });
   });
   return { evidence, invalid };
 }
@@ -131,6 +154,8 @@ export function parseProfileResponse(
     if (segment === undefined || parsed.has(segment.segmentId)) return;
     const result = parseSegment(segment, raw.data);
     invalidExcerpts += result.invalid;
+    // Confidence and quotes with no judgement say nothing, so the segment was not read.
+    if (result.parsed.dimensions.length === 0) return;
     parsed.set(segment.segmentId, result.parsed);
   });
   return { segments: parsed, invalidExcerpts };

@@ -188,3 +188,14 @@ export const ReviewItemSchema = z
     }
   });
 export type ReviewItem = z.infer<typeof ReviewItemSchema>;
+
+/**
+ * Whether an item came from the scan on this computer, whichever tab shows it. Such an
+ * item is scanned again after an edit, and never needs a provider.
+ */
+export const isScanned = (item: ReviewItem): boolean =>
+  item.engine === "style" || item.itemClass.startsWith("figures.") || isLocalTone(item);
+
+export const LOCAL_TONE_CLASS = "tone-local.";
+export const isLocalTone = (item: ReviewItem): boolean =>
+  item.itemClass.startsWith(LOCAL_TONE_CLASS);

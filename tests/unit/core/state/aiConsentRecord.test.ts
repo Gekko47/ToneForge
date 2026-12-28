@@ -53,10 +53,15 @@ function v15(overrides: Record<string, unknown> = {}): Record<string, unknown> {
 }
 
 describe("AI consent record schema", () => {
-  it("keeps only the three feature keys and latest metadata entry", () => {
+  it("keeps only the feature keys and latest metadata entry", () => {
     expect(Object.keys(AiConsentRecordSchema.shape)).toEqual([...AI_CONSENT_FEATURES]);
     expect(Object.keys(AiConsentEntrySchema.shape)).toEqual(["action", "at", "via"]);
-    expect(AI_CONSENT_FEATURES).toEqual(["semanticReview", "consistencyReview", "toneReview"]);
+    expect(AI_CONSENT_FEATURES).toEqual([
+      "semanticReview",
+      "consistencyReview",
+      "toneReview",
+      "earlierReview",
+    ]);
   });
 
   it("accepts the latest grant per feature", () => {
@@ -107,7 +112,7 @@ describe("state v16 migration and persistence", () => {
   it("migrates v15 to current with Tone consent off and an empty record", () => {
     const result = migrate(v15());
     expect(result.version).toBe(CURRENT_STATE_VERSION);
-    expect(CURRENT_STATE_VERSION).toBe(17);
+    expect(CURRENT_STATE_VERSION).toBe(18);
     expect(result.settings.toneReviewConsent).toBe(false);
     expect(result.settings.aiConsentRecord).toEqual({});
     // Existing settings and bindings survive untouched.
@@ -152,7 +157,7 @@ describe("state v16 migration and persistence", () => {
     expect(result.settings.aiConsentRecord).toEqual({});
   });
 
-  it("reads a v15 legacy key, heals it to v16, and round-trips the record", () => {
+  it("reads a v15 legacy key, heals it to the current version, and round-trips the record", () => {
     const office = (
       globalThis as unknown as {
         Office?: {
@@ -167,12 +172,12 @@ describe("state v16 migration and persistence", () => {
     office.set("ToneForge.State.v15", JSON.stringify(v15()));
 
     const loaded = loadState();
-    expect(loaded.version).toBe(17);
+    expect(loaded.version).toBe(18);
     expect(loaded.settings.semanticOptIn).toBe(true);
     expect(loaded.settings.toneReviewConsent).toBe(false);
     expect(loaded.settings.aiConsentRecord).toEqual({});
     expect(office.get("ToneForge.State.v15")).toBeUndefined();
-    expect(String(office.get("ToneForge.State.v17"))).toContain('"version":17');
+    expect(String(office.get("ToneForge.State.v18"))).toContain('"version":18');
 
     const entry = { action: "granted" as const, at: AT, via: "run-panel" as const };
     saveState({

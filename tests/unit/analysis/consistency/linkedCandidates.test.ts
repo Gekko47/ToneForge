@@ -112,7 +112,36 @@ describe("link-aware candidates", () => {
     );
 
     const silent = await run({ checks: ["C9"], statements });
-    expect(silent.prompts).toContain("Section promises: Report\n");
+    expect(silent.report.coverage.perCheck.C9).toBe(0);
+    expect(silent.prompts).toBe("");
+  });
+
+  it("does not set two figures in one section against each other unless they share a subject", async () => {
+    const figures = (subjects: readonly [string[], string[]]) => [
+      statement("The delay comes to 57 weeks.", {
+        predicate: "the delay is 57 weeks",
+        values: [{ raw: "57 weeks", normalized: 57, unit: "weeks" }],
+        subjectIds: subjects[0],
+      }),
+      statement("The contract allowed 82 weeks.", {
+        predicate: "the contract allowed 82 weeks",
+        values: [{ raw: "82 weeks", normalized: 82, unit: "weeks" }],
+        subjectIds: subjects[1],
+      }),
+    ];
+    const sectionPromise = "This section sets out the periods.";
+    const unnamed = await run({
+      checks: ["C9"],
+      statements: figures([[], []]),
+      sectionPromise,
+    });
+    expect(unnamed.report.coverage.deterministicResolved).toBe(0);
+    const named = await run({
+      checks: ["C9"],
+      statements: figures([["period"], ["period"]]),
+      sectionPromise,
+    });
+    expect(named.report.coverage.deterministicResolved).toBe(1);
   });
 });
 

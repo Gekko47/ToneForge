@@ -46,11 +46,11 @@ Call sites: [`Dashboard.tsx`](../src/taskpane/shell/PaneRouter.tsx:112) Findings
 `CoverageBanner.tsx`,
 `ApplyResultBlock.tsx` (removed, ADR-0141),
 `IgnoredFindings.tsx`,
-[`ProfileSection.tsx`](../src/taskpane/components/ProfileSection.tsx:27),
-[`ProfileRecordSection.tsx`](../src/taskpane/components/ProfileRecordSection.tsx:36),
+`ProfileSection.tsx`,
+`ProfileRecordSection.tsx`,
 [`SemanticProfileEditor.tsx`](../src/taskpane/components/SemanticProfileEditor.tsx:216),
-[`LearnSemanticStyle.tsx`](../src/taskpane/components/semantic/LearnSemanticStyle.tsx:43),
-[`OpenRouterConnectionSettings.tsx`](../src/taskpane/components/OpenRouterConnectionSettings.tsx:64),
+`LearnSemanticStyle.tsx`,
+[`OpenRouterConnectionSettings.tsx`](../src/taskpane/components/ProviderConnectionSettings.tsx:64),
 `ReviewWithoutProfile.tsx` (removed in Batch 13).
 
 A **recurring regression**: [`AppShell.tsx`](../src/taskpane/shell/AppShell.tsx:31)
@@ -183,7 +183,7 @@ is incomplete.
 5. **The overlay steps within the opened type.** `N remaining` counts that type,
    matching the Editor's "5 remaining" under Spelling.
 6. **Grouping is by type**, keyed on `ruleId` with a `category` fallback —
-   already built and tested in [`findingsByType.ts`](../src/taskpane/findingsByType.ts).
+   already built and tested in `findingsByType.ts`.
 7. **Pending Changes is removed from this page.** Immediate apply leaves nothing
    to accumulate; the apply pipeline and review gate stay.
 

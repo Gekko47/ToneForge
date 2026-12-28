@@ -10,12 +10,15 @@ import { hashText } from "../../shared/utils/text";
 import { createSessionCache, type SessionCache } from "../../shared/utils/sessionCache";
 import type { ExtractionResponse } from "./extraction/prompt";
 
-/** Maximum concurrent extraction batch calls (initial 2). */
-export const CONSISTENCY_EXTRACTION_CONCURRENCY = 2;
+/** Maximum concurrent extraction batch calls (UNCALIBRATED). */
+export const CONSISTENCY_EXTRACTION_CONCURRENCY = 6;
+
+/** Maximum concurrent decision requests. */
+export const CONSISTENCY_DECISION_CONCURRENCY = 6;
 
 /** Versions that invalidate cached extraction responses when they change. */
-export const CONSISTENCY_EXTRACTION_PROMPT_VERSION = "extraction-v2";
-export const CONSISTENCY_EXTRACTION_SCHEMA_VERSION = "extraction-schema-v1";
+export const CONSISTENCY_EXTRACTION_PROMPT_VERSION = "extraction-v5";
+export const CONSISTENCY_EXTRACTION_SCHEMA_VERSION = "extraction-schema-v3";
 
 /** Bounded in-memory batch cache size; never persisted. */
 export const CONSISTENCY_EXTRACTION_CACHE_MAX_ENTRIES = 256;
@@ -23,6 +26,8 @@ export const CONSISTENCY_EXTRACTION_CACHE_MAX_ENTRIES = 256;
 /** A validated batch response with the model that produced it. */
 export interface CachedExtractionBatch {
   readonly response: ExtractionResponse;
+  /** Why each unreadable claim was refused; kept so a cached batch still counts them. */
+  readonly refusedClaims: readonly string[];
   readonly modelId: string;
 }
 

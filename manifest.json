@@ -14,8 +14,8 @@
     "full": "ToneForge — style consistency for Word"
   },
   "description": {
-    "short": "Learn a style from samples and check consistency across Word documents.",
-    "full": "ToneForge is a Word Web Add-in that learns an editable style profile from writing samples, runs deterministic micro-consistency checks, uses AI only where interpretation is required, and applies safe native Word revisions."
+    "short": "Check a document for style, tone and substance.",
+    "full": "Checks a document for style, tone and substance, and makes the changes you approve as tracked changes."
   },
   "icons": {
     "outline": "assets/icon-32.png",
@@ -34,10 +34,6 @@
           },
           {
             "name": "SharedRuntime",
-            "minVersion": "1.1"
-          },
-          {
-            "name": "RibbonApi",
             "minVersion": "1.1"
           }
         ],
@@ -62,13 +58,22 @@
                       "label": "ToneForge task pane",
                       "actionId": "ToneForgeTaskpane",
                       "icons": [
-                        { "size": 16, "url": "https://localhost:3000/assets/icon-16.png" },
-                        { "size": 32, "url": "https://localhost:3000/assets/icon-32.png" },
-                        { "size": 80, "url": "https://localhost:3000/assets/icon-80.png" }
+                        {
+                          "size": 16,
+                          "url": "https://localhost:3000/assets/icon-16.png"
+                        },
+                        {
+                          "size": 32,
+                          "url": "https://localhost:3000/assets/icon-32.png"
+                        },
+                        {
+                          "size": 80,
+                          "url": "https://localhost:3000/assets/icon-80.png"
+                        }
                       ],
                       "supertip": {
                         "title": "ToneForge task pane",
-                        "description": "Learn a style from samples and check consistency across Word documents."
+                        "description": "Check a document for style, tone and substance."
                       }
                     }
                   ]
@@ -80,101 +85,79 @@
               "label": "ToneForge",
               "groups": [
                 {
-                  "id": "ToneForgeGovernance",
-                  "label": "Deterministic Review",
+                  "id": "ToneForgeAIReviewGroup",
+                  "label": "Review",
                   "controls": [
                     {
                       "id": "ToneForgeScanControl",
                       "type": "button",
-                      "label": "Run review",
+                      "label": "Full review",
                       "actionId": "ToneForgeScan",
                       "icons": [
-                        { "size": 16, "url": "https://localhost:3000/assets/icon-16.png" },
-                        { "size": 32, "url": "https://localhost:3000/assets/icon-32.png" },
-                        { "size": 80, "url": "https://localhost:3000/assets/icon-80.png" }
+                        {
+                          "size": 16,
+                          "url": "https://localhost:3000/assets/icon-16.png"
+                        },
+                        {
+                          "size": 32,
+                          "url": "https://localhost:3000/assets/icon-32.png"
+                        },
+                        {
+                          "size": 80,
+                          "url": "https://localhost:3000/assets/icon-80.png"
+                        }
                       ],
                       "supertip": {
-                        "title": "Run review",
-                        "description": "Run the deterministic style checks against this document now and show the results."
+                        "title": "Full review",
+                        "description": "Check this document for style, tone and substance, and list what differs. Tone and Substance ask before sending any text."
                       }
                     },
                     {
-                      "id": "ToneForgeFindingsControl",
-                      "type": "button",
-                      "label": "Review issues",
-                      "actionId": "ToneForgeFindings",
-                      "icons": [
-                        { "size": 16, "url": "https://localhost:3000/assets/icon-16.png" },
-                        { "size": 32, "url": "https://localhost:3000/assets/icon-32.png" },
-                        { "size": 80, "url": "https://localhost:3000/assets/icon-80.png" }
-                      ],
-                      "supertip": {
-                        "title": "Review issues",
-                        "description": "Open the findings already recorded for this document."
-                      }
-                    }
-                  ]
-                },
-                {
-                  "id": "ToneForgeAIReviewGroup",
-                  "label": "Semantic Review",
-                  "controls": [
-                    {
                       "id": "ToneForgeSemanticControl",
                       "type": "button",
-                      "label": "Semantic Review",
+                      "label": "Selection",
                       "actionId": "ToneForgeSemantic",
-                      "enabled": false,
                       "icons": [
-                        { "size": 16, "url": "https://localhost:3000/assets/icon-16.png" },
-                        { "size": 32, "url": "https://localhost:3000/assets/icon-32.png" },
-                        { "size": 80, "url": "https://localhost:3000/assets/icon-80.png" }
+                        {
+                          "size": 16,
+                          "url": "https://localhost:3000/assets/icon-16.png"
+                        },
+                        {
+                          "size": 32,
+                          "url": "https://localhost:3000/assets/icon-32.png"
+                        },
+                        {
+                          "size": 80,
+                          "url": "https://localhost:3000/assets/icon-80.png"
+                        }
                       ],
                       "supertip": {
-                        "title": "Semantic Review",
-                        "description": "Review the selected text against your semantic style. Nothing is changed until you read the review and approve a revision on the Semantic Review page. Disabled until a semantic style profile exists."
+                        "title": "Selection",
+                        "description": "Review the selected text against your tone profile. Nothing changes until you approve it."
                       }
-                    }
-                  ]
-                },
-                {
-                  "id": "ToneForgeProfileGroup",
-                  "label": "Consistency Check",
-                  "controls": [
-                    {
-                      "id": "ToneForgeReviewControl",
-                      "type": "button",
-                      "label": "Consistency Check",
-                      "actionId": "ToneForgeReview",
-                      "icons": [
-                        { "size": 16, "url": "https://localhost:3000/assets/icon-16.png" },
-                        { "size": 32, "url": "https://localhost:3000/assets/icon-32.png" },
-                        { "size": 80, "url": "https://localhost:3000/assets/icon-80.png" }
-                      ],
-                      "supertip": {
-                        "title": "Consistency Check",
-                        "description": "Check whether different parts of this document disagree with each other. You choose when to run it, after seeing exactly what would be sent."
-                      }
-                    }
-                  ]
-                },
-                {
-                  "id": "ToneForgeChanges",
-                  "label": "Styles",
-                  "controls": [
+                    },
                     {
                       "id": "ToneForgeProfileControl",
                       "type": "button",
-                      "label": "Manage style",
+                      "label": "Profile",
                       "actionId": "ToneForgeProfile",
                       "icons": [
-                        { "size": 16, "url": "https://localhost:3000/assets/icon-16.png" },
-                        { "size": 32, "url": "https://localhost:3000/assets/icon-32.png" },
-                        { "size": 80, "url": "https://localhost:3000/assets/icon-80.png" }
+                        {
+                          "size": 16,
+                          "url": "https://localhost:3000/assets/icon-16.png"
+                        },
+                        {
+                          "size": 32,
+                          "url": "https://localhost:3000/assets/icon-32.png"
+                        },
+                        {
+                          "size": 80,
+                          "url": "https://localhost:3000/assets/icon-80.png"
+                        }
                       ],
                       "supertip": {
-                        "title": "Manage style",
-                        "description": "Open the deterministic style profile this document is checked against: typography, house style, and the measured metrics they came from."
+                        "title": "Profile",
+                        "description": "Open the profile this document is checked against."
                       }
                     }
                   ]
@@ -201,16 +184,25 @@
                 {
                   "id": "ToneForgeSemanticContextControl",
                   "type": "button",
-                  "label": "Semantic Review",
-                  "actionId": "ToneForgeSemanticTaskpane",
+                  "label": "Review with ToneForge",
+                  "actionId": "ToneForgeSemantic",
                   "icons": [
-                    { "size": 16, "url": "https://localhost:3000/assets/icon-16.png" },
-                    { "size": 32, "url": "https://localhost:3000/assets/icon-32.png" },
-                    { "size": 80, "url": "https://localhost:3000/assets/icon-80.png" }
+                    {
+                      "size": 16,
+                      "url": "https://localhost:3000/assets/icon-16.png"
+                    },
+                    {
+                      "size": 32,
+                      "url": "https://localhost:3000/assets/icon-32.png"
+                    },
+                    {
+                      "size": 80,
+                      "url": "https://localhost:3000/assets/icon-80.png"
+                    }
                   ],
                   "supertip": {
-                    "title": "Semantic Review",
-                    "description": "Review this selection against your semantic style. Nothing is changed until you read the review and approve a revision on the Semantic Review page."
+                    "title": "Review with ToneForge",
+                    "description": "Review the selected text against your tone profile. Nothing changes until you approve it."
                   }
                 }
               ]
@@ -220,50 +212,46 @@
       ],
       "runtimes": [
         {
-          "id": "taskpane",
+          "id": "SharedRuntime",
           "type": "general",
           "code": {
             "page": "https://localhost:3000/taskpane.html"
           },
-          "lifetime": "short",
+          "lifetime": "long",
           "actions": [
             {
               "id": "ToneForgeTaskpane",
               "type": "openPage",
               "displayName": "ToneForge"
-            }
-          ]
-        },
-        {
-          "id": "taskpaneSemantic",
-          "type": "general",
-          "code": {
-            "page": "https://localhost:3000/semantic.html"
-          },
-          "lifetime": "short",
-          "actions": [
+            },
             {
-              "id": "ToneForgeSemanticTaskpane",
-              "type": "openPage",
-              "displayName": "ToneForge Semantic Review"
+              "id": "ToneForgeScan",
+              "type": "executeFunction"
+            },
+            {
+              "id": "ToneForgeFindings",
+              "type": "executeFunction"
+            },
+            {
+              "id": "ToneForgeReview",
+              "type": "executeFunction"
+            },
+            {
+              "id": "ToneForgeProfile",
+              "type": "executeFunction"
+            },
+            {
+              "id": "ToneForgeGovernancePolicy",
+              "type": "executeFunction"
+            },
+            {
+              "id": "ToneForgeTroubleshooting",
+              "type": "executeFunction"
+            },
+            {
+              "id": "ToneForgeSemantic",
+              "type": "executeFunction"
             }
-          ]
-        },
-        {
-          "id": "CommandsRuntime",
-          "type": "general",
-          "code": {
-            "page": "https://localhost:3000/commands.html"
-          },
-          "lifetime": "long",
-          "actions": [
-            { "id": "ToneForgeScan", "type": "executeFunction" },
-            { "id": "ToneForgeFindings", "type": "executeFunction" },
-            { "id": "ToneForgeReview", "type": "executeFunction" },
-            { "id": "ToneForgeProfile", "type": "executeFunction" },
-            { "id": "ToneForgeGovernancePolicy", "type": "executeFunction" },
-            { "id": "ToneForgeTroubleshooting", "type": "executeFunction" },
-            { "id": "ToneForgeSemantic", "type": "executeFunction" }
           ]
         }
       ]

@@ -23,6 +23,8 @@ export const INTERNAL_REFERENCE_CORRECTION_REASON =
   "Internal references are report-only; check the target or renumber in Word.";
 
 export interface TargetRecord extends TargetSpec {
+  /** Counts appendices passed, because numbering may begin again in each. */
+  readonly part: number;
   readonly nodeId: string;
   readonly documentStart: number;
   readonly documentEnd: number;
@@ -36,6 +38,15 @@ export interface ReferenceRecord {
   readonly documentStart: number;
   readonly documentEnd: number;
   readonly evidence: string;
+}
+
+/** The numbers Word shows automatically, as something a reference can point at. */
+export interface AutomaticTargets {
+  readonly labels: Set<string>;
+  /** The highest first part, such as 7 when the last section is 7.4. */
+  highest: number;
+  /** Numbers typed at the start of body paragraphs. */
+  readonly typed: Set<string>;
 }
 
 export interface InternalReferenceCoverage {
@@ -134,14 +145,14 @@ export function indexTargets(targets: readonly TargetRecord[]): TargetIndex {
       byKey = new Map();
       byKind.set(target.kind, byKey);
     }
-    const key = `${target.kind}\u0000${target.key}`;
+    const key = `${target.part}\u0000${target.kind}\u0000${target.key}`;
     if (seen.has(key)) {
       duplicates.push(target);
       return;
     }
     seen.add(key);
     unique.push(target);
-    byKey.set(target.key, target);
+    if (!byKey.has(target.key)) byKey.set(target.key, target);
   });
   return { sorted, unique, duplicates, byKind };
 }
@@ -160,13 +171,16 @@ export function duplicateFindings(duplicates: readonly TargetRecord[]): Internal
   );
 }
 
+const MOST_SKIPPED = 6;
+const MANY = 5;
+
 export function gapFindings(unique: readonly TargetRecord[]): InternalReferenceFinding[] {
   const findings: InternalReferenceFinding[] = [];
   const sequences = new Map<string, TargetRecord[]>();
   unique.forEach((target) => {
     const parts = numericParts(target.display);
     if (parts === null) return;
-    const key = `${target.kind}\u0000${parts.prefix}`;
+    const key = `${target.kind}\u0000${parts.prefix}\u0000${target.part}`;
     const existing = sequences.get(key);
     if (existing === undefined) sequences.set(key, [target]);
     else existing.push(target);
@@ -183,7 +197,9 @@ export function gapFindings(unique: readonly TargetRecord[]): InternalReferenceF
       const prevParts = numericParts(previous.display);
       const currentParts = numericParts(current.display);
       if (prevParts === null || currentParts === null) return;
-      if (currentParts.value - prevParts.value <= 1) return;
+      const step = currentParts.value - prevParts.value;
+      // A long gap is another scheme, such as a year or a code, and not a slip.
+      if (step <= 1 || step > MOST_SKIPPED) return;
       const missingFrom = prevParts.value + 1;
       const missingTo = currentParts.value - 1;
       const prefix = prevParts.prefix;
@@ -207,32 +223,81 @@ export function gapFindings(unique: readonly TargetRecord[]): InternalReferenceF
   return findings;
 }
 
+/**
+ * Whether the report's own numbering is poor evidence that this number is missing.
+ *
+ * "Clause" nearly always names the contract, a number far above the report's own belongs
+ * to another document, and a paragraph or a lettered heading can only be missed from a
+ * report that numbers its paragraphs or letters its headings.
+ */
+function cannotTell(
+  reference: ReferenceRecord,
+  key: string,
+  targets: ReadonlyMap<string, TargetRecord>,
+  automatic: AutomaticTargets,
+): boolean {
+  const first = Number.parseInt(key, 10);
+  const own = [...targets.keys(), ...automatic.typed].filter((label) => /^\d/u.test(label));
+  if (Number.isNaN(first)) {
+    return automatic.labels.size > 0 || ![...targets.keys()].some((label) => /\p{L}/u.test(label));
+  }
+  if (own.length === 0 && automatic.labels.size === 0) return true;
+  if (reference.wordLabel === "Clause") return true;
+  if (automatic.labels.size > 0) {
+    if (first > automatic.highest + (key.includes(".") ? 0 : 5)) return true;
+  }
+  const highest = Math.max(automatic.highest, ...own.map((label) => Number.parseInt(label, 10)));
+  return first > highest + 5;
+}
+
 export function missingFindings(
   references: readonly ReferenceRecord[],
   byKind: ReadonlyMap<TargetKind, Map<string, TargetRecord>>,
+  automatic: AutomaticTargets,
 ): InternalReferenceFinding[] {
-  const findings: InternalReferenceFinding[] = [];
+  const missing: { reference: ReferenceRecord; label: ReferenceLabel }[] = [];
+  const tally = new Map<string, { found: Set<string>; missing: Set<string> }>();
   references.forEach((reference) => {
-    const targets = byKind.get(reference.targetKind);
-    if (targets === undefined || targets.size === 0) return;
+    const targets = byKind.get(reference.targetKind) ?? new Map<string, TargetRecord>();
+    const isHeading = reference.targetKind === "heading";
+    if (targets.size === 0 && !(isHeading && automatic.labels.size > 0)) return;
+    const counts = tally.get(reference.wordLabel) ?? { found: new Set(), missing: new Set() };
+    tally.set(reference.wordLabel, counts);
     reference.labels.forEach((label) => {
-      if (targets.has(label.key)) return;
-      const hint = hintFor(label.key, targets);
-      findings.push(
-        makeFinding({
-          nodeId: reference.nodeId,
-          start: reference.documentStart,
-          end: reference.documentEnd,
-          message: missingMessage(reference.targetKind, reference.wordLabel, label.display),
-          evidence: reference.evidence,
-          classification: "possible_inconsistency",
-          ...(hint === null ? {} : { explanation: hint }),
-          occurrenceKey: `missing:${reference.targetKind}:${label.key}`,
-        }),
-      );
+      const key = label.key.replace(/^\(|\)$/gu, "");
+      const isKnown = isHeading && (automatic.labels.has(key) || automatic.typed.has(key));
+      if (targets.has(label.key) || isKnown) counts.found.add(key);
+      else if (!isHeading || !cannotTell(reference, key, targets, automatic)) {
+        counts.missing.add(key);
+        missing.push({ reference, label });
+      }
     });
   });
-  return findings;
+  return missing.flatMap(({ reference, label }) => {
+    const { targetKind, wordLabel, nodeId, documentStart: start, documentEnd: end } = reference;
+    const counts = tally.get(wordLabel);
+    // When most cannot be found, this numbering was not read; the references are not wrong.
+    if (
+      counts !== undefined &&
+      counts.missing.size >= MANY &&
+      counts.missing.size > counts.found.size
+    )
+      return [];
+    const numbered = targetKind === "heading" && automatic.labels.size > 0;
+    const hint = hintFor(label.key, byKind.get(targetKind) ?? new Map<string, TargetRecord>());
+    return [
+      makeFinding({
+        nodeId,
+        start,
+        end,
+        message: missingMessage(targetKind, wordLabel, label.display, numbered),
+        evidence: reference.evidence,
+        classification: "possible_inconsistency",
+        ...(hint === null ? {} : { explanation: hint }),
+        occurrenceKey: `missing:${targetKind}:${label.key}`,
+      }),
+    ];
+  });
 }
 
 export function buildNotes(byKind: ReadonlyMap<TargetKind, Map<string, TargetRecord>>): string[] {
@@ -283,9 +348,15 @@ export function targetMessage(kind: TargetKind, display: string): string {
   return `${KIND_LABELS[kind]} ${display} is duplicated.`;
 }
 
-export function missingMessage(targetKind: TargetKind, wordLabel: string, display: string): string {
+export function missingMessage(
+  targetKind: TargetKind,
+  wordLabel: string,
+  display: string,
+  numbered = false,
+): string {
   if (targetKind === "heading") {
-    return `${wordLabel} ${display} is mentioned but no heading numbered ${display} was found`;
+    const noun = wordLabel.startsWith("Para") && numbered ? "paragraph" : "heading";
+    return `${wordLabel} ${display} is mentioned but no ${noun} numbered ${display} was found`;
   }
   if (targetKind === "appendix") {
     return `Appendix ${display} is mentioned but no appendix labelled ${display} was found`;

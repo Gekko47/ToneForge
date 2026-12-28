@@ -24,8 +24,6 @@ vi.mock("../../../src/core/state/persistence", () => ({
     version: 13,
     profileRecords: {},
     activeProfileId: null,
-    semanticProfileRecords: {},
-    activeSemanticProfileId: null,
     ignoredFindings: [],
     reviewedFindings: [],
     governanceProfiles: {},
@@ -47,8 +45,6 @@ vi.mock("../../../src/core/state", () => ({
     version: 13,
     profileRecords: {},
     activeProfileId: null,
-    semanticProfileRecords: {},
-    activeSemanticProfileId: null,
     ignoredFindings: [],
     reviewedFindings: [],
     governanceProfiles: {},
@@ -73,7 +69,7 @@ describe("one h1 per pane (ADR-0138)", () => {
 
     const h1s = screen.getAllByRole("heading", { level: 1 });
     expect(h1s).toHaveLength(1);
-    expect(h1s[0]).toHaveTextContent("Style");
+    expect(h1s[0]).toHaveTextContent("Full review");
   });
 
   it("does not render the brand title as a heading", () => {

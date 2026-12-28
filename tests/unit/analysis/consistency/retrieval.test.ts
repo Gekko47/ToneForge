@@ -7,7 +7,7 @@ import {
   collectAliasEntries,
   normaliseClaims,
 } from "../../../../src/analysis/consistency/normalisation";
-import { anchorFor, claim } from "../../../fixtures/consistencyClaims";
+import { claim } from "../../../fixtures/consistencyClaims";
 
 /**
  * R3 validation (plan §11): retrieval recall on the claim
@@ -412,69 +412,6 @@ describe("C8 reference retrieval", () => {
   it("does not retrieve claims that cite nothing", () => {
     const result = retrieve([claim({ id: "r-1", predicate: { text: "the works were delayed" } })]);
     expect(result.perCheck.C8).toBe(0);
-  });
-});
-
-describe("C9 section promise retrieval", () => {
-  it("retrieves a section and the content indexed under it", () => {
-    const result = retrieve([
-      claim({
-        id: "s-1",
-        predicate: { text: "the works were delayed" },
-      }),
-      claim({
-        id: "s-2",
-        predicate: { text: "the works suffered disruption" },
-      }),
-    ]);
-    expect(result.perCheck.C9).toBe(1);
-    const candidate = only(result, "C9");
-    // The subject is the section, not a claim pair.
-    expect(candidate?.subject).toEqual({
-      kind: "section",
-      heading: "Programme",
-    });
-    expect(candidate?.claimIds).toEqual(["s-1", "s-2"]);
-  });
-
-  it("keys a section by its full heading path", () => {
-    const result = retrieve([
-      claim({
-        id: "s-1",
-        predicate: { text: "the works were delayed" },
-        evidence: {
-          documentId: "doc-fixture",
-          sectionPath: ["Programme", "Delay"],
-          paragraphId: "p-1",
-          startOffset: 0,
-          endOffset: 1,
-          exactText: "x",
-          evidenceHash: "hash",
-        },
-      }),
-    ]);
-    expect(result.perCheck.C9).toBe(1);
-    const candidate = only(result, "C9");
-    expect(candidate?.subject).toEqual({
-      kind: "section",
-      heading: "Programme > Delay",
-    });
-  });
-
-  it("does not emit a section candidate for opening text with no heading", () => {
-    const result = retrieve([
-      claim({
-        id: "s-1",
-        predicate: { text: "the works were delayed" },
-        evidence: { ...anchorFor("a six-week delay"), sectionPath: [] },
-      }),
-      claim({
-        id: "s-2",
-        predicate: { text: "the works suffered disruption" },
-        evidence: { ...anchorFor("a six-week delay"), sectionPath: [] },
-      }),
-    ]);
-    expect(result.perCheck.C9).toBe(0);
   });
 });
 

@@ -2,7 +2,7 @@
  * Later-form drift for S3 abbreviation consistency (Batch 25 / R:B2.5).
  *
  * Finds later occurrences of a defined expansion whose surface differs from the
- * definition only by singular/plural number, hyphenation or possessive. Pure
+ * definition only by hyphenation. A plural or a possessive is ordinary grammar, so it is matched and passed over. Pure
  * and node-local: the shared tally owns document offsets, exemptions and groups.
  */
 import { excludedFromConsistency } from "../protection";
@@ -138,11 +138,9 @@ function matchEntry(
     if (isLast) {
       const relation = lastRelation(expected, part.text);
       if (relation === null) return null;
-      if (relation === "number") kinds.add("number");
     } else if (part.text !== expected) {
       return null;
     }
-    if (part.possessive) kinds.add("possessive");
     offset += 1;
   }
   const first = parts[startIndex];

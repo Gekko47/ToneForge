@@ -109,7 +109,7 @@ export function createRecord(
   name: string,
   now: string,
   seed?: StyleProfile,
-  kind: ProfileKind = "deterministic",
+  kind: ProfileKind = seed?.kind ?? "deterministic",
 ): ProfileRecord {
   const base = ProfileRecordSchema.parse({
     id,
@@ -126,8 +126,8 @@ export function createRecord(
   });
   if (!seed) return base;
 
-  // The kind is forced onto the seed rather than read from it, so a record and
-  // the profile it holds can never disagree about which half they belong to.
+  // Forced onto the seed, so a new record and its first profile agree. Later the
+  // profile's own kind is the one that counts: a draft can gain the other half.
   const profile = StyleProfileSchema.parse({ ...seed, id, revision: 1, kind, updatedAt: now });
   const entry: ProfileRevision = {
     revision: 1,
@@ -360,20 +360,24 @@ export function materialiseProfile(record: ProfileRecord, ref: ProfileSnapshotRe
   return materialiseSnapshotProfile(baseProfile, ref);
 }
 
+/** A saved version keeps the name of its day. What is shown carries the present one. */
+function named<T extends StyleProfile | null>(record: ProfileRecord, profile: T): T {
+  if (profile === null || profile.name === record.name) return profile;
+  return { ...profile, name: record.name };
+}
+
 /** The profile analysis consumes: the active published version, else the draft. */
 export function effectiveProfile(record: ProfileRecord): StyleProfile | null {
   if (record.activePublishedRevision !== null) {
-    const active = record.published.find(
-      (entry) => entry.revision === record.activePublishedRevision,
-    );
-    if (active) return materialiseProfile(record, active.profile);
+    const active = record.published.find((e) => e.revision === record.activePublishedRevision);
+    if (active) return named(record, materialiseProfile(record, active.profile));
   }
-  return record.draft;
+  return named(record, record.draft);
 }
 
 /** The profile an editor shows: the newest draft, so an edit never starts from older text. */
 export function editableProfile(record: ProfileRecord): StyleProfile | null {
-  return record.draft ?? effectiveProfile(record);
+  return named(record, record.draft) ?? effectiveProfile(record);
 }
 
 /**

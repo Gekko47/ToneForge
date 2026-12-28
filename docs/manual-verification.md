@@ -311,15 +311,9 @@ own logs and UI diagnostics to establish the cause. Check, in order:
    loud warning. The schema check in
    `tests/unit/commands/commandContracts.test.ts` catches the shape errors that
    a real Word only reports as "the add-in did not load".
-3. **The shared runtime.** `Office.ribbon.requestUpdate` and
-   `Office.contextMenu.requestUpdate` — which is what enables and disables the
-   semantic button at runtime — require a shared runtime. The manifest declares
-   the `SharedRuntime`, `RibbonApi`, and `ContextMenuApi` capabilities, and the
-   runtime that carries the commands (`CommandsRuntime`) is `lifetime: "long"`.
-   If that lifetime is ever shortened, or a capability is dropped, those calls
-   reject and the control stays at whatever state it was declared in — the
-   semantic button ships `enabled: false` and is turned on at runtime, so it
-   would remain greyed out with no error shown to the user.
+3. **The shared runtime.** The pane and the commands are one page in one long-lived runtime (ADR-0193). The manifest
+   declares `SharedRuntime`; the runtime, the function file and every page address must be the same resource. The ribbon
+   buttons are always available, so `RibbonApi` is not required.
 4. **Word's add-in log.** On Windows this is under
    `%LOCALAPPDATA%\\Microsoft\\Office\\16.0\\Wef\\`.
 
@@ -564,26 +558,14 @@ No Word-host evidence has been collected for this UX pass yet. On a fresh
 disposable document, record the Word version/build, browser engine, pane width,
 theme, and keyboard/screen-reader setup before checking these flows.
 
-1. **First-run routing:** With no profiles, verify Home lists only unmet setup
-   items and each action opens the named destination. From Governance, use
-   **Open Deterministic Style** and confirm the editor appears. Review all ten
-   routes with and without a deterministic profile where applicable; confirm
-   the page title, active navigation item, breadcrumb, and return destination.
-2. **Deterministic profile:** Create a new profile. Confirm the unsaved notice,
-   disabled Save before edits, saved-profile list excludes the unsaved draft,
-   and first save creates and activates it. Edit it, then request Reset, Restore,
-   Switch, and New profile separately: Cancel must preserve the edits; Confirm
-   must perform only the requested transition. Publish and activate an older
-   revision, and confirm the header and review page identify the active version.
-3. **Semantic profile:** Create a blank profile without a provider or sample.
-   Identify a sample and discard it; confirm no profile was persisted. Import
-   the identified style, inspect/edit its draft, then publish it. With consent
-   withheld, confirm local editing still works but learning/review do not run.
-   Switch and delete profiles, confirming each row’s target and destructive
-   dialog.
-4. **Consent and provider settings:** In LLM Settings, verify the two consent
-   controls name distinct scopes: selected writing for semantic features and
-   the whole document for Consistency Review. Check that missing-provider help
+1. **First use:** With no profile, the pane opens on Full review with one line of help. **Add a profile** opens Profile.
+   Open every place and tab, with and without a profile, and confirm the title and the marked menu item and tab.
+2. **Profile:** Follow "Open gate — the Profile page" below.
+3. **Tone:** With no provider, choose **Standard settings** on the Tone tab and change a row. With consent withheld,
+   **Learn from a sample** asks for permission on the spot.
+4. **Permissions and provider settings:** Use Selection, learning a tone, Tone and Substance for the first time. Each asks
+   for its own permission on the spot, and allowing one leaves the others off. In **Settings**, **AI**, each allowed one shows
+   its date and can be withdrawn, and none can be granted there. Check that missing-provider help
    appears beside the affected role without a duplicate page banner. Confirm
    disconnect Cancel leaves the connection intact and Confirm disconnects it.
    In General Settings, verify each section saves and cancels independently.
@@ -597,17 +579,8 @@ theme, and keyboard/screen-reader setup before checking these flows.
    remain visible, controls are keyboard reachable, dialogs restore focus, and
    status/refusal announcements are understandable. Repeat in light/dark and
    forced-colors where supported; spot-check screen-reader names and reasons.
-7. **Home two-state uniformity:** At 320 and 480 px, open Home with no
-   deterministic profile and no semantic profile. Confirm both cards read
-   "Unavailable", name the missing style, and show an enabled **Choose style**
-   that lands on the matching style page. Delete both profiles again and repeat
-   at both widths. Then configure both profiles and a provider, restart the pane,
-   and confirm: no **Ready** pill above the cards, no setup card, three cards of
-   equal height with aligned footers, and no horizontal scroll. Force a long
-   status into the header (for example by editing a profile name with many
-   characters) and confirm the pill truncates rather than pushing the row, and
-   that hovering it reveals the full value. A unit test covers the DOM shape;
-   only a real pane can confirm the pixels.
+7. **Long names:** At 320 px, use a profile with a very long name. It is shortened in the header, does not push the title,
+   and shows in full on hover.
 
 Record each result as PASS/FAIL/NOT RUN with host/version evidence. Unit tests
 and this checklist are not evidence that a Word-host check has passed.
@@ -743,10 +716,8 @@ Re-run, in this order, and record the result of each:
    changes, review exactly one. Record that the button reads `Apply 1 reviewed
 change`, that the preview table shows one row, and — the part that matters —
    that the applied Word revision count is 1, not the plan's length.
-3. **Semantic profile management** (ADR-0068). With no semantic profile, confirm
-   **Create empty profile** reaches an editable profile without a sample or a
-   provider. Then create a second, switch between them, and confirm the pending
-   rewrite is dropped on the switch.
+3. **A tone needs no provider** (ADR-0068, ADR-0195). On the Tone tab, **Standard settings** gives an editable tone without
+   a sample or a provider.
 4. **No stale flash while typing** (ADR-0067). Type continuously for several
    seconds. Record whether the stale banner appears at all. It should appear
    only if a refresh genuinely fails — never merely because you are typing.
@@ -823,72 +794,79 @@ control that works everywhere. **Record the host and version that declined —
 do not record "Word has no selection events", which is a claim about a product
 rather than about a build.**
 
-## Open gate — the two semantic destinations (P9)
+## Open gate — the four places and the ribbon (ADR-0192)
 
-The split shipped in P7 and was made navigable in P9: one ribbon command
-labelled **Semantic Review**, opening `semantic-review`, and a second pane
-destination `semantic-style` reached from the drawer and from the Review page.
-Nothing below can be checked from a test run — the destination is a host
-behaviour, and the labels are read by Word, not by us.
+Never seen in Word. Load the add-in again first (`npm run stop`, close every Word window, `npm run sideload`): Word keeps the
+old ribbon until then. Older sections of this file use earlier page names: _Deterministic Review_, _Review document_ and
+_Home_ are Full review; _Semantic Review_ is Selection; _Semantic Style_ is Profile, Tone; _Governance_ is Profile,
+Protection; _LLM Settings_ is Settings, AI; _Troubleshooting_ is Settings, Help.
 
-**Requires the full sideload cycle** (`npm run stop` → close every Word window →
-`npm run sideload`), because the label and supertip live in the manifest and
-Word caches the manifest at registration. A pane refresh shows the old labels.
+On Windows, Mac and the web:
 
-Per host (Windows desktop, Mac desktop, Word on the web):
+1. The ToneForge tab has one group with **Full review**, **Selection** and **Profile**. The right-click entry reads
+   **Review with ToneForge**.
+2. Press each. The pane opens on the place with the same name, in the same single pane.
+3. Selection is always available. With no tone set, its page says so.
+4. Press **Selection** with text selected. It is already read. With nothing selected, the pane says so.
+5. In light, dark and high contrast, the red and amber bars, the highlighted words and the current tab are all visible.
+6. Ask someone who has not seen it what they would do first on Full review. Record the answer.
 
-1. Confirm the ribbon control reads **"Semantic Review"** and its supertip says
-   a revision is approved **on the Semantic Review page**. A supertip naming
-   Deterministic Review is the pre-P9 text and means Word is holding a cached
-   manifest.
-2. Right-click a paragraph and confirm the context-menu entry reads the same
-   thing. The two manifests are separate files; one updated and one stale shows
-   up here and nowhere else.
-3. Press the ribbon control with a selection active. Confirm the pane opens
-   **Semantic Review** and the selection is already read — it must not need
-   selecting again.
-4. Press it with **nothing** selected. Confirm the pane opens and says the
-   selection is empty rather than reviewing the whole document.
-5. Open the drawer. Confirm **Semantic Review** and **Semantic Style** are both
-   present, adjacent, and that neither is labelled "Semantic".
-6. From the Review page, press **Semantic Style**. Confirm the style editor
-   opens; press its breadcrumb and confirm it returns to **Semantic Review**, not
-   to Deterministic Review.
-7. With **no** deterministic profile configured, open Home and press the remedy
-   on the semantic row — it reads "Create empty profile: Semantic Style", not
-   "Set up semantic style profile". Confirm it lands on Semantic Style. The
-   style editor is the one page that can _create_ a profile, so it must be
-   reachable without one.
-8. Confirm the control is still disabled when no semantic style profile exists,
-   and that learning one turns it on without a Word restart.
+### Going back (ADR-0192)
 
-### Breadcrumb parent navigation (ADR-0137)
-
-Each breadcrumb's label names the page the press lands on. Verify:
-
-1. Open **Deterministic Review**. The breadcrumb reads "Back to Home". Press it;
-   the pane returns to Home (the command centre).
-2. Open **Semantic Review**. The breadcrumb reads "Back to Home". Press it; the
-   pane returns to Home, not to Deterministic Review.
-3. Open **Deterministic Style**. The breadcrumb reads "Back to Deterministic
-   Review". Press it; the pane returns to Deterministic Review.
-4. Open **Governance**. The breadcrumb reads "Back to Home". Press it; the pane
-   returns to Home.
-5. Open **Troubleshooting**. The breadcrumb reads "Back to Home". Press it; the
-   pane returns to Home.
-6. From Home, open **LLM Settings**. The breadcrumb reads "Back to Home". Press
-   it; the pane returns to Home.
-7. From Home, open **General Settings**. The breadcrumb reads "Back to Home".
-   Press it; the pane returns to Home.
-8. From **Deterministic Review**, open **LLM Settings** (via the drawer). The
-   breadcrumb reads "Back to Deterministic Review". Press it; the pane returns to
-   Deterministic Review, not to Home.
-9. Confirm Home itself has no breadcrumb — it is the root.
+1. Full review and Selection have no Back control.
+2. From Selection open **Profile**. It reads "Back to Selection". Change tab, then press it; the pane returns to Selection.
+3. From Full review open **Profile**, then **Settings**. It reads "Back to Profile", and Profile then reads "Back to Full
+   review".
 
 Record the host and version for each. A label that is correct in one manifest and
 stale in the other is a passing build and a wrong product, so check both.
 
-## Open gate — one add-in, one task pane (P14, ADR-0101; identity per ADR-0108)
+## Open gate — the joined profile (ADR-0194)
+
+Never tried in Word. On the first start, the saved Style and Tone profiles in use become one, and there is no way back to an
+older version of the add-in. Before starting, write down the names of both, and one setting of each.
+
+1. Open Word and then the pane. The profile named in the header is the old Style profile.
+2. **Profile**, **Style** and **Profile**, **Tone** show the settings you wrote down. **Protection** is unchanged.
+3. The menu beside the name, **History**, lists the versions of both, and one says they were joined.
+4. Every other profile is in the list. Choose one with only a tone: Protection says everything is protected.
+5. In **Settings**, each permission is as you left it.
+6. Close Word, open it again, and check the first two steps once more. On another computer with the same account, repeat.
+
+## Open gate — the Profile page (ADR-0195)
+
+Never tried in Word. Use a copy of a report you have not checked before, and a new profile, so your own is left alone.
+
+1. **Profile**, **New profile**, **Learn from this document**. The conventions listed are the ones the report uses. Untick
+   one and use the rest. The unticked one is not set.
+2. Select a paragraph first and repeat. The whole document is still read.
+3. Change two rows. The foot says "2 changes". Review again: nothing differs from before.
+4. Press **Use now** and review again. The findings follow the new choices.
+5. Change a row, close the pane and open it again. The change is still waiting. Press **Undo**.
+6. **History**, **Go back to this version** on the oldest. The next review follows it.
+7. Rename, copy and delete the copy. The name in the header follows each one.
+8. On **Protection**, turn a switch off, close the pane and open it again. The change is still waiting, and takes effect
+   only after **Use now**. Its **History** goes back, and asks first if that turns an important protection off.
+9. Save a choice from a finding while a change is waiting. Press **Use now**. Both are in the profile.
+
+## Open gate — one page in one runtime (ADR-0193)
+
+This replaces the two procedures below, "one add-in, one task pane" and "one pane, two pages". Their history is kept
+because it says what each earlier arrangement did in Word. Do not expect a `TaskpaneId`, `/commands.html` or
+`/semantic.html` any more.
+
+Seen on 27 December 2026 in Word 16.0 on Windows with `manifest.xml`. **Not tried: Mac, the web, or `manifest.json`.**
+Run the full sideload cycle first, then on each host:
+
+1. With the pane closed, press each of the three ribbon buttons. One pane opens, on the page with that name.
+2. Press each with the pane open, then with it collapsed to the side strip. The same pane moves to that page and is
+   visible. The findings are kept.
+3. Right-click a paragraph and choose **Review with ToneForge**. Selection opens and has already read that paragraph.
+4. Close the pane, edit the document, and open it again. The findings are updated.
+5. Choose an earlier report, close the pane and open it again. The file has gone.
+6. Open two documents, each with the pane. A ribbon button in one does not move the pane in the other.
+
+## History — one add-in, one task pane (P14, ADR-0101; identity per ADR-0108)
 
 A blank second add-in window beside the live one was reported from a real Word. The
 live pane was correct throughout, so the fork presented as a rendering fault. All
@@ -992,7 +970,7 @@ Record the host and version for each. Steps 2 and 3 are the feature; step 5 and
 step 7 are the promises that keep it from costing anything, and step 2 is the one a
 green build has already got wrong.
 
-## Open gate — the context menu, one pane, two pages (ADR-0108, ADR-0109)
+## History — the context menu, one pane, two pages (ADR-0108, ADR-0109)
 
 **This gate is open because every check in this repository passed while the pane
 was wrong.** Four diagnoses were made and three changed the manifest; two of the
@@ -1324,7 +1302,7 @@ The Word task pane is **329 × 445 px**. Every item below is judged at that widt
 in **both themes**, because a page that only works because it happens to be light —
 or wide — is not a pane.
 
-1. **The heading ramp, on every page.** `h1` 21px, `h2` 17px, `h3` 14px,
+1. **The heading ramp, on every page.** `h1` 21px, `h2` 16px, `h3` 14px,
    `h4` 12px, from `taskpane.css`, declared once outside the theme blocks. Walk
    all nine pages and confirm the outline never reads as inverted — a small
    heading above a large one was the original defect (D-3, D-4), and roughly
@@ -1529,3 +1507,118 @@ Sixth agent-assisted run, 2026-12-26, same host and driver, for ADR-0182, with n
 8. A group of several findings in one apply: every change is exact.
 9. If any apply reports "Word did not select the exact text to change", confirm the document is
    unchanged and record the host: neither reading of `end` matched there.
+
+## Open gate — automatic numbering and cross-references (EN-7, ADR-0184)
+
+Never run in Word. Use a report with automatic paragraph numbers, lettered lists, numbered captions and
+cross-references, and repeat on every supported version.
+
+1. open **Full review** on a correctly numbered report. There are no numbering findings, and
+   _What was checked_ does not say that numbering was not checked.
+2. Turn off the number of one paragraph. The next number is not reported as skipped, because Word renumbers; the
+   paragraph itself is reported when it has the same style as its neighbours.
+3. Set one list to start two numbers later. The gap is reported, with the numbers Word shows on the page.
+4. Insert a paragraph above a cross-reference's target and do not update fields. The reference is reported with
+   its old and new number. Press F9 and check again: it is gone.
+5. Delete a cross-reference's target and update fields. "Error! Reference source not found." is reported.
+6. In Word on the web, check whether cross-references are read or named as not checked.
+
+Record the Word version, the numbers on the page and the numbers in the findings.
+
+## Open gate — footnotes against the text (EN-6, ADR-0185)
+
+Tried once in Word 16.0 on Windows, by script on five invented notes (28 December 2026). Not run by a person. Use a copy of a
+report with footnotes and endnotes, and repeat on every supported version.
+
+1. Leave **Check footnotes against the text** off and open **Full review**. There are no footnote findings, and
+   _What was checked_ says footnotes were not checked.
+2. In **Profile**, **Protection**, turn it on, with **Never change footnotes and endnotes** also on, and save. The counts in _What
+   was checked_ add up to the number of notes in the document.
+3. Change a figure in one note so that it differs from its sentence, and point another at a figure that does not
+   exist. Both are reported, with the right note number, sentence and marked words.
+4. Press **Go to** on each passage. Word selects the words in the text, then the note itself.
+5. Put a tracked deletion before a mark, and a note inside a table. The finding still names the right sentence.
+6. Compare the notes with the original. None has changed, and no tracked change was made.
+7. Restart numbering in a section. Record what the findings call its notes; this is a known limit.
+
+Record the Word version, the number of notes and the time the scan took with the switch off and on.
+
+## Open gate — expert-report checks on this computer (ADR-0186, ADR-0187)
+
+Never run in Word. Use a copy of a finished report with a list of documents, company names, tables with totals and
+exhibits. Connect no AI provider and allow no AI feature.
+
+1. open **Full review**. Read every finding and record which are wrong; a finished report should give few.
+2. Add "[TBC]", a doubled word, "Acme Ltd" where the report says "Acme Limited", and "Cl. 5" where it says "clause 5".
+   Each is listed once, under **Style**, with the right number of places.
+3. Change one table figure so that its total is wrong, and give one date the wrong weekday. Both are listed under
+   **Substance**, marked "Worked out on this computer", and **Go to** selects the right words.
+4. Correct the date. The finding goes when the document is scanned again.
+5. Cite an exhibit that is not in the list. It is reported, and _What was checked_ gives the number of sources compared.
+6. Choose one form of the label in step 2 and apply it. Only the label changes, as a tracked change.
+7. In **Profile**, **Style**, press **UK expert report** (in the menu, **New profile** first, if you have one), then review again. Record any finding you disagree
+   with.
+
+Record the Word version, the length of the report, the time the scan took, and the wrong and missed findings.
+
+## Open gate — tone checks on this computer (ADR-0188)
+
+Never run in Word. Use a copy of a finished expert report. Connect no AI provider and allow no AI feature.
+
+1. open **Full review** and open **Tone**. Read every finding and record which you disagree with.
+2. In your own words add "The delay was egregious." Put the same word inside a quotation. Only the first is listed.
+3. Put "In my opinion the contractor was slow." in the chronology, and then in the opinion section. Only the first is
+   listed as out of place.
+4. Press **Go to** on three findings. Each selects the right words.
+5. Write "the contractor was negligent". Open the finding and press **Within my instructions**. It goes for the whole report.
+6. In **Profile**, **Tone** open **Expert reports**, allow "egregious", and check that its finding goes.
+7. Edit a paragraph. The Tone list follows after the next scan, and typing never stalls.
+
+Record the Word version, the length of the report, and the wrong and missed findings.
+
+## Open gate — questions, reasons and assumptions (ADR-0189)
+
+Never run in Word or with a live model. It sends the document to your AI provider, so use a report you may send.
+
+1. Turn on **Check footnotes against the text**, allow **Substance** and read the line beside **Send**. It says how many
+   explanatory notes are included. Turn the switch off, and it says that notes are left out.
+2. Press **Send**. Open **Questions and answers**. Each question in your instructions is listed. Record any that is
+   missing, is not a question, or has the wrong answer beside it.
+3. Press **Go to** on a question, on its answer, and on a passage near the end of the report. Word selects the exact words.
+4. Mark one row **Not answered** and another **It is answered**. The rows and the list follow.
+5. Open **Assumptions**. Record any that is missing, and any whose use is wrong.
+6. Read every finding and record which you disagree with. Then weaken one opinion in the body ("may have"), press
+   **Re-check with AI**, and see whether the summary is now reported.
+7. Withdraw the Substance permission. The findings and both lists go; dates and sums stay.
+
+Record the Word version, the model, the length of the report, the number of requests and the time taken.
+
+## Open gate — requirements and earlier reports (ADR-0190)
+
+Never run in Word. Use a copy of a finished report and an earlier version of it. No AI provider is needed.
+
+1. Open **Report requirements** and tick **Practice Direction 35**. Record every item that is _Not found_ but is in the
+   report, with the words your report uses. These are the most useful results of this step.
+2. Read the passage shown for each _Found_ item. Press **This is not it** on any that is wrong, and record it.
+3. Change one word of the statement of truth. After the next scan it says that the wording is not the same.
+4. Close and open the pane. The rules are still ticked, and your corrections are gone.
+5. Open **Compare with an earlier report** and choose the earlier file. Record whether Word lets the pane open a file.
+6. Read every change. Record any that is only rewording, and any real change that is missing.
+7. Press **Go to** on three changes. Word selects the present words.
+8. Choose a file with a password, and a PDF. Each is refused with a reason.
+9. Press **Remove**. Nothing of the earlier report is left on screen.
+
+Record the Word version, the length of both reports and how long the comparison took.
+
+## Open gate — AI, Take back and connections in Word (ADR-0202 to ADR-0205)
+
+Run once by script in Word 16.0 on Windows ([test record](test-record.md#the-ai-inside-word-27-december-2026)). No person has
+done it. Use a copy of a report.
+
+1. In **Settings**, **AI**, connect with your own OpenAI or Claude key. The key field empties, and a model can be chosen.
+2. Allow Tone and Substance and press **Send**. Read every finding, and record each one you disagree with and why.
+3. Change a group of at least ten places, then press **Take back**. All of them return, and older tracked changes stay.
+4. Change a group, type a word elsewhere with tracking on, then press **Take back**. It refuses and changes nothing.
+5. Repeat step 3 while a co-author has the document open. Record what happens.
+6. With an earlier report chosen, allow comparing opinions and press **Send**. Withdraw the permission in Settings. What the AI
+   found goes, and the local comparison stays.

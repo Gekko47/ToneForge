@@ -6,12 +6,13 @@
  * and nothing here logs or reports document text.
  */
 import type { LlmProvider } from "../../../ai/providers/LlmProvider";
+import { looksTruncated } from "../../../ai/providers/truncation";
 import { runPool } from "../../../shared/utils/boundedPool";
 import type { SectionFunction } from "../../structure/types";
 import {
   TONE_MAX_CONCURRENCY,
+  TONE_BASE_TOKENS,
   TONE_MAX_OUTPUT_TOKENS,
-  TONE_PROFILE_BASE_TOKENS,
   TONE_PROFILE_TOKENS_PER_SEGMENT,
 } from "../constants";
 import type { SegmentObservation } from "../contracts/observation";
@@ -20,8 +21,10 @@ import { measuredDimensions } from "../measure/measuredDimensions";
 import { batchSegments, type ToneBatch } from "../segment/batcher";
 import type { ToneSegment } from "../segment/segmenter";
 import { rebindSegment, toneCacheKey, type ToneModelCache } from "./cache";
-import { callToneModel, looksTruncated, type ModelCallOptions } from "./callModel";
+import { callToneModel, type ModelCallOptions } from "./callModel";
+import { ownWords, profileQuestions, readProfileAnswers } from "./decisionReading";
 import { mergeObservations } from "./mergeObservations";
+import { markQuestions, paragraphsOf, readMarks, type ParagraphMarks } from "./paragraphMarks";
 import { buildProfilePrompt, type SegmentContext } from "./prompts";
 import { parseProfileResponse, type ModelSegment } from "./responseSchema";
 import { CONCLUSION_SECTION_FUNCTIONS, MODEL_VOCABULARY } from "./vocabulary";
@@ -56,6 +59,10 @@ export interface ProfileResult {
   readonly observations: readonly SegmentObservation[];
   /** Section purpose the model named, keyed by segment id. */
   readonly sectionFunctions: ReadonlyMap<string, SectionFunction>;
+  /** What was said of each paragraph alone, keyed by segment id. */
+  readonly marks: ReadonlyMap<string, readonly ParagraphMarks[]>;
+  /** Segments with no usable answer. */
+  readonly unanswered: ReadonlySet<string>;
   readonly coverage: ProfileCoverage;
 }
 
@@ -72,6 +79,51 @@ function contextKey(context: SegmentContext): string {
   return `${context.sectionFunction}:${context.classifySection}`;
 }
 
+/** A decision model reads one text for all its questions, so each passage goes alone. */
+async function askPassage(
+  { segments: [segment] }: ToneBatch,
+  options: ProfileSegmentsOptions,
+  contexts: ReadonlyMap<string, SegmentContext>,
+  keys: ReadonlyMap<string, string>,
+  tally: Tally,
+  signal: AbortSignal,
+): Promise<void> {
+  if (segment === undefined) return;
+  const id = segment.segmentId;
+  const context = contexts.get(id) ?? { sectionFunction: "unknown", classifySection: false };
+  const now = options.now ?? (() => Date.now());
+  const startedAt = now();
+  try {
+    const call = { ...options, signal };
+    const { text } = await callToneModel(call, {
+      prompt: ownWords(segment),
+      questions: profileQuestions(context),
+    });
+    const profile = readProfileAnswers(text, segment);
+    if (profile === undefined) return;
+    const marks: ParagraphMarks[] = [];
+    for (const paragraph of paragraphsOf(segment, (range) => ownWords(segment, range))) {
+      const reply = await callToneModel(call, {
+        prompt: paragraph.text,
+        questions: markQuestions(),
+      });
+      const read = readMarks(reply.text);
+      if (read === undefined) return;
+      marks.push({ start: paragraph.start, end: paragraph.end, ...read });
+    }
+    const answer = { ...profile, marks };
+    tally.answers.set(id, answer);
+    const key = keys.get(id);
+    if (key !== undefined) options.cache?.set(key, answer);
+  } catch (error) {
+    if (signal.aborted) throw error;
+    tally.firstError ??= error;
+    tally.failed.add(id);
+  } finally {
+    tally.batchMs.push(now() - startedAt);
+  }
+}
+
 async function runBatch(
   batch: ToneBatch,
   options: ProfileSegmentsOptions,
@@ -79,8 +131,11 @@ async function runBatch(
   keys: ReadonlyMap<string, string>,
   tally: Tally,
   signal: AbortSignal,
-  maySplit: boolean,
+  mayRetry: boolean,
 ): Promise<void> {
+  if (options.provider.answersQuestions === true) {
+    return askPassage(batch, options, contexts, keys, tally, signal);
+  }
   const context = (id: string): SegmentContext =>
     contexts.get(id) ?? { sectionFunction: "unknown", classifySection: false };
   const { prompt, systemPrompt } = buildProfilePrompt({
@@ -89,10 +144,11 @@ async function runBatch(
     vocabulary: MODEL_VOCABULARY,
     includeRawText: options.includeRawText,
   });
-  const maxTokens = Math.min(
-    options.maxTokensCeiling ?? TONE_MAX_OUTPUT_TOKENS,
-    TONE_PROFILE_BASE_TOKENS + TONE_PROFILE_TOKENS_PER_SEGMENT * batch.segments.length,
-  );
+  const ceiling = options.maxTokensCeiling ?? TONE_MAX_OUTPUT_TOKENS;
+  // A second try gets all the room there is.
+  const maxTokens = !mayRetry
+    ? ceiling
+    : Math.min(ceiling, TONE_BASE_TOKENS + TONE_PROFILE_TOKENS_PER_SEGMENT * batch.segments.length);
   const now = options.now ?? (() => Date.now());
   const startedAt = now();
   let response;
@@ -108,7 +164,7 @@ async function runBatch(
   }
   if (looksTruncated(response, maxTokens)) {
     tally.truncatedBatches += 1;
-    if (maySplit && batch.segments.length > 1) {
+    if (batch.segments.length > 1) {
       const middle = Math.ceil(batch.segments.length / 2);
       for (const segments of [batch.segments.slice(0, middle), batch.segments.slice(middle)]) {
         const half = { segments, characters: 0 };
@@ -125,6 +181,19 @@ async function runBatch(
     const key = keys.get(segmentId);
     if (key !== undefined) options.cache?.set(key, entry);
   });
+  // A passage the reply left out, or gave no judgement on, is asked about once more.
+  const missed = batch.segments.filter(({ segmentId }) => !parsed.segments.has(segmentId));
+  if (mayRetry && missed.length > 0) {
+    await runBatch(
+      { segments: missed, characters: 0 },
+      options,
+      contexts,
+      keys,
+      tally,
+      signal,
+      false,
+    );
+  }
 }
 
 function observe(
@@ -188,7 +257,10 @@ export async function profileSegments(
     return false;
   });
   const cachedCount = segments.length - pending.length;
-  const batches = batchSegments(pending);
+  const batches =
+    options.provider.answersQuestions === true
+      ? pending.map((segment) => ({ segments: [segment], characters: segment.text.length }))
+      : batchSegments(pending);
   let done = 0;
   let cancelled = false;
   try {
@@ -237,6 +309,15 @@ export async function profileSegments(
   return {
     observations,
     sectionFunctions,
+    marks: new Map(
+      segments.flatMap(({ segmentId }) => {
+        const marks = tally.answers.get(segmentId)?.marks;
+        return marks === undefined ? [] : [[segmentId, marks] as const];
+      }),
+    ),
+    unanswered: new Set(
+      segments.map(({ segmentId }) => segmentId).filter((id) => !tally.answers.has(id)),
+    ),
     coverage: {
       segmentsProfiled: segments.length - unparseable - tally.failed.size,
       segmentsCached: cachedCount,

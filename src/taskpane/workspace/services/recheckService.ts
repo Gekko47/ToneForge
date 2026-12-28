@@ -20,6 +20,13 @@ export function recheckToneReport(
   return recheckTone(request, options);
 }
 
+/** Whether the document still holds every one of these quotations. No model is called. */
+export async function stillQuoted(quotes: readonly string[]): Promise<boolean> {
+  const snapshot = await getStructuredSnapshot();
+  const text = snapshot.analysisText ?? snapshot.fullText ?? "";
+  return quotes.every((quote) => text.includes(quote));
+}
+
 /** Compare a reported difference with the live document. No model is called. */
 export async function recheckStatements(issue: ConsistencyIssue): Promise<LocalRecheck> {
   const snapshot = await getStructuredSnapshot();

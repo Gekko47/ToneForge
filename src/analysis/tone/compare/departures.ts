@@ -31,7 +31,12 @@ import {
   type DocumentAggregate,
   type WeightedObservation,
 } from "./aggregate";
-import { comparisonReference, EXPECTED_DEPARTURES, subcategoryFor } from "./comparisonPlan";
+import {
+  comparisonReference,
+  EXPECTED_DEPARTURES,
+  isUsualVoice,
+  subcategoryFor,
+} from "./comparisonPlan";
 import { fieldDimension, fieldSteps, type DepartureSteps } from "./fieldRules";
 import { confidenceForDeparture, potentialSeverity, SEVERITY_RANK } from "./severity";
 
@@ -56,6 +61,8 @@ export interface DepartureCandidate {
   readonly segmentIds: readonly string[];
   readonly evidence: readonly ModelEvidenceSpan[];
   readonly confidence: ConfidenceLabel;
+  /** The AI had a part in it. False when it was measured throughout. */
+  readonly judged: boolean;
 }
 
 export interface SectionDifference {
@@ -115,7 +122,10 @@ function sameFunctionEntry(
   return { dimension: found.dimension, field, value: found.value, origin: "inferred" };
 }
 
-function stepsAgainst(values: readonly ObservedValue[], baseline: BaselineEntry): DepartureSteps {
+export function stepsAgainst(
+  values: readonly ObservedValue[],
+  baseline: BaselineEntry,
+): DepartureSteps {
   const traits: readonly string[] | undefined = baseline.traits;
   const each = values.map((value) => {
     if (traits === undefined) return fieldSteps(value.field, value.value, baseline.value);
@@ -178,7 +188,10 @@ function compareField(
         observed: first.value,
         baseline,
         comparedWith,
-        expected: isExpected(dimension.dimension, first, fn),
+        expected:
+          isExpected(dimension.dimension, first, fn) ||
+          // A voice the author chose still holds here.
+          (comparedWith === "document" && isUsualVoice(first, fn)),
         steps,
       },
     ];
@@ -236,6 +249,7 @@ function toCandidate(hits: readonly Hit[], documentLevel: boolean): DepartureCan
     sectionIds,
     segmentIds: hits.map((hit) => hit.segmentId),
     evidence,
+    judged: hits.some((hit) => hit.dimension.origin !== "measured"),
     confidence: confidenceForDeparture({
       origins: hits.map((hit) => hit.dimension.origin),
       confidences: hits.map((hit) => hit.dimension.confidence),
@@ -262,6 +276,13 @@ function contiguousRuns(hits: readonly Hit[]): Hit[][] {
   return runs;
 }
 
+/**
+ * Whether one passage quotes or cites something follows from what it says, not from how it
+ * is written. Only a wide difference, or one found across the report, is about its tone.
+ */
+const isContent = ({ field, steps }: Hit): boolean =>
+  field.startsWith("evidenceFraming.") && steps < 2;
+
 function groupHits(hits: readonly Hit[]): DepartureCandidate[] {
   const groups = new Map<string, Hit[]>();
   hits.forEach((hit) => {
@@ -274,8 +295,8 @@ function groupHits(hits: readonly Hit[]): DepartureCandidate[] {
     const surface = toneDimensionById(list[0]?.dimension.dimension ?? "T1").surface;
     const sections = new Set(list.map((hit) => hit.sectionId)).size;
     const documentWide = sections >= DOCUMENT_LEVEL_MIN_SECTIONS;
-    if (surface === "minor" && !documentWide) return [];
-    const parts = documentWide ? [list] : contiguousRuns(list);
+    const raised = list.filter((hit) => documentWide || (surface !== "minor" && !isContent(hit)));
+    const parts = documentWide ? [list] : contiguousRuns(raised);
     return parts.flatMap((part) => toCandidate(part, documentWide) ?? []);
   });
 }

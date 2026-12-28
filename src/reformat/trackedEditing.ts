@@ -76,7 +76,7 @@ export async function prepareTrackedEditing(
       enabled: false,
       capabilities: null,
       unsupportedChangeIds: [],
-      error: "Tracked editing is disabled. Enable it in Settings before applying.",
+      error: "Changes are switched off. Turn them on in Settings, General.",
       warnings: [],
     };
   }
@@ -91,7 +91,7 @@ export async function prepareTrackedEditing(
       enabled: true,
       capabilities: null,
       unsupportedChangeIds: changes.map((change) => change.id),
-      error: "This Word host could not be probed for tracked editing, so nothing was armed.",
+      error: "Word could not be checked for tracked changes, so nothing was changed.",
       warnings: [],
     };
   }
@@ -102,7 +102,7 @@ export async function prepareTrackedEditing(
       enabled: true,
       capabilities,
       unsupportedChangeIds: changes.map((change) => change.id),
-      error: "This Word host does not expose the revision capability required for tracked editing.",
+      error: "This version of Word cannot track ToneForge’s changes, so nothing was changed.",
       warnings: [],
     };
   }
@@ -128,7 +128,7 @@ export async function prepareTrackedEditing(
       enabled: true,
       capabilities,
       unsupportedChangeIds: [],
-      error: "No changes were supplied, so tracked editing was not armed for apply.",
+      error: "There was nothing to change.",
       warnings,
     };
   }

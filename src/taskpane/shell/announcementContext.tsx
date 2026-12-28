@@ -1,6 +1,17 @@
 import React from "react";
 import { useAnnouncement, type AnnouncementController } from "../settings/useAnnouncement";
 
+/*
+ * NVDA reads no polite live region inside Word's task pane, but does read `ariaNotify`
+ * (heard in Word 16.0, ADR-0193). Where it exists it speaks alone, so nothing is said twice.
+ */
+type Notifier = (message: string) => void;
+
+function hostNotifier(): Notifier | null {
+  const host = document as Document & { ariaNotify?: Notifier };
+  return typeof host.ariaNotify === "function" ? (message) => host.ariaNotify?.(message) : null;
+}
+
 const ShellAnnouncementContext = React.createContext<AnnouncementController | null>(null);
 
 /**
@@ -12,6 +23,11 @@ const ShellAnnouncementContext = React.createContext<AnnouncementController | nu
  */
 export function AnnouncementProvider({ children }: { children: React.ReactNode }): React.ReactNode {
   const controller = useAnnouncement();
+  const { message, sequence } = controller;
+  const notifies = hostNotifier() !== null;
+  React.useEffect(() => {
+    if (message !== null && sequence > 0) hostNotifier()?.(message);
+  }, [message, sequence]);
   return (
     <ShellAnnouncementContext.Provider value={controller}>
       {/*
@@ -19,8 +35,13 @@ export function AnnouncementProvider({ children }: { children: React.ReactNode }
         conditional so switching between the no-profile and profiled shells does
         not unmount the region and replace it with an empty one (ADR-0062).
       */}
-      <p className="sr-only" role="status" aria-live="polite" data-shell-announcement="true">
-        {controller.message ?? ""}
+      <p
+        className="sr-only"
+        role="status"
+        aria-live={notifies ? "off" : "polite"}
+        data-shell-announcement="true"
+      >
+        {message === null ? null : <span key={sequence}>{message}</span>}
       </p>
       {children}
     </ShellAnnouncementContext.Provider>

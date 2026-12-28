@@ -156,6 +156,17 @@ describe("runToneReview", () => {
       options(cancelling, { signal: controller.signal }),
     );
     expect(partial.coverage.complete).toBe(false);
-    expect(partial.coverage.limitations).toContain("The review was cancelled before it finished.");
+    expect(partial.coverage.limitations).toContainEqual({ code: "cancelled", count: 1 });
+  });
+
+  it("counts the passages where a measurement was kept over the model's answer", async () => {
+    const disagree = scripted((call: LlmRequest) =>
+      answerFor(sent(call), () => ({ T8: { modality: "frequent", c: "high", q: [] } })),
+    );
+    const report = await runToneReview(request, options(disagree));
+    expect(report.coverage.limitations).toContainEqual({
+      code: "measurement_kept",
+      count: report.coverage.segmentsProfiled,
+    });
   });
 });

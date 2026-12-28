@@ -3,6 +3,7 @@ import {
   computeConfidence,
   meetsReviewThreshold,
   meetsPresentationThreshold,
+  provenIsShown,
   getConfidenceBand,
   formatConfidence,
 } from "@/analysis/consistency/comparison/confidenceEngine";
@@ -302,6 +303,43 @@ describe("confidenceEngine", () => {
       };
 
       expect(meetsPresentationThreshold(confidence)).toBe(false);
+    });
+  });
+
+  describe("provenIsShown (SB-4)", () => {
+    const low = { point: 0.6, lower: 0.5, upper: 0.7, reviewThreshold: 0.5 } as const;
+    const shown = (
+      quotes: readonly string[],
+      { checkId = "C3", kind = "unknown" }: { checkId?: "C1" | "C3"; kind?: string } = {},
+    ): boolean =>
+      provenIsShown(
+        checkId,
+        quotes.map((quote) => ({
+          claim: { qualifiers: [], scope: { kind }, evidence: { exactText: quote } } as never,
+        })),
+        { ...low, presentationThreshold: 0.75 } as never,
+      );
+    const GATE = ["The gate was fitted on 3 May 2020.", "The gates were fitted on 9 May 2020."];
+
+    it("shows a conflict that code has proved, below the threshold", () => {
+      expect(shown(GATE)).toBe(true);
+      expect(shown(GATE, { checkId: "C1" })).toBe(false);
+      expect(shown(GATE, { kind: "exception" })).toBe(false);
+    });
+
+    it("leaves out two statements with nothing in common but their dates", () => {
+      expect(
+        shown([
+          "For the same stage, at 31 May 2020, 40 of 90 doors had been hung.",
+          "The letter of 20 April 2020 required oak for the stair.",
+        ]),
+      ).toBe(false);
+      expect(
+        shown([
+          "In the approved survey of 31 May 2020 the chimney stack leaned and needed repair before handover.",
+          "The approved handover of the garden pavilion, never a forecast or an extended target, was planned originally for 7 July 2020.",
+        ]),
+      ).toBe(false);
     });
   });
 

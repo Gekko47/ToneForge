@@ -56,7 +56,7 @@ export const HEADING_PATTERNS: readonly HeadingPattern[] = Object.freeze([
   ),
   headingPattern(
     "chronology",
-    "chronology|chronological (?:summary|account|overview|record)|timeline|time line|sequence of events|events? chronology|history|historical background|project history",
+    "chronology|chronological (?:summary|account|overview|record)|timeline|time line|sequence of events|events? chronology|key (?:events?|dates?)|history|historical background|project history",
   ),
   headingPattern(
     "methodology",
@@ -84,7 +84,7 @@ export const HEADING_PATTERNS: readonly HeadingPattern[] = Object.freeze([
   ),
   headingPattern(
     "limitations_assumptions",
-    "limitations?|assumptions?|qualifications?|reservations?|caveats?|uncertaint(?:y|ies)|limitations? and assumptions?|assumptions? and limitations?|qualifications? and assumptions?|scope limitations?",
+    "limitations?|limits?|assumptions?|qualifications?|reservations?|caveats?|uncertaint(?:y|ies)|limitations? and assumptions?|assumptions? and limitations?|qualifications? and assumptions?|scope limitations?",
   ),
   headingPattern(
     "conclusions",
@@ -115,10 +115,10 @@ export const HEADING_PATTERNS: readonly HeadingPattern[] = Object.freeze([
 
 /**
  * Leading numbering forms: `Section 2:`, `Part 4 -`, `1.`, `1.1.2.`, `(1)`,
- * `(a)`, `A.`. A bare year such as `2024 Review` has no delimiter and is kept.
+ * `(a)`, `A.`, and a bare `2 Background`. A year such as `2024 Review` is kept.
  */
 const NUMBERING_PREFIX =
-  /^(?:(?:section|part)\s+\d+(?:\.\d+)*\s*(?:[.:)\-–—]\s*)?|\(?\d+(?:\.\d+)+\)?[.:)\-–—]?\s*|\(?\d+[.):]\s*|\([A-Za-z0-9]+\)\s*|[A-Za-z][.)]\s+)/i;
+  /^(?:(?:section|part)\s+\d+(?:\.\d+)*\s*(?:[.:)\-–—]\s*)?|\(?\d+(?:\.\d+)+\)?[.:)\-–—]?\s*|\(?\d+[.):]\s*|\d{1,2}\s+(?=[A-Za-z])|\([A-Za-z0-9]+\)\s*|[A-Za-z][.)]\s+)/i;
 
 const WHITESPACE = /\s+/g;
 const TRAILING_PUNCTUATION = /[\s.:;,–—-]+$/;
@@ -133,6 +133,9 @@ export function stripLeadingNumbering(title: string): string {
   }
   return current;
 }
+
+/** "My instructions" and "The chronology" are the same headings without the first word. */
+const LEADING_WORD = /^(?:the|my)\s+/i;
 
 /** Numbering stripped, whitespace collapsed, trailing punctuation removed. */
 export function normalizeHeading(title: string): string {
@@ -153,7 +156,7 @@ export interface HeadingMatch {
 
 /** Returns every function whose heading pattern matches the normalised title. */
 export function matchHeadingPatterns(title: string, options: HeadingMatchOptions): HeadingMatch[] {
-  const normalized = normalizeHeading(title);
+  const normalized = normalizeHeading(title).replace(LEADING_WORD, "");
   if (normalized.length === 0) return [];
   const matches: HeadingMatch[] = [];
   for (const entry of HEADING_PATTERNS) {

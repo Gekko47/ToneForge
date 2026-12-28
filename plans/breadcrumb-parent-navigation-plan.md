@@ -89,10 +89,10 @@ say one thing and go somewhere else.
 
 3. **Static pages — read their parent from the map.**
    One line each, `onBack` unchanged:
-   - [`Profile.tsx`](src/taskpane/pages/DeterministicStyle.tsx:54), `ReviewWithoutProfile.tsx` (removed in Batch 13),
+   - `Profile.tsx`, `ReviewWithoutProfile.tsx` (removed in Batch 13),
      [`SemanticReview.tsx`](src/taskpane/pages/SemanticReview.tsx:486), `ConsistencyReview.tsx` (since retired),
-     [`GovernancePolicy.tsx`](src/taskpane/pages/GovernancePolicy.tsx:45), [`DebuggingPanel.tsx`](src/taskpane/components/DebuggingPanel.tsx:277),
-     [`SemanticStyle.tsx`](src/taskpane/pages/SemanticStyle.tsx:265):
+     `GovernancePolicy.tsx`, [`DebuggingPanel.tsx`](src/taskpane/components/DebuggingPanel.tsx:277),
+     `SemanticStyle.tsx`:
      `<Breadcrumb parent={parentRoute("profile")} onBack={onBack} />` (own key).
 
 4. **Settings pages — accept the resolved parent.**

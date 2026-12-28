@@ -52,6 +52,13 @@ export const DEFAULT_ROLE_PURPOSE: Record<LlmRole, LlmPurpose> = {
 };
 
 /**
+ * OpenRouter's short name for a company that runs a model, such as `google-vertex/global`.
+ *
+ * Too short to hold a key, and one that starts like a key is refused.
+ */
+export const ModelHostSchema = z.string().regex(/^(?!sk-)[a-z0-9][a-z0-9._/-]{0,59}$/i);
+
+/**
  * A binding from an LLM role to a persisted connection and model.
  *
  * `connectionId` references an entry in `PersistedState.providerConnections`
@@ -64,6 +71,10 @@ export const LlmRoleBindingSchema = z.object({
   provider: z.enum(["openai", "anthropic", "openrouter", "mock"]),
   connectionId: z.string().trim().min(1).max(200),
   selectedModel: z.string().trim().min(1).max(200).optional(),
+  /** Set when the model answers only typed questions. Such a model has its own route. */
+  modelKind: z.literal("decisions").optional(),
+  /** The one company OpenRouter may send the text to. Absent: OpenRouter chooses. */
+  modelHost: ModelHostSchema.optional(),
   purpose: LlmPurposeSchema.optional(),
   /**
    * When true, the decision role reuses the general connection's credential
@@ -121,11 +132,11 @@ export function isBindingUsable(
 /**
  * String fields on the binding that are known to be non-secret identifiers.
  *
- * `connectionId` is an opaque service-issued reference, and `selectedModel` is
- * a model identifier. Neither can hold a credential. Any OTHER string field is
+ * `connectionId` is an opaque service-issued reference, `selectedModel` is a model
+ * identifier and `modelHost` a company's short name. None can hold a credential. Any OTHER string field is
  * treated as potentially secret and fails the reflection test.
  */
-const KNOWN_SAFE_STRING_FIELDS = new Set(["connectionId", "selectedModel"]);
+const KNOWN_SAFE_STRING_FIELDS = new Set(["connectionId", "selectedModel", "modelHost"]);
 
 /**
  * Peel wrappers that do not change whether a schema can hold a secret.

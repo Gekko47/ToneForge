@@ -45,8 +45,6 @@ describe("persistence", () => {
     saveState({
       version: 7,
       profileRecords: {},
-      semanticProfileRecords: {},
-      activeSemanticProfileId: null,
       ignoredFindings: [],
       reviewedFindings: [],
       deterministicReviewSession: null,
@@ -60,6 +58,7 @@ describe("persistence", () => {
         consistencyReviewConsent: false,
         semanticOptIn: false,
         toneReviewConsent: false,
+        earlierReviewConsent: false,
         aiConsentRecord: {},
         decisionFallbackPolicy: "unresolved",
       },
@@ -85,7 +84,7 @@ describe("persistence", () => {
     expect(state.governanceHistory[rec.id]).toEqual([state.governanceProfiles[rec.id]]);
   });
 
-  it("saves in place rather than duplicating and appends a governance snapshot", () => {
+  it("saves in place rather than duplicating, and keeps one copy of a policy version", () => {
     const rec = record("Dup");
     saveProfileRecord(rec);
     const updated = updateDraft(rec, { ...draftOf(rec), name: "Dup Updated" }, NOW);
@@ -94,7 +93,8 @@ describe("persistence", () => {
     expect(Object.keys(state.profileRecords)).toHaveLength(1);
     expect(state.profileRecords[rec.id]?.draft?.name).toBe("Dup Updated");
     expect(state.profileRecords[rec.id]?.revisions).toHaveLength(2);
-    expect(state.governanceHistory[rec.id]).toHaveLength(2);
+    // A change of style is not a new version of the protection.
+    expect(state.governanceHistory[rec.id]).toEqual([state.governanceProfiles[rec.id]]);
   });
 
   it("removes a record, its governance profile, and its history", () => {
@@ -155,7 +155,7 @@ describe("persistence", () => {
 
   it("falls back to unresolved for an invalid stored decisionFallbackPolicy", () => {
     window.localStorage.setItem(
-      "ToneForge.State.v17",
+      "ToneForge.State.v18",
       JSON.stringify({
         version: CURRENT_STATE_VERSION,
         profileRecords: {},
@@ -172,7 +172,7 @@ describe("persistence", () => {
     saveProfileRecord(valid);
     saveProfileRecord(corrupt);
 
-    const key = "ToneForge.State.v17";
+    const key = "ToneForge.State.v18";
     const raw = JSON.parse(window.localStorage.getItem(key) ?? "{}") as {
       profileRecords: Record<string, { draft: { semantic: unknown } }>;
     };
@@ -191,10 +191,10 @@ describe("persistence", () => {
     const { version: _version, ...withoutVersion } = state;
     saveState(withoutVersion as unknown as Parameters<typeof saveState>[0]);
 
-    const raw = JSON.parse(window.localStorage.getItem("ToneForge.State.v17") ?? "{}") as {
+    const raw = JSON.parse(window.localStorage.getItem("ToneForge.State.v18") ?? "{}") as {
       version?: number;
     };
     expect(raw.version).toBe(CURRENT_STATE_VERSION);
-    expect(CURRENT_STATE_VERSION).toBe(17);
+    expect(CURRENT_STATE_VERSION).toBe(18);
   });
 });

@@ -1,5 +1,5 @@
 /**
- * Metadata-only consent record for the three AI features (ADR-0163).
+ * Metadata-only consent record for the AI features (ADR-0163, ADR-0203).
  *
  * Each feature keeps the latest grant or revoke as `{ action, at, via }`. The
  * record holds no document text, is never a gate (the persisted boolean flags
@@ -8,7 +8,12 @@
  */
 import { z } from "zod";
 
-export const AI_CONSENT_FEATURES = ["semanticReview", "consistencyReview", "toneReview"] as const;
+export const AI_CONSENT_FEATURES = [
+  "semanticReview",
+  "consistencyReview",
+  "toneReview",
+  "earlierReview",
+] as const;
 export type AiFeature = (typeof AI_CONSENT_FEATURES)[number];
 
 export const AiConsentEntrySchema = z
@@ -26,6 +31,7 @@ export const AiConsentRecordSchema = z
     semanticReview: AiConsentEntrySchema.optional(),
     consistencyReview: AiConsentEntrySchema.optional(),
     toneReview: AiConsentEntrySchema.optional(),
+    earlierReview: AiConsentEntrySchema.optional(),
   })
   .strict();
 export type AiConsentRecord = z.infer<typeof AiConsentRecordSchema>;

@@ -1,6 +1,7 @@
 /** The one warning about the whole list: the first that applies. */
 import React from "react";
 import { Button, makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
+import { meaning } from "../../theme/tokens";
 import { useSheetStyles } from "./sheetStyles";
 
 const useStyles = makeStyles({
@@ -10,16 +11,15 @@ const useStyles = makeStyles({
     alignItems: "center",
     gap: tokens.spacingHorizontalS,
     padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalS}`,
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorStatusWarningBackground1,
+    borderLeft: `3px solid ${meaning.differsBar}`,
   },
-  info: { backgroundColor: tokens.colorNeutralBackground2 },
+  info: { borderLeftColor: tokens.colorNeutralStroke1 },
 });
 
 export interface ListWarning {
   text: string;
-  action: string;
-  onAction: () => void;
+  action?: string;
+  onAction?: () => void;
   /** A fact about the list rather than a problem with it. */
   info?: boolean;
 }
@@ -29,12 +29,12 @@ export interface ListWarningInput {
   trackedProblem: string | null;
   turnOnTracked: () => void;
   staleCount: number;
-  toneStale: boolean;
+  /** Tone or Substance read an earlier wording of the document. */
+  aiStale: boolean;
   recheck: () => void;
   limited: string | null;
   showChecked: () => void;
   hasProfile: boolean;
-  onOpenProfile: () => void;
 }
 
 /** Everything that could be said about the list, most pressing first. */
@@ -43,7 +43,8 @@ export function listWarnings(input: ListWarningInput): readonly (ListWarning | f
   return [
     !input.trackedOn && {
       text:
-        input.trackedProblem ?? "Changes are made as tracked changes, and tracked editing is off.",
+        input.trackedProblem ??
+        "Changes are made as tracked changes, and changes are switched off.",
       action: "Turn on",
       onAction: input.turnOnTracked,
     },
@@ -52,17 +53,16 @@ export function listWarnings(input: ListWarningInput): readonly (ListWarning | f
       action: "Re-check",
       onAction: recheck,
     },
-    input.toneStale && {
-      text: "The document has changed since the tone review.",
+    input.aiStale && {
+      text: "The document has changed since the AI read it.",
       action: "Re-check",
       onAction: recheck,
     },
     limited !== null && { text: limited, action: "Details", onAction: input.showChecked },
     !input.hasProfile && {
-      text: "Showing consistency checks only.",
+      text: "Showing checks within this document only.",
+      // The header's profile slot already offers "Add a profile".
       info: true,
-      action: "Create a style profile",
-      onAction: input.onOpenProfile,
     },
   ];
 }
@@ -80,9 +80,11 @@ export default function ListStrip({
   return (
     <div className={mergeClasses(styles.root, first.info && styles.info)}>
       <p className={shared.note}>{first.text}</p>
-      <Button appearance="transparent" className={shared.quiet} onClick={first.onAction}>
-        {first.action}
-      </Button>
+      {first.action === undefined ? null : (
+        <Button appearance="transparent" className={shared.quiet} onClick={first.onAction}>
+          {first.action}
+        </Button>
+      )}
     </div>
   );
 }

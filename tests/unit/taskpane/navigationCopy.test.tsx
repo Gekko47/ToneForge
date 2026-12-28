@@ -1,16 +1,14 @@
-import { render } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
-import type { PersistedState } from "../../../src/core/state/persistence";
-import Home from "../../../src/taskpane/pages/Home";
-import type { HomeState } from "../../../src/taskpane/pages/homeState";
-import { ROUTE_GROUPS, ROUTES } from "../../../src/taskpane/routes";
-import { setupStatus } from "../../../src/taskpane/setupStatus";
+import { describe, expect, it } from "vitest";
+import commandDefinitions from "../../../src/commands/commandDefinitions.json";
+import { COMMAND_REGISTRY } from "../../../src/commands/commandRegistry";
+import { FIRST_RUN_TIP } from "../../../src/taskpane/components/FirstRunTips";
+import { PLACES, TASKPANE_DESTINATIONS } from "../../../src/taskpane/routes";
 
 /**
- * Plain-language vocabulary on drawer labels and Home (v2 §3.8, ADR-0161).
+ * Plain-language vocabulary in navigation (v2 §3.8, ADR-0161).
  *
  * The banned terms are the engine and calibration vocabulary a user should not
- * meet in navigation or on the Home page. `semantic` is banned as a navigation
+ * meet in navigation. `semantic` is banned as a navigation
  * word; the underlying model code can keep its own identifiers.
  */
 const BANNED: readonly { name: string; pattern: RegExp }[] = [
@@ -33,58 +31,25 @@ function expectPlain(text: string, surface: string): void {
   }
 }
 
-function missingSetupState(): PersistedState {
-  return {
-    profileRecords: {},
-    activeProfileId: null,
-    semanticProfileRecords: {},
-    activeSemanticProfileId: null,
-  } as unknown as PersistedState;
-}
-
-function homeState(): HomeState {
-  return {
-    setup: setupStatus(missingSetupState(), false),
-    deterministic: null,
-    semantic: null,
-    consistency: null,
-    activeDeterministicProfile: null,
-    activeSemanticProfile: null,
-  };
-}
-
-function populatedHomeState(): HomeState {
-  return {
-    setup: setupStatus(missingSetupState(), true),
-    deterministic: {
-      phase: "clean",
-      stale: true,
-      findings: [{ id: "f1" }],
-      deterministicCoverage: { complete: true, blockers: [] },
-    } as unknown as HomeState["deterministic"],
-    semantic: { heldChars: 24, preservationRefused: false },
-    consistency: {
-      issues: [],
-      finishedAt: "2026-10-09T10:01:00Z",
-    } as unknown as HomeState["consistency"],
-    activeDeterministicProfile: { name: "House Style", revision: 3 },
-    activeSemanticProfile: { name: "Tone Profile", revision: 1 },
-  };
-}
-
-describe("plain-language navigation and Home copy", () => {
-  it("keeps banned terms out of the drawer labels and group labels", () => {
-    expectPlain(ROUTES.map((route) => route.label).join(" · "), "route labels");
-    expectPlain(ROUTE_GROUPS.map((group) => group.label).join(" · "), "route groups");
+describe("plain-language navigation", () => {
+  it("keeps banned terms out of every place and tab", () => {
+    expectPlain(PLACES.map(({ label }) => label).join(" · "), "places");
+    expectPlain(TASKPANE_DESTINATIONS.map(({ label }) => label).join(" · "), "tabs");
   });
 
-  it("keeps banned terms out of the Home page in the first-run state", () => {
-    const { container } = render(<Home state={homeState()} onNavigate={vi.fn()} />);
-    expectPlain(container.textContent ?? "", "Home (first run)");
+  it("keeps banned terms out of the ribbon", () => {
+    expectPlain(COMMAND_REGISTRY.map(({ label }) => label).join(" · "), "ribbon");
   });
 
-  it("keeps banned terms out of the Home page with profiles and findings present", () => {
-    const { container } = render(<Home state={populatedHomeState()} onNavigate={vi.fn()} />);
-    expectPlain(container.textContent ?? "", "Home (populated)");
+  it("gives each ribbon button the name of the place it opens", () => {
+    const places = PLACES.map(({ label }) => label);
+    const onRibbon = commandDefinitions.filter((entry) => !("paneOnly" in entry));
+    expect(onRibbon.map(({ label }) => label)).toEqual(
+      places.slice(0, 1).concat("Profile", "Selection"),
+    );
+  });
+
+  it("keeps the first-run line plain", () => {
+    expectPlain(FIRST_RUN_TIP, "first-run line");
   });
 });

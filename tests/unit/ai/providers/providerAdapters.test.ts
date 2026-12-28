@@ -50,7 +50,7 @@ describe("AnthropicAdapter", () => {
       connection: connection("anthropic"),
       fetchImpl,
     }).complete({ prompt: "hi" });
-    expect(seenUrl).toBe(`${GATEWAY}/v1/connections/conn_anthropic/chat/completions`);
+    expect(seenUrl).toBe(`${GATEWAY}/v1/connections/conn_anthropic/messages`);
   });
 
   it("sends the system prompt as a top-level field, not as a system message", async () => {
@@ -157,7 +157,7 @@ describe("AnthropicAdapter", () => {
 
 describe("createAnthropicConnection", () => {
   it("builds an OAuth-mode record", () => {
-    expect(createAnthropicConnection("conn_1").authMode).toBe("oauth");
+    expect(createAnthropicConnection("conn_1").authMode).toBe("brokerApiKey");
   });
 
   it("has no credential-capable field", () => {

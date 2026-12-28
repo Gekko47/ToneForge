@@ -1,0 +1,79 @@
+{
+  "text": "figures.txt",
+  "context": "figures",
+  "synthetic": true,
+  "benign": false,
+  "annotators": ["Written with its marks"],
+  "date": "2026-12-27",
+  "approval": {
+    "by": "Invented text about nobody",
+    "date": "2026-12-27",
+    "providers": ["openrouter"]
+  },
+  "expected": [
+    {
+      "engine": "substance",
+      "severity": "high",
+      "passages": [
+        "I conclude that the Contractor was delayed by 42 days",
+        "The delay suffered at Sectional Completion comes to 57 days"
+      ]
+    },
+    {
+      "engine": "substance",
+      "severity": "high",
+      "passages": [
+        "The cost of remedying the outfall is £318,000.",
+        "Making good the outfall would cost £381,000."
+      ]
+    },
+    {
+      "engine": "substance",
+      "severity": "high",
+      "passages": [
+        "Practical Completion was certified on 14 June 2022.",
+        "The certificate of Practical Completion is dated 2 July 2022."
+      ]
+    },
+    {
+      "engine": "substance",
+      "severity": "high",
+      "passages": [
+        "The quay wall was designed for a surcharge of 20 kN",
+        "A surcharge of 10 kN per square metre was used"
+      ]
+    },
+    {
+      "engine": "substance",
+      "severity": "high",
+      "passages": [
+        "Piling was finished by 26 February 2021.",
+        "Rigs were still driving piles on 15 March 2021."
+      ]
+    },
+    {
+      "engine": "substance",
+      "severity": "high",
+      "passages": [
+        "The contract period was 78 weeks.",
+        "The period allowed by the contract was 82 weeks."
+      ]
+    },
+    {
+      "engine": "substance",
+      "severity": "high",
+      "passages": [
+        "The site investigation comprised twelve boreholes.",
+        "Fifteen boreholes were sunk during the site investigation."
+      ]
+    },
+    {
+      "engine": "substance",
+      "severity": "high",
+      "passages": [
+        "The Contractor gave notice of delay on 9 April 2021.",
+        "Notice of the delay was given by the Contractor on 19 April 2021."
+      ]
+    }
+  ]
+}

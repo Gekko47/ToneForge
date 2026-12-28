@@ -27,4 +27,10 @@ describe("findNumberIssues range context", () => {
     expect(ranges[0]?.deterministic?.correctionAvailable).toBe(true);
     expect(ranges[0]?.deterministic?.safeBatchKey).toBeDefined();
   });
+
+  it("leaves the words of a sentence alone, and still marks a range", () => {
+    // "from 2009–2010" would be a mistake, so there is nothing to correct.
+    expect(rangeFindings("It ran from 2009 to 2010 and between 10 to 20 m.")).toEqual([]);
+    expect(rangeFindings("Every 10 to 20 years.")).toHaveLength(1);
+  });
 });

@@ -31,12 +31,13 @@ const READY: SemanticGateInput = {
 
 describe("semanticGate", () => {
   describe("consent and provider", () => {
-    it("blocks every sending action without consent, and points at LLM Settings", () => {
+    it("blocks every sending action without consent, and asks for it there (UX-D5)", () => {
       (["review", "regenerate", "apply", "keep-original", "learn"] as const).forEach((action) => {
         const gate = semanticGate({ ...READY, consent: false }, action);
         expect(gate.allowed).toBe(false);
-        expect(gate.blocker).toMatch(/consent/i);
-        expect(gate.remedy).toEqual({ destination: "llm-settings", label: "Open LLM Settings" });
+        // What is sent is said beside the button that allows it.
+        expect(gate.blocker).toMatch(/\b(?:sends|is sent)\b.*to your AI provider/i);
+        expect(gate.remedy).toEqual({ destination: "allow", label: "Allow Selection" });
       });
     });
 

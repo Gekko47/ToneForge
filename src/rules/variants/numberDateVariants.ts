@@ -17,11 +17,13 @@ import type { VariantFamilyAdapter, VariantRenderContext } from "./adapter";
 import { makeVariantFinding, minorityOccurrences } from "./findingWriter";
 import {
   numberRenderContext,
+  datePatch,
   numbersExpectation,
   renderPercent,
   renderPercentSpacing,
   type RenderResult,
 } from "./numberDatePolicy";
+import { COUNT_GROUPS, renderCount } from "./countForms";
 import { collectVariantTally, scannersForFamily, type VariantTally } from "./tally";
 import type {
   ProfilePatch,
@@ -178,6 +180,7 @@ function render(
   if (groupKey === "numbers:percent") return renderPercent(text, targetFormId, context);
   if (groupKey === "numbers:percent-spacing") return renderPercentSpacing(text, targetFormId);
   if (groupKey === "numbers:ordinal") return renderOrdinal(text, targetFormId);
+  if (COUNT_GROUPS.includes(groupKey)) return renderCount(text, targetFormId);
   return { manual: "That number form cannot be rendered from this occurrence." };
 }
 
@@ -211,6 +214,8 @@ const FORM_LABELS: Readonly<Record<string, string>> = {
   spelled: "Spelled-out currency",
   "numeric-ordinal": "Numeric ordinal (1st)",
   "word-ordinal": "Written ordinal (first)",
+  "count-figure": "In figures (3 days)",
+  "count-word": "In words (three days)",
 };
 
 const GROUP_LABELS: Readonly<Record<string, string>> = {
@@ -224,10 +229,16 @@ const GROUP_LABELS: Readonly<Record<string, string>> = {
   "numbers:percent-spacing": "Percentage spacing",
   "numbers:currency": "Currency presentation",
   "numbers:ordinal": "Ordinal form",
+  "numbers:count-to-nine": "Periods of one to nine",
+  "numbers:count-ten": "Periods of ten",
+  "numbers:count-to-twelve": "Periods of eleven or twelve",
+  "numbers:count-to-twenty": "Periods of thirteen to twenty",
 };
 
 function numberProfilePatch(formId: string, groupKey?: string): ProfilePatch | null {
   switch (groupKey) {
+    case "numbers:date":
+      return datePatch(formId);
     case "numbers:separator-thousands":
       return formId === "none" || formId === "space" || formId === "comma"
         ? { path: ["typography", "thousandsSeparator"], value: formId }
@@ -316,6 +327,11 @@ function messageFor(groupKey: string, ambiguous: boolean): string {
       return "This currency presentation differs from the document's dominant form.";
     case "numbers:ordinal":
       return "This ordinal form differs from the document's dominant form.";
+    case "numbers:count-to-nine":
+    case "numbers:count-ten":
+    case "numbers:count-to-twelve":
+    case "numbers:count-to-twenty":
+      return "The document mostly writes periods like this the other way.";
     default:
       return "This number presentation differs from the document's dominant form.";
   }

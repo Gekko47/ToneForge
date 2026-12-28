@@ -16,7 +16,7 @@ const segmentation = (segments: SegmentationResult["segments"]): SegmentationRes
 describe("batchSegments", () => {
   it("bounds batches by segment count and characters without splitting", () => {
     const many = Array.from({ length: 30 }, (_unused, index) => segment(`s${index}`, "a", 100, 10));
-    expect(batchSegments(many).map((batch) => batch.segments.length)).toEqual([6, 6, 6, 6, 6]);
+    expect(batchSegments(many).map((batch) => batch.segments.length)).toEqual(Array(10).fill(3));
     const large = [segment("a", "a", 100, 4000), segment("b", "a", 100, 4000)];
     expect(batchSegments(large).map((batch) => batch.characters)).toEqual([4000, 4000]);
     expect(batchSegments([segment("huge", "a", 100, 9000)])).toHaveLength(1);
@@ -62,12 +62,12 @@ describe("buildTonePreflight", () => {
       sections: 2,
       segments: 4,
       characters: 2000,
-      batches: 1,
+      batches: 2,
       estimatedRounds: 1,
       adjudicationCap: 24,
       sampled: false,
     });
-    expect(small.formula).toBe("rounds = ceil(batches / 3)");
+    expect(small.formula).toBe("rounds = ceil(batches / 6)");
     const large = buildTonePreflight(segmentation(sectionsOf(20, 10)));
     expect(large.defaultScope).toBe("quick");
     expect(large.quick.segments).toBe(120);

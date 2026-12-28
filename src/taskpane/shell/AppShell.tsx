@@ -1,18 +1,24 @@
 import React from "react";
 import { makeStyles, tokens } from "@fluentui/react-components";
+import { Breadcrumb, type BreadcrumbProps } from "./Breadcrumb";
 import { PageContainer } from "./PageContainer";
+import { useFocusKeeper } from "./useFocusKeeper";
 
 const useStyles = makeStyles({
   /* The one side margin every page shares, level with the header's. */
   body: {
     paddingLeft: tokens.spacingHorizontalL,
     paddingRight: tokens.spacingHorizontalL,
+    /* An open sheet has its own way back. Two would leave the reader to guess. */
+    "&:has([data-sheet]) [data-breadcrumb]": { display: "none" },
   },
 });
 
 export interface AppShellProps {
   /** The application header: brand, navigation, and the active profile indicator. */
   header: React.ReactNode;
+  /** The way back to the page that opened Profile or Settings. */
+  back?: BreadcrumbProps | undefined;
   children: React.ReactNode;
 }
 
@@ -30,19 +36,18 @@ export interface AppShellProps {
  * page content below. The body is a single PageContainer here rather than one
  * per page: the pages used to each wrap themselves in `.tf-card`, which nested
  * a second padded card inside this one. A page adds no side padding of its own.
- *
- * ponytail: routing still lives in `shell/PaneRouter.tsx`. Extracting it into the
- * shell is deferred to the Home and surfaces phases, where the two render
- * functions collapse into one. The gate for this phase is the navigation and
- * the labels, both of which this shell serves.
  */
-export function AppShell({ header, children }: AppShellProps): React.ReactNode {
+export function AppShell({ header, back, children }: AppShellProps): React.ReactNode {
   const styles = useStyles();
+  useFocusKeeper();
   return (
-    <main className="tf-app-main" tabIndex={0}>
+    <main className="tf-app-main">
       <PageContainer>
         {header}
-        <PageContainer className={styles.body}>{children}</PageContainer>
+        <PageContainer className={styles.body}>
+          {back === undefined ? null : <Breadcrumb {...back} />}
+          {children}
+        </PageContainer>
       </PageContainer>
     </main>
   );

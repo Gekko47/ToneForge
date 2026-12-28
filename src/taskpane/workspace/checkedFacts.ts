@@ -3,41 +3,47 @@ import type { ConsistencyReport } from "../../analysis/consistency/contracts/rep
 import type { DeterministicReviewReport } from "../../analysis/deterministic/contracts";
 import { loadState } from "../../core/state/persistence";
 import { selectActiveProfile } from "../../core/state/profileSelectors";
+import { providerLabel } from "../settings/settingsModel";
 import {
   generalProviderNameFromState,
   isGeneralRoleConfigured,
 } from "../settings/providerComposition";
 import type { CheckedCoverage, CheckedFacts } from "./components/ListSheets";
+import type { LocalToneReport } from "../../analysis/tone/local/localTone";
 import type { ToneView } from "../../analysis/tone/presentation/viewModel";
+import {
+  argumentNotes,
+  figureNotes,
+  localToneNotes,
+  footnoteNotes,
+  sourceNotes,
+  styleNotes,
+  substanceNotes,
+  toneNotes,
+} from "./coverageNotes";
 import type { ToneResult } from "./useWorkspaceShellState";
 
 export interface CheckedInput {
   style: DeterministicReviewReport | null;
   substance: ConsistencyReport | null;
   tone: ToneResult | null;
+  localTone?: LocalToneReport | null;
   toneView: ToneView | null;
   finishedAt: string | null;
 }
 
 function substanceCoverage(report: ConsistencyReport): CheckedCoverage {
   const { coverage } = report;
-  const withheld = coverage.unverifiedEvidence ?? 0;
   return {
     label: "Substance coverage",
     examined: coverage.statementsConsidered,
     total: coverage.statementsTotal,
     counts: {
-      skipped: coverage.blockOverflowSkipped + coverage.unresolved + coverage.budgetExceeded,
+      // `unresolved` already counts the comparisons over the limit.
+      skipped: coverage.blockOverflowSkipped + coverage.unresolved,
       failed: coverage.decisionParseFailed ? 1 : 0,
     },
-    notes: [
-      ...coverage.limitations,
-      ...(withheld > 0
-        ? [
-            `${withheld} possible conflict${withheld === 1 ? "" : "s"} could not be verified and ${withheld === 1 ? "is" : "are"} not shown.`,
-          ]
-        : []),
-    ],
+    notes: [...argumentNotes(report.argument), ...substanceNotes(coverage)],
   };
 }
 
@@ -63,7 +69,20 @@ export function checkedFacts(input: CheckedInput): CheckedFacts {
         excluded: style.excludedScopes.length,
         skipped: style.skippedRuleGroups.length,
       },
-      notes: protectedNotes(input.style.comparedProtectedParagraphs ?? 0),
+      notes: [
+        ...styleNotes(style),
+        ...footnoteNotes(input.style.notes, profile !== null),
+        ...sourceNotes(input.style.sources),
+        ...protectedNotes(input.style.comparedProtectedParagraphs ?? 0),
+      ],
+      ...(profile !== null && input.style.notes?.status === "off" ? { noteSwitch: true } : {}),
+    });
+  }
+  if (input.localTone !== null && input.localTone !== undefined) {
+    coverage.push({
+      label: "Tone: on this computer",
+      examined: input.localTone.paragraphs,
+      notes: localToneNotes(input.localTone),
     });
   }
   if (input.tone !== null) {
@@ -76,7 +95,15 @@ export function checkedFacts(input: CheckedInput): CheckedFacts {
         failed: tone.segmentsFailed + tone.segmentsUnparseable,
         skipped: tone.adjudicationsSkipped + tone.adjudicationsCapped,
       },
-      notes: tone.limitations,
+      notes: toneNotes(tone),
+    });
+  }
+  const figures = input.style?.figures;
+  if (figures !== undefined) {
+    coverage.push({
+      label: "Substance: dates and sums",
+      examined: figures.dates + figures.sums + figures.tableTotals,
+      notes: figureNotes(figures),
     });
   }
   if (input.substance !== null) coverage.push(substanceCoverage(input.substance));
@@ -86,7 +113,13 @@ export function checkedFacts(input: CheckedInput): CheckedFacts {
         label: "Last scan",
         value: input.finishedAt === null ? "Not yet" : new Date(input.finishedAt).toLocaleString(),
       },
-      { label: "Scope", value: "Body text. Headers, footers, notes and comments are left out." },
+      {
+        label: "Scope",
+        value:
+          input.style?.notes?.status === "read"
+            ? "Body text, with notes compared to it. Headers, footers and comments are left out."
+            : "Body text. Headers, footers, notes and comments are left out.",
+      },
       {
         label: "Style profile",
         value: profile === null ? "None" : `${profile.name} · r${profile.revision}`,
@@ -94,7 +127,7 @@ export function checkedFacts(input: CheckedInput): CheckedFacts {
       {
         label: "AI provider",
         value: isGeneralRoleConfigured(state)
-          ? generalProviderNameFromState(state)
+          ? providerLabel(generalProviderNameFromState(state))
           : "None connected",
       },
     ],
@@ -103,8 +136,32 @@ export function checkedFacts(input: CheckedInput): CheckedFacts {
   };
 }
 
-/** The first engine that did not read everything, in one sentence. */
+/** True when Substance ran on a document and took in none of it. */
+export function substanceReadNothing(report: ConsistencyReport | null): boolean {
+  if (report === null) return false;
+  return report.coverage.statementsTotal > 0 && report.coverage.statementsConsidered === 0;
+}
+
+/** What was not checked, from the engine's own first note. The full list is under Details. */
+const unchecked = (engine: string, notes: readonly string[]): string =>
+  notes[0] === undefined ? `${engine} did not check everything.` : `${engine}: ${notes[0]}`;
+
+/** Enough headings to recognise the place; the rest are counted. */
+const HEADINGS_NAMED = 2;
+
+function substanceWarning(coverage: ConsistencyReport["coverage"]): string {
+  const missed = coverage.limitations.find(({ code }) => code === "section_unread")?.sections ?? [];
+  if (missed.length === 0) return unchecked("Substance", substanceNotes(coverage));
+  const more = missed.length - HEADINGS_NAMED;
+  const names = missed.slice(0, HEADINGS_NAMED).join(", ") + (more > 0 ? ` and ${more} more` : "");
+  return `Substance did not read ${names}. Run Substance again to retry.`;
+}
+
+/** The first engine that did not read everything, and what it missed. */
 export function coverageWarning(input: CheckedInput): string | null {
+  if (substanceReadNothing(input.substance)) {
+    return "Substance could not read this document. Check the AI provider in Settings, then run it again.";
+  }
   const tone = input.tone?.report.coverage;
   if (tone !== undefined && !tone.complete) {
     const share =
@@ -114,10 +171,10 @@ export function coverageWarning(input: CheckedInput): string | null {
     return `Tone read ${share}% of the text.`;
   }
   if (input.substance !== null && !input.substance.coverage.complete) {
-    return "Substance did not check everything.";
+    return substanceWarning(input.substance.coverage);
   }
   if (input.style !== null && !input.style.coverage.complete) {
-    return "Style did not check everything.";
+    return unchecked("Style", styleNotes(input.style.coverage));
   }
   return null;
 }

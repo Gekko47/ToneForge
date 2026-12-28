@@ -8,7 +8,7 @@
  * owns it above the page; the in-memory extraction cache is cleared on revoke,
  * document switch and unmount.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CONSISTENCY_DEFAULT_MAX_ADJUDICATIONS,
   CONSISTENCY_DEFAULT_MAX_PER_SUBJECT,
@@ -21,8 +21,9 @@ import {
   type ConsistencyReport,
   type ExtractionCache,
 } from "../../analysis/consistency";
-import { buildConsistencyDocument } from "../../analysis/structure";
+import { buildConsistencyDocument, type DocumentStructure } from "../../analysis/structure";
 import { getStructuredSnapshot } from "../../word/documentReader";
+import { openDocumentId } from "../../word/openDocument";
 import { hashText } from "../../shared/utils/text";
 import { loadState } from "../../core/state/persistence";
 import { grantFeatureConsent, registerFeatureWork } from "../settings/aiConsentActions";
@@ -34,17 +35,21 @@ import {
   generalProviderNameFromState,
   isGeneralRoleConfigured,
 } from "../settings/providerComposition";
+import { substanceModelsFromState } from "../settings/toneRole";
 import { usePersistedState } from "../state/usePersistedState";
+import { wordsOnly } from "./useWorkspaceStale";
 import { deriveRunPanelState, type RunPanelModel } from "./runPanelModel";
 import { mintRunConfirmation } from "./runConfirmation";
 import { followAbort, type RunExecution, type RunOutcome } from "./runExecution";
+import { runFailure } from "./runFailure";
 import { coordinateRecheck } from "./recheck/recheckCoordinator";
 import type { SessionGrant } from "./recheck/sessionGrant";
+import type { NoteWithSentence } from "../../analysis/consistency/contracts/request";
 
 const CANCELLED_RUN_NOTICE =
   "Consistency run cancelled. Any results from it are partial and do not complete a review of the document.";
 const CONSENT_REVOKED_NOTICE =
-  "Substance consent was revoked in AI providers and features. The run was stopped and its cached document text was cleared.";
+  "Substance consent was revoked in Settings, AI. The run was stopped and its cached document text was cleared.";
 
 interface RunDocument {
   disclosure: ConsistencyPreflight;
@@ -76,6 +81,8 @@ export interface WorkspaceSubstanceRun {
   cancelled: boolean;
   message: string | null;
   notice: string | null;
+  /** The words of the document are no longer those the last review read. */
+  stale: boolean;
   allow: () => void;
   send: () => void;
   /** Send again within the grant the last Send gave; otherwise ask for Send. */
@@ -90,11 +97,17 @@ export interface WorkspaceSubstanceRun {
 
 export interface WorkspaceSubstanceRunOptions {
   onResult: (report: ConsistencyReport | null) => void;
+  /** Explanatory notes to send too: none unless the author asked for notes to be read. */
+  notes?: (() => readonly NoteWithSentence[]) | undefined;
+  /** The document as last read, so that the size shown follows each edit. */
+  live?: DocumentStructure | null | undefined;
 }
 
 /** Own one Substance run for the workspace page. */
 export function useWorkspaceSubstanceRun({
   onResult,
+  notes = () => [],
+  live = null,
 }: WorkspaceSubstanceRunOptions): WorkspaceSubstanceRun {
   const persisted = usePersistedState();
   const [runDocument, setRunDocument] = useState<RunDocument | null>(null);
@@ -104,6 +117,7 @@ export function useWorkspaceSubstanceRun({
   const [notice, setNotice] = useState<string | null>(null);
   const [extractionCache] = useState<ExtractionCache>(() => createExtractionCache());
   const [decisionCache] = useState(() => createDecisionCache());
+  const [textRead, setTextRead] = useState<string | null>(null);
   const grantRef = useRef<SessionGrant | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const documentIdentityRef = useRef<string | null>(null);
@@ -111,11 +125,13 @@ export function useWorkspaceSubstanceRun({
   const revokedRef = useRef(false);
   const onResultRef = useRef(onResult);
   onResultRef.current = onResult;
+  const notesRef = useRef(notes);
+  notesRef.current = notes;
 
   const consentGranted = persisted.settings.consistencyReviewConsent === true;
   const providerConfigured = isGeneralRoleConfigured(persisted);
   const providerName = generalProviderNameFromState(persisted);
-  const modelName = generalModelFromState(persisted) ?? "";
+  const modelName = substanceModelsFromState(persisted);
   const consentEntry = persisted.settings.aiConsentRecord?.consistencyReview;
   const allowedAt = consentEntry?.action === "granted" ? consentEntry.at : undefined;
 
@@ -138,6 +154,7 @@ export function useWorkspaceSubstanceRun({
     setCancelled(false);
     setMessage(null);
     setNotice(CONSENT_REVOKED_NOTICE);
+    setTextRead(null);
     onResultRef.current(null);
   };
 
@@ -161,7 +178,7 @@ export function useWorkspaceSubstanceRun({
       try {
         const snapshot = await getStructuredSnapshot();
         if (!active) return;
-        const identity = snapshot.documentId ?? snapshot.contentHash;
+        const identity = openDocumentId(snapshot);
         if (documentIdentityRef.current !== null && documentIdentityRef.current !== identity) {
           clearCaches();
         }
@@ -195,7 +212,7 @@ export function useWorkspaceSubstanceRun({
     };
     const current = loadState();
     if (current.settings.consistencyReviewConsent !== true) {
-      return refuse("Substance review needs its own consent in AI providers and features.");
+      return refuse("Substance review needs its own consent in Settings, AI.");
     }
     if (!isGeneralRoleConfigured(current)) {
       return refuse("No AI provider is configured, so there is nothing to run the review.");
@@ -216,7 +233,7 @@ export function useWorkspaceSubstanceRun({
     try {
       const state = loadState();
       if (state.settings.consistencyReviewConsent !== true) {
-        throw new Error("Substance review consent is required in AI providers and features.");
+        throw new Error("Substance review consent is required in Settings, AI.");
       }
       /*
        * Re-read the document immediately before the run.
@@ -228,7 +245,7 @@ export function useWorkspaceSubstanceRun({
        */
       const snapshot = execution?.snapshot ?? (await getStructuredSnapshot());
       if (runIdRef.current !== runId) return { status: "cancelled" };
-      const identity = snapshot.documentId ?? snapshot.contentHash;
+      const identity = openDocumentId(snapshot);
       if (documentIdentityRef.current !== null && documentIdentityRef.current !== identity) {
         clearCaches();
       }
@@ -250,11 +267,17 @@ export function useWorkspaceSubstanceRun({
       const generalProvider = execution?.providers.general ?? generalProviderFromState(state);
       const decisionProvider = execution?.providers.decision ?? decisionProviderFromState(state);
       const generalModel = generalModelFromState(state);
+      const noted = [...notesRef.current()];
       const decisionModel = decisionModelFromState(state);
       const report = await runConsistencyReview(
         {
           consistencyConsent: true,
-          document: { revision: fresh.revision, text: fresh.text, sections: fresh.sections },
+          document: {
+            revision: fresh.revision,
+            text: fresh.text,
+            sections: fresh.sections,
+            ...(noted.length === 0 ? {} : { notes: noted }),
+          },
           model: generalModel ?? "",
           allowUnredacted: confirmation.engines.includes("substance"),
         },
@@ -282,11 +305,12 @@ export function useWorkspaceSubstanceRun({
       }
       grantRef.current = { documentId: identity, provider: providerName, model: modelName };
       onResultRef.current(report);
+      setTextRead(wordsOnly(snapshot.nodes));
       setRunDocument(null);
       return { status: "complete", report };
     } catch (error: unknown) {
       if (runIdRef.current !== runId) return { status: "cancelled" };
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = runFailure(error);
       if (controller.signal.aborted) {
         setNotice(CANCELLED_RUN_NOTICE);
       } else {
@@ -314,7 +338,7 @@ export function useWorkspaceSubstanceRun({
     const outcome = await coordinateRecheck({
       grant: grantRef.current,
       request: {
-        documentId: snapshot.documentId ?? snapshot.contentHash,
+        documentId: openDocumentId(snapshot),
         provider: generalProviderNameFromState(state),
         model: generalModelFromState(state) ?? "",
       },
@@ -326,13 +350,25 @@ export function useWorkspaceSubstanceRun({
     if (outcome.status === "needs-send") setMessage(outcome.reason);
   }
 
+  const stale = useMemo(
+    () => textRead !== null && live !== null && wordsOnly(live.blocks) !== textRead,
+    [textRead, live],
+  );
+  const words = useMemo(
+    () =>
+      runDocument === null || live === null
+        ? (runDocument?.disclosure.approximateWords ?? null)
+        : live.blocks.reduce((total, { text }) => total + (text.match(/\S+/g)?.length ?? 0), 0),
+    [runDocument, live],
+  );
   const runPanel = deriveRunPanelState({
     consentGranted,
     providerConfigured,
     running: progress !== null,
     providerName,
     modelName,
-    wordCount: runDocument?.disclosure.approximateWords ?? null,
+    wordCount: words,
+    notes: notes().length,
     ...(allowedAt === undefined ? {} : { allowedAt }),
   });
 
@@ -342,6 +378,7 @@ export function useWorkspaceSubstanceRun({
     cancelled,
     message,
     notice,
+    stale,
     allow,
     send: () => {
       if (runDocument !== null) void send();
@@ -353,7 +390,7 @@ export function useWorkspaceSubstanceRun({
     },
     cancel,
     run: send,
-    words: runDocument?.disclosure.approximateWords ?? null,
+    words,
     stopRechecks: () => {
       grantRef.current = null;
     },

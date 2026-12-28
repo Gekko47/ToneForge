@@ -20,12 +20,7 @@ vi.mock("../../../../src/taskpane/components/LlmConnectionSettings", () => ({
 
 describe("LlmSettings", () => {
   it("renders the LLM dashboard body", () => {
-    render(<LlmSettings onBack={vi.fn()} parent="landing" />);
+    render(<LlmSettings />);
     expect(screen.getByTestId("settings-dashboard")).toBeInTheDocument();
-  });
-
-  it("offers a way back to Home", () => {
-    render(<LlmSettings onBack={vi.fn()} parent="landing" />);
-    expect(screen.getByRole("button", { name: "Back to Home" })).toBeInTheDocument();
   });
 });

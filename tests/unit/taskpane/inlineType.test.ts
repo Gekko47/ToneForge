@@ -170,10 +170,8 @@ describe("the section surface rule", () => {
     expect(block).not.toMatch(/border-radius\s*:/);
   });
 
-  it("separates sections by whitespace and an optional top divider", () => {
+  it("separates sections by whitespace", () => {
     const block = blockOf(".tf-section");
     expect(block).toContain("margin-top: 12px");
-    const divider = blockOf(".tf-section-divider");
-    expect(divider).toContain("border-top: 1px solid var(--tf-border)");
   });
 });

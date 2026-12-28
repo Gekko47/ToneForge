@@ -1,9 +1,9 @@
 /**
- * Development-only OpenRouter gateway stand-in (Phase 4).
+ * Development-only stand-in for the credential gateway (Phase 4).
  *
  * NOT a production credential service. The production authentication/broker
  * service is a Phase 6 deliverable and is currently held. This module exists so
- * the OpenRouter provider option can be exercised end-to-end during local
+ * OpenRouter, OpenAI and Claude can be used end-to-end during local
  * development without a user API key ever entering the browser bundle, browser
  * state, a URL, or a log line.
  *
@@ -17,8 +17,10 @@
  * Routes: `POST /connections/api-key` (user key), `POST /connections/authorize`
  * and `POST /connections/callback` (OAuth handshake stubs), `POST
  * /connections/deployment` (deployment-managed credential), `GET
- * /connections/:id/models`, `GET /connections/:id/test`, `POST
- * /connections/:id/chat/completions`, and `DELETE /connections/:id`.
+ * /connections/:id/models`, `GET /connections/:id/hosts?model=`, `GET
+ * /connections/:id/test`, `DELETE /connections/:id`, and the requests each company
+ * accepts (`dev-gateway-providers.mjs`): `POST /connections/:id/chat/completions`,
+ * `/decisions` or `/messages`.
  */
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import {
@@ -27,9 +29,16 @@ import {
   validateBrokerOrigin,
   validateSessionNonce,
 } from "./dev-broker.mjs";
+import { listModelHosts, validateChatPayload } from "./dev-gateway-openrouter.mjs";
+import {
+  classifyUpstreamBaseUrl,
+  isLoopbackHostname,
+  isRemoteProvider,
+  providerOf,
+} from "./dev-gateway-providers.mjs";
 
 /** The official OpenRouter API base, used as the pre-filled default. */
-export const OPENROUTER_DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
+export const OPENROUTER_DEFAULT_BASE_URL = providerOf().baseUrl;
 
 export const GATEWAY_PATH_PREFIX = "/__toneforge/gateway/v1";
 
@@ -41,81 +50,6 @@ function isSameHttpsOrigin(headers) {
   } catch {
     return false;
   }
-}
-
-/** Loopback origins are permitted so a locally proxied OpenRouter can be tested. */
-function isLoopbackHostname(hostname) {
-  return (
-    hostname === "localhost" ||
-    hostname === "127.0.0.1" ||
-    hostname === "[::1]" ||
-    hostname === "::1"
-  );
-}
-
-/**
- * Validate an upstream base URL against deployment policy.
- *
- * A syntactically valid URL is not trusted. The official OpenRouter origin is
- * allowed by default; any other origin is classified as a self-hosted endpoint
- * the caller must explicitly approve, and a plaintext or credential-bearing URL
- * is refused outright.
- */
-export function classifyUpstreamBaseUrl(value) {
-  let url;
-  try {
-    url = new URL(String(value ?? "").trim());
-  } catch {
-    return null;
-  }
-  if (url.protocol !== "https:") return null;
-  if (url.username !== "" || url.password !== "" || url.hash !== "") return null;
-
-  const origin = url.origin;
-  const normalized = `${origin}${url.pathname.replace(/\/$/, "")}`;
-  if (origin === "https://openrouter.ai") {
-    return { baseUrl: normalized, classification: "deploymentDefault" };
-  }
-  if (isLoopbackHostname(url.hostname)) {
-    return { baseUrl: normalized, classification: "loopbackDevelopment" };
-  }
-  // Some other HTTPS origin. It is permitted only when the caller declares it
-  // an approved self-hosted endpoint; the browser never chooses silently.
-  return { baseUrl: normalized, classification: "userApprovedSelfHosted" };
-}
-
-/**
- * Map one OpenRouter model entry onto the gateway catalog contract.
- *
- * An entry with no usable id is dropped rather than passed on: a model the
- * add-in cannot name is a model it cannot offer. Every other field falls back
- * to a documented default, because one absent optional field should not hide a
- * model the provider actually serves.
- */
-export function normalizeModelEntry(raw) {
-  if (!raw || typeof raw !== "object") return null;
-  const id = typeof raw.id === "string" ? raw.id.trim() : "";
-  if (id.length === 0) return null;
-  const strings = (value) =>
-    Array.isArray(value) ? value.filter((item) => typeof item === "string") : [];
-  const record = (value) => (value && typeof value === "object" ? value : {});
-  const architecture = record(raw.architecture);
-  const topProvider = record(raw.top_provider);
-  const supported = strings(raw.supported_parameters);
-  const number = (value) => (typeof value === "number" && Number.isFinite(value) ? value : null);
-  return {
-    id,
-    displayName: typeof raw.name === "string" && raw.name.trim().length > 0 ? raw.name.trim() : id,
-    description: typeof raw.description === "string" ? raw.description : "",
-    contextWindow: number(topProvider.context_length) ?? number(raw.context_length),
-    inputModalities: strings(architecture.input_modalities),
-    outputModalities: strings(architecture.output_modalities),
-    supportsTools: supported.includes("tools"),
-    supportsStructuredOutput:
-      supported.includes("structured_outputs") || supported.includes("response_format"),
-    supportsReasoning: supported.includes("reasoning") || supported.includes("include_reasoning"),
-    deprecated: typeof raw.expiration_date === "string" && raw.expiration_date.trim().length > 0,
-  };
 }
 
 function sendJson(res, status, body) {
@@ -229,7 +163,7 @@ export function createDevGatewayBroker({
   }
 
   return async (req, res, next) => {
-    const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
+    const { pathname, searchParams } = new URL(req.url ?? "/", "http://localhost");
     if (!pathname.startsWith(GATEWAY_PATH_PREFIX)) {
       next();
       return;
@@ -317,17 +251,16 @@ export function createDevGatewayBroker({
           await handleModels(connectionId, res);
           return;
         }
+        if (segments[2] === "hosts" && segments.length === 3 && req.method === "GET") {
+          await handleHosts(connectionId, searchParams.get("model") ?? "", res);
+          return;
+        }
         if (segments[2] === "test" && segments.length === 3 && req.method === "GET") {
           await handleTest(connectionId, res);
           return;
         }
-        if (
-          segments[2] === "chat" &&
-          segments[3] === "completions" &&
-          segments.length === 4 &&
-          req.method === "POST"
-        ) {
-          await handleChatCompletions(connectionId, req, res);
+        if (segments.length >= 3 && req.method === "POST") {
+          await handleCompletion(connectionId, segments.slice(2).join("/"), req, res);
           return;
         }
         if (segments.length === 2 && req.method === "DELETE") {
@@ -360,7 +293,7 @@ export function createDevGatewayBroker({
         return;
       }
       const body = await readJsonBody(request);
-      if (body?.provider !== "openrouter") {
+      if (!isRemoteProvider(body?.provider)) {
         sendJson(response, 400, { error: "Unsupported provider for an API-key connection" });
         return;
       }
@@ -369,7 +302,10 @@ export function createDevGatewayBroker({
         sendJson(response, 400, { error: "An API key is required" });
         return;
       }
-      const classified = classifyUpstreamBaseUrl(body.baseUrl ?? OPENROUTER_DEFAULT_BASE_URL);
+      const classified = classifyUpstreamBaseUrl(
+        body.baseUrl ?? providerOf(body).baseUrl,
+        body.provider,
+      );
       if (!classified) {
         sendJson(response, 400, { error: "Base URL must be an HTTPS origin without credentials" });
         return;
@@ -386,7 +322,7 @@ export function createDevGatewayBroker({
       const connectionId = newConnectionId();
       connections.set(connectionId, {
         apiKey,
-        provider: "openrouter",
+        provider: body.provider,
         authMode: "brokerApiKey",
         ...classified,
         createdAt: now().toISOString(),
@@ -396,7 +332,7 @@ export function createDevGatewayBroker({
       sendJson(
         response,
         200,
-        connectionResponse(connectionId, "openrouter", "brokerApiKey", classified),
+        connectionResponse(connectionId, body.provider, "brokerApiKey", classified),
       );
     }
 
@@ -454,7 +390,8 @@ export function createDevGatewayBroker({
         return;
       }
       const classified = classifyUpstreamBaseUrl(
-        deploymentManaged?.baseUrl ?? OPENROUTER_DEFAULT_BASE_URL,
+        deploymentManaged?.baseUrl ?? providerOf(body).baseUrl,
+        body.provider,
       );
       if (!classified) {
         sendJson(response, 400, { error: "Base URL must be an HTTPS origin without credentials" });
@@ -495,7 +432,8 @@ export function createDevGatewayBroker({
         return;
       }
       const classified = classifyUpstreamBaseUrl(
-        deploymentManaged.baseUrl ?? OPENROUTER_DEFAULT_BASE_URL,
+        deploymentManaged.baseUrl ?? providerOf(body).baseUrl,
+        body.provider,
       );
       if (!classified) {
         sendJson(response, 400, { error: "Base URL must be an HTTPS origin without credentials" });
@@ -536,11 +474,7 @@ export function createDevGatewayBroker({
       try {
         const upstream = await fetchImpl(`${connection.baseUrl}/models`, {
           method: "GET",
-          headers: {
-            Authorization: `Bearer ${connection.apiKey}`,
-            "HTTP-Referer": "https://github.com/Gekko47/ToneForge",
-            "X-Title": "ToneForge",
-          },
+          headers: providerOf(connection).headers(connection),
         });
         const latencyMs = Date.now() - started;
         if (upstream.ok) {
@@ -560,61 +494,57 @@ export function createDevGatewayBroker({
       }
     }
 
-    async function handleModels(connectionId, response) {
+    /** The connection when it can be used; otherwise the refusal is already written. */
+    function usableConnection(connectionId, response) {
       const connection = connections.get(connectionId);
       if (!connection) {
         sendJson(response, 404, { error: "Unknown connection" });
-        return;
+        return undefined;
       }
       if (!hasUsableCredential(connection)) {
         sendJson(response, 502, { error: "Connection has no usable credential" });
-        return;
+        return undefined;
       }
-      const upstream = await fetchImpl(`${connection.baseUrl}/models`, {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${connection.apiKey}`,
-          // OpenRouter attributes requests to a site; the add-in does not need
-          // to identify itself beyond that.
-          "HTTP-Referer": "https://github.com/Gekko47/ToneForge",
-          "X-Title": "ToneForge",
-        },
-      });
-      if (!upstream.ok) {
-        sendJson(response, upstream.status, { error: "Model list request failed" });
-        return;
-      }
-      const payload = await upstream.json();
-      // The response matches the client's catalog contract, not OpenRouter's:
-      // the browser validates `models` and would reject a `data` list outright.
-      // Normalization happens here rather than in the browser so a raw
-      // provider payload never reaches the add-in.
-      const models = Array.isArray(payload?.data)
-        ? payload.data.map((raw) => normalizeModelEntry(raw)).filter((entry) => entry !== null)
-        : [];
-      sendJson(response, 200, {
-        connectionId,
-        fetchedAt: now().toISOString(),
-        models,
-      });
+      return connection;
     }
 
-    async function handleChatCompletions(connectionId, request, response) {
-      const connection = connections.get(connectionId);
-      if (!connection) {
-        sendJson(response, 404, { error: "Unknown connection" });
+    async function handleModels(connectionId, response) {
+      const connection = usableConnection(connectionId, response);
+      if (connection === undefined) return;
+      const { status, models } = await providerOf(connection).listModels(fetchImpl, connection);
+      if (models === undefined) {
+        sendJson(response, status, { error: "Model list request failed" });
         return;
       }
-      if (!hasUsableCredential(connection)) {
-        sendJson(response, 502, { error: "Connection has no usable credential" });
+      sendJson(response, 200, { connectionId, fetchedAt: now().toISOString(), models });
+    }
+
+    async function handleHosts(connectionId, model, response) {
+      const connection = usableConnection(connectionId, response);
+      if (connection === undefined) return;
+      const { status, hosts } = await listModelHosts(fetchImpl, connection, model);
+      if (hosts === undefined) {
+        sendJson(response, status, { error: "Provider list request failed" });
         return;
       }
+      sendJson(response, 200, { connectionId, model, hosts });
+    }
+
+    async function handleCompletion(connectionId, name, request, response) {
+      const connection = usableConnection(connectionId, response);
+      if (connection === undefined) return;
+      const { routes } = providerOf(connection);
+      if (!Object.hasOwn(routes, name)) {
+        sendJson(response, 404, { error: "Unknown gateway route" });
+        return;
+      }
+      const { path: route, validate } = routes[name];
       if (!isJsonContentType(request.headers)) {
         sendJson(response, 415, { error: "Content-Type must be application/json" });
         return;
       }
       const body = await readJsonBody(request);
-      const payload = validateChatPayload(body);
+      const payload = validate(body);
       if (!payload.valid) {
         sendJson(response, 400, { error: payload.reason });
         return;
@@ -627,7 +557,7 @@ export function createDevGatewayBroker({
        * finishes — which made a stalled provider look like a client-side timeout,
        * with no evidence on either side.
        */
-      const endpoint = `${connection.baseUrl}/chat/completions`;
+      const endpoint = `${connection.baseUrl}/${route}`;
       const startedAt = Date.now();
       // Logged *before* the call, not only after. The first question about a review
       // that never returns is whether the gateway reached the provider at all, and a
@@ -638,7 +568,7 @@ export function createDevGatewayBroker({
       // response is one body either way, so a cap that was not applied looks identical
       // to a cap the provider ignored.
       console.warn(
-        `[toneforge-gateway] chat/completions ${connectionId} -> ${safeEndpoint(endpoint)} ` +
+        `[toneforge-gateway] ${route} ${connectionId} -> ${safeEndpoint(endpoint)} ` +
           `model=${String(body.model)} requestBytes=${JSON.stringify(body).length} ` +
           `maxTokens=${body.max_tokens === undefined ? "absent" : String(body.max_tokens)} ` +
           `stream=${body.stream === true ? "true" : "false"}`,
@@ -665,9 +595,7 @@ export function createDevGatewayBroker({
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${connection.apiKey}`,
-            "HTTP-Referer": "https://github.com/Gekko47/ToneForge",
-            "X-Title": "ToneForge",
+            ...providerOf(connection).headers(connection),
           },
           body: JSON.stringify(body),
           signal: controller.signal,
@@ -676,7 +604,7 @@ export function createDevGatewayBroker({
         const buffer = Buffer.from(await upstream.arrayBuffer());
         const bodyDoneAt = Date.now();
         console.warn(
-          `[toneforge-gateway] chat/completions ${connectionId} upstream=${upstream.status} ` +
+          `[toneforge-gateway] ${route} ${connectionId} upstream=${upstream.status} ` +
             `headersMs=${headersAt - startedAt} bodyMs=${bodyDoneAt - headersAt} bytes=${buffer.length}` +
             (clientLeftAt === null ? "" : ` clientLeftAfterMs=${clientLeftAt - startedAt}`),
         );
@@ -692,7 +620,7 @@ export function createDevGatewayBroker({
       } catch (error) {
         const elapsedMs = Date.now() - startedAt;
         console.error(
-          `[toneforge-gateway] chat/completions ${connectionId} failed after ${elapsedMs}ms: ` +
+          `[toneforge-gateway] ${route} ${connectionId} failed after ${elapsedMs}ms: ` +
             `${error?.name ?? "Error"}`,
         );
         // 504 rather than a hang: this is the backstop firing, so the client gets a
@@ -729,46 +657,9 @@ function isJsonContentType(headers) {
   return value.toLowerCase() === "application/json";
 }
 
-/** Providers the development gateway can issue a remote connection for. */
-const REMOTE_PROVIDERS = new Set(["openai", "anthropic", "openrouter"]);
-
-function isRemoteProvider(value) {
-  return typeof value === "string" && REMOTE_PROVIDERS.has(value);
-}
-
 /** Whether a stored connection carries a credential the gateway can forward. */
 function hasUsableCredential(connection) {
   return typeof connection?.apiKey === "string" && connection.apiKey.length > 0;
 }
 
-/** Reuse the bounded chat-completion schema shape the existing broker enforces. */
-export function validateChatPayload(body) {
-  if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return { valid: false, reason: "Request body must be a JSON object" };
-  }
-  if (typeof body.model !== "string" || body.model.trim().length === 0 || body.model.length > 200) {
-    return {
-      valid: false,
-      reason: "Request model must be a non-empty string of at most 200 characters",
-    };
-  }
-  if (!Array.isArray(body.messages) || body.messages.length === 0 || body.messages.length > 100) {
-    return { valid: false, reason: "Request messages must contain between 1 and 100 items" };
-  }
-  for (const message of body.messages) {
-    if (
-      !message ||
-      typeof message !== "object" ||
-      Array.isArray(message) ||
-      typeof message.role !== "string" ||
-      !["system", "user", "assistant", "tool"].includes(message.role) ||
-      typeof message.content !== "string" ||
-      message.content.length > 100_000
-    ) {
-      return { valid: false, reason: "Each request message has an invalid role or content" };
-    }
-  }
-  return { valid: true };
-}
-
-export { MAX_BROKER_BODY_BYTES, timingSafeEqual };
+export { classifyUpstreamBaseUrl, MAX_BROKER_BODY_BYTES, timingSafeEqual, validateChatPayload };

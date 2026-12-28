@@ -18,7 +18,6 @@ const requiredFiles = [
   "manifest.json",
   "manifest.xml",
   "taskpane.html",
-  "commands.html",
   "assets/icon-16.png",
   "assets/icon-32.png",
   "assets/icon-80.png",
@@ -42,13 +41,6 @@ function assertFile(staging, file) {
 
 /**
  * Every page the staged manifest points at, read FROM the manifest.
- *
- * This was a hard-coded list of the two pages the add-in had when it was first
- * packaged, with everything else asserted through it. Adding the semantic deep
- * link (ADR-0109) then made the check fail on a correctly packaged build --
- * `semantic.html` was asserted but never exempted from being a page, and the
- * fixture did not carry it. The manifest is the list of pages; a check that
- * restates it can only ever be wrong in one direction.
  */
 function manifestPages(manifest) {
   const pages = new Set();

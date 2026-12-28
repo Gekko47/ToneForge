@@ -104,3 +104,6 @@ export const ToneIssueSchema = z
     },
   );
 export type ToneIssue = z.infer<typeof ToneIssueSchema>;
+
+/** Findings about single sentences. Each quote is part of the finding, not an example of it. */
+export type StatementKind = "opinionAsFact" | "certaintySwap";

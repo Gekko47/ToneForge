@@ -9,8 +9,9 @@
 
 import { debounce } from "../shared/utils/debounce";
 import { describeError, logger } from "../shared/utils/logger";
-import { runInWord } from "../shared/office/officeHelpers";
+import { NOT_IN_WORD, runInWord } from "../shared/office/officeHelpers";
 import { hashDocument, readBodyTextViews } from "./documentReader";
+import { listenForChanges } from "./changeEvents";
 import { createRunId } from "../analysis/incrementalCoordinator";
 import { runDeterministicReview } from "../analysis/deterministic/deterministicReviewEngine";
 import { buildCoverage } from "../analysis/coverage";
@@ -108,8 +109,8 @@ interface ObserverState {
   error: string | null;
   hostUnavailable: boolean;
   debouncedScan: (() => void) | null;
-  /** The registered selection handler, kept so it can be removed by reference. */
-  eventHandler: (() => void) | null;
+  /** Stops hearing about changes, while the observer runs. */
+  stopListening: (() => void) | null;
 }
 
 /**
@@ -169,7 +170,7 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
     reviewSessionIdentity: null,
     error: null,
     debouncedScan: null,
-    eventHandler: null,
+    stopListening: null,
   };
 
   const debouncedScan = debounce(() => {
@@ -182,7 +183,7 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
   let contentCheckTimer: ReturnType<typeof setTimeout> | null = null;
   let contentCheckInFlight = false;
   let onContentChanged: (() => void) | null = null;
-  let seenHash = "";
+  let seenHash: string | null = null; // Null until read, so a blank document counts as seen.
 
   /* Suspended, a change is another page's to act on. The first read only records. */
   function contentMoved(currentHash: string): void {
@@ -190,7 +191,8 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
       scheduleScan();
       return;
     }
-    const known = seenHash !== "" || state.documentVersion !== "";
+    if (currentHash === seenHash) return;
+    const known = seenHash !== null || state.documentVersion !== "";
     seenHash = currentHash;
     if (known) onContentChanged();
   }
@@ -217,7 +219,7 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
           return;
         }
         const currentHash = hashDocument(text);
-        if (currentHash === (seenHash || state.documentVersion)) return;
+        if (currentHash === (seenHash ?? state.documentVersion)) return;
         contentMoved(currentHash);
       });
     } catch {
@@ -348,7 +350,7 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
       // sent the user to re-scan a document that had not moved.
       const detail = describeError(err);
       logger.warn("Document observer scan failed during processing", detail);
-      if (err instanceof Error && err.message.includes("Office")) {
+      if (err instanceof Error && (err.message === NOT_IN_WORD || err.message.includes("Office"))) {
         logger.warn("Office unavailable during document scan", detail);
         state.phase = "failed";
         state.stale = false;
@@ -373,7 +375,6 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
     }
   }
 
-  /** Emit the current status to the callback. */
   function emitStatus(): void {
     if (onStatus) {
       onStatus({
@@ -457,9 +458,9 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
   function startObserver(): void {
     state.running = true;
     state.stale = false;
-    state.eventHandler = null;
     scheduleScan();
-    subscribeToDocumentChanges();
+    // The events come with every keystroke, so the body read itself is debounced.
+    state.stopListening = listenForChanges(scheduleContentCheck);
     logger.info("Document observer started");
   }
 
@@ -469,7 +470,8 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
     state.scanInFlight = false;
     state.scanScheduled = false;
     state.replacementPending = false;
-    unsubscribeFromDocumentChanges();
+    state.stopListening?.();
+    state.stopListening = null;
     if (contentCheckTimer !== null) {
       clearTimeout(contentCheckTimer);
       contentCheckTimer = null;
@@ -481,72 +483,10 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
   }
 
   /**
-   * Subscribe to the Office document-selection event.
-   *
-   * Word has no document-level content-change event, but `documentSelectionChanged`
-   * fires on every keystroke and caret movement. The observer debounces these events,
-   * so typing produces one scan when the user stops rather than one per character.
-   *
-   * A host without the event degrades to manual and initial scans only.
-   */
-  function subscribeToDocumentChanges(): void {
-    /*
-     * `Office.context.document.addHandlerAsync` — on the Document object, not on
-     * `Office.context` — and it returns `void`: it is callback-style, not a
-     * promise. Registering on `Office.context` always read as absent, so this
-     * never subscribed; calling `.then` on the real return value crashed the pane.
-     */
-    const office = (globalThis as { Office?: { context?: Office.Context } }).Office;
-    const hostDocument = office?.context?.document ?? null;
-    if (hostDocument === null || typeof hostDocument.addHandlerAsync !== "function") {
-      logger.info("This host exposes no document-selection event; auto-scan is manual only");
-      return;
-    }
-    const handler = (): void => {
-      // The event fires on every keystroke, so the body read itself is debounced.
-      scheduleContentCheck();
-    };
-    state.eventHandler = handler;
-    hostDocument.addHandlerAsync("documentSelectionChanged", handler, (asyncResult) => {
-      if (asyncResult?.status === Office.AsyncResultStatus.Failed) {
-        state.eventHandler = null;
-        logger.warn("Word refused the document-selection subscription", {
-          verificationResult: "refused",
-          refusalCategory: "selection_event_refused",
-        });
-      }
-    });
-  }
-
-  /** Remove the document-selection event handler, if one was registered. */
-  function unsubscribeFromDocumentChanges(): void {
-    const handler = state.eventHandler;
-    state.eventHandler = null;
-    if (handler === null) return;
-    const office = (globalThis as { Office?: { context?: Office.Context } }).Office;
-    const hostDocument = office?.context?.document ?? null;
-    if (hostDocument === null || typeof hostDocument.removeHandlerAsync !== "function") {
-      return;
-    }
-    try {
-      /*
-       * Removed by handler reference: the Document event API has no message id to
-       * remove by, and passing one would remove nothing.
-       */
-      hostDocument.removeHandlerAsync("documentSelectionChanged", { handler });
-    } catch {
-      logger.warn("Word refused to remove the document-selection subscription", {
-        verificationResult: "refused",
-        refusalCategory: "selection_event_unsubscribe_failed",
-      });
-    }
-  }
-
-  /**
    * Ask the observer for a scan.
    *
    * `immediate` skips the typing debounce for a programmatic write, which fires
-   * no selection event. The default keeps it, so bursts still coalesce.
+   * no selection event.
    */
   function onDocumentChanged(immediate = false): void {
     scheduleScan(immediate);
@@ -556,7 +496,7 @@ export function createDocumentObserver(options: DocumentObserverOptions): {
   function setReviewSuspended(listener: (() => void) | null): void {
     const resuming = onContentChanged !== null && listener === null;
     onContentChanged = listener;
-    seenHash = "";
+    seenHash = null;
     if (listener !== null || resuming) scheduleContentCheck();
   }
 

@@ -16,6 +16,7 @@ import { buildExtractionBatches } from "../../../../../src/analysis/consistency/
 import { extractClaims } from "../../../../../src/analysis/consistency/extraction/batchExtractor";
 import type { ConsistencyDocument } from "../../../../../src/analysis/consistency/contracts";
 import { hashText } from "../../../../../src/shared/utils/text";
+import { sentSection } from "../../../../helpers/promptData";
 
 const FIXED_NOW = "2026-01-01T00:00:00.000Z";
 
@@ -41,11 +42,11 @@ class ScriptedProvider implements LlmProvider {
 
   async complete(request: LlmRequest): Promise<LlmResponse> {
     this.calls += 1;
-    const section = /^Section: (.+)$/m.exec(request.prompt)?.[1]?.trim() ?? "";
+    const section = sentSection(request.prompt).section;
     this.sections.push(section);
-    const paragraph = /^\[(p-\d+-\d+)\] (.+)$/gm.exec(request.prompt);
-    const paragraphId = paragraph?.[1];
-    const exactText = paragraph?.[2];
+    const [paragraph] = sentSection(request.prompt).paragraphs;
+    const paragraphId = paragraph?.paragraphId;
+    const exactText = paragraph?.text;
     const claims =
       paragraphId === undefined || exactText === undefined
         ? []

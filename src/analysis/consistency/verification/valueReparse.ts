@@ -107,7 +107,8 @@ function singular(unit: string): string {
   return unit.length > 2 && unit.endsWith("s") ? unit.slice(0, -1) : unit;
 }
 
-function agree(left: Quoted, right: Quoted): boolean {
+/** Whether two values are the same, across units and a stated "about". */
+export function valuesAgree(left: Quoted, right: Quoted): boolean {
   if (left.kind !== right.kind) return false;
   let other = right.value;
   if (singular(left.unit) !== singular(right.unit)) {
@@ -137,5 +138,5 @@ export function valuesAgreeOnReparse(
   const [a, ...moreA] = quotedValues(left);
   const [b, ...moreB] = quotedValues(right);
   if (a === undefined || b === undefined || moreA.length > 0 || moreB.length > 0) return false;
-  return agree(a, b);
+  return valuesAgree(a, b);
 }

@@ -53,6 +53,10 @@ export const useSheetStyles = makeStyles({
     flexDirection: "column",
     gap: tokens.spacingVerticalS,
   },
+  /** Between items that each hold several lines. */
+  apart: {
+    gap: tokens.spacingVerticalL,
+  },
   quiet: {
     minWidth: 0,
     paddingLeft: tokens.spacingHorizontalS,

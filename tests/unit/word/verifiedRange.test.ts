@@ -71,10 +71,10 @@ describe("selectVerifiedRange", () => {
     expect(range?.text).toBe("color");
   });
 
-  it("returns an insertion point without reading it", async () => {
+  it("returns an insertion point once it knows no hidden mark comes before it", async () => {
     const { host, range } = resolve("ab", "never", 1, 1);
     expect(await range).toBeDefined();
-    expect(host.context.sync).not.toHaveBeenCalled();
+    expect(host.context.sync).toHaveBeenCalledTimes(1);
   });
 });
 

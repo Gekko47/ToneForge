@@ -15,8 +15,8 @@ import {
   Dismiss24Regular,
   DocumentBulletList24Regular,
   ErrorCircle24Filled,
-  Home24Regular,
   Info24Regular,
+  MoreHorizontal24Regular,
   Navigation24Regular,
   PaintBrush24Regular,
   Settings24Regular,
@@ -41,7 +41,6 @@ import {
  * glyph name, so the glyph can change without touching a call site.
  */
 export const toneForgeIcons = {
-  home: Home24Regular,
   deterministicReview: DocumentBulletList24Regular,
   semanticReview: TextGrammarWand24Regular,
   /* Never a tick: a tick reads as "already fine". */
@@ -68,6 +67,7 @@ export const toneForgeIcons = {
   refresh: ArrowClockwise24Regular,
   info: Info24Regular,
   navigation: Navigation24Regular,
+  more: MoreHorizontal24Regular,
 } satisfies Record<string, FluentIcon>;
 
 export type ToneForgeIconName = keyof typeof toneForgeIcons;

@@ -123,3 +123,12 @@ export function isIdentifierRangeContext(text: string, start: number, end: numbe
   }
   return isYearPartIdentifier(compact);
 }
+
+/**
+ * True for "from 26 to 28" and "between 26 to 28". There, "to" belongs to the
+ * sentence: "from 26-28" would be a mistake, so no range style applies.
+ */
+export function isWordedRange(text: string, start: number, found: string): boolean {
+  if (found.trim() !== "to") return false;
+  return /\b(?:from|between)\s+[£$€]?\d[\d.,]*$/iu.test(text.slice(0, start));
+}

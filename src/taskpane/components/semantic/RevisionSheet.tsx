@@ -69,6 +69,8 @@ export interface RevisionSheetProps {
       }
     | undefined;
   refusalReason?: string | undefined;
+  /** The heading when there is no revision. */
+  noRevisionTitle: string;
 }
 
 const useStyles = makeStyles({
@@ -200,6 +202,7 @@ export default function RevisionSheet({
   assessment,
   revision,
   refusalReason,
+  noRevisionTitle,
 }: RevisionSheetProps): React.ReactNode {
   const styles = useStyles();
   const shared = useSheetStyles();
@@ -214,7 +217,7 @@ export default function RevisionSheet({
   return (
     <section className={shared.stack} aria-labelledby={titleId}>
       <h2 id={titleId} className={shared.title}>
-        {revision === undefined ? "Nothing to change" : "Suggested revision"}
+        {revision === undefined ? noRevisionTitle : "Suggested revision"}
       </h2>
       <p className={shared.text}>{assessment.summary}</p>
       {leading.length > 0 ? <Observations items={leading} /> : null}

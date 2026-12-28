@@ -641,7 +641,7 @@ dropped the moment that request settles — success or failure. The submission i
 non-retrying so the key is not resent after a transient failure. Only the opaque
 connection reference comes back, and only that is persisted.
 
-[`OpenRouterConnectionSettings.tsx`](../src/taskpane/components/OpenRouterConnectionSettings.tsx)
+[`OpenRouterConnectionSettings.tsx`](../src/taskpane/components/ProviderConnectionSettings.tsx)
 exists as a separate component precisely so the key cannot leak into the shared
 settings draft: `LlmSettingsDraft` has no field that could hold one, so the
 ordinary save path is incapable of persisting it.
@@ -6613,7 +6613,7 @@ so it survives a repair that throws.
   [`src/core/domain/StyleProfile.ts`](../src/core/domain/StyleProfile.ts);
   [`src/analysis/deterministic/ruleRegistry.ts`](../src/analysis/deterministic/ruleRegistry.ts);
   [`src/changes/deterministicChanges.ts`](../src/changes/deterministicChanges.ts);
-  [`src/taskpane/approvalControls.ts`](../src/taskpane/approvalControls.ts);
+  `src/taskpane/approvalControls.ts`;
   [`tests/unit/rules/correctionCoverage.test.ts`](../tests/unit/rules/correctionCoverage.test.ts);
   ADR-0051, ADR-0052.
 
@@ -6652,7 +6652,7 @@ so it survives a repair that throws.
   - Removed: the `houseStyle` domain and icon entries, which outlived E7 as mappings for a
     category no rule can emit.
 - **Evidence**: [`src/taskpane/findingLabels.ts`](../src/taskpane/findingLabels.ts);
-  [`src/taskpane/findingsByType.ts`](../src/taskpane/findingsByType.ts);
+  `src/taskpane/findingsByType.ts`;
   `src/taskpane/components/FindingDetail.tsx`;
   `src/taskpane/components/FindingDetailOverlay.tsx`;
   [`tests/unit/taskpane/findingLabels.test.ts`](../tests/unit/taskpane/findingLabels.test.ts); ADR-0124, ADR-0154.
@@ -6769,7 +6769,7 @@ so it survives a repair that throws.
   [`src/taskpane/components/LlmConnectionSettings.tsx`](../src/taskpane/components/LlmConnectionSettings.tsx);
   [`src/taskpane/settings/llmSettingsModel.ts`](../src/taskpane/settings/llmSettingsModel.ts);
   [`src/taskpane/shell/AppHeader.tsx`](../src/taskpane/shell/AppHeader.tsx);
-  [`src/taskpane/pages/DeterministicStyle.tsx`](../src/taskpane/pages/DeterministicStyle.tsx);
+  `src/taskpane/pages/DeterministicStyle.tsx`;
   [`src/taskpane/App.tsx`](../src/taskpane/App.tsx);
   [`tests/unit/architecture/moduleBoundaries.test.ts`](../tests/unit/architecture/moduleBoundaries.test.ts);
   ADR-0130, ADR-0131.
@@ -8160,7 +8160,7 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
 - **Evidence**: [`refusedFixes.test.ts`](../tests/unit/analysis/deterministic/refusedFixes.test.ts),
   [`findingApply.test.tsx`](../tests/unit/workspace/findingApply.test.tsx),
   [`goToPassage.test.ts`](../tests/unit/taskpane/goToPassage.test.ts),
-  [`SemanticStyle.saving.test.tsx`](../tests/unit/taskpane/pages/SemanticStyle.saving.test.tsx) and
+  `SemanticStyle.saving.test.tsx` and
   [`PaneRouterProfileSave.test.tsx`](../tests/unit/taskpane/pages/PaneRouterProfileSave.test.tsx).
 
 ## ADR-0180 — Protection reads curly quotes, and a governance rule decides what is offered
@@ -8192,7 +8192,7 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   [`governanceRules.test.ts`](../tests/unit/analysis/deterministic/governanceRules.test.ts),
   [`semanticReviewApply.test.ts`](../tests/integration/semanticReviewApply.test.ts),
   [`valueAlignmentApply.test.ts`](../tests/integration/valueAlignmentApply.test.ts),
-  [`DeterministicStyle.draft.test.tsx`](../tests/unit/taskpane/pages/DeterministicStyle.draft.test.tsx) and
+  `DeterministicStyle.draft.test.tsx` and
   [`PaneRouterProfileSave.test.tsx`](../tests/unit/taskpane/pages/PaneRouterProfileSave.test.tsx).
 
 ## ADR-0181 — Quotation protection covers the quoted words, not the paragraph
@@ -8249,3 +8249,804 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
 - **Evidence**: [`quotations.test.ts`](../tests/unit/shared/utils/quotations.test.ts),
   [`quotationGuard.test.ts`](../tests/unit/rules/quotationGuard.test.ts) and
   [the review's `quotations.test.ts`](../tests/unit/analysis/deterministic/quotations.test.ts).
+
+## ADR-0183 — What an engine may say after a model has answered
+
+- **Status**: Accepted (2026-12-26), as part of the plan the owner approved. Tested with scripted answers
+  only: no model was called and no host gate is closed.
+- **Context**: A review of the prompts and their readers found that answers were thrown away, parties
+  merged, sections lost without a word, and engine notes shown in internal terms (F1 to F12 in
+  [`completion-outcomes.md`](completion-outcomes.md)).
+- **Decision**:
+  1. **A measurement stands.** Where Tone measured a value locally, a model that disagrees does not
+     replace it. The disagreement is kept, confidence drops one step, and the count is shown.
+  2. **An id belongs to its section.** Ids and codes a model makes up are scoped to the part of the
+     document it was reading. Parties join across sections by name, never by id.
+  3. **A lost part is named.** Long sections are read in parts of about 6,000 characters. A part that
+     fails or cannot be read is listed as unread and left out of the count of statements considered.
+     The run fails only when nothing was answered, and stops after three failures in a row.
+  4. **A cut-off reply is not an answer.** It is asked again once in two halves. Decision questions go
+     about ten at a time.
+  5. **A second model has four results**: agreed, disagreed, could not tell, not available. An
+     unreadable reply is not disagreement.
+  6. **Document text is data in every prompt**, through
+     [`documentData`](../src/shared/utils/documentData.ts).
+  7. **Every question and label carries its meaning**, worded to match what the code does with the
+     answer. "partial" is a possible conflict, and one model's word still never confirms one.
+  8. **Engines report codes and counts; the page holds the words.**
+     [`coverageNotes.ts`](../src/taskpane/workspace/coverageNotes.ts) has one sentence for each.
+  9. **A live measurement is started by a person.** `npm run measure:live` sends only documents whose
+     own file approves the provider, after someone types `send`, up to a fixed number of requests.
+- **Consequences**:
+  - More Substance findings may appear, because answers once thrown away now count. How many are right
+    is unknown until a model is measured.
+  - Longer prompts, and more requests on long documents.
+  - Editing a long section can move the later part boundaries, so those parts are sent again.
+  - Session records and cached answers from before this change are not read.
+  - Withdrawing same-provider confirmation still stands, so people with one provider get none.
+- **Evidence**: the tests named in [`completion-outcomes.md`](completion-outcomes.md#evidence), and
+  [`questionMeanings.test.ts`](../tests/unit/analysis/consistency/decision/questionMeanings.test.ts),
+  [`canonicalIdentity.test.ts`](../tests/unit/analysis/consistency/extraction/canonicalIdentity.test.ts),
+  [`documentData.test.ts`](../tests/unit/ai/prompts/documentData.test.ts) and
+  [`measureLive.test.ts`](../tests/unit/scripts/measureLive.test.ts).
+
+## ADR-0184 — The numbers Word shows are read, checked and never changed
+
+- **Status**: Accepted (2026-12-26), as part of the plan the owner approved. Tested with a host double only: no
+  Word host was used and no host gate is closed.
+- **Context**: Expert reports number their paragraphs automatically, and only typed numbers were checked. List
+  support was judged by a write method (`listFormat.set`), so a Word that can show numbers could be treated as
+  one that cannot. Captions arrive as protected paragraphs, so their numbers were never checked in Word either.
+- **Decision**:
+  1. [`numberingReader.ts`](../src/word/numberingReader.ts) reads each paragraph's shown number and each
+     cross-reference field inside the acquisition's transaction, gated on WordApi 1.3 and 1.4. A refusal costs
+     those checks and never the scan.
+  2. [`automaticNumbering.ts`](../src/rules/integrity/automaticNumbering.ts) owns breaks in the sequence. The
+     existing reference rule owns "paragraph 4.12 does not exist" and figure and table numbers.
+  3. **Nothing is renumbered.** Each finding names the place and a likely cause; the author repairs it in Word.
+  4. **What cannot be read is said**, through `uncheckedReads`. It does not make the scan incomplete.
+  5. A caption's number may be reported although the caption is protected. No change is offered.
+- **Consequences**:
+  - "Clause" is not checked against automatic numbers, because it nearly always names the contract. Neither is a
+    number far above the report's own, or one that follows the name of another document.
+  - An unnumbered paragraph is reported only when it shares a specific style with both neighbours. Under Normal,
+    List Paragraph or Body Text it is missed, because a continuing paragraph looks the same.
+  - A new list that starts at 1 inside a section is taken as a quoted list if the section's own numbers resume.
+  - One more request to Word per scan, and up to three more where the report has cross-references. The cost in
+    Word is not measured.
+- **Evidence**: [`automaticNumbering.test.ts`](../tests/unit/rules/integrity/automaticNumbering.test.ts) (40
+  planted breaks and five correct reports, all invented) and
+  [`numberingReader.test.ts`](../tests/unit/word/numberingReader.test.ts).
+
+## ADR-0185 — Footnotes are read only when the user asks, and never changed or sent
+
+- **Status**: Accepted (2026-12-26), as part of the plan the owner approved. Tested with a host double and
+  invented notes only: no Word host was used and no host gate is closed.
+- **Context**: Expert reports put sources, sums and exhibit references in footnotes, and no engine read them. A
+  scope setting called "Footnotes and endnotes" could be switched on and did nothing (F13). The owner asked for a
+  consistency check that the user turns on, not a footnote manager.
+- **Decision**:
+  1. **A new switch, off by default**: `scope.checkNotesAgainstText`. `includeFootnotesEndnotes` is deleted and not
+     migrated, because a tick on a setting that did nothing is not permission to read.
+  2. **It permits reading only.** It works with "Never change footnotes and endnotes" set, and there is no code
+     that writes to a note. It is not permission to send: sending notes needs its own decision when the AI
+     comparison of explanations is built.
+  3. **Notes stay apart from the text**, in `AnalysisContext.notes` and never in `nodes`, so no Style rule can
+     restyle one. Tone and Substance read the document by another route that has no notes in it.
+  4. [`noteReader.ts`](../src/word/noteReader.ts) reads them inside the acquisition, gated on WordApi 1.5. A
+     refusal costs this check and never the scan.
+  5. [`noteCheck.ts`](../src/rules/integrity/notes/noteCheck.ts) decides what each note is for and compares each part
+     by its type. A note is counted as matching only when every part of it was compared and agreed. Otherwise it is
+     "could not be compared".
+  6. A finding says what each place gives, never which is right, and shows both.
+- **Consequences**:
+  - A note's number is its position. Where Word restarts numbering in each section, or uses its own marks, the
+    number shown and pointers such as "note 12" will be wrong.
+  - Quiet is preferred to complete. A document's date counts only where it is written as that document's date, and
+    figures only where both passages are plainly about one thing, so some real differences are missed.
+  - Rounding is allowed for: £3.4m less £2.1m may be shown as £1.2m.
+  - Names, document titles and the meaning of explanations are not compared.
+  - The scan notices an edit to the text but not one made only in a note.
+  - The switch sits in Governance, so it needs a Style profile until the interface changes.
+  - Two more requests to Word per scan while it is on. The cost in Word is not measured; the comparison of 500 notes
+    in 50,000 words is held to 150 ms.
+- **Evidence**: [`noteCheck.test.ts`](../tests/unit/rules/integrity/noteCheck.test.ts) (70 planted, 100 matching and
+  65 further notes, all invented), [`noteReader.test.ts`](../tests/unit/word/noteReader.test.ts),
+  [`footnoteItems.test.tsx`](../tests/unit/workspace/footnoteItems.test.tsx) and
+  [`privacyDataFlow.test.tsx`](../tests/integration/privacyDataFlow.test.tsx).
+
+## ADR-0186 — Style checks for expert reports compare the report with itself
+
+- **Status**: Accepted (2026-12-26), as part of the plan the owner approved. Tested with invented text only: no Word
+  host and no real report was used, and no host gate is closed.
+- **Context**: Expert reports are the main use. Leftover notes, party names, source labels, sources missing from the
+  list, and abbreviations with no profile were not checked. "Project Manager" was reported as two separate words.
+- **Decision**:
+  1. **The new checks need no profile** and compare the report with itself. Company names, first use and the
+     forms of words, labels and counts have a profile setting. Leftovers and sources do not: neither is a matter of
+     house style.
+  2. **Reported only** where a change needs judgement: leftovers, first use, sources and notes on quotations.
+     A label is changed only in its label; an exhibit's own reference is never altered.
+  3. **Company names** are grouped only when they share every word before the company ending. Two names are one party
+     only when the author says so, by choosing a form.
+  4. **A source list cut short is not compared**, because every later source would look unlisted.
+  5. **A supplied starting profile**, "UK expert report", is an ordinary profile. One press creates it and makes it the
+     profile in use; every choice is on the page. It is not a claim that a report meets any court rule.
+  6. **"As written" is a new choice** for negative numbers, ranges and large amounts, because good reports hold "£8.2
+     million" beside "£8,200,000". Existing defaults are unchanged.
+  7. A heading such as "Appendix A" is left out of the comparison of heading numbers.
+- **Consequences**:
+  - Quiet is preferred to complete. What each check leaves out is listed in
+    [`completion-outcomes.md`](completion-outcomes.md#new-style-checks).
+  - With "En dash" chosen for ranges, the existing range rule still reads "1 August 2021 to 31 March 2022" as a range.
+    The starting profile avoids this; the rule is not changed here.
+  - The synthetic document used for timing repeated words ("the the") by chance. It no longer does, so its timings are
+    not directly comparable with earlier ones.
+- **Evidence**: the tests named in [`completion-outcomes.md`](completion-outcomes.md#new-style-checks).
+
+## ADR-0187 — Dates and sums are Substance, and need no AI, provider or permission
+
+- **Status**: Accepted (2026-12-26), as part of the plan the owner approved. Tested with invented text only: no Word
+  host and no real report was used, and no host gate is closed.
+- **Context**: A wrong sum does more harm to an expert's standing than most faults, and a computer can work it out.
+  Substance refused to start without a provider and permission, so none was checked.
+- **Decision**:
+  1. [`checkFigures.ts`](../src/rules/figures/checkFigures.ts) works out dates, sums, table totals and the figures of a
+     claim, and runs with the Style scan. It is a rule like any other: no prompt, no provider, nothing sent.
+     **No permission is used or implied**, and Substance's own permission still covers everything sent.
+  2. **It is shown as Substance**, because it concerns what the report says. Its findings are marked "Worked out on this
+     computer" and are scanned again after an edit, as Style's are. `isScanned` in
+     [`reviewItem.ts`](../src/taskpane/workspace/reviewItem.ts) is the one test for that.
+  3. **It says what the working comes to, never which figure is right**, and offers no change.
+  4. Differences within the precision shown are rounding. Claimed against assessed is not a conflict.
+  5. Working that could be read more than one way is counted under _What was checked_, never guessed.
+- **Consequences**:
+  - The consistency engine (C1–C10) is unchanged and still needs a provider.
+  - A date or sum in a caption is reported although the caption is protected. No change is offered.
+- **Evidence**: [`checkFigures.test.ts`](../tests/unit/rules/figures/checkFigures.test.ts) and
+  [`localSubstance.test.tsx`](../tests/unit/workspace/localSubstance.test.tsx).
+
+## ADR-0188 — Part of Tone needs no AI, provider or permission
+
+- **Status**: Accepted (2026-12-26), as part of the plan the owner approved. Tested with invented text only: no Word
+  host, live model or real report was used, and no host gate is closed.
+- **Context**: Tone measured much on the computer, but would not start without a provider and permission. An expert's
+  own advocacy, an opinion worded as fact, or a sudden change of tone can be found without either.
+- **Decision**:
+  1. [`localTone.ts`](../src/analysis/tone/local/localTone.ts) reads the structure the pane already took after the Style
+     scan. It builds no prompt, calls no provider and sends nothing. **No permission is used or implied**:
+     `toneReviewConsent` and the per-run confirmation still cover everything sent.
+  2. Findings are listed under Tone, marked "Found on this computer", and offer no change to the text. Withdrawing
+     permission removes the AI findings and keeps these.
+  3. **Only the author's own words are judged.** Quotations and what a party is reported as saying are left out.
+  4. Each is a question. It never says that the expert is wrong, biased or in breach of a rule.
+  5. When the AI review has run, its own comparison replaces the local measured one, so a passage is not listed twice.
+  6. With only this part run, the pane never says that Tone found nothing.
+  7. Three optional fields in the tone profile adjust it: words to allow, sections that should hold no opinion, and
+     whether the instructions ask for legal conclusions. Older profiles read as before, so no migration is needed.
+- **Consequences**:
+  - Measured voice (T2) is not raised here: on sound invented reports it was only noise.
+  - Wording outside the lists is missed. The scores are in [`test-record.md`](test-record.md).
+- **Evidence**: [`localTone.test.ts`](../tests/unit/analysis/tone/local/localTone.test.ts),
+  [`freshTone.test.ts`](../tests/unit/analysis/tone/local/freshTone.test.ts) and
+  [`localTone.test.tsx`](../tests/unit/workspace/localTone.test.tsx).
+
+## ADR-0189 — Substance follows questions, reasons and assumptions
+
+- **Status**: Accepted (2026-12-26), as part of the plan the owner approved. Tested with invented text and scripted answers
+  only: no Word host, live model or real report was used, and no gate is closed.
+- **Context**: The ten existing checks compare values and statements. They cannot say that a question was left unanswered,
+  an opinion has no reason, or a summary is firmer than the body. Those need meaning, so they need AI.
+- **Decision**:
+  1. [`argument/`](../src/analysis/consistency/argument/reviewArgument.ts) runs after the existing checks, in the same
+     review. It uses the same permission, the same **Send** and the same provider. No new permission is implied.
+  2. **AI is asked one kind of question:** which of these sentences stand in one named relation to this one. Each relation
+     has a meaning and an example each way. AI writes no wording that is shown.
+  3. **Code chooses what is compared**, by the words sentences share. Lists of phrases put likely ones first and do not keep
+     the rest from being asked about. Sums, programme revisions and data dates are compared by code alone.
+  4. **Not found is said only when the whole report was read** and every comparison was answered. Otherwise the state is
+     "could not tell", and nothing is reported.
+  5. Limits are 240 comparisons in a review and 60 sentences for one check. What is left out is counted.
+  6. Findings are advisory and offer no change to the text. None says who is right or that a rule was broken.
+  7. **Explanatory notes** are sent only when the author has switched on the note check and also allowed Substance. The run
+     panel says how many. The switch is read again at Send.
+  8. The author can correct the list of questions. Corrections are kept for the session only.
+  9. **Go to** now finds a Substance quotation by its exact words, because its offsets count in the engine's own text.
+- **Consequences**:
+  - A review sends more: about 50 further requests at most.
+  - The engine reads questions as well as statements, so the reading prompt and its answer shape have new versions.
+  - Accuracy with a real model is unknown until the owner runs `npm run measure:live`.
+- **Evidence**: [`planted.test.ts`](../tests/unit/analysis/consistency/argument/planted.test.ts),
+  [`heldBack.test.ts`](../tests/unit/analysis/consistency/argument/heldBack.test.ts),
+  [`ask.test.ts`](../tests/unit/analysis/consistency/argument/ask.test.ts),
+  [`argumentPane.test.tsx`](../tests/unit/workspace/argumentPane.test.tsx) and
+  [`sourceLocator.test.ts`](../tests/unit/word/sourceLocator.test.ts).
+
+## ADR-0190 — Requirements and earlier reports are checked with no AI
+
+- **Status**: Accepted (2026-12-26), as part of the plan the owner approved. Tested with invented text only: no Word host or
+  real report was used, and no gate is closed.
+- **Context**: An expert's report must contain certain things (Practice Direction 35, paragraphs 3.1 to 3.3), and a change of
+  view must be explained (2.5 and 9.8). ToneForge checked neither. The second needs a file that is not open in Word.
+- **Decision**:
+  1. **The author chooses the rules**: Practice Direction 35, the CIArb Protocol, the IBA Rules, or any of them together. The
+     choice is stored in settings with no change of state version; what is found is not stored.
+  2. **All rule wording is in one file**, [`rules.ts`](../src/analysis/requirements/rules.ts), with its source and the date it
+     was read. It must be read again before each release.
+  3. **The checklist says "Found" with the passage, or "Not found" with the rule.** It never says that a report complies. It
+     recognises usual wording only, says so on screen, and lets the author correct any row.
+  4. **An item that is not always needed** says when it is, and is kept apart from the rest.
+  5. **A .docx is read by the browser's own unzipping and XML reading**, so no library is added. Word's own way of opening a
+     second file needs `WordApiHiddenDocument 1.3`, which not every version of Word has.
+  6. **The earlier report is held in memory only**, by one hook, and is never sent, stored or logged.
+  7. **A change is a question.** Both passages are shown, and the author is asked whether the change is explained.
+  8. The comparison runs only while its sheet is open.
+- **Consequences**:
+  - Both work with no provider or permission.
+  - The checklist will say "Not found" about things a report says in its own way.
+  - Comparing meaning with AI would need its own permission and its own decision.
+- **Evidence**: [`checkRequirements.test.ts`](../tests/unit/analysis/requirements/checkRequirements.test.ts),
+  [`compareReports.test.ts`](../tests/unit/analysis/earlier/compareReports.test.ts),
+  [`readDocx.test.ts`](../tests/unit/analysis/earlier/readDocx.test.ts) and
+  [`reportSheets.test.tsx`](../tests/unit/workspace/reportSheets.test.tsx).
+
+## ADR-0191 — A check that cannot tell stays quiet
+
+- **Status**: Accepted (2026-12-27). The owner asked for the checks to be strengthened so that nothing is wrongly
+  identified. Read on published reports as plain text: no Word host or live model was used, and no gate is closed.
+- **Context**: The checks were built on invented text. On real reports most of what some of them said was wrong. The
+  causes were few: numbers side by side, references into other documents, titles, names, and quoted law.
+- **Decision**:
+  1. **A wrong finding costs more than a missed one.** Where the text does not settle a question, nothing is reported.
+  2. What a mark or a number is, is decided once, in [`marks.ts`](../src/shared/utils/marks.ts). Style rules and variant
+     scanners share it.
+  3. [`otherDocuments.ts`](../src/rules/integrity/otherDocuments.ts) decides whether a reference points outside the report.
+     Clauses are never reported as missing. Where many references fail, the numbering was not read, so none is reported.
+  4. [`capitalisationTitles.ts`](../src/rules/variants/capitalisationTitles.ts) keeps the titles of other works out of the
+     comparison of capitals.
+  5. Local Tone raises measured shifts in formality (T3) and word choice (T15) only, from three examples. This narrows
+     ADR-0188. Other measures still feed the AI review.
+  6. **Every false cause that was corrected has a test in invented words, beside the nearest true slip**, so that a check
+     cannot pass by going quiet.
+  7. The reports stay outside the repository, and no test repeats their wording.
+- **Consequences**:
+  - Findings on the five reports used for correcting fell by between two fifths and 99%. All slips planted in earlier
+    stages are still found.
+  - On four reports read once, 20 of the 48 findings that were judged one by one were still wrong before correction. It
+    cannot be said that nothing is wrongly identified.
+  - The figures and limits are in [`test-record.md`](test-record.md).
+- **Evidence**: [`marks.test.ts`](../tests/unit/shared/utils/marks.test.ts),
+  [`lookAlikes.test.ts`](../tests/unit/rules/lookAlikes.test.ts),
+  [`lookAlikeForms.test.ts`](../tests/unit/rules/variants/lookAlikeForms.test.ts) and
+  [`realReports.test.ts`](../tests/unit/analysis/tone/local/realReports.test.ts).
+
+## ADR-0192 — Four places, and one meaning for each colour
+
+- **Status**: Accepted (2026-12-27). The owner decided the four places and the use of colour. Seen in a browser at 320 and
+  600 px, without a document. Not seen in Word, and no gate is closed.
+- **Context**: The pane had twelve destinations. Four opened the same review, and Home listed them again. Ribbon names did
+  not match page titles. In the dark theme, blue and red text were too faint to read easily.
+- **Decision**:
+  1. **Four places**: Full review, Selection, Profile and Settings. Their tabs are in [`routes.ts`](../src/taskpane/routes.ts).
+     Route keys are unchanged, so ribbon arrival still works. This replaces ADR-0132 (Home) and the drawer groups of
+     ADR-0131, and the parent map of ADR-0137.
+  2. **The pane opens on Full review.** Home is removed. First-run help is one line.
+  3. **A page's title is its place.** The tab says which part. Arrival is spoken as "Profile, Tone".
+  4. **Back appears only on Profile and Settings**, when they were opened from another place, and returns there.
+  5. **The profile in use is named in the header**, and opens the profile. With none, it reads "Add a profile". Optional
+     setup is never called incomplete.
+  6. **The ribbon has three buttons**: Full review, Selection and Profile. The two others keep their functions but have no
+     button. The group and control ids that `ribbonState.ts` addresses are unchanged.
+  7. **Each colour means one thing**, named once in [`tokens.ts`](../src/taskpane/theme/tokens.ts): blue, act here or you are
+     here; amber, these words differ; red, fix first or failed; green, done. It appears as a bar, a word or a highlight.
+  8. General and quieter text is at least 7:1, other text at least 4.5:1, and bars at least 3:1. A test measures this.
+- **Consequences**:
+  - The add-in must be loaded into Word again, because the ribbon has changed.
+  - Style and Tone profiles are still stored and edited separately, as two tabs. Joining them is the next stage.
+  - Older words and filled message panels remain inside Profile and Settings until those pages are rebuilt.
+- **Evidence**: [`routes.test.ts`](../tests/unit/taskpane/routes.test.ts),
+  [`themeContrast.test.ts`](../tests/unit/taskpane/themeContrast.test.ts),
+  [`PaneRouterNoProfile.test.tsx`](../tests/unit/taskpane/pages/PaneRouterNoProfile.test.tsx) and
+  [`navigationCopy.test.tsx`](../tests/unit/taskpane/navigationCopy.test.tsx).
+
+## ADR-0193 — The pane is one page that stays loaded, and is usable by ear
+
+- **Status**: Accepted (2026-12-27). The owner asked for the gaps left by ADR-0192 to be closed and the whole interface
+  tested with a screen reader. Used in Word 16.0 on Windows with NVDA and `manifest.xml`. Not tried on a Mac, on the web,
+  or with `manifest.json`, and no gate is closed.
+- **Context**: Running the add-in in Word showed faults that no test had. The ribbon tab did not load. Ribbon buttons
+  opened a second page, and left a collapsed pane hidden. The local checks read only the last paragraph. With no profile,
+  nothing was checked as the document changed. Outcomes were not spoken. On two pages the Tab key could not leave the
+  Back button.
+- **Decision**:
+  1. **One page, one runtime.** The manifest names one page for the runtime, the function file and every button, as
+     Microsoft requires. `semantic.html`, `commands.html` and the pane ids are removed. This replaces ADR-0106, ADR-0107,
+     ADR-0108 and ADR-0109.
+  2. **Ribbon buttons are always available**, and the page says what is missing. This replaces the greyed button of
+     ADR-0082. A button hides the pane and then shows it, because that is what opens a collapsed one.
+  3. **Closing the pane hides it.** Watching stops, an earlier report is dropped and the re-check grant ends. A review
+     that was confirmed carries on. Findings stay.
+  4. **The ToneForge tab is a `CustomTab`** in `manifest.xml`. A test rejects a tab id that Word does not know.
+  5. **The document is watched with or without a profile**, and the range of each paragraph includes its mark, so that
+     positions match Word.
+  6. **Outcomes are spoken with `document.ariaNotify`** where it exists, beside the one live region. This amends ADR-0062.
+  7. **Focus never falls to the page body.** [`useFocusKeeper.ts`](../src/taskpane/shell/useFocusKeeper.ts) catches every
+     control that removes itself, and Undo returns to what was undone.
+  8. **Only one copy of `keyborg` may be installed.** Two copies switched focus tracking off while it was in use, which
+     was the cause of the trapped Tab key.
+  9. **Settings apply at once**, with one AI connection, plain notices in place of filled boxes, and fewer paragraphs under
+     headings.
+- **Consequences**:
+  - The add-in must be loaded into Word again.
+  - Decisions 1, 4 and 5 correct faults that are also in `main`.
+  - Style and Tone profiles are still stored and edited separately. Joining them is the next stage (ADR-0194).
+- **Evidence**: [`oneTaskpane.test.ts`](../tests/unit/architecture/oneTaskpane.test.ts),
+  [`officeTabs.test.ts`](../tests/unit/commands/officeTabs.test.ts),
+  [`oneFocusTracker.test.ts`](../tests/unit/architecture/oneFocusTracker.test.ts),
+  [`useFocusKeeper.test.tsx`](../tests/unit/taskpane/shell/useFocusKeeper.test.tsx),
+  [`announcementSpeech.test.tsx`](../tests/unit/taskpane/shell/announcementSpeech.test.tsx), and the run in
+  [`accessibility.md`](accessibility.md).
+
+## ADR-0194 — One profile holds style, tone and protection
+
+- **Status**: Accepted (2026-12-27). The owner decided that Style and Tone profiles become one. Seen in a browser with a
+  made-up set of saved data. Not tried in Word or with anybody's real saved profiles, and no gate is closed.
+- **Context**: Style and Tone profiles were stored in two maps, each with its own profile in use, history and picker.
+  Protection belonged only to Style. Changing one did not change the other, and the header named a different profile on
+  each tab.
+- **Decision**:
+  1. **One map, one profile in use.** State v18 keeps `profileRecords` and `activeProfileId`. `semanticProfileRecords` and
+     `activeSemanticProfileId` are gone.
+  2. **`StyleProfile.kind` says which halves are set**: `deterministic` is style only, `semantic` is tone only, and
+     `combined` is both. Code asks through [`profileHalves.ts`](../src/core/domain/profileHalves.ts). A half that is not
+     set is never reviewed against, and is never shown as if its defaults were choices.
+  3. **The pair in use becomes one profile**, with the Style profile's name and id. Every other profile stays, with its
+     other half not set. If no Style profile was chosen, the first is used, as reviews already did.
+  4. **Both histories are kept in one list**, by date, each entry marked "Style" or "Tone". Revision numbers start above
+     both old ones, so a change approved earlier can never match a new number. Unpublished changes stay unpublished.
+  5. **The old saved copy is removed only after the new one is written and read back.** A record that cannot be joined is
+     kept as it was.
+  6. **Each tab saves only its own half.** A blank tone goes into the profile in use when it has none. Otherwise it is a
+     new profile with the same style and protection.
+  7. **Permissions are not touched.** No consent is added, removed or derived.
+- **Consequences**:
+  - Tone and Selection now follow the protection of the profile in use. Before, they followed the defaults.
+  - A profile with a tone and no style has no protection choices. Everything stays protected until its style is set.
+  - Publishing, activating or going back applies to style and tone together.
+  - The next save after the move applies the ordinary limit on history: the newest 20 changes and every published version.
+  - An older version of the add-in cannot read the new copy, and starts as if new.
+  - The page still has two editors and its older words. The one Profile page is the next stage.
+- **Evidence**: [`profileJoin.test.ts`](../tests/unit/core/state/profileJoin.test.ts),
+  [`profileJoinBudget.test.ts`](../tests/unit/core/state/profileJoinBudget.test.ts) (worst case 122,900 bytes, limit
+  262,144), [`semanticRecords.test.ts`](../tests/unit/core/state/semanticRecords.test.ts),
+  [`persistenceOffice.test.ts`](../tests/unit/core/state/persistenceOffice.test.ts) and
+  [`ProfilePage.test.tsx`](../tests/unit/taskpane/profile/ProfilePage.test.tsx).
+
+## ADR-0195 — One Profile page, and three verbs
+
+- **Status**: Accepted (2026-12-27). Seen in a browser. Not tried in Word, and no gate is closed.
+- **Context**: Style and Tone still had separate editors, pickers and histories, with six words for going back. A style
+  could not be learned. On a profile that had never been published, an edit reached reviews as soon as it was saved.
+- **Decision**:
+  1. **One page with three tabs** and one picker. Each setting is a row that shows its value. Pressing it opens the
+     setting in place, and Back returns to the row. [`rows.ts`](../src/taskpane/profile/rows.ts) is the one list behind
+     the page, the count of changes and the history.
+  2. **Three verbs.** _Use now_ saves a version and uses it. _Undo_ drops the changes not in use. _Go back to this
+     version_ uses an earlier one at once. Changes that were never used stay in the history.
+  3. **An edit never reaches a review until _Use now_.** It is kept as a draft while the author works. A profile that was
+     never published is published as it stands before its first edit.
+  4. **Style is learned on the computer.** The sample is read by the same code that finds mixed conventions. A
+     convention is offered after three uses, when one form has at least 80% of them. These limits are not calibrated.
+     The author keeps or leaves out each one. A mixed convention is named and not set.
+  5. **Tone is learned by an AI provider**, with the existing permission, checked again when the button is pressed.
+  6. **A name is a label, not a setting.** Renaming takes effect at once and makes no version. What is in use carries the
+     present name; a saved version keeps the name of its day.
+  7. **Protection has versions of its own**, so that going back on Style never loosens it. Its changes wait for _Use now_
+     as a stored draft (`protectionDrafts`), which reviews and Apply never read and which lapses when another version is
+     used. **History** on that tab lists each switch that changed. Going back asks first if it turns an important
+     protection off. A refresh of the style copy inside a policy is not a new version, and 20 are kept.
+  8. **A choice saved from a finding is in use at once**, and is added to any waiting changes, so that using those later
+     does not undo it.
+- **Consequences**:
+  - A new profile made by learning, copying or a starting point is in use at once. Learning into an existing profile makes
+    changes that wait.
+  - Learning a style again changes only what was learned and kept. Everything else stays as it was.
+  - **"Not set" is stored.** The schema gives 15 settings a value nobody chose, so a learned profile flagged its own
+    sample. [`unsetSettings.ts`](../src/core/domain/unsetSettings.ts) lists them; a path in `StyleProfile.unset` is not
+    checked. Choosing any value, the default included, takes it off the list. Profiles saved earlier keep their defaults.
+  - Learning was tried on four published documents, which showed three wrong findings, now fixed: a time with its "am"
+    read as 24-hour, "from 2009 to 2010" marked as a range, and a dash learned for a writer who also writes "10 to 20".
+- **Evidence**: [`profileVersions.test.ts`](../tests/unit/core/domain/profileVersions.test.ts),
+  [`learnConventions.test.ts`](../tests/unit/analysis/deterministic/learnConventions.test.ts),
+  [`rows.test.ts`](../tests/unit/taskpane/profile/rows.test.ts),
+  [`ProfilePage.test.tsx`](../tests/unit/taskpane/profile/ProfilePage.test.tsx) and
+  [`profilePatch.test.ts`](../tests/unit/rules/variants/profilePatch.test.ts).
+
+## ADR-0196 — Decision models, and a choice of who runs a model
+
+- **Status**: Accepted (2026-12-27). Tried on a live provider with short invented text only. It closes no gate.
+- **Context**: OpenRouter offers models that answer set questions and write no text, such as `typesafe/jev-1.16`. They
+  suit the second model's job, but refuse a chat request, so one chosen in Settings failed every time. OpenRouter also
+  has one model run by many companies, and the author could not say which may receive the report.
+- **Decision**:
+  1. **A decision model is a kind of model, not another provider.** `modelKind: "decisions"` on the role's binding comes
+     from the provider's own list. The adapter then uses the `decisions` route.
+  2. **The text and the questions travel apart.** Each request holds one comparison, because such a model reads one text
+     for all its questions. The permission gate and redaction are the same as for any other model.
+  3. **A middling answer is "unclear".** A yes/no answer needs a likelihood of 60%, and a choice needs 50%. A refusal, or
+     anything unexpected, leaves the question open. Neither limit is calibrated.
+  4. **It can only be the second model.** Tone, Selection and reading for Substance need written answers. It is not
+     offered for the first model, and a request that needs writing is refused before anything is sent.
+  5. **The author may choose one company to run a model** (`modelHost`). The request then names only that company and
+     allows no other, so a busy company is a failure and never a reason to send the text elsewhere. With no choice,
+     OpenRouter decides, as before. The choice is dropped when the model changes.
+- **Consequences**:
+  - `modelHost` joins the short list of text fields a binding may hold. It is limited to 60 characters, and a value that
+    starts like a key is refused.
+  - A model name typed by hand is treated as an ordinary model unless it is in the provider's list.
+  - Two models reached through OpenRouter still count as one provider, so neither can confirm the other's finding.
+    Changing that is an open decision for the owner.
+  - The production gateway, when there is one, needs the `decisions` and `hosts` routes.
+- **Evidence**: [`decisionModels.test.ts`](../tests/unit/ai/providers/decisionModels.test.ts),
+  [`decisionAnswers.test.ts`](../tests/unit/analysis/consistency/decision/systemOne/decisionAnswers.test.ts),
+  [`devGatewayOpenRouter.test.ts`](../tests/unit/scripts/devGatewayOpenRouter.test.ts),
+  [`modelChoice.test.ts`](../tests/unit/taskpane/settings/modelChoice.test.ts) and
+  [`ModelHostPicker.test.tsx`](../tests/unit/taskpane/components/ModelHostPicker.test.tsx).
+
+## ADR-0197 — What the first live runs changed in Substance and Tone
+
+- **Status**: Accepted (2026-12-27). Seen on two short invented reports with one general model. It closes no gate.
+- **Context**: Until now every test used scripted answers, which always had the right shape. The first runs with
+  `openai/gpt-oss-120b` showed that real answers do not:
+  - Substance left up to three of five sections unread, because a party had a name and no `id`, or a figure was text.
+  - Substance reported two unrelated figures in one section as a conflict, when the model named no subject for either.
+  - Tone judged nothing in its first run. Replies were cut off, or empty because the model used its whole allowance
+    thinking. Those that arrived gave a confidence and a quotation with no judgement, and still counted as read.
+- **Decision**:
+  1. **A slip that leaves no doubt about the meaning is forgiven.** A party with no `id` is known by its name, a figure
+     given as text is read as a number, and `"true"` is true. A date among the figures is dropped. A quotation may
+     differ in capitals, dashes and quotation marks, and the document's own words are kept. Anything else is still
+     refused and counted.
+  2. **C9 needs a stated aim.** A bare heading promises nothing, so nothing is asked about it. Two figures in one section
+     are compared only when the claims share a subject or are linked. An aim is now kept under the section's full path;
+     before, one in a subsection was never used.
+  3. **A plain fact is not an opinion** because the model also called it the author's, nor a party's account because it
+     names the party. The words of the sentence can still say otherwise.
+  4. **Tone sends three passages at a time**, not six, asks for one quotation each, and leaves room for a model to think.
+     A cut-off batch is split until each part is answered. A passage left out, or given no judgement, is asked about
+     once more and then named as unread.
+  5. **Every verdict of Tone's second check is defined.** The model had agreed that a passage broke the tone and
+     answered "downgrade".
+  6. **A call that needs one JSON object asks the provider for that form.** OpenRouter prefers companies that support it,
+     and ignores it when none does.
+- **Consequences**:
+  - A Tone run makes about twice as many calls as before, each smaller.
+  - With this model, checks C1 to C7 still receive no pairs: it leaves out the identifiers they need. The conflicts were
+    all found by the check for direct denials. Whether C1 to C7 earn their place needs a run on the full marked set.
+- **Evidence**: the runs in [the test record](test-record.md), and
+  [`readResponse.test.ts`](../tests/unit/analysis/consistency/extraction/readResponse.test.ts),
+  [`sentences.test.ts`](../tests/unit/analysis/consistency/argument/sentences.test.ts),
+  [`linkedCandidates.test.ts`](../tests/unit/analysis/consistency/linkedCandidates.test.ts),
+  [`profileSegments.test.ts`](../tests/unit/analysis/tone/model/profileSegments.test.ts) and
+  [`chatReplies.test.ts`](../tests/unit/ai/providers/chatReplies.test.ts).
+
+## ADR-0198 — Values compared by what they are about, and Tone read twice
+
+- **Status**: Accepted (2026-12-27). Seen on three short invented reports with one general model. It closes no gate.
+- **Context**: After ADR-0197 two weaknesses were left. Checks C1 to C7 received nothing, because they pair claims by
+  identifiers or by the exact words of a claim, and a live model gives neither reliably. Tone raised between one and six
+  other findings beside the real one, different each time, some of them at the top of the list. The owner asked for both
+  to be strengthened, and whether sending requests in batches would be cheaper or quicker.
+- **Decision**:
+  1. **Code pairs the values.** It reads the one date, figure or count in each sentence, and puts forward earlier
+     sentences that share words, are held by the same person and give a different value. The AI is asked only whether both
+     concern one thing. The result is an ordinary C2 or C3 finding. Equal, converted and rounded values are not asked about.
+  2. **One pair is shown once.** A pair found here is left out of the denial and firmness checks.
+  3. **A pair is not confirmed by the model that judged it.** Such a finding says "not confirmed" until a different
+     provider agrees, as ADR-0164 requires.
+  4. **Tone reads a passage again** when a difference rests on one passage and on the AI's judgement. It is not told the
+     first answer. A difference not found twice is dropped and counted. One that could not be read again stays low and is
+     named as not checked.
+  5. **An impersonal voice is usual among facts.** Where the rest of the report says "I", leaving it out of the
+     background, chronology, method, evidence, analysis or findings is marked as normal. A voice set in the profile still
+     applies there.
+  6. **What one passage cites is content, not tone.** A difference in evidence wording needs two steps, or three sections.
+  7. **"2 Background" is a numbered heading.** Without a full stop it was read as an unknown section, so the AI had to
+     guess its purpose, and guessed differently each time.
+  8. **Six requests at a time**, instead of two or three. The old figures were first guesses, not limits set for safety.
+     A provider that refuses for being asked too fast is still waited for and asked again.
+  9. **No batch service.** OpenRouter's usually costs half as much, but may take 24 hours and keeps the text until then. Nobody
+     would wait for that in the pane. It may suit a long measuring run, if the owner accepts the text being held.
+- **Consequences**:
+  - C1 and C4 to C7 still depend on identifiers, and still received no pairs. Conflicts of names, terms, units and status
+    are found only where the denial check meets them.
+  - A sentence with two values is not compared here. The denial check still sees it.
+  - With one provider, every figure conflict is "not confirmed", so its value cannot be copied across in one press.
+  - Tone sends some passages twice.
+- **Evidence**: the runs in [the test record](test-record.md), and
+  [`statedValues.test.ts`](../tests/unit/analysis/consistency/argument/statedValues.test.ts),
+  [`secondReading.test.ts`](../tests/unit/analysis/tone/engine/secondReading.test.ts),
+  [`departures.test.ts`](../tests/unit/analysis/tone/compare/departures.test.ts) and
+  [`functionLexicon.test.ts`](../tests/unit/analysis/tone/sections/functionLexicon.test.ts).
+
+## ADR-0199 — A decision model reads Tone and compares statements, and another maker confirms
+
+- **Status**: Accepted (2026-12-27). The owner decided point 1. Seen on invented and published reports with one pair of
+  models. It closes no gate.
+- **Context**: A decision model is quicker, cheaper and steadier than a general one, but was used only for a few doubtful
+  Substance pairs. Two models reached through OpenRouter counted as one provider, so nothing was ever confirmed. Checks
+  C1 and C4 to C7 still received nothing to compare (ADR-0198).
+- **Decision**:
+  1. **The maker counts, not the provider.** Two models may confirm each other when their makers are known and differ.
+     OpenRouter names a model `maker/model`. A name that hides the maker, such as `openrouter/auto`, confirms nothing,
+     and a model never confirms itself. This replaces "a different provider" in ADR-0164 and the consequence in ADR-0196.
+  2. **A decision model reads Tone** when it is the second model. This replaces that part of ADR-0196, point 4. It gives
+     the same labels, a passage at a time, then answers yes-or-no questions about each paragraph: complete certainty,
+     everyday speech, heat, and criticism of a person. Another person's quoted words are left out. A difference is
+     checked by asking the opposite question, so the second reading of ADR-0198 is not needed. Tone's own permission
+     still applies.
+  3. **A decision model compares Substance statements.** The general model still reads the statements out of the report,
+     and confirms the conflicts found.
+  4. **Two places that cannot both be right** are looked for whatever they concern: names, roles, terms, materials,
+     states and causes. Code pairs sentences that share at least two words and are held by the same person. Only a
+     decision model is asked, because the pairs are many.
+  5. **Such a pair, and a denial, is dropped when the other maker's model does not agree.** If it cannot be asked, the
+     finding stays. At most 60 are asked about. Any beyond that are counted as not compared.
+  6. **What a court or a named source says is held apart** from what the expert says, as a party's account already was.
+  7. **The line beside Send names every model that receives text.** It named only the first.
+  8. **With no company chosen, OpenRouter is asked for the fastest.** Its own choice favours the cheapest, whose replies
+     often stalled. This was about four times quicker with the same findings, and costs more: 2 to 3 cents instead of half
+     a cent for a 3,300-word report. Choosing a company in Settings still sends the text to that one only.
+- **Consequences**:
+  - With a decision model connected, the second model receives the text of the report for Tone, and its sentences for
+    Substance. Before, it received a few pairs.
+  - With no decision model, the review works as before, and point 4 does not run.
+  - None of the limits is calibrated.
+  - A review makes many small requests: about 250 for 3,300 words and 1,000 for 14,000. Nearly all go to the decision
+    model and cost little. Reading the statements is most of the cost and the time.
+- **Evidence**: the runs in [the test record](test-record.md), and
+  [`clashes.test.ts`](../tests/unit/analysis/consistency/argument/clashes.test.ts),
+  [`typedRelations.test.ts`](../tests/unit/analysis/consistency/argument/typedRelations.test.ts),
+  [`verification.test.ts`](../tests/unit/analysis/consistency/verification/verification.test.ts),
+  [`decisionReading.test.ts`](../tests/unit/analysis/tone/model/decisionReading.test.ts),
+  [`toneDecisionModel.test.ts`](../tests/integration/toneDecisionModel.test.ts),
+  [`toneRole.test.ts`](../tests/unit/taskpane/settings/toneRole.test.ts) and
+  [`startPanelDestination.test.ts`](../tests/unit/workspace/startPanelDestination.test.ts).
+
+## ADR-0200 — Explanations on request, one palette, and nothing unused in the pane
+
+- **Status**: Accepted (2026-12-27). Seen in a browser at 320 px in light, dark and high contrast.
+- **Context**: Four interface outcomes were left: UX-W3, UX-W4, UX-C4 and UX-D6. Helper lines stood under most profile
+  settings, icon buttons relied on the browser's `title`, which a keyboard cannot reach, and the stylesheet kept a second
+  set of colours.
+- **Decision**:
+  1. **`explained()` puts an optional explanation behind ⓘ** beside the label. What a setting will do, why it is
+     unavailable and what is sent stay in view, and so do the lines under each protection.
+  2. **`IconButton` is the only way to draw an icon alone.** Its spoken name is also its tooltip. A test finds any other.
+  3. **The stylesheet has no colours of its own.** It uses the Fluent theme's names, and keeps only its sizes and spaces.
+     In high contrast the system chooses the colours, and the current place in the menu has a border.
+  4. **Seven unused modules, one unused component and four unused styles were removed**, with the tests that covered only them.
+- **Consequences**: a new helper line needs a reason to stay in view. Unused files outside the pane were not removed.
+- **Evidence**: [`iconAndInfo.test.tsx`](../tests/unit/taskpane/components/iconAndInfo.test.tsx) and
+  [`theme.test.ts`](../tests/unit/taskpane/theme.test.ts).
+
+## ADR-0201 — Edits are heard through Word's paragraph events as well as the cursor
+
+- **Status**: Accepted (2026-12-27). Seen in Word 16.0.20625 on Windows. Amends ADR-0094 and ADR-0193.
+- **Context**: the pane followed the document only through `documentSelectionChanged`. In a live session Word accepted the
+  subscription and sent no event for typing, moving the cursor or a script, so "No differences found" stayed on screen
+  over a changed report. In an earlier session the same event did arrive. The cause is not known.
+- **Decision**:
+  1. [`changeEvents.ts`](../src/word/changeEvents.ts) listens to `onParagraphChanged`, `onParagraphAdded` and
+     `onParagraphDeleted` (WordApi 1.6) as well as the cursor event. The text is still compared before a new review.
+  2. Older versions keep the cursor event alone.
+  3. The Selection page says "Follows the cursor" only after Word has sent an event.
+- **Consequences**: an edit by typing, Undo or a script shows in about 4 seconds. Microsoft documents the events for
+  co-authors too, which has not been tried. A version before WordApi 1.6 can still miss edits.
+- **Evidence**: [`changeEvents.test.ts`](../tests/unit/word/changeEvents.test.ts) and the
+  [test record](test-record.md#the-finished-interface-in-word-27-december-2026).
+
+## ADR-0202 — A decision model reads single sentences for Tone
+
+- **Status**: Accepted (2026-12-27). Extends ADR-0188 and ADR-0199.
+- **Context**: the local checks see "in my opinion" and "it is possible that", but not a judgement written as if it were a fact
+  (TN-12), nor one point held with two degrees of certainty in different words (TN-16). A short paragraph between two long
+  ones was left out, so nothing read it.
+- **Decision**:
+  1. Code picks the sentences: bare statements in the author's own words, and pairs in one section that differ in certainty.
+     A decision model answers yes or no about each. Code words the finding. With no decision model this does not run.
+  2. Both are questions to the author, so they are never listed under Fix first. One section gives one finding.
+  3. Where most opinions in a report stand without an introduction, none is reported, because that is how it is written.
+  4. A paragraph already marked for its tone is not questioned a second time, by the AI or by the local check.
+  5. A paragraph too short to stand alone joins a long neighbour, which may then run slightly over the usual limit.
+  6. A sentence is known to end even when a footnote mark follows its full stop. Word gives that mark as a control character,
+     and every check that splits sentences had joined the two sentences around it.
+- **Consequences**: no new permission. The sentences are part of the text that Tone already sends. Sentences left out by a limit,
+  or with no usable answer, are counted under What was checked. The limits come from a few invented sentences and are
+  uncalibrated.
+- **Evidence**: [`toneStatements.test.ts`](../tests/integration/toneStatements.test.ts),
+  [`footnoteMarks.test.ts`](../tests/unit/rules/footnoteMarks.test.ts) and the
+  [test record](test-record.md#the-ai-inside-word-27-december-2026).
+
+## ADR-0203 — Comparing opinions with an earlier report by AI has its own permission
+
+- **Status**: Accepted (2026-12-27). Amends ADR-0163 and ADR-0190.
+- **Context**: the comparison with an earlier report runs on this computer and sees changed figures, dates and some
+  conclusions. It cannot see an opinion that changed in other words. ADR-0190 left that part for its own permission.
+- **Decision**:
+  1. `earlierReviewConsent` is a fourth, independent permission. It is off by default, is never derived from another, and
+     is written only by `grantFeatureConsent` and `revokeFeatureConsent`.
+  2. Each comparison also needs its own Send. Only opinions the words do not settle are sent, two at a time.
+  3. Only a decision model is asked. Without one, the sheet offers to connect it, and the local comparison stands.
+  4. An opinion that proves to be the same in other words is taken off the list.
+  5. The answers are held beside the earlier file, and go with it, with a change to either report, or with the permission.
+- **Consequences**: text from a second document can now leave the computer. The sheet, Settings and the privacy page say so.
+  At most 400 pairs are asked about; any beyond that are counted. The limits are uncalibrated.
+- **Evidence**: [`askAboutViews.test.ts`](../tests/unit/analysis/earlier/askAboutViews.test.ts) and
+  [`askViews.test.tsx`](../tests/unit/workspace/askViews.test.tsx).
+
+## ADR-0204 — A group of changes can be taken back in one step
+
+- **Status**: Accepted (2026-12-27). Seen in Word 16.0 on Windows. Amends ADR-0012.
+- **Context**: one Undo in Word takes back one place, so a group of 30 needed 30. Word gives add-ins no way to join them, and
+  `document.undo()` can undo the author's own work. Until now ToneForge read tracked changes and never rejected one.
+- **Decision**:
+  1. After a verified group change, the result line offers **Take back**. It rejects the tracked changes that change made.
+  2. [`takeBack.ts`](../src/word/takeBack.ts) is the only place that rejects one. Word gives a tracked change no identity, so the
+     whole list is read before and after the write. What is new is ours.
+  3. If the list is no longer exactly the one the write left, nothing is rejected, and the line says to use the Review tab.
+     If a new change reads like an older one, Take back is not offered.
+  4. The text is then read back and compared with the text before the change.
+- **Consequences**: adding or altering text still has one path. An edit made after the change ends the offer when it alters the
+  list of tracked changes. Versions without the tracked change list do not offer it.
+- **Evidence**: [`takeBack.test.ts`](../tests/unit/word/takeBack.test.ts),
+  [`takeBack.test.ts`](../tests/unit/reformat/takeBack.test.ts) and the
+  [test record](test-record.md#the-ai-inside-word-27-december-2026).
+
+## ADR-0205 — OpenAI and Claude can be connected with a user's own key
+
+- **Status**: Accepted (2026-12-27). Amends ADR-0050. Production custody of keys stays undecided.
+- **Context**: only OpenRouter could be connected from Settings. The OpenAI and Claude adapters existed with no way to
+  give them a key.
+- **Decision**:
+  1. **Settings, AI** has one **Company** list: OpenRouter, OpenAI and Claude. All three keys are treated as OpenRouter's
+     was: sent once to the service on this computer, cleared from the form, and never saved.
+  2. [`dev-gateway-providers.mjs`](../scripts/dev-gateway-providers.mjs) holds each company's address, headers, model list and
+     routes. A route that a company does not have is refused before anything is sent.
+  3. A key goes to its own company's address. Any other address must be approved, as before.
+  4. Only OpenRouter offers a decision model. The second model can use the first model's connection.
+- **Consequences**: with OpenAI or Claude alone, the checks that need a decision model do not run, and the older way of reading
+  is used.
+- **Evidence**: [`directProviders.test.ts`](../tests/unit/ai/providers/directProviders.test.ts) and
+  [`devGatewayProviders.test.ts`](../tests/unit/scripts/devGatewayProviders.test.ts). Both adapters answered through
+  OpenRouter's matching addresses. **No key from OpenAI or Anthropic has been tried.**
+
+## ADR-0206 — Places are counted the way Word counts them
+
+- **Status**: Accepted (2026-12-28). Seen in Word 16.0 on Windows. Amends ADR-0177.
+- **Context**: Word's reviewed text and its positions both count characters that `body.text` leaves out: hidden field codes, the
+  edges of a content control, and the anchor of a picture or text box. In a document with a contents list, a field code was read
+  as the author's words, and every later place was missed or wrong.
+- **Decision**:
+  1. [`acceptAllText.ts`](../src/word/acceptAllText.ts) uses the reviewed text only to learn which characters are deleted. The
+     text that is checked is `body.text` without them.
+  2. [`hostPositions.ts`](../src/word/hostPositions.ts) asks Word how much text lies before a position, and halves until it finds
+     the place. This is done only where Word counts more than `body.text` holds.
+  3. Every range is still read back, and must hold exactly the expected words, before it is selected or changed.
+- **Consequences**: a few more requests to Word in documents with fields, controls or anchored objects, and none in others.
+- **Evidence**: [`acceptAllText.test.ts`](../tests/unit/word/acceptAllText.test.ts),
+  [`hostPositions.test.ts`](../tests/unit/word/hostPositions.test.ts) and the
+  [test record](test-record.md#the-test-pack-in-word-28-december-2026).
+
+## ADR-0207 — A difference has one owner, and more house choices can be applied exactly
+
+- **Status**: Accepted (2026-12-28). Amends ADR-0179.
+- **Context**: run against planted deviations in Word, Style reported some differences twice, once by the house rule and once as a
+  mixed group. Several changes were offered and then refused, because the check of protected facts read "3" and "three", or
+  "GBP 125,000" and "£125,000", as different facts.
+- **Decision**:
+  1. The check of protected facts treats the same number, or the same currency, written another way as kept. The amount and
+     every digit must still be the same.
+  2. A small count and a currency marker can be changed exactly. A figure that names or measures something, such as "Clause 3"
+     or "3 mm", is not a count.
+  3. A heading in the wrong case gives one finding, with a correction to sentence case only where the report's own prose writes
+     the word small.
+  4. One difference is listed once. The group stays when one press makes the profile's change everywhere; otherwise the house
+     rule's findings stay.
+  5. The long form of an abbreviation, written again after its short form was given and used, is found and can be shortened.
+  6. Two names for one thing can be settled from the finding, which adds a preferred term to the profile.
+- **Consequences**: these cannot be set in a profile, so they are only reported when mixed, or not at all: the word form of
+  percentages, dots in "U.K.", a preferred long form, party names, and the style of "am" and "pm".
+- **Evidence**: [`testPackRules.test.ts`](../tests/unit/rules/testPackRules.test.ts),
+  [`oneOwner.test.ts`](../tests/unit/workspace/oneOwner.test.ts) and
+  [`preservation.test.ts`](../tests/unit/shared/utils/preservation.test.ts).
+
+## ADR-0208 — What Substance and Tone gained from the test pack
+
+- **Status**: Accepted (2026-12-28). Amends ADR-0165, ADR-0199 and ADR-0202.
+- **Context**: with a live model in Word, some planted conflicts were proved by code and then hidden by a confidence limit. In
+  some runs, up to 80 statements were dropped because the model named the paragraph next to the one it quoted.
+- **Decision**:
+  1. A quote is accepted from another paragraph of the same section when that paragraph alone holds the exact words. A paragraph
+     label put before the wrong words is dropped. A quote found in two places, or a paragraph never sent, is still refused.
+     Plain slips of form, such as `"12000"` for a number, are put right from the schema. When fewer than half of a section's
+     statements can be used, it is asked for once more, and the better reply is kept.
+  2. A conflict that code has proved is shown whatever the confidence, unless a statement is limited or an exception. The two
+     must share at least a third of the shorter one's words, because a model can give unrelated statements one subject.
+     Differences under C1 stay with the checks that compare values.
+     When a second model also disagrees with a pair that shares so few words, the pair is counted and not listed. One
+     difference between the same two paragraphs is listed once.
+  3. What was planned is not denied by what happened. The two are not compared.
+  4. An opinion on something the report says it leaves out is a question to the author. A named scenario that is never taken up,
+     while the others are, is found by code.
+  5. A figure the text gives for a row of a table is compared with that row, only where the sentence opens with the row's own name.
+  6. Tone reports a manner that changes steadily through six or more sections once (TN-5). The author can correct what a
+     section is for, and both the local and the AI checks then use it. The correction lasts for the session.
+- **Consequences**: the limits are uncalibrated and come from a few reports. A true conflict whose two statements share few words
+  can still be hidden, and is then counted under What was checked.
+- **Evidence**: [`scope.test.ts`](../tests/unit/analysis/consistency/argument/scope.test.ts),
+  [`clashes.test.ts`](../tests/unit/analysis/consistency/argument/clashes.test.ts),
+  [`batchExtractor.test.ts`](../tests/unit/analysis/consistency/extraction/batchExtractor.test.ts),
+  [`tableAgainstText.test.ts`](../tests/unit/rules/figures/tableAgainstText.test.ts),
+  [`drift.test.ts`](../tests/unit/analysis/tone/local/drift.test.ts) and the
+  [test record](test-record.md#the-test-pack-in-word-28-december-2026).
+
+## ADR-0209 — Permission is asked where it is needed
+
+- **Status**: Accepted (2026-12-28). Amends ADR-0170.
+- **Context**: Selection and tone learning sent the author to Settings to allow sending. Settings also showed scope choices that
+  no engine read.
+- **Decision**:
+  1. Selection and learning ask for their permission in place. Settings shows each permission and takes it back; it no longer
+     grants one. Permissions stay independent, off by default, and written only by `grantFeatureConsent`.
+  2. The scope choices for comments, SmartArt and images are gone from the Protection tab, because nothing reads those parts.
+  3. The model list puts the models tried with ToneForge first, and warns about a model that cannot promise answers in the form
+     ToneForge reads.
+  4. Where footnotes were not checked, the switch stands beside that line. It saves to the profile in use and leaves waiting
+     changes waiting.
+- **Consequences**: a saved profile may still hold the removed choices. They are ignored, as before.
+- **Evidence**: [`plainCopy.test.ts`](../tests/unit/taskpane/plainCopy.test.ts),
+  [`ModelPicker.test.tsx`](../tests/unit/taskpane/components/ModelPicker.test.tsx) and
+  [`GovernancePolicySection.test.tsx`](../tests/unit/taskpane/components/GovernancePolicySection.test.tsx).
+
+## ADR-0210 — A document stays the same document when it is edited
+
+- **Status**: Accepted (2026-12-28). Seen in Word 16.0 on Windows. Amends ADR-0168.
+- **Context**: Word gives an add-in no id for a document, and the reader then used a hash of the text. In Word, every edit looked
+  like another document. **Re-check** was refused, and answers saved for unchanged text were thrown away, so the whole report was
+  sent again. The tests did not show it, because their documents had an id. Text added after a review was not mentioned at all.
+- **Decision**:
+  1. [`openDocument.ts`](../src/word/openDocument.ts) names the document for a run by the host's id, else by the file's address. A
+     document that was never saved keeps its name when it is first saved.
+  2. The grant that a Send gives still ends when the document, provider or model changes, and when permission is withdrawn.
+     Saving under another name ends it too.
+  3. When the words differ from those Substance read, the list says so and offers **Re-check**, as Tone does. A change of
+     formatting alone does not count.
+- **Consequences**: a re-check after an edit sends the sections that changed, and the comparisons that involve them. Snapshots, plans
+  and changes still use the text's hash, so a stale change is refused as before.
+- **Evidence**: [`openDocument.test.ts`](../tests/unit/word/openDocument.test.ts),
+  [`useWorkspaceSubstanceRun.test.tsx`](../tests/unit/workspace/useWorkspaceSubstanceRun.test.tsx) and the
+  [test record](test-record.md#the-test-pack-in-word-28-december-2026).
+
+## ADR-0211 — A suggestion may not change what a statement rests on
+
+- **Status**: Accepted (2026-12-28). Seen in Word 16.0 on Windows with a live model. Extends ADR-0208.
+- **Context**: Selection sends the text as a JSON string, so that it is read as data. A live model copied the quotation marks into its
+  answer, the exact comparison refused it, and the pane said "nothing to change". With that corrected, the model added "According
+  to the records" and "appears to" to plain statements, and at times reported that nothing had changed. Separately, OpenRouter
+  reports a model that stops part way inside a successful reply, which ended the whole run.
+- **Decision**:
+  1. [`readProposal.ts`](../src/analysis/semantic/readProposal.ts) decodes a copy that is still a JSON string, once. The decoded text
+     must match the selection exactly, as before.
+  2. Phrases that name a source join the qualifiers and negations in [`qualifiers.ts`](../src/analysis/semantic/qualifiers.ts). One that
+     appears or goes needs the author's tick. The prompt says that this outranks the profile.
+  3. The pane says which it was: nothing to change, no rewording suggested, or a suggestion that could not be used.
+  4. A reply that failed part way, or has no text, is a failure that may be asked again, and never half an answer. One about
+     payment or permission is not. A malformed reply is still not asked again.
+  5. Tone and Substance failures are said in plain words by [`runFailure.ts`](../src/taskpane/workspace/runFailure.ts).
+  6. What ought to have happened is not denied by what did, and what the report says of itself is not an opinion.
+- **Consequences**: more suggestions need a tick. The word lists are short, so a source worded another way can still pass unmarked.
+- **Evidence**: [`readProposal.test.ts`](../tests/unit/analysis/semantic/readProposal.test.ts),
+  [`chatReplies.test.ts`](../tests/unit/ai/providers/chatReplies.test.ts),
+  [`runFailure.test.ts`](../tests/unit/workspace/runFailure.test.ts) and the
+  [test record](test-record.md#the-test-pack-in-word-28-december-2026).

@@ -8,7 +8,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createEmptyProfile } from "../../../../src/core/domain/StyleProfile";
 import { createRecord } from "../../../../src/core/domain/ProfileRecord";
@@ -53,8 +53,6 @@ vi.mock("../../../../src/reformat/semanticApply", () => ({
 
 vi.mock("../../../../src/core/state/persistence", () => ({
   loadState: () => mocks.state as never,
-  loadSemanticProfileRecord: (id: string) =>
-    (mocks.state["semanticProfileRecords"] as Record<string, unknown>)[id] ?? null,
   loadProfileRecord: () => null,
   saveSemanticReviewOutcome: mocks.saveSemanticReviewOutcome,
 }));
@@ -157,8 +155,9 @@ function semanticState(semanticOptIn = true): Record<string, unknown> {
       semanticOptIn,
     },
     providerConnections: [],
-    activeSemanticProfileId: PROFILE_ID,
-    semanticProfileRecords: {
+    activeProfileId: PROFILE_ID,
+    governanceProfiles: {},
+    profileRecords: {
       [PROFILE_ID]: createRecord(
         PROFILE_ID,
         "Learned semantic style",
@@ -175,7 +174,6 @@ mocks.state = semanticState();
 function pageElement(overrides: Record<string, unknown> = {}) {
   return (
     <SemanticReview
-      onBack={() => undefined}
       onOpenSettings={() => undefined}
       onOpenSemanticStyle={() => undefined}
       session={null}
@@ -256,11 +254,15 @@ describe("the Semantic Review page", () => {
       expect(await screen.findByText(/cursor paragraph, not your selection/)).toBeInTheDocument();
     });
 
-    it("says it is following the cursor, so a pause is not read as a frozen pane", async () => {
+    it("says it follows the cursor only once Word has reported a move", async () => {
       renderPage();
+      await waitFor(() => expect(mocks.watchDocumentSelection).toHaveBeenCalled());
+      expect(screen.getByTestId("tf-semantic-tracking")).toHaveTextContent(/select text in word/i);
 
-      expect(await screen.findByTestId("tf-semantic-tracking")).toHaveTextContent(
-        /follows the cursor/i,
+      const onChanged = mocks.watchDocumentSelection.mock.calls[0]?.[0] as () => void;
+      act(onChanged);
+      await waitFor(() =>
+        expect(screen.getByTestId("tf-semantic-tracking")).toHaveTextContent(/follows the cursor/i),
       );
     });
 
@@ -269,7 +271,7 @@ describe("the Semantic Review page", () => {
       renderPage();
 
       expect(await screen.findByTestId("tf-semantic-tracking")).toHaveTextContent(
-        /does not report cursor movement/i,
+        /select text in word, then press/i,
       );
       // The manual control is the fallback, so it has to still be there.
       expect(screen.getByRole("button", { name: /use current selection/i })).toBeInTheDocument();
@@ -289,25 +291,9 @@ describe("the Semantic Review page", () => {
       // on screen; the promise resolves only from the host callback.
       resolveSubscription(false);
       expect(await screen.findByTestId("tf-semantic-tracking")).toHaveTextContent(
-        /does not report cursor movement/i,
+        /select text in word, then press/i,
       );
       expect(screen.queryByText(/follows the cursor/i)).not.toBeInTheDocument();
-    });
-
-    it("turns tracking copy on when the subscription succeeds asynchronously", async () => {
-      let resolveSubscription!: (value: boolean) => void;
-      mocks.watchDocumentSelection.mockImplementation(
-        () =>
-          new Promise<boolean>((resolve) => {
-            resolveSubscription = resolve;
-          }),
-      );
-      renderPage();
-
-      resolveSubscription(true);
-      await waitFor(() =>
-        expect(screen.getByTestId("tf-semantic-tracking")).toHaveTextContent(/follows the cursor/i),
-      );
     });
 
     it("stops following the cursor once a review is on screen", async () => {
@@ -538,7 +524,7 @@ describe("the Semantic Review page", () => {
     await userEvent.click(screen.getByRole("button", { name: /use current selection/i }));
 
     expect(screen.getByRole("button", { name: /review selection/i })).toBeDisabled();
-    expect(screen.getByText(/needs its own consent/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Allow Selection" })).toBeEnabled();
     expect(mocks.reviewSemanticSelection).not.toHaveBeenCalled();
   });
 

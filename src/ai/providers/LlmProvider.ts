@@ -4,11 +4,29 @@
  * and only where interpretation is required (Roadmap "AI only where necessary").
  */
 
+/**
+ * A question with fixed answers, for a decision model.
+ *
+ * Such a model writes no text: it returns how likely "true" is, or which option fits.
+ */
+export type TypedQuestion =
+  | { readonly type: "noul"; readonly instructions: string }
+  | {
+      readonly type: "choice";
+      readonly instructions: string;
+      /** Each permitted answer, with what it means. */
+      readonly criteria: Readonly<Record<string, string>>;
+    };
+
 export interface LlmRequest {
   prompt: string;
+  /** Asked of a decision model about `prompt`. Any other model ignores it. */
+  questions?: Readonly<Record<string, TypedQuestion>>;
   systemPrompt?: string;
   temperature?: number;
   maxTokens?: number;
+  /** The reply must be one JSON object. A provider that can hold a model to that does. */
+  jsonObject?: boolean;
   signal?: AbortSignal;
   /** Set by a caller that times the call; see `providerCallScheduler`. */
   onStart?: () => void;
@@ -46,6 +64,8 @@ export interface LlmAttemptTiming {
 export interface LlmResponse {
   text: string;
   model: string;
+  /** True when the provider said it stopped at its output limit; false when it said it finished. */
+  truncated?: boolean;
   usage?: {
     inputTokens?: number;
     outputTokens?: number;
@@ -70,6 +90,8 @@ export interface LlmResponse {
 
 export interface LlmProvider {
   readonly name: string;
+  /** True for a decision model, which answers `questions` and nothing else. */
+  readonly answersQuestions?: boolean;
   complete(request: LlmRequest): Promise<LlmResponse>;
   stream?(request: LlmRequest): AsyncIterable<string>;
   redact?(text: string): string;

@@ -53,31 +53,24 @@ export function buildRoleConnectionViews(state: PersistedState): RoleConnectionV
 export const FALLBACK_POLICY_OPTIONS: {
   key: DecisionFallbackPolicy;
   text: string;
-  detail: string;
 }[] = [
   {
     key: "unresolved",
-    text: "Report as unresolved",
-    detail: "Ambiguous candidates stay unresolved; deterministic results still stand.",
+    text: "Leave unclear cases open",
   },
   {
     key: "general_model",
-    text: "Use general model",
-    detail: "General model adjudicates; degraded, needs its own connection.",
+    text: "Ask the first model",
   },
 ];
 
-export function fallbackPolicyDescription(policy: DecisionFallbackPolicy): string {
-  return FALLBACK_POLICY_OPTIONS.find((o) => o.key === policy)?.detail ?? "";
-}
-
 export const ROLE_LABELS: Record<LlmRole, { title: string; description: string }> = {
   general: {
-    title: CONTROL_LABEL.generalLlm,
-    description: "Primary model for semantic review and consistency extraction.",
+    title: CONTROL_LABEL.aiConnection,
+    description: "Tone, Substance and Selection use this connection.",
   },
   consistency_decision: {
-    title: CONTROL_LABEL.consistencyDecisionLlm,
-    description: "Adjudicates ambiguity the deterministic engine cannot resolve.",
+    title: CONTROL_LABEL.secondModel,
+    description: "Checks Substance conflicts. One that only answers set questions also reads Tone.",
   },
 };

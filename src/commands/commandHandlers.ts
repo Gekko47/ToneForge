@@ -1,38 +1,19 @@
-import { logger } from "../shared/utils/logger";
 import {
   setTaskpaneTarget,
   type TaskpaneAction,
   type TaskpaneTarget,
 } from "../shared/office/taskpaneNavigation";
+import { showTaskpane } from "../shared/office/taskpaneVisibility";
 
 /**
- * Hand the command to the task pane, and show nothing.
+ * Send the pane to a page, and open it.
  *
- * **A function command must not open a task pane**, and the reason is now the
- * manifest's rather than this file's: the context menu is a **task pane command**
- * (`<Action xsi:type="ShowTaskpane">`), and Microsoft documents that its code is
- * *provided by Office* \u2014 the host resolves the pane itself. A function command has
- * no such guarantee, and `Office.addin.showAsTaskpane()` cannot supply one: it
- * takes no pane id and only promises to show "the task pane associated with the
- * add-in". In a real Word it could not resolve one and opened the shared
- * runtime's function file instead \u2014 a blank window running `/commands.html`,
- * which identified itself by logging `syncSemanticRibbon` with
- * `ControlIdNotFound`, a message only `commands.ts` emits.
- *
- * So these commands deliver and return. If no pane is open the instruction waits
- * in the bridge and is consumed on the next mount, so the user opens the pane
- * from the ribbon and lands where they asked. See ADR-0107.
+ * The buttons run in the pane's own page (ADR-0193), so opening it keeps the review that
+ * is on screen, and there is only one page Word can show.
  */
 async function routeToTaskpane(target: TaskpaneTarget, action?: TaskpaneAction): Promise<void> {
-  const directed = setTaskpaneTarget(target, action);
-  if (!directed) {
-    logger.warn("No channel carried the command", {
-      refusalCategory: "taskpane_navigation_undeliverable",
-      verificationResult: "refused",
-      target,
-      action: action ?? null,
-    });
-  }
+  setTaskpaneTarget(target, action);
+  await showTaskpane();
 }
 
 export async function openTaskpane(): Promise<void> {
@@ -107,20 +88,8 @@ export async function openSemanticReview(): Promise<void> {
 }
 
 /*
- * The names the XML manifest's `onAction` attribute calls.
- *
- * The XML manifest resolves `onAction` against a global on the function file's
- * window, not against the JSON action registry, so each alias has to exist under
- * exactly the name the manifest uses. They delegate rather than duplicating the
- * logic, so the two manifests cannot reach the pane by different routes.
- *
- * **Every ribbon control has one, which is the point.** Previously only
- * `ToneForgeSemantic` existed, because it was the only XML control that ran a
- * function: the other seven ribbon buttons used `ShowTaskpane` with
- * `TaskpaneId` `ButtonId1`, while the context menu ran a function and so reached
- * the *default* pane. Two identities for one add-in, and Word opened a second
- * blank pane beside the live one when the context menu was used. Aliasing all of
- * them lets every control share one pane, which is what ADR-0101 requires.
+ * The names the XML manifest calls, as globals on this page. Each delegates, so both
+ * manifests reach the pane the same way.
  */
 
 export async function ToneForgeSemantic(): Promise<void> {

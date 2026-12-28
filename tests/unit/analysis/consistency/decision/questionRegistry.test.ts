@@ -6,7 +6,7 @@ import {
 
 describe("R5 decision: questionRegistry", () => {
   it("has a stable version", () => {
-    expect(QUESTION_SET_VERSION).toBe("1.0");
+    expect(QUESTION_SET_VERSION).toBe("2.0");
   });
 
   it("contains all unique E-questions from evaluation profiles", () => {

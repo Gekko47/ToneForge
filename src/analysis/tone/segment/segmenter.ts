@@ -43,10 +43,13 @@ interface Group {
   words: number;
 }
 
+/** A paragraph too short to stand alone joins a full-length neighbour, or nobody reads it. */
+const MOST_WITH_A_SHORT_ONE = SEGMENT_MAX_WORDS + MIN_WORDS_FOR_OBSERVATION;
+
 function canAppend(group: Group, unit: SegmentUnit): boolean {
   const combined = group.words + unit.words;
   if (combined <= SEGMENT_TARGET_WORDS) return true;
-  return group.words < MIN_WORDS_FOR_OBSERVATION && combined <= SEGMENT_MAX_WORDS;
+  return group.words < MIN_WORDS_FOR_OBSERVATION && combined <= MOST_WITH_A_SHORT_ONE;
 }
 
 /** Group one section's units, folding a short tail back into its predecessor. */
@@ -67,7 +70,7 @@ function groupUnits(units: readonly SegmentUnit[]): Group[] {
     tail !== undefined &&
     previous !== undefined &&
     tail.words < MIN_WORDS_FOR_OBSERVATION &&
-    previous.words + tail.words <= SEGMENT_MAX_WORDS
+    previous.words + tail.words <= MOST_WITH_A_SHORT_ONE
   ) {
     previous.units.push(...tail.units);
     previous.words += tail.words;

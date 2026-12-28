@@ -52,6 +52,37 @@ describe("shared document structure", () => {
     expect(structure.sections.every((section) => section.id.length > 0)).toBe(true);
   });
 
+  it("keeps every paragraph when Word's ranges include the paragraph mark", () => {
+    // As desktop Word reports them: "Whole" ends after the mark, the text before it.
+    const fullText = "Report\rIntro.\rEnd.";
+    const structure = buildStructure(
+      makeStructureFixture(
+        [
+          { nodeId: "h", type: "heading", text: "Report", range: { startOffset: 0, endOffset: 7 } },
+          {
+            nodeId: "a",
+            type: "paragraph",
+            text: "Intro.",
+            range: { startOffset: 7, endOffset: 14 },
+          },
+          {
+            nodeId: "b",
+            type: "paragraph",
+            text: "End.",
+            range: { startOffset: 14, endOffset: 18 },
+          },
+        ],
+        { fullText },
+      ),
+    );
+    expect(structure.unmappableNodeIds).toEqual([]);
+    expect(structure.blocks.map((b) => fullText.slice(b.documentStart, b.documentEnd))).toEqual([
+      "Report",
+      "Intro.",
+      "End.",
+    ]);
+  });
+
   it("assigns stable section ids from ordinal and title", () => {
     const fixture = makeStructureFixture([
       { nodeId: "h1", type: "heading", text: "Same" },

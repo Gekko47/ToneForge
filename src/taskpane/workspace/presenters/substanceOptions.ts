@@ -16,6 +16,7 @@ export const SUBSTANCE_RESOLUTION_IDS = {
   recheckAi: "substance-recheck-ai",
   skip: "substance-skip",
   copySummary: "substance-copy-summary",
+  keepName: "substance-keep-name",
 } as const;
 
 export type StatementSide = "left" | "right";
@@ -52,6 +53,8 @@ export interface SubstanceItemActions {
   chosen?: (group: ConsistencyIssueGroup) => StatementSide | null;
   /** A statement was edited or removed since the report was made. */
   edited?: (group: ConsistencyIssueGroup) => boolean;
+  /** Keep the chosen name in the profile; absent when there is no profile. */
+  keepName?: (group: ConsistencyIssueGroup, instead: string, kept: string) => void;
   recheckWithAi?: (group: ConsistencyIssueGroup) => void;
   skip?: (group: ConsistencyIssueGroup) => void;
   copySummary?: (group: ConsistencyIssueGroup, summary: string) => void;
@@ -179,6 +182,38 @@ function replaceOption(
   };
 }
 
+/** Which name goes and which stays, once a statement is chosen. */
+export function namesFor(
+  issue: ConsistencyIssue,
+  chosen: StatementSide,
+): { readonly instead: string; readonly kept: string } | null {
+  if (issue.names === undefined) return null;
+  const [left, right] = issue.names;
+  return chosen === "left" ? { instead: right, kept: left } : { instead: left, kept: right };
+}
+
+function keepNameOption(
+  group: ConsistencyIssueGroup,
+  actions: SubstanceItemActions,
+  chosen: StatementSide,
+): ResolutionOption[] {
+  const names = namesFor(leadOf(group), chosen);
+  if (names === null) return [];
+  return [
+    option(
+      {
+        id: SUBSTANCE_RESOLUTION_IDS.keepName,
+        kind: "updateStandard",
+        label: `Always use “${names.kept}”`,
+        description: `Adds it to your profile, and Style lists each “${names.instead}”.`,
+        placement: "decision",
+      },
+      actions.keepName !== undefined,
+      "Add a profile to keep one name.",
+    ),
+  ];
+}
+
 /** The footer once a value has been chosen: change it, or edit the other one. */
 function chosenOptions(
   group: ConsistencyIssueGroup,
@@ -229,6 +264,7 @@ function chosenOptions(
     ];
   }
   return [
+    ...keepNameOption(group, actions, chosen),
     option(
       {
         id: SUBSTANCE_RESOLUTION_IDS.fixMyself,

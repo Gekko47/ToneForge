@@ -2,7 +2,7 @@
  * System One compiler (R5, original §20).
  *
  * Compiles a DecisionPlan into a model request:
- * - binary → yes/no probability
+ * - binary → true, false or unclear
  * - choice → bounded choice distribution
  * - score → ordered score
  *
@@ -17,7 +17,12 @@
  */
 
 import type { DecisionPlan, ProjectedClaimState } from "@/analysis/consistency/contracts/plan";
+import { documentData } from "@/shared/utils/documentData";
 import { redactSensitiveText } from "@/shared/utils/redaction";
+import type { TypedQuestion } from "@/ai/providers/LlmProvider";
+import { typedQuestions } from "./decisionAnswers";
+import { formatDate, formatParty, formatRange } from "./formatState";
+import { SYSTEM_ONE_SYSTEM_PROMPT } from "./systemPrompt";
 
 /** Compile options. Raw text requires an explicit boolean opt-in. */
 export interface CompileOptions {
@@ -39,29 +44,40 @@ export class SystemOneCompiler {
     plan: DecisionPlan,
     options: CompileOptions = { includeRawText: false },
   ): CompiledRequest {
-    if (options.includeRawText !== true) {
-      throw new Error(
-        "SystemOneCompiler.compile requires includeRawText: true — raw document text must not leave the add-in without explicit user opt-in",
-      );
-    }
-    const systemPrompt = this.buildSystemPrompt();
+    this.requireRawText(options);
     const prompt = this.buildPrompt(plan);
 
     return {
       prompt,
-      systemPrompt,
+      systemPrompt: SYSTEM_ONE_SYSTEM_PROMPT,
       temperature: 0.1, // Low temperature for consistent decisions
       maxTokens: 4096,
     };
   }
 
-  /** Build the system prompt. */
-  private buildSystemPrompt(): string {
-    return `You are a consistency decision model for construction delay expert reports.
-Your task is to answer typed questions about claim comparisons.
-Each question is one of: binary (yes/no), choice (from options), or score (numeric range).
-Answer only the questions asked. Do not add explanations unless requested.
-Output format: JSON array of answers matching the question order.`;
+  /**
+   * Compile the same plan for a decision model, behind the same gate.
+   *
+   * The questions travel apart from the document text, so nothing in a report can
+   * pose as one.
+   */
+  compileQuestions(
+    plan: DecisionPlan,
+    options: CompileOptions,
+  ): { readonly prompt: string; readonly questions: Record<string, TypedQuestion> } {
+    this.requireRawText(options);
+    return {
+      prompt: JSON.stringify(Object.values(this.contextBySubject(plan)).flat()),
+      questions: typedQuestions(plan),
+    };
+  }
+
+  private requireRawText(options: CompileOptions): void {
+    if (options.includeRawText !== true) {
+      throw new Error(
+        "SystemOneCompiler.compile requires includeRawText: true — raw document text must not leave the add-in without explicit user opt-in",
+      );
+    }
   }
 
   /** Build the user prompt from the plan. */
@@ -76,17 +92,6 @@ Output format: JSON array of answers matching the question order.`;
     parts.push(`Allow unredacted: ${plan.allowUnredacted}`);
     parts.push("");
 
-    // Build a map from candidateId to projected state for context lookup
-    const stateByCandidate = new Map(plan.projectedStates.map((s) => [s.candidateId, s]));
-
-    // Expanded context, keyed by candidate, from the single expansion pass.
-    const expandedByCandidate = new Map<string, string[]>();
-    plan.expandedContext.forEach((entry) => {
-      const list = expandedByCandidate.get(entry.candidateId) ?? [];
-      list.push(`    [${entry.kind}] ${this.evidence(entry.content, plan)}`);
-      expandedByCandidate.set(entry.candidateId, list);
-    });
-
     plan.questions.forEach((question) => {
       parts.push(`Question ${question.id} (${question.kind}):`);
       parts.push(`  Subject: ${question.subjectId}`);
@@ -97,84 +102,93 @@ Output format: JSON array of answers matching the question order.`;
       } else if (question.kind === "score") {
         parts.push(`  Range: ${question.min} to ${question.max}`);
       }
-
-      // Include the full projected state, deterministic answers, and diff
-      // contents for this question's candidate.
-      const state = stateByCandidate.get(question.subjectId);
-      if (state !== undefined) {
-        parts.push("  Context:");
-        parts.push(`    Check: ${state.checkId}`);
-        if (state.promise !== undefined) {
-          parts.push(`    Section promises: ${this.evidence(state.promise, plan)}`);
-        }
-        parts.push("    Left state:");
-        this.formatClaimState(state.left, plan).forEach((line) => parts.push(`      ${line}`));
-        parts.push("    Right state:");
-        this.formatClaimState(state.right, plan).forEach((line) => parts.push(`      ${line}`));
-
-        parts.push("    Deterministic answers:");
-        if (state.deterministicAnswers.length === 0) {
-          parts.push("      (none)");
-        } else {
-          state.deterministicAnswers.forEach((answer) => {
-            parts.push(
-              `      ${answer.question}=${answer.holds} (${this.evidence(answer.reason, plan)})`,
-            );
-          });
-        }
-
-        parts.push("    Unresolved questions:");
-        if (state.unresolvedQuestions.length === 0) {
-          parts.push("      (none)");
-        } else {
-          state.unresolvedQuestions.forEach((unresolved) => {
-            parts.push(`      ${unresolved.question}: ${this.evidence(unresolved.reason, plan)}`);
-          });
-        }
-
-        parts.push("    Diff matches:");
-        if (state.diff.matches.length === 0) {
-          parts.push("      (none)");
-        } else {
-          state.diff.matches.forEach((match) => {
-            parts.push(`      ${match.field}: ${this.evidence(match.value, plan)}`);
-          });
-        }
-
-        parts.push("    Diff differences:");
-        if (state.diff.differences.length === 0) {
-          parts.push("      (none)");
-        } else {
-          state.diff.differences.forEach((difference) => {
-            parts.push(
-              `      ${difference.field}: ${this.evidence(difference.left, plan)} vs ${this.evidence(difference.right, plan)}`,
-            );
-          });
-        }
-
-        parts.push("    Diff unknowns:");
-        if (state.diff.unknowns.length === 0) {
-          parts.push("      (none)");
-        } else {
-          state.diff.unknowns.forEach((unknown) => {
-            parts.push(`      ${unknown.field}: ${this.evidence(unknown.reason, plan)}`);
-          });
-        }
-      }
-
-      // Expanded context retrieved for this candidate, if any.
-      const expanded = expandedByCandidate.get(question.subjectId);
-      if (expanded !== undefined && expanded.length > 0) {
-        parts.push("  Expanded context:");
-        expanded.forEach((line) => parts.push(line));
-      }
-
-      parts.push("");
     });
 
-    parts.push("Answer as JSON array: [{questionId, answer, confidence, reasoning?}]");
+    parts.push("");
+    parts.push("What is known about each subject:");
+    parts.push(documentData(this.contextBySubject(plan)));
+    parts.push("Answer every question above as one JSON array.");
 
     return parts.join("\n");
+  }
+
+  /** Each subject's two statements and what code already found, stated once. */
+  private contextBySubject(plan: DecisionPlan): Record<string, string[]> {
+    const subjects = [...new Set(plan.questions.map((question) => question.subjectId))];
+    return Object.fromEntries(
+      subjects.map((subjectId) => [subjectId, this.subjectContext(subjectId, plan)]),
+    );
+  }
+
+  private subjectContext(subjectId: string, plan: DecisionPlan): string[] {
+    const parts: string[] = [];
+    const state = plan.projectedStates.find((entry) => entry.candidateId === subjectId);
+    if (state !== undefined) {
+      parts.push(`Check: ${state.checkId}`);
+      if (state.promise !== undefined) {
+        parts.push(`Section promises: ${this.evidence(state.promise, plan)}`);
+      }
+      parts.push("Left state:");
+      this.formatClaimState(state.left, plan).forEach((line) => parts.push(`  ${line}`));
+      parts.push("Right state:");
+      this.formatClaimState(state.right, plan).forEach((line) => parts.push(`  ${line}`));
+
+      parts.push("Deterministic answers:");
+      if (state.deterministicAnswers.length === 0) {
+        parts.push("  (none)");
+      } else {
+        state.deterministicAnswers.forEach((answer) => {
+          parts.push(
+            `  ${answer.question}=${answer.holds} (${this.evidence(answer.reason, plan)})`,
+          );
+        });
+      }
+
+      parts.push("Unresolved questions:");
+      if (state.unresolvedQuestions.length === 0) {
+        parts.push("  (none)");
+      } else {
+        state.unresolvedQuestions.forEach((unresolved) => {
+          parts.push(`  ${unresolved.question}: ${this.evidence(unresolved.reason, plan)}`);
+        });
+      }
+
+      parts.push("Diff matches:");
+      if (state.diff.matches.length === 0) {
+        parts.push("  (none)");
+      } else {
+        state.diff.matches.forEach((match) => {
+          parts.push(`  ${match.field}: ${this.evidence(match.value, plan)}`);
+        });
+      }
+
+      parts.push("Diff differences:");
+      if (state.diff.differences.length === 0) {
+        parts.push("  (none)");
+      } else {
+        state.diff.differences.forEach((difference) => {
+          parts.push(
+            `  ${difference.field}: ${this.evidence(difference.left, plan)} vs ${this.evidence(difference.right, plan)}`,
+          );
+        });
+      }
+
+      parts.push("Diff unknowns:");
+      if (state.diff.unknowns.length === 0) {
+        parts.push("  (none)");
+      } else {
+        state.diff.unknowns.forEach((unknown) => {
+          parts.push(`  ${unknown.field}: ${this.evidence(unknown.reason, plan)}`);
+        });
+      }
+    }
+
+    plan.expandedContext
+      .filter((entry) => entry.candidateId === subjectId)
+      .forEach((entry) => {
+        parts.push(`Expanded context [${entry.kind}] ${this.evidence(entry.content, plan)}`);
+      });
+    return parts;
   }
 
   /** Serialize the projected claim state the model needs for this question. */
@@ -203,10 +217,10 @@ Output format: JSON array of answers matching the question order.`;
       if (programme.title !== undefined) details.push(`title=${programme.title}`);
       if (programme.revision !== undefined) details.push(`revision=${programme.revision}`);
       if (programme.statusDate !== undefined) {
-        details.push(`statusDate=${this.formatDate(programme.statusDate)}`);
+        details.push(`statusDate=${formatDate(programme.statusDate)}`);
       }
       if (programme.dataDate !== undefined) {
-        details.push(`dataDate=${this.formatDate(programme.dataDate)}`);
+        details.push(`dataDate=${formatDate(programme.dataDate)}`);
       }
       if (programme.source !== undefined) details.push(`source=${programme.source}`);
       add("Programme", details.join(" "));
@@ -224,7 +238,7 @@ Output format: JSON array of answers matching the question order.`;
     }
 
     if (claim.dates.length > 0) {
-      const dates = claim.dates.map((entry) => `${entry.role}=${this.formatDate(entry.date)}`);
+      const dates = claim.dates.map((entry) => `${entry.role}=${formatDate(entry.date)}`);
       add("Dates", dates.join("; "));
     }
 
@@ -239,7 +253,7 @@ Output format: JSON array of answers matching the question order.`;
       const details = [`type=${scenario.type}`];
       if (scenario.description !== undefined) details.push(`description=${scenario.description}`);
       if (scenario.owner !== undefined) {
-        details.push(`owner=${this.formatParty(scenario.owner)}`);
+        details.push(`owner=${formatParty(scenario.owner)}`);
       }
       add("Scenario", details.join(" "));
     }
@@ -299,7 +313,7 @@ Output format: JSON array of answers matching the question order.`;
       pushOptional("effect", delay.effect);
       pushOptional("programmeBasis", delay.programmeBasis);
       if (delay.analysisWindow !== undefined) {
-        details.push(`analysisWindow=${this.formatRange(delay.analysisWindow)}`);
+        details.push(`analysisWindow=${formatRange(delay.analysisWindow)}`);
       }
       pushOptional("floatDays", delay.floatDays);
       pushOptional("completionImpact", delay.completionImpact);
@@ -317,12 +331,12 @@ Output format: JSON array of answers matching the question order.`;
       pushOptional("amount", quantum.amount);
       pushOptional("currency", quantum.currency);
       if (quantum.baseDate !== undefined) {
-        details.push(`baseDate=${this.formatDate(quantum.baseDate)}`);
+        details.push(`baseDate=${formatDate(quantum.baseDate)}`);
       }
       pushOptional("basis", quantum.basis);
       pushOptional("escalation", quantum.escalation);
       if (quantum.valuationPeriod !== undefined) {
-        details.push(`valuationPeriod=${this.formatRange(quantum.valuationPeriod)}`);
+        details.push(`valuationPeriod=${formatRange(quantum.valuationPeriod)}`);
       }
       pushOptional("quantity", quantum.quantity);
       pushOptional("unit", quantum.unit);
@@ -356,7 +370,7 @@ Output format: JSON array of answers matching the question order.`;
       const responsibility = claim.responsibility;
       const details: string[] = [];
       if (responsibility.party !== undefined) {
-        details.push(`party=${this.formatParty(responsibility.party)}`);
+        details.push(`party=${formatParty(responsibility.party)}`);
       }
       if (responsibility.allocation !== undefined) {
         details.push(`allocation=${responsibility.allocation}`);
@@ -366,35 +380,6 @@ Output format: JSON array of answers matching the question order.`;
     }
 
     return lines;
-  }
-
-  private formatDate(date: {
-    readonly iso: string;
-    readonly raw: string;
-    readonly coarse: boolean;
-  }): string {
-    const dateText = date.iso.length > 0 ? date.iso : date.raw;
-    return date.coarse ? `${dateText} (coarse)` : dateText;
-  }
-
-  private formatRange(range: {
-    readonly start?:
-      { readonly iso: string; readonly raw: string; readonly coarse: boolean } | undefined;
-    readonly end?:
-      { readonly iso: string; readonly raw: string; readonly coarse: boolean } | undefined;
-  }): string {
-    const start = range.start === undefined ? "unknown" : this.formatDate(range.start);
-    const end = range.end === undefined ? "unknown" : this.formatDate(range.end);
-    return `${start} to ${end}`;
-  }
-
-  private formatParty(party: {
-    readonly id: string;
-    readonly name: string;
-    readonly role?: string | undefined;
-  }): string {
-    const role = party.role === undefined ? "" : ` role=${party.role}`;
-    return `${party.name} (${party.id})${role}`;
   }
 
   /** Exact evidence when unredacted is allowed, redacted text otherwise. */

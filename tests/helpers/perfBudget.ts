@@ -6,6 +6,9 @@
  * budget multiplied by a tolerance to absorb CI noise. Setting `TF_PERF=skip`
  * locally disables the assertion; CI never sets it and no recorded baseline
  * may rely on a skipped run.
+ *
+ * `npm run test` enforces every budget. `npm run test:coverage` only records,
+ * because instrumentation about doubles the time and says nothing of the engine.
  */
 
 export const PERFORMANCE_MEDIAN_RUNS = 5;
@@ -14,6 +17,11 @@ export const DEFAULT_PERF_TOLERANCE = 2;
 /** True when the developer explicitly opted out of local perf guards. */
 export function perfGuardsSkipped(): boolean {
   return typeof process !== "undefined" && process.env.TF_PERF === "skip";
+}
+
+/** True in the coverage run, where the added instrumentation is most of what is timed. */
+export function isCoverageRun(): boolean {
+  return typeof process !== "undefined" && process.env.npm_lifecycle_event === "test:coverage";
 }
 
 function medianOf(values: readonly number[]): number {
@@ -53,7 +61,7 @@ export async function measureMedian(
  *
  * The failure message names the stage, the measured median, the budget and the
  * tolerance so a CI failure is readable without opening the test. Under
- * `TF_PERF=skip` the assertion returns without claiming a pass or a fail.
+ * `TF_PERF=skip`, and in the coverage run, it returns without claiming a pass or a fail.
  */
 export function expectWithinBudget(
   medianMs: number,
@@ -61,7 +69,7 @@ export function expectWithinBudget(
   tolerance: number = DEFAULT_PERF_TOLERANCE,
   stage: string = "performance stage",
 ): void {
-  if (perfGuardsSkipped()) return;
+  if (perfGuardsSkipped() || isCoverageRun()) return;
   const limit = budgetMs * tolerance;
   if (Number.isFinite(medianMs) && medianMs <= limit) return;
   throw new Error(

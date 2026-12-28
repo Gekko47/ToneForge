@@ -21,6 +21,8 @@ import {
   TypographyRulesSchema,
 } from "../../../../src/core/domain/StyleProfile";
 import type { DeterministicStyleProfile } from "../../../../src/core/domain/StyleProfile";
+import { PROFILE_ROWS } from "../../../../src/taskpane/profile/rows";
+import { CONTROL, EveryRowOpen, RowsClosed } from "../../../helpers/profileRows";
 import type { WordCapabilities } from "../../../../src/word/capabilityProbe";
 
 const BASE = DeterministicStyleProfileSchema.parse({
@@ -73,14 +75,16 @@ function Harness({
 }): React.ReactNode {
   const [profile, setProfile] = React.useState(initial);
   return (
-    <DeterministicStyleSections
-      profile={profile}
-      capabilities={capabilities}
-      onChange={(next) => {
-        setProfile(next);
-        onChange(next);
-      }}
-    />
+    <EveryRowOpen half="deterministic">
+      <DeterministicStyleSections
+        profile={profile}
+        capabilities={capabilities}
+        onChange={(next) => {
+          setProfile(next);
+          onChange(next);
+        }}
+      />
+    </EveryRowOpen>
   );
 }
 
@@ -92,23 +96,6 @@ function renderSections(
   const result = render(
     <Harness capabilities={capabilities} initial={profile} onChange={onChange} />,
   );
-  // Open all collapsed sections so field-level tests can find their controls.
-  // Fluent Accordion unmounts collapsed panels, so fields inside them are
-  // absent from the DOM. Tests that specifically test collapsed state handle
-  // it themselves.
-  // Loop because opening a parent section reveals nested subsection buttons
-  // that weren't in the initial query.
-  Array.from({ length: 10 }).forEach(() => {
-    const collapsed = [
-      ...result.container.querySelectorAll<HTMLButtonElement>("button[aria-expanded]"),
-    ]
-      .filter((btn) => btn.getAttribute("aria-expanded") === "false")
-      .filter((btn) => btn.getAttribute("role") !== "combobox");
-    if (collapsed.length === 0) return;
-    collapsed.forEach((btn) => {
-      fireEvent.click(btn);
-    });
-  });
   return { onChange, ...result };
 }
 
@@ -123,195 +110,68 @@ async function selectDropdownOption(
   label: string | RegExp,
   optionName: string | RegExp,
 ): Promise<void> {
-  fireEvent.click(screen.getByLabelText(label));
+  fireEvent.click(screen.getByLabelText(label, CONTROL));
   const option = await screen.findByRole("option", { name: optionName });
   fireEvent.click(option);
 }
 
-/**
- * All disclosure header buttons, typed.
- *
- * Fluent v9 Accordion renders each header as a `<button aria-expanded>`, so the
- * disclosure's open state and accessible name are both on the button itself.
- * No `<details>`/`<summary>`, no class-name coupling — the tests query by role
- * and behaviour, not by the old DOM structure.
- */
-function disclosureButtons(container: HTMLElement): HTMLButtonElement[] {
-  return [...container.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")].filter(
-    (btn) => {
-      const panel = btn.closest(".fui-AccordionPanel");
-      return panel === null || panel === container;
-    },
+/** The rows, closed, as the page first shows them. */
+function renderClosed(capabilities: WordCapabilities | null): void {
+  render(
+    <RowsClosed>
+      <DeterministicStyleSections profile={BASE} capabilities={capabilities} onChange={vi.fn()} />
+    </RowsClosed>,
   );
 }
 
-/**
- * The panel holding a disclosure's children, or null when collapsed.
- *
- * Fluent nests the heading wrapper and the panel as siblings inside the
- * accordion item, so the panel is the heading's next element sibling.
- * AccordionPanel unmounts its children when closed (unmountOnExit), so a
- * collapsed group's controls are absent from the DOM — the same guarantee the
- * old `<details>` gave, now from Fluent.
- */
-function panelOf(button: HTMLElement): HTMLElement | null {
-  const heading = button.parentElement!;
-  const panel = heading.nextElementSibling;
-  return panel instanceof HTMLElement ? panel : null;
+function rowIds(area: ParentNode = document): (string | null)[] {
+  return [...area.querySelectorAll("[data-profile-row]")].map((row) =>
+    row.getAttribute("data-profile-row"),
+  );
 }
 
-/**
- * The open state of a disclosure, read from the header button.
- */
-function isOpen(button: HTMLElement): boolean {
-  return button.getAttribute("aria-expanded") === "true";
-}
-
-describe("the Language section sub-division (UX-4)", () => {
-  /*
-   * The defect this addresses is navigation, not styling. Language governed ten
-   * distinct conventions across roughly 430 lines presented as one flat run: a
-   * user opening Deterministic Style to change one number format had to scroll
-   * past every other convention, with nothing marking which part they were in.
-   */
-  it("divides Language into one collapsible group per convention", () => {
-    renderSections(CAPABLE);
-    const language = screen.getByRole("button", { name: "Language" });
-    const panel = panelOf(language);
-    expect(panel).not.toBeNull();
-    expect(disclosureButtons(panel!).map((btn) => btn.textContent)).toEqual([
-      "Terminology",
-      "Capitalisation",
-      "Abbreviations",
-      "Numbers",
-      "Dates",
-      "Currency",
-      "Units",
-      "Time",
-      "List consistency",
-      "Delimiter pairing",
+describe("the Style rows (UX-P4, UX-P5)", () => {
+  it("shows every row of the style half once, in four groups", () => {
+    renderClosed(CAPABLE);
+    const expected = PROFILE_ROWS.filter(({ half }) => half === "deterministic").map(
+      ({ id }) => id,
+    );
+    expect(rowIds().sort()).toEqual([...expected].sort());
+    expect(screen.getAllByRole("heading", { level: 2 }).map((node) => node.textContent)).toEqual([
+      "Words",
+      "Numbers and dates",
+      "Punctuation",
+      "Layout",
     ]);
+    expect(screen.queryByRole("combobox")).toBeNull();
   });
 
-  it("nests the groups inside the Language section rather than beside it", () => {
+  it("keeps each setting's controls inside its own row", () => {
     renderSections(CAPABLE);
-    // Not merely "are they on the page" — a disclosure rendered as a sibling of
-    // the section would look the same and belong to no section at all.
-    const language = screen.getByRole("button", { name: "Language" });
-    const panel = panelOf(language);
-    expect(panel).not.toBeNull();
-    expect(disclosureButtons(panel!)).toHaveLength(10);
+    const inRow = (id: string) =>
+      within(document.querySelector<HTMLElement>(`[data-row="${id}"]`)!);
+    expect(inRow("language-numbers").getByLabelText("Percent sign", CONTROL)).toBeInTheDocument();
+    expect(inRow("language-numbers").getByLabelText("Decimal separator")).toBeInTheDocument();
+    expect(inRow("language-dates").queryByLabelText("Percent sign", CONTROL)).toBeNull();
+    expect(inRow("language-spelling").getByLabelText("English")).toBeInTheDocument();
   });
 
-  it("leaves them closed but for one, so the section stays scannable", () => {
-    // Every group open would be the flat list this exists to replace. One open
-    // group is the compromise: seven readable titles, with the likeliest showing.
-    // renderSections opens all sections; close all but Terminology to test default state.
-    renderSections(CAPABLE);
-    const language = screen.getByRole("button", { name: "Language" });
-    const panel = panelOf(language);
-    const groups = disclosureButtons(panel!);
-    // Close all groups except Terminology (the first one)
-    for (const btn of groups) {
-      if (btn.textContent !== "Terminology" && isOpen(btn)) {
-        fireEvent.click(btn);
-      }
-    }
-    const open = groups.filter((btn) => isOpen(btn));
-    expect(open).toHaveLength(1);
-    expect(open[0]?.textContent).toBe("Terminology");
+  it("says on the closed row what this Word version cannot read", () => {
+    // A closed row is where a note among the fields would go unread.
+    renderClosed(NO_TABLES);
+    expect(screen.getByRole("button", { name: /^Word styles/ })).toHaveAccessibleName(
+      /1 not read in this Word version/,
+    );
   });
 
-  it("keeps each group's controls inside that group", () => {
-    /*
-     * The failure this guards is a mis-nested closing tag: a group's panel
-     * landing early would leave its controls in the next group, where they would
-     * still render and still work — and the disclosure a user opens would not be
-     * the one holding the control they came to change.
-     */
-    renderSections(CAPABLE);
-    const language = screen.getByRole("button", { name: "Language" });
-    const panel = panelOf(language);
-    const groups = disclosureButtons(panel!);
-    const numbers = groups.find((btn) => btn.textContent === "Numbers");
-    expect(numbers).toBeDefined();
-    // renderSections opens all sections, so panels are already visible
-    const numbersPanel = panelOf(numbers!);
-    expect(numbersPanel).not.toBeNull();
-    expect(within(numbersPanel!).getByText("Percent sign")).toBeInTheDocument();
-    // Dates is a different group and does not contain Numbers' controls
-    const dates = groups.find((btn) => btn.textContent === "Dates");
-    const datesPanel = panelOf(dates!);
-    expect(within(datesPanel!).queryByText("Percent sign")).toBeNull();
-  });
-
-  it("names host capability once, on the section, not on every group", () => {
-    /*
-     * Capability is a property of the whole section. Repeating it per group would
-     * put several claims on the page where one is true, and a group has no
-     * independent capability to report.
-     */
-    renderSections(CAPABLE);
-    expect(screen.queryByText("Not checked in this Word version")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Partly checked/)).not.toBeInTheDocument();
-  });
-
-  it("still marks a partly-unsupported section on the section frame itself", () => {
-    renderSections(NO_TABLES);
-    const marker = screen.getByText(/Partly checked/);
-    // The marking is in the section's header button, where a user sees it
-    // without opening the section
-    expect(marker.closest("button[aria-expanded]")).not.toBeNull();
+  it("marks nothing before Word has answered, or when it reads everything", () => {
+    renderClosed(null);
+    renderClosed(CAPABLE);
+    expect(screen.queryByText(/not read in this Word version/i)).toBeNull();
   });
 });
 
 describe("DeterministicStyleSections", () => {
-  it("presents the four deterministic sections, each collapsible", () => {
-    renderSections(CAPABLE);
-    /*
-     * Fluent Accordion rather than a hand-rolled disclosure, so the open state
-     * and the keyboard behaviour are Fluent's.
-     *
-     * Scoped to the four section headers because the Language section nests
-     * seven `ProfileSubsection` disclosures inside it. Counting every disclosure
-     * button on the page would make this test a tripwire on how finely the
-     * editor is divided — it is asserting the *shape of the section frame*, not
-     * the number of groups inside one.
-     */
-    ["Language", "Typography", "Document formatting", "Document structure"].forEach((title) => {
-      expect(screen.getByRole("button", { name: title })).toBeInTheDocument();
-    });
-  });
-
-  it("opens the language section and leaves the rest closed", () => {
-    renderSections(CAPABLE);
-    // renderSections opens all sections for field-level tests; verify Language is open
-    expect(screen.getByRole("button", { name: "Language" })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
-  });
-
-  it("says what each section decides, so a collapsed one is not a mystery", () => {
-    renderSections(CAPABLE);
-    expect(screen.getByText(/Terminology, capitalisation, abbreviations/)).toBeInTheDocument();
-    expect(screen.getByText(/Dashes, quotes, ellipses/)).toBeInTheDocument();
-    expect(screen.getByText(/The Word style each paragraph kind must carry/)).toBeInTheDocument();
-    expect(screen.getByText(/Whether a skipped heading level/)).toBeInTheDocument();
-  });
-
-  it("marks the standards the host cannot read, rather than letting them look checked", () => {
-    renderSections(NO_TABLES);
-    expect(screen.getByText(/cannot read table properties/)).toBeInTheDocument();
-  });
-
-  it("carries the marking in the collapsed header, where a user would not see it in the body", () => {
-    // The whole point of putting it in the header: a collapsed section is
-    // exactly the case where a note in the body would go unread.
-    renderSections(NO_TABLES);
-    expect(screen.getByText(/Partly checked/).closest("button[aria-expanded]")).not.toBeNull();
-  });
-
   /*
    * The whole-section marking was a false claim.
    *
@@ -326,8 +186,8 @@ describe("DeterministicStyleSections", () => {
    */
   it("never claims the body style is unchecked, because every host reads it", () => {
     const { onChange } = renderSections(NO_TABLES);
-    expect(screen.queryByText("Not checked in this Word version")).not.toBeInTheDocument();
-    expect(screen.getByText(/Partly checked/)).toBeInTheDocument();
+    const limits = screen.getByLabelText("Not read in this Word version");
+    expect(within(limits).queryByText(/Body/)).toBeNull();
     // And the editor it claims to be unchecked is still editable and working.
     fireEvent.change(screen.getByLabelText("Body style"), { target: { value: "Body Text" } });
     const last = onChange.mock.calls.at(-1)?.[0] as DeterministicStyleProfile;
@@ -348,24 +208,6 @@ describe("DeterministicStyleSections", () => {
       expect(within(limits).getByText(`${label}:`)).toBeInTheDocument();
     });
     expect(within(limits).getByText(/style names/)).toBeInTheDocument();
-  });
-
-  it("counts the unchecked standards in the header rather than saying 'partly'", () => {
-    renderSections(NO_TABLES);
-    expect(screen.getByText(/Partly checked — 1 standard not read here/)).toBeInTheDocument();
-  });
-
-  it("marks nothing before the capability probe has answered", () => {
-    // `null` is "not known yet", not "unsupported". Marking a section before the
-    // probe has run would be a claim about the host nobody made.
-    renderSections(null);
-    expect(screen.queryByText("Not checked in this Word version")).not.toBeInTheDocument();
-  });
-
-  it("marks nothing on a host that serves every section", () => {
-    renderSections(CAPABLE);
-    expect(screen.queryByText("Not checked in this Word version")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Partly checked/)).not.toBeInTheDocument();
   });
 
   /*
@@ -394,14 +236,14 @@ describe("DeterministicStyleSections", () => {
       "Left margin (points)",
       "Right margin (points)",
     ].forEach((label) => {
-      expect(screen.getByLabelText(label)).toBeInTheDocument();
+      expect(screen.getByLabelText(label, CONTROL)).toBeInTheDocument();
     });
   });
 
   it("groups each structural standard so a screen reader is told where a field ends", () => {
     renderSections(CAPABLE);
     ["Lists", "Tables", "Headers and footers", "Page setup"].forEach((legend) => {
-      expect(screen.getByText(legend)).toBeInTheDocument();
+      expect(screen.getByRole("group", { name: legend })).toBeInTheDocument();
     });
   });
 
@@ -422,7 +264,7 @@ describe("DeterministicStyleSections", () => {
       "Compare headers and footers against the document",
       "Compare page setup against the document",
     ].forEach((label) => {
-      expect(screen.getByLabelText(label)).toBeInTheDocument();
+      expect(screen.getByLabelText(label, CONTROL)).toBeInTheDocument();
     });
   });
 
@@ -633,8 +475,7 @@ describe("DeterministicStyleSections", () => {
      * click is a no-op because the phrases are matched by `source`.
      */
     const { onChange } = renderSections(CAPABLE);
-    const seedButton = () =>
-      screen.getByRole("button", { name: "Add the wordiness and redundancy list" });
+    const seedButton = () => screen.getByRole("button", { name: "Add common wordy phrases" });
 
     fireEvent.click(seedButton());
     const first = onChange.mock.calls.at(-1)?.[0] as DeterministicStyleProfile;
@@ -692,9 +533,7 @@ describe("DeterministicStyleSections", () => {
   it("carries the structure toggles into the change callback", async () => {
     const { onChange } = renderSections(CAPABLE);
     const user = userEvent.setup();
-    const toggle = within(screen.getByLabelText("Deterministic style sections")).getByLabelText(
-      "Report empty headings",
-    );
+    const toggle = screen.getByLabelText("Report empty headings");
     await user.click(toggle);
 
     const last = onChange.mock.calls.at(-1)?.[0] as DeterministicStyleProfile;
@@ -720,7 +559,7 @@ describe("DeterministicStyleSections", () => {
 
     it("writes the approved abbreviation list", () => {
       const { onChange } = renderSections(CAPABLE);
-      fireEvent.change(screen.getByLabelText(/Approved abbreviations/), {
+      fireEvent.change(screen.getByLabelText(/Approved abbreviations/, CONTROL), {
         target: { value: "e.g.: for example" },
       });
 
@@ -731,7 +570,7 @@ describe("DeterministicStyleSections", () => {
 
     it("writes the preferred short form, which the rule now reads", () => {
       const { onChange } = renderSections(CAPABLE);
-      fireEvent.change(screen.getByLabelText(/Preferred short form/), {
+      fireEvent.change(screen.getByLabelText(/Preferred short form/, CONTROL), {
         target: { value: "for example: e.g." },
       });
 
@@ -742,7 +581,7 @@ describe("DeterministicStyleSections", () => {
 
     it("reports a malformed abbreviation line in the field's own vocabulary", () => {
       renderSections(CAPABLE);
-      fireEvent.change(screen.getByLabelText(/Preferred short form/), {
+      fireEvent.change(screen.getByLabelText(/Preferred short form/, CONTROL), {
         target: { value: "for example" },
       });
 
@@ -782,7 +621,7 @@ describe("DeterministicStyleSections", () => {
 
     it("writes the banned variant list", () => {
       const { onChange } = renderSections(CAPABLE);
-      fireEvent.change(screen.getByLabelText(/Forms that must never appear/), {
+      fireEvent.change(screen.getByLabelText(/Forms that must never appear/, CONTROL), {
         target: { value: "etc.\nNB" },
       });
 
@@ -801,12 +640,12 @@ describe("DeterministicStyleSections", () => {
 
     it("writes the proper-noun and prohibited-capital lists", () => {
       const { onChange } = renderSections(CAPABLE);
-      fireEvent.change(screen.getByLabelText(/Proper nouns/), {
+      fireEvent.change(screen.getByLabelText(/Proper nouns/, CONTROL), {
         target: { value: "ToneForge" },
       });
       expect(lastProfile(onChange).language.capitalisation.properNouns).toEqual(["ToneForge"]);
 
-      fireEvent.change(screen.getByLabelText(/must never be capitalised/), {
+      fireEvent.change(screen.getByLabelText(/must never be capitalised/, CONTROL), {
         target: { value: "programme" },
       });
       expect(lastProfile(onChange).language.capitalisation.prohibitedCapitalised).toEqual([
@@ -893,26 +732,6 @@ describe("DeterministicStyleSections", () => {
 
       await selectDropdownOption(/How large amounts are written/, /4\.2m/);
       expect(lastProfile(onChange).language.currency.magnitude).toBe("millions");
-    });
-
-    it("puts the separators in Typography, not in Language, because typography owns both", () => {
-      /*
-       * Rewritten rather than deleted. It used to assert the separators were
-       * *nowhere on the page*, which was true while the controls lived in a
-       * separate panel and the section below was a summary. They are now here,
-       * under Typography — so the claim that still matters is that Language does
-       * not also offer them. Asserting absence everywhere would have quietly
-       * forbidden the fix; asserting absence in one section pins the ownership.
-       */
-      renderSections(CAPABLE);
-      const language = screen.getByRole("button", { name: "Language" });
-      const languagePanel = panelOf(language);
-      expect(languagePanel).not.toBeNull();
-      expect(within(languagePanel!).queryByLabelText("Decimal separator")).toBeNull();
-      expect(within(languagePanel!).queryByLabelText("Thousands separator")).toBeNull();
-      // And they are reachable, under Typography.
-      expect(screen.getByLabelText("Decimal separator")).toBeInTheDocument();
-      expect(screen.getByLabelText("Thousands separator")).toBeInTheDocument();
     });
 
     it("no longer claims the separators have no control anywhere", () => {
@@ -1007,7 +826,7 @@ describe("DeterministicStyleSections", () => {
       flagTabs: "Compare tabs against the document",
       nonBreakingSpace: "A non-breaking space is",
       normaliseWhitespace: "Compare runs of spaces against the document",
-      slashSpacing: "Around a solidus",
+      slashSpacing: "Around a slash (/)",
       singleQuotes: "Single quotes",
       spaceAfterHyphen: "Compare spaces inside a hyphenated compound against the document",
       spaceBeforeParenthesis: "Compare a space before an opening bracket against the document",
@@ -1030,14 +849,14 @@ describe("DeterministicStyleSections", () => {
     it("finds that control on the page for every field", () => {
       renderSections(CAPABLE);
       Object.values(OWNED).forEach((label) => {
-        expect(screen.getByLabelText(label)).toBeInTheDocument();
+        expect(screen.getByLabelText(label, CONTROL)).toBeInTheDocument();
       });
     });
 
     it("has exactly one control per field, so nothing is edited from two places", () => {
       renderSections(CAPABLE);
       Object.entries(OWNED).forEach(([field, label]) => {
-        expect({ field, matches: screen.getAllByLabelText(label) }).toEqual({
+        expect({ field, matches: screen.getAllByLabelText(label, CONTROL) }).toEqual({
           field,
           matches: [expect.anything()],
         });
@@ -1071,7 +890,7 @@ describe("DeterministicStyleSections", () => {
       await selectDropdownOption("A non-breaking space is", /preserve/i);
       expect(last(onChange).typography.nonBreakingSpace).toBe("preserve");
 
-      await selectDropdownOption("Around a solidus", /spaced/i);
+      await selectDropdownOption("Around a slash (/)", /spaced/i);
       expect(last(onChange).typography.slashSpacing).toBe("spaced");
 
       fireEvent.click(

@@ -1,4 +1,4 @@
-/** Saving or switching the style profile keeps the user on the profile page. */
+/** Starting or switching a profile keeps the user on the Profile page. */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -30,38 +30,41 @@ function seed(name: string): string {
   return profile.id;
 }
 
-describe("the style profile page", () => {
+describe("the Profile page in the pane", () => {
   beforeEach(() => {
     window.localStorage.clear();
     __resetPersistedStore();
   });
 
-  it("stays open after the first save, shows it and says it once", async () => {
+  it("goes from no profile to a working one in a press, and says so", async () => {
     render(<PaneRouter initialPage="profile" />);
-    const name = await screen.findByLabelText(/Profile name/, {}, LAZY_PAGE);
-    await userEvent.clear(name);
-    await userEvent.type(name, "House");
-    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "UK expert report" }, LAZY_PAGE),
+    );
 
-    expect(loadState().activeProfileId).not.toBeNull();
-    expect(await screen.findByTestId("profile-editor-success")).toHaveTextContent("Profile saved.");
-    expect(screen.getByLabelText(/Profile name/)).toHaveValue("House");
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Profile saved."));
+    expect(await screen.findByRole("combobox", { name: "Profile in use" })).toHaveTextContent(
+      "UK expert report",
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("UK expert report is in use."),
+    );
+    // The button that was pressed has gone, so focus is put on what replaced it.
+    await waitFor(() => expect(document.body).not.toHaveFocus());
   });
 
-  it("stays open when another saved profile is chosen", async () => {
+  it("stays open when another profile is chosen, and changes that one only", async () => {
     setActiveProfile(seed("First"));
     seed("Second");
     render(<PaneRouter initialPage="profile" />);
-    await userEvent.click(
-      await screen.findByRole("combobox", { name: /Saved profiles/ }, LAZY_PAGE),
-    );
-    await userEvent.click(await screen.findByRole("option", { name: /^Second/ }));
+    const picker = await screen.findByRole("combobox", { name: "Profile in use" }, LAZY_PAGE);
+    await userEvent.click(picker);
+    await userEvent.click(await screen.findByRole("option", { name: "Second" }));
+    await waitFor(() => expect(picker).toHaveTextContent("Second"));
 
-    await waitFor(() => expect(screen.getByLabelText(/Profile name/)).toHaveValue("Second"));
-
-    // The revision panel moves with it, so Publish cannot reach the other profile.
-    await userEvent.click(screen.getByRole("button", { name: "Publish draft" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Spelling/ }));
+    await userEvent.click(screen.getByLabelText("English"));
+    await userEvent.click(await screen.findByRole("option", { name: "British" }));
+    await userEvent.click(screen.getByRole("button", { name: "Use now" }));
     const published = Object.values(loadState().profileRecords)
       .filter((record) => record.published.length > 0)
       .map((record) => record.name);

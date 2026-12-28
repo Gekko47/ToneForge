@@ -180,19 +180,6 @@ const dev = {
       chunks: ["runtime", "taskpane"],
       inject: "body",
     }),
-    // The second page of the ONE pane, reached by the context menu (ADR-0109).
-    new HtmlWebpackPlugin({
-      template: "./src/taskpane/semantic.html",
-      filename: "semantic.html",
-      chunks: ["runtime", "semantic"],
-      inject: "body",
-    }),
-    new HtmlWebpackPlugin({
-      template: "./src/commands/commands.html",
-      filename: "commands.html",
-      chunks: ["runtime", "commands"],
-      inject: "body",
-    }),
     // Test-only page, emitted only by this development config (ADR-0159 Phase 4).
     new HtmlWebpackPlugin({
       template: "./tests/host/host-smoke.html",

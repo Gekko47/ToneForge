@@ -6,20 +6,19 @@
  * apart again.
  */
 export const CONTROL_LABEL = {
-  generalLlm: "General LLM",
-  consistencyDecisionLlm: "Consistency decision LLM",
-  connectOpenRouter: "Connect OpenRouter",
+  aiConnection: "AI connection",
+  secondModel: "Second AI model",
   acceptFinding: "Accept",
   acceptAllOfType: "Accept all of this type",
   model: "Model",
-  allowSemanticAnalysis: "Allow semantic analysis",
+  allowSelection: "Allow Selection",
 } as const;
 
 export const REMEDY_PATH = {
-  generalProvider: `LLM Settings → ${CONTROL_LABEL.generalLlm} → ${CONTROL_LABEL.connectOpenRouter}`,
-  decisionProvider: `LLM Settings → ${CONTROL_LABEL.consistencyDecisionLlm} → ${CONTROL_LABEL.connectOpenRouter}`,
-  decisionModel: `LLM Settings → ${CONTROL_LABEL.consistencyDecisionLlm} → ${CONTROL_LABEL.model}`,
-  acceptFindings: `Deterministic Review → Findings → ${CONTROL_LABEL.acceptFinding} on each finding you want applied`,
-  acceptFindingsControl: `Deterministic Review → Findings → ${CONTROL_LABEL.acceptFinding}`,
-  semanticConsent: `LLM Settings → AI features → ${CONTROL_LABEL.allowSemanticAnalysis}`,
+  generalProvider: `Settings → AI → ${CONTROL_LABEL.aiConnection}`,
+  decisionProvider: `Settings → AI → ${CONTROL_LABEL.secondModel}`,
+  decisionModel: `Settings → AI → ${CONTROL_LABEL.secondModel} → ${CONTROL_LABEL.model}`,
+  acceptFindings: `Full review → ${CONTROL_LABEL.acceptFinding} on each finding you want applied`,
+  acceptFindingsControl: `Full review → ${CONTROL_LABEL.acceptFinding}`,
+  semanticConsent: `Selection → ${CONTROL_LABEL.allowSelection}`,
 } as const;

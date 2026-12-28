@@ -71,8 +71,7 @@ export interface ApplyReadinessInput {
 export function applyReadiness(input: ApplyReadinessInput): ApplyReadiness {
   if (!input.trackedEditingEnabled) {
     return {
-      reason:
-        "Tracked editing is disabled, so no change can be applied. Enable it in Settings; preview and review stay available.",
+      reason: "Changes are switched off. Turn them on in Settings, General.",
       verdict: "trackedEditingOff",
       probePendingOnly: false,
     };
@@ -92,7 +91,7 @@ export function applyReadiness(input: ApplyReadinessInput): ApplyReadiness {
   if (!capabilities.supportsRevisions) {
     return {
       reason:
-        "This host lacks revision support, so Apply is blocked; preview and review stay available.",
+        "This version of Word cannot track changes, so ToneForge will not change the document.",
       verdict: "noRevisionSupport",
       probePendingOnly: false,
     };
@@ -110,7 +109,7 @@ export function applyReadiness(input: ApplyReadinessInput): ApplyReadiness {
       ),
     ];
     return {
-      reason: `This host cannot ${operations.join(", ")}; re-run the preview.`,
+      reason: `This version of Word cannot ${operations.join(", ")}. Make the change in Word.`,
       verdict: "unsupportedOperations",
       probePendingOnly: false,
     };
@@ -132,14 +131,13 @@ export function hostReadinessMessage(input: {
   if (!input.trackedEditingEnabled) {
     return {
       verdict: "blocked",
-      message:
-        "Tracked editing is off, so ToneForge can scan and preview but cannot change this document.",
+      message: "ToneForge can check this document but not change it.",
     };
   }
   if (input.capabilities === null) {
     return {
       verdict: "pending",
-      message: "Checking whether this Word host can apply tracked changes…",
+      message: "Checking whether this version of Word can track changes…",
     };
   }
   if (!input.capabilities.supportsRevisions) {

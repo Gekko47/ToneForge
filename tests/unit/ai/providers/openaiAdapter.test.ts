@@ -313,7 +313,7 @@ describe("createOpenAiConnection", () => {
   it("builds a deployment-managed OpenAI record", () => {
     const record = createOpenAiConnection("conn_1");
     expect(record.provider).toBe("openai");
-    expect(record.authMode).toBe("deploymentManaged");
+    expect(record.authMode).toBe("brokerApiKey");
     expect(record.status).toBe("connected");
   });
 

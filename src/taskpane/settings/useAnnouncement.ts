@@ -3,6 +3,8 @@ import React from "react";
 export interface AnnouncementController {
   /** The most recent settled announcement, or null when there is nothing to say. */
   message: string | null;
+  /** Counts settled announcements, so the same words said twice are two events. */
+  sequence: number;
   /** Queue a message; a pending earlier message is replaced rather than stacked. */
   announce: (message: string, owner?: object) => void;
   /** Cancel the pending timer only when `owner` still owns it; the settled message stays. */
@@ -21,6 +23,7 @@ export interface AnnouncementController {
  */
 export function useAnnouncement(delayMs = 400): AnnouncementController {
   const [message, setMessage] = React.useState<string | null>(null);
+  const [sequence, setSequence] = React.useState(0);
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingOwner = React.useRef<object | null>(null);
 
@@ -50,6 +53,7 @@ export function useAnnouncement(delayMs = 400): AnnouncementController {
         timer.current = null;
         pendingOwner.current = null;
         setMessage(next);
+        setSequence((value) => value + 1);
       }, delayMs);
     },
     [delayMs],
@@ -58,8 +62,8 @@ export function useAnnouncement(delayMs = 400): AnnouncementController {
   React.useEffect(() => clear, [clear]);
 
   return React.useMemo(
-    () => ({ message, announce, cancelPending, clear }),
-    [message, announce, cancelPending, clear],
+    () => ({ message, sequence, announce, cancelPending, clear }),
+    [message, sequence, announce, cancelPending, clear],
   );
 }
 

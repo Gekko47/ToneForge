@@ -55,8 +55,6 @@ vi.mock("../../../../src/reformat/semanticApply", () => ({
 
 vi.mock("../../../../src/core/state/persistence", () => ({
   loadState: () => mocks.state as never,
-  loadSemanticProfileRecord: (id: string) =>
-    (mocks.state["semanticProfileRecords"] as Record<string, unknown>)[id] ?? null,
   loadProfileRecord: () => null,
   saveSemanticReviewOutcome: mocks.saveSemanticReviewOutcome,
 }));
@@ -159,8 +157,9 @@ function semanticState(semanticOptIn = true): Record<string, unknown> {
       semanticOptIn,
     },
     providerConnections: [],
-    activeSemanticProfileId: PROFILE_ID,
-    semanticProfileRecords: {
+    activeProfileId: PROFILE_ID,
+    governanceProfiles: {},
+    profileRecords: {
       [PROFILE_ID]: createRecord(
         PROFILE_ID,
         "Learned semantic style",
@@ -177,7 +176,6 @@ mocks.state = semanticState();
 function pageElement(overrides: Record<string, unknown> = {}) {
   return (
     <SemanticReview
-      onBack={() => undefined}
       onOpenSettings={() => undefined}
       onOpenSemanticStyle={() => undefined}
       session={null}

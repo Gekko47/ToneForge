@@ -38,6 +38,46 @@ export function effectivePurpose(role: LlmRole, purpose: LlmPurpose | undefined)
   return purpose ?? DEFAULT_ROLE_PURPOSE[role];
 }
 
+/** How the role's model is reached: its kind, and the one company allowed to run it. */
+export function modelRouting(binding: LlmRoleBinding | undefined): {
+  modelKind?: "decisions";
+  modelHost?: string;
+} {
+  return {
+    ...(binding?.modelKind === undefined ? {} : { modelKind: binding.modelKind }),
+    ...(binding?.modelHost === undefined ? {} : { modelHost: binding.modelHost }),
+  };
+}
+
+/**
+ * The binding with another model, or with none for the provider's default.
+ *
+ * The chosen company belongs to the model it was chosen for, so it goes with it.
+ */
+export function withModel(
+  binding: LlmRoleBinding,
+  model: string,
+  modelKind?: "decisions",
+): LlmRoleBinding {
+  const { selectedModel: previous, modelKind: _kind, modelHost, ...rest } = binding;
+  const selectedModel = model.trim();
+  return {
+    ...rest,
+    ...(selectedModel.length > 0 ? { selectedModel } : {}),
+    ...(modelKind === undefined ? {} : { modelKind }),
+    ...(modelHost !== undefined && selectedModel === previous ? { modelHost } : {}),
+  };
+}
+
+/** The binding with its text limited to one company, or to none in particular. */
+export function withModelHost(
+  binding: LlmRoleBinding,
+  modelHost: string | undefined,
+): LlmRoleBinding {
+  const { modelHost: _previous, ...rest } = binding;
+  return modelHost === undefined ? rest : { ...rest, modelHost };
+}
+
 /**
  * Whether a purpose is valid for a role.
  *

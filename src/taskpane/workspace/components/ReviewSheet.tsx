@@ -6,6 +6,7 @@
  */
 import React, { useEffect, useRef } from "react";
 import { Badge, Button, makeStyles, tokens } from "@fluentui/react-components";
+import { IconButton } from "../../components/common/IconButton";
 import { toneForgeIcons } from "../../theme/icons";
 import type { ReviewItem } from "../reviewItem";
 import { ENGINE_LABELS } from "../statuses";
@@ -98,16 +99,14 @@ export default function ReviewSheet({
       focusKey={item.key}
       headerEnd={
         <>
-          <Button
-            appearance="subtle"
-            aria-label="Previous finding"
+          <IconButton
+            name="Previous finding"
             icon={<Previous aria-hidden="true" />}
             disabled={onPrevious === undefined}
             onClick={onPrevious}
           />
-          <Button
-            appearance="subtle"
-            aria-label="Next finding"
+          <IconButton
+            name="Next finding"
             icon={<Next aria-hidden="true" />}
             disabled={onNext === undefined}
             onClick={onNext}

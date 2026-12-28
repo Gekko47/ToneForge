@@ -16,7 +16,7 @@ vi.mock("../../../../src/reformat", () => ({
 }));
 
 function switchControl(): HTMLElement {
-  return screen.getByRole("switch", { name: /tracked changes/i });
+  return screen.getByRole("switch", { name: /let toneforge change the document/i });
 }
 
 async function setup(): Promise<ReturnType<typeof userEvent.setup>> {
@@ -61,11 +61,9 @@ describe("TrackedEditingSettingsSection", () => {
     await waitFor(() => {
       expect(switchControl()).not.toBeChecked();
     });
-    expect(screen.getByText(/does not expose the revision capability/i)).toBeInTheDocument();
+    expect(screen.getByText(/so changes stay off/i)).toBeInTheDocument();
     await waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent(
-        /does not expose the revision capability/i,
-      ),
+      expect(screen.getByRole("status")).toHaveTextContent(/so changes stay off/i),
     );
   });
 

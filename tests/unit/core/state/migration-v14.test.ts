@@ -113,12 +113,12 @@ function outcome(
 describe("migration v13 to v14", () => {
   it("lands on the current version", () => {
     expect(migrate(v13()).version).toBe(CURRENT_STATE_VERSION);
-    expect(CURRENT_STATE_VERSION).toBe(17);
+    expect(CURRENT_STATE_VERSION).toBe(18);
   });
 
   it("upgrades a V1 semantic block on a semantic record", () => {
     const result = migrate(v13({ semanticProfileRecords: { [PROFILE_ID]: semanticRecord() } }));
-    const semantic = result.semanticProfileRecords[PROFILE_ID]?.draft?.semantic;
+    const semantic = result.profileRecords[PROFILE_ID]?.draft?.semantic;
 
     expect(semantic?.formality.score).toBe(72);
     expect(semantic?.sentenceArchitecture.targetWords).toBe(31);
@@ -130,7 +130,7 @@ describe("migration v13 to v14", () => {
     // A record whose published version and revision trail still hold V1 would
     // restore-as-draft into a profile the engine cannot reason about.
     const result = migrate(v13({ semanticProfileRecords: { [PROFILE_ID]: semanticRecord() } }));
-    const record = result.semanticProfileRecords[PROFILE_ID];
+    const record = result.profileRecords[PROFILE_ID];
     if (!record) throw new Error("expected the semantic record to migrate");
 
     expect(record.draft?.semantic.formality.score).toBe(72);
@@ -215,8 +215,8 @@ describe("migration v13 to v14", () => {
         },
       }),
     );
-    expect(result.semanticProfileRecords[PROFILE_ID]).toBeDefined();
-    expect(result.semanticProfileRecords[good]).toBeUndefined();
+    expect(result.profileRecords[PROFILE_ID]).toBeDefined();
+    expect(result.profileRecords[good]).toBeUndefined();
   });
 
   it("rejects an outcome whose profile revision is not a real revision", () => {

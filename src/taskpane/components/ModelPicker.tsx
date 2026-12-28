@@ -1,21 +1,54 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useShellAnnouncementOnChange } from "../shell/announcementContext";
-import { Button, Combobox, Field, Input, MessageBar, Option } from "@fluentui/react-components";
+import { Button, Combobox, Field, Input, Option, OptionGroup } from "@fluentui/react-components";
 import { createProviderGatewayClient, GatewayError, SessionTokenStore } from "../../ai/gateway";
 import { resolveCatalogStatus } from "../../ai/gateway/modelCatalog";
 import { env } from "../../core/config/env";
 import type { ModelCatalog, ProviderConnection, ProviderId } from "../../core/domain/index";
 import { logger } from "../../shared/utils/logger";
-import { buildModelOptions } from "../settings/settingsModel";
+import {
+  answersOnlyQuestions,
+  cannotKeepFormat,
+  isTestedModel,
+  buildModelOptions,
+  type ModelDropdownOption,
+} from "../settings/settingsModel";
+import { Notice } from "./common/Notice";
+
+/** How each company writes a model's name, for a person who has to type one. */
+const EXAMPLE_MODEL: Record<ProviderId, string> = {
+  openrouter: "openai/gpt-oss-120b",
+  openai: "gpt-6-luna",
+  anthropic: "claude-opus-5-6",
+  mock: "",
+};
 
 export interface ModelPickerProps {
   provider: ProviderId;
   value: string;
-  onChange: (modelId: string) => void;
+  /** `modelKind` is known only for a model in the provider's list. */
+  onChange: (modelId: string, modelKind?: "decisions") => void;
+  /** Whether a model that only answers set questions can be used here. */
+  acceptsDecisionModels?: boolean;
   /** The connection to fetch the model catalog for. */
   connection: ProviderConnection | undefined;
   /** The gateway origin to use for model fetching. */
   gatewayOrigin: string;
+}
+
+function asOptions(options: ModelDropdownOption[]): React.ReactNode {
+  return options.map((option) => (
+    <Option key={option.key} value={option.key} title={option.detail}>
+      {option.text}
+    </Option>
+  ));
+}
+
+/** Nothing at all when the group is empty. */
+function asGroup(label: string, options: ModelDropdownOption[]): React.ReactNode {
+  return options.length === 0 ? null : (
+    <OptionGroup label={label}>{asOptions(options)}</OptionGroup>
+  );
 }
 
 /**
@@ -57,6 +90,7 @@ export default function ModelPicker({
   provider,
   value,
   onChange,
+  acceptsDecisionModels = false,
   connection,
   gatewayOrigin,
 }: ModelPickerProps): React.ReactNode {
@@ -158,24 +192,36 @@ export default function ModelPicker({
   useShellAnnouncementOnChange(
     status === "stale" ? "The model list is out of date. Refresh it before choosing." : null,
   );
-  const options = catalog === null ? [] : buildModelOptions(catalog.models);
+  const isDecisionModel = (id: string): boolean =>
+    catalog?.models.some((model) => model.id === id && answersOnlyQuestions(model)) === true;
+  const options = buildModelOptions(
+    (catalog?.models ?? []).filter(
+      (model) => acceptsDecisionModels || !answersOnlyQuestions(model),
+    ),
+  );
+  const choose = (id: string): void => {
+    if (isDecisionModel(id.trim())) onChange(id, "decisions");
+    else onChange(id);
+  };
+  const isTested = ({ key }: ModelDropdownOption): boolean => isTestedModel(provider, key);
+  const chosen = catalog?.models.find(({ id }) => id === value.trim());
   const showList = catalog !== null && options.length > 0;
 
   if (provider === "mock") {
     return (
       <p className="tf-sub" data-testid="model-picker-na">
-        The offline stub answers every request itself and has no model to select.
+        The offline test model has nothing to choose.
       </p>
     );
   }
 
   if (connection === undefined) {
     return (
-      <Field label="Model" hint="Blank uses the default; no active connection, so no model list.">
+      <Field label="Model" hint="Type the model name.">
         <Input
           value={value}
           onChange={(_event, data) => onChange(data.value)}
-          placeholder="gpt-4o-mini"
+          placeholder={EXAMPLE_MODEL[provider]}
         />
       </Field>
     );
@@ -185,23 +231,20 @@ export default function ModelPicker({
     return (
       <div data-testid="model-picker-manual">
         {unknownConnection ? (
-          <MessageBar intent="warning">
-            The gateway no longer knows this connection. Disconnect and connect again to
-            re-establish it.
-          </MessageBar>
+          <Notice intent="warning">
+            This connection has expired. Disconnect, then connect again.
+          </Notice>
         ) : null}
         <Field
           label="Model"
           hint={
-            status === "loading"
-              ? "Loading the models this connection can use…"
-              : "Enter a model id manually; no model list returned."
+            status === "loading" ? "Loading models…" : "No list was returned. Type the model name."
           }
         >
           <Input
             value={value}
             onChange={(_event, data) => onChange(data.value)}
-            placeholder="gpt-4o-mini"
+            placeholder={EXAMPLE_MODEL[provider]}
           />
         </Field>
         <div className="tf-settings-actions">
@@ -236,22 +279,52 @@ export default function ModelPicker({
           placeholder="Select or type a model"
           onChange={(event) => {
             const target = event.target as HTMLInputElement;
-            onChange(target.value);
+            choose(target.value);
           }}
           onOptionSelect={(_event, data) => {
-            if (data.optionValue) onChange(data.optionValue);
+            if (data.optionValue) choose(data.optionValue);
           }}
         >
-          {filtered.map((option) => (
-            <Option key={option.key} value={option.key} title={option.detail}>
-              {option.text}
-            </Option>
-          ))}
+          {acceptsDecisionModels ? (
+            <>
+              {asGroup("Tested with ToneForge", filtered.filter(isTested))}
+              {asGroup(
+                "Decision models",
+                filtered.filter((option) => isDecisionModel(option.key) && !isTested(option)),
+              )}
+              {asGroup(
+                "Other models",
+                filtered.filter((option) => !isDecisionModel(option.key) && !isTested(option)),
+              )}
+            </>
+          ) : filtered.some(isTested) ? (
+            <>
+              {asGroup("Tested with ToneForge", filtered.filter(isTested))}
+              {asGroup(
+                "Other models",
+                filtered.filter((option) => !isTested(option)),
+              )}
+            </>
+          ) : (
+            asOptions(filtered)
+          )}
         </Combobox>
       </Field>
+      {!acceptsDecisionModels && isDecisionModel(value.trim()) ? (
+        <Notice intent="warning">
+          This model only answers set questions. Choose another here, or use it as the second model.
+        </Notice>
+      ) : null}
+      {chosen !== undefined && cannotKeepFormat(provider, chosen) ? (
+        <Notice intent="warning">
+          This model cannot promise answers in the form ToneForge reads. Choose another.
+        </Notice>
+      ) : null}
       {filtered.length === 0 ? <p className="tf-sub">No models match your search.</p> : null}
       <p className="tf-settings-note">
-        {options.length} model(s) available; blank uses the default.
+        {value.trim().length === 0
+          ? `Choose one of ${options.length} before you review.`
+          : `${options.length} available.`}
       </p>
       <div className="tf-settings-actions">
         <Button onClick={() => void refresh()} disabled={loading}>
@@ -259,9 +332,7 @@ export default function ModelPicker({
         </Button>
       </div>
       {status === "stale" ? (
-        <MessageBar intent="warning">
-          The model list is out of date. Refresh it before choosing.
-        </MessageBar>
+        <Notice intent="warning">The model list is out of date. Refresh it before choosing.</Notice>
       ) : null}
     </div>
   );

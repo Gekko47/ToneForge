@@ -9,8 +9,7 @@
  * `shared/utils` (see docs/architecture.md and ADR-0006).
  */
 
-import { v4 as uuidv4 } from "uuid";
-import type { Finding, Range, Severity } from "../core/domain/Finding";
+import type { Finding } from "../core/domain/Finding";
 import type { TypographyRules } from "../core/domain/StyleProfile";
 import {
   ELLIPSIS,
@@ -29,40 +28,16 @@ import {
   isSingleQuoteMark,
   opensQuote,
 } from "../shared/utils/quoteDirection";
+import { groupsThousands, insideAddress, joinsWords, listsReferences } from "../shared/utils/marks";
 import { isNumericRangeDash } from "../shared/utils/rangeContext";
+
+import { findMatches, makeFinding } from "./typographyFinding";
+import { checkCommaSpacing, checkUngroupedThousands } from "./typographySlips";
 
 export interface TypographyCheckOptions {
   text: string;
   rules: TypographyRules;
 }
-
-/**
- * Which profile field each finding category is a statement about.
- *
- * Spec §12: a finding names the profile field that produced it, and §13 groups
- * findings by that field. One entry per category rather than a `profilePath`
- * argument at each of the twenty-eight call sites, because the mapping is a
- * property of the rule rather than of any individual detection — a reader can
- * audit the whole thing in one place, and a site that forgot the field is a
- * category missing from this table rather than a silent omission.
- *
- * `typography.whitespace` and `typography.punctuation` are deliberately absent:
- * each covers several settings, and the check that produces them passes the
- * specific field explicitly. A single path for either would claim a finding came
- * from `typography.normaliseWhitespace` when the profile's
- * `typography.flagTabs` is what fired, and grouping on that key would put a tab
- * in the same batch as a doubled space.
- */
-const CATEGORY_PROFILE_PATHS: Readonly<Record<string, string>> = {
-  "typography.emDash": "typography.emDash",
-  "typography.enDashSpacing": "typography.enDashSpacing",
-  "typography.doubleQuotes": "typography.doubleQuotes",
-  "typography.singleQuotes": "typography.singleQuotes",
-  "typography.apostrophes": "typography.apostrophes",
-  "typography.decimalSeparator": "typography.decimalSeparator",
-  "typography.thousandsSeparator": "typography.thousandsSeparator",
-  "typography.ellipsis": "typography.ellipsis",
-};
 
 /**
  * Scan text against typography preferences and return deterministic findings.
@@ -81,80 +56,13 @@ export function findTypographyIssues(options: TypographyCheckOptions): Finding[]
   findings.push(...checkEllipsis(text, rules));
   findings.push(...checkDecimalSeparator(text, rules));
   findings.push(...checkThousandsSeparator(text, rules));
+  findings.push(...checkUngroupedThousands(text, rules));
   findings.push(...checkWhitespace(text, rules));
+  findings.push(...checkCommaSpacing(text, rules));
   findings.push(...checkSlashSpacing(text, rules));
   findings.push(...checkSpaceBeforeParenthesis(text, rules));
   findings.push(...checkSpaceAfterHyphen(text, rules));
   return findings;
-}
-
-/** Find all matches of a global regex with their character offsets. */
-function findMatches(text: string, regex: RegExp): { start: number; end: number }[] {
-  const results: { start: number; end: number }[] = [];
-  [...text.matchAll(regex)].forEach((m) => {
-    const index = m.index;
-    const matched = m[0];
-    if (index === undefined || matched === undefined) return;
-    results.push({ start: index, end: index + matched.length });
-  });
-  return results;
-}
-
-function makeFinding(params: {
-  category: string;
-  range: Range;
-  message: string;
-  severity: Severity;
-  evidence: string;
-  expected?: string;
-  /** Overrides the table, for the categories that cover several settings. */
-  profilePath?: string;
-}): Finding {
-  const profilePath = params.profilePath ?? CATEGORY_PROFILE_PATHS[params.category];
-  if (profilePath === undefined) {
-    /*
-     * Thrown rather than defaulted.
-     *
-     * The alternative is a finding with no declared origin, which the engine
-     * accepts and the §11 audit cannot see past: it groups on the category, the
-     * UI cannot say which setting fired, and the failure is a report that looks
-     * complete. A missing table entry is a coding error and belongs at the point
-     * it is made.
-     */
-    throw new Error(`typography: no profile field declared for category "${params.category}"`);
-  }
-  return {
-    id: uuidv4(),
-    kind: "deterministic",
-    category: params.category,
-    range: params.range,
-    message: params.message,
-    severity: params.severity,
-    evidence: params.evidence,
-    confidence: 1,
-    ruleId: params.category,
-    nodeIds: [],
-    source: "deterministic",
-    risk: "none",
-    reversible: true,
-    status: "new",
-    actual: params.evidence,
-    ...(params.expected === undefined ? {} : { expected: params.expected }),
-    precondition: { kind: "text", expectedText: params.evidence },
-    deterministic: {
-      profilePath,
-      actual: params.evidence,
-      ...(params.expected === undefined ? {} : { expected: params.expected }),
-      // One key per profile field: every occurrence of an em-dash finding wants
-      // the same replacement, so a group is exactly "this setting, everywhere".
-      occurrenceGroupKey: profilePath,
-      safeBatchKey: profilePath,
-      // Typography corrections are character substitutions the profile asked for
-      // by name, so one is never structurally ambiguous. This is the assertion
-      // §13 requires before `Approve all` may be offered at all.
-      correctionAvailable: true,
-    },
-  };
 }
 
 /**
@@ -182,7 +90,8 @@ function checkEmDash(text: string, rules: TypographyRules): Finding[] {
   const findings: Finding[] = [];
 
   if (rules.emDash === "em") {
-    findMatches(text, /--/g).forEach((m) => {
+    findMatches(text, /(?<!-)--(?!-)/g).forEach((m) => {
+      if (insideAddress(text, m.start)) return;
       findings.push(
         makeFinding({
           category: "typography.emDash",
@@ -227,7 +136,7 @@ function checkEnDashSpacing(text: string, rules: TypographyRules): Finding[] {
   const enDashMatches = findMatches(text, new RegExp(EN_DASH, "g"));
 
   enDashMatches.forEach((m) => {
-    if (isNumericRangeDash(text, m.start, m.end)) return;
+    if (isNumericRangeDash(text, m.start, m.end) || joinsWords(text, m.start, m.end)) return;
     const before = m.start > 0 ? (text[m.start - 1] ?? "") : "";
     const after = m.end < text.length ? (text[m.end] ?? "") : "";
     const hasSpaceBefore = before.length > 0 && /\s/.test(before);
@@ -424,7 +333,7 @@ function checkDecimalSeparator(text: string, rules: TypographyRules): Finding[] 
     const separatorIndex = m.start + 1;
     const separator = text.charAt(separatorIndex);
     if (separator === undefined) return;
-    if (isThousandsGroupMark(text, separatorIndex)) return;
+    if (isThousandsGroupMark(text, separatorIndex) || listsReferences(text, separatorIndex)) return;
     findings.push(
       makeFinding({
         category: "typography.decimalSeparator",
@@ -449,7 +358,7 @@ function checkThousandsSeparator(text: string, rules: TypographyRules): Finding[
   const isDecimal = (m: { start: number }): boolean => text[m.start] === decimalChar;
   if (rules.thousandsSeparator === "none") {
     findMatches(text, /(?<=\d)[,.\u00a0\u202f](?=\d{3}(?!\d))/g).forEach((m) => {
-      if (isDecimal(m)) return;
+      if (isDecimal(m) || !groupsThousands(text, m.start)) return;
       findings.push(
         makeFinding({
           category: "typography.thousandsSeparator",
@@ -467,9 +376,7 @@ function checkThousandsSeparator(text: string, rules: TypographyRules): Finding[
   const wrongPattern = rules.thousandsSeparator === "comma" ? /[.\u00a0\u202f ]/g : /,/g;
   findMatches(text, wrongPattern).forEach((m) => {
     if (isDecimal(m)) return;
-    const before = m.start > 0 ? text[m.start - 1] : "";
-    const after = text.slice(m.end, m.end + 3);
-    if (before === undefined || !/\d/.test(before) || !/^\d{3}(?!\d)/.test(after)) return;
+    if (!groupsThousands(text, m.start)) return;
     findings.push(
       makeFinding({
         category: "typography.thousandsSeparator",
@@ -491,7 +398,7 @@ function checkEllipsis(text: string, rules: TypographyRules): Finding[] {
   const findings: Finding[] = [];
 
   if (rules.ellipsis === "ellipsis") {
-    findMatches(text, /\.\.\.|\. \. \./g).forEach((m) => {
+    findMatches(text, /(?<!\.\s?)(?:\.\.\.|\. \. \.)(?!\s?\.\s?\.)/g).forEach((m) => {
       findings.push(
         makeFinding({
           category: "typography.ellipsis",

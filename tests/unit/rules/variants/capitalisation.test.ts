@@ -132,9 +132,9 @@ describe("defined-term capitalisation", () => {
 });
 
 describe("recurring single-token terms", () => {
-  it("reports possible inconsistency when both casings occur at least twice mid-sentence", () => {
+  it('reports a noun written both ways after "the"', () => {
     const findings = run(
-      "Check the widget now. Review the widget again. Choose Widget today. Select Widget tomorrow. Use Widget today.",
+      "Check the widget now. Review the widget again. Choose the Widget today. Select the Widget tomorrow. Use the Widget today.",
     );
     expect(findings).toHaveLength(2);
     expect(findings.every((finding) => finding.actual === "widget")).toBe(true);
@@ -149,8 +149,17 @@ describe("recurring single-token terms", () => {
     expect(findings[0]?.expected).toBeUndefined();
   });
 
-  it("stays silent below the two-of-each threshold and when one casing is sentence-initial", () => {
-    expect(run("Check the widget now. Review the widget again. Choose Widget today.")).toEqual([]);
+  it.each([
+    "Check the widget now. Review the widget again. Choose Widget today. Buy Widget tomorrow.",
+    "It is in the building. The Building Safety Act and the Building Regulations 2010 apply. See the building.",
+    "See the phase described. In the Phase 2 report and the Phase 3 report the phase is named.",
+    "The court sat. He asked the court. He asked the Court of Appeal. He told the Court of Appeal.",
+    "She paid the costs. THE COSTS OF THE CLAIM. She asked for the costs again.",
+  ])("does not read a longer name, a number or a line of capitals as a slip: %s", (text) => {
+    expect(run(text)).toEqual([]);
+  });
+
+  it("stays silent when one casing only opens sentences", () => {
     expect(
       run(
         "Widget is used here. Widget is used there. Check the widget now. Review the widget again.",
@@ -179,6 +188,20 @@ describe("acronym casing", () => {
           finding.deterministic?.groupKey === "capitalisation:acronym:nhs",
       ),
     ).toBe(true);
+  });
+
+  it("does not take a word set in capitals for an acronym", () => {
+    expect(
+      run("This is the final report. The final figures are here. See the FINAL column."),
+    ).toEqual([]);
+    expect(run("Part II applies. The point is at ii above and in Part II again.")).toEqual([]);
+  });
+
+  it("compares a defined noun only where the text means that one", () => {
+    expect(
+      run('The works (the "Project") are late. Any project may run late. A project needs care.'),
+    ).toEqual([]);
+    expect(run('The works (the "Project") are late. He left the project.')).toHaveLength(1);
   });
 
   it("reports nothing when the acronym is uniform", () => {
@@ -245,7 +268,7 @@ describe("capitalisation group cap", () => {
     const total = CAPITALISATION_GROUP_CAP + 3;
     const text = Array.from({ length: total }, (_unused, index) => {
       const term = lettersFor(index);
-      return `Item ${term} ("${term}") applies. Review ${term.toLowerCase()} now.`;
+      return `Item ${term} ("${term}") applies. Review the ${term.toLowerCase()} now.`;
     }).join("\n");
     const findings = run(text);
     expect(findings).toHaveLength(CAPITALISATION_GROUP_CAP);
@@ -258,7 +281,7 @@ describe("capitalisation group cap", () => {
 });
 
 describe("capitalisation adapter and registration", () => {
-  it("renders manual capitalisation edits and exposes the adapter scanner", () => {
+  it("writes a term in another case and leaves small words to the author", () => {
     const ruleContext = makeRuleContext({
       nodes: [makeNode('The Widget ("Widget") is used. The widget works.', 0)],
     });
@@ -272,10 +295,11 @@ describe("capitalisation adapter and registration", () => {
         text: 'The Widget ("Widget") is used. The widget works.',
         occurrence,
         targetFormId: "title",
-        expectManual: true,
       },
     ]);
     expect(problems).toEqual([]);
+    const small = { ...occurrence, text: "extension of time" };
+    expect(CAPITALISATION_ADAPTER.render(small, "title")).toHaveProperty("manual");
   });
 
   it("registers the rule, adapter, profile paths and labels", () => {

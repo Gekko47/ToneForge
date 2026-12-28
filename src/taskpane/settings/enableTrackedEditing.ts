@@ -3,9 +3,9 @@ import { prepareReformatHost, setTrackedEditingEnabled } from "../../reformat";
 import type { WordCapabilities } from "../../word/capabilityProbe";
 
 export const TRACKED_ENABLED_MESSAGE =
-  "Tracked editing is enabled. Apply still re-checks every change against this host.";
+  "Changes are on. Each one appears in Word as a tracked change.";
 export const TRACKED_UNSUPPORTED_MESSAGE =
-  "This Word host does not expose the revision capability required for tracked editing.";
+  "This version of Word cannot track ToneForge’s changes, so changes stay off.";
 
 export interface EnableTrackedEditingResult {
   readonly enabled: boolean;
@@ -33,8 +33,8 @@ export async function enableTrackedEditing(): Promise<EnableTrackedEditingResult
   } catch (error: unknown) {
     return refuse(
       error instanceof Error
-        ? `Tracked editing could not be prepared: ${error.message}`
-        : "Tracked editing could not be prepared. Check the host diagnostics and retry.",
+        ? `Word could not get ready for tracked changes: ${error.message}`
+        : "Word could not get ready for tracked changes. Try again.",
       null,
     );
   }

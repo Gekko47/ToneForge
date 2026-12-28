@@ -9,12 +9,16 @@ It finds statements in one document that cannot both be right. Users see
 **Substance**; the code says `consistency`. The map is
 `src/analysis/consistency/README.md`.
 
+Dates and sums shown under Substance do not come from here. They are the rule `figures/workedAgain`
+(`src/rules/figures/checkFigures.ts`), run with the Style scan and no model (ADR-0187).
+
 ## Flow
 
 ```text
 document → batches → extraction (model) → resolve and normalise claims
   → indices → candidates per check → local comparison → decision (model, only if ambiguous)
-  → evidence gate and confirmation → issues, coverage → report
+  → evidence gate and confirmation → issues, coverage
+  → argument: questions, reasons, assumptions (model, one kind of question) → report
 ```
 
 | To change                             | Go to                                                                                              |
@@ -28,6 +32,11 @@ document → batches → extraction (model) → resolve and normalise claims
 | Wording                               | `presentation/`, then `src/taskpane/workspace/presenters/substanceItems.ts`                        |
 | _Make this value match_               | `alignment/`, then `src/reformat/valueAlignmentApply.ts`                                           |
 | Re-check after an edit                | `recheck/`                                                                                         |
+
+The `argument/` folder (ADR-0189) is separate from checks C1–C10, except that `statedValues.ts` there supplies C2 and C3. To add a relation, give it a meaning and
+an example each way in `src/analysis/consistency/argument/relations.ts` and raise `RELATIONS_VERSION`. Let shared words choose what is asked;
+phrase lists only put likely sentences first. Say "not found" only when the whole report was read and
+answered. Its fresh wording is in `tests/fixtures/live/argument`: leave the `second-` reports as they are.
 
 ## Rules that protect the reader
 

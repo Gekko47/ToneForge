@@ -113,9 +113,9 @@ function renderPicker(props: Partial<ComponentProps<typeof ModelPicker>> = {}) {
         {...props}
         provider="openrouter"
         value={value}
-        onChange={(model) => {
-          setValue(model);
-          props.onChange?.(model);
+        onChange={(...chosen) => {
+          setValue(chosen[0]);
+          props.onChange?.(...chosen);
         }}
         connection={connection()}
         gatewayOrigin={props.gatewayOrigin ?? "/"}
@@ -135,7 +135,7 @@ describe("ModelPicker", () => {
     renderPicker();
 
     await waitFor(() => expect(screen.getByTestId("model-picker-list")).toBeInTheDocument());
-    expect(screen.getByText(/3 model\(s\) available/)).toBeInTheDocument();
+    expect(screen.getByText(/Choose one of 3/)).toBeInTheDocument();
   });
 
   it("filters the list by substring as the user types", async () => {
@@ -151,7 +151,7 @@ describe("ModelPicker", () => {
     // The note describes the connection, not the current search, so it keeps
     // reporting the full catalog while the visible options narrow.
     await waitFor(() => expect(screen.getByText(/Claude 3 Haiku/i)).toBeInTheDocument());
-    expect(screen.getByText(/3 model\(s\) available/)).toBeInTheDocument();
+    expect(screen.getByText(/3 available/)).toBeInTheDocument();
     expect(screen.queryByText(/Gemini 1\.5 Flash/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/GPT-4o mini/i)).not.toBeInTheDocument();
 
@@ -173,7 +173,7 @@ describe("ModelPicker", () => {
 
     await user.type(input, "openai/gpt-4o-mini");
     await waitFor(() => expect(screen.getByText(/GPT-4o mini/i)).toBeInTheDocument());
-    expect(screen.getByText(/3 model\(s\) available/)).toBeInTheDocument();
+    expect(screen.getByText(/3 available/)).toBeInTheDocument();
     expect(screen.queryByText(/No models match your search/i)).not.toBeInTheDocument();
   });
 
@@ -200,9 +200,9 @@ describe("ModelPicker", () => {
     renderPicker();
 
     await waitFor(() =>
-      expect(screen.getByText(/gateway no longer knows this connection/i)).toBeInTheDocument(),
+      expect(screen.getByText(/this connection has expired/i)).toBeInTheDocument(),
     );
-    expect(screen.getByText(/Disconnect and connect again/i)).toBeInTheDocument();
+    expect(screen.getByText(/Disconnect, then connect again/i)).toBeInTheDocument();
     // Manual entry stays available: a user who knows the model id is not blocked.
     expect(screen.getByTestId("model-picker-manual")).toBeInTheDocument();
   });
@@ -214,7 +214,7 @@ describe("ModelPicker", () => {
     renderPicker();
 
     await waitFor(() => expect(screen.getByTestId("model-picker-manual")).toBeInTheDocument());
-    expect(screen.queryByText(/gateway no longer knows this connection/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/this connection has expired/i)).not.toBeInTheDocument();
   });
 
   it("clears the reconnect notice once a later fetch succeeds", async () => {
@@ -223,7 +223,7 @@ describe("ModelPicker", () => {
     );
     renderPicker();
     await waitFor(() =>
-      expect(screen.getByText(/gateway no longer knows this connection/i)).toBeInTheDocument(),
+      expect(screen.getByText(/this connection has expired/i)).toBeInTheDocument(),
     );
 
     mocks.fetchModelCatalog.mockResolvedValue(catalog());
@@ -232,6 +232,90 @@ describe("ModelPicker", () => {
     await user.click(screen.getByRole("button", { name: /Load model list/i }));
 
     await waitFor(() => expect(screen.getByTestId("model-picker-list")).toBeInTheDocument());
-    expect(screen.queryByText(/gateway no longer knows this connection/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/this connection has expired/i)).not.toBeInTheDocument();
+  });
+
+  describe("tested and unsuitable models (AI-12)", () => {
+    const tested = {
+      ...catalog().models[0]!,
+      id: "openai/gpt-oss-120b",
+      displayName: "Zebra",
+    };
+    const noFormat = {
+      ...catalog().models[0]!,
+      id: "acme/free-text",
+      displayName: "Free text",
+      supportsStructuredOutput: false,
+    };
+    beforeEach(() => {
+      mocks.fetchModelCatalog.mockResolvedValue({
+        ...catalog(),
+        models: [...catalog().models, tested, noFormat],
+      });
+    });
+
+    it("puts only a model with a recorded run under Tested", async () => {
+      const { default: userEvent } = await import("@testing-library/user-event");
+      renderPicker();
+      await userEvent.click(await screen.findByRole("combobox"));
+      const [first, second] = screen.getAllByRole("group");
+      expect(first).toHaveTextContent(/^Tested with ToneForgeZebra$/);
+      expect(second).toHaveTextContent("GPT-4o mini");
+      expect(second).not.toHaveTextContent("Zebra");
+    });
+
+    it("says plainly when a model cannot keep to the form ToneForge reads", async () => {
+      const { default: userEvent } = await import("@testing-library/user-event");
+      const user = userEvent.setup();
+      renderPicker();
+      const box = await screen.findByRole("combobox");
+      await user.type(box, "openai/gpt-oss-120b");
+      expect(screen.queryByText(/cannot promise answers/)).not.toBeInTheDocument();
+      await user.clear(box);
+      await user.type(box, "acme/free-text");
+      expect(screen.getByText(/cannot promise answers/)).toBeInTheDocument();
+    });
+  });
+
+  describe("decision models", () => {
+    const jev = {
+      ...catalog().models[0]!,
+      id: "typesafe/jev",
+      displayName: "Jev",
+      outputModalities: ["decisions"],
+    };
+    beforeEach(() => {
+      mocks.fetchModelCatalog.mockResolvedValue({
+        ...catalog(),
+        models: [...catalog().models, jev],
+      });
+    });
+
+    it("are offered first for the second model, and marked when chosen", async () => {
+      const { default: userEvent } = await import("@testing-library/user-event");
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      renderPicker({ acceptsDecisionModels: true, onChange });
+      await user.click(await screen.findByRole("combobox"));
+      const groups = screen.getAllByRole("group");
+      expect(groups[0]).toHaveTextContent("Decision models");
+      expect(groups[0]).toHaveTextContent("Jev");
+      expect(groups[1]).not.toHaveTextContent("Jev");
+      await user.click(screen.getByRole("option", { name: "Jev" }));
+      expect(onChange).toHaveBeenLastCalledWith("typesafe/jev", "decisions");
+      await user.click(screen.getByRole("combobox"));
+      await user.click(await screen.findByRole("option", { name: "GPT-4o mini" }));
+      expect(onChange).toHaveBeenLastCalledWith("openai/gpt-4o-mini");
+    });
+
+    it("are not offered for the first model, and typing one says why", async () => {
+      const { default: userEvent } = await import("@testing-library/user-event");
+      const user = userEvent.setup();
+      renderPicker();
+      await user.click(await screen.findByRole("combobox"));
+      expect(screen.queryByRole("option", { name: "Jev" })).not.toBeInTheDocument();
+      await user.type(screen.getByRole("combobox"), "typesafe/jev");
+      expect(screen.getByText(/only answers set questions/)).toBeInTheDocument();
+    });
   });
 });

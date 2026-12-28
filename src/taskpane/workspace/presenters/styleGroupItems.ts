@@ -4,8 +4,8 @@
  * Each non-consistent variant group becomes one `ReviewItem` rendered through
  * `ReviewItemCard`. Counts, previews and manual edits come from the pure
  * resolution builder. A safe exact group's profile-following choice is
- * preselected and applies in one press; profile conflicts, no-dominant groups
- * and silent mixed groups preselect nothing and require a choice.
+ * preselected and applies in one press; no-dominant groups and silent mixed groups
+ * preselect nothing and require a choice.
  */
 import type { DeterministicReviewReport } from "../../../analysis/deterministic/contracts";
 import {
@@ -20,7 +20,7 @@ import type { Place } from "../place";
 import type { ReviewItem } from "../reviewItem";
 import type { ResolutionOption } from "../resolutions";
 import {
-  documentSentence,
+  groupHeadline,
   exemptSummaryFor,
   groupOccurrences,
   profileExpectationSentence,
@@ -55,8 +55,9 @@ export interface StyleGroupItemsResult {
 }
 
 function priorityFor(status: VariantGroupSummary["status"]): ReviewItem["priority"] {
-  if (status === "profile_conflict" || status === "no_dominant") return "high";
-  if (status === "mixed") return "medium";
+  // An even split breaks no rule the author set, so it is worth a look, not fixed first.
+  if (status === "profile_conflict") return "high";
+  if (status === "mixed" || status === "no_dominant") return "medium";
   return "info";
 }
 
@@ -78,14 +79,14 @@ function itemFor(
   const checked = occurrences
     .filter((occurrence) => occurrence.exempt === undefined)
     .slice(0, MAX_PASSAGES);
-  const passages = checked.map((occurrence) =>
+  const passages = checked.map((occurrence, index) =>
     spanPassage({
       role: "this",
       text: occurrence.text,
       nodeId: occurrence.nodeId,
       start: occurrence.documentStart,
       end: occurrence.documentEnd,
-      fallbackLabel: "This passage",
+      fallbackLabel: checked.length === 1 ? "This passage" : `Place ${index + 1}`,
       place: actions.place,
     }),
   );
@@ -102,7 +103,7 @@ function itemFor(
     itemClass: STYLE_GROUP_ITEM_CLASS,
     priority: priorityFor(summary.status),
     confidence: "high",
-    headline: `${summary.label}: ${documentSentence(summary).replace(/\.$/, "")}`,
+    headline: groupHeadline(summary),
     summary: summaryText,
     whyItMatters: "Consistent style helps readers trust the document.",
     passages,

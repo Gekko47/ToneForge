@@ -18,7 +18,6 @@
 import { describe, expect, it } from "vitest";
 
 import { buildDeterministicCoverage } from "../../../../src/analysis/deterministic/coverage";
-import { coverageVerdict } from "../../../../src/taskpane/coverageVerdict";
 import { acceptBlockerReason } from "../../../../src/taskpane/reviewGate";
 import { createAnalysisContext } from "../../../../src/analysis/analysisContext";
 import { createGovernanceProfile } from "../../../../src/core/domain/GovernanceProfile";
@@ -260,7 +259,6 @@ describe("coverage truthfulness (spec §9, §20, gate 12)", () => {
       const bodyBlocker = coverage.blockers.find((blocker) => blocker.scope === "body");
       expect(bodyBlocker?.cause).toBe("unsupportedByHost");
       expect(bodyBlocker?.reason).toMatch(/paragraph|body/i);
-      expect(coverageVerdict({ coverage, openFindings: 0 })).toBe("incomplete");
     }
   });
 
@@ -527,7 +525,6 @@ describe("coverage truthfulness (spec §9, §20, gate 12)", () => {
     const bodyBlocker = coverage.blockers.find((blocker) => blocker.scope === "body");
     expect(bodyBlocker?.reason).toBe("Analysis window is shorter than the complete document");
     expect(bodyBlocker?.cause).toBe("truncatedAnalysisWindow");
-    expect(coverageVerdict({ coverage, openFindings: 0 })).toBe("incomplete");
     expect(
       acceptBlockerReason({
         coverageIncomplete: !coverage.complete,
@@ -543,7 +540,6 @@ describe("coverage truthfulness (spec §9, §20, gate 12)", () => {
     });
 
     expect(coverage.complete).toBe(false);
-    expect(coverageVerdict({ coverage, openFindings: 0 })).toBe("incomplete");
   });
 
   it("keeps the truncation cause alongside another body blocker", () => {

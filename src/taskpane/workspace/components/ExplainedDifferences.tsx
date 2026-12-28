@@ -1,6 +1,7 @@
 /** Differences that were considered and not raised. Not findings. */
 import React from "react";
 import { makeStyles, tokens } from "@fluentui/react-components";
+import { readable } from "../words";
 
 const useStyles = makeStyles({
   list: {
@@ -35,7 +36,7 @@ export default function ExplainedDifferences({
           {[entry.left, entry.right].map((side, position) => (
             <p key={position} className={styles.text}>
               {side.section.length > 0 ? `${side.section}: ` : ""}
-              {side.excerpt}
+              {readable(side.excerpt)}
             </p>
           ))}
         </li>

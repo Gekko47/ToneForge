@@ -26,6 +26,7 @@ import {
   type LlmResponse,
 } from "./LlmProvider";
 import { normalizeGatewayOrigin } from "../gateway/gatewayClient";
+import { DEFAULT_REQUEST_TIMEOUT_MS, requestTimeoutMs } from "./requestTimeout";
 import { assertRetryOptions, withRetry, type RetryOptions } from "./retry";
 import { logger } from "../../shared/utils/logger";
 import { redactSensitiveText } from "../../shared/utils/redaction";
@@ -43,7 +44,6 @@ export interface GatewayAdapterOptions {
   maxRetries?: number;
 }
 
-const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_RETRIES = 2;
 
 /**
@@ -87,7 +87,7 @@ export function connectionRefusal(
 
 export abstract class GatewayRoutedAdapter implements LlmProvider {
   abstract readonly name: string;
-
+  protected readonly route: string = "chat/completions";
   protected readonly gatewayBaseUrl: string;
   protected readonly connection: ProviderConnection;
   private readonly fetchImpl: typeof fetch;
@@ -105,7 +105,7 @@ export abstract class GatewayRoutedAdapter implements LlmProvider {
     // calling it as `this.fetchImpl(...)` makes `this` the class instance,
     // which throws "Illegal invocation" in the browser.
     this.fetchImpl = opts.fetchImpl ?? fetch.bind(globalThis);
-    this.timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.timeoutMs = opts.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
     this.maxRetries = opts.maxRetries ?? DEFAULT_MAX_RETRIES;
     assertRetryOptions({ maxRetries: this.maxRetries, timeoutMs: this.timeoutMs });
   }
@@ -255,7 +255,7 @@ export abstract class GatewayRoutedAdapter implements LlmProvider {
         res = await this.fetchImpl(
           `${this.gatewayBaseUrl}/v1/connections/${encodeURIComponent(
             this.connection.connectionId,
-          )}/chat/completions`,
+          )}/${this.route}`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -353,8 +353,7 @@ export abstract class GatewayRoutedAdapter implements LlmProvider {
    */
   private timeoutFor(request: LlmRequest): number {
     const promptChars = request.prompt.length;
-    const floor = promptChars > 16_000 ? 60_000 : promptChars > 8_000 ? 45_000 : this.timeoutMs;
-    const timeoutMs = Math.max(this.timeoutMs, floor);
+    const timeoutMs = requestTimeoutMs(promptChars, this.timeoutMs);
     if (timeoutMs !== this.timeoutMs) {
       logger.info(`${this.name} raised its request timeout for a large prompt`, {
         promptChars,

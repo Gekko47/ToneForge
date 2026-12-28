@@ -38,6 +38,7 @@ import {
   ScenarioTypeSchema,
   TemporalContextSchema,
 } from "../contracts";
+import { DOCUMENT_DATA_RULE, documentData } from "../../../shared/utils/documentData";
 import { ClaimLinkTypeSchema } from "../contracts/claimLinks";
 import type { ExtractionBatch } from "./batch";
 
@@ -112,6 +113,8 @@ export const ExtractionResponseSchema = z.object({
   claims: z.array(RawExtractedClaimSchema),
   /** What the section says it will do or answer, when it says so. */
   sectionPromise: z.string().trim().min(1).max(300).optional(),
+  /** Each thing the section says the expert was asked to answer or advise on. */
+  questions: z.array(RawEvidenceSchema).optional(),
 });
 
 export type ExtractionResponse = z.infer<typeof ExtractionResponseSchema>;
@@ -130,8 +133,8 @@ const PROMPT_RULES = [
   "3. Separate the expert's own opinions and conclusions from reported party positions and quoted sources.",
   "4. Keep scenarios separate: a figure stated under one scenario is never merged with the same figure under another.",
   "5. Mark the modality of every claim: assertion, obligation, permission, prohibition, forecast, hypothetical, or unknown.",
-  "6. Record the programme revision and the data date wherever a figure is dated.",
-  "7. Record the basis of every delay and every quantum figure.",
+  "6. Where the section measures against a programme, record the programme revision and the data date of each figure.",
+  "7. Where the section states a delay or a sum of money, record the basis of every delay and every quantum figure.",
   "8. Quote the exact evidence for every claim, and name the paragraph it comes from.",
   "9. Leave a facet unknown rather than guessing at it.",
   "10. Assert no fact the text does not support.",
@@ -155,16 +158,11 @@ export function buildExtractionPrompt(
       "buildExtractionPrompt requires includeRawText: true — raw document text must not leave the add-in without explicit user opt-in",
     );
   }
-  const hierarchy = batch.paragraphs
-    .map((paragraph) => `[${paragraph.paragraphId}] ${paragraph.text}`)
-    .join("\n");
   const partyFields = fieldNames(PartyRefSchema);
   const dateFields = fieldNames(DateValueSchema);
   return [
-    "You are extracting structured claims from one section of a construction expert report.",
-    "",
-    `Section: ${batch.sectionTitle || "(opening text)"}`,
-    `Section path: ${batch.sectionPath.join(" > ") || "(root)"}`,
+    "You are extracting structured claims from one section of an expert report prepared for legal proceedings.",
+    DOCUMENT_DATA_RULE,
     "",
     "Follow these ten rules exactly:",
     ...PROMPT_RULES,
@@ -172,6 +170,9 @@ export function buildExtractionPrompt(
     'Return a JSON object with the key "claims", whose value is an array of claim objects.',
     'You may add "sectionPromise": one sentence saying what this section states it will do or',
     "answer. Omit it when the heading and opening sentences promise nothing.",
+    'You may add "questions": an array of { paragraphId, exactText }, one for each question the section says the',
+    "expert was asked to answer or advise on. Omit it when the section does not say. A question the expert asks",
+    "in passing is not one of them.",
     "Each claim object may have only these keys:",
     `- claimClass (required): one of ${ClaimClassSchema.options.join(", ")}`,
     "- predicate (required): the claim as one atomic proposition, a string",
@@ -188,6 +189,7 @@ export function buildExtractionPrompt(
     `- scope (optional): { kind, description? } — kind is one of ${ClaimScopeKindSchema.options.join(", ")}`,
     `- delay (optional): { ${fieldNames(DelayContextSchema)} }; analysisWindow is { start?, end? } with dates { ${dateFields} }`,
     `- quantum (optional): { ${fieldNames(QuantumContextSchema)} }; basis is one of ${QuantumBasisSchema.options.join(", ")}; baseDate is { ${dateFields} }; valuationPeriod is { start?, end? } with dates { ${dateFields} }`,
+    "Use programme, delay and quantum only where the section itself deals with a programme, a delay or money. Omit them otherwise.",
     `- causation (optional): { ${fieldNames(CausationContextSchema)} }`,
     `- responsibility (optional): { ${fieldNames(ResponsibilityContextSchema)} }; party is { ${partyFields} }`,
     `- contractualBasis (optional): an array of { ${fieldNames(ContractualBasisSchema)} }`,
@@ -202,7 +204,12 @@ export function buildExtractionPrompt(
     "Do not invent ids, offsets, or hashes: ToneForge assigns them after validation.",
     "Return the JSON object and nothing else — no prose before or after it.",
     "",
-    "Section text:",
-    hierarchy,
+    "The section, with its title, the headings above it, and its paragraphs:",
+    documentData({
+      section: batch.sectionTitle || "(opening text)",
+      ...(batch.continued === true ? { continued: true } : {}),
+      path: batch.sectionPath,
+      paragraphs: batch.paragraphs.map(({ paragraphId, text }) => ({ paragraphId, text })),
+    }),
   ].join("\n");
 }

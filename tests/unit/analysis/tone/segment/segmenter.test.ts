@@ -33,6 +33,19 @@ describe("segmentStructure", () => {
     expect(segmentStructure(structure).segments.map((segment) => segment.wordCount)).toEqual([170]);
   });
 
+  it.each([
+    ["between two full-length ones", [245, 25, 245]],
+    ["after a full-length one", [245, 25]],
+    ["before a full-length one", [25, 245]],
+  ])("reads a short paragraph %s", (_where, lengths) => {
+    const blocks = lengths.map((count, index) => paragraph(`p${index}`, prose(count)));
+    const { segments, skippedSegments } = segmentStructure(structureOf(blocks).structure);
+    expect(skippedSegments).toBe(0);
+    expect(new Set(segments.flatMap(({ parts }) => parts.map(({ nodeId }) => nodeId))).size).toBe(
+      lengths.length,
+    );
+  });
+
   it("splits a long block at sentence boundaries with exact document offsets", () => {
     const { structure, fullText } = structureOf([paragraph("p1", prose(600))]);
     const { segments } = segmentStructure(structure);

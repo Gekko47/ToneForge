@@ -8,7 +8,8 @@ import type { AiFeature } from "../../core/state/aiConsentRecord";
  */
 export interface AiFeatureDescriptor {
   feature: AiFeature;
-  flagKey: "semanticOptIn" | "consistencyReviewConsent" | "toneReviewConsent";
+  flagKey:
+    "semanticOptIn" | "consistencyReviewConsent" | "toneReviewConsent" | "earlierReviewConsent";
   title: string;
   switchLabel: string;
   disclosure: string;
@@ -19,29 +20,36 @@ export const AI_FEATURES: readonly AiFeatureDescriptor[] = [
   {
     feature: "semanticReview",
     flagKey: "semanticOptIn",
-    title: "Selected-text review",
-    switchLabel: "Allow semantic analysis",
-    disclosure:
-      "Selected-text review sends only the text you select to the configured AI provider.",
-    recordName: "Selected-text review",
+    title: "Selection",
+    switchLabel: "Allow Selection",
+    disclosure: "Selection sends only the text you select to your AI provider.",
+    recordName: "Selection",
   },
   {
     feature: "consistencyReview",
     flagKey: "consistencyReviewConsent",
     title: "Substance",
-    switchLabel: "Allow Consistency Review",
-    disclosure:
-      "Substance sends the whole document to a language model. This consent is separate from Selected-text review and Tone.",
-    recordName: "Substance review",
+    switchLabel: "Allow Substance",
+    disclosure: "Substance sends the whole document to your AI provider.",
+    recordName: "Substance",
   },
   {
     feature: "toneReview",
     flagKey: "toneReviewConsent",
     title: "Tone",
-    switchLabel: "Allow Tone review",
+    switchLabel: "Allow Tone",
     disclosure:
-      "Tone sends eligible document text in batches to the configured AI provider. Results stay in memory for this session only.",
-    recordName: "Tone review",
+      "Tone sends the document text in batches to your AI provider. Results are kept only until ToneForge closes.",
+    recordName: "Tone",
+  },
+  {
+    feature: "earlierReview",
+    flagKey: "earlierReviewConsent",
+    title: "Earlier report",
+    switchLabel: "Allow comparing opinions",
+    disclosure:
+      "Opinions from your earlier report and this one are sent to your AI provider. Neither is saved.",
+    recordName: "Comparing opinions",
   },
 ];
 
@@ -74,20 +82,13 @@ export function formatConsentDate(at: string): string {
   return `${date.getUTCDate()} ${month} ${date.getUTCFullYear()}`;
 }
 
-/** "Tone review — allowed from the Review panel on 19 Dec 2026" */
+/** "Tone — allowed on 19 Dec 2026" */
 export function formatConsentRecordLine(
   feature: AiFeature,
-  entry: { action: "granted" | "revoked"; at: string; via: "settings" | "run-panel" },
+  entry: { action: "granted" | "revoked"; at: string },
 ): string {
-  const elapsed = formatConsentDate(entry.at);
-  const source = entry.via === "run-panel" ? "the Review panel" : "Settings";
-  const event =
-    entry.action === "granted"
-      ? `allowed from ${source}`
-      : entry.via === "run-panel"
-        ? `turned off from ${source}`
-        : "turned off in Settings";
-  return elapsed.length > 0
-    ? `${aiFeatureDescriptor(feature).recordName} — ${event} on ${elapsed}`
-    : `${aiFeatureDescriptor(feature).recordName} — ${event}`;
+  const date = formatConsentDate(entry.at);
+  const event = entry.action === "granted" ? "allowed" : "turned off";
+  const name = aiFeatureDescriptor(feature).recordName;
+  return date.length > 0 ? `${name} — ${event} on ${date}` : `${name} — ${event}`;
 }

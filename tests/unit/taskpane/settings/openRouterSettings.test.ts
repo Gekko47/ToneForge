@@ -5,7 +5,7 @@ import {
   isSelectableModel,
   OPENROUTER_DEFAULT_BASE_URL,
   PROVIDER_OPTIONS,
-  providerAcceptsUserApiKey,
+  CONNECTABLE_PROVIDERS,
   providerOption,
   validateApiKeyInput,
   validateOpenRouterBaseUrl,
@@ -57,15 +57,8 @@ describe("provider options", () => {
     });
   });
 
-  it("marks the providers this build cannot reach, with a reason", () => {
-    // The contradiction this fixes: `oauthState` resolved Anthropic to "oauth"
-    // while this dropdown said "deployment-managed", so a user had no way to
-    // tell which was true (ADR-0060).
-    expect(isProviderAvailable("mock")).toBe(true);
-    expect(isProviderAvailable("openrouter")).toBe(true);
-    expect(isProviderAvailable("openai")).toBe(false);
-    expect(isProviderAvailable("anthropic")).toBe(false);
-    expect(providerOption("anthropic").unavailableReason).toMatch(/not enabled/i);
+  it("can reach every provider it offers", () => {
+    PROVIDER_OPTIONS.forEach((option) => expect(isProviderAvailable(option.key)).toBe(true));
   });
 
   it("never marks the offline stub unavailable", () => {
@@ -93,11 +86,8 @@ describe("provider options", () => {
     expect(providerOption("gemini" as never).key).toBe("mock");
   });
 
-  it("offers a user-held key only for OpenRouter", () => {
-    expect(providerAcceptsUserApiKey("openrouter")).toBe(true);
-    expect(providerAcceptsUserApiKey("openai")).toBe(false);
-    expect(providerAcceptsUserApiKey("anthropic")).toBe(false);
-    expect(providerAcceptsUserApiKey("mock")).toBe(false);
+  it("connects each company with the person's own key, and never the offline stub", () => {
+    expect(CONNECTABLE_PROVIDERS).toEqual(["openrouter", "openai", "anthropic"]);
   });
 });
 

@@ -51,36 +51,36 @@ my position, so implementation does not repeat them:
 
 ## Part A — Verdict on `navigation-and-tab-restructure-plan.md`
 
-| #                     | Item                                                             | Verdict                               | Note                                                                                                                                                                                                                                           |
-| --------------------- | ---------------------------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 3.1                   | Navigation guard                                                 | Built, not wired                      | [`navigationGuard.ts`](../src/word/navigationGuard.ts) exists and is tested; nothing imports it. Contract is one-in-flight plus one-queued (S8).                                                                                               |
-| 3.1b                  | Guard wired into selection                                       | Not built                             | `FindingCard` only scrolls.                                                                                                                                                                                                                    |
-| 3.2                   | Persistent ignore list                                           | Built, defective                      | Dedupe on fingerprint only — D4.                                                                                                                                                                                                               |
-| 4.1–4.4               | Profile namespaces, migration v11, publish-in-place, auto-scan   | Built                                 | No further work (S3).                                                                                                                                                                                                                          |
-| 5.1                   | `PendingChanges` last                                            | Not built                             | Currently second on the page.                                                                                                                                                                                                                  |
-| 5.2                   | `Last scan` in the header row                                    | Not built                             | Renders in `StaleBanner` instead.                                                                                                                                                                                                              |
-| 5.3                   | Auto-navigate on selection                                       | Not built                             | See 3.1b.                                                                                                                                                                                                                                      |
-| 5.4                   | Per-finding Apply                                                | Superseded by S4/S5                   | Deterministic findings use the reviewed-only central gate.                                                                                                                                                                                     |
-| 5.5–5.7               | Ignore list, summary counts, coverage section                    | Built                                 | —                                                                                                                                                                                                                                              |
-| 5.8                   | Auto-preview                                                     | Built, capability propagation missing | See D5.                                                                                                                                                                                                                                        |
-| 5.9                   | Apply All                                                        | Deviated, recorded                    | Deliberate removal as a gate bypass.                                                                                                                                                                                                           |
-| 5.10                  | Safe Reformat removed                                            | Done, dead code remains               | `ReformatPanel.tsx`, `GovernanceDashboard.tsx` unimported.                                                                                                                                                                                     |
-| 6.1                   | Semantic fields off the deterministic editor                     | Built                                 | —                                                                                                                                                                                                                                              |
-| 6.1b                  | Duplicate read-only profile sections                             | Not built                             | D6.                                                                                                                                                                                                                                            |
-| 6.2                   | Save writes deterministic fields only                            | Built                                 | —                                                                                                                                                                                                                                              |
-| 6.3                   | One collapsed revision toggle                                    | Partial                               | [`ProfileRecordSection`](../src/taskpane/components/ProfileRecordSection.tsx:45) collapses its trail; lifecycle controls stay visible and [`ProfileEditor`](../src/taskpane/components/ProfileEditor.tsx:477) has a second history disclosure. |
-| 6.4–6.6               | Publish-in-place, policy moved, Learn Style moved                | Built                                 | —                                                                                                                                                                                                                                              |
-| 7.1–7.4               | Governance Policy tab and both manifests                         | Built, deviation recorded (S6)        | —                                                                                                                                                                                                                                              |
-| 8.1                   | Learn Style paste box                                            | Partial                               | Only "Learn from current document" (`Semantic.tsx`).                                                                                                                                                                                           |
-| 8.2                   | Measured + semantic on the semantic tab                          | Built                                 | Measured is displayed read-only; ownership is the deterministic record (see W6).                                                                                                                                                               |
-| 8.3                   | Rewrite engine                                                   | Built                                 | `rewritePrompts.ts`, `rewriteEngine.ts`.                                                                                                                                                                                                       |
-| 8.4                   | Semantic pending-changes section                                 | **Superseded by S5**                  | Replaced by the side-by-side apply/regenerate presentation.                                                                                                                                                                                    |
-| 9.1, 9.3–9.5          | Consistency tab, grouping, unlocatable note, consent             | Built                                 | —                                                                                                                                                                                                                                              |
-| 9.2                   | Prev/next stepping and auto-navigate on results                  | Partial                               | Button label correct; no stepping.                                                                                                                                                                                                             |
-| 11.1–11.4, 11.6, 11.7 | Context menu, selection read, empty state, ribbon fallback, docs | Built                                 | XML/JSON deviation recorded (S6).                                                                                                                                                                                                              |
-| 11.5                  | `supportsContextMenu` probe                                      | Not built                             | [`capabilityProbe.ts`](../src/word/capabilityProbe.ts:275) tests a runtime API that cannot prove a manifest-declared menu.                                                                                                                     |
-| 12.1–12.2             | Settings, OAuth docs                                             | Built                                 | —                                                                                                                                                                                                                                              |
-| 12.3                  | Three troubleshooting sections                                   | Partial                               | Six checks exist; the three named in the plan are absent.                                                                                                                                                                                      |
+| #                     | Item                                                             | Verdict                               | Note                                                                                                                                             |
+| --------------------- | ---------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 3.1                   | Navigation guard                                                 | Built, not wired                      | [`navigationGuard.ts`](../src/word/navigationGuard.ts) exists and is tested; nothing imports it. Contract is one-in-flight plus one-queued (S8). |
+| 3.1b                  | Guard wired into selection                                       | Not built                             | `FindingCard` only scrolls.                                                                                                                      |
+| 3.2                   | Persistent ignore list                                           | Built, defective                      | Dedupe on fingerprint only — D4.                                                                                                                 |
+| 4.1–4.4               | Profile namespaces, migration v11, publish-in-place, auto-scan   | Built                                 | No further work (S3).                                                                                                                            |
+| 5.1                   | `PendingChanges` last                                            | Not built                             | Currently second on the page.                                                                                                                    |
+| 5.2                   | `Last scan` in the header row                                    | Not built                             | Renders in `StaleBanner` instead.                                                                                                                |
+| 5.3                   | Auto-navigate on selection                                       | Not built                             | See 3.1b.                                                                                                                                        |
+| 5.4                   | Per-finding Apply                                                | Superseded by S4/S5                   | Deterministic findings use the reviewed-only central gate.                                                                                       |
+| 5.5–5.7               | Ignore list, summary counts, coverage section                    | Built                                 | —                                                                                                                                                |
+| 5.8                   | Auto-preview                                                     | Built, capability propagation missing | See D5.                                                                                                                                          |
+| 5.9                   | Apply All                                                        | Deviated, recorded                    | Deliberate removal as a gate bypass.                                                                                                             |
+| 5.10                  | Safe Reformat removed                                            | Done, dead code remains               | `ReformatPanel.tsx`, `GovernanceDashboard.tsx` unimported.                                                                                       |
+| 6.1                   | Semantic fields off the deterministic editor                     | Built                                 | —                                                                                                                                                |
+| 6.1b                  | Duplicate read-only profile sections                             | Not built                             | D6.                                                                                                                                              |
+| 6.2                   | Save writes deterministic fields only                            | Built                                 | —                                                                                                                                                |
+| 6.3                   | One collapsed revision toggle                                    | Partial                               | `ProfileRecordSection` collapses its trail; lifecycle controls stay visible and `ProfileEditor` has a second history disclosure.                 |
+| 6.4–6.6               | Publish-in-place, policy moved, Learn Style moved                | Built                                 | —                                                                                                                                                |
+| 7.1–7.4               | Governance Policy tab and both manifests                         | Built, deviation recorded (S6)        | —                                                                                                                                                |
+| 8.1                   | Learn Style paste box                                            | Partial                               | Only "Learn from current document" (`Semantic.tsx`).                                                                                             |
+| 8.2                   | Measured + semantic on the semantic tab                          | Built                                 | Measured is displayed read-only; ownership is the deterministic record (see W6).                                                                 |
+| 8.3                   | Rewrite engine                                                   | Built                                 | `rewritePrompts.ts`, `rewriteEngine.ts`.                                                                                                         |
+| 8.4                   | Semantic pending-changes section                                 | **Superseded by S5**                  | Replaced by the side-by-side apply/regenerate presentation.                                                                                      |
+| 9.1, 9.3–9.5          | Consistency tab, grouping, unlocatable note, consent             | Built                                 | —                                                                                                                                                |
+| 9.2                   | Prev/next stepping and auto-navigate on results                  | Partial                               | Button label correct; no stepping.                                                                                                               |
+| 11.1–11.4, 11.6, 11.7 | Context menu, selection read, empty state, ribbon fallback, docs | Built                                 | XML/JSON deviation recorded (S6).                                                                                                                |
+| 11.5                  | `supportsContextMenu` probe                                      | Not built                             | [`capabilityProbe.ts`](../src/word/capabilityProbe.ts:275) tests a runtime API that cannot prove a manifest-declared menu.                       |
+| 12.1–12.2             | Settings, OAuth docs                                             | Built                                 | —                                                                                                                                                |
+| 12.3                  | Three troubleshooting sections                                   | Partial                               | Six checks exist; the three named in the plan are absent.                                                                                        |
 
 ---
 
@@ -169,7 +169,7 @@ Same key, three more consequences:
 - `IgnoredFindings` uses
   `entry.fingerprint` as the React key, which collides the moment two entries
   share a rule.
-- [`isIgnoredFinding`](../src/taskpane/isIgnoredFinding.ts:40) falls back on
+- `isIgnoredFinding` falls back on
   `sameNode` plus a 400-character tolerance. Typography findings carry
   `nodeIds: []`, so `sameNode([], [])` is vacuously true and the tolerance is the
   only thing separating nearby occurrences.
@@ -225,16 +225,16 @@ one shared readiness explanation with the fail-closed checks retained.
 
 ### D6 — Measured style and Semantic style still on the deterministic tab
 
-[`ProfileEditor.tsx:494`](../src/taskpane/components/ProfileEditor.tsx:494)
+`ProfileEditor.tsx:494`
 renders a read-only **Measured style** `<dl>`;
-[`ProfileEditor.tsx:546`](../src/taskpane/components/ProfileEditor.tsx:546)
+`ProfileEditor.tsx:546`
 renders a read-only **Semantic style** `<dl>`. Both duplicate the Semantic tab,
 which already owns measured style
 (`Semantic.tsx:400`) and the editable
 semantic editor ([`SemanticProfileEditor`](../src/taskpane/components/SemanticProfileEditor.tsx:95)).
 Those two headings are exactly the two blocks in the screenshot. The editor also
 titles itself "Style Profile"
-([`ProfileEditor.tsx:432`](../src/taskpane/components/ProfileEditor.tsx:432))
+(`ProfileEditor.tsx:432`)
 under a page titled "Deterministic Style Profile", so the tab shows two competing
 headings.
 
@@ -249,7 +249,7 @@ display; give the editor a single page-owned heading.
 
 ### D7 — Controls do not follow the global theme
 
-- Hardcoded colours survive: [`ProfileEditor.sectionStyle`](../src/taskpane/components/ProfileEditor.tsx:85)
+- Hardcoded colours survive: `ProfileEditor.sectionStyle`
   (`#edebe9`), `ReformatPanel`
   (`#a4262c`, `#0b6a0b`).
 - Inline style objects across `PendingChanges`, `CoverageBanner`,
@@ -415,7 +415,7 @@ range.start` alone satisfies neither, and `nodeId` can be absent.
       [`persistIgnore`](../src/core/state/persistence.ts) and
       [`restoreFinding`](../src/core/state/persistence.ts) on the occurrence identity
       so a second same-rule occurrence never deletes the first.
-- [ ] Update [`isIgnoredFinding`](../src/taskpane/isIgnoredFinding.ts) to
+- [ ] Update `isIgnoredFinding` to
       distinguish nearby same-rule occurrences, including findings with empty
       `nodeIds` where `sameNode` is vacuously true.
 - [ ] Key `IgnoredFindings`
@@ -470,7 +470,7 @@ range.start` alone satisfies neither, and `nodeId` can be absent.
 ### W6 — Deterministic and semantic profile split (D6)
 
 - [ ] Remove the **Semantic style** section from
-      [`ProfileEditor`](../src/taskpane/components/ProfileEditor.tsx) outright. The
+      `ProfileEditor` outright. The
       editable semantic fields live on the Semantic tab.
 - [ ] Remove the **Measured style** section from `ProfileEditor`; the Semantic
       tab's read-only display is the single place it is shown. Measured values stay

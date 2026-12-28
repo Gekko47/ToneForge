@@ -57,6 +57,8 @@ export interface ObservedDimension<V = ObservedValue> {
   readonly origin: ObservationOrigin;
   readonly confidence: ConfidenceLabel;
   readonly evidence: readonly ModelEvidenceSpan[];
+  /** What the model said where it disagreed with a measured value that was kept. */
+  readonly disputed?: readonly V[] | undefined;
 }
 
 export function createObservedDimensionSchema<V extends z.ZodTypeAny>(valueSchema: V) {
@@ -68,6 +70,7 @@ export function createObservedDimensionSchema<V extends z.ZodTypeAny>(valueSchem
       origin: ObservationOriginSchema,
       confidence: ConfidenceLabelSchema,
       evidence: z.array(ModelEvidenceSpanSchema).default([]),
+      disputed: z.array(valueSchema).optional(),
     })
     .strict();
 }

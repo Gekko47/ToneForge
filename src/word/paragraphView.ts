@@ -7,7 +7,7 @@
  * slices to different characters and is dropped (ADR-0175).
  */
 
-import { alignRawToReviewed } from "../shared/utils/text";
+import { paragraphStarts, type TextRun } from "./acceptAllText";
 
 export interface AcceptAllParagraph {
   startOffset: number;
@@ -39,6 +39,13 @@ function isLeftAfterDeleting(part: string, whole: string): boolean {
   });
 }
 
+function lessDeleted(offset: number, deleted: readonly TextRun[]): number {
+  return deleted.reduce(
+    (left, { start, end }) => left - Math.max(0, Math.min(offset, end) - start),
+    offset,
+  );
+}
+
 /**
  * Where a paragraph sits in the accept-all text, and what it reads there.
  *
@@ -48,15 +55,18 @@ function isLeftAfterDeleting(part: string, whole: string): boolean {
  */
 export function toAcceptAllParagraph(
   text: string,
-  views: { fullText: string; rawText: string },
+  views: { fullText: string; rawText: string; deleted?: readonly TextRun[] },
   rawStart: number,
   rawEnd: number,
   cursor: number,
 ): AcceptAllParagraph {
   const { fullText, rawText } = views;
-  const mappedStart = alignRawToReviewed(fullText, rawText, rawStart);
+  const { deleted = [] } = views;
+  const inAccepted = (offset: number): number =>
+    offset < 0 || offset > rawText.length ? -1 : lessDeleted(offset, deleted);
+  const mappedStart = inAccepted(rawStart);
   // Word counts the final paragraph's mark in its range but not in `body.text`.
-  const mappedEnd = alignRawToReviewed(fullText, rawText, Math.min(rawEnd, rawText.length));
+  const mappedEnd = inAccepted(Math.min(rawEnd, rawText.length));
   if (mappedStart < 0 || mappedEnd < mappedStart) {
     const located = fullText.indexOf(text, cursor);
     const startOffset = located >= 0 ? located : cursor;
@@ -71,4 +81,39 @@ export function toAcceptAllParagraph(
   const slice = fullText.slice(startOffset, endOffset);
   const accepted = /[\r\n]$/.test(text) ? slice : slice.replace(/\r?\n$|\r$/, "");
   return { ...range, text: isLeftAfterDeleting(accepted, text) ? accepted : text };
+}
+
+export interface PlacedParagraph {
+  /** By Word's own count, for a selection to be compared with. */
+  rawStart: number;
+  rawEnd: number;
+  view: AcceptAllParagraph;
+}
+
+/**
+ * Every paragraph's place. The accept-all place is found by the text itself wherever
+ * it can be, because Word's own count includes marks the text does not hold (ADR-0206).
+ */
+export function placeParagraphs(
+  paragraphs: readonly { text?: string }[],
+  served: readonly ({ start: number; end: number } | null)[],
+  views: Parameters<typeof toAcceptAllParagraph>[1],
+): PlacedParagraph[] {
+  const texts = paragraphs.map(({ text }) => (typeof text === "string" ? text : ""));
+  const starts = paragraphStarts(views.rawText, texts);
+  let rawCursor = 0;
+  let cursor = 0;
+  return texts.map((text, index) => {
+    const located = views.rawText.indexOf(text, rawCursor);
+    const rawStart = served[index]?.start ?? (located >= 0 ? located : rawCursor);
+    const rawEnd = served[index]?.end ?? rawStart + text.length;
+    rawCursor = rawEnd;
+    const start = starts[index];
+    const view =
+      typeof start === "number"
+        ? toAcceptAllParagraph(text, views, start, start + text.length + 1, cursor)
+        : toAcceptAllParagraph(text, views, rawStart, rawEnd, cursor);
+    cursor = Math.max(cursor, view.endOffset);
+    return { rawStart, rawEnd, view };
+  });
 }

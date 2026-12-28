@@ -23,7 +23,7 @@ import {
 } from "./contracts";
 
 /** How a scope policy flag maps onto a coverage scope. */
-const SCOPE_FROM_POLICY: Readonly<Record<string, ScopeKind>> = {
+export const SCOPE_FROM_POLICY: Readonly<Record<string, ScopeKind>> = {
   includeBody: "body",
   includeLists: "lists",
   includeTables: "tables",
@@ -330,9 +330,7 @@ export function buildDeterministicCoverage(
   const textCharactersExamined = examinedTextCharacters(context, examinedNodeIds, acquiredNodeIds);
 
   /*
-   * The scopes the author will not accept a partial answer for.
-   *
-   * `body` is added unconditionally, and it is added here rather than left to the
+   * The scopes the author will not accept a partial answer for. `body` is added unconditionally, and it is added here rather than left to the
    * policy: a run that examined part of the body cannot speak for the document,
    * and a policy that chose otherwise would be a setting that disables the one
    * guarantee the coverage report exists to make.
@@ -471,6 +469,7 @@ export function buildDeterministicCoverage(
     headersFootersExamined,
     complete,
     blockers,
+    uncheckedReads: context.acquisition.uncheckedReads,
     coverageFingerprint: coverageFingerprint({
       examinedScopes,
       textCharactersExamined,

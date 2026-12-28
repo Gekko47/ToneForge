@@ -10,17 +10,20 @@ import type {
   DecisionProviderMetadata,
 } from "../decision/ConsistencyDecisionProvider";
 import type { CompileOptions } from "../decision/systemOne/SystemOneCompiler";
+import { MISSING_ANSWER } from "../decision/systemOne/SystemOneResponseMapper";
 
 /** Change when the adjudication or confirmation prompts change. */
-export const CONSISTENCY_DECISION_CACHE_VERSION = "decision-v1";
+export const CONSISTENCY_DECISION_CACHE_VERSION = "decision-v5";
 const MAX_ENTRIES = 1024;
 
 type Answer = ConsistencyDecisionEvaluation["answers"][number];
-export type CachedConfirmation = "corroborated" | "disagreed";
+export type CachedConfirmation = "corroborated" | "disagreed" | "unclear";
 
 export interface DecisionCache {
   readonly answers: SessionCache<string, { answer: Answer; metadata: DecisionProviderMetadata }>;
   readonly confirmations: SessionCache<string, CachedConfirmation>;
+  /** Which sentences stood in a relation (ADR-0189). */
+  readonly relations: SessionCache<string, readonly number[]>;
   clear(): void;
 }
 
@@ -29,12 +32,15 @@ export function createDecisionCache(): DecisionCache {
   const confirmations: DecisionCache["confirmations"] = createSessionCache({
     maxEntries: MAX_ENTRIES,
   });
+  const relations: DecisionCache["relations"] = createSessionCache({ maxEntries: MAX_ENTRIES });
   return {
     answers,
     confirmations,
+    relations,
     clear: () => {
       answers.clear();
       confirmations.clear();
+      relations.clear();
     },
   };
 }
@@ -116,7 +122,8 @@ export function cachedDecisions(
       );
       fresh.answers.forEach((answer) => {
         const key = keys.get(answer.question);
-        if (key !== undefined) {
+        // A question the reply never reached is asked again next time.
+        if (key !== undefined && answer.reasoning !== MISSING_ANSWER) {
           cache.answers.set(key, { answer, metadata: fresh.providerMetadata });
         }
       });

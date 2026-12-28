@@ -1,22 +1,21 @@
 import React from "react";
 import { Text, makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
 import { toneForgeIcons } from "../../theme/icons";
+import { meaning } from "../../theme/tokens";
 
 const useStyles = makeStyles({
   root: {
     display: "flex",
     flexDirection: "column",
     gap: tokens.spacingVerticalS,
-    padding: tokens.spacingVerticalL,
-    border: `1px solid ${tokens.colorStatusDangerBorder1}`,
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorStatusDangerBackground1,
+    paddingLeft: tokens.spacingHorizontalM,
+    borderLeft: `3px solid ${meaning.fixFirst}`,
   },
   heading: {
     display: "flex",
     alignItems: "center",
     gap: tokens.spacingHorizontalS,
-    color: tokens.colorStatusDangerForeground1,
+    color: meaning.fixFirst,
   },
   message: {
     color: tokens.colorNeutralForeground1,

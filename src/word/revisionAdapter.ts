@@ -10,6 +10,8 @@
 
 import { mayReplaceNumber } from "./authorisedValueChange";
 import { runInWord } from "../shared/office/officeHelpers";
+import { deletedRuns } from "./acceptAllText";
+import { textSpan, toHostSpan } from "./hostPositions";
 import { isTargetSelectable, selectVerifiedRange, UNSELECTABLE_TARGET } from "./verifiedRange";
 import { ChangePlanSchema, type ChangePlan } from "../core/domain/ChangePlan";
 import { type Change, type ChangeRange } from "../core/domain/Change";
@@ -19,12 +21,7 @@ import { readTrackedRevisions } from "./revisionInspection";
 import { buildTrackedRevisionOoxml } from "./revisionOoxml";
 import { TONE_FORGE_REVISION_AUTHOR, type TrackedRevision } from "../core/domain/TrackedRevision";
 import { describeError, logger } from "../shared/utils/logger";
-import {
-  alignReviewedToRaw,
-  locateInRawView,
-  reviewedToRawOffset,
-  stripParagraphMark,
-} from "../shared/utils/text";
+import { locateInRawView, reviewedToRawOffset, stripParagraphMark } from "../shared/utils/text";
 import { type BodyTextViews, readBodyTextViews } from "./documentReader";
 import { type WordCapabilities } from "./capabilityProbe";
 import { resolveBreakEnums } from "./breakEnums";
@@ -330,13 +327,8 @@ export async function applyChangePlan(
 
   const orderedChanges = orderChanges(plan.changes);
 
-  /*
-   * The two body-text views, read once and reused by every relocation below.
-   * The accept-all view (`getReviewedText("Current")`) is the ground truth
-   * for where a reviewed offset sits in the raw view; aligning them maps the
-   * offset without depending on `getTrackedChanges`, which the host does not
-   * populate for ToneForge's OOXML-authored revisions.
-   */
+  // The two body-text views, read once and reused by every relocation below. Which
+  // characters are deleted is learnt from them (`./acceptAllText`).
   const views = await runInWord((context) => readBodyTextViews(context));
 
   /*
@@ -344,7 +336,7 @@ export async function applyChangePlan(
    * relocation below. A deleted occurrence is not live text, so relocating a
    * change onto one would rewrite something the user cannot see.
    */
-  let deletedRanges: Array<{ start: number; end: number }> = [];
+  let deletedRanges: readonly { start: number; end: number }[] = [];
 
   // Revision-overlap preflight: inspect tracked changes and refuse the whole
   // plan if any change overlaps a foreign or unknown revision.
@@ -354,9 +346,13 @@ export async function applyChangePlan(
       const readResult = await readTrackedRevisions();
       if (readResult.supported) {
         revisions = readResult.revisions;
-        deletedRanges = revisions
-          .filter((revision) => revision.type === "Deleted" && revision.range !== null)
-          .map((revision) => ({ start: revision.range!.start, end: revision.range!.end }));
+        // Word's own offsets for a revision also count hidden marks (ADR-0206).
+        deletedRanges = deletedRuns(
+          views,
+          revisions.flatMap(({ type, range }) =>
+            type === "Deleted" && range !== null ? [range] : [],
+          ),
+        );
       } else {
         for (const change of plan.changes) {
           results.push({
@@ -401,14 +397,19 @@ export async function applyChangePlan(
         overlapFailures.push({ change, overlap: { kind: "unknown", reason: located.reason } });
         continue;
       }
+      const span = located.ok && !isParagraph ? await toHostSpan(located) : located;
+      if (span === undefined) {
+        overlapFailures.push({ change, overlap: { kind: "unknown", reason: UNSELECTABLE_TARGET } });
+        continue;
+      }
       const overlap = assessRevisionOverlap(
-        located.ok
+        "start" in span
           ? {
               ...change,
               range: {
                 ...change.range,
-                start: located.start,
-                end: located.end,
+                start: span.start,
+                end: span.end,
                 unit: "character",
               },
             }
@@ -442,11 +443,11 @@ export async function applyChangePlan(
           applied: false,
           error: failure
             ? failure.overlap.kind === "foreign"
-              ? `Change overlaps a tracked revision by another author: ${failure.overlap.revision.text.substring(0, 80)}`
+              ? "Someone else's tracked change is here. Accept or reject it in Word first."
               : failure.overlap.kind === "own"
-                ? "Change overlaps a ToneForge revision already applied"
-                : `Cannot determine revision overlap: ${failure.overlap.kind === "unknown" ? failure.overlap.reason : "unknown"}`
-            : "Plan refused because another change overlaps a tracked revision",
+                ? "ToneForge has already changed this place."
+                : "Word would not say whether a tracked change is here, so nothing was changed."
+            : "Not changed, because another place in this group has a tracked change.",
         });
       }
       return results;
@@ -1050,7 +1051,8 @@ async function getRangeByChange(
     throw new Error("Section-unit changes are not yet resolvable by the Word adapter");
   }
   // Offsets are raw `body.text` coordinates, where the analysis located them.
-  const verified = await selectVerifiedRange(context, body, text, range.start, range.end);
+  const { start, end } = range;
+  const verified = await selectVerifiedRange(context, body, text, start, end, "change");
   if (!verified) throw new Error(UNSELECTABLE_TARGET);
   return verified;
 }
@@ -1058,16 +1060,13 @@ async function getRangeByChange(
 /** A change's target located in the live document, in `body.text` offsets. */
 type LiveTarget = { ok: true; start: number; end: number } | { ok: false; reason: string };
 
-function alignReviewedOffset(
+/** An accept-all offset in `body.text`; the same offset where the host has one view. */
+function toRawOffset(
   views: BodyTextViews | undefined,
-  reviewedOffset: number,
+  offset: number,
   deletedRanges: readonly { start: number; end: number }[],
 ): number {
-  if (views !== undefined) {
-    const aligned = alignReviewedToRaw(views.fullText, views.rawText, reviewedOffset);
-    if (aligned !== -1) return aligned;
-  }
-  return reviewedToRawOffset(reviewedOffset, deletedRanges);
+  return views?.deleted === undefined ? offset : reviewedToRawOffset(offset, deletedRanges);
 }
 
 /**
@@ -1125,11 +1124,14 @@ async function locateLiveTarget(
       if (rawCoordinates) {
         return { ok: true, start: change.range.start, end: change.range.end };
       }
-      const collapsedStart = alignReviewedOffset(views, change.range.start, deletedRanges);
+      const collapsedStart = toRawOffset(views, change.range.start, deletedRanges);
       return { ok: true, start: collapsedStart, end: collapsedStart };
     }
     if (rawCoordinates) {
       if (live.slice(change.range.start, change.range.end) !== expected) {
+        // A selection's offsets are Word's own, which also count hidden marks.
+        const span = await textSpan(context, body, live, change.range);
+        if (span && live.slice(span.start, span.end) === expected) return { ok: true, ...span };
         return {
           ok: false,
           reason: `expected text ${JSON.stringify(expected)} was not found at the raw range [${change.range.start}, ${change.range.end}]`,
@@ -1142,21 +1144,12 @@ async function locateLiveTarget(
      * so it is reconciled before the search: without that, a repeated needle
      * (`"`) can match an earlier live quote than the one the finding named.
      *
-     * The reconciliation aligns the two views the host does agree on
-     * (`getReviewedText("Current")` vs `body.text`) instead of asking
-     * `getTrackedChanges` for the deleted runs: the accept-all view is the raw
-     * view with those runs removed, so walking both in step and skipping the
-     * extra raw characters reproduces the deleted length. The tracked-changes
-     * route is kept as a fallback for hosts that do report the runs, but the
-     * host does not for ToneForge's OOXML-authored revisions, which left that
-     * route inert and let a repeated needle drift onto an earlier live quote.
-     *
      * Occurrences that overlap a tracked deleted range are skipped — a deleted
      * occurrence is not live text, so applying there would rewrite something the
      * user cannot see. Shared with the highlight path (`word/sourceLocator`),
      * which relocates a finding's text the same way.
      */
-    const rawStart = alignReviewedOffset(views, change.range.start, deletedRanges);
+    const rawStart = toRawOffset(views, change.range.start, deletedRanges);
     const located = locateInRawView(live, expected, rawStart, deletedRanges);
     if (located === -1) {
       return {

@@ -16,6 +16,7 @@ import {
 } from "../../analysis/structure";
 import { FormattingSnapshotSchema } from "../../formatting/formattingSnapshot";
 import type { WorkspaceStore } from "./queueStore";
+import { isScanned } from "./reviewItem";
 import { isResolvedStatus } from "./statuses";
 
 /** Default reader: build the shared structure from one fresh snapshot. */
@@ -74,7 +75,7 @@ type Items = ReturnType<WorkspaceStore["getSnapshot"]>["items"];
  */
 function quotations(items: Items): { id: string; key: string; words: string }[] {
   return items.flatMap((item) =>
-    item.engine === "style"
+    isScanned(item)
       ? []
       : item.passages.flatMap((passage, index) => {
           const quoted = item.engine === "substance" || passage.locator.startOffset !== undefined;
@@ -88,6 +89,10 @@ function quotations(items: Items): { id: string; key: string; words: string }[] 
 
 const textOf = (structure: DocumentStructure): string =>
   structure.blocks.map((block) => block.text).join("\n");
+
+/** The text without its spacing, to tell a change of words from any other. */
+export const wordsOnly = (parts: readonly { readonly text?: string | undefined }[]): string =>
+  parts.map(({ text = "" }) => text.replace(/\s+/g, "")).join("");
 
 /** Track changed text and offer the local automatic Re-check. */
 export function useWorkspaceStale({
@@ -162,7 +167,7 @@ export function useWorkspaceStale({
         .getSnapshot()
         .items.filter(
           (item) =>
-            item.engine !== "style" &&
+            !isScanned(item) &&
             item.passages.some(
               (passage) =>
                 passage.locator.nodeId !== undefined && changed.has(passage.locator.nodeId),
@@ -193,7 +198,8 @@ export function useWorkspaceStale({
   function recheck(): void {
     const snapshot = store.getSnapshot();
     snapshot.items.forEach((item) => {
-      if (item.engine === "substance" && !isResolvedStatus(snapshot.statuses[item.key] ?? "open")) {
+      const open = !isResolvedStatus(snapshot.statuses[item.key] ?? "open");
+      if (item.engine === "substance" && !isScanned(item) && open) {
         store.setStatus(item.key, "needsRecheck", "The document changed; re-check this item.");
       }
     });

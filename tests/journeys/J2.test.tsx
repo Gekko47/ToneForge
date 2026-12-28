@@ -3,8 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import type * as CapabilityProbeModule from "../../src/word/capabilityProbe";
 import type { LlmProvider, LlmRequest, LlmResponse } from "../../src/ai/providers/LlmProvider";
-import Home from "../../src/taskpane/pages/Home";
-import type { HomeState } from "../../src/taskpane/pages/homeState";
 import WorkspaceRoute from "../../src/taskpane/workspace/WorkspaceRoute";
 import { WorkspaceStoreProvider } from "../../src/taskpane/workspace/WorkspaceStoreProvider";
 import { AnnouncementProvider } from "../../src/taskpane/shell/announcementContext";
@@ -57,17 +55,6 @@ const SNAPSHOT = {
   ],
 };
 
-function homeState(): HomeState {
-  return {
-    setup: { items: [], complete: true, blocksScanning: false },
-    deterministic: null,
-    semantic: null,
-    consistency: null,
-    activeDeterministicProfile: null,
-    activeSemanticProfile: null,
-  };
-}
-
 function installConsent(consent: boolean): void {
   const current = loadState();
   saveState({
@@ -90,26 +77,15 @@ function installProvider(): ReturnType<typeof vi.fn> {
 }
 
 function JourneyHost(): React.ReactNode {
-  const [page, setPage] = React.useState<"home" | "workspace">("home");
   return (
     <AnnouncementProvider>
       <WorkspaceStoreProvider>
-        {page === "home" ? (
-          <Home
-            state={homeState()}
-            onNavigate={(destination) => {
-              if (destination === "workspace") setPage("workspace");
-            }}
-          />
-        ) : (
-          <WorkspaceRoute
-            page="workspace"
-            hasProfile={false}
-            onNavigate={vi.fn()}
-            onOpenProfile={vi.fn()}
-            onOpenSettings={vi.fn()}
-          />
-        )}
+        <WorkspaceRoute
+          page="workspace"
+          hasProfile={false}
+          onNavigate={vi.fn()}
+          onOpenSettings={vi.fn()}
+        />
       </WorkspaceStoreProvider>
     </AnnouncementProvider>
   );
@@ -127,13 +103,12 @@ describe("J2 — first Substance result", () => {
     installProvider();
   });
 
-  it("reaches a result in at most four actions the first time", async () => {
+  it("reaches a result in at most three actions the first time", async () => {
     installConsent(false);
     const complete = installProvider();
     const counter = countUserEvents();
     render(<JourneyHost />);
 
-    await counter.user.click(screen.getByRole("button", { name: "Review document" }));
     expect(complete).not.toHaveBeenCalled();
 
     await counter.user.click(
@@ -145,21 +120,20 @@ describe("J2 — first Substance result", () => {
 
     await counter.user.click(send);
     await waitFor(() => expect(complete).toHaveBeenCalled());
-    expect(counter.count).toBeLessThanOrEqual(4);
+    expect(counter.count).toBeLessThanOrEqual(3);
   });
 
-  it("reaches a result in at most two actions afterwards", async () => {
+  it("reaches a result in one action afterwards", async () => {
     installConsent(true);
     const complete = installProvider();
     const counter = countUserEvents();
     render(<JourneyHost />);
 
-    await counter.user.click(screen.getByRole("button", { name: "Review document" }));
     const send = await screen.findByRole("button", { name: /Send [\d,]+ words and review/ });
     expect(complete).not.toHaveBeenCalled();
 
     await counter.user.click(send);
     await waitFor(() => expect(complete).toHaveBeenCalled());
-    expect(counter.count).toBeLessThanOrEqual(2);
+    expect(counter.count).toBeLessThanOrEqual(1);
   });
 });

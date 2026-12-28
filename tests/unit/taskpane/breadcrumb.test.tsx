@@ -6,20 +6,14 @@ import { renderWithFluent, resetGriffelStyles } from "../../helpers/fluentV9";
 /**
  * The breadcrumb control (ADR-0137).
  *
- * Its label is derived from the parent route's entry in `ROUTES`, so the control
+ * Its label is the parent's place, so the control
  * cannot say one page and navigate to another. These tests pin that derivation:
  * the visible name is "Back to <parent label>", and the root renders nothing.
  */
 describe("Breadcrumb", () => {
-  it("derives its label from the parent route", () => {
-    renderWithFluent(<Breadcrumb parent="review" onBack={() => undefined} />);
-    expect(screen.getByRole("button", { name: "Back to Style" })).toBeInTheDocument();
-    resetGriffelStyles();
-  });
-
-  it("reads Back to Home for the root's parent", () => {
-    renderWithFluent(<Breadcrumb parent="landing" onBack={() => undefined} />);
-    expect(screen.getByRole("button", { name: "Back to Home" })).toBeInTheDocument();
+  it("names the place it returns to, not the tab", () => {
+    renderWithFluent(<Breadcrumb parent="semantic-style" onBack={() => undefined} />);
+    expect(screen.getByRole("button", { name: "Back to Profile" })).toBeInTheDocument();
     resetGriffelStyles();
   });
 
@@ -30,7 +24,7 @@ describe("Breadcrumb", () => {
   });
 
   it("is a breadcrumb landmark", () => {
-    renderWithFluent(<Breadcrumb parent="landing" onBack={() => undefined} />);
+    renderWithFluent(<Breadcrumb parent="workspace" onBack={() => undefined} />);
     expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toBeInTheDocument();
     resetGriffelStyles();
   });

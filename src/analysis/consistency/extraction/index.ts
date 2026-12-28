@@ -37,5 +37,6 @@ export {
   type ExtractionCallOptions,
   type ExtractionDocument,
   type ExtractionResult,
+  type UnreadBatch,
 } from "./batchExtractor";
 export { resolveCanonicalClaims, type CanonicalResolutionInput } from "./globalResolver";

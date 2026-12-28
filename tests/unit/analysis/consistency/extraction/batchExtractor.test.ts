@@ -232,6 +232,49 @@ describe("Pass A local extraction", () => {
     expect(result.quarantined[0]?.reason).toContain("not found in paragraph p-1-0");
   });
 
+  it("keeps the document's own words when the model types plain hyphens and spaces", async () => {
+    const text = "## Programme\n\nThe owner’s survey took 3–4 weeks.";
+    const typed = "owner's survey took 3-4 weeks";
+    const result = await extractClaims(
+      new MockAdapter({
+        responses: {
+          survey: response([rawClaim({ evidence: { paragraphId: "p-1-0", exactText: typed } })]),
+        },
+      }),
+      buildExtractionBatches({ revision: "r", text, sections: ["Programme"] }),
+      { documentId: "r", text, reviewSessionId: SESSION_ID },
+    );
+    const evidence = result.claims[0]?.evidence;
+    expect(evidence?.exactText).toBe("owner’s survey took 3–4 weeks");
+    expect(text.slice(evidence?.startOffset, evidence?.endOffset)).toBe(evidence?.exactText);
+  });
+
+  it("finds the words when the model names the paragraph next door, unless two hold them", async () => {
+    const text =
+      "## Survey\n\nThe kiln was lit.\n\n1.2 The flue took a week. The roof leaked. It rained.\n\nIt rained.";
+    const given = (exactText: string) =>
+      rawClaim({ evidence: { paragraphId: "p-1-0", exactText } });
+    const result = await extractClaims(
+      new MockAdapter({
+        responses: {
+          kiln: response([
+            given("The flue took a week."),
+            given("1.3 The roof leaked."),
+            given("1.3 The roof failed."),
+            given("It rained."),
+          ]),
+        },
+      }),
+      buildExtractionBatches({ revision: "r", text, sections: ["Survey"] }),
+      { documentId: "r", text, reviewSessionId: SESSION_ID },
+    );
+    expect(result.claims.map(({ evidence }) => evidence.paragraphId)).toEqual(["p-1-1", "p-1-1"]);
+    expect(result.claims[1]?.evidence.exactText).toBe("The roof leaked.");
+    const evidence = result.claims[0]?.evidence;
+    expect(text.slice(evidence?.startOffset, evidence?.endOffset)).toBe("The flue took a week.");
+    expect(result.quarantined).toHaveLength(2);
+  });
+
   it("quarantines a claim that cites a paragraph outside its batch", async () => {
     const provider = new MockAdapter({
       responses: {
@@ -250,13 +293,13 @@ describe("Pass A local extraction", () => {
     expect(result.quarantined[0]?.reason).toContain("is not in batch batch-1");
   });
 
-  it("rejects malformed JSON output and counts the rejection", async () => {
+  it("rejects malformed JSON output and names the section unread", async () => {
     const provider = new MockAdapter({ defaultResponse: "not json" });
     const result = await extract(provider);
     expect(result.claims).toEqual([]);
-    expect(result.quarantined).toHaveLength(1);
-    expect(result.quarantined[0]?.claimId).toBe("batch-1");
-    expect(result.quarantined[0]?.reason).toContain("not valid JSON");
+    expect(result.unread).toHaveLength(1);
+    expect(result.unread[0]?.batch.batchId).toBe("batch-1");
+    expect(result.unread[0]?.reason).toContain("not valid JSON");
   });
 
   it("rejects output that does not match the extraction schema", async () => {
@@ -265,8 +308,8 @@ describe("Pass A local extraction", () => {
     });
     const result = await extract(provider);
     expect(result.claims).toEqual([]);
-    expect(result.quarantined[0]?.claimId).toBe("batch-1");
-    expect(result.quarantined[0]?.reason).toContain("did not match the extraction schema");
+    expect(result.unread[0]?.batch.batchId).toBe("batch-1");
+    expect(result.unread[0]?.reason).toContain("did not match the extraction schema");
   });
 
   it("accepts a batch whose model returned no claims", async () => {

@@ -28,13 +28,10 @@ import {
   CONSISTENCY_DEFAULT_MAX_ADJUDICATIONS,
   CONSISTENCY_DEFAULT_MAX_PER_SUBJECT,
   CONSISTENCY_STORE_VERSION,
-  ConsistencyCoverageSchema,
   ConsistencyReportSchema,
   parseConsistencyReviewRequest,
-  type ConsistencyCoverage,
   type ConsistencyIssue,
   type ConsistencyReport,
-  type ConsistencyStatement,
 } from "./contracts";
 import type { DOutcome } from "./contracts";
 import {
@@ -54,15 +51,23 @@ import {
   buildEvaluationVector,
   computeConfidence,
   meetsReviewThreshold,
+  provenIsShown,
   meetsPresentationThreshold,
   getDerivationReasonCodes,
   type DeterministicResolution,
 } from "./comparison";
+import type { ConsistencyLimitation } from "./contracts/report";
+import { coverage, statementsRead, unreadSections } from "./coverage";
+import { segmentDocument } from "./statements";
+import { outcomeForGateOverride, stateForDOutcome } from "./outcomes";
+import { compareStatements, type ComparedStatements } from "./argument/compareStatements";
 import { buildIssue } from "./issues";
 import { verifyIssues, type AdjudicatorIdentity } from "./verification";
 import { attachComparisons, explainedDifference } from "./presentation/comparisonView";
 import type { ExplainedDifference } from "./contracts/comparison";
 import { compileDecisionPlanWithCandidates } from "./decision/DecisionPlanCompiler";
+import { answerHolds } from "./decision/questionMeanings";
+import { QUESTION_SET_VERSION } from "./decision/questionRegistry";
 import { SystemOneDecisionProvider } from "./decision/systemOne/SystemOneDecisionProvider";
 import { consistencyDebugLog } from "./debugLog";
 import { unansweredQuestions } from "./decision/systemOne/SystemOneContextPolicy";
@@ -165,214 +170,6 @@ async function assertCurrent(options: ConsistencyRunOptions, revision: string): 
   }
 }
 
-/** A Markdown heading marker, the same convention extraction batching reads. */
-const HEADING_PATTERN = /^(#{1,6})\s+(.+?)\s*$/;
-
-function splitStatementsWithSections(text: string): { text: string; section: string }[] {
-  const result: { text: string; section: string }[] = [];
-  let section = "";
-  let buffer: string[] = [];
-  const flush = (): void => {
-    const joined = buffer.join("\n");
-    buffer = [];
-    joined
-      .split(/(?<=[.!?])\s+/)
-      .map((sentence) => sentence.trim())
-      .filter((sentence) => sentence.length > 0)
-      .forEach((sentence) => result.push({ text: sentence, section }));
-  };
-  text.split(/\r?\n/).forEach((line) => {
-    const heading = HEADING_PATTERN.exec(line);
-    if (heading !== null) {
-      flush();
-      section = heading[2] ?? "";
-      return;
-    }
-    buffer.push(line);
-  });
-  flush();
-  return result;
-}
-
-/**
- * Split text into statements for the preflight count.
- *
- * Deliberately the same coarse sentence split the run uses, and the same
- * Markdown-heading section attribution: the preflight counts what the run will
- * segment, and a different splitter here would count a different document than
- * the one reviewed.
- */
-export function previewStatements(text: string): string[] {
-  return splitStatementsWithSections(text).map((entry) => entry.text);
-}
-
-/**
- * Segment the document into statements with stable ids and section identity.
- *
- * Section identity comes from the Markdown heading markers carried into the
- * text (see `ConsistencyDocument`), not from a guessed style name. Ids are
- * `s-<index>`: stable within a session, assigned after segmentation, and the
- * only statement-level identity the engine produces.
- */
-export function segmentDocument(text: string): ConsistencyStatement[] {
-  return splitStatementsWithSections(text).map((entry, index) => ({
-    id: `s-${index}`,
-    text: entry.text,
-    section: entry.section,
-    index,
-  }));
-}
-
-/**
- * What a run covered, and what it did not.
- *
- * `complete` is a discovery claim, not a type requirement (ADR-0066): it is
- * true only when nothing was skipped and nothing was left unreviewed. A run
- * that hit a budget cap reports `complete: false` with the skipped counts in
- * `limitations`, and the UI renders the limitation rather than a clean bill
- * of health.
- */
-function coverage(
-  statementsTotal: number,
-  maxAdjudications: number,
-  blockers: string[],
-  quarantinedClaims: number,
-  retrieval: {
-    comparisonsMade: number;
-    blockOverflowSkipped: number;
-    perCheck: Readonly<Record<string, number>>;
-  } = { comparisonsMade: 0, blockOverflowSkipped: 0, perCheck: {} },
-  work: {
-    deterministicResolved: number;
-    decisionAdjudicated: number;
-    unresolved: number;
-    gated: number;
-    reviewBandSuppressed: number;
-    budgetExceeded: number;
-    adjudicationsUsed: number;
-    modelAdjudicated: number;
-    decisionParseFailed: boolean;
-  } = {
-    deterministicResolved: 0,
-    decisionAdjudicated: 0,
-    unresolved: 0,
-    gated: 0,
-    reviewBandSuppressed: 0,
-    budgetExceeded: 0,
-    adjudicationsUsed: 0,
-    modelAdjudicated: 0,
-    decisionParseFailed: false,
-  },
-): ConsistencyCoverage {
-  const limitations = [...blockers];
-  if (quarantinedClaims > 0) {
-    limitations.push(
-      `${quarantinedClaims} claim(s) were quarantined because their evidence could not be validated and were not compared.`,
-    );
-  }
-  if (retrieval.blockOverflowSkipped > 0) {
-    limitations.push(
-      `${retrieval.blockOverflowSkipped} comparison(s) were skipped by the per-subject cap.`,
-    );
-  }
-  if (work.budgetExceeded > 0) {
-    limitations.push(
-      `${work.budgetExceeded} comparison(s) exceeded the adjudication budget and remained unresolved.`,
-    );
-  }
-  const unresolvedResidue = Math.max(0, work.unresolved - work.budgetExceeded);
-  if (unresolvedResidue > 0) {
-    limitations.push(
-      `${unresolvedResidue} comparison(s) remained unresolved without a usable decision answer.`,
-    );
-  }
-  if (work.decisionParseFailed) {
-    limitations.push(
-      "The decision model response could not be parsed as JSON; unanswered comparisons remained unresolved.",
-    );
-  }
-  return ConsistencyCoverageSchema.parse({
-    // `complete` is a discovery claim (ADR-0066): true only when nothing was
-    // skipped and nothing was left unreviewed. Informational summaries are
-    // notes, not limitations, so they must not force `complete` false — only a
-    // genuine blocker, unresolved work, a hit budget, a skipped comparison, a
-    // quarantined claim, or a decision parse failure does.
-    complete:
-      blockers.length === 0 &&
-      work.unresolved === 0 &&
-      work.budgetExceeded === 0 &&
-      retrieval.blockOverflowSkipped === 0 &&
-      quarantinedClaims === 0 &&
-      !work.decisionParseFailed,
-    statementsConsidered: statementsTotal,
-    statementsTotal,
-    comparisonsMade: retrieval.comparisonsMade,
-    blockOverflowSkipped: retrieval.blockOverflowSkipped,
-    adjudicationsUsed: work.adjudicationsUsed,
-    adjudicationsAvailable: maxAdjudications,
-    perCheck: { ...retrieval.perCheck },
-    limitations,
-    modelAdjudicated: work.modelAdjudicated,
-    quarantinedClaims,
-    deterministicResolved: work.deterministicResolved,
-    decisionAdjudicated: work.decisionAdjudicated,
-    unresolved: work.unresolved,
-    gated: work.gated,
-    reviewBandSuppressed: work.reviewBandSuppressed,
-    budgetExceeded: work.budgetExceeded,
-    decisionParseFailed: work.decisionParseFailed,
-  });
-}
-
-/**
- * Map a post-model gate override to its D-outcome.
- *
- * A gate rejection's override is the proven state, not an ambiguity.
- */
-export function outcomeForGateOverride(
-  overrideState: "consistent" | "conflict" | "not_comparable" | null,
-): DOutcome {
-  switch (overrideState) {
-    case "conflict":
-      return "D-CONFLICT";
-    case "consistent":
-      return "D-CONSISTENT";
-    case "not_comparable":
-      return "D-NOT-COMPARABLE";
-    default:
-      return "D-AMBIGUOUS";
-  }
-}
-
-/**
- * Map a derived D-outcome to the candidate's final state.
- *
- * Only D-CONFLICT is a contradiction. Every D-DIFFERENT-* outcome is a
- * legitimate difference — a different basis, period, scenario, attribution,
- * scope, or measurement basis — which is not a conflict and must not be
- * reported as one. That is the false positive the 16-outcome derivation exists
- * to prevent, so the default is `not_comparable`, never `conflict`.
- */
-function stateForDOutcome(
-  dOutcome: DOutcome,
-): "consistent" | "conflict" | "not_comparable" | "unresolved" {
-  switch (dOutcome) {
-    case "D-CONFLICT":
-      return "conflict";
-    case "D-CONSISTENT":
-      return "consistent";
-    case "D-NOT-COMPARABLE":
-      return "not_comparable";
-    case "D-INSUFFICIENT-EVIDENCE":
-    case "D-AMBIGUOUS":
-      return "unresolved";
-    default:
-      // D-DIFFERENT-*, D-QUALIFIED-POSITION, D-UPDATED-POSITION: a real
-      // difference, not a contradiction.
-      return "not_comparable";
-  }
-}
-
 /**
  * Run the review.
  *
@@ -409,13 +206,17 @@ export async function runConsistencyReview(
     (options.decisionFallbackPolicy === "general_model" ? options.provider : undefined);
 
   // Genuine limitations that make the run incomplete.
-  const blockers: string[] = [];
+  const blockers: ConsistencyLimitation[] = [];
   const issues: ConsistencyIssue[] = [];
   let claimsSeen: ReturnType<typeof normaliseClaims> = [];
   const explained: ExplainedDifference[] = [];
   let adjudicator: AdjudicatorIdentity | undefined;
+  let compared: ComparedStatements | undefined;
+  const generalModel = options.generalModel ?? request.model;
+  const judge = options.decisionModel ?? request.model;
   const evidenceHashes = new Set<string>();
   let quarantinedClaims = 0;
+  let read = 0;
   let usedModel = false;
   let retrieval = {
     comparisonsMade: 0,
@@ -436,29 +237,25 @@ export async function runConsistencyReview(
   };
 
   if (options.provider === undefined) {
-    blockers.push(
-      "No provider was configured for the run, so no claims were extracted and nothing was compared.",
-    );
+    blockers.push({ code: "no_provider", count: 1 });
   } else if (!request.allowUnredacted) {
-    blockers.push(
-      "Extraction was skipped: no class-level redaction is implemented, so document text was not sent unless you opt out of redaction for this run; nothing was compared.",
-    );
+    blockers.push({ code: "sending_not_allowed", count: 1 });
   } else {
     options.onProgress?.({
       phase: "extracting",
       fraction: 0.4,
-      message: "Extracting claims…",
+      message: "Reading each section…",
     });
     await assertCurrent(options, request.document.revision);
+    const batches = buildExtractionBatches(request.document);
     consistencyDebugLog("run-start", {
       provider: options.provider?.name ?? "none",
       decisionProvider: decisionProvider?.name ?? "none",
       statementCount: statements.length,
-      batchCount: buildExtractionBatches(request.document).length,
+      batchCount: batches.length,
       allowUnredacted: request.allowUnredacted,
       signalAborted: options.signal?.aborted === true,
     });
-    const batches = buildExtractionBatches(request.document);
     let extraction: ExtractionResult;
     try {
       extraction = await extractClaims(
@@ -473,7 +270,7 @@ export async function runConsistencyReview(
           now,
           ...(options.signal === undefined ? {} : { signal: options.signal }),
           ...(options.cache === undefined ? {} : { cache: options.cache }),
-          model: options.generalModel ?? request.model,
+          model: generalModel,
         },
       );
     } catch (err) {
@@ -489,6 +286,8 @@ export async function runConsistencyReview(
       text: request.document.text,
       claims: extraction.claims,
     });
+    read = statementsRead(statements.length, extraction.unread);
+    if (extraction.unread.length > 0) blockers.push(unreadSections(extraction.unread));
     quarantinedClaims = resolved.registry.quarantined.length + extraction.quarantined.length;
     Object.values(resolved.registry.anchors).forEach((anchor) => {
       evidenceHashes.add(anchor.evidenceHash);
@@ -498,7 +297,7 @@ export async function runConsistencyReview(
     options.onProgress?.({
       phase: "normalising",
       fraction: 0.55,
-      message: "Normalising claims…",
+      message: "Matching names, dates and figures…",
     });
     await assertCurrent(options, request.document.revision);
     const normalised = normaliseClaims(resolved.claims);
@@ -508,7 +307,7 @@ export async function runConsistencyReview(
     options.onProgress?.({
       phase: "indexing",
       fraction: 0.65,
-      message: "Building indices…",
+      message: "Sorting the statements…",
     });
     await assertCurrent(options, request.document.revision);
     const indices = buildIndices(normalised);
@@ -516,7 +315,7 @@ export async function runConsistencyReview(
     options.onProgress?.({
       phase: "comparing",
       fraction: 0.75,
-      message: "Retrieving candidates…",
+      message: "Pairing statements to compare…",
     });
     await assertCurrent(options, request.document.revision);
     const retrieved = retrieveCandidates({
@@ -537,7 +336,7 @@ export async function runConsistencyReview(
     options.onProgress?.({
       phase: "comparing",
       fraction: 0.8,
-      message: "Running deterministic resolution…",
+      message: "Comparing statements…",
     });
     await assertCurrent(options, request.document.revision);
 
@@ -584,11 +383,7 @@ export async function runConsistencyReview(
       if (resolution.state === "conflict") {
         // A proven conflict is a D-CONFLICT: the resolver proved the values
         // disagree, so no model call is needed to name the outcome.
-        const deterministicAnswers = resolution.answers.map((a) => ({
-          question: a.question,
-          holds: a.holds,
-          reason: a.reason,
-        }));
+        const deterministicAnswers = [...resolution.answers];
         const vector = buildEvaluationVector(deterministicAnswers, []);
         const dOutcome: DOutcome = "D-CONFLICT";
         const confidence = computeConfidence(
@@ -598,7 +393,7 @@ export async function runConsistencyReview(
           deterministicAnswers,
           dOutcome,
         );
-        if (meetsPresentationThreshold(confidence)) {
+        if (provenIsShown(resolution.checkId, claimsForCandidate, confidence)) {
           const issue = buildIssue({
             candidate,
             checkId: resolution.checkId,
@@ -614,7 +409,7 @@ export async function runConsistencyReview(
             actionable: confidence.point >= CONSISTENCY_ACTIONABLE_CONFIDENCE,
           });
           if (issue !== null) issues.push(issue);
-        } else if (meetsReviewThreshold(confidence)) {
+        } else {
           work.reviewBandSuppressed++;
         }
       }
@@ -627,7 +422,7 @@ export async function runConsistencyReview(
       options.onProgress?.({
         phase: "adjudicating",
         fraction: 0.85,
-        message: "Compiling DecisionPlan and adjudicating…",
+        message: "Checking the unclear ones…",
       });
       await assertCurrent(options, request.document.revision);
 
@@ -638,7 +433,7 @@ export async function runConsistencyReview(
       const systemOne = cachedDecisions(
         new SystemOneDecisionProvider(decisionProvider),
         options.decisionCache,
-        { provider: decisionProvider.name, model: options.decisionModel ?? request.model },
+        { provider: decisionProvider.name, model: judge },
       );
       const plan = compileDecisionPlanWithCandidates(
         resolutions,
@@ -668,7 +463,7 @@ export async function runConsistencyReview(
           if (options.signal?.aborted === true) {
             throw new ConsistencyRunCancelled("cancelled");
           }
-          blockers.push("Decision adjudication failed: the decision provider threw an error.");
+          blockers.push({ code: "decision_failed", count: 1 });
         }
 
         // The first pass's parse-failure flag is captured before the expansion
@@ -760,7 +555,7 @@ export async function runConsistencyReview(
         options.onProgress?.({
           phase: "consolidating",
           fraction: 0.9,
-          message: "Deriving outcomes and computing confidence…",
+          message: "Gathering the results…",
         });
         await assertCurrent(options, request.document.revision);
 
@@ -810,11 +605,7 @@ export async function runConsistencyReview(
               const eQuestion = q.id.slice(resolution.candidateId.length + 1);
               return {
                 question: eQuestion,
-                holds:
-                  answer?.answer === true ||
-                  answer?.answer === "conflict" ||
-                  answer?.answer === "incompatible" ||
-                  answer?.answer === "contradicts",
+                holds: answerHolds(answer?.answer),
                 confidence: answer?.confidence ?? 0,
                 reason: answer?.reasoning ?? "",
               };
@@ -834,11 +625,7 @@ export async function runConsistencyReview(
               reason: "no usable model answer",
             }));
 
-          const deterministicAnswers = resolution.answers.map((a) => ({
-            question: a.question,
-            holds: a.holds,
-            reason: a.reason,
-          }));
+          const deterministicAnswers = [...resolution.answers];
 
           // Build E-vector
           const vector = buildEvaluationVector(deterministicAnswers, modelAnswers);
@@ -888,8 +675,7 @@ export async function runConsistencyReview(
             continue;
           }
 
-          // Compute confidence for a contradiction, then apply the same
-          // presentation and review bands as the deterministic branch.
+          // A model's contradiction is shown only above the presentation band.
           const confidence = computeConfidence(
             resolution.checkId,
             vector,
@@ -928,9 +714,7 @@ export async function runConsistencyReview(
       // stays unresolved, and the run says so rather than reporting a clean
       // bill of health it did not earn.
       if (pendingModel.length > 0) {
-        blockers.push(
-          "Decision adjudication was skipped: no decision model is bound and the fallback policy is 'unresolved', so the unresolved comparisons were left unresolved.",
-        );
+        blockers.push({ code: "no_decision_model", count: pendingModel.length });
       }
       pendingModel.forEach(() => {
         unresolvedCount++;
@@ -938,11 +722,43 @@ export async function runConsistencyReview(
     }
 
     work.unresolved = unresolvedCount;
+
+    options.onProgress?.({
+      phase: "consolidating",
+      fraction: 0.95,
+      message: "Following questions, reasons and assumptions…",
+    });
+    await assertCurrent(options, request.document.revision);
+    compared = await compareStatements(
+      {
+        batches,
+        claims: resolved.claims,
+        questions: extraction.questions ?? [],
+        notes: request.document.notes ?? [],
+        complete: extraction.unread.length === 0,
+      },
+      {
+        general: { provider: options.provider, model: generalModel },
+        second: options.decisionProvider && { provider: options.decisionProvider, model: judge },
+        includeRawText: request.allowUnredacted,
+        signal: options.signal,
+        cache: options.decisionCache,
+        already: issues,
+        checks: request.checks,
+        normalised: claimsSeen,
+      },
+    ).catch((error: unknown) => {
+      if (options.signal?.aborted === true) throw new ConsistencyRunCancelled("cancelled");
+      throw error;
+    });
+    blockers.push(...compared.limitations);
   }
 
-  const verified = await verifyIssues(issues, {
+  const verified = await verifyIssues([...issues, ...(compared?.issues ?? [])], {
+    judgedApart: compared?.judgedApart,
     document: request.document.text,
     provider: request.allowUnredacted ? options.provider : undefined,
+    model: generalModel,
     adjudicator,
     cache: options.decisionCache,
     ...(options.signal === undefined ? {} : { signal: options.signal }),
@@ -953,9 +769,10 @@ export async function runConsistencyReview(
     revision: request.document.revision,
     issues: attachComparisons(verified.issues, claimsSeen),
     explained,
+    ...(compared === undefined ? {} : { argument: compared.report }),
     coverage: {
       ...coverage(
-        statements.length,
+        { read, total: statements.length },
         maxAdjudications,
         blockers,
         quarantinedClaims,
@@ -985,15 +802,14 @@ export async function runConsistencyReview(
       // which provider/model adjudicated. A run that fell back to the general
       // model records the general provider's name here, so the audit trail
       // never claims a decision model that was not consulted.
-      generalModel: options.generalModel ?? request.model,
+      generalModel,
       decisionProvider: decisionProvider?.name ?? "none",
       // A run with no decision provider consulted no decision model, so the
       // provenance says "none" rather than borrowing the extraction model's
       // name — the audit trail must not claim a decision model that was never
       // asked.
-      decisionModel:
-        decisionProvider === undefined ? "none" : (options.decisionModel ?? request.model),
-      questionSetVersion: "1.0",
+      decisionModel: decisionProvider === undefined ? "none" : judge,
+      questionSetVersion: QUESTION_SET_VERSION,
       confidenceProfileVersion: "1.0",
       allowUnredacted: request.allowUnredacted,
       createdAt: startedAt,

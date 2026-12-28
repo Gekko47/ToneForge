@@ -62,18 +62,19 @@ describe("citation presentation consistency", () => {
       },
     });
     expect(run("(Smith, 2020), (Jones, 2020), and (Brown, 2021).")).toEqual([]);
-    const narrative = run("Smith (2020), Jones (2021), and (Brown, 2019).");
-    expect(narrative).toHaveLength(1);
-    expect(narrative[0]?.actual).toBe("(Brown, 2019)");
+  });
+
+  it.each([
+    "Smith (2020) and Jones (2021) disagreed, as others have (Brown, 2019).",
+    "The tests began (May 2014) and were repeated (Smith, 2020).",
+    "The order says: (1) keep records; (2) report. See [1] and [2].",
+    "The floor is 120 m² in all. See [1], [2] and [3].",
+    "See https://example.com, http://example.com and https://example.org.",
+  ])("reads no mixed style in: %s", (text) => {
+    expect(run(text)).toEqual([]);
   });
 
   it("reports minority numeric markers", () => {
-    const mixed = run("See [1], [2], and (3).");
-    expect(mixed).toHaveLength(1);
-    expect(mixed[0]).toMatchObject({
-      actual: "(3)",
-      deterministic: { groupKey: CITATION_GROUP.numeric },
-    });
     expect(run("See [1], [2], and [3].")).toEqual([]);
     const superscript = run("See [1], [2], and note³.");
     expect(superscript).toHaveLength(1);
@@ -115,7 +116,7 @@ describe("citation presentation consistency", () => {
     expect(run("Figure 1: one, Table 1: two, Figure 2: three, Table 2: four.")).toEqual([]);
   });
 
-  it("reports DOI prefix and URL scheme presentation mixing", () => {
+  it("reports DOI presentation mixing", () => {
     const doi = run(
       "See https://doi.org/10.1000/a and doi:10.1000/b and https://doi.org/10.1000/c.",
     );
@@ -125,14 +126,6 @@ describe("citation presentation consistency", () => {
       deterministic: { groupKey: CITATION_GROUP.doi },
     });
     expect(run("https://doi.org/10.1000/a and https://doi.org/10.1000/b.")).toEqual([]);
-
-    const scheme = run("https://example.com http://example.com https://example.org");
-    expect(scheme).toHaveLength(1);
-    expect(scheme[0]).toMatchObject({
-      actual: "http://example.com",
-      deterministic: { groupKey: CITATION_GROUP.urlScheme },
-    });
-    expect(run("https://example.com and https://example.org")).toEqual([]);
   });
 
   it("applies policy only when a citation style is configured", () => {
@@ -236,11 +229,6 @@ describe("citation presentation consistency", () => {
         occurrence: occurrenceIn("https://doi.org/10.1000/a", CITATION_GROUP.doi, "doi-url"),
         targetFormId: "doi-prefix",
       },
-      {
-        text: "https://example.com",
-        occurrence: occurrenceIn("https://example.com", CITATION_GROUP.urlScheme, "https"),
-        targetFormId: "http",
-      },
     ]);
     expect(problems).toEqual([]);
     expect(CITATION_ADAPTER.exactRender).toBe(false);
@@ -250,7 +238,7 @@ describe("citation presentation consistency", () => {
         "narrative",
       ),
     ).toEqual({
-      manual: "Citation style changes need author-aware editing; edit the citation in Word.",
+      manual: "Changing a citation needs its source; edit it in Word.",
     });
   });
 
@@ -263,7 +251,7 @@ describe("citation presentation consistency", () => {
       CITATION_ADAPTER.profileExpectation(ruleContext.policy, CITATION_GROUP.authorDate),
     ).toEqual({
       mode: "one_of",
-      formIds: ["paren-comma", "paren-space", "narrative", "year-first"],
+      formIds: ["paren-comma", "paren-space", "year-first"],
     });
     expect(CITATION_ADAPTER.profileExpectation(ruleContext.policy, CITATION_GROUP.etAl)).toEqual({
       mode: "silent",

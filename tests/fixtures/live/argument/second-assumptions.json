@@ -1,0 +1,69 @@
+{
+  "text": "second-assumptions.txt",
+  "context": "assumptions",
+  "synthetic": true,
+  "benign": false,
+  "annotators": ["Written with its marks"],
+  "date": "2026-12-26",
+  "approval": {
+    "by": "Invented text about nobody",
+    "date": "2026-12-26",
+    "providers": ["openrouter"]
+  },
+  "expected": [
+    {
+      "engine": "substance",
+      "category": "assumptionChanged",
+      "severity": "medium",
+      "passages": [
+        "My figures assume a crew of six.",
+        "With four men on the job, the painting would have lasted nine weeks."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "assumptionChanged",
+      "severity": "medium",
+      "passages": [
+        "It is assumed that the tide was high at noon.",
+        "The sill was four metres clear of the water at noon because the tide was out."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "assumptionChanged",
+      "severity": "medium",
+      "passages": [
+        "I was instructed to assume that the policy was in force.",
+        "As the policy had lapsed, I have left out the insurer's share."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "assumptionChanged",
+      "severity": "medium",
+      "passages": [
+        "I have assumed that the milk was collected daily.",
+        "Storage is costed on a collection every second day."
+      ]
+    },
+    {
+      "engine": "substance",
+      "category": "assumptionDropped",
+      "severity": "medium",
+      "passages": ["I assume that the photographs were taken on the dates written on them."]
+    },
+    {
+      "engine": "substance",
+      "category": "assumptionDropped",
+      "severity": "medium",
+      "passages": ["On the assumption that the lease is valid, I say no more about it."]
+    },
+    {
+      "engine": "substance",
+      "category": "assumptionDropped",
+      "severity": "medium",
+      "passages": ["I have worked on the footing that the scales were accurate."]
+    }
+  ]
+}

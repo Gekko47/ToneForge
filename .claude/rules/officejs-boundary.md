@@ -38,6 +38,10 @@ re-checks freshness by hash, refuses conflicts and protected ranges, establishes
 managed Track Changes, applies in reverse offset order, then reads back — and
 reports mutation and verification outcomes separately.
 
+**Taking a group back.** `src/word/takeBack.ts` rejects the tracked changes that the last
+group change made, and only while Word's list is exactly as that change left it (ADR-0204).
+Nothing else rejects, accepts or undoes a change.
+
 **Changing a figure.** Only `valueAlignmentApply.ts` sets `Change.replacesValue`.
 It lets the preservation check accept a changed number when the author chose it
 (`src/word/authorisedValueChange.ts`); never widen it or set it from model output.

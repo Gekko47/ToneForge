@@ -22,10 +22,18 @@ import type { StyleProfile } from "../core/domain/StyleProfile";
 import { hashText } from "../shared/utils/text";
 import { describeError, logger } from "../shared/utils/logger";
 import { runInWord } from "../shared/office/officeHelpers";
-import { supportsWordApiDesktop14 } from "../shared/office/requirements";
 import { isProtectedNode, paragraphProtectionReason } from "../rules/protection";
-import { hashDocument, readBodyTextViews } from "./documentReader";
-import { toAcceptAllParagraph } from "./paragraphView";
+import { hashDocument, readBodyTextViews, type BodyTextViews } from "./documentReader";
+import { placeParagraphs } from "./paragraphView";
+import {
+  numberingFields,
+  readNumbering,
+  unreadNumbering,
+  type NumberingRead,
+} from "./numberingReader";
+import { placeNotes, readNotes, type NotesRead } from "./noteReader";
+import { describeOfficeRefusal } from "./officeRefusal";
+import { readParagraphOffsets } from "./paragraphOffsets";
 import { normalizeAlignment, stylesOf, underlineFlag } from "./formattingReader";
 import {
   createAnalysisContext,
@@ -588,7 +596,7 @@ export function planAcquisitionLoads(
   };
 }
 
-interface AcquiredScope {
+interface AcquiredScope extends Pick<BodyTextViews, "deleted"> {
   context: Office.Context;
   fullText: string;
   /**
@@ -624,6 +632,10 @@ interface AcquiredScope {
   pageSetupRefused: boolean;
   /** Per-paragraph range offsets, indexed by paragraph index. */
   paragraphOffsets: Array<{ start: number; end: number } | null>;
+  /** The numbers Word shows, and its cross-references (EN-7). */
+  numbering: NumberingRead;
+  /** Null unless the user asked for notes to be checked (EN-6). */
+  notes: NotesRead | null;
 }
 
 /**
@@ -725,6 +737,7 @@ async function acquireScope(
   plan: AcquisitionLoadPlan,
   maxChars: number,
   capabilities: AnalysisCapabilities,
+  checkNotes: boolean,
 ): Promise<AcquiredScope> {
   const scope = await runInWord(async (context) => {
     const body = context.document.body;
@@ -739,7 +752,7 @@ async function acquireScope(
      * `Range.set`/`Range.select` count every character Word holds, including text a
      * tracked revision has marked for deletion. See ADR-0144.
      */
-    const { fullText, rawText } = await readBodyTextViews(context);
+    const { fullText, rawText, deleted } = await readBodyTextViews(context);
     paragraphs?.load("items");
     styles?.load("items");
     tables?.load("items");
@@ -768,64 +781,13 @@ async function acquireScope(
     sectionItems.forEach((section) => section.load?.(["body/text"]));
     await context.sync();
 
-    /*
-     * Paragraph offsets from the Word range API.
-     *
-     * `Paragraph.getRange("Whole")` (WordApi 1.1) returns the paragraph's own range
-     * with `start`/`end` offsets in the raw body text — the same coordinate space
-     * `Range.set`/`Range.select` count. This replaces the `indexOf` reconstruction
-     * that previously searched for each paragraph's text in `rawText`, which could
-     * mislocate a paragraph whose text appeared earlier in the document.
-     *
-     * The read is isolated per paragraph: a host that refuses `getRange` for one
-     * paragraph costs that paragraph's offsets, not the whole scan. Paragraphs
-     * without served offsets fall back to `indexOf` in `buildSnapshot`.
-     */
-    let paragraphOffsets: Array<{ start: number; end: number } | null> = [];
-    if (supportsWordApiDesktop14(context)) {
-      const rangeProxies: Array<{ start?: number; end?: number } | null> = [];
-      paragraphItems.forEach((paragraph) => {
-        if (typeof paragraph.getRange !== "function") {
-          rangeProxies.push(null);
-          return;
-        }
-        try {
-          const range = paragraph.getRange("Whole");
-          range?.load?.(["start", "end"]);
-          rangeProxies.push(range);
-        } catch {
-          rangeProxies.push(null);
-        }
-      });
-      let offsetsSynced = false;
-      try {
-        await context.sync();
-        syncCount++;
-        offsetsSynced = true;
-      } catch (syncError) {
-        logger.warn("Paragraph offset sync failed; offsets will be unavailable", {
-          ...describeError(syncError),
-        });
-      }
-      /*
-       * A failed sync leaves every proxy unpopulated, so none of them can be
-       * trusted: map them all to null and let `buildSnapshot` fall back to
-       * `indexOf`. Each read is guarded too, so one unreadable offset costs that
-       * paragraph's offsets rather than the whole scan.
-       */
-      paragraphOffsets = offsetsSynced
-        ? rangeProxies.map((range) => {
-            try {
-              if (range && typeof range.start === "number" && typeof range.end === "number") {
-                return { start: range.start, end: range.end };
-              }
-            } catch {
-              // One unreadable offset costs that paragraph's offsets, not the scan.
-            }
-            return null;
-          })
-        : rangeProxies.map(() => null);
-    }
+    const offsets = await readParagraphOffsets(context, paragraphItems);
+    const paragraphOffsets = offsets.offsets;
+    syncCount += offsets.syncs;
+    const numbering = await readNumbering(context, paragraphItems);
+    syncCount += numbering.syncs;
+    const notes = checkNotes ? await readNotes(context, paragraphItems) : null;
+    syncCount += notes?.syncs ?? 0;
 
     /*
      * List levels, per-paragraph and only where a list exists.
@@ -1011,12 +973,15 @@ async function acquireScope(
     return {
       context,
       fullText,
+      ...(deleted === undefined ? {} : { deleted }),
       rawText,
       analysisText,
       paragraphItems: materialisedParagraphs,
       styleItems: materialisedStyles,
       syncCount,
       paragraphOffsets,
+      numbering,
+      notes,
       tableItems: plan.tableCollection
         ? tableItems.map((table) => ({
             style: readStructural(true, () => table.style) ?? undefined,
@@ -1151,25 +1116,6 @@ export function __resetRefusedCapabilities(): void {
   refusedCapabilities = null;
 }
 
-/**
- * Surface the request Office.js refused, not just the plan we asked for.
- *
- * When a rich scope is rejected the fallback logs `plan.paragraphProperties`,
- * which cannot say whether the rejected name was a paragraph property or a
- * structural collection (`tables`, `sections`, a header body). Office.js names
- * the actual `load(...)` call in `debugInfo`, so the next run names the cause.
- * Keys avoid the redaction patterns; values still pass credential redaction.
- */
-function describeOfficeRefusal(error: unknown): Record<string, string> {
-  const debugInfo = (error as { debugInfo?: { errorLocation?: unknown; statement?: unknown } })
-    .debugInfo;
-  if (!debugInfo || typeof debugInfo !== "object") return {};
-  const context: Record<string, string> = {};
-  if (typeof debugInfo.errorLocation === "string") context.officeLocation = debugInfo.errorLocation;
-  if (typeof debugInfo.statement === "string") context.officeStatement = debugInfo.statement;
-  return context;
-}
-
 /** Acquire the complete analysis scope in one Word request transaction. */
 export async function acquireAnalysisContext(
   options: AnalysisAcquisitionOptions,
@@ -1193,9 +1139,10 @@ export async function acquireAnalysisContext(
     richScopeRefusedFor(options.capabilities),
     policy.scope,
   );
+  const { checkNotesAgainstText } = policy.scope;
   let acquired: AcquiredScope;
   try {
-    acquired = await acquireScope(plan, maxChars, options.capabilities);
+    acquired = await acquireScope(plan, maxChars, options.capabilities, checkNotesAgainstText);
   } catch (error: unknown) {
     // The probe can be wrong: a requirement set can be added by the host after
     // the probe ran, and a property family we believed was safe can still be
@@ -1208,7 +1155,7 @@ export async function acquireAnalysisContext(
     });
     rememberRefusal(options.capabilities);
     plan = planAcquisitionLoads(options.capabilities, true, policy.scope);
-    acquired = await acquireScope(plan, maxChars, options.capabilities);
+    acquired = await acquireScope(plan, maxChars, options.capabilities, checkNotesAgainstText);
   }
 
   // The plan travels with the acquired scope. The builders read properties
@@ -1266,6 +1213,7 @@ export async function acquireAnalysisContext(
     // to `unsupportedByHost`, and a scope ToneForge chose not to read is not
     // something a different Word would serve.
     notAttempted: [...plan.notAttempted],
+    uncheckedReads: unreadNumbering(acquired.numbering),
     incremental: false,
     incrementalReason:
       "No verified Word changed-range event; conservative full rescan is supported.",
@@ -1273,6 +1221,7 @@ export async function acquireAnalysisContext(
   return createAnalysisContext({
     snapshot: { ...snapshot, nodes: governedNodes },
     formatting,
+    notes: placeNotes(acquired.notes, governedNodes),
     profile: options.profile,
     policy,
     capabilities: options.capabilities,
@@ -1306,8 +1255,11 @@ function buildSnapshot(
       includedInAIReview: true,
     },
   ];
-  let analysisCursor = 0;
-  let rawCursor = 0;
+  const places = placeParagraphs(
+    acquired.paragraphItems,
+    acquired.paragraphItems.map((_paragraph, index) => paragraphOffsetAt(acquired, index) ?? null),
+    acquired,
+  );
   acquired.paragraphItems.forEach((paragraph, index) => {
     const text = typeof paragraph.text === "string" ? paragraph.text : "";
     const styleName = plannedStyleName(paragraph, plan);
@@ -1334,19 +1286,9 @@ function buildSnapshot(
      * and `rawStartOffset`/`rawEndOffset` carry the raw positions for APIs that
      * still need them (ADR-0144).
      */
-    const offsets = paragraphOffsetAt(acquired, index);
-    let rawStart = offsets?.start;
-    let rawEnd = offsets?.end;
-    if (rawStart === undefined) {
-      const locatedRaw = acquired.rawText.indexOf(text, rawCursor);
-      rawStart = locatedRaw >= 0 ? locatedRaw : rawCursor;
-    }
-    if (rawEnd === undefined) rawEnd = rawStart + text.length;
-    rawCursor = rawEnd;
-    const view = toAcceptAllParagraph(text, acquired, rawStart, rawEnd, analysisCursor);
+    const { rawStart, rawEnd, view } = places[index]!;
     const { startOffset, endOffset } = view;
     const protectionReason = paragraphProtectionReason({ styleName });
-    analysisCursor = Math.max(analysisCursor, endOffset);
     nodes.push({
       nodeId,
       type: heading ? "heading" : isListItem === true ? "listItem" : "paragraph",
@@ -1367,6 +1309,7 @@ function buildSnapshot(
       editable: true,
       includedInGovernance: true,
       includedInAIReview: true,
+      ...numberingFields(acquired.numbering, index),
       ...(protectionReason === undefined ? {} : { protectionReason }),
     });
   });

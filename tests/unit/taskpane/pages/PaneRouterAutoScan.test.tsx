@@ -1,9 +1,9 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyProfile, StyleProfileSchema } from "../../../../src/core/domain/StyleProfile";
 import { createRecord } from "../../../../src/core/domain/ProfileRecord";
-import { findHome } from "../../../helpers/homePage";
+
+import { installPaneHost, removePaneHost } from "../../../helpers/paneHost";
 
 const mocks = vi.hoisted(() => ({
   loadState: vi.fn(),
@@ -75,8 +75,6 @@ function stateWithProfile(autoScan: boolean) {
     version: 11,
     profileRecords: { [record.id]: record },
     activeProfileId: record.id,
-    semanticProfileRecords: {},
-    activeSemanticProfileId: null,
     ignoredFindings: [],
     governanceProfiles: {},
     governanceHistory: {},
@@ -101,7 +99,7 @@ describe("settings.autoScan", () => {
 
   it("starts the observer when auto-scan is on", () => {
     mocks.loadState.mockReturnValue(stateWithProfile(true));
-    render(<PaneRouter initialPage="landing" />);
+    render(<PaneRouter initialPage="workspace" />);
 
     const observers = mocks.createDocumentObserver.mock.results.map((r) => r.value);
     expect(observers.some((o) => o?.startObserver.mock.calls.length > 0)).toBe(true);
@@ -109,16 +107,49 @@ describe("settings.autoScan", () => {
 
   it("creates the observer but does not start it when auto-scan is off", () => {
     mocks.loadState.mockReturnValue(stateWithProfile(false));
-    render(<PaneRouter initialPage="landing" />);
+    render(<PaneRouter initialPage="workspace" />);
 
     const observers = mocks.createDocumentObserver.mock.results.map((r) => r.value);
     expect(observers.length).toBeGreaterThan(0);
     expect(observers.every((o) => o?.startObserver.mock.calls.length === 0)).toBe(true);
   });
 
+  it.each([true, false])("watches for edits with no profile, when auto-scan is %s", (autoScan) => {
+    mocks.loadState.mockReturnValue({
+      ...stateWithProfile(autoScan),
+      profileRecords: {},
+      activeProfileId: null,
+    });
+    render(<PaneRouter initialPage="workspace" />);
+
+    const observers = mocks.createDocumentObserver.mock.results.map((r) => r.value);
+    expect(observers.some((o) => o?.startObserver.mock.calls.length > 0)).toBe(autoScan);
+    // It only reports the change; the page runs the one review.
+    expect(
+      observers.every((o) => typeof o?.setReviewSuspended.mock.calls[0]?.[0] === "function"),
+    ).toBe(true);
+  });
+
+  it("stops reading the document while the pane is closed, and starts again after", async () => {
+    const host = installPaneHost();
+    mocks.loadState.mockReturnValue(stateWithProfile(true));
+    render(<PaneRouter initialPage="workspace" />);
+    const running = (): number =>
+      mocks.createDocumentObserver.mock.results.filter(
+        ({ value }) => value.startObserver.mock.calls.length > value.stopObserver.mock.calls.length,
+      ).length;
+    await waitFor(() => expect(running()).toBe(1));
+
+    await act(async () => host.close());
+    expect(running()).toBe(0);
+    await act(async () => host.open());
+    expect(running()).toBe(1);
+    removePaneHost();
+  });
+
   it("accepts a status update from the observer", async () => {
     mocks.loadState.mockReturnValue(stateWithProfile(true));
-    render(<PaneRouter initialPage="landing" />);
+    render(<PaneRouter initialPage="workspace" />);
     const emit = mocks.emitStatus;
     expect(emit).not.toBeNull();
 
@@ -163,17 +194,12 @@ describe("the review route", () => {
     mocks.loadState.mockReturnValue(stateWithProfile(true));
   });
 
-  it("returns to Home from the shared review workspace", async () => {
-    render(<PaneRouter initialPage="review" />);
-
-    await userEvent.click(await screen.findByRole("button", { name: "Back to Home" }));
-    await findHome();
-  });
-
   it("shows the shared workspace instead of the retired style page", async () => {
     render(<PaneRouter initialPage="review" />);
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Style" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Full review" }),
+    ).toBeInTheDocument();
     await waitFor(() => expect(document.querySelector('[data-page="workspace"]')).not.toBeNull());
     expect(document.querySelector('[data-page="review"]')).toBeNull();
   });

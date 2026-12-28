@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { MessageBar, Switch } from "@fluentui/react-components";
+import { Switch } from "@fluentui/react-components";
 import { Button } from "@fluentui/react-components";
 import { useShellAnnouncementOnChange } from "../shell/announcementContext";
 import { enableTrackedEditing } from "../settings/enableTrackedEditing";
@@ -9,7 +9,7 @@ import {
   setTrackedEditingEnabled,
 } from "../../reformat";
 import type { WordCapabilities } from "../../word/capabilityProbe";
-import { SECTION_COPY } from "../copy/sectionCopy";
+import { Notice } from "./common/Notice";
 
 /**
  * Tracked editing control.
@@ -38,9 +38,7 @@ export default function TrackedEditingSettingsSection(): React.ReactNode {
     if (!checked) {
       setTrackedEditingEnabled(false);
       setEnabled(false);
-      setMessage(
-        "Tracked editing is disabled. Preview and review stay available; Apply is blocked.",
-      );
+      setMessage("ToneForge will not change this document. Findings still appear.");
       return;
     }
 
@@ -68,30 +66,28 @@ export default function TrackedEditingSettingsSection(): React.ReactNode {
 
   return (
     <section className="tf-settings-section" aria-labelledby="tracked-editing-heading">
-      <h2 id="tracked-editing-heading">Tracked editing</h2>
-      <p className="tf-sub">{SECTION_COPY["settings.trackedEditing"].thesis}</p>
+      <h2 id="tracked-editing-heading">Tracked changes</h2>
       <div className="tf-settings-fields">
         <Switch
-          label="Allow ToneForge to apply tracked changes"
+          label="Let ToneForge change the document"
           checked={enabled}
           disabled={busy}
           onChange={(event, data) => void change(event, data.checked)}
         />
-        {message && <MessageBar intent={enabled ? "info" : "warning"}>{message}</MessageBar>}
+        {message && <Notice intent={enabled ? "info" : "warning"}>{message}</Notice>}
         {/*
           Assertive inline error, kept as `role="alert"` deliberately: the host
           capability refusal blocks the control the user just tried to turn on.
         */}
         {capabilities !== null && capabilities.supportsRevisions === false && (
-          <MessageBar intent="error" role="alert">
-            This host lacks revision support, so tracked editing cannot arm; preview and review
-            remain.
-          </MessageBar>
+          <Notice intent="error" role="alert">
+            This version of Word cannot track ToneForge’s changes, so nothing will be changed.
+          </Notice>
         )}
       </div>
       <div className="tf-settings-actions">
         <Button onClick={() => void probe()} disabled={busy}>
-          {busy ? "Checking this Word host…" : "Check this Word host"}
+          {busy ? "Checking Word…" : "Check this version of Word"}
         </Button>
       </div>
     </section>

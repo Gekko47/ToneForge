@@ -1,15 +1,5 @@
 import React from "react";
-import {
-  Badge,
-  makeStyles,
-  mergeClasses,
-  MessageBar,
-  MessageBarActions,
-  MessageBarBody,
-  MessageBarTitle,
-  Text,
-  tokens,
-} from "@fluentui/react-components";
+import { Badge, makeStyles, mergeClasses, Text, tokens } from "@fluentui/react-components";
 import {
   StatusBadge,
   type StatusTone,
@@ -140,13 +130,6 @@ const useStyles = makeStyles({
   },
 });
 
-export interface PaneWarning {
-  tone: "warning" | "danger";
-  title: string;
-  body: string;
-  action?: React.ReactNode | undefined;
-}
-
 export interface PaneHeaderProps {
   /** The pane's one `<h1>`. Defaults to `routeLabel(destination)`. */
   title: string;
@@ -162,8 +145,6 @@ export interface PaneHeaderProps {
   markers?: readonly PaneMarker[] | undefined;
   /** Contextual actions, right-aligned on the title row. */
   actions?: React.ReactNode | undefined;
-  /** Utility/workspace only: a single prominent warning, via Fluent MessageBar. */
-  warning?: PaneWarning | null | undefined;
   /** Optional class name for the root element. */
   className?: string | undefined;
 }
@@ -175,11 +156,6 @@ const TONE_COLOR: Record<StatusTone, "informative" | "success" | "warning" | "da
   danger: "danger",
 };
 
-const WARNING_INTENT: Record<PaneWarning["tone"], "warning" | "error"> = {
-  warning: "warning",
-  danger: "error",
-};
-
 /**
  * The one header every pane renders (ADR-0138).
  *
@@ -189,7 +165,7 @@ const WARNING_INTENT: Record<PaneWarning["tone"], "warning" | "error"> = {
  * title and the navigation drawer.
  *
  * The layout is a title row with optional status badge and actions, a marker
- * strip of labelled values, and an optional warning. No icons, no descriptions —
+ * strip of labelled values. No icons, no descriptions —
  * the header is as slim as possible while carrying the pane's key facts.
  *
  * Truncation (spec §5.6): the title and every marker value are one line with
@@ -203,18 +179,12 @@ const WARNING_INTENT: Record<PaneWarning["tone"], "warning" | "error"> = {
  * is unmounted is no longer a definition list. The strip is content-sized — it
  * is exactly as tall as the rows it needs, so a pane carrying many markers
  * grows the header rather than clipping a pill.
- *
- * Accessibility (spec §5.8): the warning is `role="note"`, never a live region.
- * The pane's one live region lives in
- * [`announcementContext.tsx`](./announcementContext.tsx) (`AnnouncementProvider`,
- * ADR-0062), so a header warning cannot announce over a scan result.
  */
 export function PaneHeader({
   title,
   status,
   markers,
   actions,
-  warning,
   className,
 }: PaneHeaderProps): React.ReactNode {
   const styles = useStyles();
@@ -257,15 +227,6 @@ export function PaneHeader({
             </div>
           ))}
         </dl>
-      ) : null}
-      {warning ? (
-        <MessageBar intent={WARNING_INTENT[warning.tone]} layout="multiline" role="note">
-          <MessageBarBody>
-            <MessageBarTitle>{warning.title}</MessageBarTitle>
-            {warning.body}
-          </MessageBarBody>
-          {warning.action ? <MessageBarActions>{warning.action}</MessageBarActions> : null}
-        </MessageBar>
       ) : null}
     </header>
   );

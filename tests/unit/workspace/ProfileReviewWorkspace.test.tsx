@@ -76,7 +76,6 @@ function renderWorkspace(
         onConsistencyResult={vi.fn()}
         lens="style"
         hasProfile
-        onOpenProfile={vi.fn()}
         onOpenSettings={vi.fn()}
         {...(onUpdateProfile === undefined ? {} : { onUpdateProfile })}
       />
@@ -120,11 +119,12 @@ describe("profile-aware Review workspace", () => {
     const profileId = seedPublishedProfile();
     renderWorkspace();
 
-    expect(screen.queryByText(/Showing consistency checks only/)).toBeNull();
+    expect(screen.queryByText(/Showing checks within this document only/)).toBeNull();
     const summary = await openDocumentStyle();
     expect(within(summary).getByText("Your profile expects Straight.")).toBeInTheDocument();
     expect(within(summary).getByText("Conflicts with profile")).toBeInTheDocument();
-    expect((await screen.findAllByText(/Use straight double quote/)).length).toBeGreaterThan(0);
+    expect(await screen.findByText(/Double quotation marks: Curly/)).toBeInTheDocument();
+    expect(screen.queryAllByText(/Use straight double quote/)).toEqual([]);
 
     const acquired = mocks.acquire.mock.calls[0]?.[0] as AcquiredOptions;
     expect(acquired.profile.id).toBe(profileId);

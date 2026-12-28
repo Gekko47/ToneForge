@@ -19,13 +19,8 @@ function setOffice(value: unknown): void {
 }
 
 describe("command entry points", () => {
-  /*
-   * The bridge holds its instruction in module state as well as in storage, so a
-   * command's instruction would otherwise leak into the next test and be consumed
-   * by the wrong assertion.
-   */
+  // A request waits in memory, so one test could hand its own to the next.
   beforeEach(() => {
-    window.localStorage.clear();
     consumeTaskpaneTarget();
   });
 
@@ -63,55 +58,50 @@ describe("command entry points", () => {
       })),
     ).toEqual([
       {
-        // Relabelled in P10 to the Home command-centre vocabulary (spec §44).
-        // The id and destination are unchanged; only the user-visible label moved.
         id: "ToneForgeScan",
-        label: "Run review",
+        label: "Full review",
         jsonAction: "executeFunction",
         xmlAction: "ExecuteFunction",
         navigationTarget: "review",
       },
       {
         id: "ToneForgeFindings",
-        label: "Review issues",
+        label: "Open findings",
         jsonAction: "executeFunction",
         xmlAction: "ExecuteFunction",
         navigationTarget: "findings",
       },
       {
         id: "ToneForgeReview",
-        label: "Consistency Check",
+        label: "Substance",
         jsonAction: "executeFunction",
         xmlAction: "ExecuteFunction",
         navigationTarget: "ai-review",
       },
       {
         id: "ToneForgeProfile",
-        label: "Manage style",
+        label: "Profile",
         jsonAction: "executeFunction",
         xmlAction: "ExecuteFunction",
         navigationTarget: "profile",
       },
       {
         id: "ToneForgeGovernancePolicy",
-        label: "Governance Policy",
+        label: "Protection",
         jsonAction: "executeFunction",
         xmlAction: "ExecuteFunction",
         navigationTarget: "governance-policy",
       },
       {
         id: "ToneForgeTroubleshooting",
-        label: "Troubleshooting",
+        label: "Help",
         jsonAction: "executeFunction",
         xmlAction: "ExecuteFunction",
         navigationTarget: "debugging",
       },
       {
-        // Relabelled in P9. "Check Semantic Style" named the style page, and the
-        // command opens the review; the label followed the page rather than the
-        // action, so a user pressing it got somewhere the label did not describe.
         id: "ToneForgeSemantic",
-        label: "Semantic Review",
+        label: "Selection",
         jsonAction: "executeFunction",
         xmlAction: "ExecuteFunction",
         navigationTarget: "semantic-review",
@@ -142,33 +132,15 @@ describe("command entry points", () => {
     expect(consumeTaskpaneTarget()).toEqual({ target: "debugging" });
   });
 
-  /*
-   * The assertion that would have caught the second pane.
-   *
-   * Every command used to call `Office.addin.showAsTaskpane()`, on the
-   * assumption that it reveals the pane the user already has. In a real Word it
-   * does not: the host opened a second window running `/commands.html` \u2014 the
-   * shared runtime's own function file, which is blank. Its console identified
-   * it, logging `syncSemanticRibbon` with `ControlIdNotFound`, a message only
-   * `commands.ts` emits. So a function command opening a pane is not a degraded
-   * result, it is a second pane \u2014 and ADR-0101 and ADR-0104 are both right that
-   * this add-in must have exactly one.
-   *
-   * Not one call, for any command, whatever the pane is doing.
-   */
-  it("never opens a pane from a function command", async () => {
-    const showAsTaskpane = vi.fn().mockResolvedValue(undefined);
-    setOffice({ addin: { showAsTaskpane } });
+  it("opens the pane from every command, after sending it to its page", async () => {
+    const showAsTaskpane = vi.fn(async () => {
+      expect(consumeTaskpaneTarget()).not.toBeNull();
+    });
+    setOffice({ addin: { showAsTaskpane, hide: vi.fn().mockResolvedValue(undefined) } });
 
-    await openFindings();
-    await reviewForConsistency();
-    await openProfile();
-    await openTroubleshooting();
-    await openSemanticReview();
-    await scanNow();
-    await ToneForgeSemantic();
+    for (const { handler } of COMMAND_REGISTRY) await handler();
 
-    expect(showAsTaskpane).not.toHaveBeenCalled();
+    expect(showAsTaskpane).toHaveBeenCalledTimes(COMMAND_REGISTRY.length);
   });
 
   /**
@@ -216,16 +188,6 @@ describe("command entry points", () => {
     expect(consumeTaskpaneTarget()).toEqual({ target: "ai-review" });
   });
 
-  /*
-   * The failure a real Word produced: "Tracking Prevention blocked access to
-   * storage for <URL>". `setItem` went nowhere while `showAsTaskpane()` opened a
-   * pane regardless, so the user got a blank second window and no selection.
-   *
-   * The pane is still opened \u2014 the user's requirement is "the current pane, or a
-   * working new one" \u2014 but the instruction no longer depends on storage being
-   * available, and the fallback is logged rather than silent. A blank window is
-   * now a host limitation with a named cause, not the default behaviour.
-   */
   it("exposes every XML ExecuteFunction name on the global commands entry point", () => {
     const xml = readFileSync("manifest.xml", "utf8").replace(/<!--[\s\S]*?-->/g, "");
     const names = [
@@ -241,41 +203,6 @@ describe("command entry points", () => {
         "function",
       );
     });
-  });
-
-  it("still directs the command when this host blocks storage", async () => {
-    const showAsTaskpane = vi.fn().mockResolvedValue(undefined);
-    setOffice({ addin: { showAsTaskpane } });
-    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new DOMException("blocked", "SecurityError");
-    });
-
-    await openSemanticReview();
-
-    expect(consumeTaskpaneTarget()).toEqual({
-      target: "semantic-review",
-      action: "read-selection",
-    });
-    expect(showAsTaskpane).not.toHaveBeenCalled();
-    setItem.mockRestore();
-  });
-
-  it("does not treat a silently discarded write as a delivery", async () => {
-    /*
-     * The harder version of the same host failure: `setItem` returns normally and
-     * the value is simply not there. A check that only asserted "did not throw"
-     * would pass on exactly the host that failed, so the value is read back and
-     * compared \u2014 and the verdict comes from the routes that actually carried it.
-     */
-    const showAsTaskpane = vi.fn().mockResolvedValue(undefined);
-    setOffice({ addin: { showAsTaskpane } });
-    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => undefined);
-
-    await openSemanticReview();
-
-    expect(window.localStorage.getItem("ToneForge.TaskpaneNavigation")).toBeNull();
-    expect(showAsTaskpane).not.toHaveBeenCalled();
-    setItem.mockRestore();
   });
 
   it("registers the command actions when Office becomes ready", async () => {

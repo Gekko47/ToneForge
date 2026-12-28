@@ -49,7 +49,7 @@ describe("the troubleshooting registry", () => {
     const notes = diagnoseSituation(healthy({ autoScan: false }));
     expect(notes).toHaveLength(1);
     expect(notes[0]?.id).toBe("auto-scan-off");
-    expect(notes[0]?.remedy).toMatch(/re-scan now/i);
+    expect(notes[0]?.remedy).toMatch(/review again/i);
   });
 
   it("explains a refused Apply through tracked editing rather than the plan", () => {
@@ -62,7 +62,7 @@ describe("the troubleshooting registry", () => {
     // rest of the document is clean, which is exactly the wrong conclusion.
     const notes = diagnoseSituation(healthy({ coverage: { complete: false } as never }));
     expect(notes[0]?.id).toBe("coverage-incomplete");
-    expect(notes[0]?.cause).toMatch(/unknown subset/i);
+    expect(notes[0]?.cause).toMatch(/more findings than you see/i);
   });
 
   it("reports every situation that is actually true, not just the first", () => {
@@ -87,7 +87,7 @@ describe("the troubleshooting registry", () => {
     const notes = diagnoseSituation(healthy({ acceptBlocker: blocker }));
     expect(notes[0]?.id).toBe("accept-blocked");
     expect(notes[0]?.cause).toBe(blocker);
-    expect(notes[0]?.remedyTarget.label).toBe("Deterministic Review → Findings → Accept");
+    expect(notes[0]?.remedyTarget.label).toBe("Full review → Accept");
   });
 
   it("does not report the Accept blocker when the gate allows Accept", () => {
@@ -95,7 +95,7 @@ describe("the troubleshooting registry", () => {
     expect(notes.map((note) => note.id)).not.toContain("accept-blocked");
   });
 
-  it("reports a missing semantic profile, which also greys out the ribbon button", () => {
+  it("reports a missing tone profile", () => {
     const notes = diagnoseSituation(healthy({ semanticProfileActive: false }));
     expect(notes[0]?.id).toBe("no-semantic-profile");
   });
@@ -106,7 +106,7 @@ describe("the troubleshooting registry", () => {
     // a problem they do not have.
     const notes = diagnoseSituation(healthy({ providerConfigured: false }));
     expect(notes[0]?.id).toBe("no-provider");
-    expect(notes[0]?.cause).toMatch(/deterministic checks.*still work/i);
+    expect(notes[0]?.cause).toMatch(/Style checks.*still work/i);
   });
 
   it("reports a withdrawn raw-text consent once everything else is ready", () => {
@@ -115,7 +115,7 @@ describe("the troubleshooting registry", () => {
     // already configured.
     const notes = diagnoseSituation(healthy({ rawTextConsent: false }));
     expect(notes[0]?.id).toBe("no-raw-text-consent");
-    expect(notes[0]?.cause).toMatch(/switched off/i);
+    expect(notes[0]?.cause).toMatch(/not allowed to send/i);
   });
 
   it("does not blame consent when a provider or a profile is missing too", () => {
@@ -169,18 +169,18 @@ describe("the troubleshooting registry", () => {
       expect(note.remedyTarget.label).toMatch(/→/);
     });
     expect(notes.map((note) => note.remedyTarget.label)).toEqual([
-      "General Settings → Scanning → Scan automatically as the document changes",
-      "General Settings → Tracked editing → Allow ToneForge to apply tracked changes",
-      "Deterministic Review → Findings → Accept",
-      "Semantic Style → Semantic profiles → Create empty profile",
-      "LLM Settings → General LLM → Connect OpenRouter",
-      "Troubleshooting → Analysis coverage diagnostics",
-      "Semantic Review → Use current selection",
-      "Semantic Review → Use current selection, then narrow the selection in Word",
-      "Semantic Review → Regenerate review",
-      "LLM Settings → General LLM → Connect OpenRouter",
-      "Add-ins ribbon → Deterministic Review group",
-      "Semantic Review → Use current selection, then select the whole paragraph in Word",
+      "Settings → General → Checking → Check as I type",
+      "Settings → General → Tracked changes → Let ToneForge change the document",
+      "Full review → Accept",
+      "Profile → Tone → Standard settings",
+      "Settings → AI → AI connection",
+      "Settings → Help → What was read",
+      "Selection → Use current selection",
+      "Selection → Use current selection, then narrow the selection in Word",
+      "Selection → Regenerate review",
+      "Settings → AI → AI connection",
+      "ToneForge ribbon tab → Selection",
+      "Selection → Use current selection, then select the whole paragraph in Word",
     ]);
   });
 
@@ -191,7 +191,7 @@ describe("the troubleshooting registry", () => {
      */
     const notes = diagnoseSituation(healthy({ semanticSelectionCaptured: false }));
     expect(notes[0]?.id).toBe("semantic-review-has-no-selection");
-    expect(notes[0]?.remedyTarget.label).toBe("Semantic Review → Use current selection");
+    expect(notes[0]?.remedyTarget.label).toBe("Selection → Use current selection");
   });
 
   it("does not blame an unread selection when the page was never opened", () => {
@@ -220,7 +220,7 @@ describe("the troubleshooting registry", () => {
     expect(notes[0]?.cause).toContain("41,000");
     expect(notes[0]?.cause).toContain(MAX_REVIEW_SELECTION_CHARS.toLocaleString());
     expect(notes[0]?.remedyTarget.label).toBe(
-      "Semantic Review → Use current selection, then narrow the selection in Word",
+      "Selection → Use current selection, then narrow the selection in Word",
     );
   });
 
@@ -248,7 +248,7 @@ describe("the troubleshooting registry", () => {
     // The protection is not a preference. Telling the user to turn it off would
     // be advice the product cannot follow.
     expect(notes[0]?.remedy).toMatch(/cannot be switched off/i);
-    expect(notes[0]?.remedyTarget.label).toBe("Semantic Review → Regenerate review");
+    expect(notes[0]?.remedyTarget.label).toBe("Selection → Regenerate review");
   });
 
   it("explains a host that cannot write part of a paragraph, as a host limit", () => {
@@ -258,7 +258,7 @@ describe("the troubleshooting registry", () => {
     // to say that or the user will conclude the feature is broken.
     expect(notes[0]?.cause).toMatch(/whole paragraph/i);
     expect(notes[0]?.remedyTarget.label).toBe(
-      "Semantic Review → Use current selection, then select the whole paragraph in Word",
+      "Selection → Use current selection, then select the whole paragraph in Word",
     );
   });
 
@@ -309,7 +309,7 @@ describe("the troubleshooting registry", () => {
     );
     // Selected by id: a missing provider is its own note and is reported first.
     const noModelNote = noModel.find((note) => note.id === "consistency-review-partial");
-    expect(noModelNote?.remedyTarget.label).toBe("LLM Settings → General LLM → Connect OpenRouter");
+    expect(noModelNote?.remedyTarget.label).toBe("Settings → AI → AI connection");
 
     const bounded = diagnoseSituation(
       healthy({
@@ -324,9 +324,7 @@ describe("the troubleshooting registry", () => {
         },
       }),
     );
-    expect(bounded[0]?.remedyTarget.label).toBe(
-      "Consistency Review → Results → the coverage line above the findings",
-    );
+    expect(bounded[0]?.remedyTarget.label).toBe("Full review → Substance → What was checked");
     // The engine's own count is quoted, not paraphrased or dropped.
     expect(bounded[0]?.cause).toContain("18,100");
   });
@@ -350,9 +348,7 @@ describe("the troubleshooting registry", () => {
       }),
     );
     expect(notes[0]?.id).toBe("consistency-review-partial");
-    expect(notes[0]?.remedyTarget.label).toBe(
-      "Consistency Review → Results → the coverage line above the findings",
-    );
+    expect(notes[0]?.remedyTarget.label).toBe("Full review → Substance → What was checked");
     expect(notes[0]?.remedy).not.toMatch(/configure a provider/i);
   });
 
@@ -380,11 +376,9 @@ describe("the troubleshooting registry", () => {
     );
     const note = notes.find((n) => n.id === "decision-role-unbound");
     expect(note).toBeDefined();
-    expect(note?.remedyTarget.label).toBe(
-      "LLM Settings → Consistency decision LLM → Connect OpenRouter",
-    );
+    expect(note?.remedyTarget.label).toBe("Settings → AI → Second AI model");
     // The deterministic results are complete; the note must not imply otherwise.
-    expect(note?.cause).toMatch(/deterministic results are complete/i);
+    expect(note?.cause).toMatch(/other findings are complete/i);
   });
 
   it("distinguishes the general-model fallback from an unbound role", () => {
@@ -465,8 +459,8 @@ describe("the troubleshooting registry", () => {
     );
     const note = notes.find((n) => n.id === "decision-parse-failed");
     expect(note).toBeDefined();
-    expect(note?.remedyTarget.label).toBe("LLM Settings → Consistency decision LLM → Model");
-    expect(note?.cause).toMatch(/not valid JSON/i);
+    expect(note?.remedyTarget.label).toBe("Settings → AI → Second AI model → Model");
+    expect(note?.cause).toMatch(/did not answer in the form/i);
   });
 
   it("says nothing about the context menu before the probe has run", () => {
@@ -482,10 +476,10 @@ describe("the troubleshooting registry", () => {
     expect(notes[0]?.remedy).toMatch(/ribbon/i);
     // A note implying a missing menu is fixable inside the add-in sends the
     // user looking for a control that does not exist.
-    expect(notes[0]?.remedy).toMatch(/no control in ToneForge turns the context menu on/i);
+    expect(notes[0]?.remedy).toMatch(/no setting in ToneForge changes this/i);
     // The probe establishes that one API is unavailable, not what happened to
     // the manifest entries, so the note reports only the former.
-    expect(notes[0]?.cause).toMatch(/Office\.contextMenu\.requestUpdate/);
+    expect(notes[0]?.cause).toMatch(/right-click menu/);
     expect(notes[0]?.cause).not.toMatch(/manifest/i);
   });
 

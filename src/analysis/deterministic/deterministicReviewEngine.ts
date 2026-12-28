@@ -7,9 +7,7 @@
  * **What is deliberately absent.** There is no `includeRawText` option and no
  * provider parameter, and the module cannot import `ai` — the ESLint scope over
  * `src/analysis/deterministic/**` makes that a build failure rather than a
- * review comment. The old `checkConsistency` carried both, and the semantic
- * branch behind them was unreachable: no production caller passed
- * `includeRawText`. Deleting it removes a claim the code could not back.
+ * review comment. No production caller of the old `checkConsistency` used them.
  *
  * Boundary rule: this module reads an `AnalysisContext` and produces findings.
  * It never calls `Word.run` and never mutates the document.
@@ -17,6 +15,8 @@
 
 import { countComparedProtected, keptOutsideProtectedText } from "./protectedFindings";
 import { deterministicProfileOf, type StyleProfile } from "../../core/domain/StyleProfile";
+import { hasStyle } from "../../core/domain/profileHalves";
+import { enforcesAChoice } from "../../core/domain/unsetSettings";
 import { resolveResolvedPolicy, type ResolvedPolicy } from "../../core/domain/ResolvedPolicy";
 import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
 import type { Finding } from "../../core/domain/Finding";
@@ -41,6 +41,7 @@ import { allRules, ruleByCategory, type DeterministicRule, type RuleGroup } from
 import * as ruleMetadata from "./ruleMetadata";
 import { breakAtCells, cellBoundaries, clearOfCells, restrictedRuleContext } from "./ruleScope";
 import { withholdRefusedFixes } from "./refusedFixes";
+import { selfCheckCoverage } from "./selfChecks";
 import { buildVariantReport } from "./variantReport";
 
 /**
@@ -66,7 +67,7 @@ const GROUP_SCOPES: Readonly<Record<RuleGroup, readonly ScopeKind[]>> = {
  * gives the header a number they cannot place.
  */
 function groupOf(finding: DeterministicFinding): "language" | "formatting" | "structure" {
-  if (finding.category.startsWith("integrity.")) return "structure";
+  if (/^(?:integrity|figures)\./.test(finding.category)) return "structure";
   if (finding.kind === "formatting") {
     /*
      * Heading hierarchy moved to the `structure.` namespace (E8). The empty- and
@@ -330,6 +331,7 @@ export async function runDeterministicReview(
     .filter((finding) => findingWithinExaminedScope(finding, examinedNodes, allNodesExamined))
     .filter(keptOutsideProtectedText(context.nodes, policy.governance))
     .filter(clearOfCells(cells))
+    .filter(enforcesAChoice(policy.profile))
     .map(withholdRefusedFixes(policy, context.nodes));
   const findings = narrowAll(unifyFindings({ deterministic: scopedFindings, formatting: [] }));
 
@@ -445,10 +447,8 @@ function resolveExaminedNodeIds(
 }
 
 function assertDeterministicProfile(profile: StyleProfile): void {
-  if (profile.kind !== "deterministic") {
-    throw new Error(
-      `runDeterministicReview requires a deterministic profile; "${profile.kind}" belongs to Semantic Review`,
-    );
+  if (!hasStyle(profile)) {
+    throw new Error("runDeterministicReview requires a deterministic profile with a style");
   }
 }
 
@@ -469,8 +469,8 @@ function buildReport(input: {
   return DeterministicReviewReportSchema.parse({
     reviewType: "deterministic",
     comparedProtectedParagraphs: countComparedProtected(input.context.nodes),
-    // The schema keeps only the four identity fields.
-    documentIdentity: input.context.identity,
+    ...selfCheckCoverage(input.context),
+    documentIdentity: input.context.identity, // The schema keeps only the four identity fields.
     profileId: input.profile.id,
     profileRevision: input.profile.revision,
     governancePolicyRevision: input.policy.governance.version,
@@ -483,5 +483,4 @@ function buildReport(input: {
   });
 }
 
-/** Re-exported so a caller needs one import rather than two; defined in `contracts.ts`. */
 export type { DeterministicReviewReport } from "./contracts";

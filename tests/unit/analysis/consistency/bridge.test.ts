@@ -113,7 +113,7 @@ describe("consistency bridge", () => {
   it("keeps the partial-coverage warning when issues are present", () => {
     const partial = report([issue()]);
     partial.coverage.complete = false;
-    partial.coverage.limitations = ["1 claim(s) were quarantined."];
+    partial.coverage.limitations = [{ code: "statement_unusable", count: 1 }];
     expect(summarizeReport(partial)).toMatch(/1 possible conflict/);
     expect(summarizeReport(partial)).toMatch(/did not cover the whole document/i);
   });

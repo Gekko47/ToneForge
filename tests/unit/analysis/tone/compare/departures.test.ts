@@ -62,6 +62,31 @@ describe("detectDepartures", () => {
     });
   });
 
+  it("takes an impersonal voice as usual among the facts, but not in the opinion's place", () => {
+    const voice = (value: string) => [{ field: "voice.person" as const, value }];
+    const expected = (fn: "background" | "recommendations", value: string, usually: string) =>
+      run([
+        ...uniform(6, voice(usually)),
+        observed({ id: "odd", section: "section-9", fn, values: voice(value) }),
+      ]).candidates.map((entry) => entry.expected);
+    expect(expected("background", "impersonal", "first")).toEqual([true]);
+    expect(expected("background", "first", "impersonal")).toEqual([false]);
+    expect(expected("recommendations", "impersonal", "first")).toEqual([false]);
+  });
+
+  it("does not take what one passage happens to cite as a change of tone", () => {
+    const attribution = (value: string) => [
+      { field: "evidenceFraming.attribution" as const, value },
+    ];
+    const fields = (value: string) =>
+      run([
+        ...uniform(6, attribution("systematic")),
+        observed({ id: "odd", section: "section-9", values: attribution(value) }),
+      ]).candidates.map((entry) => entry.field);
+    expect(fields("occasional")).toEqual([]);
+    expect(fields("none")).toEqual(["evidenceFraming.attribution"]);
+  });
+
   it("marks a departure the section purpose explains as expected", () => {
     const result = run([...usual(), odd("odd", "section-9", { fn: "conclusions" })]);
     expect(result.candidates[0]?.expected).toBe(true);

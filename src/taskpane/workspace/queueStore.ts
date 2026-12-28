@@ -58,8 +58,8 @@ export interface WorkspaceStore {
   settle(key: string, note?: string): void;
   /** Told when a re-scan moves items to new keys, before the change publishes. */
   subscribeRenames(listener: (renames: ReadonlyMap<string, string>) => void): () => void;
-  /** Drop one engine's items, including settled ones and their excerpts. */
-  clear(engine: EngineId): void;
+  /** Drop one engine's items, including settled ones and their excerpts, but for those kept. */
+  clear(engine: EngineId, keep?: (item: ReviewItem) => boolean): void;
   getStatus(key: string): ItemStatus | undefined;
   getNote(key: string): string | undefined;
   nextOpen(afterKey?: string | null): string | null;
@@ -261,11 +261,11 @@ export function createWorkspaceStore(): WorkspaceStore {
     publish();
   }
 
-  function clear(engine: EngineId): void {
+  function clear(engine: EngineId, keep: (item: ReviewItem) => boolean = () => false): void {
     if (disposed) return;
-    if (engineItems(engine).length === 0) return;
-    itemsByEngine = { ...itemsByEngine, [engine]: [] };
-    settled = { ...settled, [engine]: [] };
+    if (engineItems(engine).every(keep)) return;
+    itemsByEngine = { ...itemsByEngine, [engine]: itemsByEngine[engine].filter(keep) };
+    settled = { ...settled, [engine]: settled[engine].filter(keep) };
     reconcile();
     publish();
   }

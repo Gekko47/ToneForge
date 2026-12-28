@@ -37,7 +37,6 @@ function JourneyHost(): React.ReactNode {
               page="workspace"
               hasProfile={false}
               onNavigate={() => undefined}
-              onOpenProfile={() => undefined}
               onOpenSettings={() => undefined}
             />
           </>
@@ -61,11 +60,11 @@ describe("J7 — continue triage after a pause", () => {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     render(<JourneyHost />);
     await counter.user.click(
-      (await screen.findAllByRole("button", { name: /This date is ambiguous/ }))[0]!,
+      (await screen.findAllByRole("button", { name: /could be read day first/ }))[0]!,
     );
     await counter.user.click(screen.getByRole("button", { name: "Acknowledge and skip" }));
     await counter.user.click(screen.getByRole("button", { name: "Style" }));
-    const counts = screen.getByText(/^\d+ of \d+$/).textContent ?? "";
+    const counts = screen.getByText(/^\d+ of \d+ done$/).textContent ?? "";
     expect(counts).toMatch(/^1 of /);
     await counter.user.click(screen.getByRole("button", { name: "Leave" }));
     counter.reset();
@@ -75,6 +74,6 @@ describe("J7 — continue triage after a pause", () => {
     expect(counter.count).toBe(1);
     await counter.user.click(screen.getByRole("button", { name: "Showing: Open" }));
     await counter.user.click(await screen.findByRole("menuitem", { name: "Copy review log" }));
-    expect(writeText).toHaveBeenCalledWith(expect.stringContaining("This date is ambiguous"));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining("could be read day first"));
   });
 });

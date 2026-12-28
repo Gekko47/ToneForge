@@ -69,7 +69,7 @@ no user-visible gain.
 Both flows persist one [`ProfileRecord`](../src/core/domain/ProfileRecord.ts:55)
 (`kind`, `draft`, `published[]`, `revisions[]`, `activePublishedRevision`,
 `nextRevision`) and both render
-[`ProfileRecordSection`](../src/taskpane/pages/SemanticStyle.tsx:10), which is
+`ProfileRecordSection`, which is
 where compare already lives.
 
 Missing against leading implementations:
@@ -105,10 +105,10 @@ keeps a visible reason naming the scope control to turn back on, wired through
 
 ### 2.4 Home's remedy link is structural, not contextual
 
-[`Home.tsx:171`](../src/taskpane/pages/Home.tsx:171) hardcodes
+`Home.tsx:171` hardcodes
 `onNavigate("review")` for the attention line. It is correct today only because
 the attention cause is always deterministic staleness
-([`homeState.ts:216`](../src/taskpane/pages/homeState.ts:216)); a second cause
+(`homeState.ts:216`); a second cause
 would point at the wrong page.
 
 State freshness is **already correct**:

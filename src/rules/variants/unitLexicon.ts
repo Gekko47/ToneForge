@@ -221,6 +221,28 @@ export function isPluralSurface(surface: string): boolean {
   return lower !== "celsius" && lower.length > 3 && lower.endsWith("s");
 }
 
+function isLabel(
+  text: string,
+  start: number,
+  end: number,
+  number: string,
+  gap: string,
+  unit: string,
+): boolean {
+  if (gap === "" && /^(?:19|20)\d{2}$/u.test(number)) return true;
+  if (text.charAt(end) === ")" && !text.slice(Math.max(0, start - 60), start).includes("(")) {
+    return true;
+  }
+  const before = text.slice(Math.max(0, start - 16), start);
+  return (
+    /^[GMT]$/u.test(unit) ||
+    (/(?:section|clause|paragraph|para|regulation|article|part|schedule|figure|table|appendix|item|note|and|or)\.?\s$/iu.test(
+      before,
+    ) &&
+      gap === "")
+  );
+}
+
 export const UNIT_SCANNER: VariantScanner = {
   family: "units",
   scan(text, emit) {
@@ -236,7 +258,10 @@ export const UNIT_SCANNER: VariantScanner = {
       const unitStart = index + number.length + gap.length;
       const unitEnd = unitStart + unitText.length;
       const baseEnd = index + match[0].length;
-      if (isCurrencyPrefixed(text, index)) return;
+      // "'000 tonnes" heads a column.
+      if (isCurrencyPrefixed(text, index) || number === "000") return;
+      // "Section 11G", "(HSE, 2023g)" and "…under the age of 18 g) Visitors" are labels.
+      if (unitText.length === 1 && isLabel(text, index, baseEnd, number, gap, unitText)) return;
       /*
        * ponytail: unspaced bare `m` also means months or millions (`6m float`,
        * `£5m`). Without an adjacent length word or dimension it stays out of

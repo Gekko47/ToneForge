@@ -14,7 +14,7 @@ cannot affect, and say what you skipped.
 
 ## Truth
 
-- [ ] Counts match in the header, tabs, list and Home.
+- [ ] Counts match in the header, tabs and list.
 - [ ] Partial, cancelled and failed runs do not read as clean.
 - [ ] Before Send: destination, model, size and exclusions are visible.
 - [ ] Success appears only after readback.

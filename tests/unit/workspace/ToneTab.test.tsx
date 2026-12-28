@@ -94,7 +94,7 @@ describe("the Tone tab", () => {
       window.dispatchEvent(new Event("focus"));
     });
     expect(
-      await screen.findByText("The document has changed since the tone review."),
+      await screen.findByText("The document has changed since the AI read it."),
     ).toBeInTheDocument();
 
     mocks.provider = { name: "down", complete: () => Promise.reject(new Error("Provider down")) };
@@ -119,7 +119,7 @@ describe("the Tone tab", () => {
     await press("Re-check");
     await waitFor(() =>
       expect(document.querySelector("[data-sheet]")?.textContent).toMatch(
-        /Press Send to review again/,
+        /then Send: the document/,
       ),
     );
   });
@@ -134,7 +134,6 @@ function Returning({ shown }: { shown: boolean }): React.ReactNode {
             page="tone"
             hasProfile={false}
             onNavigate={() => undefined}
-            onOpenProfile={() => undefined}
             onOpenSettings={() => undefined}
           />
         ) : null}

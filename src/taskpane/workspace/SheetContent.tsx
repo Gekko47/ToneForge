@@ -9,7 +9,7 @@ import SubstanceSheetBody from "./components/SubstanceSheetBody";
 import ToneSheetBody from "./components/ToneSheetBody";
 import { useSheetStyles } from "./components/sheetStyles";
 import { writesDocument, type ResolutionOption } from "./resolutions";
-import type { ReviewItem } from "./reviewItem";
+import { isScanned, type ReviewItem } from "./reviewItem";
 import type { ItemStatus } from "./statuses";
 import type { SheetNavigation } from "./useSheetNavigation";
 
@@ -123,7 +123,7 @@ export default function SheetContent({
     >
       {panel ?? (
         <>
-          {item.engine === "style" ? (
+          {isScanned(item) ? (
             <StyleSheetBody {...body} selected={selected} onChoose={onChoose} />
           ) : item.engine === "substance" ? (
             <SubstanceSheetBody {...body} typedNote={typedNote} onTypedNote={onTypedNote} />

@@ -38,6 +38,7 @@
  */
 
 import { z } from "zod";
+import { EXPERT_TONE_FIELDS, isDefaultExpertTone } from "./ExpertToneSettings";
 
 /** The version stamped on every V2 profile, and asserted on read. */
 export const SEMANTIC_STYLE_SCHEMA_VERSION = 2;
@@ -313,12 +314,11 @@ export type ConclusionStyleProfile = z.infer<typeof ConclusionStyleProfileSchema
 /**
  * Semantic lexical preferences — tone only.
  *
- * `toneAvoid` is for words an author avoids because of how they sound, not
- * because a house style substitutes them. Deterministic terminology rules live in
- * `language.terminology` and are enforced by a rule with a governance trail; a
- * word in this list is a style tendency, carried into a prompt and nothing more.
+ * `toneAvoid` lists words avoided for how they sound, not house substitutions
+ * (`language.terminology`). Local Tone lists each use, and the AI prompt carries them.
  */
 export const LexicalSemanticProfileSchema = z.object({
+  ...EXPERT_TONE_FIELDS,
   toneAvoid: z.array(z.string().trim().min(1)).max(100).default([]),
   prefersNeutralVerbs: z.boolean().default(true),
   evaluativeLanguage: z.enum(["none", "restrained", "explicit"]).default("restrained"),
@@ -413,8 +413,7 @@ export type SemanticDimension = (typeof SEMANTIC_DIMENSIONS)[number];
  * Whether every field in a profile still holds its default.
  *
  * Used by P2 to refuse "the model returned an empty analysis" rather than
- * persisting it. It reads the parsed object, so it is a statement about a value
- * rather than about an absence in the source.
+ * persisting it. It reads the parsed object: a value, not an absence in the source.
  */
 export function isDefaultSemanticStyle(profile: SemanticStyleProfile): boolean {
   return (
@@ -466,6 +465,7 @@ export function isDefaultSemanticStyle(profile: SemanticStyleProfile): boolean {
     profile.lexicalPreferences.toneAvoid.length === 0 &&
     profile.lexicalPreferences.prefersNeutralVerbs === true &&
     profile.lexicalPreferences.evaluativeLanguage === "restrained" &&
+    isDefaultExpertTone(profile.lexicalPreferences) &&
     profile.notes.length === 0
   );
 }

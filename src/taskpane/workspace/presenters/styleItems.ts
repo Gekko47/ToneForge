@@ -13,12 +13,15 @@ import {
   STYLE_GROUP_ITEM_CLASS,
   type StyleGroupItemActions,
 } from "./styleGroupItems";
+import { giveOneOwner } from "./oneOwner";
+import { comparedNote } from "./comparedNote";
 import { spanPassage } from "./passages";
 
 export const STYLE_RESOLUTION_IDS = {
   accept: "style-accept",
   acceptAll: "style-accept-all",
   goTo: "style-go-to",
+  goToNote: "style-go-to-note",
   skip: "style-skip",
   ignore: "style-ignore",
 } as const;
@@ -27,6 +30,8 @@ export interface StyleItemActions extends StyleGroupItemActions {
   accept?: (finding: DeterministicFinding) => void;
   acceptAllOfType?: (group: DeterministicFindingGroup) => void;
   goTo?: (finding: DeterministicFinding) => void;
+  /** Go to the footnote the passage was compared with. */
+  goToNote?: (finding: DeterministicFinding) => void;
   skip?: (finding: DeterministicFinding) => void;
   ignore?: (finding: DeterministicFinding) => void;
   /** Section and surrounding words for a span, when the structure is known. */
@@ -53,6 +58,10 @@ const CLASSIFICATION_LABEL: Readonly<Record<Classification, string>> = {
   internal_inconsistency: "Internal inconsistency",
   possible_inconsistency: "Possible inconsistency",
 };
+
+const FIGURE_SUMMARY = "The working and the figure given do not agree.";
+const DATE_SUMMARY = "The date, day or time given here cannot be right as written.";
+const FIGURE_REASON = "A reader who checks one sum and finds it wrong will doubt the rest.";
 
 const SEVERITY_PRIORITY: Readonly<
   Record<DeterministicFinding["severity"], ReviewItem["priority"]>
@@ -162,7 +171,8 @@ function fixLabel(finding: DeterministicFinding): string {
     return after.length < before.length ? "Remove extra space" : "Add space";
   }
   const short = before.length <= SHORT_FORM && after.length <= SHORT_FORM;
-  return short && after.trim() !== "" ? `Change to \u201c${after.trim()}\u201d` : "Fix";
+  // A lone mark between quote marks cannot be read: Change to ““”.
+  return short && /[\p{L}\p{N}]/u.test(after) ? `Change to \u201c${after.trim()}\u201d` : "Fix";
 }
 
 /** Section and the words around the mark, so like findings can be told apart. */
@@ -266,7 +276,12 @@ function itemFor(
   actions: StyleItemActions,
 ): ReviewItem {
   const classification = classificationOf(finding);
+  // Dates and sums concern what the report says, so they are listed under Substance.
+  const isFigure = finding.category.startsWith("figures.");
+  const figureSummary =
+    finding.category === "figures.date" ? DATE_SUMMARY : isFigure ? FIGURE_SUMMARY : undefined;
   const passage = passageOf(finding, actions.place);
+  const beside = comparedNote(finding, STYLE_RESOLUTION_IDS.goToNote);
   const label = passage.label;
   const reason = noFixReason(finding);
   const rows = [
@@ -280,15 +295,16 @@ function itemFor(
   ];
   return {
     key: occurrenceKey(finding),
-    engine: "style",
+    engine: isFigure ? "substance" : "style",
     itemClass: finding.category,
     priority: SEVERITY_PRIORITY[finding.severity],
     confidence: classification === "possible_inconsistency" ? "moderate" : "high",
     headline: finding.message,
-    summary: CLASSIFICATION_SUMMARY[classification],
+    ...(isFigure ? { confidenceLabel: "Worked out on this computer" } : {}),
+    summary: figureSummary ?? CLASSIFICATION_SUMMARY[classification],
     ...(reason === undefined ? {} : { notice: reason }),
-    whyItMatters: "Consistent wording helps readers trust the document.",
-    passages: [passage],
+    whyItMatters: isFigure ? FIGURE_REASON : "Consistent wording helps readers trust the document.",
+    passages: [passage, ...beside.passages],
     location: locationOfPassage(passage),
     ...(finding.range.unit === "character"
       ? {
@@ -298,7 +314,7 @@ function itemFor(
           },
         }
       : {}),
-    resolutions: resolutionsFor(finding, report, actions),
+    resolutions: [...resolutionsFor(finding, report, actions), ...beside.resolutions],
     recheck: { mode: "live" },
     related: [],
     details: { title: "Technical details", rows },
@@ -307,9 +323,10 @@ function itemFor(
 
 /** Build Style review items and the resolution dispatcher for one report. */
 export function buildStyleItems(
-  report: DeterministicReviewReport,
+  fullReport: DeterministicReviewReport,
   actions: StyleItemActions = {},
 ): StyleItemsResult {
+  const report = giveOneOwner(fullReport);
   const groupPresenter = buildStyleGroupItems(report, actions);
   const groupKeys = new Set(groupPresenter.items.map((item) => item.key));
   const findings = new Map<string, DeterministicFinding>();
@@ -346,6 +363,9 @@ export function buildStyleItems(
       }
       case STYLE_RESOLUTION_IDS.goTo:
         actions.goTo?.(finding);
+        return;
+      case STYLE_RESOLUTION_IDS.goToNote:
+        actions.goToNote?.(finding);
         return;
       case STYLE_RESOLUTION_IDS.skip:
         actions.skip?.(finding);

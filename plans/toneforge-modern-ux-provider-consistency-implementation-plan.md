@@ -267,7 +267,7 @@ Phase 1 verification passed with [`resolveResolvedPolicy()`](../src/core/domain/
 consumed by `checkConsistency()` and
 [`reformatDocument()`](../src/reformat/orchestrator.ts), plus
 [`learnStyleDraft()`](../src/style/learnStyle.ts) and the Learn Style entry point
-in [`Profile.tsx`](../src/taskpane/pages/DeterministicStyle.tsx). Draft editing, approval
+in `Profile.tsx`. Draft editing, approval
 through the existing versioned ProfileEditor save path, and safe sample metadata
 persistence are repository-verified; live sample capture and provider consent
 remain host evidence.
@@ -324,7 +324,7 @@ Phase 2 workflow state and navigation complete.
 ### Implementation
 
 1. Split [`Dashboard`](../src/taskpane/shell/PaneRouter.tsx) into shell, views, selectors, and workflow hooks.
-2. Split [`ProfileEditor`](../src/taskpane/components/ProfileEditor.tsx) into:
+2. Split `ProfileEditor` into:
    - Profile overview.
    - Voice and language.
    - Typography.

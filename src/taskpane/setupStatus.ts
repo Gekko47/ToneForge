@@ -95,7 +95,7 @@ export function setupStatus(state: PersistedState, providerUsable: boolean): Set
         ? null
         : "Style checks consistency only until a style profile exists.",
       destination: "profile",
-      control: "Style profile → Add a profile",
+      control: "Profile → Style → Add a profile",
     },
     {
       id: "semanticProfile",
@@ -103,7 +103,7 @@ export function setupStatus(state: PersistedState, providerUsable: boolean): Set
       ready: semanticReady,
       blocked: semanticReady ? null : "Tone review needs a tone profile; create or learn one.",
       destination: "semantic-style",
-      control: "Tone profile → Create empty profile",
+      control: "Profile → Tone → Standard settings",
     },
     {
       id: "llmProvider",

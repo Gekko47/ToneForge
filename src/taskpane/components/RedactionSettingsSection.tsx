@@ -1,10 +1,7 @@
 import React from "react";
-import { Button, Link, Switch } from "@fluentui/react-components";
+import { Link, Switch } from "@fluentui/react-components";
 import type { PersistedState } from "../../core/state/persistence";
-import type { AiFeature } from "../../core/state/aiConsentRecord";
-import { DecisionFallbackPolicyControl } from "./DecisionFallbackPolicyControl";
-import { SECTION_COPY } from "../copy/sectionCopy";
-import { grantFeatureConsent, revokeFeatureConsent } from "../settings/aiConsentActions";
+import { revokeFeatureConsent } from "../settings/aiConsentActions";
 import {
   AI_DATA_FLOW_HREF,
   AI_FEATURES,
@@ -20,26 +17,19 @@ export interface RedactionSettingsSectionProps {
  * AI feature permissions and their metadata record.
  *
  * Each feature has its own independent persisted flag; none is derived from
- * another. Grants and revokes go through the one consent writer, and the record
- * line makes an inline grant visible here. The record is never a gate.
+ * another. Permission is asked for where text is about to be sent (UX-D5); this list
+ * shows what was allowed and takes it back. The record is never a gate.
  */
 export function RedactionSettingsSection({
   state,
   onChange,
 }: RedactionSettingsSectionProps): React.ReactNode {
   const settings = state.settings;
-
-  function setFeatureConsent(feature: AiFeature, enabled: boolean): void {
-    const next = enabled
-      ? grantFeatureConsent(feature, "settings")
-      : revokeFeatureConsent(feature, "settings");
-    onChange(next);
-  }
+  const id = React.useId();
 
   return (
-    <section className="tf-settings-section" aria-label="AI features">
-      <h2 className="tf-role-title">AI features</h2>
-      <p className="tf-sub">{SECTION_COPY["settings.sending"].thesis}</p>
+    <section className="tf-settings-section" aria-label="What may be sent">
+      <h2>What may be sent</h2>
       <div className="tf-settings-fields">
         {AI_FEATURES.map((descriptor) => {
           const enabled = settings[descriptor.flagKey] === true;
@@ -52,40 +42,23 @@ export function RedactionSettingsSection({
                 : null;
           return (
             <div key={descriptor.feature}>
-              <h3 className="tf-subheading">{descriptor.title}</h3>
               <Switch
                 label={descriptor.switchLabel}
+                aria-describedby={`${id}-${descriptor.feature}`}
                 checked={enabled}
-                onChange={(_event, data) => setFeatureConsent(descriptor.feature, data.checked)}
+                disabled={!enabled}
+                onChange={() => onChange(revokeFeatureConsent(descriptor.feature, "settings"))}
               />
-              <p className="tf-settings-note">{descriptor.disclosure}</p>
-              {status !== null ? (
-                <div className="tf-settings-actions">
-                  <p className="tf-settings-note">{status}</p>
-                  {enabled ? (
-                    <Button
-                      appearance="transparent"
-                      onClick={() => setFeatureConsent(descriptor.feature, false)}
-                    >
-                      Revoke
-                    </Button>
-                  ) : null}
-                </div>
-              ) : null}
+              <p id={`${id}-${descriptor.feature}`} className="tf-settings-note">
+                {descriptor.disclosure}
+                {enabled ? null : " You are asked when you first use it."}
+              </p>
+              {status !== null ? <p className="tf-settings-note">{status}</p> : null}
             </div>
           );
         })}
       </div>
-      <Link href={AI_DATA_FLOW_HREF}>What AI features send and keep</Link>
-      <DecisionFallbackPolicyControl
-        value={settings.decisionFallbackPolicy}
-        onChange={(next) => {
-          onChange({
-            ...state,
-            settings: { ...settings, decisionFallbackPolicy: next },
-          });
-        }}
-      />
+      <Link href={AI_DATA_FLOW_HREF}>What is sent and kept</Link>
     </section>
   );
 }

@@ -5,14 +5,15 @@ description: Work on how ToneForge learns, stores and applies a writer's style p
 
 # Style profile
 
-One `StyleProfile` drives review and reformatting. It records what the writer does;
+One `StyleProfile` drives review and reformatting. It holds a style, a tone or both
+(`src/core/domain/profileHalves.ts`, ADR-0194), and records what the writer does;
 `GovernanceProfile` records what the project requires, and
 `src/core/domain/ResolvedPolicy.ts` combines them.
 
 ```text
-sample → quality check → measured profile (always)
-       → interpreted profile (optional, needs consent)
-       → draft → publish → activate → effectiveProfile
+style: sample → learnConventions (local)                → what the author keeps
+tone:  sample → quality check → profiler (needs consent) → what the author keeps
+both:  draft → Use now → effectiveProfile
 ```
 
 ## Where
@@ -24,8 +25,11 @@ sample → quality check → measured profile (always)
 | Measurement                   | `src/style/metrics.ts`                                      |
 | Interpretation by a model     | `src/style/profiler.ts`                                     |
 | Turning a sample into a draft | `src/style/learnStyle.ts`                                   |
-| Versions and differences      | `src/style/versioning.ts`, `src/style/variantDiff.ts`       |
+| Learning a style, no model    | `src/analysis/deterministic/learnConventions.ts`            |
+| A setting nobody chose        | `src/core/domain/unsetSettings.ts`                          |
+| Use now, Undo, go back        | `src/core/domain/profileVersions.ts`                        |
 | Draft, publish, activate      | `src/core/domain/ProfileRecord.ts`                          |
+| The page, its rows and drafts | `src/taskpane/profile/`                                     |
 
 ## Rules
 
@@ -35,7 +39,8 @@ sample → quality check → measured profile (always)
    band never does.
 3. Thresholds have one home, `sampleQuality.ts`. Derive copy and tests from its result
    rather than repeating the numbers.
-4. Learning writes a draft. Activation is a separate, explicit step (ADR-0098).
+4. An edit is a draft, and reviews ignore it until _Use now_ (ADR-0195). A new setting needs
+   a row in `src/taskpane/profile/rows.ts`, or `rows.test.ts` fails.
 5. The sample text is never stored: only its hash, counts, level and reasons.
 6. Style variants are sparse and stay within the storage budget; see
    `toneforge-domain-state`.
@@ -45,7 +50,7 @@ Only `profiler.ts` and `learnStyle.ts` may reach a model (ADR-0158). The rest of
 
 ## "It is not using my profile"
 
-Check in this order: is the version published **and** activated; what does
+Check in this order: does the profile in use have that half set; is the version published **and** activated; what does
 `effectiveProfile` return; does `ResolvedPolicy` override it with a governance rule;
 is the field connected to a rule (`unwiredProfilePaths` in
 `src/analysis/deterministic/ruleRegistry.ts`); and was the review run before the

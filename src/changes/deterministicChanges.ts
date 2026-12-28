@@ -26,6 +26,7 @@
  * asserted in a unit test with no host and no mock.
  */
 
+import { REPORT_ONLY_CHECKS } from "./reportOnlyChecks";
 import { v4 as uuidv4 } from "uuid";
 import {
   ChangeSchema,
@@ -100,7 +101,9 @@ export const DETERMINISTIC_CORRECTABLE_CATEGORIES: ReadonlySet<string> = new Set
    * not this entry — is what keeps that case report-only.
    */
   "language.date.format",
+  "language.currency.representation", // Only the marker, where it names one currency.
   "language.currency.spacing",
+  "language.number.spelling",
   "language.unit.spacing",
   "language.unit.capitalisation",
   "language.unit.preferredSymbol",
@@ -119,46 +122,26 @@ export const DETERMINISTIC_CORRECTABLE_CATEGORIES: ReadonlySet<string> = new Set
 /**
  * Categories a rule may report but the planner will never turn into a change.
  *
- * Listed rather than left implicit so the registry can declare them honestly:
- * each is a decision the user makes, and a change would be ToneForge making it
- * for them. An ambiguous date's field order cannot be resolved without knowing
- * which part is the day; a numeral the style spells out is the author's prose; a
- * custom style is the author's own structure.
+ * Listed rather than left implicit so the registry can declare them honestly: each is a
+ * decision the user makes. An ambiguous date's field order cannot be resolved without
+ * knowing which part is the day; a custom style is the author's own structure.
  */
 export const DETERMINISTIC_REPORTED_ONLY_CATEGORIES: ReadonlySet<string> = new Set([
   "language.date.ambiguous",
-  "language.number.spelling",
-  "language.currency.representation",
-  // A8: an unclosed delimiter has no one right place to close it; report only.
-  "language.delimiterPairing",
-  /* Internal reference integrity is report-only: renumbering or editing is the author's call. */
-  "integrity.reference",
+  "language.delimiterPairing", // A8: an unclosed delimiter has no one right place to close it.
+  ...REPORT_ONLY_CHECKS,
   /*
    * A10: a list item that deviates from the list's own majority convention.
    * Which item is the standard — or whether to bring the majority down to the
    * minority — is the author's decision, so nothing is rewritten.
    */
   "language.listPunctuation",
-  /* Variant families are report-only; serial comma stays so under ADR-0154 R4. */
-  "language.variant.spelling",
-  "language.variant.units",
-  "language.variant.numbers",
-  "language.variant.typography",
-  "language.variant.punctuation.serialComma",
-  "language.variant.capitalisation",
-  "language.variant.abbreviation",
-  "language.variant.citation",
-  "language.variant.usage",
   /* Formatting peer consistency is a uniformity signal, never rewritten. */
   "formatting.variant.paragraph",
   "formatting.variant.heading",
   "formatting.variant.caption",
   "formatting.variant.table",
-  /*
-   * A4: the clock convention. `9 pm` and `21:00` are not two spellings of one
-   * string — converting between them decides which half of the day the time is
-   * in, which is the author's fact and not the house's to rewrite.
-   */
+  // A4: converting `9 pm` and `21:00` decides a fact, not a spelling.
   "language.time.format",
   /*
    * How large an amount is written. Abbreviating `4,200,000` as `4.2m` does not
@@ -489,7 +472,9 @@ export function planDeterministicChange(finding: Finding): Change[] {
     case "language.number.negative":
     // A field-ordered date, rewritten into the house's shape by the rule (C6).
     case "language.date.format":
+    case "language.currency.representation":
     case "language.currency.spacing":
+    case "language.number.spelling":
     case "language.unit.spacing":
     case "language.unit.capitalisation":
     case "language.time.spacing":

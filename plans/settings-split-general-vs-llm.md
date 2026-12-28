@@ -51,7 +51,7 @@ and is imported by nothing except its own test.
 | Tracked editing | [`TrackedEditingSettingsSection.tsx`](../src/taskpane/components/TrackedEditingSettingsSection.tsx:25) | `Toggle` — Allow ToneForge to apply tracked changes, plus a Check this Word host probe button and capability/warning `MessageBar`s | [`trackedEditing.ts`](../src/reformat/trackedEditing.ts:35) writes `localStorage["ToneForge.TrackedEditingEnabled"]`; persists **before** probing                | Yes — `prepareTrackedEditing`, `isTrackedEditingEnabled`, and `applyReadiness` all read it |
 
 Shared chrome that is now also orphaned and should be reused:
-[`SettingsSectionCard.tsx`](../src/taskpane/components/SettingsSectionCard.tsx:21)
+`SettingsSectionCard.tsx`
 and the pure [`settingsModel.ts`](../src/taskpane/settings/settingsModel.ts:1)
 status helpers (`INITIAL_SECTION_STATUS`, `markDirty`, `markSaved`).
 

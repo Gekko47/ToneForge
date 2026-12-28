@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  governanceHeaderMarkers,
   workspaceHeaderMarkers,
   semanticReviewHeaderMarkers,
-  settingsHeaderMarkers,
-  styleHeaderMarkers,
-  type GovernanceHeaderInput,
-  type SemanticReviewHeaderInput,
-  type SettingsHeaderInput,
-  type StyleHeaderInput,
 } from "../../../../src/taskpane/shell/headerMarkers";
 import type { WorkspaceSummary } from "../../../../src/taskpane/workspace/useWorkspaceShellState";
 
@@ -78,63 +71,11 @@ describe("every marker carries a title, because the label hides below 370px", ()
     }
   });
 
-  it("styleHeaderMarkers: every marker in every branch", () => {
-    const inputs: StyleHeaderInput[] = [
-      { profileName: "Tone", profileRevision: 1, hasDraft: true },
-      { profileName: "Tone", profileRevision: null, hasDraft: true },
-      { profileName: null, profileRevision: null, hasDraft: true },
-      { profileName: "Tone", profileRevision: 1, hasDraft: false },
-    ];
-
-    for (const input of inputs) {
-      for (const marker of styleHeaderMarkers(input)) {
-        expect(marker.title, `marker ${marker.key} should have a title`).toBeTruthy();
-      }
-    }
-  });
-
-  it("semanticReviewHeaderMarkers: every marker in every branch", () => {
-    const inputs: SemanticReviewHeaderInput[] = [
-      { styleName: "Tone", styleRevision: 2, selectionChars: 500, providerConfigured: true },
-      { styleName: null, styleRevision: null, selectionChars: 500, providerConfigured: true },
-      { styleName: "Tone", styleRevision: null, selectionChars: 500, providerConfigured: true },
-      { styleName: "Tone", styleRevision: 2, selectionChars: null, providerConfigured: true },
-      { styleName: null, styleRevision: null, selectionChars: null, providerConfigured: false },
-    ];
-
-    for (const input of inputs) {
-      for (const marker of semanticReviewHeaderMarkers(input)) {
-        expect(marker.title, `marker ${marker.key} should have a title`).toBeTruthy();
-      }
-    }
-  });
-
-  it("governanceHeaderMarkers: every marker in every branch", () => {
-    const inputs: GovernanceHeaderInput[] = [
-      { profileName: "Policy", policyRevision: 1, protectedRangeCount: 3 },
-      { profileName: "Policy", policyRevision: null, protectedRangeCount: 1 },
-      { profileName: null, policyRevision: null, protectedRangeCount: 0 },
-    ];
-
-    for (const input of inputs) {
-      for (const marker of governanceHeaderMarkers(input)) {
-        expect(marker.title, `marker ${marker.key} should have a title`).toBeTruthy();
-      }
-    }
-  });
-
-  it("settingsHeaderMarkers: every marker in every branch", () => {
-    const inputs: SettingsHeaderInput[] = [
-      { llmProviderConfigured: false, generalRoleConfigured: false },
-      { llmProviderConfigured: false, generalRoleConfigured: true },
-      { llmProviderConfigured: true, generalRoleConfigured: false },
-      { llmProviderConfigured: true, generalRoleConfigured: true },
-    ];
-
-    for (const input of inputs) {
-      for (const marker of settingsHeaderMarkers(input)) {
-        expect(marker.title, `marker ${marker.key} should have a title`).toBeTruthy();
-      }
-    }
+  it("semanticReviewHeaderMarkers: only a missing AI provider, as the page gives the text", () => {
+    expect(semanticReviewHeaderMarkers({ providerConfigured: true })).toEqual([]);
+    const [marker, ...rest] = semanticReviewHeaderMarkers({ providerConfigured: false });
+    expect(rest).toEqual([]);
+    expect(marker).toMatchObject({ label: "AI provider", value: "Not connected" });
+    expect(marker?.title).toBeTruthy();
   });
 });

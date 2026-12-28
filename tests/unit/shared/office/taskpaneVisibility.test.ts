@@ -1,18 +1,10 @@
-/**
- * Task-pane visibility (ADR-0107, ADR-0108).
- *
- * The context menu is a **task pane command**, so no JavaScript of ours runs when
- * the user picks it. The pane's own visibility change is the only signal that
- * fires, and it is what tells an already-open pane it was summoned.
- *
- * Every case here is a host that could plausibly be the one reporting the bug,
- * so the module is tested against absence as carefully as against presence: a
- * subscription that throws, or that never appears, must leave the page working
- * rather than take it down.
- */
+/** The pane's visibility, including on hosts that offer none of it (ADR-0193). */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { watchTaskpaneVisibility } from "../../../../src/shared/office/taskpaneVisibility";
+import {
+  showTaskpane,
+  watchTaskpaneVisibility,
+} from "../../../../src/shared/office/taskpaneVisibility";
 
 function installOffice(addin: unknown): void {
   (globalThis as { Office?: unknown }).Office = addin === undefined ? {} : { addin };
@@ -49,26 +41,63 @@ describe("task-pane visibility", () => {
     expect(handler).toBe(remove);
   });
 
-  it("calls back when the pane becomes visible, and not when it is hidden", async () => {
-    const seen: string[] = [];
-    // A box, because TypeScript narrows a `let` assigned only inside a callback
-    // to `never` at the point of use \u2014 and a narrowing that turns a test into a
-    // compile error hides the assertion rather than helping it.
-    const emitter: { emit?: (message: { visibilityMode: string }) => void } = {};
+  /** A host that reports each change before the call that made it finishes, as Word 16.0 does. */
+  function installHost(): { calls: string[]; close: () => void } {
+    let tell: (mode: string) => void = () => undefined;
+    const calls: string[] = [];
     installOffice({
-      onVisibilityModeChanged: vi.fn(async (handler: (m: { visibilityMode: string }) => void) => {
-        emitter.emit = handler;
+      onVisibilityModeChanged: async (handler: (m: { visibilityMode: string }) => void) => {
+        tell = (visibilityMode) => handler({ visibilityMode });
         return async () => undefined;
-      }),
+      },
+      hide: async () => {
+        calls.push("hide");
+        tell("Hidden");
+      },
+      showAsTaskpane: async () => {
+        calls.push("show");
+        tell("Taskpane");
+      },
     });
+    return { calls, close: () => tell("Hidden") };
+  }
 
-    await watchTaskpaneVisibility(() => seen.push("read"));
-    emitter.emit?.({ visibilityMode: "Taskpane" });
-    emitter.emit?.({ visibilityMode: "Hidden" });
+  it("tells opening from closing", async () => {
+    const seen: string[] = [];
+    const host = installHost();
+    await watchTaskpaneVisibility(
+      () => seen.push("shown"),
+      () => seen.push("closed"),
+    );
+    host.close();
+    expect(seen).toEqual(["closed"]);
+  });
 
-    // Only the arrival counts. "Hidden" is the user closing the pane, and reading
-    // the document then would be work nobody asked for.
-    expect(seen).toEqual(["read"]);
+  it("hides the pane before showing it, so a collapsed one opens, and calls that no close", async () => {
+    const seen: string[] = [];
+    const host = installHost();
+    await watchTaskpaneVisibility(
+      () => seen.push("shown"),
+      () => seen.push("closed"),
+    );
+    expect(await showTaskpane()).toBe(true);
+    expect(host.calls).toEqual(["hide", "show"]);
+    expect(seen).toEqual(["shown"]);
+
+    host.close();
+    expect(seen).toEqual(["shown", "closed"]);
+  });
+
+  it("says when the host cannot show the pane, and still hears it close afterwards", async () => {
+    expect(await showTaskpane()).toBe(false);
+    installOffice({ hide: vi.fn().mockRejectedValue(new Error("no")), showAsTaskpane: vi.fn() });
+    expect(await showTaskpane()).toBe(false);
+
+    const closed = vi.fn();
+    const host = installHost();
+    await watchTaskpaneVisibility(() => undefined, closed);
+    host.close();
+    expect(closed).toHaveBeenCalledOnce();
   });
 
   it("declines rather than throwing when the host refuses the subscription", async () => {

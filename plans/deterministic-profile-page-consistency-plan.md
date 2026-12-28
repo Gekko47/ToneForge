@@ -29,7 +29,7 @@ Six defects. D-3's true cause is worse than first diagnosed — see §4.
 
 ### D-1 — Two Typography sections, one of them empty
 
-[`ProfileEditor.tsx`](../src/taskpane/components/ProfileEditor.tsx) renders a
+`ProfileEditor.tsx` renders a
 `Typography` panel with eight real `Dropdown`s. Twenty lines below,
 [`DeterministicStyleSections.tsx`](../src/taskpane/components/DeterministicStyleSections.tsx)
 renders a Typography **section** whose entire body is the sentence _"The

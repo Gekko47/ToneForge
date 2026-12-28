@@ -35,24 +35,30 @@ export const SEGMENT_MAX_WORDS = 250;
 export const TONE_BATCH_CHAR_BUDGET = 6_000;
 
 /** UNCALIBRATED: maximum segments in one model batch. */
-export const TONE_BATCH_MAX_SEGMENTS = 6;
+export const TONE_BATCH_MAX_SEGMENTS = 3;
 
-/** UNCALIBRATED: output-token ceiling for one tone model call. */
-export const TONE_MAX_OUTPUT_TOKENS = 3_000;
+/** UNCALIBRATED: output-token ceiling for one tone model call. Most models allow this many. */
+export const TONE_MAX_OUTPUT_TOKENS = 4_096;
 
-/** UNCALIBRATED: fixed and per-segment output tokens of a profiling call. */
-export const TONE_PROFILE_BASE_TOKENS = 200;
-export const TONE_PROFILE_TOKENS_PER_SEGMENT = 420;
+/**
+ * UNCALIBRATED: output tokens of a call that do not depend on its size. Most models that
+ * think before they answer spend the same allowance on both, so room is left for it.
+ */
+export const TONE_BASE_TOKENS = 1_000;
+
+/** UNCALIBRATED: output tokens for each segment profiled and each departure adjudicated. */
+export const TONE_PROFILE_TOKENS_PER_SEGMENT = 1_000;
+export const TONE_ADJUDICATION_TOKENS_EACH = 400;
 
 /** UNCALIBRATED: quotes requested per segment, and characters accepted per quote. */
-export const TONE_MAX_QUOTES_PER_SEGMENT = 2;
+export const TONE_MAX_QUOTES_PER_SEGMENT = 1;
 export const TONE_MAX_QUOTE_CHARS = 80;
 
 /** UNCALIBRATED: attempts after the first for a transient provider failure. */
 export const TONE_MAX_RETRIES = 3;
 
 /** UNCALIBRATED: profiled segments kept in the in-memory session cache. */
-export const TONE_CACHE_MAX_ENTRIES = 1_000;
+export const TONE_CACHE_MAX_ENTRIES = 4_000;
 
 /** Bumped when the registry or model vocabulary changes; part of the cache key. */
 export const TONE_REGISTRY_VERSION = 1;
@@ -64,7 +70,7 @@ export const TONE_MAX_SEGMENTS = 120;
 export const TONE_MAX_SEGMENTS_FULL = 600;
 
 /** UNCALIBRATED: maximum concurrent model calls in the tone pool. */
-export const TONE_MAX_CONCURRENCY = 3;
+export const TONE_MAX_CONCURRENCY = 6;
 
 /** UNCALIBRATED: minimum sections before the document baseline can be inferred. */
 export const INFER_MIN_SECTIONS = 3;
@@ -104,6 +110,10 @@ export const TONE_MAX_ADJUDICATION_SEGMENT_CHARS = 1_200;
 
 /** UNCALIBRATED: maximum characters of each neighbouring context in an adjudication prompt. */
 export const TONE_MAX_ADJUDICATION_CONTEXT_CHARS = 300;
+
+/** UNCALIBRATED: sentences, and pairs of sentences, a decision model is asked about in one run. */
+export const TONE_MAX_STATEMENTS = 400;
+export const TONE_MAX_STATEMENT_PAIRS = 400;
 
 /** Cards expanded by default in the Tone lens. */
 export const TONE_ISSUES_SHOWN_DEFAULT = 12;

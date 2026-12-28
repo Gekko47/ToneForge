@@ -52,7 +52,7 @@ describe("SemanticReviewScope", () => {
   it("states tracking only when the subscription actually succeeded", () => {
     const { rerender } = renderScope(ALLOWED, ALLOWED, false);
     expect(screen.getByTestId("tf-semantic-tracking")).toHaveTextContent(
-      /does not report cursor movement/i,
+      /select text in word, then press/i,
     );
 
     rerender(

@@ -30,7 +30,7 @@ Most of the spec is a reskin. A minority of it is **new behaviour**. Those items
 | Home reads and renders live state for all three reviews | §8, §11  | New view over existing state; **Home must not become a second state owner** (§48).     |
 | `ReviewModeCard` shared contract                        | §10      | New component.                                                                         |
 | Global status vocabulary + `StatusBadge`                | §14, §15 | New shared presentation over existing statuses.                                        |
-| Setup card replacing the current setup checklist Home   | §13      | Reshape of existing [`Home.tsx`](../src/taskpane/pages/Home.tsx:35).                   |
+| Setup card replacing the current setup checklist Home   | §13      | Reshape of existing `Home.tsx`.                                                        |
 | Consistency analysis storage control                    | §30.1    | Only if the underlying retained-analysis store exists; otherwise deferred (see §11.4). |
 | Fluent `Toast` for transient confirmation               | §20      | New; no toast exists today.                                                            |
 | Fluent `Dialog` for destructive actions                 | §19, §46 | New confirmation gate over existing destructive buttons.                               |
@@ -50,9 +50,9 @@ Current v8 usage to be ported (import sites):
 | v8 API in use                    | Files                                                                                                                                                                                                                                                                                                                                                                           | v9 replacement                                                      |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | `ThemeProvider`, `createTheme`   | `theme.tsx`, `fluentTheme.ts`                                                                                                                                                                                                                                                                                                                                                   | `FluentProvider` + `createLightTheme` / `createDarkTheme`           |
-| `PrimaryButton`, `DefaultButton` | 8 files incl. [`SettingsSectionCard.tsx`](../src/taskpane/components/SettingsSectionCard.tsx:2)                                                                                                                                                                                                                                                                                 | `Button` with `appearance="primary"` / `"secondary"`                |
+| `PrimaryButton`, `DefaultButton` | 8 files incl. `SettingsSectionCard.tsx`                                                                                                                                                                                                                                                                                                                                         | `Button` with `appearance="primary"` / `"secondary"`                |
 | `IconButton`                     | [`AppHeader.tsx`](../src/taskpane/shell/AppHeader.tsx:2)                                                                                                                                                                                                                                                                                                                        | `Button appearance="subtle" icon=...` / `ToolbarButton`             |
-| `TextField`                      | [`ProfileEditor.tsx`](../src/taskpane/components/ProfileEditor.tsx:9), [`SemanticProfileEditor.tsx`](../src/taskpane/components/SemanticProfileEditor.tsx:29), [`GovernancePolicySection.tsx`](../src/taskpane/components/GovernancePolicySection.tsx:9), [`OpenRouterConnectionSettings.tsx`](../src/taskpane/components/OpenRouterConnectionSettings.tsx:2)                   | `Field` + `Input` / `Textarea`                                      |
+| `TextField`                      | `ProfileEditor.tsx`, [`SemanticProfileEditor.tsx`](../src/taskpane/components/SemanticProfileEditor.tsx:29), [`GovernancePolicySection.tsx`](../src/taskpane/components/GovernancePolicySection.tsx:9), [`OpenRouterConnectionSettings.tsx`](../src/taskpane/components/ProviderConnectionSettings.tsx:2)                                                                       | `Field` + `Input` / `Textarea`                                      |
 | `Dropdown`, `ComboBox`           | [`DecisionFallbackPolicyControl.tsx`](../src/taskpane/components/DecisionFallbackPolicyControl.tsx:2), [`StylingSettingsSection.tsx`](../src/taskpane/components/StylingSettingsSection.tsx:2), [`ModelPicker.tsx`](../src/taskpane/components/ModelPicker.tsx:8)                                                                                                               | `Dropdown` / `Combobox` + `Option`                                  |
 | `Toggle`                         | [`RedactionSettingsSection.tsx`](../src/taskpane/components/RedactionSettingsSection.tsx:2), [`ScanningSettingsSection.tsx`](../src/taskpane/components/ScanningSettingsSection.tsx:15), [`TrackedEditingSettingsSection.tsx`](../src/taskpane/components/TrackedEditingSettingsSection.tsx:2), [`RoleConnectionCard.tsx`](../src/taskpane/components/RoleConnectionCard.tsx:2) | `Switch`                                                            |
 | `MessageBar`, `MessageBarType`   | 7 files incl. [`LlmConnectionSettings.tsx`](../src/taskpane/components/LlmConnectionSettings.tsx:2), `ExportChangesButton.tsx`                                                                                                                                                                                                                                                  | `MessageBar` + `MessageBarBody` + `MessageBarActions` with `intent` |
@@ -62,15 +62,15 @@ Current v8 usage to be ported (import sites):
 
 **96 native elements** rendered across the pane. Every one was a hand-styled control the spec forbids when a Fluent equivalent exists. They carried the `nativeFieldProps` / `nativeButtonProps` markers (`src/taskpane/nativeField.ts`, since deleted), which was the exact seam the migration removed from. **P5 is complete:** the marker module, its CSS rules, and every native `button`/`select`/`textarea` are gone; the guard now asserts the _absence_ of `.tf-native*`.
 
-| Element                                          | Count | Representative sites                                                                                                                                                                                                                                                                      | v9 replacement                                       |
-| ------------------------------------------------ | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `<button className="tf-native-button">`          | ~85   | `FindingDetail.tsx`, `PendingChanges.tsx`, [`SemanticReview.tsx`](../src/taskpane/pages/SemanticReview.tsx:485)                                                                                                                                                                           | `Button` (`primary` / `secondary` / `subtle`)        |
-| `<button className="...tf-collapsible-header">`  | 7     | [`Dashboard.tsx`](../src/taskpane/shell/PaneRouter.tsx:1734), `ApplyResultBlock.tsx` (removed, ADR-0141), `IgnoredFindings.tsx`                                                                                                                                                           | `Accordion` + `AccordionHeader`                      |
-| `<button className="tf-link-button">`            | 2     | [`DeterministicStyleSections.tsx`](../src/taskpane/components/DeterministicStyleSections.tsx:516), [`GovernancePolicySection.tsx`](../src/taskpane/components/GovernancePolicySection.tsx:480)                                                                                            | `Button appearance="transparent"` or `Link`          |
-| `<nav className="tf-breadcrumbs">` + back button | 9     | [`GeneralSettings.tsx`](../src/taskpane/pages/GeneralSettings.tsx:25), [`Profile.tsx`](../src/taskpane/pages/DeterministicStyle.tsx:53), [`SemanticStyle.tsx`](../src/taskpane/pages/SemanticStyle.tsx:262), [`DebuggingPanel.tsx`](../src/taskpane/components/DebuggingPanel.tsx:188)    | `Breadcrumb` + `BreadcrumbButton` (one shell helper) |
-| `<textarea className="tf-native">`               | 5     | [`DeterministicStyleSections.tsx`](../src/taskpane/components/DeterministicStyleSections.tsx:222), [`TerminologyBulkAdd.tsx`](../src/taskpane/components/TerminologyBulkAdd.tsx:103), [`semantic/LearnSemanticStyle.tsx`](../src/taskpane/components/semantic/LearnSemanticStyle.tsx:162) | `Field` + `Textarea`                                 |
-| `<select className="tf-native">`                 | 6     | [`DeterministicStyleSections.tsx`](../src/taskpane/components/DeterministicStyleSections.tsx:316)                                                                                                                                                                                         | `Field` + `Dropdown`                                 |
-| `<table>`                                        | 3     | [`VersionDiff.tsx`](../src/taskpane/components/VersionDiff.tsx:56), [`ProfileHistoryCompare.tsx`](../src/taskpane/components/ProfileHistoryCompare.tsx:39)                                                                                                                                | Card list (no horizontal tables — spec §33)          |
+| Element                                          | Count | Representative sites                                                                                                                                                                                                    | v9 replacement                                       |
+| ------------------------------------------------ | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `<button className="tf-native-button">`          | ~85   | `FindingDetail.tsx`, `PendingChanges.tsx`, [`SemanticReview.tsx`](../src/taskpane/pages/SemanticReview.tsx:485)                                                                                                         | `Button` (`primary` / `secondary` / `subtle`)        |
+| `<button className="...tf-collapsible-header">`  | 7     | [`Dashboard.tsx`](../src/taskpane/shell/PaneRouter.tsx:1734), `ApplyResultBlock.tsx` (removed, ADR-0141), `IgnoredFindings.tsx`                                                                                         | `Accordion` + `AccordionHeader`                      |
+| `<button className="tf-link-button">`            | 2     | [`DeterministicStyleSections.tsx`](../src/taskpane/components/DeterministicStyleSections.tsx:516), [`GovernancePolicySection.tsx`](../src/taskpane/components/GovernancePolicySection.tsx:480)                          | `Button appearance="transparent"` or `Link`          |
+| `<nav className="tf-breadcrumbs">` + back button | 9     | [`GeneralSettings.tsx`](../src/taskpane/pages/GeneralSettings.tsx:25), `Profile.tsx`, `SemanticStyle.tsx`, [`DebuggingPanel.tsx`](../src/taskpane/components/DebuggingPanel.tsx:188)                                    | `Breadcrumb` + `BreadcrumbButton` (one shell helper) |
+| `<textarea className="tf-native">`               | 5     | [`DeterministicStyleSections.tsx`](../src/taskpane/components/DeterministicStyleSections.tsx:222), [`TerminologyBulkAdd.tsx`](../src/taskpane/components/TerminologyBulkAdd.tsx:103), `semantic/LearnSemanticStyle.tsx` | `Field` + `Textarea`                                 |
+| `<select className="tf-native">`                 | 6     | [`DeterministicStyleSections.tsx`](../src/taskpane/components/DeterministicStyleSections.tsx:316)                                                                                                                       | `Field` + `Dropdown`                                 |
+| `<table>`                                        | 3     | `VersionDiff.tsx`, `ProfileHistoryCompare.tsx`                                                                                                                                                                          | Card list (no horizontal tables — spec §33)          |
 
 ### 1.3 The bespoke CSS design system
 
@@ -108,7 +108,7 @@ There is no residual "custom CSS + Fluent" arrangement at the end state; the two
 
 ### 1.5 Missing Fluent surfaces
 
-- **No `Dialog`.** Destructive actions fire with no confirmation: delete semantic profile ([`SemanticProfilePicker.tsx`](../src/taskpane/components/SemanticProfilePicker.tsx:90)), remove governance rule ([`GovernancePolicySection.tsx`](../src/taskpane/components/GovernancePolicySection.tsx:480)), remove a pending change (`PendingChanges.tsx`). Spec §19/§46 requires a dialog. (Good news: a search found **zero** `alert(`/`window.confirm` calls, so there is no native-dialog precedent to undo.)
+- **No `Dialog`.** Destructive actions fire with no confirmation: delete semantic profile (`SemanticProfilePicker.tsx`), remove governance rule ([`GovernancePolicySection.tsx`](../src/taskpane/components/GovernancePolicySection.tsx:480)), remove a pending change (`PendingChanges.tsx`). Spec §19/§46 requires a dialog. (Good news: a search found **zero** `alert(`/`window.confirm` calls, so there is no native-dialog precedent to undo.)
 - **No `Toast`.** No transient confirmation exists anywhere. Spec §20 requires one for save/apply/cancel events.
 - **No `Spinner`/`ProgressBar`/skeletons.** Long operations (scan, consistency review, semantic review) show text only. Spec §22 requires Fluent progress.
 - **No `EmptyState`/`ErrorState`.** Empty/error surfaces are ad-hoc text (`.tf-empty`, `.tf-error`, `.tf-apply-result-bad`). Spec §23/§24 require shared components.
@@ -310,7 +310,7 @@ Renaming is centralised so label drift is impossible: keep one `ROUTES` source o
 
 ## 6. Home command centre (Phase 4)
 
-Replace the setup-checklist [`Home.tsx`](../src/taskpane/pages/Home.tsx:35) with the state-driven command centre (spec §8–§13, §51).
+Replace the setup-checklist `Home.tsx` with the state-driven command centre (spec §8–§13, §51).
 
 - **State model (§11):** Home reads existing state only — deterministic review state, semantic selection/review state, consistency review state, active profile state (§48). **No Home-owned storage.**
 - **Three `ReviewModeCard`s** (§9, §10): identical structure, differing icon/title/description/status/primary action.
@@ -327,7 +327,7 @@ A state-matrix test drives every listed Home state (§11.1–§11.3).
 
 For each screen: shell/provider, primitives, and the specific non-Fluent instances replaced. Workflows and gates are unchanged (L4).
 
-### 7.1 Home — [`Home.tsx`](../src/taskpane/pages/Home.tsx:35)
+### 7.1 Home — `Home.tsx`
 
 Command centre per §6. Setup list `.tf-setup-list`/`.tf-setup-row` → setup `Card`; status `Badge`; checklist native buttons → `Button`; `.tf-readiness` → `MessageBar`.
 
@@ -339,19 +339,19 @@ Becomes the `review` route. Findings/Pending/Coverage/Ignored collapsibles (`.tf
 
 Selection scope, rewrite comparison (stack vertically < 480 px, §33), pending proposal actions, gate remedies → `Button`/`MessageBar`. `SemanticRewriteComparison` and `SemanticAssessmentView` use `Card` + `MetadataRow` + `StatusBadge`.
 
-### 7.4 Deterministic Style (currently Profile) — [`Profile.tsx`](../src/taskpane/pages/DeterministicStyle.tsx:1)
+### 7.4 Deterministic Style (currently Profile) — `Profile.tsx`
 
 The heaviest field surface. [`DeterministicStyleSections.tsx`](../src/taskpane/components/DeterministicStyleSections.tsx:1) carries 6 `<select>` and 3 `<textarea>` native controls and `fieldset.tf-standard-block` groups → `Field`+`Dropdown`/`Textarea`, `Field`-grouped `RadioGroup`/`Switch`. `ProfileEditor`, `ProfileRecordSection`, `TerminologyBulkAdd`, `ProfileSubsection` → `Field`, `Card`, `Accordion`, `Dialog` (delete). `ProfileHistoryCompare` table → before/after card list.
 
-### 7.5 Semantic Style — [`SemanticStyle.tsx`](../src/taskpane/pages/SemanticStyle.tsx:1)
+### 7.5 Semantic Style — `SemanticStyle.tsx`
 
-`SemanticProfilePicker` delete ([`SemanticProfilePicker.tsx`](../src/taskpane/components/SemanticProfilePicker.tsx:90)) → `ConfirmDialog`; `LearnSemanticStyle` textarea/buttons → `Field`/`Button`; `SemanticProfileEditor` → v9 `Dropdown`/`Field`.
+`SemanticProfilePicker` delete (`SemanticProfilePicker.tsx`) → `ConfirmDialog`; `LearnSemanticStyle` textarea/buttons → `Field`/`Button`; `SemanticProfileEditor` → v9 `Dropdown`/`Field`.
 
 ### 7.6 Consistency Review — `ConsistencyReview.tsx` (since retired)
 
 `ConsistencyReviewPreflight`, `Progress`, `Results` → `MessageBar`, `ProgressBar`, `Card`, `Button`. `.tf-evidence-split` side-by-side → v9 layout that stacks < 480 px; keep the text-carried "later statement" label (no colour-only judgement).
 
-### 7.7 Governance — [`GovernancePolicy.tsx`](../src/taskpane/pages/GovernancePolicy.tsx:1)
+### 7.7 Governance — `GovernancePolicy.tsx`
 
 `GovernancePolicySection`, `DecisionFallbackPolicyControl` → `Field`, `Dropdown`, `Card`, `Button`, `Accordion`; `removeRule` ([`GovernancePolicySection.tsx`](../src/taskpane/components/GovernancePolicySection.tsx:480)) → `ConfirmDialog`. `VersionDiff` tables → card list. Keep plain-language default; no raw JSON (§31).
 
@@ -376,12 +376,12 @@ Spec §42 asks the ribbon to mirror the product architecture. Today, [`commandDe
 Proposed ribbon: **Deterministic Review**, **Semantic Review**, **Consistency Check**, **Styles** (§42). Changes required:
 
 - Update [`commandDefinitions.json`](../src/commands/commandDefinitions.json:1) labels and the `ToneForgeGovernance`/`ToneForgeAIReview`/`ToneForgeProfileGroup` group labels in [`manifest.json`](../manifest.json:52) and the XML fallback [`manifest.xml`](../manifest.xml:1) — **both kept in sync** (`validateManifests` enforces equivalence).
-- Update [`ribbonState.ts`](../src/commands/ribbonState.ts:37) control/group id constants **only if ids change**; prefer keeping ids and changing labels, which avoids the `HostRestartNeeded` id-churn risk its note describes.
+- Update `ribbonState.ts` control/group id constants **only if ids change**; prefer keeping ids and changing labels, which avoids the `HostRestartNeeded` id-churn risk its note describes.
 - Keep every command's `xmlAction: ExecuteFunction` / `jsonAction: executeFunction` and `navigationTarget` mapping ([`commandHandlers.ts`](../src/commands/commandHandlers.ts:26)) — the one-pane contract (ADR-0101/0107/0109) is not part of this change.
 - Do **not** add troubleshooting/governance/settings as primary ribbon commands (§42); they stay in the pane.
 - Rearrange Home/review **actions** to match the renamed terms (§44).
 
-This touches guarded tests ([`commandContracts.test.ts`](../tests/unit/commands/commandContracts.test.ts:45), [`ribbonState.test.ts`](../tests/unit/commands/ribbonState.test.ts:1)) and must be updated together.
+This touches guarded tests ([`commandContracts.test.ts`](../tests/unit/commands/commandContracts.test.ts:45), `ribbonState.test.ts`) and must be updated together.
 
 ---
 

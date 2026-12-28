@@ -7,7 +7,7 @@ import {
   createGovernanceProfile,
   GovernanceProfileSchema,
 } from "../../../../src/core/domain/GovernanceProfile";
-import { TASKPANE_DESTINATIONS } from "../../../../src/taskpane/routes";
+import { TASKPANE_DESTINATIONS, placeLabel } from "../../../../src/taskpane/routes";
 import { AnnouncementProvider } from "../../../../src/taskpane/shell/announcementContext";
 import { LoadingState } from "../../../../src/taskpane/components/common/LoadingState";
 import { consumeTaskpaneTarget } from "../../../../src/shared/office/taskpaneNavigation";
@@ -28,7 +28,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../../../../src/core/state/persistence", () => ({
   loadState: () => mocks.state,
-  loadSemanticProfileRecord: () => null,
   loadProfileRecord: (id: string) => {
     const records = mocks.state?.["profileRecords"] as Record<string, unknown> | undefined;
     return records?.[id] ?? null;
@@ -77,16 +76,16 @@ vi.mock("../../../../src/reformat", () => ({
   })),
 }));
 
-vi.mock("../../../../src/taskpane/pages/DeterministicStyle", () => ({
-  default: function DeterministicStyleStub(): React.ReactNode {
-    return <div>Profile setup editor</div>;
+vi.mock("../../../../src/taskpane/profile/ProfilePage", () => ({
+  default: ({ tab }: { tab: "style" | "tone" | "protection" }): React.ReactNode => {
+    const page = { style: "profile", tone: "semantic-style", protection: "governance-policy" }[tab];
+    return <div data-page={page}>Profile setup editor</div>;
   },
 }));
 
+import { LAZY_PAGE } from "../../../helpers/places";
 import PaneRouter from "../../../../src/taskpane/shell/PaneRouter";
 import { __resetPersistedStore } from "../../../../src/taskpane/state/usePersistedState";
-
-const LAZY_PAGE = { timeout: 5000 } as const;
 
 function baseState(withProfile: boolean): Record<string, unknown> {
   const profile = StyleProfileSchema.parse(createEmptyProfile("Matrix profile"));
@@ -99,8 +98,6 @@ function baseState(withProfile: boolean): Record<string, unknown> {
     version: 15,
     profileRecords: withProfile ? { [record.id]: record } : {},
     activeProfileId: withProfile ? record.id : null,
-    semanticProfileRecords: {},
-    activeSemanticProfileId: null,
     ignoredFindings: [],
     reviewedFindings: [],
     governanceProfiles: withProfile ? { [record.id]: governance } : {},
@@ -136,9 +133,9 @@ describe("whole-pane live-region route matrix", () => {
     { profile: "with a profile", withProfile: true },
     { profile: "without a profile", withProfile: false },
   ])("$profile", ({ withProfile }) => {
-    it.each(TASKPANE_DESTINATIONS.map(({ key, label }) => ({ key, label })))(
-      "keeps exactly one polite live region on $label",
-      async ({ key, label }) => {
+    it.each(TASKPANE_DESTINATIONS)(
+      "keeps exactly one polite live region on $key",
+      async ({ key }) => {
         mocks.state = baseState(withProfile);
         render(<PaneRouter initialPage={key} />);
 
@@ -146,29 +143,11 @@ describe("whole-pane live-region route matrix", () => {
         expect(politeLiveRegions()[0]).toHaveAttribute("data-shell-announcement", "true");
 
         expect(
-          await screen.findByRole("heading", { level: 1, name: label }, LAZY_PAGE),
+          await screen.findByRole("heading", { level: 1, name: placeLabel(key) }, LAZY_PAGE),
         ).toBeInTheDocument();
         expect(politeLiveRegions()).toHaveLength(1);
       },
     );
-  });
-
-  it("mounts the governance policy editor with one polite live region and no Fluent Toaster regions", async () => {
-    mocks.state = baseState(true);
-    render(<PaneRouter initialPage="governance-policy" />);
-
-    expect(
-      await screen.findByRole("heading", { name: "Governance policy" }, LAZY_PAGE),
-    ).toBeInTheDocument();
-
-    // The Fluent Toaster renders its own assertive and polite AriaLive regions
-    // unless the helper supplies `announce`. Only the shell region may exist.
-    const allLive = Array.from(document.querySelectorAll("[aria-live]"));
-    expect(allLive).toHaveLength(1);
-    expect(allLive[0]).toHaveAttribute("aria-live", "polite");
-    expect(allLive[0]).toHaveAttribute("data-shell-announcement", "true");
-    expect(document.querySelectorAll('[aria-live="assertive"]')).toHaveLength(0);
-    expect(politeLiveRegions()).toHaveLength(1);
   });
 
   it("keeps one polite live region while a Suspense fallback is showing", () => {

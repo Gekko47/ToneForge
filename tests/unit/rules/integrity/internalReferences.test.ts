@@ -129,20 +129,24 @@ describe("internal reference integrity — exemptions and inert coverage", () =>
     expect(result.coverage.exemptExternalReferences).toBe(5);
   });
 
-  it("does not exempt lowercase external-looking words", () => {
-    const result = scan([heading("1. Scope"), paragraph("See section 9 in the act.")]);
+  it("exempts a document named in lower case, and nothing else", () => {
+    const result = scan([
+      heading("1. Scope"),
+      paragraph("See section 5 in the act."),
+      paragraph("See section 5 for the wall."),
+    ]);
 
     expect(result.findings).toHaveLength(1);
     expect(result.findings[0]?.message).toBe(
-      "Section 9 is mentioned but no heading numbered 9 was found",
+      "Section 5 is mentioned but no heading numbered 5 was found",
     );
-    expect(result.coverage.exemptExternalReferences).toBe(0);
+    expect(result.coverage.exemptExternalReferences).toBe(1);
   });
 
   it("exempts quoted references and nodes outside governance", () => {
     const result = scan([
       heading("1. Scope"),
-      paragraph('The draft says "see section 9" here, but see section 9 there.'),
+      paragraph('The draft says "see section 5" here, but see section 5 there.'),
       { text: "See section 9.", includedInGovernance: false },
     ]);
 
@@ -256,7 +260,6 @@ describe("internal reference integrity — findings", () => {
       { type: "table", text: "Section 5" },
       { type: "footnote", text: "Section 5" },
       { type: "textBox", text: "Section 5" },
-      { type: "listItem", text: "See section 5." },
       heading("Introduction"),
       { text: "Protected", includedInGovernance: false },
     ]);
@@ -277,7 +280,6 @@ describe("internal reference integrity — findings", () => {
       "field",
       "footnote",
       "header",
-      "listItem",
       "table",
       "textBox",
     ]);

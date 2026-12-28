@@ -58,6 +58,7 @@ export function useSheetNavigation({
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const [undone, setUndone] = useState<{ key: string; turn: number } | null>(null);
   const dirty = useRef(false);
   const root = useRef<HTMLDivElement | null>(null);
   const restore = useRef<{ scroll: number; row: string | null; from: HTMLElement | null } | null>(
@@ -205,9 +206,20 @@ export function useSheetNavigation({
       store.setStatus(key, "open");
       setOutcome(null);
       announce("Undone.");
+      if (live.current.openKey !== null) leave(() => setOpenKey(key));
+      setUndone((current) => ({ key, turn: (current?.turn ?? 0) + 1 }));
     },
-    [announce, store],
+    [announce, leave, store],
   );
+
+  /* The Undo button has gone, so focus moves to what was undone. */
+  useEffect(() => {
+    if (undone === null || document.activeElement !== document.body) return;
+    const rows = [...(root.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
+    const row = rows.find((entry) => entry.dataset["row"] === undone.key) ?? rows[0];
+    const heading = document.querySelector<HTMLElement>("[data-sheet] h2");
+    (heading ?? row?.querySelector("button"))?.focus();
+  }, [undone]);
 
   const around = openKey === null ? [] : openItems(openKey);
   const position = around.findIndex((item) => item.key === openKey);

@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   applyLlmDraft,
   isLlmDraftDirty,
-  markDirty,
-  markSaved,
   normalizeLlmDraft,
   toLlmDraft,
   validateBrokerBaseUrl,
@@ -18,6 +16,7 @@ const SETTINGS: PersistedState["settings"] = {
   consistencyReviewConsent: false,
   semanticOptIn: false,
   toneReviewConsent: false,
+  earlierReviewConsent: false,
   aiConsentRecord: {
     toneReview: { action: "granted", at: "2026-12-19T10:00:00.000Z", via: "run-panel" },
   },
@@ -73,11 +72,11 @@ describe("settings model", () => {
     expect(validateBrokerBaseUrl("")).toBeNull();
     expect(validateBrokerBaseUrl("https://localhost:3000/__toneforge/llm/v1")).toBeNull();
     expect(validateBrokerBaseUrl("http://127.0.0.1:3000")).toBeNull();
-    expect(validateBrokerBaseUrl("https://api.openai.com/v1")).toContain("loopback");
-    expect(validateBrokerBaseUrl("not-a-url")).toContain("valid URL");
-    expect(validateBrokerBaseUrl("https://user:pass@localhost:3000")).toContain("loopback");
-    expect(validateBrokerBaseUrl("ftp://localhost:3000")).toContain("loopback");
-    expect(validateBrokerBaseUrl("http://localhost:3000/#frag")).toContain("loopback");
+    expect(validateBrokerBaseUrl("https://api.openai.com/v1")).toContain("on this computer");
+    expect(validateBrokerBaseUrl("not-a-url")).toContain("not a web address");
+    expect(validateBrokerBaseUrl("https://user:pass@localhost:3000")).toContain("on this computer");
+    expect(validateBrokerBaseUrl("ftp://localhost:3000")).toContain("on this computer");
+    expect(validateBrokerBaseUrl("http://localhost:3000/#frag")).toContain("on this computer");
   });
 
   it("rejects a loopback broker URL carrying a query string or bare query marker", () => {
@@ -93,13 +92,5 @@ describe("settings model", () => {
     expect(validateOpenRouterBaseUrl("https://openrouter.ai/api/v1?")).toContain("query");
     expect(validateOpenRouterBaseUrl("https://openrouter.ai/api/v1#")).toContain("query");
     expect(validateOpenRouterBaseUrl("https://user:pass@openrouter.ai/api/v1")).toContain("query");
-  });
-
-  it("keeps section status transitions free of stale flags", () => {
-    expect(markDirty()).toEqual({ dirty: true, error: null, savedAt: null });
-    const saved = markSaved();
-    expect(saved.dirty).toBe(false);
-    expect(saved.error).toBeNull();
-    expect(typeof saved.savedAt).toBe("string");
   });
 });

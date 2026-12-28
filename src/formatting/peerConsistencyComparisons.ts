@@ -107,7 +107,7 @@ export function compareParagraphProperties(
             category: PEER_CONSISTENCY_CATEGORIES[peerClass.kind],
             range: paragraphRange(member.item),
             target: paragraphTarget(member.item),
-            message: `This paragraph's ${definition.label} is ${displayScalar(member.value)} while the other peers use ${displayScalar(dominantMember.value)}.`,
+            message: `This paragraph's ${definition.label} is ${displayScalar(member.value)} but similar paragraphs use ${displayScalar(dominantMember.value)}.`,
             evidence: member.item.text ?? "",
             nodeIds: member.item.nodeId === undefined ? [] : [member.item.nodeId],
             profileSuffix: definition.key,
@@ -120,6 +120,9 @@ export function compareParagraphProperties(
   });
   return findings;
 }
+
+/** "Appendix A" carries its own lettering, whatever the numbered sections use. */
+const OWN_LETTERING = /^\s*(?:appendix|annex|schedule|exhibit)\s+(?:\d+|[A-Z]{1,2})\b/iu;
 
 function headingNumberingForm(text: string): string {
   const trimmed = text.trim();
@@ -137,10 +140,12 @@ function numberingLabel(form: string): string {
 
 export function compareHeadingNumbering(peerClass: PeerClass): Finding[] {
   if (peerClass.kind !== "heading" || peerClass.members.length < MIN_PEERS) return [];
-  const members: PeerMember<FormattingParagraph>[] = peerClass.members.map((paragraph) => ({
-    item: paragraph,
-    value: headingNumberingForm(paragraph.text ?? ""),
-  }));
+  const members: PeerMember<FormattingParagraph>[] = peerClass.members
+    .filter(({ text = "" }) => !OWN_LETTERING.test(text))
+    .map((paragraph) => ({
+      item: paragraph,
+      value: headingNumberingForm(paragraph.text ?? ""),
+    }));
   const dominant = dominantForm(members);
   if (dominant === null) return [];
   const dominantMember = members.find((member) => scalarForm(member.value) === dominant);

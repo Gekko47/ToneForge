@@ -7,14 +7,15 @@
  * the caller; the answer cache lives here and is cleared on revoke, document
  * switch and unmount.
  */
-import { useEffect, useRef, useState } from "react";
-import { buildStructure } from "../../analysis/structure";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { buildStructure, type DocumentStructure } from "../../analysis/structure";
 import type { ToneReport } from "../../analysis/tone/contracts/report";
 import type { ToneReviewScope } from "../../analysis/tone/contracts/request";
 import { TONE_MAX_CONCURRENCY } from "../../analysis/tone/constants";
 import { createToneModelCache, type ToneModelCache } from "../../analysis/tone/model/cache";
 import { buildTonePreflight, type TonePreflight } from "../../analysis/tone/preflight";
 import { segmentStructure } from "../../analysis/tone/segment/segmenter";
+import { sectionPurposes } from "./sectionPurposes";
 import { runToneReview, type ToneProgress } from "../../analysis/tone/toneEngine";
 import { env } from "../../core/config/env";
 import { createGovernanceProfile } from "../../core/domain/GovernanceProfile";
@@ -31,26 +32,23 @@ import {
 } from "../../shared/utils/providerCallScheduler";
 import { hashText } from "../../shared/utils/text";
 import { getStructuredSnapshot } from "../../word/documentReader";
+import { openDocumentId } from "../../word/openDocument";
 import { grantFeatureConsent, registerFeatureWork } from "../settings/aiConsentActions";
-import {
-  generalModelFromState,
-  generalProviderFromState,
-  generalProviderNameFromState,
-  isGeneralRoleConfigured,
-} from "../settings/providerComposition";
+import { toneProviderFromState, toneRoleFromState } from "../settings/toneRole";
 import { usePersistedState } from "../state/usePersistedState";
 import { changedBlockIds } from "./recheck/changedBlocks";
 import { coordinateRecheck } from "./recheck/recheckCoordinator";
 import type { SessionGrant } from "./recheck/sessionGrant";
 import { mintRunConfirmation } from "./runConfirmation";
 import { followAbort, type RunExecution, type RunOutcome } from "./runExecution";
+import { runFailure } from "./runFailure";
 import { deriveRunPanelState, type RunPanelModel } from "./runPanelModel";
 import { recheckToneReport } from "./services/recheckService";
 import type { ToneResult } from "./useWorkspaceShellState";
 import { structureInputFrom } from "./useWorkspaceStale";
 
 export const TONE_REVOKED_NOTICE =
-  "Tone consent was withdrawn in AI providers and features. The run was stopped and its results were cleared.";
+  "Tone consent was withdrawn in Settings, AI. The run was stopped and its results were cleared.";
 export const TONE_CANCELLED_NOTICE =
   "Tone review cancelled. What is shown covers only part of the document.";
 export const TONE_EMPTY_NOTICE =
@@ -83,8 +81,8 @@ interface Measured {
   words: number;
 }
 
-function measure(snapshot: Awaited<ReturnType<typeof getStructuredSnapshot>>): Measured {
-  const segmentation = segmentStructure(buildStructure(structureInputFrom(snapshot)));
+function measure(structure: DocumentStructure): Measured {
+  const segmentation = segmentStructure(structure);
   return {
     preflight: buildTonePreflight(segmentation),
     words: segmentation.segments.reduce((total, segment) => total + segment.wordCount, 0),
@@ -96,7 +94,7 @@ export function activeTonePolicy() {
   const state = loadState();
   const profile = selectActiveProfile(state, "semantic");
   if (profile === null) return undefined;
-  const record = selectActiveRecord(state, "semantic");
+  const record = selectActiveRecord(state);
   const governance =
     (record === null ? null : selectGovernancePolicy(state, record.id)) ??
     createGovernanceProfile(profile);
@@ -113,9 +111,15 @@ function profilePolicy() {
 export function useWorkspaceToneRun(
   onResult: (result: ToneResult | null) => void,
   shownRevision: string | null,
+  /** The document as last read, so that the size shown follows each edit. */
+  live: DocumentStructure | null = null,
 ): WorkspaceToneRun {
   const persisted = usePersistedState();
-  const [measured, setMeasured] = useState<Measured | null>(null);
+  const [atFirst, setMeasured] = useState<Measured | null>(null);
+  const measured = useMemo(
+    () => (atFirst === null || live === null ? atFirst : measure(live)),
+    [atFirst, live],
+  );
   const [chosenScope, setScope] = useState<ToneReviewScope | null>(null);
   const [progress, setProgress] = useState<ToneProgress | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -128,9 +132,11 @@ export function useWorkspaceToneRun(
   const runIdRef = useRef(0);
 
   const consentGranted = persisted.settings.toneReviewConsent === true;
-  const providerConfigured = isGeneralRoleConfigured(persisted);
-  const providerName = generalProviderNameFromState(persisted);
-  const modelName = generalModelFromState(persisted) ?? "";
+  const {
+    configured: providerConfigured,
+    providerName,
+    model: modelName,
+  } = toneRoleFromState(persisted);
   const consentEntry = persisted.settings.aiConsentRecord?.toneReview;
   const allowedAt = consentEntry?.action === "granted" ? consentEntry.at : undefined;
   const scope = chosenScope ?? measured?.preflight.defaultScope ?? "full";
@@ -174,8 +180,8 @@ export function useWorkspaceToneRun(
       try {
         const snapshot = await getStructuredSnapshot();
         if (!active) return;
-        forgetOtherDocument(snapshot.documentId ?? snapshot.contentHash);
-        setMeasured(measure(snapshot));
+        forgetOtherDocument(openDocumentId(snapshot));
+        setMeasured(measure(buildStructure(structureInputFrom(snapshot))));
       } catch (error: unknown) {
         if (active) setMessage(error instanceof Error ? error.message : String(error));
       }
@@ -215,9 +221,9 @@ export function useWorkspaceToneRun(
     };
     const state = loadState();
     if (state.settings.toneReviewConsent !== true) {
-      return refuse("Tone review needs its own consent in AI providers and features.");
+      return refuse("Tone review needs its own consent in Settings, AI.");
     }
-    const provider = generalProviderFromState(state);
+    const provider = toneProviderFromState(state);
     if (provider === undefined) {
       return refuse("No AI provider is configured, so there is nothing to run the review.");
     }
@@ -234,17 +240,17 @@ export function useWorkspaceToneRun(
       // Read again at Send so the run matches the document as it is now.
       const snapshot = execution?.snapshot ?? (await getStructuredSnapshot());
       if (runIdRef.current !== runId) return { status: "cancelled" };
-      forgetOtherDocument(snapshot.documentId ?? snapshot.contentHash);
+      forgetOtherDocument(openDocumentId(snapshot));
       const document = structureInputFrom(snapshot);
       const revision = snapshot.contentHash;
-      const model = generalModelFromState(state) ?? "";
+      const { role, providerName: sentTo, model } = toneRoleFromState(state);
       const confirmation =
         execution?.confirmation ??
         mintRunConfirmation({
           engines: ["tone"],
           runId,
           revision,
-          provider: generalProviderNameFromState(state),
+          provider: sentTo,
           model,
           scopeHash: hashText(document.fullText),
         });
@@ -259,12 +265,13 @@ export function useWorkspaceToneRun(
         document,
         revision,
         provider:
-          execution?.providers.general ??
+          execution?.providers[role === "general" ? "general" : "decision"] ??
           withScheduledProvider(provider, createProviderCallScheduler(TONE_MAX_CONCURRENCY)),
         model,
         stageTimeoutMs: env.SEMANTIC_STAGE_TIMEOUT_MS,
         ...(policy === undefined ? {} : { resolvedPolicy: policy }),
         cache,
+        purposes: sectionPurposes(),
         signal: controller.signal,
         currentRevision: async () => (await getStructuredSnapshot()).contentHash,
         onProgress: (next: ToneProgress) => {
@@ -272,10 +279,10 @@ export function useWorkspaceToneRun(
         },
       };
       const blocks = buildStructure(document).blocks;
-      const identity = snapshot.documentId ?? snapshot.contentHash;
+      const identity = openDocumentId(snapshot);
       const granted = {
         documentId: identity,
-        provider: generalProviderNameFromState(state),
+        provider: sentTo,
         model,
       };
       let report;
@@ -315,7 +322,7 @@ export function useWorkspaceToneRun(
         setNotice(TONE_CANCELLED_NOTICE);
         return { status: "cancelled" };
       }
-      return refuse(error instanceof Error ? error.message : String(error));
+      return refuse(runFailure(error));
     } finally {
       if (runIdRef.current === runId) {
         setProgress(null);

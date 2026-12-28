@@ -32,6 +32,11 @@ The windowed pairwise engine is gone; retrieval is indexed by subject.
   derivation, hard gates, confidence engine with intervals (R4, R6).
 - `decision/` — provider interface, plan compiler, context expansion,
   question registry, `systemOne/` adapter triple (R5).
+- `argument/` — questions, reasons, firmness, denials, assumptions, delay analyses,
+  disputed facts, explanatory notes, and two values given for one thing
+  (`argument/statedValues.ts`, reported as C2 or C3; ADR-0198). Code picks the sentences; AI answers one kind
+  of question (`argument/relations.ts`). See ADR-0189. With a decision model, `argument/clashes.ts` also looks for any
+  two places that cannot both be right, and the other maker's model must agree (ADR-0199).
 - `persistence/` — `ConsistencyStore` interface, `IndexedDbStore`,
   `MemoryStore`, schema versioning, WebCrypto field encryption with an ephemeral
   session-only data key, TTL wipe helpers (R7). The store is not wired into the
@@ -52,7 +57,8 @@ The windowed pairwise engine is gone; retrieval is indexed by subject.
    reason and the planner produces no change from it. The confidence score is
    unvalidated presentation metadata, not permission to rewrite prose.
 5. **Coverage is honest.** `complete` is true only when nothing was skipped.
-   A capped run says what it skipped.
+   Limits are codes with counts; the page holds the sentences (ADR-0183). A
+   section that was not read is named and not counted as considered.
 6. **Redaction is all-or-nothing.** No class-level redaction is implemented for
    consistency extraction: nothing is sent unless the run opts out of redaction,
    in which case exact statement text is sent to the provider.

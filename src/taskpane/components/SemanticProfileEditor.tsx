@@ -20,31 +20,21 @@
  * that cannot hold a sentence cannot leak a paragraph.
  *
  * All 48 editable leaves of the sixteen dimensions are exposed here, grouped into
- * the sections the specification names and rendered as a `<details>` disclosure
- * each. The section heading is the accessible name; the summary line states the
- * current value so a collapsed section is still informative rather than a blind
- * spot. `formality.label` is derived from the score (R14) and is not a separate
+ * the sections the specification names and rendered as one profile row each
+ * (ADR-0195), which states its value when closed. `formality.label` is derived from the score (R14) and is not a separate
  * control; the score field covers it.
  */
 
 import React from "react";
-import {
-  Checkbox,
-  Combobox,
-  Field,
-  Input,
-  Option,
-  Textarea,
-  makeStyles,
-  tokens,
-} from "@fluentui/react-components";
+import { Checkbox, Combobox, Field, Input, Option, Textarea } from "@fluentui/react-components";
 import {
   formalityLabel,
   SemanticStyleProfileSchema,
   type SemanticStyleProfile,
 } from "../../core/domain/SemanticStyleProfile";
-import { SECTION_COPY } from "../copy/sectionCopy";
-import { DisclosurePanel } from "./common";
+import { ProfileSetting } from "../profile/ProfileRows";
+import ExpertToneFields from "./semantic/ExpertToneFields";
+import { LinesField } from "./semantic/LinesField";
 
 export interface SemanticProfileEditorProps {
   /** The semantic half of the profile being edited. */
@@ -303,85 +293,6 @@ function NumberField(props: {
   );
 }
 
-/**
- * A multiline list field, committed on blur.
- *
- * **The raw draft is what the user sees, not the normalised value.** Committing on
- * every keystroke round-tripped the text through trim/filter, so a blank line
- * entered to separate two entries and the space typed at the end of a line both
- * vanished mid-typing — the caret jumped and the list the user was building
- * reshaped itself under them. Normalisation happens once, on blur, which is where
- * the existing trimming, empty-line filtering and item limit apply.
- *
- * Draft state and its reset follow `NumberField`, so the two text-entry patterns
- * in this editor cannot drift.
- */
-function LinesField(props: {
-  id: string;
-  label: string;
-  rows: number;
-  maxLength?: number;
-  value: readonly string[];
-  limit: number;
-  onChange: (next: string[]) => void;
-}): React.ReactNode {
-  const joined = props.value.join("\n");
-  const [draft, setDraft] = React.useState(joined);
-  React.useEffect(() => setDraft(joined), [joined]);
-  const commit = (): void => {
-    const lines = draft
-      .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0)
-      .slice(0, props.limit);
-    if (lines.join("\n") === joined) return;
-    props.onChange(lines);
-  };
-  return (
-    <Field label={props.label}>
-      <Textarea
-        id={props.id}
-        rows={props.rows}
-        maxLength={props.maxLength}
-        value={draft}
-        onChange={(_event, data) => setDraft(data.value)}
-        onBlur={commit}
-      />
-    </Field>
-  );
-}
-
-const useSectionStyles = makeStyles({
-  body: {
-    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
-  },
-  summary: {
-    color: tokens.colorNeutralForeground2,
-  },
-  fields: {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: tokens.spacingHorizontalM,
-  },
-});
-
-/** One collapsible group of controls. */
-function Section(props: {
-  title: string;
-  summary: string;
-  children: React.ReactNode;
-}): React.ReactNode {
-  const styles = useSectionStyles();
-  return (
-    <DisclosurePanel title={props.title} className="tf-section">
-      <div className={styles.body}>
-        <p className={styles.summary}>{props.summary}</p>
-        <div className={styles.fields}>{props.children}</div>
-      </div>
-    </DisclosurePanel>
-  );
-}
-
 export default function SemanticProfileEditor({
   semantic,
   onSave,
@@ -402,7 +313,7 @@ export default function SemanticProfileEditor({
     draft.formality.label = formalityLabel(draft.formality.score);
     const parsed = SemanticStyleProfileSchema.safeParse(draft);
     if (!parsed.success) {
-      setError("These values are not a valid semantic style profile, so nothing was saved.");
+      setError("One of these values cannot be used, so nothing was saved.");
       return;
     }
     setError(null);
@@ -410,14 +321,8 @@ export default function SemanticProfileEditor({
   }
 
   return (
-    <section aria-labelledby="semantic-heading">
-      <h2 id="semantic-heading">Semantic style</h2>
-      <p className="tf-sub">{SECTION_COPY["semanticStyle.editor"].thesis}</p>
-
-      <Section
-        title="Voice and tone"
-        summary={`${label(semantic.tone.primary)} tone, ${label(semantic.voice.person)} voice, formality ${semantic.formality.score}`}
-      >
+    <div aria-label="Tone settings">
+      <ProfileSetting id="tone-voice">
         <EnumField
           id="sem-tone-primary"
           label="Primary tone"
@@ -533,14 +438,9 @@ export default function SemanticProfileEditor({
             })
           }
         />
-      </Section>
+      </ProfileSetting>
 
-      <Section
-        title="Assertions and qualification"
-        summary={`${label(semantic.assertionStyle.strength)} assertions, ${label(
-          semantic.qualificationStyle.frequency,
-        )} qualification`}
-      >
+      <ProfileSetting id="tone-assertions">
         <EnumField
           id="sem-assertion-strength"
           label="Assertion strength"
@@ -617,16 +517,9 @@ export default function SemanticProfileEditor({
             })
           }
         />
-      </Section>
+      </ProfileSetting>
 
-      <Section
-        title="Evidence and uncertainty"
-        summary={
-          semantic.evidenceFraming.recordFirst
-            ? "Record first, then analysis"
-            : "Conclusion before evidence"
-        }
-      >
+      <ProfileSetting id="tone-evidence">
         <BooleanField
           id="sem-evidence-record-first"
           label="Record evidence first"
@@ -723,14 +616,9 @@ export default function SemanticProfileEditor({
             })
           }
         />
-      </Section>
+      </ProfileSetting>
 
-      <Section
-        title="Structure"
-        summary={`${semantic.sentenceArchitecture.targetWords}-word sentences, ${label(
-          semantic.paragraphArchitecture.ordering,
-        )} paragraphs`}
-      >
+      <ProfileSetting id="tone-structure">
         <EnumField
           id="sem-sentence-complexity"
           label="Sentence complexity"
@@ -853,14 +741,9 @@ export default function SemanticProfileEditor({
             })
           }
         />
-      </Section>
+      </ProfileSetting>
 
-      <Section
-        title="Agency, register and conclusions"
-        summary={`${label(semantic.agency.actorNaming)} actors, ${label(
-          semantic.rhetoricalStyle,
-        )} rhetoric`}
-      >
+      <ProfileSetting id="tone-agency">
         <EnumField
           id="sem-rhetorical"
           label="Rhetorical style"
@@ -915,12 +798,9 @@ export default function SemanticProfileEditor({
             })
           }
         />
-      </Section>
+      </ProfileSetting>
 
-      <Section
-        title="Technicality"
-        summary={`${label(semantic.technicality.density)} technicality`}
-      >
+      <ProfileSetting id="tone-technicality">
         <EnumField
           id="sem-technicality-density"
           label="Technicality density"
@@ -953,14 +833,20 @@ export default function SemanticProfileEditor({
             })
           }
         />
-      </Section>
+      </ProfileSetting>
 
-      <Section
-        title="Lexical preferences and notes"
-        summary={`${semantic.lexicalPreferences.toneAvoid.length} tone-avoided word${
-          semantic.lexicalPreferences.toneAvoid.length === 1 ? "" : "s"
-        }`}
-      >
+      <ProfileSetting id="tone-expert">
+        <ExpertToneFields
+          settings={semantic.lexicalPreferences}
+          onChange={(next) =>
+            edit((draft) => {
+              Object.assign(draft.lexicalPreferences, next);
+            })
+          }
+        />
+      </ProfileSetting>
+
+      <ProfileSetting id="tone-words">
         <LinesField
           id="sem-tone-avoid"
           label="Words to avoid for tone (one per line)"
@@ -1007,7 +893,7 @@ export default function SemanticProfileEditor({
             })
           }
         />
-      </Section>
+      </ProfileSetting>
 
       {/*
         The form's own error, in the same voice as the control it is about. A
@@ -1031,11 +917,11 @@ export default function SemanticProfileEditor({
       */}
       {semantic.legacyV1 !== undefined && (
         <p className="tf-sub">
-          Carried from an earlier style profile: reading grade target{" "}
+          Kept from an earlier version and not used: reading grade{" "}
           {semantic.legacyV1.readingGradeTarget ?? "none"}, vocabulary register{" "}
-          {label(semantic.legacyV1.vocabularyRegister)}; nothing reads them.
+          {label(semantic.legacyV1.vocabularyRegister)}.
         </p>
       )}
-    </section>
+    </div>
   );
 }

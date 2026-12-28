@@ -32,9 +32,16 @@ export const DOCUMENT_ONLY_RULE_IDS = [
   "language/variantAbbreviations",
   "language/variantCitations",
   "language/usageConventions",
+  "language/variantNames",
   "formatting/peerConsistency",
   "integrity/emptyHeading",
   "integrity/internalReferences",
+  "integrity/automaticNumbering",
+  "integrity/notes",
+  "integrity/unfinished",
+  "integrity/abbreviationFirstUse",
+  "integrity/sourceList",
+  "figures/workedAgain",
   "integrity/unknownStyle",
 ] as const;
 

@@ -3,12 +3,11 @@
  * stays mounted while a sheet is open, so switching tab or opening a finding
  * never re-scans, unmounts a run controller or cancels a review.
  */
-import React, { useCallback, useMemo, useRef, useState } from "react";
-import { useSyncExternalStore } from "react";
+import React, { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button, makeStyles, tokens } from "@fluentui/react-components";
 import { LoadingState } from "../../components/common/LoadingState";
 import { useShellAnnouncementOnChange } from "../../shell/announcementContext";
-import { checkedFacts, coverageWarning } from "../checkedFacts";
+import { checkedFacts, coverageWarning, substanceReadNothing } from "../checkedFacts";
 import { OutcomeLine } from "../components/DecisionFooter";
 import LensTabs, { LENSES, type Lens } from "../components/LensTabs";
 import ListSheet, { LIST_SHEET_TITLES, type ListSheetKind } from "../components/ListSheets";
@@ -32,13 +31,13 @@ import { useCloseOnLensChange, useSheetNavigation } from "../useSheetNavigation"
 import { useWorkspaceQueues } from "../useWorkspaceQueues";
 import type { AiRunRecord, ToneResult } from "../useWorkspaceShellState";
 import { useWorkspaceStale } from "../useWorkspaceStale";
+import { useLocalTone } from "../useLocalTone";
 import { emptyMessage, IN_VIEW } from "../listView";
 import { latest, openCountsOf, usePublishedSummary } from "../usePublishedSummary";
 import { useTrackedEditingSwitch } from "../useTrackedEditingSwitch";
+import { useReportSheets } from "../useReportSheets";
 import { isMinor, orderItems } from "../words";
-
 import type { ReviewWorkspaceProps } from "./ReviewWorkspaceProps";
-
 export type { ReviewWorkspaceProps };
 export type WorkspaceLens = Lens;
 
@@ -59,7 +58,7 @@ const useStyles = makeStyles({
 });
 
 export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.ReactNode {
-  const { store, consistencyResult, hasProfile, onOpenProfile, onUpdateProfile } = props;
+  const { store, consistencyResult, hasProfile, onUpdateProfile } = props;
   const lens = props.lens ?? "all";
   const styles = useStyles();
   const snapshot = useSyncExternalStore(
@@ -75,6 +74,14 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
   const aiRun = props.aiRun === undefined ? ownRun : props.aiRun;
 
   const style = useWorkspaceStyleReview(hasProfile, props.styleScan);
+  const stale = useWorkspaceStale({
+    store,
+    styleReport: style.report,
+    retryStyle: () => void style.rescan(),
+    refreshStyle: style.refresh,
+    ...(props.readStructure === undefined ? {} : { readStructure: props.readStructure }),
+    ...(props.contentSignal === undefined ? {} : { contentSignal: props.contentSignal }),
+  });
   const area = useRunArea({
     lens,
     report: consistencyResult,
@@ -84,20 +91,15 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
     aiRun,
     onRun: props.onAiRun ?? setOwnRun,
     onOpenSettings: props.onOpenSettings,
-  });
-  const stale = useWorkspaceStale({
-    store,
-    styleReport: style.report,
-    retryStyle: () => void style.rescan(),
-    refreshStyle: style.refresh,
-    ...(props.readStructure === undefined ? {} : { readStructure: props.readStructure }),
-    ...(props.contentSignal === undefined ? {} : { contentSignal: props.contentSignal }),
+    style,
+    live: stale.structure,
   });
   const place = useMemo(
     () => (stale.structure === null ? undefined : placeIn(stale.structure)),
     [stale.structure],
   );
 
+  const localTone = useLocalTone(stale.structure);
   const items = useRelatedItems(snapshot.items, consistencyResult);
   const lensItems = useMemo(
     () => orderItems(items.filter((item) => lens === "all" || item.engine === lens)),
@@ -112,7 +114,7 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
     onLeave: () => closeRef.current(),
   });
   /* A change to the document means the other reviews of it may be out of date. */
-  const report = navigation.report;
+  const { report, open: openItem, undo } = navigation;
   const { refresh } = style;
   const { check } = stale;
   const onOutcome = useCallback<ReportOutcome>(
@@ -136,11 +138,17 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
     style,
     place,
     toneResult,
+    localTone,
     consistencyResult,
     recheckSubstanceWithAi: area.substance.recheck,
     adoptProfile,
     canUpdateProfile: onUpdateProfile !== undefined,
     onOutcome,
+  });
+  const { sheets, links } = useReportSheets(stale, consistencyResult, store, navigation, {
+    onOutcome,
+    onConnect: props.onOpenSettings,
+    rescan: style.rescan,
   });
   const { select, substance, tone, toneReplacement, writing } = queues;
   closeRef.current = queues.closePanels;
@@ -159,7 +167,6 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
     );
     if (fix !== undefined) actions.current.select(key, fix);
   }, []);
-  const { open: openItem, undo } = navigation;
   const openRef = useRef(openItem);
   openRef.current = openItem;
   const open = useCallback((key: string) => openRef.current(key), []);
@@ -169,6 +176,7 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
   /* From a sheet, only that finding's engine may send text again. */
   function recheck(engine?: EngineId, edited?: boolean): void {
     stale.recheck();
+    if (engine === undefined && area.substance.stale) area.substance.recheck();
     if (engine !== undefined && engine !== "tone") return;
     if ((edited === true || area.tone.stale) && toneResult !== null) area.tone.recheck(toneResult);
   }
@@ -192,13 +200,12 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
   const sheetOpen = openEntry !== undefined || navigation.sheet !== null;
 
   const finishedAt = latest(props.styleScan?.scan?.at, aiRun?.at);
-  const toneStale = area.tone.stale;
   usePublishedSummary(
     {
       openCounts,
       scanning: style.status === "scanning",
       running: area.running,
-      stale: stale.staleCount > 0 || toneStale,
+      stale: stale.staleCount > 0 || area.stale,
       styleError: style.status === "error" ? (style.error ?? "") : null,
       finishedAt,
       sheetOpen,
@@ -210,6 +217,7 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
     style: style.report,
     substance: consistencyResult,
     tone: toneResult,
+    localTone,
     toneView: tone.view,
     finishedAt,
   };
@@ -221,7 +229,7 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
     all: style.report !== null,
     style: style.report !== null,
     tone: toneResult !== null,
-    substance: consistencyResult !== null,
+    substance: consistencyResult !== null && !substanceReadNothing(consistencyResult),
   }[lens];
 
   const empty = emptyMessage({
@@ -250,7 +258,7 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
   }
 
   const link = (kind: ListSheetKind, count?: number): React.ReactNode => (
-    <Button appearance="transparent" onClick={() => navigation.openSheet(kind)}>
+    <Button key={kind} appearance="transparent" onClick={() => navigation.openSheet(kind)}>
       {`${LIST_SHEET_TITLES[kind]}${count === undefined ? "" : ` (${count})`} ›`}
     </Button>
   );
@@ -301,12 +309,11 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
               trackedProblem,
               turnOnTracked,
               staleCount: stale.staleCount,
-              toneStale,
+              aiStale: area.stale,
               recheck: () => recheck(),
               limited,
               showChecked: () => navigation.openSheet("checked"),
               hasProfile,
-              onOpenProfile,
             })}
           />
           {style.status === "idle" || style.status === "scanning" ? (
@@ -330,6 +337,9 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
           <div className={styles.links}>
             {minor.length > 0 ? link("minor", minor.length) : null}
             {lens !== "style" && explained.length > 0 ? link("explained", explained.length) : null}
+            {links
+              .filter((entry) => lens === "all" || entry.lens === lens)
+              .map(({ kind, count }) => link(kind, count))}
             {(lens === "all" || lens === "style") && styleRows.length > 0 ? link("style") : null}
             {link("checked")}
           </div>
@@ -374,6 +384,8 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
           onBack={navigation.back}
           checked={checkedFacts(coverageInput)}
           explained={explained}
+          report={sheets}
+          refusal={navigation.outcome?.refused === true ? navigation.outcome.text : null}
           documentStyle={{
             rows: styleRows,
             onSelect: open,

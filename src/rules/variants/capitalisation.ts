@@ -11,6 +11,8 @@ import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
 import type { Finding } from "../../core/domain/Finding";
 import { resolveVariants } from "../../core/domain/StyleProfileVariants";
 import type { VariantFamilyAdapter } from "./adapter";
+import { capitalsExpectation, capitalsPatch, renderCapitals } from "./capitalisationForms";
+import { PHRASE_GROUP_PREFIX } from "./capitalisationPhrases";
 import {
   DEFINED_GROUP_PREFIX,
   RECURRING_GROUP_PREFIX,
@@ -85,7 +87,8 @@ export const CAPITALISATION_SCANNER: VariantScanner = {
 };
 
 function capitalisationProfilePatch(formId: string, groupKey?: string): ProfilePatch | null {
-  if (groupKey === undefined || !groupKey.startsWith(HEADING_GROUP_PREFIX)) return null;
+  if (groupKey === undefined) return null;
+  if (!groupKey.startsWith(HEADING_GROUP_PREFIX)) return capitalsPatch(formId, groupKey);
   if (formId === "sentence" || formId === "title" || formId === "upper") {
     return { path: ["language", "capitalisation", "headingCase"], value: formId };
   }
@@ -96,15 +99,21 @@ function capitalisationProfilePatch(formId: string, groupKey?: string): ProfileP
 export const CAPITALISATION_ADAPTER: VariantFamilyAdapter = {
   family: "capitalisation",
   scanner: CAPITALISATION_SCANNER,
-  profileExpectation: () => ({ mode: "silent" }),
-  render: (occurrence) => ({
-    manual: `Capitalisation of "${occurrence.text}" is the author's decision; edit it in Word.`,
-  }),
+  profileExpectation: capitalsExpectation,
+  render: ({ text, groupKey }, targetFormId) => {
+    const written = renderCapitals(text, groupKey, targetFormId);
+    return written === null
+      ? { manual: `Capitalisation of "${text}" is the author's decision; edit it in Word.` }
+      : { text: written, exact: true };
+  },
   exactRender: false,
   formLabel: (formId) => FORM_LABELS[formId] ?? formId,
   groupLabel: (groupKey) => {
     if (groupKey.startsWith(DEFINED_GROUP_PREFIX)) return "Defined term capitalisation";
     if (groupKey.startsWith(RECURRING_GROUP_PREFIX)) return "Recurring term capitalisation";
+    if (groupKey.startsWith(PHRASE_GROUP_PREFIX)) {
+      return `Capitals in "${groupKey.slice(PHRASE_GROUP_PREFIX.length)}"`;
+    }
     if (groupKey.startsWith(ACRONYM_GROUP_PREFIX)) return "Acronym capitalisation";
     if (groupKey.startsWith(HEADING_GROUP_PREFIX)) return "Heading capitalisation";
     return "Capitalisation";
@@ -188,6 +197,24 @@ function recurringFindings(
   );
 }
 
+function phraseFindings(
+  group: VariantGroupTally,
+  key: string,
+  policy: CapitalisationPolicy,
+): Finding[] {
+  if (policy.properNouns.has(key) || policy.prohibited.has(key)) return [];
+  return minorityOccurrences(group).occurrences.map((occurrence) =>
+    makeVariantFinding(occurrence, {
+      ruleId: RULE_ID,
+      category: CATEGORY,
+      profilePath: PROFILE_PATH,
+      classification: "possible_inconsistency",
+      message: `"${occurrence.text}" is mostly written with different capitals.`,
+      correctionReason: RECURRING_REASON,
+    }),
+  );
+}
+
 function acronymFindings(
   group: VariantGroupTally,
   key: string,
@@ -246,6 +273,9 @@ function findingsForGroup(group: VariantGroupTally, policy: CapitalisationPolicy
   if (key.startsWith(DEFINED_GROUP_PREFIX)) return definedFindings(group);
   if (key.startsWith(RECURRING_GROUP_PREFIX)) {
     return recurringFindings(group, key.slice(RECURRING_GROUP_PREFIX.length), policy);
+  }
+  if (key.startsWith(PHRASE_GROUP_PREFIX)) {
+    return phraseFindings(group, key.slice(PHRASE_GROUP_PREFIX.length), policy);
   }
   if (key.startsWith(ACRONYM_GROUP_PREFIX)) {
     return acronymFindings(group, key.slice(ACRONYM_GROUP_PREFIX.length), policy);

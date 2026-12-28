@@ -10,6 +10,7 @@
  * document directly.
  */
 
+import { z } from "zod";
 import { buildProfilePromptV2 } from "../ai/prompts/profilePrompts";
 import {
   parseSemanticStyleExtraction,
@@ -17,6 +18,7 @@ import {
 } from "../analysis/semantic/semanticStyleExtraction";
 import { createLlmRegistry } from "../ai/providers/registry";
 import { LlmError, type LlmSemanticProvider } from "../ai/providers/LlmProvider";
+import { parseModelJson } from "../ai/providers/modelJson";
 import { withRetry } from "../ai/providers/retry";
 import { createEmptyProfile, type StyleProfile } from "../core/domain/StyleProfile";
 import { computeMeasuredProfile } from "./metrics";
@@ -66,6 +68,8 @@ export async function buildStyleProfile(
     () =>
       registry.profile({
         prompt,
+        temperature: 0,
+        jsonObject: true,
         ...(opts.signal ? { signal: opts.signal } : {}),
       }),
     {
@@ -79,12 +83,9 @@ export async function buildStyleProfile(
     },
   );
 
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(response.text);
-  } catch {
-    throw new Error("Style profile response is not valid JSON");
-  }
+  // Models put a fence or a sentence round the object they were asked for.
+  const parsed = parseModelJson(response.text, z.record(z.unknown()));
+  if (parsed === null) throw new Error("Style profile response is not valid JSON");
 
   /*
    * `buildStyleProfile` sends the V2 prompt and accepts only a strict V2 answer:

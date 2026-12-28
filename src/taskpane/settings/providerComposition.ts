@@ -25,6 +25,7 @@ import { createLlmRegistry } from "../../ai/providers/registry";
 import { connectionRefusal } from "../../ai/providers/gatewayAdapter";
 import type { LlmProvider } from "../../ai/providers/LlmProvider";
 import { env } from "../../core/config/env";
+import { modelRouting } from "./llmRoles";
 import { isProviderAvailable } from "./settingsModel";
 import {
   ProviderConnectionSchema,
@@ -91,6 +92,10 @@ export function connectionFromSettings(
     return ProviderConnectionSchema.parse({ ...stored, selectedModel: settings.openAiModel });
   }
 
+  // Only OpenRouter was ever offered without a stored connection. For another company
+  // there is no key behind such a record, so it must not read as connected.
+  if (settings.llmProvider !== "openrouter") return undefined;
+
   const rawOrigin = settings.openAiBaseUrl ?? env.LLM_BROKER_URL ?? "";
   const classified = classifyOrigin(rawOrigin);
   if (!classified) return undefined;
@@ -101,10 +106,7 @@ export function connectionFromSettings(
     // this with the opaque reference the gateway issued.
     connectionId: `local:${settings.llmProvider}:${classified.origin}`,
     provider: settings.llmProvider,
-    // OpenRouter is the one remote provider whose credential is a user-held API
-    // key, and even that key is submitted to the gateway once and never stored
-    // here. The other providers are deployment-managed.
-    authMode: settings.llmProvider === "openrouter" ? "brokerApiKey" : "deploymentManaged",
+    authMode: "brokerApiKey",
     status: "connected",
     baseOrigin: classified,
     ...(settings.openAiModel ? { selectedModel: settings.openAiModel } : {}),
@@ -264,8 +266,6 @@ export function createRegistryFromSettings(
  *
  * Uses the role binding to resolve the connection and model. When the role is
  * unbound or its connection is missing, falls back to the offline mock.
- *
- * Environment-configured timeout and retry values are passed through.
  */
 export function createRegistryForRole(
   role: LlmRole,
@@ -289,6 +289,7 @@ export function createRegistryForRole(
     provider: runtime.connection.provider,
     gatewayBaseUrl: runtime.gatewayOrigin,
     connection: runtime.connection,
+    ...modelRouting(bindings?.[role]),
     ...(fetchImpl ? { fetchImpl } : {}),
     timeoutMs: env.OPENAI_TIMEOUT_MS,
     maxRetries: env.OPENAI_MAX_RETRIES,

@@ -28,6 +28,25 @@ export const EXPECTED_DEPARTURES: Readonly<
   opinion: ["T2"],
 };
 
+/** Sections that set out facts, where "the slab was cast" is as usual as "I inspected". */
+const FACTUAL_SECTIONS: ReadonlySet<SectionFunction> = new Set([
+  "background",
+  "chronology",
+  "methodology",
+  "evidence_considered",
+  "analysis",
+  "findings",
+]);
+const IMPERSONAL: Readonly<Partial<Record<ObservedFieldId, readonly unknown[]>>> = {
+  "voice.person": ["impersonal", "third"],
+  "voice.authorialPresence": ["absent", "restrained"],
+};
+
+/** An expert who writes "I" elsewhere is not inconsistent for leaving it out of the facts. */
+export function isUsualVoice({ field, value }: ObservedValue, fn: SectionFunction): boolean {
+  return FACTUAL_SECTIONS.has(fn) && IMPERSONAL[field]?.includes(value) === true;
+}
+
 /** `undefined` means the field is not compared in this kind of section. */
 export function comparisonReference(
   field: ObservedFieldId,

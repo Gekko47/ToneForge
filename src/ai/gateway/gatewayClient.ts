@@ -29,12 +29,12 @@ import { redactSensitiveText } from "../../shared/utils/redaction";
 import { isAllowedGatewayOrigin } from "../../shared/utils/gatewayOrigin";
 import { assertRetryOptions, withRetry, type RetryOptions } from "../providers/retry";
 import {
-  ModelCatalogSchema,
   ProviderConnectionSchema,
   type ModelCatalog,
   type ProviderConnection,
   type ProviderId,
 } from "../../core/domain/ProviderConnection";
+import { readGatewayCatalog, readModelHosts, type ModelHost } from "./gatewayModels";
 
 /**
  * Gateway transport error.
@@ -205,29 +205,6 @@ const GatewayTestResponseSchema = z.object({
   detail: z.string().trim().min(1).optional(),
 });
 
-/** Schema for a gateway-issued model catalog response. */
-const GatewayModelCatalogResponseSchema = z.object({
-  connectionId: z.string().trim().min(1),
-  fetchedAt: z.string().trim().min(1),
-  expiresAt: z.string().trim().min(1).optional(),
-  models: z
-    .array(
-      z.object({
-        id: z.string().trim().min(1),
-        displayName: z.string().trim().min(1).optional(),
-        description: z.string().trim().min(1).optional(),
-        contextWindow: z.number().int().nonnegative().nullish(),
-        inputModalities: z.array(z.string().trim().min(1)).optional(),
-        outputModalities: z.array(z.string().trim().min(1)).optional(),
-        supportsStructuredOutput: z.boolean().optional(),
-        supportsTools: z.boolean().optional(),
-        supportsReasoning: z.boolean().optional(),
-        deprecated: z.boolean().optional(),
-      }),
-    )
-    .default([]),
-});
-
 /**
  * Typed contract with the production gateway.
  *
@@ -253,6 +230,12 @@ export interface ProviderGatewayClient {
   ): Promise<ProviderConnection>;
   /** Fetch and normalize the provider's current model catalog. */
   fetchModelCatalog(connection: ProviderConnection, signal?: AbortSignal): Promise<ModelCatalog>;
+  /** The companies that run one model, for a provider such as OpenRouter that offers several. */
+  fetchModelHosts(
+    connection: ProviderConnection,
+    model: string,
+    signal?: AbortSignal,
+  ): Promise<ModelHost[]>;
   /**
    * Test whether the connection can currently serve a request.
    *
@@ -431,46 +414,33 @@ export class HttpProviderGatewayClient implements ProviderGatewayClient {
       signal,
       connection.connectionId,
     );
-    const parsed = GatewayModelCatalogResponseSchema.safeParse(body);
-    if (!parsed.success) {
+    const read = readGatewayCatalog(body, connection);
+    if ("problem" in read) throw new GatewayError(read.problem, "invalidResponse", false);
+    return read.catalog;
+  }
+
+  async fetchModelHosts(
+    connection: ProviderConnection,
+    model: string,
+    signal?: AbortSignal,
+  ): Promise<ModelHost[]> {
+    const id = encodeURIComponent(connection.connectionId);
+    const body = await this.request(
+      "GET",
+      `/v1/connections/${id}/hosts?model=${encodeURIComponent(model)}`,
+      undefined,
+      signal,
+      connection.connectionId,
+    );
+    const hosts = readModelHosts(body, model);
+    if (hosts === undefined) {
       throw new GatewayError(
-        "Gateway returned an unreadable model catalog",
+        "Gateway returned an unreadable provider list",
         "invalidResponse",
         false,
       );
     }
-    // The catalog is bound to the connection that produced it. A response for
-    // a different connection is refused rather than silently accepted.
-    if (parsed.data.connectionId !== connection.connectionId) {
-      throw new GatewayError(
-        "Model catalog does not belong to the requested connection",
-        "invalidResponse",
-        false,
-      );
-    }
-    const result = ModelCatalogSchema.safeParse({
-      provider: connection.provider,
-      connectionId: parsed.data.connectionId,
-      fetchedAt: parsed.data.fetchedAt,
-      expiresAt: parsed.data.expiresAt,
-      models: parsed.data.models.map((model) => ({
-        id: model.id,
-        // A provider that omits a display name still yields a usable label.
-        displayName: model.displayName ?? model.id,
-        description: model.description ?? "",
-        contextWindow: model.contextWindow ?? null,
-        inputModalities: model.inputModalities ?? [],
-        outputModalities: model.outputModalities ?? [],
-        supportsStructuredOutput: model.supportsStructuredOutput ?? false,
-        supportsTools: model.supportsTools ?? false,
-        supportsReasoning: model.supportsReasoning ?? false,
-        deprecated: model.deprecated ?? false,
-      })),
-    });
-    if (!result.success) {
-      throw new GatewayError("Gateway model catalog failed validation", "invalidResponse", false);
-    }
-    return result.data;
+    return hosts;
   }
 
   async testConnection(

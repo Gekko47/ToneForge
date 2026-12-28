@@ -301,9 +301,9 @@ export const NumberProfileSchema = z.object({
    */
   numberWordThreshold: z.number().int().nonnegative().nullable().default(null),
   /** How a negative number is written. */
-  negativeNumber: z.enum(["minus", "parenthesis"]).default("minus"),
+  negativeNumber: z.enum(["minus", "parenthesis", "asWritten"]).default("minus"),
   /** Whether ranges use an en dash, a hyphen, or `to`. */
-  rangeStyle: z.enum(["enDash", "hyphen", "to"]).default("enDash"),
+  rangeStyle: z.enum(["enDash", "hyphen", "to", "asWritten"]).default("enDash"),
 });
 export type NumberProfile = z.infer<typeof NumberProfileSchema>;
 
@@ -355,7 +355,7 @@ export const CurrencyProfileSchema = z.object({
   /** Space between the symbol or code and the amount. */
   symbolSpacing: z.enum(["space", "tight"]).default("tight"),
   /** How large amounts are abbreviated: `4.2m` versus `4,200,000`. */
-  magnitude: z.enum(["full", "thousands", "millions"]).default("full"),
+  magnitude: z.enum(["full", "thousands", "millions", "asWritten"]).default("full"),
 });
 export type CurrencyProfile = z.infer<typeof CurrencyProfileSchema>;
 
@@ -824,29 +824,24 @@ export const MeasuredProfileSchema = z.object({
 export type MeasuredProfile = z.infer<typeof MeasuredProfileSchema>;
 
 /**
- * Which half of the product a profile governs.
+ * Which halves of a profile are set (ADR-0194).
  *
- * The two halves are edited in different places, use different providers, and
- * are revised independently, so they are separate records rather than one object
- * with two sets of fields. The kind is a property of the profile so a record can
- * never be stored in the wrong namespace or shown on the wrong tab.
+ * One profile holds both. The other half's fields still parse to defaults, so
+ * the kind is what says "not set": defaults must never be checked as if chosen.
+ * Ask through `profileHalves.ts` rather than comparing the value.
  *
- * - `deterministic` — typography, house style, and measured metrics. Checked
- *   continuously over the whole document by rules. Sends nothing anywhere.
- * - `semantic` — tone, voice, register, and learned style. Used by the selected
- *   paragraph review and rewrite, which do send text to a provider.
+ * - `deterministic` — style only: typography, house style and measured metrics.
+ * - `semantic` — tone only: tone, voice, register and learned style.
+ * - `combined` — both.
  */
-export const ProfileKindSchema = z.enum(["deterministic", "semantic"]);
+export const ProfileKindSchema = z.enum(["deterministic", "semantic", "combined"]);
 export type ProfileKind = z.infer<typeof ProfileKindSchema>;
 
 /**
- * Spec §4.1: the four sections Deterministic Review compares against.
- *
- * Assembled here rather than stored as one object so a consumer can reach a
- * single section without parsing the rest. `semantic` is deliberately absent:
- * semantic review is a separate product with a separate profile namespace, and
- * a "deterministic style profile" carrying a tone and a register would be the
- * blending spec §0 rules out.
+ * Spec §4.1: the four sections Deterministic Review compares against, so that a
+ * consumer can reach one without parsing the rest. `semantic` is deliberately absent:
+ * the rules never read the tone half, and a "deterministic style profile"
+ * carrying a tone and a register would be the blending spec §0 rules out.
  */
 export const DeterministicStyleProfileSchema = z.object({
   language: LanguageConventionProfileSchema.default({}),
@@ -856,6 +851,8 @@ export const DeterministicStyleProfileSchema = z.object({
   }),
   structure: DocumentStructureProfileSchema.default({}),
   variants: StyleProfileVariantsSchema.optional(),
+  /** Settings nobody has chosen, by path. See `unsetSettings.ts`. */
+  unset: z.array(z.string()).optional(),
 });
 export type DeterministicStyleProfile = z.infer<typeof DeterministicStyleProfileSchema>;
 
@@ -867,6 +864,7 @@ export function deterministicProfileOf(profile: StyleProfile): DeterministicStyl
     formatting: profile.formatting,
     structure: profile.structure,
     ...(profile.variants === undefined ? {} : { variants: profile.variants }),
+    ...(profile.unset === undefined ? {} : { unset: profile.unset }),
   };
 }
 
@@ -880,9 +878,8 @@ export const StyleProfileSchema = z.object({
   /**
    * V2, sixteen grouped dimensions.
    *
-   * The deterministic engine never reads this field — it refuses a `kind:
-   * "semantic"` profile outright — so its size costs nothing on the scanning path
-   * and is paid only by the semantic tab and the review prompt.
+   * The deterministic engine never reads this field, so its size costs nothing on
+   * the scanning path and is paid only by the Tone tab and the review prompt.
    */
   semantic: StoredSemanticStyleSchema,
   typography: TypographyRulesSchema,
@@ -903,6 +900,7 @@ export const StyleProfileSchema = z.object({
   structure: DocumentStructureProfileSchema.default({}),
   /** Optional sparse variant root; absent unless a family value is non-default (D18). */
   variants: StyleProfileVariantsSchema.optional(),
+  unset: z.array(z.string()).optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
   sourceSampleIds: z.array(z.string().uuid()).default([]),
@@ -911,11 +909,8 @@ export const StyleProfileSchema = z.object({
 export type StyleProfile = z.infer<typeof StyleProfileSchema>;
 
 /**
- * A blank profile scaffold.
- *
- * `revision` defaults to 1 because that is the number the record assigns on
- * first save. Revision 0 is rejected by the schema: no persisted profile or
- * ChangePlan may cite it.
+ * A blank profile scaffold. `revision` is 1, the number a record assigns first:
+ * no persisted profile or ChangePlan may cite revision 0.
  */
 export function createEmptyProfile(
   name: string,

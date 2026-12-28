@@ -1,0 +1,21 @@
+# 4. Method
+
+The delay has been assessed by a time impact analysis.
+
+The programme I worked from is Rev 7 of the contractor's programme.
+
+# 5. Windows
+
+Window 1 (January to March): 11 days of critical delay.
+
+Window 2 (April to June): 16 days of critical delay.
+
+Window 3 (July to September): 8 days of critical delay.
+
+Across all windows the critical delay adds up to 38 days.
+
+# 6. Results
+
+The as-built programme was collapsed by taking out each event in turn.
+
+Each event was measured against revision 9 of the programme.

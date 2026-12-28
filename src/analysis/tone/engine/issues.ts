@@ -106,7 +106,8 @@ export function buildIssue(
   adjudication: Adjudication | undefined,
   context: IssueContext,
 ): ToneIssue | undefined {
-  const evidence = candidate.evidence.flatMap((span) => mapEvidence(span, context) ?? []);
+  const shown = adjudication?.evidence === undefined ? candidate.evidence : [adjudication.evidence];
+  const evidence = shown.flatMap((span) => mapEvidence(span, context) ?? []);
   if (evidence.length === 0) return undefined;
   const outcome = OUTCOMES[adjudication?.verdict ?? ""] ?? "not_run";
   const section = context.headings.get(candidate.sectionId) ?? "";

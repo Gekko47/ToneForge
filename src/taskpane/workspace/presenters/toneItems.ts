@@ -1,5 +1,5 @@
 /** The Tone presenter (Batch 41 / W4.9): tone issues -> `ReviewItem`s. */
-import type { ToneIssue } from "../../../analysis/tone/contracts/issue";
+import type { StatementKind, ToneIssue } from "../../../analysis/tone/contracts/issue";
 import type { ToneView, ToneViewIssue } from "../../../analysis/tone/presentation/viewModel";
 import type { ReviewItem, ReviewPassage } from "../reviewItem";
 import type { RecheckOutcome, ResolutionOption } from "../resolutions";
@@ -14,7 +14,7 @@ export const TONE_RESOLUTION_IDS = {
 } as const;
 
 export interface ToneItemActions {
-  /** Move to one of the quoted passages: 0 is this one, 1 the compared one. */
+  /** Move to one of the quoted passages, by its place in `quotedIn`. */
   goTo?: (issue: ToneIssue, passage: number) => void;
   fixMyself?: (issue: ToneIssue) => void;
   replace?: (issue: ToneIssue) => void;
@@ -53,6 +53,19 @@ function option(
   };
 }
 
+const STATEMENTS: Readonly<Record<StatementKind, true>> = {
+  opinionAsFact: true,
+  certaintySwap: true,
+};
+const isAboutStatements = ({ subcategory }: ToneIssue): boolean =>
+  Object.hasOwn(STATEMENTS, subcategory);
+
+/** The quotes a finding shows, in order: this passage and the one it is compared with. */
+export const quotedIn = (issue: ToneIssue): ToneIssue["evidence"] =>
+  isAboutStatements(issue)
+    ? issue.evidence
+    : [...issue.evidence.slice(0, 1), ...issue.comparisonEvidence.slice(0, 1)];
+
 /** The wording ladder: the author's own routes first (v2 §3.9). */
 function resolutionsFor(issue: ToneIssue, actions: ToneItemActions): ResolutionOption[] {
   const excerpt = issue.evidence[0]?.excerpt ?? "";
@@ -67,7 +80,7 @@ function resolutionsFor(issue: ToneIssue, actions: ToneItemActions): ResolutionO
     placement: "passage",
     passage: index,
   });
-  const compared = issue.comparisonEvidence.length > 0;
+  const shown = quotedIn(issue).length;
   const options: ResolutionOption[] = [
     option(
       TONE_RESOLUTION_IDS.fixMyself,
@@ -106,8 +119,7 @@ function resolutionsFor(issue: ToneIssue, actions: ToneItemActions): ResolutionO
       ),
       placement: "quiet",
     },
-    goTo(0),
-    ...(compared ? [goTo(1)] : []),
+    ...Array.from({ length: Math.max(1, shown) }, (_, index) => goTo(index)),
   ];
   // Offered only once it can run; a permanently disabled control is noise.
   if (issue.comparedWith === "profile" && actions.updateStandard !== undefined) {
@@ -144,6 +156,10 @@ function passage(
 
 function passagesFor(entry: ToneViewIssue): ReviewPassage[] {
   const { issue, section } = entry;
+  if (isAboutStatements(issue)) {
+    const label = section.trim() || "This passage";
+    return quotedIn(issue).map((span) => passage("this", label, span.excerpt, span));
+  }
   const [first] = issue.evidence;
   const [compared] = issue.comparisonEvidence;
   return [
@@ -166,8 +182,12 @@ function itemFor(entry: ToneViewIssue, actions: ToneItemActions): ReviewItem {
       label: "Compared with",
       value: issue.comparedWith === "profile" ? "your profile" : "the rest of the document",
     },
-    { label: "This passage reads", value: issue.observed.label },
-    { label: "Expected", value: issue.baseline.label },
+    ...(isAboutStatements(issue)
+      ? []
+      : [
+          { label: "This passage reads", value: issue.observed.label },
+          { label: "Expected", value: issue.baseline.label },
+        ]),
     { label: "Section purpose", value: issue.observed.sectionFunction.replace(/_/g, " ") },
   ];
   if (issue.adjudication.reason !== undefined) {

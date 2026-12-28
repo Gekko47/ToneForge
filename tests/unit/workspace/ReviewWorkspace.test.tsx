@@ -186,7 +186,6 @@ function Harness({ overrides = {} }: HarnessProps): React.ReactNode {
     },
     lens: "all",
     hasProfile: false,
-    onOpenProfile: vi.fn(),
     onOpenSettings: vi.fn(),
     ...overrides,
   };
@@ -202,7 +201,7 @@ function renderWorkspace(overrides: Partial<ReviewWorkspaceProps> = {}) {
 }
 
 const SEND_LABEL = /Send [\d,]+ words? and review/;
-const DATE_ROW = /This date is ambiguous/;
+const DATE_ROW = /could be read day first/;
 const CONFLICT_ROW = /Completion date differs/;
 
 const MIXED_QUOTE_TEXT = 'He said "yes" and "more" and \u201cno\u201d.';
@@ -256,7 +255,7 @@ describe("ReviewWorkspace", () => {
     renderWorkspace();
 
     expect(await dateRow()).toBeInTheDocument();
-    expect(screen.getByText(/Showing consistency checks only/)).toBeInTheDocument();
+    expect(screen.getByText(/Showing checks within this document only/)).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Style coverage" })).toBeNull();
     await press("What was checked ›");
     expect(screen.getByRole("region", { name: "Style coverage" })).toBeInTheDocument();
@@ -312,7 +311,7 @@ describe("ReviewWorkspace", () => {
 
     await user.click(screen.getByRole("button", { name: "Showing: Open" }));
     await user.click(await screen.findByRole("menuitem", { name: "Copy review log" }));
-    expect(writeText).toHaveBeenCalledWith(expect.stringContaining("This date is ambiguous"));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining("could be read day first"));
     // The Style tab offers no AI run panel.
     expect(screen.queryByRole("button", { name: SEND_LABEL })).toBeNull();
 
@@ -349,8 +348,8 @@ describe("ReviewWorkspace", () => {
     renderWorkspace({ store });
     await userEvent.setup().click(await dateRow());
     const open = store.getSnapshot().items.length;
-    const title = screen.getByRole("heading", { level: 2 });
-    expect(title).toHaveFocus();
+    const title = screen.getByRole("heading", { level: 2 }).textContent;
+    expect(screen.getByRole("heading", { level: 2 })).toHaveFocus();
     expect(screen.getByText(`1 of ${open}`)).toBeInTheDocument();
 
     await press("Acknowledge and skip");
@@ -362,6 +361,9 @@ describe("ReviewWorkspace", () => {
     expect(
       Object.values(store.getSnapshot().statuses).filter((status) => status === "acknowledged"),
     ).toHaveLength(0);
+    // The Undo button goes with the line, so focus returns to what was undone.
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(title ?? "-");
+    expect(screen.getByRole("heading", { level: 2 })).toHaveFocus();
   });
 
   it("returns focus to the row on Back and on Escape", async () => {
