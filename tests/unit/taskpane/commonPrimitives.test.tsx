@@ -242,6 +242,31 @@ describe("common primitives", () => {
     resetGriffelStyles();
   });
 
+  it("keeps the confirm dialog's buttons reachable once it has settled (ST-3)", async () => {
+    function ConfirmHost(): React.ReactNode {
+      const { confirm, dialog } = useConfirmDialog();
+      return (
+        <>
+          <button type="button" onClick={() => void confirm({ title: "Title", message: "Body" })}>
+            Ask
+          </button>
+          {dialog}
+        </>
+      );
+    }
+
+    renderWithFluent(<ConfirmHost />);
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    // A zero-sized body makes Tabster see no button to focus, so it hides the
+    // dialog itself 250 ms later, and a slow run never finds the button.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus(), {
+      timeout: 2000,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeInTheDocument();
+    resetGriffelStyles();
+  });
+
   it("announces a toast through the toaster", async () => {
     function ToastHost(): React.ReactNode {
       const { toaster, notify } = useToaster();

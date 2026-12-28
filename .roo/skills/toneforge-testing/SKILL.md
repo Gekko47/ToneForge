@@ -68,6 +68,9 @@ Review tab are out of Playwright's reach. None of this is Word-host evidence (AD
   `sync`. The mock is right.
 - **`findBy*` times out**: the element never appeared. Queries already wait 20 s and
   tests 30 s, so do not raise either; print the rendered roles instead.
+- **A dialog button is in the DOM but has no role**: an ancestor is `aria-hidden`,
+  so waiting longer cannot help. `tests/setup.ts` gives `body` a size so Tabster can
+  focus into the dialog; check that focus really is inside it.
 - **It passes alone and fails in the suite**: shared module state or an unrestored
   global. Restore it in `afterEach`.
 - **An architecture test fails**: read `toneforge-architecture`. Do not extend an
