@@ -2,7 +2,7 @@
  * Resolution options for Style group decision cards (Batch 23).
  *
  * Builds the count-bearing choices, lazy previews and manual edit lists from
- * the pure resolution builder. The preselection rule lives here: a safe mixed
+ * the pure resolution builder. The preselection rule lives here: a safe
  * group whose profile expects one form preselects its profile-following choice.
  */
 import {
@@ -17,6 +17,7 @@ import { formLabel } from "./styleGroupSummary";
 export interface ProfileAdoptionPatch {
   readonly path: readonly string[];
   readonly value: unknown;
+  readonly add?: true;
 }
 
 export const STYLE_GROUP_RESOLUTION_IDS = {
@@ -95,9 +96,14 @@ function manualFor(
   });
 }
 
-/** Preselect only a safe mixed group whose profile expects one form. */
+/**
+ * One press where the profile names the form and every place can be changed exactly. That
+ * the document leans the other way is what the finding is for, and the button says how
+ * many places it changes.
+ */
 export function preselectedOptionId(summary: VariantGroupSummary): string | null {
-  if (!summary.safeOneClick || summary.status !== "mixed") return null;
+  if (!summary.safeOneClick) return null;
+  if (summary.status !== "mixed" && summary.status !== "profile_conflict") return null;
   if (summary.profileExpectation.mode !== "single") return null;
   const option = summary.resolutions.find((entry) => entry.id === "follow_profile");
   return option?.available === true ? option.id : null;

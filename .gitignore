@@ -76,3 +76,6 @@ ToneForge_Refactor_Implementation/
 .claude/settings.local.json
 .claude/worktrees/
 .playwright-mcp/
+
+## Disposable live-test documents
+.test-pack/

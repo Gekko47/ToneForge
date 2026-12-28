@@ -42,6 +42,7 @@ function Sheets({ kind }: { kind: "requirements" | "earlier" }): React.ReactNode
     {
       onOutcome: vi.fn(),
       onConnect: connect,
+      rescan: vi.fn(),
     },
   );
   return (

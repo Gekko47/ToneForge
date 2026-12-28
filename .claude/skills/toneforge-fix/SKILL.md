@@ -40,6 +40,8 @@ Known causes in this codebase, worth checking first:
 | Settings lost or defaulted at startup                | A failed schema parse after a migration (`src/core/state/persistence.ts`)                                          |
 | Model output rejected or an extra provider call      | An optional field the model returned as `null`; the schema needs `.nullish()`                                      |
 | Coverage collapsed without a code reason             | Case-duplicated paths (ADR-0034)                                                                                   |
+| Works in tests, refused after every edit in Word     | Word gives no document id, and the text hash changes: `src/word/openDocument.ts` (ADR-0210)                        |
+| Every suggestion refused with a live model           | The model copies the JSON quotation marks: `src/analysis/semantic/readProposal.ts` (ADR-0211)                      |
 | A mock works once, then returns `undefined`          | `mockReset` and `restoreMocks` are on; set behaviour per test                                                      |
 
 ## 3. Fix and prove

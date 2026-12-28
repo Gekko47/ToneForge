@@ -101,7 +101,9 @@ export const DETERMINISTIC_CORRECTABLE_CATEGORIES: ReadonlySet<string> = new Set
    * not this entry — is what keeps that case report-only.
    */
   "language.date.format",
+  "language.currency.representation", // Only the marker, where it names one currency.
   "language.currency.spacing",
+  "language.number.spelling",
   "language.unit.spacing",
   "language.unit.capitalisation",
   "language.unit.preferredSymbol",
@@ -120,16 +122,12 @@ export const DETERMINISTIC_CORRECTABLE_CATEGORIES: ReadonlySet<string> = new Set
 /**
  * Categories a rule may report but the planner will never turn into a change.
  *
- * Listed rather than left implicit so the registry can declare them honestly:
- * each is a decision the user makes, and a change would be ToneForge making it
- * for them. An ambiguous date's field order cannot be resolved without knowing
- * which part is the day; a numeral the style spells out is the author's prose; a
- * custom style is the author's own structure.
+ * Listed rather than left implicit so the registry can declare them honestly: each is a
+ * decision the user makes. An ambiguous date's field order cannot be resolved without
+ * knowing which part is the day; a custom style is the author's own structure.
  */
 export const DETERMINISTIC_REPORTED_ONLY_CATEGORIES: ReadonlySet<string> = new Set([
   "language.date.ambiguous",
-  "language.number.spelling",
-  "language.currency.representation",
   "language.delimiterPairing", // A8: an unclosed delimiter has no one right place to close it.
   ...REPORT_ONLY_CHECKS,
   /*
@@ -474,7 +472,9 @@ export function planDeterministicChange(finding: Finding): Change[] {
     case "language.number.negative":
     // A field-ordered date, rewritten into the house's shape by the rule (C6).
     case "language.date.format":
+    case "language.currency.representation":
     case "language.currency.spacing":
+    case "language.number.spelling":
     case "language.unit.spacing":
     case "language.unit.capitalisation":
     case "language.time.spacing":

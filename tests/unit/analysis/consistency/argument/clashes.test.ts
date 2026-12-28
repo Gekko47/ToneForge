@@ -49,6 +49,30 @@ describe("two places that say different things", () => {
     expect(report.findings[0]?.headline).toBe("Two places say different things");
   });
 
+  it("does not take what was planned as denied by what happened, whatever the model says", async () => {
+    const planned = "The agreed opening date for the hotel was 4 May 2020.";
+    const actual = "The hotel was not open on 4 May 2020 or on the next day.";
+    const { report } = await argumentOf([planned, actual], [["denies", actual, planned]]);
+    expect(report.findings).toEqual([]);
+    const { report: asked } = await argumentOf([planned, actual], [], {
+      provider: clashing(planned, actual),
+    });
+    expect(asked.findings).toEqual([]);
+    const again = "The agreed opening date for the hotel was not 4 May 2020.";
+    const { report: two } = await argumentOf([planned, again], [["denies", again, planned]]);
+    expect(two.findings).toHaveLength(1);
+  });
+
+  it("does not take what ought to have happened as denied by what did", async () => {
+    const did = "The log of 4 May 2020 does not mention any rust on the hull.";
+    const duty = "The rust on the hull should have been found on 4 May 2020.";
+    const { report } = await argumentOf([did, duty], [["denies", did, duty]]);
+    expect(report.findings.filter(({ check }) => check === "denial")).toEqual([]);
+    const other = "The rust on the hull should not have been found on 4 May 2020.";
+    const { report: two } = await argumentOf([duty, other], [["denies", other, duty]]);
+    expect(two.findings.filter(({ check }) => check === "denial")).toHaveLength(1);
+  });
+
   it("are shown once when the report repeats them the other way round", async () => {
     const { report } = await argumentOf([...REPORT, STEEL], [], {
       provider: clashing(STEEL, MILD),

@@ -8,6 +8,8 @@ import type { ModelCatalog, ProviderConnection, ProviderId } from "../../core/do
 import { logger } from "../../shared/utils/logger";
 import {
   answersOnlyQuestions,
+  cannotKeepFormat,
+  isTestedModel,
   buildModelOptions,
   type ModelDropdownOption,
 } from "../settings/settingsModel";
@@ -40,6 +42,13 @@ function asOptions(options: ModelDropdownOption[]): React.ReactNode {
       {option.text}
     </Option>
   ));
+}
+
+/** Nothing at all when the group is empty. */
+function asGroup(label: string, options: ModelDropdownOption[]): React.ReactNode {
+  return options.length === 0 ? null : (
+    <OptionGroup label={label}>{asOptions(options)}</OptionGroup>
+  );
 }
 
 /**
@@ -194,6 +203,8 @@ export default function ModelPicker({
     if (isDecisionModel(id.trim())) onChange(id, "decisions");
     else onChange(id);
   };
+  const isTested = ({ key }: ModelDropdownOption): boolean => isTestedModel(provider, key);
+  const chosen = catalog?.models.find(({ id }) => id === value.trim());
   const showList = catalog !== null && options.length > 0;
 
   if (provider === "mock") {
@@ -276,12 +287,23 @@ export default function ModelPicker({
         >
           {acceptsDecisionModels ? (
             <>
-              <OptionGroup label="Decision models">
-                {asOptions(filtered.filter((option) => isDecisionModel(option.key)))}
-              </OptionGroup>
-              <OptionGroup label="Other models">
-                {asOptions(filtered.filter((option) => !isDecisionModel(option.key)))}
-              </OptionGroup>
+              {asGroup("Tested with ToneForge", filtered.filter(isTested))}
+              {asGroup(
+                "Decision models",
+                filtered.filter((option) => isDecisionModel(option.key) && !isTested(option)),
+              )}
+              {asGroup(
+                "Other models",
+                filtered.filter((option) => !isDecisionModel(option.key) && !isTested(option)),
+              )}
+            </>
+          ) : filtered.some(isTested) ? (
+            <>
+              {asGroup("Tested with ToneForge", filtered.filter(isTested))}
+              {asGroup(
+                "Other models",
+                filtered.filter((option) => !isTested(option)),
+              )}
             </>
           ) : (
             asOptions(filtered)
@@ -291,6 +313,11 @@ export default function ModelPicker({
       {!acceptsDecisionModels && isDecisionModel(value.trim()) ? (
         <Notice intent="warning">
           This model only answers set questions. Choose another here, or use it as the second model.
+        </Notice>
+      ) : null}
+      {chosen !== undefined && cannotKeepFormat(provider, chosen) ? (
+        <Notice intent="warning">
+          This model cannot promise answers in the form ToneForge reads. Choose another.
         </Notice>
       ) : null}
       {filtered.length === 0 ? <p className="tf-sub">No models match your search.</p> : null}

@@ -4,6 +4,7 @@ import type { ConsistencyIssue } from "../../../analysis/consistency/contracts/r
 import type { Confidence, ReviewItem, ReviewPassage } from "../reviewItem";
 import {
   leadOf,
+  namesFor,
   resolutionsFor,
   sectionOf,
   SUBSTANCE_RESOLUTION_IDS,
@@ -11,6 +12,7 @@ import {
   type StatementSide,
   type SubstanceItemActions,
 } from "./substanceOptions";
+import { quotedPlace } from "./placedItems";
 import type { RecheckOutcome, ResolutionOption } from "../resolutions";
 
 export * from "./substanceOptions";
@@ -164,6 +166,9 @@ function confidenceWordsOf(issue: ConsistencyIssue): string | undefined {
 }
 
 function locationFor(lead: ConsistencyIssue): string {
+  if (lead.evidence.sectionLeft.trim() === "" && lead.evidence.sectionRight.trim() === "") {
+    return quotedPlace(lead.evidence.left);
+  }
   const left = sectionOf(lead, "left");
   const right = sectionOf(lead, "right");
   if (left === right) return left;
@@ -246,6 +251,12 @@ export function buildSubstanceItems(
       case SUBSTANCE_RESOLUTION_IDS.replace: {
         const kept = actions.chosen?.(group) ?? null;
         if (kept !== null) actions.replace?.(group, kept === "left" ? "right" : "left");
+        return;
+      }
+      case SUBSTANCE_RESOLUTION_IDS.keepName: {
+        const kept = actions.chosen?.(group) ?? null;
+        const names = kept === null ? null : namesFor(leadOf(group), kept);
+        if (names !== null) actions.keepName?.(group, names.instead, names.kept);
         return;
       }
       case SUBSTANCE_RESOLUTION_IDS.recheckAi:

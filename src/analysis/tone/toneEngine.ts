@@ -20,7 +20,7 @@ import { buildIssue, type IssueContext } from "./engine/issues";
 import { markedIssues } from "./engine/markedParagraphs";
 import { NO_STATEMENTS, readStatements } from "./engine/statementChecks";
 import { NOT_READ_AGAIN, readAgain } from "./engine/secondReading";
-import { classifyStructure, describeTone } from "./engine/sections";
+import { classifyStructure, describeTone, type SectionPurposes } from "./engine/sections";
 import { adjudicateCandidates, type Adjudication } from "./model/adjudicate";
 import type { ToneModelCache } from "./model/cache";
 import { toneAbortError } from "./model/callModel";
@@ -74,6 +74,8 @@ export interface ToneReviewOptions {
   readonly toneAvoid?: readonly string[] | undefined;
   readonly reuse?: ToneReuse | undefined;
   readonly maxAdjudications?: number | undefined;
+  /** What the author says a section is for, where its heading was read wrongly. */
+  readonly purposes?: SectionPurposes | undefined;
 }
 
 function assertConsent(request: unknown): void {
@@ -144,7 +146,7 @@ export async function runToneReview(
 
   progress("structure", 0, 1);
   const structure = buildStructure(options.document);
-  const classified = classifyStructure(structure);
+  const classified = classifyStructure(structure, options.purposes);
   const segmentation = segmentStructure(structure);
   const { sampling } = planToneRun(segmentation, parsed.scope);
   const sectionById = new Map(classified.sections.map((section) => [section.id, section]));

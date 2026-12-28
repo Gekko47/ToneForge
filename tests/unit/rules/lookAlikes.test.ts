@@ -111,7 +111,7 @@ describe("figures, dates and marks", () => {
   it("currency: a year before a sum is not the sum", () => {
     const rules = language({ currency: { representation: "symbol", symbolSpacing: "tight" } });
     const found = (text: string) => findCurrencyIssues({ text, rules }).map(({ actual }) => actual);
-    expect(found("The refit (Ostend, 2007, EUR 1.7 billion) and 40 DKK.")).toEqual([]);
+    expect(found("The refit (Ostend, 2007, EUR 1.7 billion) and 40 DKK.")).toEqual(["EUR 1.7"]);
     expect(found("Totals 1,200 $ 1,087 $ 90%")).toEqual([]);
     expect(found("Sums: 204 USD 39.5m less USD 15.9m.")).not.toContain("204 USD");
     expect(found("It cost 150 EUR in all.")).toEqual(["150 EUR"]);

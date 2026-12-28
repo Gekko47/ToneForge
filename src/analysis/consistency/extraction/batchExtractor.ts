@@ -92,37 +92,59 @@ interface ReadBatch {
 
 /** After this many failed calls in a row the provider is taken to be down. */
 const MAX_CONSECUTIVE_FAILURES = 3;
+/** With fewer than this, one bad claim would be most of the reply. */
+const FEW_CLAIMS = 6;
+
+/** "4.12 The slab …", "[C4] The slab …": a model may put one paragraph's number on another's words. */
+const PARAGRAPH_LABEL = /^(?:\[[^\]]{1,12}\]|\(?\d{1,3}(?:\.\d{1,3})*[.)]?)\s+(?=\p{Lu})/u;
 
 type EvidenceLocation = { anchor: EvidenceAnchor } | { failure: string };
 
+/** One character for one, so a place in the result is the same place in the text. */
+const plainMarks = (text: string): string =>
+  text
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/[\u2010-\u2015\u2212]/g, "-")
+    .replace(/[\u00a0\u2007\u2009\u202f\n\t\v]/g, " ");
+
 /**
- * Locate a quoted span in the paragraph the model named.
+ * Locate a quoted span in the paragraph the model named, or in the only one that holds it.
  *
- * The quote must appear verbatim in the cited paragraph of the cited batch;
- * the first occurrence wins, so resolution is deterministic. The anchor
- * carries the document-absolute offsets and the content hash of the quoted
- * text, which is what the evidence validator proves afterwards.
+ * A model copies words well and counts paragraphs badly, so in a long section it may name
+ * the one next door. Words that one paragraph alone holds are proven all the same.
+ *
+ * The words must be there. A model often types plain quotation marks, hyphens and spaces
+ * for the document's own, so those are read as the same. What is kept is always the
+ * document's text. The first occurrence wins, so resolution is deterministic. The anchor
+ * carries the document-absolute offsets and the content hash of the quoted text, which is
+ * what the evidence validator proves afterwards.
  */
 function locateEvidence(
   documentId: string,
   batch: ExtractionBatch,
   evidence: RawEvidence,
 ): EvidenceLocation {
-  const paragraph = batch.paragraphs.find(
-    (candidate) => candidate.paragraphId === evidence.paragraphId,
-  );
-  if (paragraph === undefined) {
+  if (!batch.paragraphs.some(({ paragraphId }) => paragraphId === evidence.paragraphId)) {
     return {
       failure: `paragraph ${evidence.paragraphId} is not in batch ${batch.batchId}`,
     };
   }
-  const relative = paragraph.text.indexOf(evidence.exactText);
-  if (relative < 0) {
+  const { exactText: given } = evidence;
+  const holding = (words: string) =>
+    batch.paragraphs.filter(({ text }) => plainMarks(text).includes(plainMarks(words)));
+  const quoted = holding(given).length > 0 ? given : given.replace(PARAGRAPH_LABEL, "");
+  const places = holding(quoted);
+  const named = places.find(({ paragraphId }) => paragraphId === evidence.paragraphId);
+  const paragraph = named ?? (places.length === 1 ? places[0] : undefined);
+  if (paragraph === undefined) {
     return {
-      failure: `the quoted evidence was not found in paragraph ${evidence.paragraphId}`,
+      failure: `the quoted evidence was not found in paragraph ${evidence.paragraphId}, or in any one other`,
     };
   }
+  const relative = plainMarks(paragraph.text).indexOf(plainMarks(quoted));
   const startOffset = paragraph.startOffset + relative;
+  const exactText = paragraph.text.slice(relative, relative + quoted.length);
   return {
     anchor: {
       documentId,
@@ -130,9 +152,9 @@ function locateEvidence(
       sectionPath: [...batch.sectionPath],
       paragraphId: paragraph.paragraphId,
       startOffset,
-      endOffset: startOffset + evidence.exactText.length,
-      exactText: evidence.exactText,
-      evidenceHash: hashText(evidence.exactText),
+      endOffset: startOffset + exactText.length,
+      exactText,
+      evidenceHash: hashText(exactText),
     },
   };
 }
@@ -183,12 +205,16 @@ export async function extractClaims(
 
   let firstFailure: unknown;
   let failuresInARow = 0;
-  const readBatch = async (batch: ExtractionBatch, signal: AbortSignal): Promise<BatchOutcome> => {
+  const readBatch = async (
+    batch: ExtractionBatch,
+    signal: AbortSignal,
+    how = settings,
+  ): Promise<BatchOutcome> => {
     if (failuresInARow >= MAX_CONSECUTIVE_FAILURES) {
       return { kind: "unanswered", reason: "the provider had stopped answering" };
     }
     try {
-      const outcome = await extractOneBatch(scheduledProvider, batch, settings, signal);
+      const outcome = await extractOneBatch(scheduledProvider, batch, how, signal);
       failuresInARow = 0;
       return outcome;
     } catch (error: unknown) {
@@ -199,18 +225,36 @@ export async function extractClaims(
     }
   };
 
+  const usableIn = (batch: ExtractionBatch, outcome: BatchOutcome): number =>
+    outcome.kind === "parsed"
+      ? outcome.response.claims.filter(
+          ({ evidence }) => "anchor" in locateEvidence(document.documentId, batch, evidence),
+        ).length
+      : 0;
+
+  /** Now and then most of a reply is unusable, and the next one is good. Ask once more. */
+  const readUsably = async (batch: ExtractionBatch, signal: AbortSignal): Promise<BatchOutcome> => {
+    const outcome = await readBatch(batch, signal);
+    if (outcome.kind !== "parsed") return outcome;
+    const usable = usableIn(batch, outcome);
+    const given = outcome.response.claims.length + outcome.refusedClaims.length;
+    if (given < FEW_CLAIMS || usable * 2 >= given) return outcome;
+    const again = await readBatch(batch, signal, { ...settings, cache: undefined });
+    return usableIn(batch, again) > usable ? again : outcome;
+  };
+
   /** Read a batch; when its reply was cut off, read each half once instead. */
   const readInHalvesIfCut = async (
     batch: ExtractionBatch,
     signal: AbortSignal,
   ): Promise<ReadBatch[]> => {
-    const outcome = await readBatch(batch, signal);
+    const outcome = await readUsably(batch, signal);
     const halves = outcome.kind === "cut-off" ? batchHalves(batch) : [];
     if (halves.length === 0) return [{ batch, outcome }];
     const read: ReadBatch[] = [];
     await halves.reduce(async (previous, half) => {
       await previous;
-      read.push({ batch: half, outcome: await readBatch(half, signal) });
+      read.push({ batch: half, outcome: await readUsably(half, signal) });
     }, Promise.resolve());
     return read;
   };

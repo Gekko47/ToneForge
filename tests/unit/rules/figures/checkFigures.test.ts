@@ -42,6 +42,12 @@ const IN_TEXT: readonly (readonly [string, string])[] = [
     "the text gives nine months",
   ],
   ["The delay ran from 5 April 2021 to 19 April 2021, or 24 days.", "14 days, or 15"],
+  // A share of a whole, and a total whose parts follow.
+  ["In all, 60 of 240 piles had been driven, representing 30% completion.", "is 25%"],
+  [
+    "The total is £31,000, consisting only of the same labour £14,000, cranes £9,000 and cabins £6,000.",
+    "is £29,000",
+  ],
   // Quantity × rate.
   ["It excavated 4,200 m³ at £18.50 per m³, which is £77,000.", "£77,700"],
   ["It laid 1,150 m of pipe at £212 per m, giving £234,800.", "£243,800"],
@@ -134,8 +140,8 @@ const TABLES: readonly (readonly [readonly string[], string])[] = [
 ];
 
 describe("planted slips (SB-13)", () => {
-  it("has 40 of them", () => {
-    expect(IN_TEXT.length + TABLES.length).toBe(40);
+  it("has 42 of them", () => {
+    expect(IN_TEXT.length + TABLES.length).toBe(42);
   });
   it.each(IN_TEXT)("%s", (text, message) => {
     const found = said(text);
@@ -279,6 +285,47 @@ describe("a rate named as one", () => {
     "Interest ran for 30 days at a rate of 8% per year, giving £54.",
   ])("stays quiet for: %s", (text) => {
     expect(said(text)).toEqual([]);
+  });
+});
+
+describe("the order of events, and one date less another", () => {
+  const PILES = "[P4] Test pile TP-02 was carried out on 4 May 2021.";
+  const SURVEY = "The dilapidation survey DS-1 took place on 2 May 2021.";
+
+  it("finds an order the stated dates do not allow", () => {
+    expect(
+      said(PILES, SURVEY, "Test pile TP-02 took place before the dilapidation survey DS-1."),
+    ).toEqual([
+      "“Test pile TP-02” is dated 4 May 2021 and “the dilapidation survey DS-1” 2 May 2021, which is the other way round.",
+    ]);
+    expect(
+      said(PILES, SURVEY, "Test pile TP-02 took place after the dilapidation survey DS-1."),
+    ).toEqual([]);
+  });
+
+  it.each([
+    "Test pile TP-03 took place before the dilapidation survey DS-1.",
+    "Test pile TP-02 was planned and took place before the dilapidation survey DS-1.",
+    "The Claimant alleges that test pile TP-02 took place before the dilapidation survey DS-1.",
+    "Test pile TP-02 took place before the dilapidation survey DS-1 was approved.",
+  ])("leaves what it cannot settle: %s", (line) => {
+    expect(said(PILES, SURVEY, line)).toEqual([]);
+  });
+
+  it("settles nothing where an event is dated twice", () => {
+    const again = "Test pile TP-02 was carried out on 1 May 2021.";
+    const order = "Test pile TP-02 took place before the dilapidation survey DS-1.";
+    expect(said(PILES, again, SURVEY, order)).toEqual([]);
+  });
+
+  it("works out one date less another", () => {
+    expect(said("The delay, measured as 19 May minus 4 May 2021, was 12 days.")).toEqual([
+      "19 May minus 4 May 2021 is 15 days; the text gives 12 days.",
+    ]);
+    expect(
+      said("The delay was exactly 15 calendar days, measured as 19 May minus 4 May 2021."),
+    ).toEqual([]);
+    expect(said("The delay was 11 working days, measured as 19 May minus 4 May 2021.")).toEqual([]);
   });
 });
 

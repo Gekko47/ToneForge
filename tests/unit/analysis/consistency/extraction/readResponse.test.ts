@@ -155,4 +155,46 @@ describe("reading an extraction response", () => {
     expect(result.claims).toHaveLength(1);
     expect(result.sectionPromises).toEqual({});
   });
+
+  it("puts right a slip of form that leaves no doubt, and refuses the rest", async () => {
+    const { provider } = answering({
+      claims: [
+        claim(1, { quantum: { amount: "12,000", currency: "GBP" } }),
+        claim(2, { polarity: "Positive", claimClass: "fact assertion" }),
+        claim(3, { quantum: [{ amount: 5 }] }),
+        claim(4, { workItemIds: "W-1" }),
+        claim(5, { polarity: "unknown" }),
+        claim(6, { quantum: { amount: "about 12" } }),
+        claim(7, { quantum: [{ amount: 5 }, { amount: 6 }] }),
+      ],
+    });
+    const { claims, quarantined } = await run(provider);
+    expect(claims.map(({ quantum }) => quantum?.amount)).toEqual([12_000, undefined, 5, undefined]);
+    expect(claims[1]?.claimClass).toBe("FACT_ASSERTION");
+    expect(claims[3]?.workItemIds).toEqual(["W-1"]);
+    expect(quarantined).toHaveLength(3);
+  });
+
+  it("asks once more when most of a reply cannot be used, and keeps the better reply", async () => {
+    const wrong = { evidence: { paragraphId: "p-1-0", exactText: "a five-week delay" } };
+    const six = (bad: number) => ({
+      claims: Array.from({ length: 6 }, (_, index) => claim(index, index < bad ? wrong : {})),
+    });
+    const inTurn = (...bodies: unknown[]) => {
+      let calls = 0;
+      const provider: LlmProvider = {
+        name: "scripted",
+        complete: async () => ({ text: JSON.stringify(bodies[calls++]), model: "m" }),
+      };
+      return { provider, calls: () => calls };
+    };
+    const better = inTurn(six(4), six(1));
+    expect((await run(better.provider)).claims).toHaveLength(5);
+    const worse = inTurn(six(4), six(6));
+    expect((await run(worse.provider)).claims).toHaveLength(2);
+    expect(worse.calls()).toBe(2);
+    const good = inTurn(six(3));
+    expect((await run(good.provider)).claims).toHaveLength(3);
+    expect(good.calls()).toBe(1);
+  });
 });

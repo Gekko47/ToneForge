@@ -90,6 +90,10 @@ function quotations(items: Items): { id: string; key: string; words: string }[] 
 const textOf = (structure: DocumentStructure): string =>
   structure.blocks.map((block) => block.text).join("\n");
 
+/** The text without its spacing, to tell a change of words from any other. */
+export const wordsOnly = (parts: readonly { readonly text?: string | undefined }[]): string =>
+  parts.map(({ text = "" }) => text.replace(/\s+/g, "")).join("");
+
 /** Track changed text and offer the local automatic Re-check. */
 export function useWorkspaceStale({
   store,

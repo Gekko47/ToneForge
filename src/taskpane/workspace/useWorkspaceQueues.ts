@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import type { ConsistencyReport } from "../../analysis/consistency/contracts/report";
 import type { ReportOutcome } from "./outcome";
 import type { Place } from "./place";
-import type { ProfileAdoptionPatch } from "./presenters/styleGroupOptions";
+import type { AdoptProfile } from "./useProfileAdoption";
 import type { WorkspaceStore } from "./queueStore";
 import type { ResolutionOption } from "./resolutions";
 import type { LocalToneReport } from "../../analysis/tone/local/localTone";
@@ -23,7 +23,7 @@ export interface WorkspaceQueuesOptions {
   localTone: LocalToneReport | null;
   consistencyResult: ConsistencyReport | null;
   recheckSubstanceWithAi: () => void;
-  adoptProfile: (groupKey: string, patch: ProfileAdoptionPatch) => void;
+  adoptProfile: AdoptProfile;
   canUpdateProfile: boolean;
   onOutcome: ReportOutcome;
 }
@@ -45,6 +45,7 @@ export function useWorkspaceQueues(options: WorkspaceQueuesOptions) {
     store,
     options.recheckSubstanceWithAi,
     onOutcome,
+    options.canUpdateProfile ? options.adoptProfile : undefined,
   );
   const toneReplacement = useToneReplacement(store, onOutcome);
   const tone = useToneItems(options.toneResult, store, toneReplacement.open, onOutcome, {

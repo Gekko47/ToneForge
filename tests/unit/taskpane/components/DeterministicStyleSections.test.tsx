@@ -475,8 +475,7 @@ describe("DeterministicStyleSections", () => {
      * click is a no-op because the phrases are matched by `source`.
      */
     const { onChange } = renderSections(CAPABLE);
-    const seedButton = () =>
-      screen.getByRole("button", { name: "Add the wordiness and redundancy list" });
+    const seedButton = () => screen.getByRole("button", { name: "Add common wordy phrases" });
 
     fireEvent.click(seedButton());
     const first = onChange.mock.calls.at(-1)?.[0] as DeterministicStyleProfile;

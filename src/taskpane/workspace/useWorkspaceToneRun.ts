@@ -15,6 +15,7 @@ import { TONE_MAX_CONCURRENCY } from "../../analysis/tone/constants";
 import { createToneModelCache, type ToneModelCache } from "../../analysis/tone/model/cache";
 import { buildTonePreflight, type TonePreflight } from "../../analysis/tone/preflight";
 import { segmentStructure } from "../../analysis/tone/segment/segmenter";
+import { sectionPurposes } from "./sectionPurposes";
 import { runToneReview, type ToneProgress } from "../../analysis/tone/toneEngine";
 import { env } from "../../core/config/env";
 import { createGovernanceProfile } from "../../core/domain/GovernanceProfile";
@@ -31,6 +32,7 @@ import {
 } from "../../shared/utils/providerCallScheduler";
 import { hashText } from "../../shared/utils/text";
 import { getStructuredSnapshot } from "../../word/documentReader";
+import { openDocumentId } from "../../word/openDocument";
 import { grantFeatureConsent, registerFeatureWork } from "../settings/aiConsentActions";
 import { toneProviderFromState, toneRoleFromState } from "../settings/toneRole";
 import { usePersistedState } from "../state/usePersistedState";
@@ -39,6 +41,7 @@ import { coordinateRecheck } from "./recheck/recheckCoordinator";
 import type { SessionGrant } from "./recheck/sessionGrant";
 import { mintRunConfirmation } from "./runConfirmation";
 import { followAbort, type RunExecution, type RunOutcome } from "./runExecution";
+import { runFailure } from "./runFailure";
 import { deriveRunPanelState, type RunPanelModel } from "./runPanelModel";
 import { recheckToneReport } from "./services/recheckService";
 import type { ToneResult } from "./useWorkspaceShellState";
@@ -177,7 +180,7 @@ export function useWorkspaceToneRun(
       try {
         const snapshot = await getStructuredSnapshot();
         if (!active) return;
-        forgetOtherDocument(snapshot.documentId ?? snapshot.contentHash);
+        forgetOtherDocument(openDocumentId(snapshot));
         setMeasured(measure(buildStructure(structureInputFrom(snapshot))));
       } catch (error: unknown) {
         if (active) setMessage(error instanceof Error ? error.message : String(error));
@@ -237,7 +240,7 @@ export function useWorkspaceToneRun(
       // Read again at Send so the run matches the document as it is now.
       const snapshot = execution?.snapshot ?? (await getStructuredSnapshot());
       if (runIdRef.current !== runId) return { status: "cancelled" };
-      forgetOtherDocument(snapshot.documentId ?? snapshot.contentHash);
+      forgetOtherDocument(openDocumentId(snapshot));
       const document = structureInputFrom(snapshot);
       const revision = snapshot.contentHash;
       const { role, providerName: sentTo, model } = toneRoleFromState(state);
@@ -268,6 +271,7 @@ export function useWorkspaceToneRun(
         stageTimeoutMs: env.SEMANTIC_STAGE_TIMEOUT_MS,
         ...(policy === undefined ? {} : { resolvedPolicy: policy }),
         cache,
+        purposes: sectionPurposes(),
         signal: controller.signal,
         currentRevision: async () => (await getStructuredSnapshot()).contentHash,
         onProgress: (next: ToneProgress) => {
@@ -275,7 +279,7 @@ export function useWorkspaceToneRun(
         },
       };
       const blocks = buildStructure(document).blocks;
-      const identity = snapshot.documentId ?? snapshot.contentHash;
+      const identity = openDocumentId(snapshot);
       const granted = {
         documentId: identity,
         provider: sentTo,
@@ -318,7 +322,7 @@ export function useWorkspaceToneRun(
         setNotice(TONE_CANCELLED_NOTICE);
         return { status: "cancelled" };
       }
-      return refuse(error instanceof Error ? error.message : String(error));
+      return refuse(runFailure(error));
     } finally {
       if (runIdRef.current === runId) {
         setProgress(null);

@@ -309,7 +309,7 @@ describe("readBodyTextIn", () => {
      */
     const receivers: unknown[] = [];
     const body = {
-      text: "raw body text",
+      text: "raw accept-all",
       load: vi.fn(),
       getReviewedText(this: unknown, version?: string) {
         receivers.push(this);
@@ -377,7 +377,7 @@ describe("readReviewedText", () => {
         func({
           document: {
             body: {
-              text: "with deletion",
+              text: "no longer accepted",
               load: vi.fn(),
               getReviewedText: vi.fn(() => ({ value: "accepted" })),
             },

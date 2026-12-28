@@ -47,6 +47,9 @@ const text = await runInWord(async (context) => {
 
 Report scope that could not be read; never drop it silently.
 
+**Which document is it?** Word gives an add-in no document id. Use `openDocumentId` in
+`src/word/openDocument.ts`, never a hash of the text, which every edit changes (ADR-0210).
+
 ## Writing
 
 1. `prepareTrackedEditing()` in `src/reformat/trackedEditing.ts` probes the host

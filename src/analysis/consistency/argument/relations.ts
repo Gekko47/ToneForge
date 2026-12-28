@@ -78,6 +78,13 @@ export const RELATIONS = {
     yes: "The calculation allows for six working days in each week.",
     no: "I have assumed that no work was done at Christmas.",
   },
+  outside: {
+    means:
+      "The statement says what the report does not deal with. The option gives the expert's own opinion on that very matter. An opinion on a neighbouring matter, or on what the report says it does cover, does not count.",
+    statement: "I have not considered the condition of the roof.",
+    yes: "In my opinion the roof was badly built.",
+    no: "In my opinion the walls were badly built.",
+  },
   method: {
     means:
       "The statement gives the method the expert used. The option says that the expert used a different method for the same analysis. A method that is only described, rejected or used by somebody else does not count.",

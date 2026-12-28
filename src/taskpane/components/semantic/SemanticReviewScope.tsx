@@ -1,6 +1,7 @@
 import React from "react";
 import { Button } from "@fluentui/react-components";
 import type { SelectionScope } from "../../../word/selectionScope";
+import { grantFeatureConsent } from "../../settings/aiConsentActions";
 import type { SemanticGate } from "../../semantic/gates";
 
 /**
@@ -98,6 +99,14 @@ export default function SemanticReviewScope({
       {reviewBlocker !== null && (
         <p id="tf-semantic-review-blocker" className="tf-debug-warning">
           {reviewBlocker}
+          {reviewGate.remedy?.destination === "allow" && (
+            <>
+              {" "}
+              <Button onClick={() => void grantFeatureConsent("semanticReview", "run-panel")}>
+                {reviewGate.remedy.label}
+              </Button>
+            </>
+          )}
           {reviewGate.remedy?.destination === "llm-settings" && (
             <>
               {" "}

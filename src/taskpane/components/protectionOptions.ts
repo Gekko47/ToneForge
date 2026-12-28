@@ -102,6 +102,9 @@ export type MandatoryScope =
 /**
  * The scope flags, split by whether turning one on widens or narrows analysis.
  *
+ * Only what an engine reads is offered (FE-11). Comments, SmartArt and images are in the
+ * schema and nothing reads them, so a switch for them would promise what does not happen.
+ *
  * Narrowing is listed first because it is the destructive direction: every
  * exclusion makes a coverage report smaller, and a policy that excludes enough
  * reads as a clean document.
@@ -116,13 +119,10 @@ export const SCOPE_FLAGS: ReadonlyArray<{
   widens: boolean;
 }> = [
   { key: "includeHeadersFooters", label: "Headers and footers", widens: false },
-  { key: "includeComments", label: "Comments", widens: false },
   { key: "includeTextBoxes", label: "Text boxes", widens: false },
   { key: "includeShapes", label: "Shapes", widens: false },
-  { key: "includeSmartArt", label: "SmartArt", widens: false },
   { key: "includeContentControls", label: "Content controls", widens: false },
   { key: "includeFields", label: "Fields", widens: false },
-  { key: "includeImages", label: "Images", widens: false },
   { key: "includeTables", label: "Tables", widens: true },
   // Section geometry. `widens: false` rather than `true`, because the honest
   // description is that it *narrows* the analysis: page setup is checked instead

@@ -16,6 +16,8 @@ import { GatewayRoutedAdapter, type GatewayAdapterOptions } from "./gatewayAdapt
 import {
   ChatCompletionsResponseSchema,
   DecisionsResponseSchema,
+  failedPartWay,
+  gaveNoText,
   invalidProviderResponse,
 } from "./providerResponses";
 import { LlmError, type LlmRequest, type LlmResponse } from "./LlmProvider";
@@ -100,9 +102,11 @@ export class OpenRouterAdapter extends GatewayRoutedAdapter {
   }
 
   protected parseResponse(payload: unknown): LlmResponse {
+    const failure = failedPartWay(payload, this.name);
+    if (failure !== null) throw failure;
     if (this.answersQuestions) return this.parseDecisions(payload);
     const parsed = ChatCompletionsResponseSchema.safeParse(payload);
-    if (!parsed.success) throw invalidProviderResponse(this.name);
+    if (!parsed.success) throw invalidProviderResponse(this.name, gaveNoText(payload));
     const json = parsed.data;
     const usage: LlmResponse["usage"] = {};
     if (json.usage?.prompt_tokens !== undefined) usage.inputTokens = json.usage.prompt_tokens;

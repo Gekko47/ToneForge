@@ -7,7 +7,9 @@ explains why. It never rewrites anything on its own.
 
 `src/analysis/tone/local/` runs after the Style scan with no provider, permission or prompt. It reads only the author's
 own words and asks about loaded words, opinion and fact, each section's purpose, how the parties are treated, legal
-conclusions, certainty, sudden changes between neighbours, and measured shifts in formality and word choice. Its limits are in the
+conclusions, certainty, sudden changes between neighbours, and measured shifts in formality and word choice. A steady drift from
+start to end is reported once (`drift.ts`). **What each section is for** shows each section's purpose, and a correction there
+changes what the section is compared with until ToneForge closes (ADR-0208). Its limits are in the
 [test record](test-record.md). When the AI review has run, that review's comparison replaces the local measured shifts.
 
 ## Pipeline

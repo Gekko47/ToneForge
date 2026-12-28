@@ -52,6 +52,12 @@ const COST = ["The cost of the outfall is £318,000.", "Repairing the outfall wo
 const SAME_COST: TruePair = ["sameValue", "Repairing the outfall", "The cost of the outfall"];
 
 describe("two values given for one thing", () => {
+  it("does not take one end of a range, or of a sum, as the date a sentence gives", async () => {
+    const shut = "The outfall was shut from 6 May through 14 May 2025.";
+    const sum = "The outfall was shut for 9 days, counted as 15 May minus 6 May 2025.";
+    expect((await review([shut, sum])).asked).toEqual([]);
+  });
+
   it("reports figures worded differently, with both sentences exact", async () => {
     const { report, text } = await review(COST, [SAME_COST]);
     const [issue, ...more] = report.issues;

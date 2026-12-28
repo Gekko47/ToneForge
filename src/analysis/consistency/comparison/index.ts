@@ -50,6 +50,7 @@ export {
 export {
   computeConfidence,
   meetsReviewThreshold,
+  provenIsShown,
   meetsPresentationThreshold,
   getConfidenceBand,
   formatConfidence,

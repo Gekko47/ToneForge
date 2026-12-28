@@ -200,6 +200,20 @@ export interface ModelDropdownOption {
   detail: string;
 }
 
+/**
+ * Models that ToneForge has been run with, on invented and published reports. The runs are
+ * in `docs/test-record.md`. Add one only with a recorded run; tested is not the same as proven.
+ */
+const TESTED_MODELS: Partial<Record<ProviderId, readonly string[]>> = {
+  openrouter: ["openai/gpt-oss-120b", "typesafe/jev-1.16"],
+};
+export const isTestedModel = (provider: ProviderId, modelId: string): boolean =>
+  TESTED_MODELS[provider]?.includes(modelId) === true;
+
+/** OpenRouter lists what each model can do. No other company's list says. */
+export const cannotKeepFormat = (provider: ProviderId, model: ModelDescriptor): boolean =>
+  provider === "openrouter" && !model.supportsStructuredOutput && !answersOnlyQuestions(model);
+
 /** A decision model returns answers to set questions and no text. */
 export function answersOnlyQuestions(model: ModelDescriptor): boolean {
   return model.outputModalities.length === 1 && model.outputModalities[0] === "decisions";
@@ -255,11 +269,11 @@ export function validateBrokerBaseUrl(value: string): string | null {
   try {
     url = new URL(trimmed);
   } catch {
-    return "Broker base URL is not a valid URL.";
+    return "That is not a web address.";
   }
   const schemeOk = url.protocol === "http:" || url.protocol === "https:";
   if (!schemeOk || !isAllowedGatewayOrigin(trimmed)) {
-    return "Broker base URL must be an HTTP(S) loopback URL without credentials, a query, or a fragment.";
+    return "Use the address of the service on this computer, with no key or query in it.";
   }
   return null;
 }

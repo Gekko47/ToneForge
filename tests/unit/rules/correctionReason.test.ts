@@ -41,8 +41,8 @@ describe("a report-only language finding names why it offers no correction (C3, 
     [
       "language.number.spelling",
       findNumberIssues({
-        text: "It was 5 items.",
-        rules: profile({ numbers: { numberWordThreshold: 10 } }),
+        text: "It was 25 items.",
+        rules: profile({ numbers: { numberWordThreshold: 30 } }),
       }),
     ],
     [
@@ -52,8 +52,8 @@ describe("a report-only language finding names why it offers no correction (C3, 
     [
       "language.currency.representation",
       findCurrencyIssues({
-        text: "100 GBP.",
-        rules: profile({ currency: { representation: "symbol" } }),
+        text: "$100.",
+        rules: profile({ currency: { representation: "code" } }),
       }),
     ],
     [

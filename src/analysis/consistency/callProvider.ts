@@ -11,7 +11,7 @@ import {
   type LlmRequest,
   type LlmResponse,
 } from "../../ai/providers/LlmProvider";
-import { requestTimeoutMs } from "../../ai/providers/requestTimeout";
+import { requestTimeoutMs, slowProvider } from "../../ai/providers/requestTimeout";
 import { withRetry } from "../../ai/providers/retry";
 import { startWithProviderCall } from "../../shared/utils/providerCallScheduler";
 
@@ -49,8 +49,8 @@ export function callProvider(
     const timeout = new Promise<never>((_, reject) => {
       startWithProviderCall(provider, sent, () => {
         timer = setTimeout(() => {
-          controller.abort(new Error(`Provider timed out after ${timeoutMs}ms`));
-          reject(new LlmError(`Provider timed out after ${timeoutMs}ms`, provider.name, true));
+          controller.abort(new Error(slowProvider(timeoutMs)));
+          reject(new LlmError(slowProvider(timeoutMs), provider.name, true));
         }, timeoutMs);
       });
     });

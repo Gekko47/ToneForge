@@ -3,7 +3,14 @@ import React from "react";
 import { Button, makeStyles, tokens } from "@fluentui/react-components";
 
 const useStyles = makeStyles({
-  root: { minWidth: 0, maxWidth: "100%", paddingLeft: 0, paddingRight: 0 },
+  root: {
+    minWidth: 0,
+    maxWidth: "100%",
+    paddingLeft: 0,
+    paddingRight: 0,
+    /* High contrast draws the border, so the name needs room inside it. */
+    "@media (forced-colors: active)": { paddingLeft: "8px", paddingRight: "8px" },
+  },
   name: {
     overflow: "hidden",
     textOverflow: "ellipsis",

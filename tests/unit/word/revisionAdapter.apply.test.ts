@@ -1336,7 +1336,7 @@ describe("applyChangePlan apply path", () => {
 
     const results = await applyChangePlan(plan, "hash-123", false, TEST_NODES);
     expect(results[0]?.applied).toBe(false);
-    expect(results[0]?.error).toContain("overlaps a tracked revision by another author");
+    expect(results[0]?.error).toContain("Someone else's tracked change is here");
     expect(rangeMock.insertText).not.toHaveBeenCalled();
   });
 
@@ -1402,7 +1402,7 @@ describe("applyChangePlan apply path", () => {
 
     const results = await applyChangePlan(plan, "hash-123", false, TEST_NODES);
     expect(results[0]?.applied).toBe(false);
-    expect(results[0]?.error).toContain("already applied");
+    expect(results[0]?.error).toContain("already changed this place");
     expect(rangeMock.insertText).not.toHaveBeenCalled();
   });
 

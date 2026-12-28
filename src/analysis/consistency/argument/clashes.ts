@@ -9,8 +9,8 @@
 import type { ArgumentFinding } from "../contracts/argument";
 import { compare } from "./ask";
 import { findingKey, type ArgumentCheckPlan, type ArgumentInput } from "./check";
-import { holderOf, mayConflict } from "./denial";
-import { oneOf, remember } from "./related";
+import { mayConflict, sameStanding } from "./denial";
+import { oneOf } from "./related";
 import { placeOf, type ReportSentence } from "./sentences";
 
 /** Earlier sentences offered for each one. The likeliest come first. */
@@ -25,7 +25,7 @@ export function planClashes(
   if (!input.asksFreely) return { tasks: [], read: () => [] };
   const usable = mayConflict(input, questions);
   const comparable = oneOf(usable);
-  const holder = remember(holderOf);
+  const standing = sameStanding();
   const asked = usable.flatMap((later) => {
     const options = input.related(
       later,
@@ -33,12 +33,12 @@ export function planClashes(
         comparable(earlier) &&
         earlier.order < later.order &&
         earlier.text !== later.text &&
-        holder(earlier) === holder(later),
+        standing(earlier, later),
       { limit: MOST_OFFERED, atLeast: LEAST_SHARED },
     );
     return options.length === 0
       ? []
-      : [{ later, clash: compare(`clash-${later.id}`, "clashes", later.text, options) }];
+      : [{ later, clash: compare(`clash-${later.id}`, "clashes", later.inContext, options) }];
   });
   return {
     tasks: asked.flatMap(({ clash }) => clash.tasks),

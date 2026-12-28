@@ -17,6 +17,7 @@ import type { VariantFamilyAdapter, VariantRenderContext } from "./adapter";
 import { makeVariantFinding, minorityOccurrences } from "./findingWriter";
 import {
   numberRenderContext,
+  datePatch,
   numbersExpectation,
   renderPercent,
   renderPercentSpacing,
@@ -236,6 +237,8 @@ const GROUP_LABELS: Readonly<Record<string, string>> = {
 
 function numberProfilePatch(formId: string, groupKey?: string): ProfilePatch | null {
   switch (groupKey) {
+    case "numbers:date":
+      return datePatch(formId);
     case "numbers:separator-thousands":
       return formId === "none" || formId === "space" || formId === "comma"
         ? { path: ["typography", "thousandsSeparator"], value: formId }

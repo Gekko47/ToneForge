@@ -75,6 +75,7 @@ export function checkedFacts(input: CheckedInput): CheckedFacts {
         ...sourceNotes(input.style.sources),
         ...protectedNotes(input.style.comparedProtectedParagraphs ?? 0),
       ],
+      ...(profile !== null && input.style.notes?.status === "off" ? { noteSwitch: true } : {}),
     });
   }
   if (input.localTone !== null && input.localTone !== undefined) {
@@ -141,7 +142,22 @@ export function substanceReadNothing(report: ConsistencyReport | null): boolean 
   return report.coverage.statementsTotal > 0 && report.coverage.statementsConsidered === 0;
 }
 
-/** The first engine that did not read everything, in one sentence. */
+/** What was not checked, from the engine's own first note. The full list is under Details. */
+const unchecked = (engine: string, notes: readonly string[]): string =>
+  notes[0] === undefined ? `${engine} did not check everything.` : `${engine}: ${notes[0]}`;
+
+/** Enough headings to recognise the place; the rest are counted. */
+const HEADINGS_NAMED = 2;
+
+function substanceWarning(coverage: ConsistencyReport["coverage"]): string {
+  const missed = coverage.limitations.find(({ code }) => code === "section_unread")?.sections ?? [];
+  if (missed.length === 0) return unchecked("Substance", substanceNotes(coverage));
+  const more = missed.length - HEADINGS_NAMED;
+  const names = missed.slice(0, HEADINGS_NAMED).join(", ") + (more > 0 ? ` and ${more} more` : "");
+  return `Substance did not read ${names}. Run Substance again to retry.`;
+}
+
+/** The first engine that did not read everything, and what it missed. */
 export function coverageWarning(input: CheckedInput): string | null {
   if (substanceReadNothing(input.substance)) {
     return "Substance could not read this document. Check the AI provider in Settings, then run it again.";
@@ -155,10 +171,10 @@ export function coverageWarning(input: CheckedInput): string | null {
     return `Tone read ${share}% of the text.`;
   }
   if (input.substance !== null && !input.substance.coverage.complete) {
-    return "Substance did not check everything.";
+    return substanceWarning(input.substance.coverage);
   }
   if (input.style !== null && !input.style.coverage.complete) {
-    return "Style did not check everything.";
+    return unchecked("Style", styleNotes(input.style.coverage));
   }
   return null;
 }

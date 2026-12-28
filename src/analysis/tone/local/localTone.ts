@@ -6,11 +6,12 @@
  */
 import type { DocumentStructure } from "../../structure/types";
 import type { BaselinePolicy } from "../baseline/resolveBaseline";
-import { classifyStructure } from "../engine/sections";
+import { classifyStructure, type SectionPurposes } from "../engine/sections";
 import { segmentStructure } from "../segment/segmenter";
 import { findCertaintySwaps } from "./certainty";
+import { findDrift } from "./drift";
 import { findMeasuredShifts } from "./measured";
-import { findParagraphJumps } from "./neighbours";
+import { findParagraphJumps, paragraphsOf } from "./neighbours";
 import {
   findMisplacedOpinion,
   findMixedIntroductions,
@@ -38,10 +39,14 @@ export interface LocalToneReport {
 
 export function reviewToneLocally(
   structure: DocumentStructure,
-  options: { settings?: LocalToneSettings; policy?: BaselinePolicy | undefined } = {},
+  options: {
+    settings?: LocalToneSettings;
+    policy?: BaselinePolicy | undefined;
+    purposes?: SectionPurposes;
+  } = {},
 ): LocalToneReport {
   const settings = options.settings ?? DEFAULT_LOCAL_TONE;
-  const { sections: purposes } = classifyStructure(structure);
+  const { sections: purposes } = classifyStructure(structure, options.purposes);
   const sentences = voiceSentences(structure, purposes);
   const starts = structure.blocks.flatMap(({ analysisWindowOverlap }) =>
     analysisWindowOverlap === null ? [] : [analysisWindowOverlap.start],
@@ -53,6 +58,8 @@ export function reviewToneLocally(
     avoid: settings.avoid,
     policy: options.policy,
   });
+  const paragraphs = paragraphsOf(sentences);
+  const drift = findDrift(paragraphs);
   const read = new Set(sentences.map(({ sectionId }) => sectionId));
   return {
     findings: [
@@ -65,10 +72,11 @@ export function reviewToneLocally(
       ...findUnevenParties(sentences),
       ...findLegalConclusions(sentences, settings),
       ...findCertaintySwaps(sentences),
-      ...findParagraphJumps(sentences),
+      ...drift.findings,
+      ...findParagraphJumps(paragraphs, drift.qualities),
       ...measured.findings,
     ],
-    paragraphs: new Set(sentences.map(({ paragraph }) => paragraph)).size,
+    paragraphs: paragraphs.length,
     sections: read.size,
     unnamedSections: purposes.filter(({ id, function: fn }) => read.has(id) && fn === "unknown")
       .length,

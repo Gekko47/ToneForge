@@ -23,6 +23,7 @@ import {
 } from "../../analysis/consistency";
 import { buildConsistencyDocument, type DocumentStructure } from "../../analysis/structure";
 import { getStructuredSnapshot } from "../../word/documentReader";
+import { openDocumentId } from "../../word/openDocument";
 import { hashText } from "../../shared/utils/text";
 import { loadState } from "../../core/state/persistence";
 import { grantFeatureConsent, registerFeatureWork } from "../settings/aiConsentActions";
@@ -36,9 +37,11 @@ import {
 } from "../settings/providerComposition";
 import { substanceModelsFromState } from "../settings/toneRole";
 import { usePersistedState } from "../state/usePersistedState";
+import { wordsOnly } from "./useWorkspaceStale";
 import { deriveRunPanelState, type RunPanelModel } from "./runPanelModel";
 import { mintRunConfirmation } from "./runConfirmation";
 import { followAbort, type RunExecution, type RunOutcome } from "./runExecution";
+import { runFailure } from "./runFailure";
 import { coordinateRecheck } from "./recheck/recheckCoordinator";
 import type { SessionGrant } from "./recheck/sessionGrant";
 import type { NoteWithSentence } from "../../analysis/consistency/contracts/request";
@@ -78,6 +81,8 @@ export interface WorkspaceSubstanceRun {
   cancelled: boolean;
   message: string | null;
   notice: string | null;
+  /** The words of the document are no longer those the last review read. */
+  stale: boolean;
   allow: () => void;
   send: () => void;
   /** Send again within the grant the last Send gave; otherwise ask for Send. */
@@ -112,6 +117,7 @@ export function useWorkspaceSubstanceRun({
   const [notice, setNotice] = useState<string | null>(null);
   const [extractionCache] = useState<ExtractionCache>(() => createExtractionCache());
   const [decisionCache] = useState(() => createDecisionCache());
+  const [textRead, setTextRead] = useState<string | null>(null);
   const grantRef = useRef<SessionGrant | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const documentIdentityRef = useRef<string | null>(null);
@@ -148,6 +154,7 @@ export function useWorkspaceSubstanceRun({
     setCancelled(false);
     setMessage(null);
     setNotice(CONSENT_REVOKED_NOTICE);
+    setTextRead(null);
     onResultRef.current(null);
   };
 
@@ -171,7 +178,7 @@ export function useWorkspaceSubstanceRun({
       try {
         const snapshot = await getStructuredSnapshot();
         if (!active) return;
-        const identity = snapshot.documentId ?? snapshot.contentHash;
+        const identity = openDocumentId(snapshot);
         if (documentIdentityRef.current !== null && documentIdentityRef.current !== identity) {
           clearCaches();
         }
@@ -238,7 +245,7 @@ export function useWorkspaceSubstanceRun({
        */
       const snapshot = execution?.snapshot ?? (await getStructuredSnapshot());
       if (runIdRef.current !== runId) return { status: "cancelled" };
-      const identity = snapshot.documentId ?? snapshot.contentHash;
+      const identity = openDocumentId(snapshot);
       if (documentIdentityRef.current !== null && documentIdentityRef.current !== identity) {
         clearCaches();
       }
@@ -298,11 +305,12 @@ export function useWorkspaceSubstanceRun({
       }
       grantRef.current = { documentId: identity, provider: providerName, model: modelName };
       onResultRef.current(report);
+      setTextRead(wordsOnly(snapshot.nodes));
       setRunDocument(null);
       return { status: "complete", report };
     } catch (error: unknown) {
       if (runIdRef.current !== runId) return { status: "cancelled" };
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = runFailure(error);
       if (controller.signal.aborted) {
         setNotice(CANCELLED_RUN_NOTICE);
       } else {
@@ -330,7 +338,7 @@ export function useWorkspaceSubstanceRun({
     const outcome = await coordinateRecheck({
       grant: grantRef.current,
       request: {
-        documentId: snapshot.documentId ?? snapshot.contentHash,
+        documentId: openDocumentId(snapshot),
         provider: generalProviderNameFromState(state),
         model: generalModelFromState(state) ?? "",
       },
@@ -342,6 +350,10 @@ export function useWorkspaceSubstanceRun({
     if (outcome.status === "needs-send") setMessage(outcome.reason);
   }
 
+  const stale = useMemo(
+    () => textRead !== null && live !== null && wordsOnly(live.blocks) !== textRead,
+    [textRead, live],
+  );
   const words = useMemo(
     () =>
       runDocument === null || live === null
@@ -366,6 +378,7 @@ export function useWorkspaceSubstanceRun({
     cancelled,
     message,
     notice,
+    stale,
     allow,
     send: () => {
       if (runDocument !== null) void send();

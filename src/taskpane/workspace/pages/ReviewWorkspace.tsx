@@ -114,7 +114,7 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
     onLeave: () => closeRef.current(),
   });
   /* A change to the document means the other reviews of it may be out of date. */
-  const report = navigation.report;
+  const { report, open: openItem, undo } = navigation;
   const { refresh } = style;
   const { check } = stale;
   const onOutcome = useCallback<ReportOutcome>(
@@ -148,6 +148,7 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
   const { sheets, links } = useReportSheets(stale, consistencyResult, store, navigation, {
     onOutcome,
     onConnect: props.onOpenSettings,
+    rescan: style.rescan,
   });
   const { select, substance, tone, toneReplacement, writing } = queues;
   closeRef.current = queues.closePanels;
@@ -166,7 +167,6 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
     );
     if (fix !== undefined) actions.current.select(key, fix);
   }, []);
-  const { open: openItem, undo } = navigation;
   const openRef = useRef(openItem);
   openRef.current = openItem;
   const open = useCallback((key: string) => openRef.current(key), []);
@@ -176,6 +176,7 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
   /* From a sheet, only that finding's engine may send text again. */
   function recheck(engine?: EngineId, edited?: boolean): void {
     stale.recheck();
+    if (engine === undefined && area.substance.stale) area.substance.recheck();
     if (engine !== undefined && engine !== "tone") return;
     if ((edited === true || area.tone.stale) && toneResult !== null) area.tone.recheck(toneResult);
   }
@@ -199,13 +200,12 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
   const sheetOpen = openEntry !== undefined || navigation.sheet !== null;
 
   const finishedAt = latest(props.styleScan?.scan?.at, aiRun?.at);
-  const toneStale = area.tone.stale;
   usePublishedSummary(
     {
       openCounts,
       scanning: style.status === "scanning",
       running: area.running,
-      stale: stale.staleCount > 0 || toneStale,
+      stale: stale.staleCount > 0 || area.stale,
       styleError: style.status === "error" ? (style.error ?? "") : null,
       finishedAt,
       sheetOpen,
@@ -309,7 +309,7 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
               trackedProblem,
               turnOnTracked,
               staleCount: stale.staleCount,
-              toneStale,
+              aiStale: area.stale,
               recheck: () => recheck(),
               limited,
               showChecked: () => navigation.openSheet("checked"),
@@ -337,9 +337,9 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
           <div className={styles.links}>
             {minor.length > 0 ? link("minor", minor.length) : null}
             {lens !== "style" && explained.length > 0 ? link("explained", explained.length) : null}
-            {lens === "all" || lens === "substance"
-              ? links.map(({ kind, count }) => link(kind, count))
-              : null}
+            {links
+              .filter((entry) => lens === "all" || entry.lens === lens)
+              .map(({ kind, count }) => link(kind, count))}
             {(lens === "all" || lens === "style") && styleRows.length > 0 ? link("style") : null}
             {link("checked")}
           </div>

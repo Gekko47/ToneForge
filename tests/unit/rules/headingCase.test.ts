@@ -8,12 +8,10 @@
  * This is the third instance of that failure mode (after ND-13 and
  * `preferredExpanded`) and the reason ADR-0111 exists.
  *
- * **What these tests are really pinning.** Three conventions with three
- * different correction stories. `upper` and `title` are correctable — raising or
- * capping one letter inside a word cannot change which word it is. `sentence` is
- * not, because lower-casing a word the profile has not listed as a proper noun may
- * destroy one. A rule that offered the correction anyway would be offering to
- * delete a capital the author put there on purpose.
+ * **What these tests pin.** One finding for each heading, over the words that differ.
+ * `upper` and `title` are always correctable, because raising a letter cannot change
+ * which word it is. `sentence` is correctable only where the document's own prose writes
+ * the words small, because lowering a capital may take it from a name.
  */
 
 import { describe, expect, it } from "vitest";
@@ -91,25 +89,16 @@ describe("upper-case headings", () => {
   const upper = (text: string) =>
     headingFindings(text, { headingCase: "upper" }, styles([[0, "Heading 1"]]));
 
-  it("reports every lower-case letter and offers to raise it", () => {
+  it("reports the heading once, with the words as they should read", () => {
     const findings = upper("Annual Report");
 
-    expect(findings.map((finding) => finding.actual)).toEqual([
-      "n",
-      "n",
-      "u",
-      "a",
-      "l",
-      "e",
-      "p",
-      "o",
-      "r",
-      "t",
-    ]);
+    expect(findings).toHaveLength(1);
     expect(findings[0]).toMatchObject({
       category: HEADING_CASE,
       severity: "warning",
-      expected: "N",
+      actual: "Annual Report",
+      expected: "ANNUAL REPORT",
+      range: { start: 0, end: 13 },
       deterministic: {
         profilePath: "language.capitalisation.headingCase",
         correctionAvailable: true,
@@ -117,32 +106,13 @@ describe("upper-case headings", () => {
     });
   });
 
-  it("gives each occurrence its own offset rather than repeating the first", () => {
-    // "Annual" has two lower-case n's at different offsets. A `indexOf` walk would
-    // report the second at the first one's position, and the user would be sent to
-    // the wrong character twice.
-    expect(upper("Annual").map((finding) => finding.range.start)).toEqual([1, 2, 3, 4, 5]);
-  });
-
   it("says nothing about a heading already in upper case", () => {
     expect(upper("ANNUAL REPORT")).toEqual([]);
   });
 
   it("leaves digits and punctuation alone", () => {
-    // The 2, 0, 2, 6 and the colon are not letters, and an upper-case rule that
-    // rewrote a digit would be corrupting a figure.
-    expect(upper("Report 2026: A Review").map((finding) => finding.actual)).toEqual([
-      "e",
-      "p",
-      "o",
-      "r",
-      "t",
-      "e",
-      "v",
-      "i",
-      "e",
-      "w",
-    ]);
+    // An upper-case rule that rewrote a digit would be corrupting a figure.
+    expect(upper("Report 2026: A Review")[0]?.expected).toBe("REPORT 2026: A REVIEW");
   });
 
   it("declares no batch key, because each occurrence wants a different correction", () => {
@@ -161,9 +131,9 @@ describe("title-case headings", () => {
 
     expect(findings).toHaveLength(1);
     expect(findings[0]).toMatchObject({
-      actual: "l",
-      expected: "L",
-      range: { start: 9, end: 10 },
+      actual: "lake",
+      expected: "Lake",
+      range: { start: 9, end: 13 },
       deterministic: { correctionAvailable: true },
     });
   });
@@ -188,7 +158,7 @@ describe("title-case headings", () => {
     // Only the word the colon introduces. Excusing everything after it would let
     // a heading in any case at all hide behind one colon.
     expect(title("Annual Report: The Swan Lake")).toEqual([]);
-    expect(title("Annual Report: The swan lake")).toHaveLength(2);
+    expect(title("Annual Report: The swan lake")[0]?.expected).toBe("Swan Lake");
   });
 
   it("does not report a minor word that has been over-capitalised", () => {
@@ -214,17 +184,39 @@ describe("sentence-case headings", () => {
       styles([[0, "Heading 1"]]),
     );
 
-  it("reports every later word that is capitalised, with no correction", () => {
+  it("reports later words that are capitalised, with no correction where one may be a name", () => {
     const findings = sentence("The Swan Lake Report");
 
-    // "Swan" is included: it is not the first word, it is not an acronym, and the
-    // profile has not said it is a proper noun. Under sentence case it is wrong.
-    expect(findings.map((finding) => finding.actual)).toEqual(["S", "L", "R"]);
+    expect(findings.map((finding) => finding.actual)).toEqual(["Swan Lake Report"]);
     expect(findings[0]).toMatchObject({
       category: HEADING_CASE,
       expected: "",
       deterministic: { correctionAvailable: false },
     });
+  });
+
+  it("offers the heading in sentence case when the report's own prose writes the words small", () => {
+    const text = "Planned Completion Of Works\nThe planned completion of the works moved.";
+    const [finding] = headingFindings(
+      text,
+      { headingCase: "sentence" },
+      styles([
+        [0, "Heading 1"],
+        [28, "Normal"],
+      ]),
+    );
+
+    expect(finding).toMatchObject({
+      actual: "Completion Of Works",
+      expected: "completion of works",
+      deterministic: { correctionAvailable: true },
+    });
+  });
+
+  it("keeps every word of a listed name", () => {
+    expect(sentence("Role of the Project Manager", { properNouns: ["Project Manager"] })).toEqual(
+      [],
+    );
   });
 
   it("leaves the first word alone", () => {
@@ -280,9 +272,10 @@ describe("headings are recognised by their paragraph style", () => {
     );
 
     // Nothing from the body paragraph, and the second heading's offsets are
-    // absolute — they are what "Go to item" seeks in the document.
-    expect(findings.map((finding) => finding.range.start)).toEqual([
-      0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 34, 35, 36, 37, 38, 39, 40, 42, 43, 44, 45, 46, 47, 48,
+    // absolute: they are what "Go to item" seeks in the document.
+    expect(findings.map(({ range }) => [range.start, range.end])).toEqual([
+      [0, 13],
+      [34, 49],
     ]);
   });
 
@@ -293,9 +286,7 @@ describe("headings are recognised by their paragraph style", () => {
       styles([[10, "Heading 1"]]),
     );
 
-    expect(findings.map((finding) => finding.range.start)).toEqual([
-      11, 12, 13, 14, 15, 18, 19, 20, 21, 22,
-    ]);
+    expect(findings.map(({ range }) => [range.start, range.end])).toEqual([[10, 23]]);
   });
 
   it("skips a heading paragraph that holds nothing", () => {

@@ -25,18 +25,18 @@
  * Boundary rule: this module may import `core/domain` and `shared/utils` only.
  */
 
-import { v4 as uuidv4 } from "uuid";
 import type { Finding, Range, Severity } from "../core/domain/Finding";
-import type {
-  CapitalisationProfile,
-  DateShapeId,
-  LanguageConventionProfile,
-  TerminologyRule,
-} from "../core/domain/StyleProfile";
-import { DATE_SHAPE_LABELS, LOCALE_DATE_SHAPES } from "../core/domain/StyleProfile";
+import type { LanguageConventionProfile, TerminologyRule } from "../core/domain/StyleProfile";
 import { isIdentifierRangeContext, isWordedRange } from "../shared/utils/rangeContext";
-import { isColumnSymbol, mayBeDate, unpairedMarks } from "../shared/utils/marks";
-import { MONTH_NAMES, monthNumber } from "../shared/utils/text";
+import { isColumnSymbol, unpairedMarks } from "../shared/utils/marks";
+import { findCurrencyForm } from "./currencyForm";
+import { findDateIssues } from "./dates";
+import { findFiguresToSpell } from "./figuresToSpell";
+import { checkHeadingCase, headingParagraphs, withinRange } from "./headingCase";
+import { gapsBefore, makeFinding } from "./languageFinding";
+
+export { findDateIssues };
+
 /** A heading, used to resolve a rule scoped to one section. */
 export interface SectionMark {
   /** The offset the heading's own text starts at. */
@@ -154,119 +154,6 @@ function overlaps(left: MatchRange, right: Range): boolean {
 
 function makeRange(range: MatchRange): Range {
   return { start: range.start, end: range.end, unit: "character" };
-}
-
-/** A gap measured between two offsets. */
-export interface MeasuredGap {
-  /** The offset just after the preceding digit. */
-  readonly start: number;
-  /** The offset of the marker that follows the gap. */
-  readonly end: number;
-}
-
-/**
- * Every place a digit run is followed by an optional gap and then a marker.
- *
- * Scanned by walking back from the marker rather than matched with a lookaround,
- * and that is deliberate. A pattern like `(?<=\d)(?<gap>[ \t]*)(?=[A-Za-z])` is
- * *zero-width* whenever the gap is empty — the whole match consumes nothing —
- * and a zero-width match is exactly the case where the captured group is least
- * dependable. All three spacing rules need the gap, so the marker is located by
- * a pattern that always consumes something and the gap is measured from it.
- */
-function gapsBefore(
-  text: string,
-  marker: RegExp,
-  /** What may legitimately precede the gap. */
-  precededBy: RegExp = /\d/u,
-): MeasuredGap[] {
-  const gaps: MeasuredGap[] = [];
-  [...text.matchAll(marker)].forEach((match) => {
-    const markerStart = match.index;
-    if (markerStart === undefined) return;
-    let start = markerStart;
-    while (start > 0 && /[ \t]/.test(text[start - 1] ?? "")) start -= 1;
-    // A gap only counts as *spacing* when something meaningful precedes it.
-    // Without this the space in "the NHS responded" would be reported as a
-    // unit needing one. The predecessor is a parameter because a currency gap
-    // follows a symbol, not a digit — a default of digit-only silently made
-    // the currency rule unreachable.
-    if (start === 0 || !precededBy.test(text[start - 1] ?? "")) return;
-    gaps.push({ start, end: markerStart });
-  });
-  return gaps;
-}
-
-/**
- * Build a finding.
- *
- * `deterministic` carries the provenance spec §12 requires: which profile field
- * produced the finding, what was found, what was expected, and — critically —
- * whether a correction is actually available. A rule that finds a deviation it
- * cannot fix must say so, or the review UI offers an "Approve" for something
- * Apply will refuse.
- *
- * `safeBatchKey` is set only where every occurrence carrying the same key wants
- * the same correction. Spec §13 permits batch approval on that basis and no
- * other, so a key left off is a group that must be approved one at a time.
- *
- * `occurrenceGroupKey` is the batch key when there is one, and the profile path
- * and expected value otherwise. Grouping on the category alone would put
- * `01/02/2026` and an ambiguous currency figure in one bucket, and the group's
- * `expected` values would then differ — so the group would refuse batch approval
- * for the wrong reason, and the UI would show a mixed bucket under one heading.
- */
-function makeFinding(params: {
-  category: string;
-  ruleId: string;
-  profilePath: string;
-  range: Range;
-  message: string;
-  severity: Severity;
-  actual: string;
-  expected: string;
-  correctionAvailable: boolean;
-  safeBatchKey?: string;
-  /**
-   * Why no correction is offered, when `correctionAvailable` is false (C3, G4).
-   *
-   * A reported-only finding that says nothing about *why* reads as a tool that
-   * gave up. The reason names the true cause — the register shift, the absent
-   * mapping, the field-order guess — rather than a host limitation, which is a
-   * different fact about a different thing.
-   */
-  correctionReason?: string;
-}): Finding {
-  return {
-    id: uuidv4(),
-    kind: "deterministic",
-    category: params.category,
-    range: params.range,
-    message: params.message,
-    severity: params.severity,
-    evidence: params.actual,
-    confidence: 1,
-    ruleId: params.ruleId,
-    nodeIds: [],
-    source: "deterministic",
-    risk: "none",
-    reversible: true,
-    status: "new",
-    actual: params.actual,
-    expected: params.expected,
-    precondition: { kind: "text", expectedText: params.actual },
-    deterministic: {
-      profilePath: params.profilePath,
-      actual: params.actual,
-      expected: params.expected,
-      occurrenceGroupKey: params.safeBatchKey ?? `${params.profilePath}|${params.expected}`,
-      correctionAvailable: params.correctionAvailable,
-      ...(params.correctionReason === undefined
-        ? {}
-        : { correctionReason: params.correctionReason }),
-      ...(params.safeBatchKey === undefined ? {} : { safeBatchKey: params.safeBatchKey }),
-    },
-  };
 }
 
 function severityOf(rule: TerminologyRule): Severity {
@@ -521,223 +408,30 @@ export function findTerminologyIssues(options: LanguageCheckOptions): Finding[] 
   );
 }
 
-/**
- * The paragraph style names that mark a paragraph as a heading.
- *
- * Matched on the name because that is all the reader gives us, and a localized
- * Word reports "Überschrift 1" where an English one says "Heading 1". The
- * consequence is that this rule is **silent on a non-English host**, which is the
- * safe direction: a heading-case check that cannot tell a heading from a body
- * paragraph must not guess. Stated here rather than discovered by a German user
- * reporting that ToneForge finds nothing.
- */
-const HEADING_STYLE = /^(heading|title|subtitle)\b/iu;
+/** Words before a noun that speak of any such person and not of the one the house names. */
+const ANY_ONE =
+  /(?<![\p{L}\p{N}])(?:an?|any|another|each|every|no|other|some|such an?)[ \u00a0]+$/iu;
 
-/**
- * The words left lower case inside a title-case heading.
- *
- * The usual English rule, and a house can overrule it by listing a word in
- * `properNouns` — which is checked first, so a house that capitalises "The" in
- * "The Sun Report" wins over this list.
- */
-const TITLE_CASE_MINOR_WORDS: ReadonlySet<string> = new Set([
-  "a",
-  "an",
-  "and",
-  "as",
-  "at",
-  "but",
-  "by",
-  "for",
-  "from",
-  "in",
-  "into",
-  "nor",
-  "of",
-  "off",
-  "on",
-  "onto",
-  "or",
-  "over",
-  "per",
-  "so",
-  "the",
-  "to",
-  "up",
-  "via",
-  "with",
-  "yet",
-]);
-
-/**
- * Every paragraph the reader has told us is a heading, as a span.
- *
- * `styleByStart` is keyed by paragraph start, so the paragraphs are the gaps
- * between consecutive keys — the same reconstruction `styleAt` relies on when it
- * resolves an arbitrary offset. An absent or empty map names no paragraph, and
- * the honest answer to "which paragraphs are headings" on such a scan is none.
- */
-function headingParagraphs(
-  text: string,
-  styleByStart: ReadonlyMap<number, string> | undefined,
-): MatchRange[] {
-  if (styleByStart === undefined || styleByStart.size === 0) return [];
-  const starts = [...styleByStart.keys()].sort((left, right) => left - right);
-  const heads: MatchRange[] = [];
-  starts.forEach((start, index) => {
-    const style = styleByStart.get(start);
-    if (style === undefined || !HEADING_STYLE.test(style.trim())) return;
-    const next = starts[index + 1];
-    const end = next === undefined ? text.length : next;
-    if (end > start) heads.push({ start, end });
-  });
-  return heads;
+function inLongerName(text: string, { start, end }: MatchRange): boolean {
+  const before = /(?<![.!?]\s*)\b(\p{Lu}[\p{L}’'-]*)[ \u00a0]$/u.exec(text.slice(0, start))?.[1];
+  const named =
+    before !== undefined && !/^(?:The|An?|This|That|Each|Any|Every|No|Our|My)$/u.test(before);
+  return named || /^[ \u00a0]\p{Lu}\p{Ll}/u.test(text.slice(end, end + 3));
 }
 
-/**
- * Whether an offset falls inside any of the given spans.
- *
- * Gives a heading paragraph precedence over the prohibited-capital list (E3,
- * GA-7): a heading's words are capitalised by the heading convention, so a
- * mid-heading capital is that convention at work, not a common noun wrongly
- * capitalised.
- */
-function withinRange(offset: number, ranges: readonly MatchRange[]): boolean {
-  return ranges.some((range) => offset >= range.start && offset < range.end);
+function isAnyOne(text: string, start: number): boolean {
+  return ANY_ONE.test(text.slice(Math.max(0, start - 12), start));
 }
 
-/**
- * `capitalisation.headingCase` — the convention this house writes headings in.
- *
- * This field was declared in the schema, named in `language/capitalisation`'s
- * `profilePaths`, and read by nothing. The registry therefore reported it as
- * wired, which is the same defect class as ND-13 under a third field name.
- *
- * **What each convention reports.**
- *
- * - `upper` — every lower-case letter in the heading. Correctable: upper-casing
- *   one letter inside a word cannot change which word it is.
- * - `title` — a word that should open with a capital and does not. Correctable
- *   for the same reason. The *reverse* — a capitalised word that should be a
- *   lower-case "of" — is deliberately **not** corrected: lower-casing a word the
- *   profile has not listed as a proper noun may destroy one.
- * - `sentence` — a word capitalised where only the first should be. Reported
- *   with no correction, for the same reason, and with all-upper-case words
- *   skipped: an acronym in a heading is not a capitalisation error, and flagging
- *   one would make the rule cry wolf on every document that names a product.
- */
-function checkHeadingCase(
-  text: string,
-  rules: CapitalisationProfile,
-  headingRanges: readonly MatchRange[],
-): Finding[] {
-  // `undefined` means the house has not chosen a heading convention, which is a
-  // different answer from "sentence case" — and is the reason the field is
-  // optional rather than defaulting.
-  const wanted = rules.headingCase;
-  if (wanted === undefined) return [];
-
-  const findings: Finding[] = [];
-  const properNouns = new Set(rules.properNouns.map((noun) => noun.trim().toLowerCase()));
-
-  const headingFinding = (
-    offset: number,
-    character: string,
-    expected: string,
-    correctionAvailable: boolean,
-    message: string,
-  ): void => {
-    findings.push(
-      makeFinding({
-        category: "language.capitalisation.headingCase",
-        ruleId: "language/capitalisation",
-        profilePath: "language.capitalisation.headingCase",
-        range: { start: offset, end: offset + character.length, unit: "character" },
-        message,
-        severity: "warning",
-        actual: character,
-        expected,
-        correctionAvailable,
-        ...(correctionAvailable
-          ? {}
-          : {
-              correctionReason:
-                "Lower-casing a capitalised word risks deleting a proper noun the profile does not list.",
-            }),
-        // No batch key: each finding wants a different correction, and a key is a
-        // claim that every occurrence under it wants the same edit.
-      }),
-    );
-  };
-
-  headingRanges.forEach((paragraph) => {
-    const raw = text.slice(paragraph.start, paragraph.end);
-    const body = raw.trim();
-    if (body.length === 0) return;
-    const bodyStart = paragraph.start + (raw.length - raw.trimStart().length);
-
-    if (wanted === "upper") {
-      // Walked with a running code-unit cursor rather than `indexOf`, because a
-      // heading may contain the same letter twice and `indexOf` would report both
-      // occurrences at the first one's offset.
-      let cursor = bodyStart;
-      for (const character of body) {
-        if (character === character.toLowerCase() && character !== character.toUpperCase()) {
-          headingFinding(
-            cursor,
-            character,
-            character.toUpperCase(),
-            true,
-            "A heading is written in upper case in this house",
-          );
-        }
-        cursor += character.length;
-      }
-      return;
-    }
-
-    let colonAt = body.indexOf(":");
-    for (const match of body.matchAll(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)) {
-      const word = match[0];
-      const at = match.index ?? 0;
-      const lower = word.toLowerCase();
-      const first = word[0];
-      if (first === undefined) continue;
-      // A word is capitalised after a colon in every title-case style in use, and
-      // a subtitle introduced by one is not an error.
-      const afterColon = colonAt !== -1 && colonAt < at;
-      if (afterColon) colonAt = -1;
-      const isFirstWord = at === 0;
-      const isAcronym = word === word.toUpperCase();
-      const isLower = first === first.toLowerCase() && first !== first.toUpperCase();
-
-      if (wanted === "title" && isLower) {
-        if (isFirstWord || afterColon || properNouns.has(lower)) continue;
-        if (TITLE_CASE_MINOR_WORDS.has(lower)) continue;
-        headingFinding(
-          bodyStart + at,
-          first,
-          first.toUpperCase(),
-          true,
-          "A heading is written in title case in this house",
-        );
-        continue;
-      }
-
-      if (wanted === "sentence" && !isLower && !isAcronym) {
-        if (isFirstWord || afterColon || properNouns.has(lower)) continue;
-        headingFinding(
-          bodyStart + at,
-          first,
-          "",
-          false,
-          "A heading is written in sentence case, so only its first word is capitalised",
-        );
-      }
-    }
-  });
-
-  return findings;
+/** The house's own form, or that form in a line set wholly in capitals. */
+function isWrittenAs(text: string, start: number, found: string, term: string): boolean {
+  if (found === term) return true;
+  // A term listed in lower case still opens a sentence with a capital.
+  if (found[0] === found[0]?.toUpperCase() && found.slice(1) === term.slice(1)) return true;
+  if (found !== found.toUpperCase()) return false;
+  const line = /[^\r\n\t]*$/u.exec(text.slice(0, start))?.[0] ?? "";
+  const rest = /^[^\r\n\t]*/u.exec(text.slice(start + found.length))?.[0] ?? "";
+  return !/\p{Ll}/u.test(line + rest);
 }
 
 /**
@@ -773,8 +467,8 @@ export function findCapitalisationIssues(options: LanguageCheckOptions): Finding
     // case-sensitive match would never see it.
     findMatches(text, termPattern(term, true, false)).forEach((range) => {
       const found = text.slice(range.start, range.end);
-      const first = found[0];
-      if (first === undefined || first === first.toUpperCase()) return;
+      // "A contractor from another project" is not the Contractor.
+      if (isAnyOne(text, range.start) || isWrittenAs(text, range.start, found, term)) return;
       findings.push(
         makeFinding({
           category: "language.capitalisation.properNoun",
@@ -784,7 +478,7 @@ export function findCapitalisationIssues(options: LanguageCheckOptions): Finding
           message: `“${term}” is a proper noun and takes a capital letter`,
           severity: "warning",
           actual: found,
-          expected: matchCasing(found, term),
+          expected: term,
           correctionAvailable: true,
           safeBatchKey: `properNoun:${term}`,
         }),
@@ -809,6 +503,8 @@ export function findCapitalisationIssues(options: LanguageCheckOptions): Finding
        * heading is skipped here, as a sentence-opening capital already is.
        */
       if (withinRange(range.start, headingRanges)) return;
+      // "the Harbour Engineer" is a name, whatever the house writes for "the engineer".
+      if (inLongerName(text, range)) return;
       /*
        * A capital that opens a sentence is the rule, not a violation of it.
        *
@@ -914,12 +610,15 @@ export function findAbbreviationIssues(options: LanguageCheckOptions): Finding[]
     Object.keys(abbreviations.approved).forEach((short) => {
       const expansion = abbreviations.approved[short];
       if (expansion === undefined) return;
-      const matches = findMatches(text, termPattern(short, true, false));
-      const first = matches[0];
+      // "EOT2" is a use of "EOT" too.
+      const uses = new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRegExp(short)}(?![\\p{L}_])`, "giu");
+      const first = findMatches(text, uses)[0];
       // No occurrence is not a deviation, and one already preceded by its
       // expansion is compliant.
       if (first === undefined) return;
       if (text.slice(0, first.start).toLowerCase().includes(expansion.toLowerCase())) return;
+      // "extension of time (EOT) 2" is not how anyone writes it, so its words are the author's.
+      const numbered = /^[ \u00a0]?\d/u.test(text.slice(first.end));
       findings.push(
         makeFinding({
           category: "language.abbreviation.firstUse",
@@ -929,8 +628,14 @@ export function findAbbreviationIssues(options: LanguageCheckOptions): Finding[]
           message: `Expand “${short}” to “${expansion}” on first use`,
           severity: "warning",
           actual: text.slice(first.start, first.end),
-          expected: `${expansion} (${short})`,
-          correctionAvailable: true,
+          expected: numbered ? "" : `${expansion} (${short})`,
+          correctionAvailable: !numbered,
+          ...(numbered
+            ? {
+                correctionReason:
+                  "A number follows the short form, so write the full words in Word where they read best.",
+              }
+            : {}),
           safeBatchKey: `abbrevFirstUse:${short}`,
         }),
       );
@@ -1117,43 +822,8 @@ export function findNumberIssues(options: LanguageCheckOptions): Finding[] {
     );
   });
 
-  /*
-   * Reported, never corrected. See the function's own note.
-   *
-   * The numeral must be a whole number standing alone. The old lookarounds only
-   * excluded *letters*, so `2026` matched as `202` and `3.50` matched as both
-   * `3` and `50`: the rule reported "spell out 202" against a year, and offered
-   * the same remedy for the integer and the fractional part of one figure. A
-   * digit or a numeric separator on either side means the numeral is part of a
-   * longer number, and this rule has no correction for that anyway — rewriting
-   * `3.50` as "three point five zero" is a change of register, not a spelling.
-   */
-  const threshold = numbers.numberWordThreshold;
-  if (threshold !== null) {
-    [...text.matchAll(/(?<![\p{L}\d.,])\d{1,3}(?![\p{L}\d.,])/gu)].forEach((match) => {
-      const value = Number(match[0]);
-      if (!Number.isFinite(value) || value > threshold) return;
-      const start = match.index;
-      if (start === undefined) return;
-      findings.push(
-        makeFinding({
-          category: "language.number.spelling",
-          ruleId: "language/numbers",
-          profilePath: "language.numbers.numberWordThreshold",
-          range: { start, end: start + match[0].length, unit: "character" },
-          message: `Numbers at or below ${threshold} are spelled out in this style`,
-          severity: "warning",
-          actual: match[0],
-          expected: "",
-          // Spelling out a numeral rewrites the author's prose. Reporting it
-          // without a correction is the honest answer: the user decides.
-          correctionAvailable: false,
-          correctionReason:
-            "Spelling a numeral out rewrites the author's prose, which the tool must not do for them.",
-        }),
-      );
-    });
-  }
+  findings.push(...findFiguresToSpell(text, numbers.numberWordThreshold));
+
   /*
    * Range style.
    *
@@ -1318,235 +988,6 @@ export function findNumberIssues(options: LanguageCheckOptions): Finding[] {
 }
 
 /**
- * Name the shape a written date has.
- *
- * **`dmy` and `mdy` are separated here, and this is what makes the locale
- * enforceable.** Both describe `05/03/2026`, and the tool cannot tell which day
- * the author meant — but it *can* tell which order the house wrote the fields in
- * when the first field exceeds 12. `25/12/2026` has no valid month-first reading, so
- * it is day-first by construction; `05/03/2026` could be either, and stays
- * `numeric`.
- *
- * So the locale's default is not applied by guessing at the ambiguous case. It
- * silences the *unambiguous* wrong-order case, and leaves the ambiguous one to the
- * existing `requireUnambiguous` refusal. A locale that tried to resolve `05/03/2026`
- * by convention would be the tool deciding what day a date names — precisely what
- * the rule's own comment says it must not do.
- */
-function describeDateShape(found: string): string {
-  if (/^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}$/u.test(found)) return "year-first";
-  if (/^\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}$/u.test(found)) return "day-month-year";
-  const numeric = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/u.exec(found);
-  if (numeric) {
-    const first = Number(numeric[1]);
-    const second = Number(numeric[2]);
-    // A first field above 12 cannot be a month, so the order is day-first.
-    if (first > 12) return "dmy";
-    // A second field above 12 cannot be a day, so the order is month-first.
-    if (second > 12) return "mdy";
-    // Both fields are valid as either. Reporting a shape here would be a guess.
-    return "numeric";
-  }
-  return "unrecognised";
-}
-
-/**
- * Name a shape for a message.
- *
- * `DATE_SHAPE_LABELS` is the same table the date editor offers, so the sentence a
- * finding is reported with and the choice a user makes in the editor come from one
- * list. An id outside it — `unrecognised`, or a profile written before this table
- * existed — is echoed rather than dropped, because silently naming it "numerically"
- * would misdescribe what the rule actually found.
- */
-function describeShape(id: string): string {
-  return DATE_SHAPE_LABELS[id as DateShapeId] ?? id;
-}
-
-/** The fields a recognised date names, and the separator it wrote between them. */
-interface DateParts {
-  day: number;
-  month: number;
-  year: string;
-  separator: string;
-}
-
-/**
- * Read the day, month and year out of a date whose field order is known.
- *
- * The `shape` was already decided by `describeDateShape`, so this does not
- * re-derive it: `dmy` and `mdy` differ only in which captured field is the day,
- * and `numeric` — both fields valid as either — has no order to read and returns
- * null.
- */
-function parseDateParts(found: string, shape: string): DateParts | null {
-  if (shape === "year-first") {
-    const match = /^(\d{4})([-/.])(\d{1,2})[-/.](\d{1,2})$/u.exec(found);
-    if (match === null) return null;
-    return {
-      year: match[1] ?? "",
-      month: Number(match[3]),
-      day: Number(match[4]),
-      separator: match[2] ?? "-",
-    };
-  }
-  if (shape === "dmy" || shape === "mdy") {
-    const match = /^(\d{1,2})([-/.])(\d{1,2})[-/.](\d{2,4})$/u.exec(found);
-    if (match === null) return null;
-    const first = Number(match[1]);
-    const second = Number(match[3]);
-    return {
-      day: shape === "dmy" ? first : second,
-      month: shape === "dmy" ? second : first,
-      year: match[4] ?? "",
-      separator: match[2] ?? "/",
-    };
-  }
-  if (shape === "day-month-year") {
-    const match = /^(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{4})$/u.exec(found);
-    if (match === null) return null;
-    const month = monthNumber(match[2] ?? "");
-    if (month === null) return null;
-    // A spelled date carries no separator of its own; a numeric target falls
-    // back to the commonest one rather than inventing a hyphen the source never
-    // used.
-    return { day: Number(match[1]), month, year: match[3] ?? "", separator: "/" };
-  }
-  return null;
-}
-
-/**
- * Rewrite a field-ordered date into the shape the house prefers (C6, G6).
- *
- * Returns null where the field order is not known — the `numeric` shape, which
- * is the one case where reordering the fields would be the tool deciding which
- * day the date names. That null is what keeps a `language.date.format` finding
- * report-only exactly when it should be, without the caller re-deciding.
- *
- * The source's separator and year width are preserved: a house that wrote
- * `25/12/26` is answered with a rearrangement, not with a four-digit year or a
- * new separator it never used. `day-month-year` is the one shape that spells the
- * month, because naming it is what that shape means.
- */
-function formatDateShape(found: string, shape: string, targetId: string): string | null {
-  const parts = parseDateParts(found, shape);
-  if (parts === null) return null;
-  const dd = String(parts.day).padStart(2, "0");
-  const mm = String(parts.month).padStart(2, "0");
-  switch (targetId) {
-    case "year-first":
-      return `${parts.year}${parts.separator}${mm}${parts.separator}${dd}`;
-    case "dmy":
-      return `${dd}${parts.separator}${mm}${parts.separator}${parts.year}`;
-    case "mdy":
-      return `${mm}${parts.separator}${dd}${parts.separator}${parts.year}`;
-    case "day-month-year": {
-      const name = MONTH_NAMES[parts.month - 1];
-      return name === undefined ? null : `${parts.day} ${name} ${parts.year}`;
-    }
-    default:
-      return null;
-  }
-}
-
-/**
- * Spec §4.2 dates.
- *
- * Reports the *shape* it recognised against the shape the profile prefers. It
- * never resolves which day a period refers to and never compares two dates —
- * that is Semantic Review's job, and a deterministic answer would be a guess.
- */
-export function findDateIssues(options: LanguageCheckOptions): Finding[] {
-  const { text, rules } = options;
-  if (text.length === 0) return [];
-  const findings: Finding[] = [];
-  const dates = rules.dates;
-  const declared = dates.formats.find((format) => format.preferred);
-
-  /*
-   * The locale's default shape, and only as a fallback (D5).
-   *
-   * An explicit `preferred` format always wins — a house that writes `31/05/2026`
-   * under an `en-GB` default has made its own choice, and overruling it with the
-   * locale beside it would be the tool deciding the house's conventions for it.
-   *
-   * With no declared preference the locale supplies one. That is the change that
-   * makes `locale` enforced rather than decorative: before this, selecting a
-   * locale changed nothing at all, because `requireUnambiguous` alone cannot tell
-   * a month-first date from a day-first one — only the *preferred shape* can.
-   *
-   * The reported `profilePath` is the one that actually produced the
-   * comparison, so a finding says which setting the user should change to
-   * silence it.
-   */
-  const fallback = LOCALE_DATE_SHAPES[rules.locale];
-  const preferred = declared ?? { id: fallback.id, format: fallback.format, preferred: true };
-  const preferredPath = declared ? "language.dates.formats" : "language.locale";
-
-  const dateLike =
-    /\b\d{4}[-/.]\d{1,2}[-/.]\d{1,2}\b|\b\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\b|\b\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}\b/gu;
-
-  [...text.matchAll(dateLike)].forEach((match) => {
-    const { index: start, 0: found } = match;
-    if (start === undefined || !mayBeDate(text, start, start + found.length)) return;
-    const shape = describeDateShape(found);
-    if (shape === preferred.id) return;
-
-    if (shape === "numeric" && dates.requireUnambiguous) {
-      findings.push(
-        makeFinding({
-          category: "language.date.ambiguous",
-          ruleId: "language/dateAmbiguous",
-          profilePath: "language.dates.requireUnambiguous",
-          range: { start, end: start + found.length, unit: "character" },
-          message: `${found} could be read day first or month first`,
-          severity: "error",
-          actual: found,
-          expected: "",
-          // Reordering the fields would change which day the date names if the
-          // reader guessed the other way. The user resolves it; the tool
-          // points at it.
-          correctionAvailable: false,
-          correctionReason:
-            "Which field is the day cannot be known without the reader resolving it.",
-        }),
-      );
-      return;
-    }
-
-    /*
-     * A field-ordered date can be rewritten: `dmy`, `mdy`, `year-first` and
-     * `day-month-year` each fix which field is the day, so rearranging them
-     * restates the same date (C6, G6). The formatter returns the replacement it
-     * computed, or null where the order is unknown — the `numeric` shape, which
-     * is the one case where a rewrite would be a guess.
-     */
-    const reformatted = formatDateShape(found, shape, preferred.id);
-    findings.push(
-      makeFinding({
-        category: "language.date.format",
-        ruleId: "language/dates",
-        profilePath: preferredPath,
-        range: { start, end: start + found.length, unit: "character" },
-        message: `Dates in this style are written ${describeShape(preferred.id)}`,
-        severity: "warning",
-        actual: found,
-        expected: reformatted ?? "",
-        ...(reformatted === null
-          ? {
-              correctionAvailable: false,
-              correctionReason:
-                "Converting between date shapes means deciding which field is the day.",
-            }
-          : { correctionAvailable: true }),
-      }),
-    );
-  });
-
-  return findings.sort((left, right) => left.range.start - right.range.start);
-}
-
-/**
  * Spec §4.2 currency.
  *
  * The magnitude field is deliberately *not* enforced: rewriting `4,200,000` as
@@ -1558,67 +999,9 @@ export function findDateIssues(options: LanguageCheckOptions): Finding[] {
 export function findCurrencyIssues(options: LanguageCheckOptions): Finding[] {
   const { text, rules } = options;
   if (text.length === 0) return [];
-  const findings: Finding[] = [];
   const currency = rules.currency;
-
-  if (currency.representation === "symbol") {
-    // Built from `CURRENCY_CODES`, the same constant the magnitude marker reads
-    // (E5, GA-8), so the two code lists cannot diverge.
-    const writtenAsCode = new RegExp(
-      `(?<![\\p{L}\\d.,${CURRENCY_SYMBOL_CHARS}])\\d+(?:[.,]\\d+|[ \\u00a0]\\d{3})*\\s?(?:${CODES_WITH_SYMBOL})\\b(?!\\s*\\d)`,
-      "gu",
-    );
-    [...text.matchAll(writtenAsCode)].forEach((match) => {
-      const start = match.index;
-      if (start === undefined) return;
-      findings.push(
-        makeFinding({
-          category: "language.currency.representation",
-          ruleId: "language/currency",
-          profilePath: "language.currency.representation",
-          range: { start, end: start + match[0].length, unit: "character" },
-          message: "This style writes currency as a symbol, not a code",
-          severity: "warning",
-          actual: match[0],
-          expected: "",
-          // Which symbol stands for a code is the profile's business, and the
-          // schema records no mapping to make the substitution from.
-          correctionAvailable: false,
-          correctionReason:
-            "The profile records no code-to-symbol mapping to make the substitution from.",
-        }),
-      );
-    });
-  }
-
-  if (currency.representation === "code") {
-    // Built from `CURRENCY_SYMBOLS`, so the symbol-glyph set has one owner (E5).
-    const writtenAsSymbol = new RegExp(
-      `(?<!\\p{L})(?:\\d[\\d.,\\s]*\\s?(?:${CURRENCY_SYMBOLS})|(?:${CURRENCY_SYMBOLS})\\s?\\d[\\d.,\\s]*)(?!\\p{L})`,
-      "gu",
-    );
-    [...text.matchAll(writtenAsSymbol)].forEach((match) => {
-      const start = match.index;
-      if (start === undefined) return;
-      findings.push(
-        makeFinding({
-          category: "language.currency.representation",
-          ruleId: "language/currency",
-          profilePath: "language.currency.representation",
-          range: { start, end: start + match[0].length, unit: "character" },
-          message: "This style writes currency as a code, not a symbol",
-          severity: "warning",
-          actual: match[0],
-          expected: "",
-          // Which code stands for a symbol is the profile's business, and the
-          // schema records no mapping to make the substitution from.
-          correctionAvailable: false,
-          correctionReason:
-            "The profile records no symbol-to-code mapping to make the substitution from.",
-        }),
-      );
-    });
-  }
+  const forms = findCurrencyForm(text, currency.representation);
+  const findings: Finding[] = [...forms];
 
   /*
    * Currency spacing, on the same "is this the wanted form" comparison as
@@ -1661,6 +1044,8 @@ export function findCurrencyIssues(options: LanguageCheckOptions): Finding[] {
   spacingGaps.forEach(({ start, end, wantsSpace }) => {
     const gap = text.slice(start, end);
     if (gap.length > 0 === wantsSpace) return;
+    // Writing the marker the house's way settles its spacing too.
+    if (forms.some(({ range }) => start < range.end && end > range.start)) return;
     findings.push(
       makeFinding({
         category: "language.currency.spacing",
@@ -1773,8 +1158,6 @@ const CURRENCY_CODES =
  * `R` of an ordinary word would match. `R$` is added only where a symbol *group*
  * is built.
  */
-/** The others have no symbol to write instead. */
-const CODES_WITH_SYMBOL = "USD|GBP|EUR|JPY|CNY|INR|KRW|BRL|ZAR";
 const CURRENCY_SYMBOL_CHARS = "$£€¥₹₩";
 
 /** The currency symbol group: single characters plus the `R$` compound. */
@@ -1832,6 +1215,31 @@ function unitNamePattern(name: string): RegExp {
   return new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?:s|es)?(?![\\p{L}\\p{N}_])`, "giu");
 }
 
+/** Unit symbols that cannot be a word, a name or a magnitude. */
+const PLAIN_SYMBOLS = [
+  ...["km", "cm", "mm", "kg", "mg", "ml", "kN", "MPa", "kPa", "kW", "kWh", "MW", "kV"],
+  ...["m²", "m³", "m2", "m3", "mm²", "km²"],
+];
+
+/** "25 mms": a symbol is the same for one and for many. */
+function findPluralSymbols(text: string): Finding[] {
+  return [...text.matchAll(/(?<=\d[ \u00a0]?)(km|cm|mm|kg|ml|kN|kW|MW)s(?![\p{L}\p{N}])/gu)].map(
+    ({ index: start, 0: actual, 1: symbol = "" }) =>
+      makeFinding({
+        category: "language.unit.preferredSymbol",
+        ruleId: "language/units",
+        profilePath: "language.units.symbols",
+        range: { start, end: start + actual.length, unit: "character" },
+        message: `Use “${symbol}” instead of “${actual}”`,
+        severity: "warning",
+        actual,
+        expected: symbol,
+        correctionAvailable: true,
+        safeBatchKey: `unitSymbol:${actual}:${symbol}`,
+      }),
+  );
+}
+
 /**
  * Spec §4.2 units.
  *
@@ -1858,14 +1266,13 @@ export function findUnitIssues(options: LanguageCheckOptions): Finding[] {
    * a confident, wrong correction to prose, on a rule whose whole job is
    * measurements.
    *
-   * With no symbols configured there is nothing to match and the rule is
-   * silent. That is the honest answer rather than a default list: a house that
-   * has not said which words are its units has not asked this rule to fire.
+   * With no symbols configured the spacing check reads only symbols that can be
+   * nothing else: "25mm" is a measurement, "25m" may be millions.
    */
   const symbols = Object.values(units.symbols)
     .map((symbol) => symbol.trim())
     .filter((symbol) => symbol.length > 0);
-  if (symbols.length === 0) return findings;
+  findings.push(...findPluralSymbols(text));
 
   /*
    * The preferred-rendering half of the map (D4).
@@ -1923,7 +1330,7 @@ export function findUnitIssues(options: LanguageCheckOptions): Finding[] {
   });
   // Longest first, so "mg" is preferred over "g" where both are declared, and
   // every alternative is bounded so `10kg.` cannot match on the `k`.
-  const alternatives = [...new Set(symbols)]
+  const alternatives = [...new Set([...symbols, ...PLAIN_SYMBOLS])]
     .sort((left, right) => right.length - left.length)
     .map(escapeRegExp)
     .join("|");

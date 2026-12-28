@@ -32,8 +32,8 @@ export async function confirmFindings(
       const { outcome } = await confirmationPass(
         {
           evidence: {
-            left: left.text,
-            right: right.text,
+            left: left.inContext ?? left.text,
+            right: right.inContext ?? right.text,
             sectionLeft: left.section,
             sectionRight: right.section,
           },

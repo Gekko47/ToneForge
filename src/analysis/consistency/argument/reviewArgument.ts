@@ -18,6 +18,7 @@ import { planDenials } from "./denial";
 import { planNoteMeanings } from "./noteMeanings";
 import { planQuestions, questionsIn } from "./questions";
 import { relatedIn } from "./related";
+import { planScope } from "./scope";
 import { reportSentences } from "./sentences";
 import { planStatedValues, type ValuePair } from "./statedValues";
 import { planStrength } from "./strength";
@@ -66,6 +67,7 @@ export async function reviewArgument(
     planStrength(input, asked),
     planDelay(input),
     planVersions(input),
+    planScope(input, asked),
     // Last, so that a check with more to say about a pair comes first.
     planClashes(input, asked),
   ];
@@ -88,6 +90,18 @@ export async function reviewArgument(
   // One pair is shown once, by the check that can say which values differ.
   const pairOf = (texts: readonly string[]): string => [...texts].sort().join("\n");
   const valued = new Set(values.map(({ texts }) => pairOf(texts)));
+  const paragraphAt = new Map(sentences.map(({ start, paragraphId }) => [start, paragraphId]));
+  /** One sentence against two in a row in another paragraph is one thing to settle. */
+  const reported = new Set<string>();
+  const alreadySaid = (places: ArgumentFinding["places"]): boolean => {
+    const [first, second] = places;
+    if (first === undefined || second === undefined) return false;
+    const [one, other] = [first, second].map(({ start }) => paragraphAt.get(start) ?? `${start}`);
+    const seen = [`${first.start}|${other}`, `${second.start}|${one}`];
+    const known = one !== other && seen.some((key) => reported.has(key));
+    seen.forEach((key) => reported.add(key));
+    return known;
+  };
   const findings: ArgumentFinding[] = [
     ...read.findings,
     ...explained.findings,
@@ -98,8 +112,9 @@ export async function reviewArgument(
         const pair = pairOf(places.map(({ text }) => text));
         if (valued.has(pair)) return false;
         // A report can repeat both sentences, in either order.
-        if (check === "denial") valued.add(pair);
-        return true;
+        if (check !== "denial") return true;
+        valued.add(pair);
+        return !alreadySaid(places);
       }),
     ...assumed.findings,
     ...reasons.findings,

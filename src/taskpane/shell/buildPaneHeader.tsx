@@ -45,7 +45,8 @@ export function buildPaneHeader(data: PaneHeaderData): React.ReactNode {
           })}
           actions={
             <ProfileSlot
-              name={data.semanticProfile?.name ?? null}
+              // The one profile may hold style and no tone yet; it is still the one in use.
+              name={data.semanticProfile?.name ?? data.profile?.name ?? null}
               onOpen={() => data.onNavigate("semantic-style")}
             />
           }

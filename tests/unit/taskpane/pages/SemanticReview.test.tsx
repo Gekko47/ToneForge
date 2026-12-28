@@ -524,7 +524,7 @@ describe("the Semantic Review page", () => {
     await userEvent.click(screen.getByRole("button", { name: /use current selection/i }));
 
     expect(screen.getByRole("button", { name: /review selection/i })).toBeDisabled();
-    expect(screen.getByText(/not allowed to send text yet/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Allow Selection" })).toBeEnabled();
     expect(mocks.reviewSemanticSelection).not.toHaveBeenCalled();
   });
 

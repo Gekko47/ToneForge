@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from "uuid";
 import { Button } from "@fluentui/react-components";
 import SemanticReviewScope from "../components/semantic/SemanticReviewScope";
 import RevisionSheet from "../components/semantic/RevisionSheet";
+import { noRevisionTitle } from "../semantic/noRevision";
 import { useTrackedEditingSwitch } from "../workspace/useTrackedEditingSwitch";
 import { validatePreservation } from "../../analysis/semantic/preservationValidator";
 import { semanticGate, type SemanticGateInput } from "../semantic/gates";
@@ -525,7 +526,7 @@ export default function SemanticReview({
       setStage("done");
       setStatus(
         reviewed.proposedRevision === undefined
-          ? "The model found nothing to change in this selection."
+          ? `Review finished. ${noRevisionTitle(reviewed)}.`
           : "Review ready. Compare the two columns and decide.",
       );
     } catch (error: unknown) {
@@ -815,6 +816,7 @@ export default function SemanticReview({
           original={scope?.anchor.selectedText ?? ""}
           assessment={result.assessment}
           refusalReason={result.refusalReason}
+          noRevisionTitle={noRevisionTitle(result)}
           revision={
             checked === null || proposed === undefined
               ? undefined
@@ -874,10 +876,6 @@ export default function SemanticReview({
         onOpenSettings={onOpenSettings}
         onOpenSemanticStyle={onOpenSemanticStyle}
       />
-
-      <div className="tf-actions">
-        <Button onClick={onOpenSemanticStyle}>Set the tone</Button>
-      </div>
     </div>
   );
 }

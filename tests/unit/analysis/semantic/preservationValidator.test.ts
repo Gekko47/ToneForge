@@ -141,6 +141,17 @@ describe("validatePreservation — the soft tier", () => {
     expect(removed.warnings.map((warning) => warning.direction)).toContain("removed");
   });
 
+  // Seen with a live model, which also reported that nothing had changed.
+  it("asks for a tick when the revision names a source the author did not", () => {
+    const plain = "The gate was closed on 3 May 2021.";
+    const sourced = "According to the site records, the gate was closed on 3 May 2021.";
+    const report = validatePreservation(plain, sourced);
+    expect(report.pass).toBe(true);
+    expect(report.requiresAcknowledgement).toBe(true);
+    expect(report.warnings[0]?.message).toContain('added a source ("according to")');
+    expect(validatePreservation(sourced, sourced).requiresAcknowledgement).toBe(false);
+  });
+
   it("never refuses on a bare number it cannot classify", () => {
     // `3` might be a count, an item number, or a house number. Blocking on it
     // would refuse revisions that change nothing at all.

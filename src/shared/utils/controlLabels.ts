@@ -20,5 +20,5 @@ export const REMEDY_PATH = {
   decisionModel: `Settings → AI → ${CONTROL_LABEL.secondModel} → ${CONTROL_LABEL.model}`,
   acceptFindings: `Full review → ${CONTROL_LABEL.acceptFinding} on each finding you want applied`,
   acceptFindingsControl: `Full review → ${CONTROL_LABEL.acceptFinding}`,
-  semanticConsent: `Settings → AI → What may be sent → ${CONTROL_LABEL.allowSelection}`,
+  semanticConsent: `Selection → ${CONTROL_LABEL.allowSelection}`,
 } as const;

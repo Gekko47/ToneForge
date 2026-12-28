@@ -9,6 +9,7 @@ import {
   type LlmResponse,
   type TypedQuestion,
 } from "../../../ai/providers/LlmProvider";
+import { slowProvider } from "../../../ai/providers/requestTimeout";
 import { withRetry } from "../../../ai/providers/retry";
 import { startWithProviderCall } from "../../../shared/utils/providerCallScheduler";
 import { TONE_MAX_RETRIES } from "../constants";
@@ -44,7 +45,7 @@ async function attempt(options: ModelCallOptions, request: ModelCallRequest): Pr
     startWithProviderCall(options.provider, sent, () => {
       timer = setTimeout(() => {
         const error = new LlmError(
-          `Provider timed out after ${options.stageTimeoutMs}ms`,
+          slowProvider(options.stageTimeoutMs),
           options.provider.name,
           true,
         );

@@ -35,7 +35,13 @@ export const SECTION_FUNCTIONS = [
 export const SectionFunctionSchema = z.enum(SECTION_FUNCTIONS);
 export type SectionFunction = z.infer<typeof SectionFunctionSchema>;
 
-export const SectionFunctionOriginSchema = z.enum(["heading", "inherited", "position", "unknown"]);
+export const SectionFunctionOriginSchema = z.enum([
+  "heading",
+  "inherited",
+  "position",
+  "unknown",
+  "author",
+]);
 export type SectionFunctionOrigin = z.infer<typeof SectionFunctionOriginSchema>;
 
 export const FIXED_EXCLUSION_REASONS = [

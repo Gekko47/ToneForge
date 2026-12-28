@@ -537,16 +537,15 @@ describe("findNumberIssues", () => {
     expect(categories(spelledOut)).not.toContain("language.number.percentageSpacing");
   });
 
-  it("reports a numeral below the threshold without offering to rewrite it", () => {
+  it("offers the word for a numeral below the threshold", () => {
     const findings = findNumberIssues({
       text: "There were 3 reasons.",
       rules: profile({ numbers: { numberWordThreshold: 10 } }),
     });
 
     expect(categories(findings)).toEqual(["language.number.spelling"]);
-    // Spelling out a numeral rewrites the author's prose. Reporting it without
-    // a correction is the honest answer; the user decides.
-    expect(findings[0]?.deterministic?.correctionAvailable).toBe(false);
+    expect(findings[0]).toMatchObject({ actual: "3", expected: "three" });
+    expect(findings[0]?.deterministic?.correctionAvailable).toBe(true);
   });
 
   it("says nothing about numerals above the threshold", () => {
@@ -766,14 +765,19 @@ describe("findDateIssues", () => {
 });
 
 describe("findCurrencyIssues", () => {
-  it("reports a code where the profile wants a symbol, without a correction", () => {
+  it.each([
+    ["The cost was 100 GBP.", "100 GBP", "£100"],
+    ["The cost was GBP 125,000.", "GBP 125,000", "£125,000"],
+    ["The cost was EUR 1.7 million.", "EUR 1.7", "€1.7"],
+  ])("writes the symbol for a code and leaves the amount alone: %s", (text, actual, expected) => {
     const findings = findCurrencyIssues({
-      text: "The cost was 100 GBP.",
-      rules: profile({ currency: { representation: "symbol" } }),
-    });
+      text,
+      rules: profile({ currency: { representation: "symbol", symbolSpacing: "tight" } }),
+    }).filter(({ category }) => category === "language.currency.representation");
 
-    expect(categories(findings)).toEqual(["language.currency.representation"]);
-    expect(findings[0]?.deterministic?.correctionAvailable).toBe(false);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({ actual, expected });
+    expect(findings[0]?.deterministic?.correctionAvailable).toBe(true);
   });
 
   it("reports a symbol written tight where the profile wants a space", () => {
@@ -793,17 +797,6 @@ describe("findCurrencyIssues", () => {
     });
 
     expect(findings).toEqual([]);
-  });
-
-  it("reports a symbol where the profile wants a code, without a correction", () => {
-    const findings = findCurrencyIssues({
-      text: "The cost was £100.",
-      rules: profile({ currency: { representation: "code" } }),
-    });
-
-    expect(categories(findings)).toEqual(["language.currency.representation"]);
-    expect(findings[0]?.deterministic?.correctionAvailable).toBe(false);
-    expect(findings[0]?.message).toContain("code");
   });
 
   it("says nothing about a code where the profile wants a code", () => {
@@ -893,17 +886,6 @@ describe("findUnitIssues", () => {
     const findings = findUnitIssues({
       text: "There were 3 items and 2 March deadlines.",
       rules: profile({ units: { valueSpacing: "space", symbols: { kilogram: "kg" } } }),
-    });
-
-    expect(findings).toEqual([]);
-  });
-
-  it("says nothing at all when the profile declares no units", () => {
-    // A house that has not said which words are its units has not asked this
-    // rule to fire. A default list would be ToneForge guessing.
-    const findings = findUnitIssues({
-      text: "It weighs 10kg.",
-      rules: profile({ units: { valueSpacing: "space" } }),
     });
 
     expect(findings).toEqual([]);

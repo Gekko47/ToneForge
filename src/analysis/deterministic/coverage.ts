@@ -23,7 +23,7 @@ import {
 } from "./contracts";
 
 /** How a scope policy flag maps onto a coverage scope. */
-const SCOPE_FROM_POLICY: Readonly<Record<string, ScopeKind>> = {
+export const SCOPE_FROM_POLICY: Readonly<Record<string, ScopeKind>> = {
   includeBody: "body",
   includeLists: "lists",
   includeTables: "tables",

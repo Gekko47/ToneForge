@@ -23,7 +23,7 @@ const daysIn = (month: number, year: number): number =>
   new Date(Date.UTC(year, month, 0)).getUTCDate();
 const monthOf = (word: string): number =>
   MONTHS.findIndex((m) => m.slice(0, 3) === word.slice(0, 3)) + 1;
-const dayNumber = ({ year, month, day }: NoteDate): number =>
+export const dayNumber = ({ year, month, day }: NoteDate): number =>
   Date.UTC(year, month - 1, day) / 864e5;
 
 export function checkCalendar(text: string): FigureCheck {

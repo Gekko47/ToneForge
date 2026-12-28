@@ -4,8 +4,8 @@
  * Each non-consistent variant group becomes one `ReviewItem` rendered through
  * `ReviewItemCard`. Counts, previews and manual edits come from the pure
  * resolution builder. A safe exact group's profile-following choice is
- * preselected and applies in one press; profile conflicts, no-dominant groups
- * and silent mixed groups preselect nothing and require a choice.
+ * preselected and applies in one press; no-dominant groups and silent mixed groups
+ * preselect nothing and require a choice.
  */
 import type { DeterministicReviewReport } from "../../../analysis/deterministic/contracts";
 import {
@@ -79,14 +79,14 @@ function itemFor(
   const checked = occurrences
     .filter((occurrence) => occurrence.exempt === undefined)
     .slice(0, MAX_PASSAGES);
-  const passages = checked.map((occurrence) =>
+  const passages = checked.map((occurrence, index) =>
     spanPassage({
       role: "this",
       text: occurrence.text,
       nodeId: occurrence.nodeId,
       start: occurrence.documentStart,
       end: occurrence.documentEnd,
-      fallbackLabel: "This passage",
+      fallbackLabel: checked.length === 1 ? "This passage" : `Place ${index + 1}`,
       place: actions.place,
     }),
   );

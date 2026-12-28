@@ -7,6 +7,8 @@ import type { ExtractionBatch } from "../extraction/batch";
 export interface ReportSentence {
   readonly id: string;
   readonly text: string;
+  /** With the sentence before it, when its own words do not say what they are about. */
+  readonly inContext: string;
   readonly start: number;
   readonly end: number;
   readonly section: string;
@@ -60,6 +62,10 @@ export function rootsOf(text: string): Set<string> {
   );
 }
 
+/** "Its delay was 7 days", "The report adopts neither value": about what, only the last sentence says. */
+const LEANS =
+  /^(?:\[[^\]]{1,12}\]\s*)?(?:(?:However|But|And|So|Also|Therefore|Accordingly|Instead),? )?(?:its?|this|these|they|their|those|such|he|she|his|her|both|neither|the (?:former|latter|same))\b|\b(?:neither|either|both|that|those|these|this) (?:values?|figures?|amounts?|dates?|totals?|notices?|instructions?|events?|activity|activities|items?|works?|periods?|documents?|statements?|allegations?|scenarios?)\b/i;
+
 export function reportSentences(
   batches: readonly ExtractionBatch[],
   claims: readonly ExpertReportClaim[],
@@ -73,13 +79,16 @@ export function reportSentences(
   let order = 0;
   return batches.flatMap((batch) =>
     batch.paragraphs.flatMap((paragraph) =>
-      sentenceSpans(paragraph.text).map(([from, to]): ReportSentence => {
+      sentenceSpans(paragraph.text).map(([from, to], index, spans): ReportSentence => {
+        const text = paragraph.text.slice(from, to);
+        const before = LEANS.test(text) ? spans[index - 1]?.[0] : undefined;
         const start = paragraph.startOffset + from;
         const end = paragraph.startOffset + to;
         order += 1;
         return {
           id: `n${order}`,
-          text: paragraph.text.slice(from, to),
+          text,
+          inContext: paragraph.text.slice(before ?? from, to),
           start,
           end,
           section: batch.sectionTitle,
@@ -89,7 +98,7 @@ export function reportSentences(
           claims: (byParagraph.get(paragraph.paragraphId) ?? []).filter(
             ({ evidence }) => evidence.startOffset < end && evidence.endOffset > start,
           ),
-          roots: rootsOf(paragraph.text.slice(from, to)),
+          roots: rootsOf(text),
         };
       }),
     ),
@@ -101,6 +110,7 @@ export const placeOf = (sentence: ReportSentence, compared = false): ArgumentPla
   section: sentence.section,
   start: sentence.start,
   end: sentence.end,
+  ...(sentence.inContext === sentence.text ? {} : { inContext: sentence.inContext }),
   ...(compared ? { compared: true } : {}),
 });
 
@@ -181,6 +191,15 @@ export const isOwnOpinion = (sentence: ReportSentence): boolean => {
       (OPINIONS.has(claimClass) && !NOT_AUTHOR.has(adoptionStatus)),
   );
 };
+
+/** An opinion by its own words, or one the model gives both an opinion's class and the author. */
+export const isPlainlyOpinion = (sentence: ReportSentence): boolean =>
+  isOwnOpinion(sentence) &&
+  (OWN_WORDS.test(sentence.text) ||
+    JUDGES.test(sentence.text) ||
+    sentence.claims.some(
+      ({ claimClass, adoptionStatus }) => OPINIONS.has(claimClass) && AUTHOR.has(adoptionStatus),
+    ));
 
 /** Who gives the account, as far as the words or the model say. */
 export function partyOf({ text, claims }: ReportSentence): string {

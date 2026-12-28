@@ -868,7 +868,7 @@ export default function DeterministicStyleSections({
               });
             }}
           >
-            Add the wordiness and redundancy list
+            Add common wordy phrases
           </Button>
 
           <TerminologyBulkAdd

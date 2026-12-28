@@ -11,6 +11,7 @@ import type { StyleProfile } from "../../../../src/core/domain/StyleProfile";
 import { loadState, saveState } from "../../../../src/core/state";
 import { selectActiveRecord } from "../../../../src/core/state/profileSelectors";
 import { learnStyleDraft } from "../../../../src/style/learnStyle";
+import { getDocumentSnapshot } from "../../../../src/word/documentReader";
 import ProfilePage, { type ProfileTab } from "../../../../src/taskpane/profile/ProfilePage";
 import type { ProfileNotice } from "../../../../src/taskpane/profile/useOutcome";
 import { createAndUse } from "../../../../src/taskpane/profile/profileActions";
@@ -22,6 +23,10 @@ import {
 import { __resetPersistedStore } from "../../../../src/taskpane/state/usePersistedState";
 import { renderWithFluent } from "../../../helpers/fluentV9";
 
+vi.mock("../../../../src/word/documentReader", () => ({
+  getDocumentSnapshot: vi.fn(),
+  getSelectionText: vi.fn(),
+}));
 vi.mock("../../../../src/style/learnStyle", () => ({ learnStyleDraft: vi.fn() }));
 vi.mock("../../../../src/taskpane/settings/providerComposition", async (original) => ({
   ...(await original<object>()),
@@ -101,6 +106,17 @@ describe("starting a profile (UX-P2)", () => {
     expect(reviewed().language.locale).toBe("en-GB");
     expect(notices).toEqual(["UK expert report is in use."]);
     await waitFor(() => expect(inUse()).toHaveFocus());
+  });
+
+  it("learns from the open document in three presses, with no typing (UX-E3)", async () => {
+    vi.mocked(getDocumentSnapshot).mockResolvedValue({
+      text: "It weighed 10 kg.\nIt weighed 12 kg.\nIt weighed 14 kg.",
+    } as never);
+    show();
+    // "Add a profile" in the header was the first press.
+    await press("Learn from this document");
+    await userEvent.click(await screen.findByRole("button", { name: /^Use these/ }));
+    expect(reviewed().unset).not.toContain("language.units.valueSpacing");
   });
 
   it("learns from pasted text on the computer, and uses only what is kept", async () => {

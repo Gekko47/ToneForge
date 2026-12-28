@@ -10,6 +10,7 @@
  */
 import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
 import type { Finding } from "../../core/domain/Finding";
+import type { ResolvedPolicy } from "../../core/domain/ResolvedPolicy";
 import { resolveVariants } from "../../core/domain/StyleProfileVariants";
 import type { VariantFamilyAdapter } from "./adapter";
 import {
@@ -27,11 +28,32 @@ import {
   renderAbbreviationDots,
   scanAbbreviationDots,
 } from "./abbreviationDots";
+import {
+  abbreviationNumberLabel,
+  NUMBER_APART,
+  NUMBER_JOINED,
+  renderAbbreviationNumber,
+  scanAbbreviationNumbers,
+} from "./abbreviationNumbers";
 import { collectAbbreviationDrift } from "./abbreviationDrift";
+import {
+  ABBREVIATION_LONG_PREFIX,
+  LONG_FORM,
+  longFormLabel,
+  renderLongForm,
+  scanLongForms,
+  SHORT_FORM,
+} from "./abbreviationLongForms";
 import { makeVariantFinding, minorityOccurrences } from "./findingWriter";
 import { excludedFromConsistency } from "../protection";
 import { collectVariantTally, scannersForFamily, type VariantGroupTally } from "./tally";
-import type { VariantOccurrence, VariantRuleContext, VariantScanner } from "./types";
+import type {
+  ProfilePatch,
+  VariantOccurrence,
+  VariantProfileExpectation,
+  VariantRuleContext,
+  VariantScanner,
+} from "./types";
 
 const RULE_ID = "language/variantAbbreviations";
 const CATEGORY = "language.variant.abbreviation";
@@ -43,6 +65,7 @@ const DOTS_REASON =
   "The document's dominant form is a suggestion for review, not a correction this check applies.";
 const SHORT_REASON =
   "The same defined term is abbreviated two ways; the author chooses which abbreviation to use.";
+const LONG_REASON = "The long form may be wanted here; the author chooses which to keep.";
 const DRIFT_REASON =
   "The later hyphen may be intended; this check reports it without rewriting it.";
 
@@ -51,6 +74,10 @@ const FORM_LABELS: Readonly<Record<string, string>> = {
   dotted: "With dots",
   undotted: "Without dots",
   hyphenation: "Hyphenation form",
+  [NUMBER_APART]: "With a space",
+  [NUMBER_JOINED]: "Without a space",
+  [SHORT_FORM]: "Short form",
+  [LONG_FORM]: "Long form",
 };
 
 function scanNodes(nodes: readonly DocumentNode[], emit: AbbreviationEmit): void {
@@ -60,6 +87,7 @@ function scanNodes(nodes: readonly DocumentNode[], emit: AbbreviationEmit): void
       emit(nodeIndex, groupKey, formId, start, end);
     });
   });
+  scanAbbreviationNumbers(nodes, emit);
   const definitions = collectAbbreviationDefinitions(nodes);
   definitions.forEach((definition) => {
     emit(
@@ -85,6 +113,7 @@ function scanNodes(nodes: readonly DocumentNode[], emit: AbbreviationEmit): void
     );
   });
   if (definitions.length === 0) return;
+  scanLongForms(nodes, definitions, emit);
   collectAbbreviationDrift(nodes, definitions).forEach((hit) => {
     emit(hit.nodeIndex, hit.groupKey, hit.formId, hit.start, hit.end);
   });
@@ -112,24 +141,61 @@ export const ABBREVIATIONS_SCANNER: VariantScanner = {
   },
 };
 
+/** Only the Latin pairs have a setting: "e.g." says nothing of "U.K.". */
+const LATIN_DOTS = new Set([`${ABBREVIATION_DOTS_PREFIX}eg`, `${ABBREVIATION_DOTS_PREFIX}ie`]);
+
+function abbreviationExpectation(
+  policy: ResolvedPolicy,
+  groupKey?: string,
+): VariantProfileExpectation {
+  const settings = policy.profile.language?.abbreviations;
+  if (groupKey === undefined || settings === undefined) return { mode: "silent" };
+  if (LATIN_DOTS.has(groupKey) && settings.punctuation !== undefined) {
+    return { mode: "single", formId: settings.punctuation };
+  }
+  if (!groupKey.startsWith(ABBREVIATION_EXPANSION_PREFIX)) return { mode: "silent" };
+  const expansion = settings.approved?.[groupKey.slice(ABBREVIATION_EXPANSION_PREFIX.length)];
+  return expansion === undefined ? { mode: "silent" } : { mode: "single", formId: expansion };
+}
+
+function abbreviationProfilePatch(formId: string, groupKey?: string): ProfilePatch | null {
+  if (groupKey === undefined) return null;
+  if (LATIN_DOTS.has(groupKey)) {
+    return { path: ["language", "abbreviations", "punctuation"], value: formId };
+  }
+  if (!groupKey.startsWith(ABBREVIATION_EXPANSION_PREFIX)) return null;
+  const short = groupKey.slice(ABBREVIATION_EXPANSION_PREFIX.length);
+  return { path: ["language", "abbreviations", "approved", short], value: formId };
+}
+
 /** The registered abbreviation family adapter. */
 export const ABBREVIATIONS_ADAPTER: VariantFamilyAdapter = {
   family: "abbreviations",
   scanner: ABBREVIATIONS_SCANNER,
-  profileExpectation: () => ({ mode: "silent" }),
+  profileExpectation: abbreviationExpectation,
   render: (occurrence, targetFormId) => {
-    const swapped = renderAbbreviationDots(occurrence.text, occurrence.groupKey, targetFormId);
+    const { text, groupKey } = occurrence;
+    const swapped =
+      renderAbbreviationDots(text, groupKey, targetFormId) ??
+      renderAbbreviationNumber(text, groupKey, targetFormId) ??
+      renderLongForm(text, groupKey, targetFormId);
     return swapped === null
       ? { manual: `The form of "${occurrence.text}" is the author's decision; edit it in Word.` }
       : { text: swapped, exact: true };
   },
   exactRender: false,
+  profilePatch: abbreviationProfilePatch,
   formLabel: (formId) => FORM_LABELS[formId] ?? formId,
   groupLabel: (groupKey) => {
     if (groupKey.startsWith(ABBREVIATION_EXPANSION_PREFIX)) return "Abbreviation expansions";
     if (groupKey.startsWith(ABBREVIATION_SHORT_PREFIX)) return "Abbreviations for a defined term";
     if (groupKey.startsWith(ABBREVIATION_DRIFT_PREFIX)) return "Defined-term forms";
-    return abbreviationDotsLabel(groupKey) ?? "Abbreviations";
+    return (
+      abbreviationDotsLabel(groupKey) ??
+      abbreviationNumberLabel(groupKey) ??
+      longFormLabel(groupKey) ??
+      "Abbreviations"
+    );
   },
 };
 
@@ -212,6 +278,22 @@ function driftFindings(group: VariantGroupTally): Finding[] {
     );
 }
 
+function longFindings(group: VariantGroupTally, short: string): Finding[] {
+  return orderedOccurrences(group)
+    .filter(({ formId }) => formId === LONG_FORM)
+    .map((occurrence) =>
+      makeVariantFinding(occurrence, {
+        ruleId: RULE_ID,
+        category: CATEGORY,
+        profilePath: PROFILE_PATH,
+        classification: "possible_inconsistency",
+        message: `"${occurrence.text}" is written in full, though "${short}" was given for it earlier.`,
+        evidence: `The short form "${short}" is used elsewhere after it was defined.`,
+        correctionReason: LONG_REASON,
+      }),
+    );
+}
+
 function dotsFindings(group: VariantGroupTally): Finding[] {
   const { dominant, occurrences } = minorityOccurrences(group);
   if (dominant === null) return [];
@@ -237,6 +319,9 @@ function findingsForGroup(group: VariantGroupTally): Finding[] {
   }
   if (key.startsWith(ABBREVIATION_SHORT_PREFIX)) return shortFindings(group);
   if (key.startsWith(ABBREVIATION_DRIFT_PREFIX)) return driftFindings(group);
+  if (key.startsWith(ABBREVIATION_LONG_PREFIX)) {
+    return longFindings(group, key.slice(ABBREVIATION_LONG_PREFIX.length));
+  }
   return [];
 }
 

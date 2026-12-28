@@ -94,6 +94,9 @@ To adjust the Tone checks on your computer, open **Profile**, **Tone** and then 
 choose which sections should hold no opinion, and say that your instructions ask for legal conclusions. **Words to avoid
 for tone** adds your own.
 
+**What each section is for**, below the Tone findings, shows the purpose ToneForge gave each section. Change one that is
+wrong, and Tone is checked again with your choice. It lasts until you close the document.
+
 After Substance has run, **Questions and answers** below the list shows each question you were asked and where it is
 answered. Correct it with **It is answered**, **Not answered** or **Not a question**. **Assumptions** shows each one,
 whether you were instructed to make it, and where it is relied on. Corrections last until you close the document.
@@ -125,8 +128,8 @@ same sentence; neither replaces the other.
 - **No external fact checking.** Substance compares the document with itself. It cannot tell you that a statement
   is true.
 - **No automatic rewriting.**
-- **It does not read footnotes unless you ask.** In **Profile**, **Protection**, turn on **Check footnotes against the text**. It
-  needs a profile with a style. Each footnote and endnote is then compared with the sentence that holds its mark: sums,
+- **It does not read footnotes unless you ask.** Turn on **Check footnotes against the text** in **What was checked**, or in
+  **Profile**, **Protection**. It needs a profile with a style. Each footnote and endnote is then compared with the sentence that holds its mark: sums,
   sources, references, quotations and pointers to other notes. This happens on your computer. Notes are never
   changed. Whether an explanation can be right together with its sentence needs AI. If you have also allowed
   **Substance**, those explanatory notes are sent with the text, and the line beside **Send** says how many. After
@@ -141,7 +144,7 @@ same sentence; neither replaces the other.
 
 Style, Substance's check of dates and sums, and the Tone findings marked _Found on this computer_ stay on your computer.
 The rest of Tone and Substance send the exact text of the reviewed passages to the provider you
-choose, only after you allow that feature and press Send. ToneForge does not store your document text or the
+choose, only after you allow that feature and press Send. You are asked the first time you use each one. ToneForge does not store your document text or the
 provider's answers. What the provider keeps is governed by its own terms. In **Settings**, **AI**, you can connect OpenRouter,
 OpenAI or Claude with your own key, which ToneForge does not save. Some checks need a decision model, which only
 OpenRouter offers. With OpenRouter, many companies may run

@@ -176,16 +176,17 @@ describe("every engine count is on screen, or says where it is (FE-6)", () => {
     ]);
   });
 
-  it("tells the four second-model results apart (FE-5)", () => {
+  it("tells the second-model results apart (FE-5)", () => {
     const notes = substanceNotes(
       substance({
         confirmationUnavailable: 1,
         confirmationDisagreed: 1,
+        disagreedNotShown: 1,
         confirmationUnclear: 1,
         confirmationCapped: 1,
       }),
     );
-    expect(new Set(notes).size).toBe(4);
+    expect(new Set(notes).size).toBe(5);
   });
 
   it("says nothing when there is nothing to say", () => {

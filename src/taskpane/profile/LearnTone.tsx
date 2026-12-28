@@ -13,6 +13,7 @@ import type { CapturedSample } from "../../style/sampleCapture";
 import { evaluateSampleQuality } from "../../style/sampleQuality";
 import { Notice } from "../components/common/Notice";
 import { semanticGate } from "../semantic/gates";
+import { grantFeatureConsent } from "../settings/aiConsentActions";
 import { generalRegistryFromState, isGeneralRoleConfigured } from "../settings/providerComposition";
 import { usePersistedState } from "../state/usePersistedState";
 import { useSheetStyles } from "../workspace/components/sheetStyles";
@@ -157,9 +158,21 @@ export function LearnTone({ onOpenSettings, onKeep }: LearnToneProps): React.Rea
         <Notice
           intent="info"
           id="learn-tone-blocker"
-          {...(gate.remedy?.destination === "llm-settings"
-            ? { actions: <Button onClick={onOpenSettings}>{gate.remedy.label}</Button> }
-            : {})}
+          {...(gate.remedy === null
+            ? {}
+            : {
+                actions: (
+                  <Button
+                    onClick={
+                      gate.remedy.destination === "allow"
+                        ? () => void grantFeatureConsent("semanticReview", "run-panel")
+                        : onOpenSettings
+                    }
+                  >
+                    {gate.remedy.label}
+                  </Button>
+                ),
+              })}
         >
           {gate.blocker}
         </Notice>

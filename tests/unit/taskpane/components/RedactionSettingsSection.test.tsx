@@ -46,7 +46,7 @@ describe("RedactionSettingsSection", () => {
     });
     const { container } = render(<RedactionSettingsSection state={state} onChange={vi.fn()} />);
 
-    expect(screen.getByText("Tone — allowed from Full review on 19 Dec 2026")).toBeInTheDocument();
+    expect(screen.getByText("Tone — allowed on 19 Dec 2026")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/unredacted/i);
   });
 
@@ -61,22 +61,16 @@ describe("RedactionSettingsSection", () => {
     expect(screen.getByText("Allowed (date not recorded)")).toBeInTheDocument();
   });
 
-  it("grants only the toggled feature through the shared writer", async () => {
+  it("never gives a permission: it says when it will be asked for (UX-D5)", async () => {
     saveState(baseState());
     const onChange = vi.fn();
     render(<RedactionSettingsSection state={loadState()} onChange={onChange} />);
-
-    await userEvent.click(screen.getByRole("switch", { name: "Allow Tone" }));
-
-    const next = onChange.mock.calls[0]?.[0] as PersistedState;
-    expect(next.settings.toneReviewConsent).toBe(true);
-    expect(next.settings.semanticOptIn).toBe(false);
-    expect(next.settings.consistencyReviewConsent).toBe(false);
-    expect(next.settings.aiConsentRecord.toneReview).toMatchObject({
-      action: "granted",
-      via: "settings",
-    });
-    expect(loadState().settings.toneReviewConsent).toBe(true);
+    const tone = screen.getByRole("switch", { name: "Allow Tone" });
+    expect(tone).toBeDisabled();
+    expect(tone).toHaveAccessibleDescription(/asked when you first use it/);
+    await userEvent.click(tone);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(loadState().settings.toneReviewConsent).toBe(false);
   });
 
   it("withdraws with the same switch, writes the record, and clears feature work", async () => {

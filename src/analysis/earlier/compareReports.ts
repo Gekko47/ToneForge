@@ -96,6 +96,7 @@ function sentencesOf(paragraphs: readonly Paragraph[], prefix: string): Sentence
       return {
         id: `${prefix}${order}`,
         text: own,
+        inContext: own,
         plain: plainOf(own),
         start: start + span.start,
         end: start + span.end,

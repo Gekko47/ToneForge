@@ -6,6 +6,8 @@ import { AssumptionList, QuestionList, type ArgumentListsProps } from "./Argumen
 import EarlierReport, { type EarlierReportProps } from "./EarlierReport";
 import ExplainedDifferences, { type ExplainedEntry } from "./ExplainedDifferences";
 import RequirementList, { type RequirementListProps } from "./RequirementList";
+import SectionPurposes, { type SectionPurposesProps } from "./SectionPurposes";
+import { NoteCheckSwitch } from "../../components/NoteCheckSwitch";
 import StyleDocumentSummary, { type StyleDocumentSummaryProps } from "./StyleDocumentSummary";
 import ToneOverview, { type ToneOverviewProps } from "./ToneOverview";
 import { useSheetStyles } from "./sheetStyles";
@@ -18,6 +20,7 @@ export type ListSheetKind =
   | "questions"
   | "assumptions"
   | "requirements"
+  | "sections"
   | "earlier";
 
 export const LIST_SHEET_TITLES: Readonly<Record<ListSheetKind, string>> = {
@@ -28,6 +31,7 @@ export const LIST_SHEET_TITLES: Readonly<Record<ListSheetKind, string>> = {
   questions: "Questions and answers",
   assumptions: "Assumptions",
   requirements: "Report requirements",
+  sections: "What each section is for",
   earlier: "Compare with an earlier report",
 };
 
@@ -38,6 +42,8 @@ export interface CheckedCoverage {
   total?: number | undefined;
   counts?: CoverageCounts | undefined;
   notes?: readonly string[] | undefined;
+  /** Offer the switch that lets footnotes be read, beside the line that says they were not. */
+  noteSwitch?: boolean | undefined;
 }
 
 export interface CheckedFacts {
@@ -47,7 +53,12 @@ export interface CheckedFacts {
   toneView?: ToneOverviewProps["view"] | null | undefined;
 }
 
-function WhatWasChecked({ facts, coverage, toneView }: CheckedFacts): React.ReactNode {
+function WhatWasChecked({
+  facts,
+  coverage,
+  toneView,
+  onCheckNotes,
+}: CheckedFacts & Pick<ReportSheets, "onCheckNotes">): React.ReactNode {
   const styles = useSheetStyles();
   return (
     <div className={styles.stack}>
@@ -69,6 +80,9 @@ function WhatWasChecked({ facts, coverage, toneView }: CheckedFacts): React.Reac
               {note}
             </p>
           ))}
+          {entry.noteSwitch === true ? (
+            <NoteCheckSwitch checked={false} onChange={onCheckNotes} />
+          ) : null}
         </div>
       ))}
       {toneView === null || toneView === undefined ? null : <ToneOverview view={toneView} />}
@@ -81,6 +95,8 @@ export interface ReportSheets {
   argument: ArgumentListsProps;
   requirements: RequirementListProps;
   earlier: EarlierReportProps;
+  sections: SectionPurposesProps;
+  onCheckNotes: (checked: boolean) => void;
 }
 
 export interface ListSheetProps {
@@ -114,12 +130,15 @@ export default function ListSheet({
           {refusal}
         </p>
       )}
-      {kind === "checked" ? <WhatWasChecked {...checked} /> : null}
+      {kind === "checked" ? (
+        <WhatWasChecked {...checked} onCheckNotes={report.onCheckNotes} />
+      ) : null}
       {kind === "explained" ? <ExplainedDifferences entries={explained} /> : null}
       {kind === "style" ? <StyleDocumentSummary {...documentStyle} /> : null}
       {kind === "questions" ? <QuestionList {...report.argument} /> : null}
       {kind === "assumptions" ? <AssumptionList {...report.argument} /> : null}
       {kind === "requirements" ? <RequirementList {...report.requirements} /> : null}
+      {kind === "sections" ? <SectionPurposes {...report.sections} /> : null}
       {kind === "earlier" ? <EarlierReport {...report.earlier} /> : null}
       {kind === "minor" ? minor : null}
     </SheetFrame>

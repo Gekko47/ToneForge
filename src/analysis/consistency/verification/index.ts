@@ -2,10 +2,12 @@
  * Run the gates over surfaced issues and record how each was verified
  * (Batch 48 / ADR-0164). No issue is upgraded by a gate, and none is added.
  */
+import { shareASubject } from "../comparison/sharedSubject";
 import { CONSISTENCY_CONFIRMATION_CAP } from "../constants";
 import type { ConsistencyIssue, ConsistencyVerification } from "../contracts";
 import { confirmationPass, type Confirmation, type ConfirmationContext } from "./confirmationPass";
 import { evidenceGate } from "./evidenceGate";
+import { eachDifferenceOnce } from "./sameDifference";
 import { valuesAgreeOnReparse } from "./valueReparse";
 
 export { evidenceGate } from "./evidenceGate";
@@ -21,6 +23,8 @@ export interface VerificationCounters {
   confirmationUnclear: number;
   confirmationCapped: number;
   confirmationCorroborated: number;
+  /** Left out: a second model disagreed, and the statements seem to be about different things. */
+  disagreedNotShown: number;
 }
 
 export const emptyVerificationCounters = (): VerificationCounters => ({
@@ -31,6 +35,7 @@ export const emptyVerificationCounters = (): VerificationCounters => ({
   confirmationUnclear: 0,
   confirmationCapped: 0,
   confirmationCorroborated: 0,
+  disagreedNotShown: 0,
 });
 
 const COUNTER: Readonly<Record<Confirmation, keyof VerificationCounters>> = {
@@ -94,11 +99,20 @@ export async function verifyIssues(
         CONSISTENCY_CONFIRMATION_CAP - confirmations,
       );
       confirmations += calls;
+      // Two signs that a model gave unrelated statements one subject. One alone is only a doubt.
+      if (
+        outcome === "disagreed" &&
+        issue.checkId !== "C9" &&
+        !shareASubject([issue.evidence.left, issue.evidence.right])
+      ) {
+        counters.disagreedNotShown += 1;
+        continue;
+      }
       counters[COUNTER[outcome]] += 1;
       if (outcome === "corroborated") grade = GRADES.second_model;
       else grade = { ...GRADES.possible, label: UNCONFIRMED[outcome] ?? GRADES.possible.label };
     }
     verified.push({ ...issue, verification: grade });
   }
-  return { issues: verified, counters };
+  return { issues: eachDifferenceOnce(verified, context.document), counters };
 }

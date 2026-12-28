@@ -8,7 +8,7 @@
  * mode from the same heading in light.
  *
  *   Title     21px  Segoe Light   page title
- *   Subtitle  17px  Semibold      section
+ *   Subtitle  16px  Semibold      section
  *   Body      14px  Regular       body and controls
  *   Caption   12px  Regular       hints and secondary text
  *   Annotation 11px Regular       fieldset legends and badges
@@ -18,7 +18,7 @@
  */
 :root {
   --tf-font-title: 21px;
-  --tf-font-subtitle: 17px;
+  --tf-font-subtitle: 16px;
   --tf-font-body: 14px;
   --tf-font-caption: 12px;
   --tf-font-annotation: 11px;

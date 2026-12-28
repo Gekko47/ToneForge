@@ -52,7 +52,9 @@ The old deviation and rewrite engines were removed (ADR-0055). Do not bring them
    return `null`. Count malformed output in coverage; do not hide it.
 6. After the call, check that the run is current and the document unchanged before
    using the result.
-7. Log ids, sizes and timings only. Never log text, prompts or responses.
+7. Read a 200 for a failure inside it before using its text (`failedPartWay`). Expect a
+   model to copy the quotation marks of text sent as JSON.
+8. Log ids, sizes and timings only. Never log text, prompts or responses.
 
 If a prompt or schema changes meaning, bump its version, so that session caches keyed
 by it are not reused.

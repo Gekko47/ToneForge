@@ -3,7 +3,7 @@ import type { ArgumentFinding } from "../contracts/argument";
 import { compare } from "./ask";
 import { findingKey, type ArgumentCheckPlan, type ArgumentInput } from "./check";
 import { oneOf, overlap } from "./related";
-import { isClosing, isOwnOpinion, placeOf, type ReportSentence } from "./sentences";
+import { isClosing, isPlainlyOpinion, placeOf, type ReportSentence } from "./sentences";
 
 const MOST_REASONS = 15;
 /** Sentences on either side that usually hold the reason. */
@@ -19,7 +19,11 @@ const GIVES_THE_REASON = /^(?:This is because|The reasons? (?:is|are|for this)|M
 
 /** What the report is and is not, which needs no reason: "my duty to the court overrides …". */
 const ABOUT_THE_REPORT =
-  /\b(?:my (?:overriding |primary )?duty|my duties|scope of (?:this|my) (?:report|instructions)|reserve (?:my|the) (?:position|right|opinion)s?|does not (?:indicate|mean|imply|signify) (?:that I agree|my agreement))\b/i;
+  /^(?:\[[^\]]{1,12}\]\s*)?All (?:figures|sums|amounts|values|dates|times|prices|rates)\b|\b(?:my (?:overriding |primary )?duty|my duties|scope of (?:this|my) (?:report|instructions)|reserve (?:my|the) (?:position|right|opinion)s?|does not (?:indicate|mean|imply|signify) (?:that I agree|my agreement))\b/i;
+
+/** What the report does, and what its sources do or do not hold: "neither letter gives a date". */
+const DESCRIBES =
+  /^(?:\[[^\]]{1,12}\]\s*)?(?:(?:The|This|My) (?:report|section|appendix|schedule|table) (?:does not |do not )?(?:adopts?|describes?|identif(?:y|ies)|sets? out|lists?|refers?|presents?|records?|uses?|deals?|covers?)|(?:Neither|None of the|No|Each|Both|The) (?:source|document|record|letter|report|exhibit|programme|drawing)s? (?:does not |do not )?(?:identif(?:y|ies)|states?|records?|gives?|mentions?|describes?|refers?|says?))\b|\b(?:is|are) (?:described|set out|recorded|listed|presented|summari[sz]ed|dealt with|addressed) (?:in|at|by) (?:one|two|both|each|section|appendix|paragraph|table|figure|schedule|exhibit)\b/i;
 
 /** The same opinion said twice needs its basis given once. */
 const RESTATED = 0.75;
@@ -34,7 +38,10 @@ export function planBasis(
   const { sentences } = input;
   const opinions = sentences.filter(
     (sentence) =>
-      !asked.has(sentence) && isOwnOpinion(sentence) && !ABOUT_THE_REPORT.test(sentence.text),
+      !asked.has(sentence) &&
+      isPlainlyOpinion(sentence) &&
+      !ABOUT_THE_REPORT.test(sentence.text) &&
+      !DESCRIBES.test(sentence.text),
   );
   const linked = new Set(
     sentences.flatMap(({ claims, id }) =>

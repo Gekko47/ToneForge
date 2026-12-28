@@ -1,7 +1,7 @@
 /**
- * Qualification and negation vocabularies.
+ * Qualification, negation and source vocabularies.
  *
- * **Both lists are soft, and that is the decision, not an accident.** The
+ * **Every list is soft, and that is the decision, not an accident.** The
  * specification's §17 lists fifteen tokens that change what an expert sentence
  * means, and §16.1 puts "changes a numeric value" in the hard tier while saying
  * nothing about these. Making them hard would be defensible on paper and
@@ -37,6 +37,7 @@ export const QUALIFIER_TERMS: readonly string[] = [
   "subject to",
   "it appears",
   "appears to",
+  "appear to",
   "appeared to",
   "approximately",
   "roughly",
@@ -50,11 +51,17 @@ export const QUALIFIER_TERMS: readonly string[] = [
   "would",
   "appears",
   "seems",
+  "seem to",
   "likely",
   "unlikely",
   "possible",
   "probably",
   "arguably",
+  "apparently",
+  "seemingly",
+  "perhaps",
+  "possibly",
+  "potentially",
   "if",
 ];
 
@@ -82,8 +89,38 @@ export const NEGATION_TERMS: readonly string[] = [
   "without prejudice to",
 ];
 
+/**
+ * Phrases that say where a statement comes from.
+ *
+ * A live model added "According to the contract documents" to a plain statement
+ * and reported that nothing had changed. What a statement rests on is the
+ * author's to say, so one that appears or goes needs the author's tick.
+ */
+export const SOURCE_TERMS: readonly string[] = [
+  "according to",
+  "based on",
+  "on the basis of",
+  "records show",
+  "records suggest",
+  "evidence shows",
+  "evidence suggests",
+  "I understand",
+  "I am instructed",
+  "I am advised",
+  "I am told",
+  "it is understood",
+  "is reported",
+  "was reported",
+  "is said to",
+  "is indicated",
+  "indicates that",
+  "indicate that",
+  "suggests that",
+  "suggest that",
+];
+
 /** Which list a term came from, so a message can name the kind of change. */
-export type QualifierClass = "qualifier" | "negation";
+export type QualifierClass = "qualifier" | "negation" | "source";
 
 interface CompiledTerm {
   readonly term: string;
@@ -116,6 +153,7 @@ function compile(terms: readonly string[], kind: QualifierClass): CompiledTerm[]
 const COMPILED: readonly CompiledTerm[] = [
   ...compile(QUALIFIER_TERMS, "qualifier"),
   ...compile(NEGATION_TERMS, "negation"),
+  ...compile(SOURCE_TERMS, "source"),
 ]
   .filter((entry, index, all) => all.findIndex((other) => other.term === entry.term) === index)
   .sort((left, right) => right.term.length - left.term.length);
@@ -130,7 +168,7 @@ export interface QualifierOccurrence {
 }
 
 /**
- * Every qualifier and negation in `text`, in order of appearance.
+ * Every qualifier, negation and source phrase in `text`, in order of appearance.
  *
  * Overlapping matches are consumed rather than double-counted, for the same
  * reason `protectedFacts.ts` does it: `not` inside `cannot` would otherwise be
@@ -176,7 +214,7 @@ export function qualifierMessage(
   kind: QualifierClass,
   direction: "removed" | "added",
 ): string {
-  const noun = kind === "negation" ? "a negation" : "a qualifier";
+  const noun = { negation: "a negation", qualifier: "a qualifier", source: "a source" }[kind];
   const verb = direction === "removed" ? "removed" : "added";
   return `Review carefully: the proposed revision ${verb} ${noun} ("${term}"), which may change what the sentence claims.`;
 }

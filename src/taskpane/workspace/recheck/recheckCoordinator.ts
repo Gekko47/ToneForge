@@ -2,7 +2,7 @@
 import { grantCovers, type SessionGrant } from "./sessionGrant";
 
 export const RECHECK_NEEDS_SEND =
-  "Press Send to review again: the document, provider or model has changed since the last run.";
+  "Choose Review again, then Send: the document, provider or model has changed since the last run.";
 
 export async function coordinateRecheck<Result>(input: {
   grant: SessionGrant | null;

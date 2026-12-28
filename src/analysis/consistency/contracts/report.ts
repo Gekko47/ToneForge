@@ -49,6 +49,8 @@ export const ConsistencyIssueSchema = z.object({
     sectionLeft: z.string(),
     sectionRight: z.string(),
   }),
+  /** The name each statement gives the same thing, left then right (C1). */
+  names: z.tuple([z.string().trim().min(1), z.string().trim().min(1)]).optional(),
   suggestedText: z.string().optional(),
   suggestedNodeId: z.string().optional(),
   verdict: ConsistencyVerdictSchema.optional(),
@@ -175,6 +177,7 @@ export const ConsistencyCoverageSchema = z.object({
   valueReparseOverrides: z.number().int().min(0).optional(),
   confirmationUnavailable: z.number().int().min(0).optional(),
   confirmationDisagreed: z.number().int().min(0).optional(),
+  disagreedNotShown: z.number().int().min(0).optional(),
   confirmationUnclear: z.number().int().min(0).optional(),
   confirmationCapped: z.number().int().min(0).optional(),
   confirmationCorroborated: z.number().int().min(0).optional(),

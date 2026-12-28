@@ -26,8 +26,15 @@ export interface UseProfileAdoptionOptions {
   readonly onOutcome: ReportOutcome;
 }
 
+/** `settled` closes a finding that Style did not make, and says what happens next. */
+export type AdoptProfile = (
+  groupKey: string,
+  patch: ProfileAdoptionPatch,
+  settled?: string,
+) => void;
+
 export interface ProfileAdoptionController {
-  readonly adopt: (groupKey: string, patch: ProfileAdoptionPatch) => void;
+  readonly adopt: AdoptProfile;
   readonly dialog: ReactNode;
 }
 
@@ -46,7 +53,7 @@ export function useProfileAdoption({
   rescanRef.current = rescan;
 
   const adopt = useCallback(
-    (groupKey: string, patch: ProfileAdoptionPatch): void => {
+    (groupKey: string, patch: ProfileAdoptionPatch, settled?: string): void => {
       void (async () => {
         const update = updateRef.current;
         if (update === undefined) return;
@@ -68,7 +75,8 @@ export function useProfileAdoption({
         }
         outcomeRef.current({ key: groupKey, text: UPDATE_PROFILE_SUCCESS });
         const next = await rescanRef.current();
-        if (next === null) return;
+        if (settled !== undefined) store.setStatus(groupKey, "acknowledged", settled);
+        if (next === null || settled !== undefined) return;
         const checked = groupRecheckStatus(next, groupKey);
         store.setStatus(
           groupKey,

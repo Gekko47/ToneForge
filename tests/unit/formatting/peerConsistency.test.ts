@@ -160,6 +160,34 @@ describe("formatting peer consistency", () => {
     expect(findings[0]?.message).toContain("alignment");
   });
 
+  it.each([
+    ["paragraph", { styleName: "Body Text" }, "Body text"],
+    ["paragraph", { styleName: "List Bullet", listLevel: 0 }, "List item"],
+    ["heading", { styleName: "Heading 2" }, "Heading"],
+    ["caption", { styleName: "Caption" }, "Figure 1: Caption"],
+  ] as const)("finds one odd %s among ten like it: %o", (kind, extra, text) => {
+    const odd = fullProvenance({ spaceAfter: "direct" });
+    const findings = run(
+      Array.from({ length: 10 }, (_x, index) =>
+        paragraph(index, text, {
+          ...extra,
+          spaceAfter: index === 6 ? 18 : 6,
+          provenance: odd,
+        }),
+      ),
+    );
+    expect(findings.map(({ category, range }) => [category, range.start])).toEqual([
+      [PEER_CONSISTENCY_CATEGORIES[kind], 6],
+    ]);
+  });
+
+  it("finds one odd table among ten", () => {
+    const tables = Array.from({ length: 10 }, (_x, index) =>
+      table(index, { styleName: index === 6 ? "Plain" : "Grid", headerRow: true }),
+    );
+    expect(run([], { tables }).map(({ range }) => range.start)).toEqual([6]);
+  });
+
   it("reports nothing when a peer class is uniform", () => {
     expect(
       run([

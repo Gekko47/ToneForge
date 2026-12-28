@@ -39,29 +39,12 @@ export interface LearnedStyle {
 /** Families whose first form is the British one. */
 const REGIONAL_FAMILIES = new Set(["our", "re", "yse", "ll", "ence", "ogue"]);
 
-const DATE_GROUP = "numbers:date";
-
 /**
  * "10 to 20". The review does not offer it as a mark to change, but a writer who
  * uses it beside "10-20" has not settled on a dash, so it counts against one.
  */
 const WORDED_RANGE = /\d[%\p{L}]{0,3}\s+to\s+\d/gu;
 const RANGE_SETTING = "language.numbers.rangeStyle";
-
-/** The date shapes a profile can name, by what the review calls them. */
-const DATE_FORMATS: Readonly<Record<string, { id: string; format: string }>> = {
-  iso: { id: "year-first", format: "YYYY-MM-DD" },
-  "text-day-first": { id: "day-month-year", format: "D MMMM YYYY" },
-  "day-first": { id: "dmy", format: "DD/MM/YYYY" },
-  "month-first": { id: "mdy", format: "MM/DD/YYYY" },
-};
-
-function datePatch(formId: string): SparseProfilePatch | null {
-  const format = DATE_FORMATS[formId];
-  return format === undefined
-    ? null
-    : { path: ["language", "dates", "formats"], value: [{ ...format, preferred: true }] };
-}
 
 function contextFor(text: string): Parameters<typeof buildVariantReport>[0] {
   // Word gives one line for each paragraph; pasted text leaves blank ones between.
@@ -132,10 +115,11 @@ export function learnConventions(text: string): LearnedStyle {
   variantGroups.forEach((group) => {
     const adapter = VARIANT_ADAPTERS.find((entry) => entry.family === group.family);
     const spellingFamily = group.family === "spelling" ? (group.groupKey.split(":")[1] ?? "") : "";
-    const patchOf = (formId: string): SparseProfilePatch | null =>
-      group.groupKey === DATE_GROUP
-        ? datePatch(formId)
-        : (adapter?.profilePatch?.(formId, group.groupKey) ?? null);
+    const patchOf = (formId: string): SparseProfilePatch | null => {
+      const patch = adapter?.profilePatch?.(formId, group.groupKey) ?? null;
+      // One word's capitals are not a convention; they are kept from the finding itself.
+      return patch?.add === true ? null : patch;
+    };
 
     group.forms.forEach((form) => {
       if (REGIONAL_FAMILIES.has(spellingFamily)) {

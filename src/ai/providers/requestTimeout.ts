@@ -16,3 +16,7 @@ export function requestTimeoutMs(
   const forLength = promptChars > 16_000 ? 60_000 : promptChars > 8_000 ? 45_000 : baseMs;
   return Math.max(baseMs, forLength);
 }
+
+/** Shown to the author when a wait runs out. */
+export const slowProvider = (timeoutMs: number): string =>
+  `The AI provider did not answer within ${Math.round(timeoutMs / 1000)} seconds. Try again.`;

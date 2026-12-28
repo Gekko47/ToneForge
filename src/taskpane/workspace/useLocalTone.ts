@@ -15,6 +15,7 @@ import {
 } from "../../analysis/tone/local/localTone";
 import type { Finding } from "../../core/domain/Finding";
 import { usePersistedState } from "../state/usePersistedState";
+import { useSectionPurposes } from "./sectionPurposes";
 import { placeFinding } from "./placeFinding";
 import { activeTonePolicy } from "./useWorkspaceToneRun";
 
@@ -26,6 +27,7 @@ export function useLocalTone(structure: DocumentStructure | null): LocalToneRepo
   const chosen = JSON.stringify(
     policy === undefined ? null : [policy.semantic, policy.governance.editorial],
   );
+  const purposes = useSectionPurposes();
   useEffect(() => {
     if (structure === null) {
       setReport(null);
@@ -35,6 +37,7 @@ export function useLocalTone(structure: DocumentStructure | null): LocalToneRepo
       setReport(
         reviewToneLocally(structure, {
           settings: localToneSettings(policy?.semantic),
+          purposes,
           ...(policy === undefined
             ? {}
             : {
@@ -44,7 +47,7 @@ export function useLocalTone(structure: DocumentStructure | null): LocalToneRepo
       );
     }, 0);
     return () => clearTimeout(waiting);
-  }, [structure, chosen]);
+  }, [structure, chosen, purposes]);
   return report;
 }
 

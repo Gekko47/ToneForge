@@ -106,9 +106,8 @@ export function deriveRunPanelState(input: RunPanelInput): RunPanelModel {
 
   const showDestination = phase === "ready" || phase === "running";
   const model = input.modelName.trim();
-  const words = input.wordCount === null ? "" : ` · ${wordsLabel(input.wordCount)}`;
   const destinationLine = showDestination
-    ? `To: ${providerLabel(input.providerName)}${model.length > 0 ? ` · ${model}` : ""}${words}`
+    ? `To: ${providerLabel(input.providerName)}${model.length > 0 ? ` · ${model}` : ""}`
     : null;
 
   return {

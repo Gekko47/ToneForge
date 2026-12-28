@@ -8,6 +8,8 @@ export const ARGUMENT_CHECKS = [
   "denial",
   "assumptionChanged",
   "assumptionDropped",
+  "outsideScope",
+  "scenarioDropped",
   "windows",
   "programme",
   "method",
@@ -19,6 +21,8 @@ export type ArgumentCheck = (typeof ARGUMENT_CHECKS)[number];
 /** Exact words, and where they are in the text that was reviewed. */
 export const ArgumentPlaceSchema = z.object({
   text: z.string().min(1),
+  /** With the sentence before it, where the words alone do not say what they are about. */
+  inContext: z.string().optional(),
   section: z.string(),
   start: z.number().int().min(0),
   end: z.number().int().min(0),

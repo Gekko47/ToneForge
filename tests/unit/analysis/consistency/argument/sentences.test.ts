@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   isOwnOpinion,
   isPartyAccount,
+  isPlainlyOpinion,
   rootsOf,
   type ReportSentence,
 } from "../../../../../src/analysis/consistency/argument/sentences";
@@ -11,6 +12,7 @@ import { claim } from "../../../../fixtures/consistencyClaims";
 const sentence = (text: string, labels: Partial<ExpertReportClaim>): ReportSentence => ({
   id: "n1",
   text,
+  inContext: text,
   start: 0,
   end: text.length,
   section: "Background",
@@ -40,6 +42,18 @@ describe("what a sentence is, when the model's labels disagree", () => {
         sentence("The rain caused the slip.", { ...held, claimClass: "CAUSATION_POSITION" }),
       ),
     ).toBe(true);
+  });
+
+  it("asks for reasons only where the words, or the class and the author, say opinion", () => {
+    const quote = "The quotation for the gate was £900.";
+    const author = "author_opinion";
+    const asks = (text: string, claimClass: "FACT_ASSERTION" | "VALUATION_POSITION") =>
+      isPlainlyOpinion(sentence(text, { claimClass, adoptionStatus: author }));
+    expect(asks(quote, "FACT_ASSERTION")).toBe(false);
+    expect(asks("I consider that the gate was worth £900.", "FACT_ASSERTION")).toBe(true);
+    expect(asks(quote, "VALUATION_POSITION")).toBe(true);
+    const reported = { claimClass: "VALUATION_POSITION", adoptionStatus: "unknown" } as const;
+    expect(isPlainlyOpinion(sentence(quote, reported))).toBe(false);
   });
 
   it("does not take a fact that names a party as that party's account", () => {

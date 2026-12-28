@@ -235,6 +235,48 @@ describe("ModelPicker", () => {
     expect(screen.queryByText(/this connection has expired/i)).not.toBeInTheDocument();
   });
 
+  describe("tested and unsuitable models (AI-12)", () => {
+    const tested = {
+      ...catalog().models[0]!,
+      id: "openai/gpt-oss-120b",
+      displayName: "Zebra",
+    };
+    const noFormat = {
+      ...catalog().models[0]!,
+      id: "acme/free-text",
+      displayName: "Free text",
+      supportsStructuredOutput: false,
+    };
+    beforeEach(() => {
+      mocks.fetchModelCatalog.mockResolvedValue({
+        ...catalog(),
+        models: [...catalog().models, tested, noFormat],
+      });
+    });
+
+    it("puts only a model with a recorded run under Tested", async () => {
+      const { default: userEvent } = await import("@testing-library/user-event");
+      renderPicker();
+      await userEvent.click(await screen.findByRole("combobox"));
+      const [first, second] = screen.getAllByRole("group");
+      expect(first).toHaveTextContent(/^Tested with ToneForgeZebra$/);
+      expect(second).toHaveTextContent("GPT-4o mini");
+      expect(second).not.toHaveTextContent("Zebra");
+    });
+
+    it("says plainly when a model cannot keep to the form ToneForge reads", async () => {
+      const { default: userEvent } = await import("@testing-library/user-event");
+      const user = userEvent.setup();
+      renderPicker();
+      const box = await screen.findByRole("combobox");
+      await user.type(box, "openai/gpt-oss-120b");
+      expect(screen.queryByText(/cannot promise answers/)).not.toBeInTheDocument();
+      await user.clear(box);
+      await user.type(box, "acme/free-text");
+      expect(screen.getByText(/cannot promise answers/)).toBeInTheDocument();
+    });
+  });
+
   describe("decision models", () => {
     const jev = {
       ...catalog().models[0]!,

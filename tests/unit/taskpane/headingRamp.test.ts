@@ -80,7 +80,7 @@ describe("the heading ramp", () => {
   it("uses Microsoft's six-step sizes, in px, from the Office add-in table", () => {
     const source = selectorsOnly();
     expect(source).toContain("--tf-font-title: 21px");
-    expect(source).toContain("--tf-font-subtitle: 17px");
+    expect(source).toContain("--tf-font-subtitle: 16px");
     expect(source).toContain("--tf-font-body: 14px");
     expect(source).toContain("--tf-font-caption: 12px");
     expect(source).toContain("--tf-font-annotation: 11px");

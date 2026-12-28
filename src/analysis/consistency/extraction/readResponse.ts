@@ -16,6 +16,7 @@ import {
   type ExtractionResponse,
   type RawExtractedClaim,
 } from "./prompt";
+import { readForgivingly } from "./repairShape";
 
 export type ReadExtraction =
   | { ok: true; response: ExtractionResponse; refusedClaims: readonly string[] }
@@ -117,7 +118,7 @@ export function readExtractionResponse(text: string): ReadExtraction {
   const claims: RawExtractedClaim[] = [];
   const refusedClaims: string[] = [];
   envelope.claims.forEach((item) => {
-    const parsed = RawExtractedClaimSchema.safeParse(withoutSlips(withoutNulls(item)));
+    const parsed = readForgivingly(RawExtractedClaimSchema, withoutSlips(withoutNulls(item)));
     if (parsed.success) claims.push(parsed.data);
     else refusedClaims.push(firstIssue(parsed.error));
   });

@@ -184,7 +184,7 @@ export function compare(
       id: `${id}.${index}`,
       relation,
       statement,
-      options: part.map(({ text }) => text),
+      options: part.map(({ inContext }) => inContext),
     })),
     matches: (answers) => {
       const read = parts.map((part, index) =>

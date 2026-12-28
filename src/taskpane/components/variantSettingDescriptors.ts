@@ -254,7 +254,7 @@ export const VARIANT_SETTING_DESCRIPTORS: readonly VariantSettingDescriptor[] = 
     section: "usage",
     field: "passive",
     label: "Passive voice",
-    help: "Reports possible passive voice (heuristic).",
+    help: "Reports sentences that look passive.",
     control: "select",
     defaultValue: "unspecified",
     options: PASSIVE_USAGE_OPTIONS,

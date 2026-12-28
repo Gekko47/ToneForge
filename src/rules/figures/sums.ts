@@ -56,7 +56,7 @@ const TOTAL_AFTER =
 /** "£20,000 and £30,000 in June, and a total of £80,000 that year" is another total. */
 const OTHER_TOTAL = /\band\s+(?:a|in)\s+total(?:\s+of)?\s*$/iu;
 const PARTS_FOLLOW =
-  /^[^.;\d£$€]{0,40}?(?:(?:,|\()\s*(?:being|that is|namely)|\b(?:compris(?:es|ing)|made up of|consist(?:s|ing) of))\s+(?:the\s+)?$/iu;
+  /^[^.;\d£$€]{0,40}?(?:(?:,|\()\s*(?:being|that is|namely)|\b(?:compris(?:es|ing)|made up of|consist(?:s|ing)(?:\s+(?:only|solely|entirely))?\s+of))\s+(?:only\s+)?(?:the\s+)?(?:(?:same\s+)?\p{Ll}+\s+){0,3}$/iu;
 
 const joined = (text: string, parts: readonly Figure[]): boolean =>
   parts.slice(1).every((part, i) => {
@@ -160,7 +160,8 @@ const readChanges: Reader = (text, figures) =>
     ];
   });
 
-const SHARE_AFTER = /^[^.;\d]{0,30}?(?:\(\s*(?:or\s+)?|,\s*(?:or|which is|that is)\s+)$/iu;
+const SHARE_AFTER =
+  /^[^.;\d]{0,30}?(?:\(\s*(?:or\s+)?|,\s*(?:or|which is|that is|representing|which represents|equal to|equivalent to)\s+)$/iu;
 
 /** "£41,633 is 7.5% of £555,100", and "36 of the 45 days (80%)". */
 const readShares: Reader = (text, figures) =>

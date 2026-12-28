@@ -35,6 +35,8 @@ const PLACEHOLDERS: readonly RegExp[] = [
   /(?<![\p{L}\p{N}])(?:dd[/-]mm[/-]yy(?:yy)?)(?![\p{L}\p{N}])/giu,
   /\?{2,}/gu,
   /_{4,}/gu,
+  // "£125,000.5": one figure after the point, unless a magnitude follows ("£1.5 million").
+  /[£$€]\s?\d{1,3}(?:,\d{3})+\.\d(?!\d|[.,]\d|\s?(?:m|k|bn|million|billion|thousand)\b)/giu,
   /\binsert (?:the )?(?:[\p{L}]+ ){0,3}here\b/giu,
   /\blorem ipsum\b/giu,
   /\b(?:Click or tap|Click) (?:here )?to enter (?:text|a date)\b/giu,
@@ -101,10 +103,22 @@ function placeholdersIn(text: string): Leftover[] {
       )
         continue;
       if (match[0].startsWith("_") && isRule(text, start, end)) continue;
-      found.push({ start, end, message: `"${match[0].trim()}" looks like an unfinished passage.` });
+      const message = /^[£$€]/u.test(match[0])
+        ? `"${match[0]}" has one decimal place, so a figure may be missing.`
+        : `"${match[0].trim()}" looks like an unfinished passage.`;
+      found.push({ start, end, message });
     }
   });
   return found;
+}
+
+/** A character with no width, left inside a word by a paste, hides the word from a search. */
+function hiddenIn(text: string): Leftover[] {
+  return [...text.matchAll(/\p{L}+(?:[\u200b\u2060\ufeff]+\p{L}+)+/gu)].map((match) => ({
+    start: match.index,
+    end: match.index + match[0].length,
+    message: `"${match[0].replace(/[\u200b\u2060\ufeff]/gu, "")}" has a hidden character inside it.`,
+  }));
 }
 
 function doubledIn(text: string): Leftover[] {
@@ -130,7 +144,7 @@ function doubledIn(text: string): Leftover[] {
 
 export function findUnfinishedText(nodes: readonly DocumentNode[]): ReportedPlace[] {
   return readableText(nodes).flatMap(({ node, text, quoted }) =>
-    [...placeholdersIn(text), ...doubledIn(text)]
+    [...placeholdersIn(text), ...doubledIn(text), ...hiddenIn(text)]
       .filter(({ start, end }) => !quoted(start, end))
       .sort((left, right) => left.start - right.start)
       .flatMap(({ start, end, message }) => {

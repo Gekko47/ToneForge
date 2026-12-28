@@ -23,8 +23,8 @@ import { hashText } from "../shared/utils/text";
 import { describeError, logger } from "../shared/utils/logger";
 import { runInWord } from "../shared/office/officeHelpers";
 import { isProtectedNode, paragraphProtectionReason } from "../rules/protection";
-import { hashDocument, readBodyTextViews } from "./documentReader";
-import { toAcceptAllParagraph } from "./paragraphView";
+import { hashDocument, readBodyTextViews, type BodyTextViews } from "./documentReader";
+import { placeParagraphs } from "./paragraphView";
 import {
   numberingFields,
   readNumbering,
@@ -596,7 +596,7 @@ export function planAcquisitionLoads(
   };
 }
 
-interface AcquiredScope {
+interface AcquiredScope extends Pick<BodyTextViews, "deleted"> {
   context: Office.Context;
   fullText: string;
   /**
@@ -752,7 +752,7 @@ async function acquireScope(
      * `Range.set`/`Range.select` count every character Word holds, including text a
      * tracked revision has marked for deletion. See ADR-0144.
      */
-    const { fullText, rawText } = await readBodyTextViews(context);
+    const { fullText, rawText, deleted } = await readBodyTextViews(context);
     paragraphs?.load("items");
     styles?.load("items");
     tables?.load("items");
@@ -973,6 +973,7 @@ async function acquireScope(
     return {
       context,
       fullText,
+      ...(deleted === undefined ? {} : { deleted }),
       rawText,
       analysisText,
       paragraphItems: materialisedParagraphs,
@@ -1254,8 +1255,11 @@ function buildSnapshot(
       includedInAIReview: true,
     },
   ];
-  let analysisCursor = 0;
-  let rawCursor = 0;
+  const places = placeParagraphs(
+    acquired.paragraphItems,
+    acquired.paragraphItems.map((_paragraph, index) => paragraphOffsetAt(acquired, index) ?? null),
+    acquired,
+  );
   acquired.paragraphItems.forEach((paragraph, index) => {
     const text = typeof paragraph.text === "string" ? paragraph.text : "";
     const styleName = plannedStyleName(paragraph, plan);
@@ -1282,19 +1286,9 @@ function buildSnapshot(
      * and `rawStartOffset`/`rawEndOffset` carry the raw positions for APIs that
      * still need them (ADR-0144).
      */
-    const offsets = paragraphOffsetAt(acquired, index);
-    let rawStart = offsets?.start;
-    let rawEnd = offsets?.end;
-    if (rawStart === undefined) {
-      const locatedRaw = acquired.rawText.indexOf(text, rawCursor);
-      rawStart = locatedRaw >= 0 ? locatedRaw : rawCursor;
-    }
-    if (rawEnd === undefined) rawEnd = rawStart + text.length;
-    rawCursor = rawEnd;
-    const view = toAcceptAllParagraph(text, acquired, rawStart, rawEnd, analysisCursor);
+    const { rawStart, rawEnd, view } = places[index]!;
     const { startOffset, endOffset } = view;
     const protectionReason = paragraphProtectionReason({ styleName });
-    analysisCursor = Math.max(analysisCursor, endOffset);
     nodes.push({
       nodeId,
       type: heading ? "heading" : isListItem === true ? "listItem" : "paragraph",

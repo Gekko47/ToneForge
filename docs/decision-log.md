@@ -8920,3 +8920,133 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
 - **Evidence**: [`directProviders.test.ts`](../tests/unit/ai/providers/directProviders.test.ts) and
   [`devGatewayProviders.test.ts`](../tests/unit/scripts/devGatewayProviders.test.ts). Both adapters answered through
   OpenRouter's matching addresses. **No key from OpenAI or Anthropic has been tried.**
+
+## ADR-0206 — Places are counted the way Word counts them
+
+- **Status**: Accepted (2026-12-28). Seen in Word 16.0 on Windows. Amends ADR-0177.
+- **Context**: Word's reviewed text and its positions both count characters that `body.text` leaves out: hidden field codes, the
+  edges of a content control, and the anchor of a picture or text box. In a document with a contents list, a field code was read
+  as the author's words, and every later place was missed or wrong.
+- **Decision**:
+  1. [`acceptAllText.ts`](../src/word/acceptAllText.ts) uses the reviewed text only to learn which characters are deleted. The
+     text that is checked is `body.text` without them.
+  2. [`hostPositions.ts`](../src/word/hostPositions.ts) asks Word how much text lies before a position, and halves until it finds
+     the place. This is done only where Word counts more than `body.text` holds.
+  3. Every range is still read back, and must hold exactly the expected words, before it is selected or changed.
+- **Consequences**: a few more requests to Word in documents with fields, controls or anchored objects, and none in others.
+- **Evidence**: [`acceptAllText.test.ts`](../tests/unit/word/acceptAllText.test.ts),
+  [`hostPositions.test.ts`](../tests/unit/word/hostPositions.test.ts) and the
+  [test record](test-record.md#the-test-pack-in-word-28-december-2026).
+
+## ADR-0207 — A difference has one owner, and more house choices can be applied exactly
+
+- **Status**: Accepted (2026-12-28). Amends ADR-0179.
+- **Context**: run against planted deviations in Word, Style reported some differences twice, once by the house rule and once as a
+  mixed group. Several changes were offered and then refused, because the check of protected facts read "3" and "three", or
+  "GBP 125,000" and "£125,000", as different facts.
+- **Decision**:
+  1. The check of protected facts treats the same number, or the same currency, written another way as kept. The amount and
+     every digit must still be the same.
+  2. A small count and a currency marker can be changed exactly. A figure that names or measures something, such as "Clause 3"
+     or "3 mm", is not a count.
+  3. A heading in the wrong case gives one finding, with a correction to sentence case only where the report's own prose writes
+     the word small.
+  4. One difference is listed once. The group stays when one press makes the profile's change everywhere; otherwise the house
+     rule's findings stay.
+  5. The long form of an abbreviation, written again after its short form was given and used, is found and can be shortened.
+  6. Two names for one thing can be settled from the finding, which adds a preferred term to the profile.
+- **Consequences**: these cannot be set in a profile, so they are only reported when mixed, or not at all: the word form of
+  percentages, dots in "U.K.", a preferred long form, party names, and the style of "am" and "pm".
+- **Evidence**: [`testPackRules.test.ts`](../tests/unit/rules/testPackRules.test.ts),
+  [`oneOwner.test.ts`](../tests/unit/workspace/oneOwner.test.ts) and
+  [`preservation.test.ts`](../tests/unit/shared/utils/preservation.test.ts).
+
+## ADR-0208 — What Substance and Tone gained from the test pack
+
+- **Status**: Accepted (2026-12-28). Amends ADR-0165, ADR-0199 and ADR-0202.
+- **Context**: with a live model in Word, some planted conflicts were proved by code and then hidden by a confidence limit. In
+  some runs, up to 80 statements were dropped because the model named the paragraph next to the one it quoted.
+- **Decision**:
+  1. A quote is accepted from another paragraph of the same section when that paragraph alone holds the exact words. A paragraph
+     label put before the wrong words is dropped. A quote found in two places, or a paragraph never sent, is still refused.
+     Plain slips of form, such as `"12000"` for a number, are put right from the schema. When fewer than half of a section's
+     statements can be used, it is asked for once more, and the better reply is kept.
+  2. A conflict that code has proved is shown whatever the confidence, unless a statement is limited or an exception. The two
+     must share at least a third of the shorter one's words, because a model can give unrelated statements one subject.
+     Differences under C1 stay with the checks that compare values.
+     When a second model also disagrees with a pair that shares so few words, the pair is counted and not listed. One
+     difference between the same two paragraphs is listed once.
+  3. What was planned is not denied by what happened. The two are not compared.
+  4. An opinion on something the report says it leaves out is a question to the author. A named scenario that is never taken up,
+     while the others are, is found by code.
+  5. A figure the text gives for a row of a table is compared with that row, only where the sentence opens with the row's own name.
+  6. Tone reports a manner that changes steadily through six or more sections once (TN-5). The author can correct what a
+     section is for, and both the local and the AI checks then use it. The correction lasts for the session.
+- **Consequences**: the limits are uncalibrated and come from a few reports. A true conflict whose two statements share few words
+  can still be hidden, and is then counted under What was checked.
+- **Evidence**: [`scope.test.ts`](../tests/unit/analysis/consistency/argument/scope.test.ts),
+  [`clashes.test.ts`](../tests/unit/analysis/consistency/argument/clashes.test.ts),
+  [`batchExtractor.test.ts`](../tests/unit/analysis/consistency/extraction/batchExtractor.test.ts),
+  [`tableAgainstText.test.ts`](../tests/unit/rules/figures/tableAgainstText.test.ts),
+  [`drift.test.ts`](../tests/unit/analysis/tone/local/drift.test.ts) and the
+  [test record](test-record.md#the-test-pack-in-word-28-december-2026).
+
+## ADR-0209 — Permission is asked where it is needed
+
+- **Status**: Accepted (2026-12-28). Amends ADR-0170.
+- **Context**: Selection and tone learning sent the author to Settings to allow sending. Settings also showed scope choices that
+  no engine read.
+- **Decision**:
+  1. Selection and learning ask for their permission in place. Settings shows each permission and takes it back; it no longer
+     grants one. Permissions stay independent, off by default, and written only by `grantFeatureConsent`.
+  2. The scope choices for comments, SmartArt and images are gone from the Protection tab, because nothing reads those parts.
+  3. The model list puts the models tried with ToneForge first, and warns about a model that cannot promise answers in the form
+     ToneForge reads.
+  4. Where footnotes were not checked, the switch stands beside that line. It saves to the profile in use and leaves waiting
+     changes waiting.
+- **Consequences**: a saved profile may still hold the removed choices. They are ignored, as before.
+- **Evidence**: [`plainCopy.test.ts`](../tests/unit/taskpane/plainCopy.test.ts),
+  [`ModelPicker.test.tsx`](../tests/unit/taskpane/components/ModelPicker.test.tsx) and
+  [`GovernancePolicySection.test.tsx`](../tests/unit/taskpane/components/GovernancePolicySection.test.tsx).
+
+## ADR-0210 — A document stays the same document when it is edited
+
+- **Status**: Accepted (2026-12-28). Seen in Word 16.0 on Windows. Amends ADR-0168.
+- **Context**: Word gives an add-in no id for a document, and the reader then used a hash of the text. In Word, every edit looked
+  like another document. **Re-check** was refused, and answers saved for unchanged text were thrown away, so the whole report was
+  sent again. The tests did not show it, because their documents had an id. Text added after a review was not mentioned at all.
+- **Decision**:
+  1. [`openDocument.ts`](../src/word/openDocument.ts) names the document for a run by the host's id, else by the file's address. A
+     document that was never saved keeps its name when it is first saved.
+  2. The grant that a Send gives still ends when the document, provider or model changes, and when permission is withdrawn.
+     Saving under another name ends it too.
+  3. When the words differ from those Substance read, the list says so and offers **Re-check**, as Tone does. A change of
+     formatting alone does not count.
+- **Consequences**: a re-check after an edit sends the sections that changed, and the comparisons that involve them. Snapshots, plans
+  and changes still use the text's hash, so a stale change is refused as before.
+- **Evidence**: [`openDocument.test.ts`](../tests/unit/word/openDocument.test.ts),
+  [`useWorkspaceSubstanceRun.test.tsx`](../tests/unit/workspace/useWorkspaceSubstanceRun.test.tsx) and the
+  [test record](test-record.md#the-test-pack-in-word-28-december-2026).
+
+## ADR-0211 — A suggestion may not change what a statement rests on
+
+- **Status**: Accepted (2026-12-28). Seen in Word 16.0 on Windows with a live model. Extends ADR-0208.
+- **Context**: Selection sends the text as a JSON string, so that it is read as data. A live model copied the quotation marks into its
+  answer, the exact comparison refused it, and the pane said "nothing to change". With that corrected, the model added "According
+  to the records" and "appears to" to plain statements, and at times reported that nothing had changed. Separately, OpenRouter
+  reports a model that stops part way inside a successful reply, which ended the whole run.
+- **Decision**:
+  1. [`readProposal.ts`](../src/analysis/semantic/readProposal.ts) decodes a copy that is still a JSON string, once. The decoded text
+     must match the selection exactly, as before.
+  2. Phrases that name a source join the qualifiers and negations in [`qualifiers.ts`](../src/analysis/semantic/qualifiers.ts). One that
+     appears or goes needs the author's tick. The prompt says that this outranks the profile.
+  3. The pane says which it was: nothing to change, no rewording suggested, or a suggestion that could not be used.
+  4. A reply that failed part way, or has no text, is a failure that may be asked again, and never half an answer. One about
+     payment or permission is not. A malformed reply is still not asked again.
+  5. Tone and Substance failures are said in plain words by [`runFailure.ts`](../src/taskpane/workspace/runFailure.ts).
+  6. What ought to have happened is not denied by what did, and what the report says of itself is not an opinion.
+- **Consequences**: more suggestions need a tick. The word lists are short, so a source worded another way can still pass unmarked.
+- **Evidence**: [`readProposal.test.ts`](../tests/unit/analysis/semantic/readProposal.test.ts),
+  [`chatReplies.test.ts`](../tests/unit/ai/providers/chatReplies.test.ts),
+  [`runFailure.test.ts`](../tests/unit/workspace/runFailure.test.ts) and the
+  [test record](test-record.md#the-test-pack-in-word-28-december-2026).

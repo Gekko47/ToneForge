@@ -1,3 +1,4 @@
+import { SCOPE_FROM_POLICY } from "../../../../src/analysis/deterministic/coverage";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import { v4 as uuidv4 } from "uuid";
@@ -404,12 +405,16 @@ describe("GovernancePolicySection", () => {
       <GovernancePolicySection policy={policy} onPolicySaved={() => {}} />,
     );
     openRow(/^What is checked/);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Comments" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Text boxes" }));
     unmount();
     renderSection(policy);
     expect(screen.getByRole("button", { name: /^What is checked/ })).toHaveAccessibleName(
       /changed$/,
     );
     expect(screen.getByRole("button", { name: "Use now" })).toBeEnabled();
+  });
+
+  it("offers no scope that no engine reads (FE-11)", () => {
+    SCOPE_FLAGS.forEach(({ key }) => expect(Object.keys(SCOPE_FROM_POLICY)).toContain(key));
   });
 });

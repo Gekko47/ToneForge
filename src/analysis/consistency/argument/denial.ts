@@ -25,6 +25,21 @@ export const holderOf = (sentence: ReportSentence): string => {
     : who;
 };
 
+/** "The agreed access date was 1 March": what was to happen, not what did. */
+const PLANNED =
+  /\b(?:planned|scheduled|programmed|intended|proposed|forecast|agreed) (?:[\w-]+ ){0,2}(?:dates?|times?|periods?|durations?|starts?|finish|completion|sequence|programme|amounts?|sums?|costs?)\b|\b(?:was|were) (?:planned|scheduled|programmed|intended|forecast|due) (?:to|for|on)\b/i;
+
+/** "It should have been found at the service": what ought to have happened. */
+const OUGHT = /\b(?:should|ought)(?: not)?(?: to)? have\b/i;
+
+/** Statements of one kind by one person. Neither a plan nor a duty is denied by what happened. */
+export const sameStanding = (): ((a: ReportSentence, b: ReportSentence) => boolean) => {
+  const holder = remember(holderOf);
+  const planned = remember(({ text }) => PLANNED.test(text));
+  const ought = remember(({ text }) => OUGHT.test(text));
+  return (a, b) => holder(a) === holder(b) && planned(a) === planned(b) && ought(a) === ought(b);
+};
+
 /** Statements that could conflict: nothing asked, assumed or supposed. */
 export function mayConflict(
   { sentences }: ArgumentInput,
@@ -43,7 +58,7 @@ export function planDenials(
 ): ArgumentCheckPlan {
   const usable = mayConflict(input, questions);
   const denies = remember(({ text }) => DENIES.test(text));
-  const holder = remember(holderOf);
+  const standing = sameStanding();
   const comparable = oneOf(usable);
   // Those with a word that denies come first, because the number asked about is limited.
   const ordered = [...usable].sort(
@@ -64,11 +79,11 @@ export function planDenials(
         (worded || other.order < denial.order) &&
         other.text !== denial.text &&
         overlap(denial, other) >= 0.5 &&
-        holder(other) === holder(denial),
+        standing(other, denial),
       { limit: 8, atLeast: worded ? 1 : 2 },
     );
     if (options.length > 0) {
-      const denied = compare(`denies-${denial.id}`, "denies", denial.text, options);
+      const denied = compare(`denies-${denial.id}`, "denies", denial.inContext, options);
       pairs.push({ denial, denied });
     }
   }

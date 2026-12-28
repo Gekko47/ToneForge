@@ -47,8 +47,13 @@ function numberWords(text: string): Quoted[] {
   }));
 }
 
+/** "1 March through 14 March 2026" gives two dates, though only one has its year. */
+const DAY_AND_MONTH =
+  /\b\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December)\b|\b\d{1,2}(?= ?(?:to|and|[-–]) ?\d{1,2} [A-Z])/g;
+
 /** The only value a text gives. With two, nothing says which one the other text means. */
 function onlyValue(text: string): Quoted | undefined {
+  if ((text.match(DAY_AND_MONTH) ?? []).length > 1) return undefined;
   const values = quotedValues(text);
   const [value, ...more] = values.length > 0 ? values : numberWords(text);
   return more.length === 0 ? value : undefined;
@@ -102,7 +107,7 @@ export function planStatedValues(
   const asked = all.slice(0, mostFollowed(input)).map(({ later, own, options }) => ({
     later,
     own,
-    same: compare(`value-${later.id}`, "sameValue", later.text, options),
+    same: compare(`value-${later.id}`, "sameValue", later.inContext, options),
   }));
   return {
     skipped: all.length - asked.length,

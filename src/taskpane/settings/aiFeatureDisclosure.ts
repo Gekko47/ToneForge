@@ -82,20 +82,13 @@ export function formatConsentDate(at: string): string {
   return `${date.getUTCDate()} ${month} ${date.getUTCFullYear()}`;
 }
 
-/** "Tone — allowed from Full review on 19 Dec 2026" */
+/** "Tone — allowed on 19 Dec 2026" */
 export function formatConsentRecordLine(
   feature: AiFeature,
-  entry: { action: "granted" | "revoked"; at: string; via: "settings" | "run-panel" },
+  entry: { action: "granted" | "revoked"; at: string },
 ): string {
-  const elapsed = formatConsentDate(entry.at);
-  const source = entry.via === "run-panel" ? "Full review" : "Settings";
-  const event =
-    entry.action === "granted"
-      ? `allowed from ${source}`
-      : entry.via === "run-panel"
-        ? `turned off from ${source}`
-        : "turned off in Settings";
-  return elapsed.length > 0
-    ? `${aiFeatureDescriptor(feature).recordName} — ${event} on ${elapsed}`
-    : `${aiFeatureDescriptor(feature).recordName} — ${event}`;
+  const date = formatConsentDate(entry.at);
+  const event = entry.action === "granted" ? "allowed" : "turned off";
+  const name = aiFeatureDescriptor(feature).recordName;
+  return date.length > 0 ? `${name} — ${event} on ${date}` : `${name} — ${event}`;
 }

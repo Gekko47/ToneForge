@@ -15,7 +15,9 @@ import type {
   DOutcome,
   EvaluationVector,
   ConsistencyCheckId,
+  ExpertReportClaim,
 } from "../contracts";
+import { shareASubject } from "./sharedSubject";
 import type { EQuestion } from "./deterministicEvaluationResolver";
 import { evaluationProfile } from "./evaluationProfiles";
 
@@ -167,6 +169,30 @@ export function meetsReviewThreshold(confidence: ConfidenceProfile): boolean {
  */
 export function meetsPresentationThreshold(confidence: ConfidenceProfile): boolean {
   return confidence.point >= confidence.presentationThreshold;
+}
+
+/**
+ * Whether a conflict that code alone has shown is put to the author. It is, however little
+ * else is known of the pair, unless one statement is limited or an exception. A difference
+ * of value under C1 is left to the checks that compare values. A model can give two
+ * unrelated statements one subject, so their own words must have a subject in common.
+ */
+export function provenIsShown(
+  checkId: ConsistencyCheckId,
+  claims: readonly {
+    readonly claim: Pick<ExpertReportClaim, "qualifiers" | "scope" | "evidence">;
+  }[],
+  confidence: ConfidenceProfile,
+): boolean {
+  const plain = claims.every(
+    ({ claim }) => claim.qualifiers.length === 0 && claim.scope.kind !== "exception",
+  );
+  return (
+    meetsPresentationThreshold(confidence) ||
+    (plain &&
+      checkId !== "C1" &&
+      shareASubject(claims.map(({ claim }) => claim.evidence.exactText)))
+  );
 }
 
 /**

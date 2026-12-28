@@ -562,10 +562,10 @@ theme, and keyboard/screen-reader setup before checking these flows.
    Open every place and tab, with and without a profile, and confirm the title and the marked menu item and tab.
 2. **Profile:** Follow "Open gate — the Profile page" below.
 3. **Tone:** With no provider, choose **Standard settings** on the Tone tab and change a row. With consent withheld,
-   **Send and learn** is off and says why.
-4. **Consent and provider settings:** In LLM Settings, verify the two consent
-   controls name distinct scopes: selected writing for semantic features and
-   the whole document for Consistency Review. Check that missing-provider help
+   **Learn from a sample** asks for permission on the spot.
+4. **Permissions and provider settings:** Use Selection, learning a tone, Tone and Substance for the first time. Each asks
+   for its own permission on the spot, and allowing one leaves the others off. In **Settings**, **AI**, each allowed one shows
+   its date and can be withdrawn, and none can be granted there. Check that missing-provider help
    appears beside the affected role without a duplicate page banner. Confirm
    disconnect Cancel leaves the connection intact and Confirm disconnects it.
    In General Settings, verify each section saves and cancels independently.
@@ -1302,7 +1302,7 @@ The Word task pane is **329 × 445 px**. Every item below is judged at that widt
 in **both themes**, because a page that only works because it happens to be light —
 or wide — is not a pane.
 
-1. **The heading ramp, on every page.** `h1` 21px, `h2` 17px, `h3` 14px,
+1. **The heading ramp, on every page.** `h1` 21px, `h2` 16px, `h3` 14px,
    `h4` 12px, from `taskpane.css`, declared once outside the theme blocks. Walk
    all nine pages and confirm the outline never reads as inverted — a small
    heading above a large one was the original defect (D-3, D-4), and roughly
@@ -1527,7 +1527,8 @@ Record the Word version, the numbers on the page and the numbers in the findings
 
 ## Open gate — footnotes against the text (EN-6, ADR-0185)
 
-Never run in Word. Use a copy of a report with footnotes and endnotes, and repeat on every supported version.
+Tried once in Word 16.0 on Windows, by script on five invented notes (28 December 2026). Not run by a person. Use a copy of a
+report with footnotes and endnotes, and repeat on every supported version.
 
 1. Leave **Check footnotes against the text** off and open **Full review**. There are no footnote findings, and
    _What was checked_ says footnotes were not checked.

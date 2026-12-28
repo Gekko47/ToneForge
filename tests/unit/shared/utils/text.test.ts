@@ -11,8 +11,6 @@ import {
   monthNumber,
   locateInRawView,
   reviewedToRawOffset,
-  alignRawToReviewed,
-  alignReviewedToRaw,
 } from "../../../../src/shared/utils/index";
 
 describe("splitSentences", () => {
@@ -164,104 +162,5 @@ describe("reviewedToRawOffset", () => {
     const rawOffset = reviewedToRawOffset(reviewedOffset, deleted);
     expect(rawOffset).toBe(11);
     expect(locateInRawView(raw, '"', rawOffset, deleted)).toBe(11);
-  });
-});
-
-describe("alignRawToReviewed", () => {
-  it("maps a raw offset past a deleted run back into the reviewed view", () => {
-    // Raw "abXXcd" with [2, 4) deleted: reviewed offset 4 ('c' end) is raw 4.
-    expect(alignRawToReviewed("abcd", "abXXcd", 4)).toBe(2);
-  });
-
-  it("walks UTF-16 code units so an astral character does not drift the offset", () => {
-    // "😀ab" is 4 UTF-16 units: raw offset 2 is the start of "a" (reviewed 0),
-    // and the raw end offset 4 is the reviewed end 2.
-    expect(alignRawToReviewed("ab", "😀ab", 2)).toBe(0);
-    expect(alignRawToReviewed("ab", "😀ab", 4)).toBe(2);
-  });
-
-  it("returns -1 when the raw offset is past the raw text", () => {
-    expect(alignRawToReviewed("abc", "abc", 4)).toBe(-1);
-  });
-
-  it("returns 0 for an empty reviewed text", () => {
-    expect(alignRawToReviewed("", "anything", 0)).toBe(0);
-  });
-});
-
-describe("alignReviewedToRaw", () => {
-  it("is the identity when the views are identical", () => {
-    expect(alignReviewedToRaw("hello world", "hello world", 6)).toBe(6);
-  });
-
-  it("maps the offset past a deleted run in the raw view", () => {
-    // Raw "abXXcd" with [2, 4) deleted: reviewed offset 2 ('c') sits at raw 4.
-    expect(alignReviewedToRaw("abcd", "abXXcd", 2)).toBe(4);
-  });
-
-  it("skips every deleted character before the offset", () => {
-    // Raw "abXXXYYYcd" with [2, 8) deleted: reviewed offset 2 ('c') sits at raw 8.
-    expect(alignReviewedToRaw("abcd", "abXXXYYYcd", 2)).toBe(8);
-  });
-
-  it("handles a deletion at the very start", () => {
-    // Raw "ZZZabc" with [0, 3) deleted: reviewed offset 0 ('a') sits at raw 3.
-    expect(alignReviewedToRaw("abc", "ZZZabc", 0)).toBe(3);
-  });
-
-  it("handles a deletion at the very end", () => {
-    // Raw "abcZZZ" with [3, 6) deleted: reviewed offset 2 ('c') sits at raw 2.
-    expect(alignReviewedToRaw("abc", "abcZZZ", 2)).toBe(2);
-  });
-
-  it("returns 0 for offset 0 when both views start with the same character", () => {
-    expect(alignReviewedToRaw("abc", "abc", 0)).toBe(0);
-  });
-
-  it("returns the raw length for an offset at the end of the reviewed text", () => {
-    expect(alignReviewedToRaw("abc", "abZZc", 3)).toBe(5);
-  });
-
-  it("returns -1 when the offset is past the reviewed text", () => {
-    expect(alignReviewedToRaw("abc", "abc", 4)).toBe(-1);
-  });
-
-  it("returns -1 for a negative offset", () => {
-    expect(alignReviewedToRaw("abc", "abc", -1)).toBe(-1);
-  });
-
-  it("returns 0 for an empty reviewed text", () => {
-    expect(alignReviewedToRaw("", "anything", 0)).toBe(0);
-  });
-
-  it("returns -1 when the reviewed text is absent from the raw view", () => {
-    // The accept-all view is not a subsequence of the raw view.
-    expect(alignReviewedToRaw("xyz", "abc", 0)).toBe(-1);
-  });
-
-  it("maps a repeated needle to the occurrence the offset actually named", () => {
-    // The regression: after ToneForge applies a quote correction as an OOXML
-    // insertion, the raw view holds both the stale straight quote and the new
-    // curly one, while the accept-all view drops the stale one. The finding's
-    // offset names the LAST quote; without alignment the search starts too early
-    // and relocates onto the earlier live quote, so the intended one is never
-    // reached and is re-identified on the next run.
-    const raw = '"DELETED"xy"';
-    const reviewed = '"' + raw.slice(8);
-    const reviewedOffset = reviewed.lastIndexOf('"');
-    expect(reviewedOffset).toBe(4);
-    // Unreconciled, the search from reviewed 4 takes the earlier quote at raw 8.
-    expect(locateInRawView(raw, '"', reviewedOffset, [])).toBe(8);
-    // Aligned, it begins at the quote the finding named (raw 11).
-    const rawOffset = alignReviewedToRaw(reviewed, raw, reviewedOffset);
-    expect(rawOffset).toBe(11);
-    expect(locateInRawView(raw, '"', rawOffset, [])).toBe(11);
-  });
-
-  it("walks UTF-16 code units so an astral character does not drift the offset", () => {
-    // Raw "😀ab" is 4 UTF-16 units; the reviewed end offset 2 is raw 4, not 3.
-    expect(alignReviewedToRaw("ab", "😀ab", 2)).toBe(4);
-    // Shared astral prefix: reviewed UTF-16 offset 3 ('b') is raw offset 3.
-    expect(alignReviewedToRaw("😀ab", "😀ab", 3)).toBe(3);
   });
 });

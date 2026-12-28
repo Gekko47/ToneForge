@@ -35,6 +35,7 @@
 import { v4 as uuidv4 } from "uuid";
 
 import { PROMPT_VERSION } from "./reviewPrompt";
+import { readProposal } from "./readProposal";
 import { emitTelemetry } from "./telemetry";
 
 import { createLlmRegistry } from "../../ai/providers/registry";
@@ -484,7 +485,11 @@ export async function reviewSemanticSelection(
     );
   }
 
-  const { assessment: reported, proposedRevision, rationale: reportedRationale } = parsed.data;
+  const {
+    assessment: reported,
+    proposedRevision: proposal,
+    rationale: reportedRationale,
+  } = parsed.data;
 
   /*
    * The two fields the model may omit are filled here, not refused.
@@ -528,7 +533,7 @@ export async function reviewSemanticSelection(
    * is not a failure. The report still describes what was checked, so the pane can
    * show "nothing to change" with the reason rather than an empty card.
    */
-  if (proposedRevision == null) {
+  if (proposal == null) {
     return finish({
       ...base,
       preservation: validatePreservation(request.selectedText, request.selectedText),
@@ -549,11 +554,12 @@ export async function reviewSemanticSelection(
    * the same span (`shared/utils/text.stripParagraphMark` is the same helper the
    * selection capture and the change preconditions already use).
    */
-  if (!sameSpan(proposedRevision.original, request.selectedText)) {
+  const proposedRevision = readProposal(proposal, request.selectedText);
+  if (proposedRevision === null) {
     logger.warn("Semantic review proposed a revision against a different span");
     return finish({
       ...base,
-      preservation: validatePreservation(request.selectedText, proposedRevision.revised),
+      preservation: validatePreservation(request.selectedText, proposal.revised),
       actionable: false,
       spanMatch: false,
       refusalReason:
@@ -582,22 +588,6 @@ export async function reviewSemanticSelection(
     actionable,
     ...(refusal === null ? {} : { refusalReason: refusal }),
   });
-}
-
-/**
- * Whether the model's `original` names the same span as the selection.
- *
- * Line endings are unified and a single trailing paragraph mark is dropped, so a
- * faithful copy is not refused because Word returned `\r` and JSON carried `\n`.
- * Nothing else is removed: internal and leading/trailing whitespace is part of
- * the span, so a revision that adds, drops or reshapes a space is a different
- * span and stays refused.
- */
-function sameSpan(original: string, selected: string): boolean {
-  return (
-    stripParagraphMark(normalizeLineEndings(original)) ===
-    stripParagraphMark(normalizeLineEndings(selected))
-  );
 }
 
 /**

@@ -33,10 +33,10 @@ const MILD = new Set(
 const LOADED = new Set(LOADED_WORDS.flat().map((word) => word.toLowerCase()));
 
 const QUALITIES = ["informal", "firm", "hedged", "heated", "we", "author"] as const;
-type Quality = (typeof QUALITIES)[number];
+export type Quality = (typeof QUALITIES)[number];
 type Mark = TonePlace;
 
-interface Paragraph {
+export interface Paragraph {
   readonly sentences: readonly VoiceSentence[];
   readonly sectionId: string;
   readonly words: number;
@@ -196,22 +196,35 @@ function jumpsIn(paragraphs: readonly Paragraph[]): Jump[] {
   });
 }
 
-function places({ quality, at, beside }: Jump): TonePlace[] {
-  const [example] = beside.sentences;
+/** The words that show a quality, and one sentence from the text they are held against. */
+export function shownPlaces(
+  at: readonly Paragraph[],
+  beside: readonly Paragraph[],
+  quality: Quality,
+): TonePlace[] {
+  const example = beside[0]?.sentences[0];
   return [
-    ...at.marks[quality].slice(0, SHOWN_MARKS),
+    ...at.flatMap(({ marks }) => marks[quality]).slice(0, SHOWN_MARKS),
     ...(example === undefined ? [] : [wholePlace(example, true)]),
   ];
 }
 
-export function findParagraphJumps(sentences: readonly VoiceSentence[]): LocalToneFinding[] {
+export function paragraphsOf(sentences: readonly VoiceSentence[]): Paragraph[] {
   const groups = new Map<number, VoiceSentence[]>();
   sentences.forEach((sentence) => {
     const group = groups.get(sentence.paragraph);
     if (group === undefined) groups.set(sentence.paragraph, [sentence]);
     else group.push(sentence);
   });
-  const found = jumpsIn([...groups.values()].map(paragraphOf));
+  return [...groups.values()].map(paragraphOf);
+}
+
+export function findParagraphJumps(
+  paragraphs: readonly Paragraph[],
+  /** Reported once already, as a change through the whole report. */
+  drifting: ReadonlySet<Quality> = new Set(),
+): LocalToneFinding[] {
+  const found = jumpsIn(paragraphs).filter(({ quality }) => !drifting.has(quality));
   return QUALITIES.flatMap((quality) => {
     const mine = found.filter((jump) => jump.quality === quality);
     const { headline, summary, why } = TEXT[quality];
@@ -230,7 +243,7 @@ export function findParagraphJumps(sentences: readonly VoiceSentence[]): LocalTo
         places:
           part.length > 1
             ? part.flatMap((jump) => jump.at.marks[quality].slice(0, 1))
-            : part.flatMap(places),
+            : part.flatMap(({ at, beside }) => shownPlaces([at], [beside], quality)),
       };
     });
   });

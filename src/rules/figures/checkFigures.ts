@@ -8,8 +8,10 @@ import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
 import { readableText, reportPlace, type ReadableText, type ReportedPlace } from "../reportPlace";
 import { checkClaim } from "./claim";
 import { checkCalendar, checkIntervals } from "./dates";
+import { checkDatesTakenAway, checkEventOrder } from "./events";
 import { checkSums } from "./sums";
 import { checkTable, type TableText } from "./tables";
+import { checkTablesAgainstText } from "./tableAgainstText";
 import type { FigureDifference } from "./types";
 
 export const FIGURES_RULE_ID = "figures/workedAgain";
@@ -68,17 +70,19 @@ export function checkFigures(
   let [dates, sums, tableTotals, unread] = [0, 0, 0, 0];
   entries.forEach((entry) => {
     if (!/\d/u.test(entry.text)) return;
-    const [calendar, intervals, worked] = [checkCalendar, checkIntervals, checkSums].map((check) =>
-      check(entry.text),
+    const calendar = checkCalendar(entry.text);
+    const working = [checkIntervals, checkDatesTakenAway, checkSums].map((c) => c(entry.text));
+    [calendar, ...working].forEach((check) =>
+      check.differences.forEach((difference) => report(entry, difference)),
     );
-    [calendar, intervals, worked].forEach((check) =>
-      check?.differences.forEach((difference) => report(entry, difference)),
-    );
-    dates += calendar?.read ?? 0;
-    sums += (intervals?.read ?? 0) + (worked?.read ?? 0);
-    unread += (intervals?.unread ?? 0) + (worked?.unread ?? 0);
+    dates += calendar.read;
+    working.forEach((check) => {
+      sums += check.read;
+      unread += check.unread;
+    });
   });
   let from = 0;
+  const inTable = new Set<ReadableText>();
   tables.forEach((table) => {
     if (table === null) {
       unread += 1;
@@ -86,7 +90,10 @@ export function checkFigures(
     }
     const check = checkTable(table);
     const placed = placeCells(table, entries, from);
-    if (placed !== null) from = placed.next;
+    if (placed !== null) {
+      from = placed.next;
+      entries.slice(placed.at, placed.next).forEach((entry) => inTable.add(entry));
+    }
     tableTotals += check.read;
     unread += check.unread;
     check.differences.forEach(({ row, column, message }) => {
@@ -96,7 +103,10 @@ export function checkFigures(
       else report(entry, { kind: "table", start: 0, end: entry.text.trimEnd().length, message });
     });
   });
-  checkClaim(entries).forEach((difference) => report(difference.entry, difference));
+  const quoted = checkTablesAgainstText(tables, entries, inTable);
+  [...checkClaim(entries), ...checkEventOrder(entries), ...quoted.differences].forEach(
+    (difference) => report(difference.entry, difference),
+  );
   findings.sort((left, right) => left.range.start - right.range.start);
   return { findings, dates, sums, tableTotals, unread };
 }

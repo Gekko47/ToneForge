@@ -72,11 +72,11 @@ describe("settings model", () => {
     expect(validateBrokerBaseUrl("")).toBeNull();
     expect(validateBrokerBaseUrl("https://localhost:3000/__toneforge/llm/v1")).toBeNull();
     expect(validateBrokerBaseUrl("http://127.0.0.1:3000")).toBeNull();
-    expect(validateBrokerBaseUrl("https://api.openai.com/v1")).toContain("loopback");
-    expect(validateBrokerBaseUrl("not-a-url")).toContain("valid URL");
-    expect(validateBrokerBaseUrl("https://user:pass@localhost:3000")).toContain("loopback");
-    expect(validateBrokerBaseUrl("ftp://localhost:3000")).toContain("loopback");
-    expect(validateBrokerBaseUrl("http://localhost:3000/#frag")).toContain("loopback");
+    expect(validateBrokerBaseUrl("https://api.openai.com/v1")).toContain("on this computer");
+    expect(validateBrokerBaseUrl("not-a-url")).toContain("not a web address");
+    expect(validateBrokerBaseUrl("https://user:pass@localhost:3000")).toContain("on this computer");
+    expect(validateBrokerBaseUrl("ftp://localhost:3000")).toContain("on this computer");
+    expect(validateBrokerBaseUrl("http://localhost:3000/#frag")).toContain("on this computer");
   });
 
   it("rejects a loopback broker URL carrying a query string or bare query marker", () => {

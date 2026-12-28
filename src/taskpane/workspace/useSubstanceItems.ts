@@ -1,5 +1,6 @@
 /** Put the lifted consistency report into the queue and act on its cards. */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { preferredTermPatch } from "../../core/domain/preferredTerm";
 import type { Finding } from "../../core/domain/Finding";
 import {
   groupConsistencyIssues,
@@ -22,6 +23,7 @@ import type { WorkspaceStore } from "./queueStore";
 import type { ReviewItem } from "./reviewItem";
 import type { ResolutionOption } from "./resolutions";
 import { useSubstanceReplacement, type SubstanceReplacement } from "./useSubstanceReplacement";
+import type { AdoptProfile } from "./useProfileAdoption";
 import { useValueAlignment } from "./useValueAlignment";
 import { useSubstanceRecheck } from "./useSubstanceRecheck";
 
@@ -50,6 +52,7 @@ export function useSubstanceItems(
   store: WorkspaceStore,
   recheckWithAi?: () => void,
   onOutcome?: ReportOutcome,
+  adoptProfile?: AdoptProfile,
 ): SubstanceQueue {
   const { edited, run: recheckNow } = useSubstanceRecheck(report, store);
   const replacement = useSubstanceReplacement(store, onOutcome);
@@ -61,6 +64,9 @@ export function useSubstanceItems(
   recheckWithAiRef.current = recheckWithAi;
   const outcomeRef = useRef(onOutcome);
   outcomeRef.current = onOutcome;
+  const adoptRef = useRef(adoptProfile);
+  adoptRef.current = adoptProfile;
+  const canAdopt = adoptProfile !== undefined;
   const canRecheckWithAi = recheckWithAi !== undefined;
   const [chosen, setChosen] = useState<Readonly<Record<string, StatementSide>>>({});
   const note = useRef<string | undefined>(undefined);
@@ -106,6 +112,16 @@ export function useSubstanceItems(
         outcomeRef.current?.({ key: group.key, text: DISMISSED, undo: true });
       },
       edited: (group) => edited.has(group.key),
+      ...(canAdopt
+        ? {
+            keepName: (group, instead, kept) =>
+              adoptRef.current?.(
+                group.key,
+                preferredTermPatch(instead, kept),
+                `“${kept}” is kept. Style lists each “${instead}”.`,
+              ),
+          }
+        : {}),
       ...(canRecheckWithAi ? { recheckWithAi: () => recheckWithAiRef.current?.() } : {}),
       recheck: (group) => recheckNow(leadOf(group), group.key),
       goTo,
@@ -146,6 +162,7 @@ export function useSubstanceItems(
     states,
     edited,
     recheckNow,
+    canAdopt,
     canRecheckWithAi,
     openReplacement,
     propose,

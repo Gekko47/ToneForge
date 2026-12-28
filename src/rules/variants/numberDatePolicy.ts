@@ -7,7 +7,12 @@
  */
 import type { VariantRenderContext } from "./adapter";
 import { decideGroup } from "./decide";
-import type { VariantOccurrence, VariantProfileExpectation, VariantRulePolicyView } from "./types";
+import type {
+  ProfilePatch,
+  VariantOccurrence,
+  VariantProfileExpectation,
+  VariantRulePolicyView,
+} from "./types";
 
 export type RenderResult = { text: string; exact: true } | { manual: string };
 
@@ -37,6 +42,21 @@ export function numbersExpectation(
   const style = policy.language?.numbers?.rangeStyle ?? "enDash";
   if (style === "asWritten") return { mode: "silent" };
   return { mode: "single", formId: RANGE_FORM_BY_STYLE[style] };
+}
+
+/** The date shapes a profile can name, by what the review calls them. */
+const DATE_FORMATS: Readonly<Record<string, { id: string; format: string }>> = {
+  iso: { id: "year-first", format: "YYYY-MM-DD" },
+  "text-day-first": { id: "day-month-year", format: "D MMMM YYYY" },
+  "day-first": { id: "dmy", format: "DD/MM/YYYY" },
+  "month-first": { id: "mdy", format: "MM/DD/YYYY" },
+};
+
+export function datePatch(formId: string): ProfilePatch | null {
+  const format = DATE_FORMATS[formId];
+  return format === undefined
+    ? null
+    : { path: ["language", "dates", "formats"], value: [{ ...format, preferred: true }] };
 }
 
 /** The document's strict dominant percentage-symbol spacing, when it has one. */

@@ -51,6 +51,7 @@ import {
   buildEvaluationVector,
   computeConfidence,
   meetsReviewThreshold,
+  provenIsShown,
   meetsPresentationThreshold,
   getDerivationReasonCodes,
   type DeterministicResolution,
@@ -392,7 +393,7 @@ export async function runConsistencyReview(
           deterministicAnswers,
           dOutcome,
         );
-        if (meetsPresentationThreshold(confidence)) {
+        if (provenIsShown(resolution.checkId, claimsForCandidate, confidence)) {
           const issue = buildIssue({
             candidate,
             checkId: resolution.checkId,
@@ -408,7 +409,7 @@ export async function runConsistencyReview(
             actionable: confidence.point >= CONSISTENCY_ACTIONABLE_CONFIDENCE,
           });
           if (issue !== null) issues.push(issue);
-        } else if (meetsReviewThreshold(confidence)) {
+        } else {
           work.reviewBandSuppressed++;
         }
       }
@@ -674,8 +675,7 @@ export async function runConsistencyReview(
             continue;
           }
 
-          // Compute confidence for a contradiction, then apply the same
-          // presentation and review bands as the deterministic branch.
+          // A model's contradiction is shown only above the presentation band.
           const confidence = computeConfidence(
             resolution.checkId,
             vector,

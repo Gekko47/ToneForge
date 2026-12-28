@@ -80,11 +80,59 @@ export const AnthropicResponseSchema = z.object({
  * A malformed provider envelope after a successful HTTP answer.
  *
  * Status 200 records that the transport succeeded and the content did not, and
- * `retryable: false` keeps the adapter from repeating the same bad request.
+ * asking again is off unless the adapter knows that it can help.
  */
-export function invalidProviderResponse(provider: string): LlmError {
-  return new LlmError(`${provider} returned an invalid response`, provider, false, 200);
+export function invalidProviderResponse(provider: string, retryable = false): LlmError {
+  return new LlmError(`${provider} returned an invalid response`, provider, retryable, 200);
 }
+
+const FailedReplySchema = z.object({
+  error: z.object({ code: z.unknown() }).passthrough().nullish().catch(null),
+  choices: z
+    .array(
+      z.object({
+        error: z.object({ code: z.unknown() }).passthrough().nullish().catch(null),
+        finish_reason: z.unknown(),
+      }),
+    )
+    .nullish()
+    .catch(null),
+});
+
+/** Payment and permission. Every other failure may not happen twice. */
+const SETTLED = new Set([401, 402, 403]);
+
+/**
+ * A failure reported inside a 200, or null.
+ *
+ * OpenRouter sends the status before the model answers, so a model that stops part way is
+ * reported in the body, sometimes beside half an answer. That is not a finished reply, and
+ * asking again usually works. Its own message is left out, because it can quote the text.
+ */
+export function failedPartWay(payload: unknown, provider: string): LlmError | null {
+  const parsed = FailedReplySchema.safeParse(payload);
+  if (!parsed.success) return null;
+  const { error, choices } = parsed.data;
+  const failed = choices?.find(
+    (choice) => choice.error != null || choice.finish_reason === "error",
+  );
+  if (error == null && failed === undefined) return null;
+  const code = (error ?? failed?.error)?.code;
+  const status = typeof code === "number" ? code : 502;
+  return new LlmError(
+    `${provider} stopped before it finished the answer`,
+    provider,
+    !SETTLED.has(status),
+    status,
+  );
+}
+
+const NoTextSchema = z.object({
+  choices: z.array(z.object({ message: z.object({ content: z.null().optional() }) })).min(1),
+});
+
+/** A sound reply with no text in it. Now and then a model does this, and answers when asked again. */
+export const gaveNoText = (payload: unknown): boolean => NoTextSchema.safeParse(payload).success;
 
 /** The provider's own safeguards declined the text. Asking again gets the same reply. */
 export function declinedByProvider(provider: string): LlmError {

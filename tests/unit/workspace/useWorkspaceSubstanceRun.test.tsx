@@ -95,9 +95,10 @@ function Harness({
   return (
     <div>
       <span data-testid="phase">{run.runPanel.phase}</span>
-      <span data-testid="destination">{run.runPanel.destinationLine ?? ""}</span>
+      <span data-testid="destination">{run.words === null ? "" : `${run.words} words`}</span>
       <span data-testid="message">{run.message ?? ""}</span>
       <span data-testid="notice">{run.notice ?? ""}</span>
+      <span data-testid="stale">{String(run.stale)}</span>
       <button type="button" onClick={run.send}>
         Send
       </button>
@@ -167,7 +168,44 @@ describe("useWorkspaceSubstanceRun preflight freshness", () => {
     await waitForReady();
     const edited = inventedStructure(["One two three four", "Five six seven"]);
     rerender(<Harness onResult={vi.fn()} live={edited} />);
-    expect(screen.getByTestId("destination")).toHaveTextContent("· 7 words");
+    expect(screen.getByTestId("destination")).toHaveTextContent("7 words");
+  });
+
+  it("says when the words are no longer those it read, until they are read again", async () => {
+    installConsent(true);
+    mockMatchingEngine();
+    mocks.getStructuredSnapshot.mockResolvedValue(SNAPSHOT_ONE);
+    const user = userEvent.setup();
+    const same = inventedStructure(["One two."]);
+    const edited = inventedStructure(["One two.", "Three is not two."]);
+    const stale = () => screen.getByTestId("stale").textContent;
+    const { rerender } = render(<Harness onResult={vi.fn()} live={edited} />);
+    await waitForReady();
+    expect(stale()).toBe("false");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(stale()).toBe("true"));
+    rerender(<Harness onResult={vi.fn()} live={same} />);
+    expect(stale()).toBe("false");
+  });
+
+  it("re-checks an edited document that Word gives no id, and keeps the saved answers", async () => {
+    installConsent(true);
+    mockMatchingEngine();
+    const unnamed = (hash: string, text: string) => ({ ...snapshot(hash, text), documentId: hash });
+    mocks.getStructuredSnapshot.mockResolvedValue(unnamed("hash-1", "One two."));
+    const user = userEvent.setup();
+    render(<Harness onResult={vi.fn()} />);
+    await waitForReady();
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(mocks.runConsistencyReview).toHaveBeenCalledTimes(1));
+    await waitForReady();
+    const kept = (mocks.runConsistencyReview.mock.calls[0]?.[1] as ReviewOptionsShape)
+      .decisionCache;
+    kept?.confirmations.set("k", "corroborated");
+    mocks.getStructuredSnapshot.mockResolvedValue(unnamed("hash-2", "One two three."));
+    await user.click(screen.getByRole("button", { name: "Re-check" }));
+    await waitFor(() => expect(mocks.runConsistencyReview).toHaveBeenCalledTimes(2));
+    expect(kept?.confirmations.size()).toBe(1);
   });
 
   it("sends notes only when it is given some, read again at Send", async () => {
@@ -262,7 +300,7 @@ describe("useWorkspaceSubstanceRun preflight freshness", () => {
     await waitForReady();
 
     await user.click(screen.getByRole("button", { name: "Re-check" }));
-    await waitFor(() => expect(screen.getByTestId("message")).toHaveTextContent("Press Send"));
+    await waitFor(() => expect(screen.getByTestId("message")).toHaveTextContent("then Send"));
     expect(mocks.runConsistencyReview).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "Send" }));

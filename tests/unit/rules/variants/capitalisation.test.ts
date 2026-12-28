@@ -281,7 +281,7 @@ describe("capitalisation group cap", () => {
 });
 
 describe("capitalisation adapter and registration", () => {
-  it("renders manual capitalisation edits and exposes the adapter scanner", () => {
+  it("writes a term in another case and leaves small words to the author", () => {
     const ruleContext = makeRuleContext({
       nodes: [makeNode('The Widget ("Widget") is used. The widget works.', 0)],
     });
@@ -295,10 +295,11 @@ describe("capitalisation adapter and registration", () => {
         text: 'The Widget ("Widget") is used. The widget works.',
         occurrence,
         targetFormId: "title",
-        expectManual: true,
       },
     ]);
     expect(problems).toEqual([]);
+    const small = { ...occurrence, text: "extension of time" };
+    expect(CAPITALISATION_ADAPTER.render(small, "title")).toHaveProperty("manual");
   });
 
   it("registers the rule, adapter, profile paths and labels", () => {

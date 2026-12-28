@@ -164,11 +164,13 @@ describe("styleGroupItems presenter", () => {
       1,
     );
 
+    expect(preselectedOptionId({ ...safe, status: "profile_conflict" })).toBe("follow_profile");
+
     const noPreselection = [
       summary({
         status: "profile_conflict",
         profileExpectation: { mode: "single", formId: "straight" },
-        safeOneClick: true,
+        safeOneClick: false,
       }),
       summary({ status: "no_dominant", dominant: null, safeOneClick: true }),
       summary({ status: "mixed", profileExpectation: { mode: "silent" }, safeOneClick: true }),

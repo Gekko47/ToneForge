@@ -34,6 +34,8 @@ const useStyles = makeStyles({
     height: "auto",
     minHeight: "32px",
     padding: 0,
+    /* High contrast draws the border, so the words need room inside it. */
+    "@media (forced-colors: active)": { padding: "4px 8px" },
     textAlign: "left",
     fontSize: tokens.fontSizeBase300,
     lineHeight: tokens.lineHeightBase300,

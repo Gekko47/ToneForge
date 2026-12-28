@@ -68,6 +68,7 @@ type SubstanceCount = Extract<
   | "valueReparseOverrides"
   | "confirmationUnavailable"
   | "confirmationDisagreed"
+  | "disagreedNotShown"
   | "confirmationUnclear"
   | "confirmationCapped"
 >;
@@ -82,6 +83,8 @@ const SUBSTANCE_COUNTS: Readonly<Record<SubstanceCount, (count: number) => strin
   confirmationUnavailable: (count) =>
     `No second model was available to check ${many(count, "conflict")}.`,
   confirmationDisagreed: (count) => `A second model disagreed on ${many(count, "conflict")}.`,
+  disagreedNotShown: (count) =>
+    `${many(count, "possible conflict", IS)} not shown because a second model disagreed and the statements share few words.`,
   confirmationUnclear: (count) => `A second model could not tell on ${many(count, "conflict")}.`,
   confirmationCapped: (count) =>
     `${many(count, "conflict", WAS)} not checked by a second model because the review reached its limit.`,
@@ -278,8 +281,10 @@ export const NOTE_SWITCH = "Check footnotes against the text";
 export function footnoteNotes(notes: NoteCoverage | undefined, hasProfile: boolean): string[] {
   if (notes === undefined) return [];
   if (notes.status === "off") {
-    const first = hasProfile ? "Turn on" : "Add a Style profile, then turn on";
-    return [`Footnotes: not checked. ${first} \u201c${NOTE_SWITCH}\u201d in Profile, Protection.`];
+    // With a profile, the switch itself is beside this line.
+    return hasProfile
+      ? ["Footnotes: not checked."]
+      : [`Footnotes: not checked. Add a profile, then turn on \u201c${NOTE_SWITCH}\u201d.`];
   }
   if (notes.status === "unavailable") {
     return ["Footnotes: not checked, because Word could not provide them."];

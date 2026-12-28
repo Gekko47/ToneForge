@@ -230,7 +230,7 @@ describe("navigateToFinding", () => {
     expect(paragraphRange.select).toHaveBeenCalled();
   });
 
-  it("refuses rather than guessing when the expected text is not in the raw view", async () => {
+  it("refuses when the words a finding quotes are no longer in the document", async () => {
     const word = (globalThis as unknown as { Word: { run: ReturnType<typeof vi.fn> } }).Word;
     word.run.mockImplementation(async (func: (context: unknown) => Promise<unknown>) =>
       func({
@@ -251,11 +251,15 @@ describe("navigateToFinding", () => {
     );
 
     const result = await navigateToFinding({
-      finding: makeFinding({ range: { start: 4, end: 9, unit: "character" } }),
+      finding: makeFinding({
+        kind: "consistency",
+        actual: "quick",
+        range: { start: 4, end: 9, unit: "character" },
+      }),
     });
 
     expect(result).toMatchObject({ navigated: false, method: "unsupported" });
-    expect(result.message).toMatch(/align|match/i);
+    expect(result.message).toMatch(/outside/i);
     expect(rangeMock.set).not.toHaveBeenCalled();
     expect(rangeMock.select).not.toHaveBeenCalled();
   });

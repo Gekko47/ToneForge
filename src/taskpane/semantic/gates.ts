@@ -25,7 +25,10 @@ export { MAX_REVIEW_SELECTION_CHARS };
 
 /** What a blocked action needs the user to do, and where that lives. */
 export type SemanticRemedy =
-  { destination: "llm-settings"; label: string } | { destination: "semantic-style"; label: string };
+  | { destination: "llm-settings"; label: string }
+  | { destination: "semantic-style"; label: string }
+  /** Permission is given where it is needed, beside what is sent (UX-D5). */
+  | { destination: "allow"; label: string };
 
 export type SemanticAction =
   "read-selection" | "review" | "regenerate" | "apply" | "keep-original" | "learn";
@@ -80,9 +83,11 @@ function blocked(blocker: string, remedy: SemanticRemedy | null): SemanticGate {
   return { allowed: false, blocker, remedy };
 }
 
-const CONSENT_BLOCKER = "Selection is not allowed to send text yet. Allow it in Settings, AI.";
+const CONSENT_BLOCKER =
+  "Selection sends only the text you select to your AI provider, and only if you allow it.";
+const ALLOW: SemanticRemedy = { destination: "allow", label: "Allow Selection" };
 const LEARN_CONSENT_BLOCKER =
-  "Learning tone sends your sample. Turn on Allow Selection in Settings, AI first.";
+  "Your sample is sent to your AI provider and is not stored. This also allows Selection.";
 const PROVIDER_BLOCKER = "No AI provider is connected.";
 const PROFILE_BLOCKER = "No tone is set to compare with yet.";
 const SELECTION_BLOCKER = "Select the paragraph or text you want ToneForge to review.";
@@ -127,10 +132,7 @@ export function semanticGate(input: SemanticGateInput, action: SemanticAction): 
 
   if (action === "learn") {
     if (!input.consent) {
-      return blocked(LEARN_CONSENT_BLOCKER, {
-        destination: "llm-settings",
-        label: "Open AI settings",
-      });
+      return blocked(LEARN_CONSENT_BLOCKER, ALLOW);
     }
     if (!input.providerConfigured) {
       return blocked(PROVIDER_BLOCKER, { destination: "llm-settings", label: "Open AI settings" });
@@ -139,7 +141,7 @@ export function semanticGate(input: SemanticGateInput, action: SemanticAction): 
   }
 
   if (!input.consent) {
-    return blocked(CONSENT_BLOCKER, { destination: "llm-settings", label: "Open AI settings" });
+    return blocked(CONSENT_BLOCKER, ALLOW);
   }
   if (!input.providerConfigured) {
     return blocked(PROVIDER_BLOCKER, { destination: "llm-settings", label: "Open AI settings" });

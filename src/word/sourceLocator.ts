@@ -10,8 +10,9 @@
 
 import { runInWord } from "../shared/office/officeHelpers";
 import { logger } from "../shared/utils/logger";
-import { alignReviewedToRaw, locateInRawView, reviewedToRawOffset } from "../shared/utils/text";
+import { locateInRawView, reviewedToRawOffset } from "../shared/utils/text";
 import type { Finding } from "../core/domain/Finding";
+import { deletedRuns } from "./acceptAllText";
 import { readBodyTextViews, resolveSourceRange } from "./documentReader";
 import { quotedSpan } from "./quotedSpan";
 import { selectVerifiedRange } from "./verifiedRange";
@@ -131,38 +132,14 @@ export async function navigateToFinding(options: NavigateOptions): Promise<Navig
 
       const expected = views.fullText.slice(start, end);
       /*
-       * The reviewed offset is reconciled into the raw view before the search:
-       * a tracked deletion before it shifts the raw position, and for a repeated
-       * needle (`"`) searching from the unreconciled offset can select an
-       * EARLIER live quote than the one the finding named.
-       *
-       * The reconciliation aligns the two views the host does agree on
-       * (`getReviewedText("Current")` vs `body.text`) instead of asking
-       * `getTrackedChanges` for the deleted runs: the accept-all view is the raw
-       * view with those runs removed, so walking both in step and skipping the
-       * extra raw characters reproduces the deleted length. The tracked-changes
-       * route is kept as a fallback for hosts that do report the runs, but the
-       * host does not for ToneForge's OOXML-authored revisions, which left that
-       * route inert and let a repeated needle drift onto an earlier live quote.
-       *
-       * Occurrences that overlap a tracked deleted range are skipped — a deleted
-       * occurrence is not live text, so highlighting it would select something
-       * the user cannot see. Shared with the apply path (`word/revisionAdapter`)
-       * so the two agree on which occurrence is live.
+       * A tracked deletion before the finding shifts its raw position, and for a repeated
+       * needle (`"`) searching from the unshifted offset can select an EARLIER live quote
+       * than the one the finding named. Occurrences inside a deletion are skipped: the
+       * user cannot see them. The apply path (`word/revisionAdapter`) does the same.
        */
-      const deletedRanges = await readDeletedRanges(context);
-      let rawStart = alignReviewedToRaw(views.fullText, views.rawText, start);
-      if (rawStart === -1) {
-        if (deletedRanges.length > 0) {
-          rawStart = reviewedToRawOffset(start, deletedRanges);
-        } else {
-          return {
-            navigated: false,
-            method: "unsupported" as const,
-            message: `Finding ${finding.id} cannot be aligned with the current document text.`,
-          };
-        }
-      }
+      const deletedRanges = deletedRuns(views, await readDeletedRanges(context));
+      const rawStart =
+        views.deleted === undefined ? start : reviewedToRawOffset(start, deletedRanges);
       if (rawStart > views.rawText.length) {
         return {
           navigated: false,

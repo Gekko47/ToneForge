@@ -34,6 +34,15 @@ export type PlacedLook = Pick<
   "engine" | "itemClass" | "priority" | "confidence" | "confidenceLabel" | "recheck" | "notice"
 >;
 
+const MAX_PLACE = 48;
+
+/** The words themselves, for text under no heading: rows must be told apart in the list. */
+export function quotedPlace(excerpt: string): string {
+  const words = excerpt.replace(/\s+/g, " ").trim();
+  if (words.length <= MAX_PLACE) return `“${words}”`;
+  return `“${words.slice(0, MAX_PLACE).replace(/\s+\S*$/, "")}…”`;
+}
+
 function locationOf(passages: readonly ReviewPassage[]): string {
   const sections = [
     ...new Set(
@@ -43,7 +52,10 @@ function locationOf(passages: readonly ReviewPassage[]): string {
     ),
   ];
   const [first] = sections;
-  if (first === undefined) return "In the text";
+  if (first === undefined) {
+    const [passage] = passages;
+    return passage === undefined ? "In the text" : quotedPlace(passage.excerpt);
+  }
   const more = sections.length - 1;
   return more === 0 ? first : `${first} and ${more} more ${more === 1 ? "section" : "sections"}`;
 }

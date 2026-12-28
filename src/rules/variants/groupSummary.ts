@@ -267,7 +267,7 @@ function isSafeOneClick(
 ): boolean {
   if (adapter === undefined) return false;
   if (!LOW_RISK_FAMILIES.has(group.family)) return false;
-  if (status !== "mixed") return false;
+  if (status !== "mixed" && status !== "profile_conflict") return false;
   if (expectation.mode !== "single") return false;
   if (!rendersGroupExactly(adapter, group.groupKey)) return false;
   const matching = findings.filter((finding) => finding.deterministic?.groupKey === group.groupKey);

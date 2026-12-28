@@ -14,6 +14,7 @@ export const LOCAL_TONE_CHECKS = [
   "legal",
   "certainty",
   "neighbour",
+  "drift",
   "measured",
 ] as const;
 export type LocalToneCheck = (typeof LOCAL_TONE_CHECKS)[number];

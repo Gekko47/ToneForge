@@ -23,6 +23,7 @@
 import type { DeterministicRuleContext, DeterministicPlanContext } from "./contracts";
 import type { DeterministicFinding } from "./contracts";
 import type { Change } from "../../core/domain/Change";
+import { paragraphScopes } from "./paragraphScopes";
 import { deterministicProfileOf } from "../../core/domain/StyleProfile";
 import { findTypographyIssues } from "../../rules/typography";
 import {
@@ -190,11 +191,9 @@ function language(
   scan: (options: LanguageCheckOptions) => Finding[],
   categories: readonly string[],
 ): DeterministicFinding[] {
-  const scanOptions: LanguageCheckOptions = {
-    text: ruleContext.context.text,
-    rules: ruleContext.policy.language,
-  };
-  return selectCategories(scan(scanOptions), categories) as DeterministicFinding[];
+  const { context, policy } = ruleContext;
+  const found = scan({ text: context.text, rules: policy.language, ...paragraphScopes(context) });
+  return selectCategories(found, categories) as DeterministicFinding[];
 }
 
 /**

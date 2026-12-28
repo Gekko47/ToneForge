@@ -29,7 +29,8 @@ export interface ListWarningInput {
   trackedProblem: string | null;
   turnOnTracked: () => void;
   staleCount: number;
-  toneStale: boolean;
+  /** Tone or Substance read an earlier wording of the document. */
+  aiStale: boolean;
   recheck: () => void;
   limited: string | null;
   showChecked: () => void;
@@ -52,8 +53,8 @@ export function listWarnings(input: ListWarningInput): readonly (ListWarning | f
       action: "Re-check",
       onAction: recheck,
     },
-    input.toneStale && {
-      text: "The document has changed since the tone review.",
+    input.aiStale && {
+      text: "The document has changed since the AI read it.",
       action: "Re-check",
       onAction: recheck,
     },

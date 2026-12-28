@@ -59,7 +59,7 @@ security posture and known limitations.
   `{ action, at, via }` for that feature into `aiConsentRecord` (`via` is
   `"settings"` or `"run-panel"`). It is metadata only, holds no document text,
   and is never a gate — the boolean flags remain the gates. Settings shows the
-  record line and a Revoke control, so an inline grant is always visible; a flag
+  record line and takes the permission back, but does not grant one (ADR-0209), so an inline grant is always visible; a flag
   granted before the record existed reads "Allowed (date not recorded)".
   `grantFeatureConsent` and `revokeFeatureConsent` in
   `src/taskpane/settings/aiConsentActions.ts` are the single writers, and

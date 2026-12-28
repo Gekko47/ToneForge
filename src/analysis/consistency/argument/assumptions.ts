@@ -11,6 +11,9 @@ import {
   type ReportSentence,
 } from "./sentences";
 
+/** "If X were done, it would …": a possibility set out, on which nothing need rest. */
+const HYPOTHETICAL = /\bhypothetical\b|\bif\b[^.;]*\bwould\b|\bwould\b[^.;]*\bif\b/i;
+
 const figures = (text: string): string => (text.match(/\d[\d,.]*/g) ?? []).join(" ");
 
 export function planAssumptions(
@@ -79,6 +82,7 @@ export function planAssumptions(
           ];
         }
         if (!input.complete || relies.matches(given)?.length !== 0) return [];
+        if (HYPOTHETICAL.test(assumption.text)) return [];
         return [
           {
             key: findingKey("assumptionDropped", assumption.text),

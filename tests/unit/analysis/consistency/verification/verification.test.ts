@@ -213,6 +213,17 @@ describe("G3 confirmation", () => {
     expect(issues[0]?.verification?.label).toBe(label);
   });
 
+  it("leaves out a disputed pair only when its statements share few words", async () => {
+    const other = "The lift was painted green on twenty days.";
+    const apart = { ...judged, evidence: { ...judged.evidence, right: other } };
+    const context = { document: `${LEFT}\n\n${other}`, model: "other-model", adjudicator };
+    const refused = await verifyIssues([apart], { ...context, provider: second("no") });
+    expect(refused.issues).toEqual([]);
+    expect(refused.counters).toEqual({ ...emptyVerificationCounters(), disagreedNotShown: 1 });
+    const unsure = await verifyIssues([apart], { ...context, provider: second("unclear") });
+    expect(unsure.issues).toHaveLength(1);
+  });
+
   it("asks once more for a reply it cannot read, within the cap", async () => {
     const replies = ["I think so.", '{"contradiction":"yes"}'];
     const complete = vi.fn(async () => ({ text: replies.shift() ?? "", model: "other-model" }));

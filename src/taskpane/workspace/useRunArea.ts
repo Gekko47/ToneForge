@@ -37,6 +37,8 @@ export interface RunAreaOptions {
   live?: DocumentStructure | null | undefined;
 }
 
+const counted = (count: number, one: string): string => `${count} ${one}${count === 1 ? "" : "s"}`;
+
 function reviewedLine(record: AiRunRecord): string {
   const time = new Date(record.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   return record.words === null
@@ -146,7 +148,7 @@ export function useRunArea(options: RunAreaOptions) {
             sampling: {
               scope: tone.scope,
               onScope: tone.setScope,
-              estimate: `${estimate.sections} sections · ${estimate.segments} passages · ${estimate.batches} requests${
+              estimate: `${counted(estimate.sections, "section")} · ${counted(estimate.segments, "passage")} · ${counted(estimate.batches, "request")}${
                 estimate.sampled ? " · a sample of the document" : ""
               }`,
             },
@@ -169,5 +171,6 @@ export function useRunArea(options: RunAreaOptions) {
     errors,
   };
 
-  return { tone, substance, bar, running: running.length > 0 };
+  const stale = tone.stale || substance.stale;
+  return { tone, substance, bar, stale, running: running.length > 0 };
 }

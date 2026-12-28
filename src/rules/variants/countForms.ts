@@ -5,13 +5,9 @@
  * small counts in words and larger ones in figures, and draw the line at nine, ten or
  * twelve, so counts are compared only with others that no such rule could separate.
  */
+import { NUMBER_WORDS } from "../../shared/utils/preservation";
 import { isSentenceInitial } from "./capitalisationText";
 
-const WORDS = [
-  ...["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"],
-  ...["eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen"],
-  ...["eighteen", "nineteen", "twenty"],
-];
 const BANDS: readonly (readonly [number, string])[] = [
   [9, "numbers:count-to-nine"],
   [10, "numbers:count-ten"],
@@ -21,7 +17,7 @@ const BANDS: readonly (readonly [number, string])[] = [
 export const COUNT_GROUPS: readonly string[] = BANDS.map(([, group]) => group);
 
 const COUNT = new RegExp(
-  `(?<![\\p{L}\\p{N}.,/£$€–-])(${WORDS.join("|")}|\\d{1,2})(?=[ \\u00a0]+(?:(?:calendar|working|business|clear|full|further|more|consecutive)[ \\u00a0]+)*(?:days?|weeks?|months?|years?|hours?)(?![\\p{L}\\p{N}-]))`,
+  `(?<![\\p{L}\\p{N}.,/£$€–-])(${NUMBER_WORDS.join("|")}|\\d{1,2})(?=[ \\u00a0]+(?:(?:calendar|working|business|clear|full|further|more|consecutive)[ \\u00a0]+)*(?:days?|weeks?|months?|years?|hours?)(?![\\p{L}\\p{N}-]))`,
   "giu",
 );
 
@@ -35,8 +31,8 @@ export function scanCounts(
   if (!HAS_UNIT.test(text)) return;
   for (const match of text.matchAll(COUNT)) {
     const written = match[0].toLowerCase();
-    const inWords = WORDS.includes(written);
-    const value = inWords ? WORDS.indexOf(written) + 1 : Number(written);
+    const inWords = NUMBER_WORDS.includes(written);
+    const value = inWords ? NUMBER_WORDS.indexOf(written) + 1 : Number(written);
     const band = value === 0 ? undefined : BANDS.find(([limit]) => value <= limit);
     // No sentence opens with a figure, so the word there is not a choice.
     if (band === undefined || isSentenceInitial(text, match.index)) continue;
@@ -51,13 +47,18 @@ export function scanCounts(
   }
 }
 
+/** The word for a small count, or undefined past the words this knows. */
+export function countWord(value: number): string | undefined {
+  return NUMBER_WORDS[value - 1];
+}
+
 export function renderCount(
   text: string,
   targetFormId: string,
 ): { text: string; exact: true } | { manual: string } {
-  const at = WORDS.indexOf(text.toLowerCase());
+  const at = NUMBER_WORDS.indexOf(text.toLowerCase());
   const value = at >= 0 ? at + 1 : Number(text);
-  const word = WORDS[value - 1];
+  const word = NUMBER_WORDS[value - 1];
   if (targetFormId === "count-figure" && value > 0) return { text: String(value), exact: true };
   if (targetFormId === "count-word" && word !== undefined) return { text: word, exact: true };
   return { manual: "That count cannot be written the other way." };

@@ -184,6 +184,34 @@ export function writeVariantPreference(
 export interface SparseProfilePatch {
   readonly path: readonly string[];
   readonly value: unknown;
+  /** Put the value in the list at `path`, and keep what is there. */
+  readonly add?: true;
+}
+
+/** A word is written with a capital or without one, so it is on one of these lists only. */
+const OPPOSITE_LIST: Readonly<Record<string, string>> = {
+  properNouns: "prohibitedCapitalised",
+  prohibitedCapitalised: "properNouns",
+};
+
+function addToList(section: Record<string, unknown>, path: readonly string[], value: unknown) {
+  const parent = path
+    .slice(0, -1)
+    .reduce<unknown>((at, key) => (isPlainRecord(at) ? at[key] : undefined), section);
+  const name = path[path.length - 1] ?? "";
+  // A term rule is about its source. A rule back from the new name would undo the choice.
+  const about = (item: unknown): unknown => (isPlainRecord(item) ? item["source"] : item);
+  const lower = (item: unknown): string => (typeof item === "string" ? item.toLowerCase() : "");
+  const kept = isPlainRecord(value) ? lower(value["replacement"]) : "";
+  const same = (item: unknown): boolean => [lower(about(value)), kept].includes(lower(about(item)));
+  const others = (key: string): unknown[] => {
+    const list = isPlainRecord(parent) ? parent[key] : undefined;
+    return Array.isArray(list) ? list.filter((item) => !same(item)) : [];
+  };
+  setNested(section, path, [...others(name), value]);
+  const opposite = OPPOSITE_LIST[name];
+  if (opposite !== undefined)
+    setNested(section, [...path.slice(0, -1), opposite], others(opposite));
 }
 
 /** Normative defaults for sparse variant patch paths (D18). */
@@ -259,7 +287,8 @@ export function applyProfilePatch(profile: StyleProfile, patch: SparseProfilePat
   const section: Record<string, unknown> = isPlainRecord(existing)
     ? (clonePlain(existing) as Record<string, unknown>)
     : {};
-  setNested(section, rest, patch.value);
+  if (patch.add === true) addToList(section, rest, patch.value);
+  else setNested(section, rest, patch.value);
   const next = { ...profile, [rootKey]: section } as unknown as StyleProfile;
   return markSettings(next, [patch.path.join(".")], true);
 }

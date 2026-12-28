@@ -13,6 +13,7 @@ import {
   STYLE_GROUP_ITEM_CLASS,
   type StyleGroupItemActions,
 } from "./styleGroupItems";
+import { giveOneOwner } from "./oneOwner";
 import { comparedNote } from "./comparedNote";
 import { spanPassage } from "./passages";
 
@@ -170,7 +171,8 @@ function fixLabel(finding: DeterministicFinding): string {
     return after.length < before.length ? "Remove extra space" : "Add space";
   }
   const short = before.length <= SHORT_FORM && after.length <= SHORT_FORM;
-  return short && after.trim() !== "" ? `Change to \u201c${after.trim()}\u201d` : "Fix";
+  // A lone mark between quote marks cannot be read: Change to ““”.
+  return short && /[\p{L}\p{N}]/u.test(after) ? `Change to \u201c${after.trim()}\u201d` : "Fix";
 }
 
 /** Section and the words around the mark, so like findings can be told apart. */
@@ -321,9 +323,10 @@ function itemFor(
 
 /** Build Style review items and the resolution dispatcher for one report. */
 export function buildStyleItems(
-  report: DeterministicReviewReport,
+  fullReport: DeterministicReviewReport,
   actions: StyleItemActions = {},
 ): StyleItemsResult {
+  const report = giveOneOwner(fullReport);
   const groupPresenter = buildStyleGroupItems(report, actions);
   const groupKeys = new Set(groupPresenter.items.map((item) => item.key));
   const findings = new Map<string, DeterministicFinding>();

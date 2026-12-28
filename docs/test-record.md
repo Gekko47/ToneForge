@@ -599,6 +599,51 @@ I read them against the text. No independent person has.
 - The opinions reported with no reason vary a little from run to run.
 - In the last correction, only the automated test was run, not Word again.
 
+## The test pack in Word, 28 December 2026
+
+The author supplied a pack of invented texts: 40 style cases, a report with 16 planted conflicts, the same report with none, and
+seven changes to make between reviews. It was run only in the pane, in Word 16.0 on Windows, with `openai/gpt-oss-120b` and
+`typesafe/jev-1.16` through OpenRouter. The pack is not in the repository, and no test holds its text.
+
+### Results
+
+| Tried                         | Result                                                                                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Style, 40 cases one at a time | 36 found. Not covered: a full stop after a heading, a list of one item, and sentence length. A non-breaking space was tried with one setting only |
+| 16 planted conflicts          | 16 in every finished run. 14 by comparing statements and 2 by checking the statement itself                                                       |
+| Same results each time        | Five fresh runs on the report: 22 findings in every one, and 2 more in some                                                                       |
+| The report with no conflicts  | 1 finding, under Minor differences, in each of the last 3 finished runs                                                                           |
+| Seven changes between reviews | All seen as they should be, each with one **Re-check** of 14 to 20 seconds                                                                        |
+| Footnotes and endnotes        | 5 read, 4 of 4 planted differences found, notes unchanged                                                                                         |
+| Changes to the text           | About 180 so far, 0 wrong. Tried beside a contents list, a link, a content control, a text box and a footnote                                     |
+| **Take back** and Word's Undo | 5 of 5 groups and 12 of 12 places restored exactly                                                                                                |
+| Another profile, and back     | The same findings returned. A form chosen on a finding was saved, and the finding went without another press                                      |
+| Selection                     | Permission given in place, a rewording ticked and written as a tracked change, dates kept                                                         |
+| Provider failures, forced     | Two replies that failed part way were asked again and nothing was lost. A busy provider: the section was named                                    |
+| Every page                    | 320 and 600 px in light, dark and imitated high contrast: no sideways scroll, one filled button, three text sizes                                 |
+
+### Faults found and corrected
+
+- **Selection never gave a usable suggestion** with this model. The text goes out in quotation marks, and they came back with it.
+- A suggestion could add "According to the records" to a plain statement with no warning. A source that appears or goes now needs a
+  tick, whatever the model says.
+- A reply that failed part way, sent as a success, ended the whole Substance run. It is now asked again.
+- **Re-check was always refused in Word**, and saved answers were lost at every edit (ADR-0210).
+- Up to 80 statements in a run were lost to small slips in the model's reply (ADR-0208).
+- One difference in a figure could be listed twice, by two checks. The full test run showed it, not Word.
+- A plan was taken as denied by what happened, and "should have been found" as denied by "was not recorded".
+- What the report says of itself, such as "neither letter gives a date", was called an opinion with no reason.
+- Failures of Tone and Substance were shown in technical words.
+
+### Gaps
+
+- **Nobody else has judged the findings.** The pack is invented, and the checks were corrected against it, so 16 of 16 is not a measure of
+  accuracy on a real report. The findings on opinions with no reason still vary from run to run.
+- The run that failed was not recorded, so the cause given above is the likely one. The correction was tried with forced failures.
+- The model still suggests rewording that adds doubt, sometimes. The tick is the safeguard.
+- High contrast was imitated in the pane, not set in Windows.
+- Other versions of Word, co-authors, and keys from OpenAI or Anthropic have not been tried.
+
 ## Left out of earlier stages
 
 - The AI half of TN-12 and TN-16 was built later (ADR-0202). It asks about opinions worded as fact and about certainty, and not

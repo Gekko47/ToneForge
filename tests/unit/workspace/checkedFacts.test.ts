@@ -78,6 +78,21 @@ describe("what was checked: a document Substance could not read (FE-4)", () => {
     expect(substanceReadNothing(input(0, 0).substance)).toBe(false);
   });
 
+  it("names what was missed, and the next step (FE-3)", () => {
+    const partial = (limitation: object) => {
+      const report = input(7, 12);
+      Object.assign(report.substance.coverage, { limitations: [limitation] });
+      return coverageWarning(report);
+    };
+    const sections = ["Delay", "Cost", "Quality", "Safety"];
+    expect(partial({ code: "section_unread", count: 4, sections })).toBe(
+      "Substance did not read Delay, Cost and 2 more. Run Substance again to retry.",
+    );
+    expect(partial({ code: "undecided", count: 3 })).toBe(
+      "Substance: 3 comparisons could not be settled either way.",
+    );
+  });
+
   it("counts a comparison over the limit once", () => {
     const report = input(7, 12);
     Object.assign(report.substance.coverage, { unresolved: 5, budgetExceeded: 3 });

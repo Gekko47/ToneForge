@@ -25,6 +25,13 @@ function windowOf(text: string, from: number, to: number): [number, number] {
   return [start, Math.min(text.length, Math.max(to, start + EXCERPT))];
 }
 
+/** Where something is missing there are no words to mark, so those on either side are. */
+function around(text: string, at: number): [number, number] {
+  const before = /\S+\s*$/.exec(text.slice(0, at))?.[0].length ?? 0;
+  const after = /^\s*\S+/.exec(text.slice(at))?.[0].length ?? 0;
+  return [at - before, at + after];
+}
+
 export function placeIn(structure: DocumentStructure): Place {
   return (nodeId, start, end) => {
     const holds = (block: DocumentStructure["blocks"][number]): boolean =>
@@ -33,9 +40,9 @@ export function placeIn(structure: DocumentStructure): Place {
       structure.blocks.find((entry) => entry.nodeId === nodeId && holds(entry)) ??
       structure.blocks.find(holds);
     if (block === undefined) return null;
-    const from = start - block.documentStart;
-    const to = end - block.documentStart;
-    if (from < 0 || to > block.text.length) return null;
+    const at = start - block.documentStart;
+    if (at < 0 || end - block.documentStart > block.text.length) return null;
+    const [from, to] = end > start ? [at, end - block.documentStart] : around(block.text, at);
     const [open, close] = windowOf(block.text, from, to);
     const lead = open > 0 ? "…" : "";
     const tail = close < block.text.length ? "…" : "";

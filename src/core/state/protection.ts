@@ -91,3 +91,13 @@ export function goBackToProtection(id: string, version: number): void {
   const { rules, scope, protection, editorial } = earlier;
   updateGovernancePolicy(id, { ...current, rules, scope, protection, editorial });
 }
+
+/** Read the notes, or stop. Changes that wait to be used are kept, with this one among them. */
+export function setNoteCheck(id: string, checkNotesAgainstText: boolean): void {
+  const current = loadState().governanceProfiles[id];
+  if (current === undefined) throw new Error(`There is no protection for "${id}".`);
+  const waiting = loadProtectionDraft(id);
+  updateGovernancePolicy(id, { ...current, scope: { ...current.scope, checkNotesAgainstText } });
+  if (waiting === null) return;
+  saveProtectionDraft(id, { ...waiting, scope: { ...waiting.scope, checkNotesAgainstText } });
+}
