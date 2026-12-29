@@ -52,6 +52,15 @@ function expectedLine(report: ToneReport): string {
   return `${source}: ${report.expectedTone.join(", ")}.`;
 }
 
+/** A difference the section's purpose explains is counted and said, not listed. */
+const isUsual = ({ classification }: ToneIssue): boolean =>
+  classification === "intentional_or_expected";
+
+const usualLine = (count: number): string =>
+  count === 1
+    ? "1 difference is usual for its kind of section and is not listed."
+    : `${count} differences are usual for their kind of section and are not listed.`;
+
 export function buildToneView(report: ToneReport): ToneView {
   const headings = new Map(
     report.sections.map((section) => [section.id, sectionLabelOf(section.heading)]),
@@ -66,19 +75,24 @@ export function buildToneView(report: ToneReport): ToneView {
     section: headings.get(issue.observed.sectionId) ?? sectionLabelOf(""),
     expanded,
   });
-  const main = ordered.filter((issue) => ORDER[issue.severity] <= ORDER.medium);
-  const differing = new Set(report.issues.map((issue) => issue.observed.sectionId));
+  const others = ordered.filter((issue) => !isUsual(issue));
+  // With nothing else to list, the pane would say no differences were found, so they stay.
+  const listed = others.length > 0 ? others : ordered;
+  const unlisted = ordered.length - listed.length;
+  const main = listed.filter((issue) => ORDER[issue.severity] <= ORDER.medium);
+  const differing = new Set(others.map((issue) => issue.observed.sectionId));
+  const observed =
+    report.observedTone.length === 0
+      ? "The document has no single overall tone."
+      : `Overall the document reads as ${report.observedTone.join(", ")}.`;
   return {
     overview: {
       expected: expectedLine(report),
-      observed:
-        report.observedTone.length === 0
-          ? "The document has no single overall tone."
-          : `Overall the document reads as ${report.observedTone.join(", ")}.`,
+      observed: unlisted === 0 ? observed : `${observed} ${usualLine(unlisted)}`,
       counts: report.summary.bySeverity,
     },
     priorities: main.map((issue, index) => view(issue, index < TONE_ISSUES_SHOWN_DEFAULT)),
-    minor: ordered
+    minor: listed
       .filter((issue) => ORDER[issue.severity] > ORDER.medium)
       .map((issue) => view(issue, false)),
     sections: report.sections.map((section) => ({

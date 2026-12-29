@@ -33,6 +33,28 @@ export interface ArgumentCheckPlan<T = readonly ArgumentFinding[]> {
   read(answers: Answers): T;
 }
 
+/**
+ * One contradiction shown once: of the findings of one kind read from the words that share a
+ * sentence, only the earliest pair is kept.
+ */
+export function onceEach(findings: readonly ArgumentFinding[]): ArgumentFinding[] {
+  const starts = ({ places }: ArgumentFinding): number[] =>
+    places.map(({ start }) => start).sort((a, b) => a - b);
+  const earliest = [...findings].sort((a, b) => {
+    const [[first = 0, second = 0], [third = 0, fourth = 0]] = [starts(a), starts(b)];
+    return first - third || second - fourth;
+  });
+  const shown = new Set<string>();
+  const dropped = new Set<ArgumentFinding>();
+  earliest.forEach((finding) => {
+    if (finding.readFrom !== "words") return;
+    const keys = starts(finding).map((start) => `${finding.headline}|${start}`);
+    if (keys.some((key) => shown.has(key))) dropped.add(finding);
+    else keys.forEach((key) => shown.add(key));
+  });
+  return findings.filter((finding) => !dropped.has(finding));
+}
+
 /** Stable while the words stay the same, so a decision outlives a re-check. */
 export const findingKey = (check: string, ...texts: string[]): string =>
   `argument-${check}-${hashText(texts.join("\n"))}`;

@@ -6,6 +6,7 @@
  */
 import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
 import { readableText, reportPlace, type ReportedPlace } from "../reportPlace";
+import { openPointsIn } from "./openPoints";
 
 export const UNFINISHED_RULE_ID = "integrity/unfinished";
 export const UNFINISHED_CATEGORY = "integrity.unfinished";
@@ -62,6 +63,8 @@ interface Leftover {
   readonly start: number;
   readonly end: number;
   readonly message: string;
+  /** Tells findings on the same words apart; the words themselves unless given. */
+  readonly group?: string;
 }
 
 /** Every placeholder has one of these, and most paragraphs have none. */
@@ -144,10 +147,10 @@ function doubledIn(text: string): Leftover[] {
 
 export function findUnfinishedText(nodes: readonly DocumentNode[]): ReportedPlace[] {
   return readableText(nodes).flatMap(({ node, text, quoted }) =>
-    [...placeholdersIn(text), ...doubledIn(text), ...hiddenIn(text)]
+    [...placeholdersIn(text), ...doubledIn(text), ...hiddenIn(text), ...openPointsIn(text)]
       .filter(({ start, end }) => !quoted(start, end))
       .sort((left, right) => left.start - right.start)
-      .flatMap(({ start, end, message }) => {
+      .flatMap(({ start, end, message, group }: Leftover) => {
         const finding = reportPlace({
           ruleId: UNFINISHED_RULE_ID,
           category: UNFINISHED_CATEGORY,
@@ -157,7 +160,7 @@ export function findUnfinishedText(nodes: readonly DocumentNode[]): ReportedPlac
           message,
           classification: "possible_inconsistency",
           correctionReason: REASON,
-          group: text.slice(start, end).toLowerCase(),
+          group: group ?? text.slice(start, end).toLowerCase(),
         });
         return finding === null ? [] : [finding];
       }),

@@ -1,6 +1,6 @@
 /** The long form written again after its short form was given and used ("extension of time" / "EOT"). */
 import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
-import { excludedFromConsistency } from "../protection";
+import { excludedFromConsistency, quotationsByNode } from "../protection";
 import type { AbbreviationDefinition, AbbreviationEmit } from "./abbreviationDefinitions";
 
 export const ABBREVIATION_LONG_PREFIX = "abbreviation:long:";
@@ -27,8 +27,8 @@ function inLongerName(text: string, start: number, end: number): boolean {
 }
 
 /**
- * Compared only where the short form is used as well: a short form nobody uses is another
- * matter. A heading or a caption may name a thing in full.
+ * Compared only where the author uses the short form as well, outside quotation marks: a
+ * short form nobody uses is another matter. A heading or a caption may name a thing in full.
  */
 export function scanLongForms(
   nodes: readonly DocumentNode[],
@@ -36,6 +36,12 @@ export function scanLongForms(
   emit: AbbreviationEmit,
 ): void {
   const seen = new Set<string>();
+  const quotations = quotationsByNode(nodes);
+  const quoted = (nodeIndex: number, at: number): boolean => {
+    const node = nodes[nodeIndex];
+    const spans = node === undefined ? [] : (quotations.get(node)?.spans ?? []);
+    return spans.some(({ start, end }) => at >= start && at < end);
+  };
   definitions.forEach((definition) => {
     const { abbreviation, expansion, nodeIndex: definedAt, siteEnd } = definition;
     const key = `${ABBREVIATION_LONG_PREFIX}${abbreviation}`;
@@ -69,6 +75,8 @@ export function scanLongForms(
           ),
       );
     });
+    const used = found.filter(({ nodeIndex, start }) => !quoted(nodeIndex, start));
+    if (!used.some(({ form }) => form === SHORT_FORM)) return;
     if (new Set(found.map(({ form }) => form)).size < 2) return;
     found.forEach(({ nodeIndex, form, start, end }) => emit(nodeIndex, key, form, start, end));
   });

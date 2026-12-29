@@ -64,6 +64,16 @@ const PARAGRAPH_PROPERTIES: readonly ParagraphPropertyDefinition[] = [
   { key: "underline", label: "underline", provenanceGated: true },
 ];
 
+/** A cover is set out in its own way: its alignment and every property of its text. */
+const COVER_PROPERTIES: ReadonlySet<ParagraphPropertyKey> = new Set([
+  "alignment",
+  "fontName",
+  "fontSize",
+  "bold",
+  "italic",
+  "underline",
+]);
+
 function readProperty(
   paragraph: FormattingParagraph,
   definition: ParagraphPropertyDefinition,
@@ -87,11 +97,14 @@ export function compareParagraphProperties(
   capabilities: FormattingPeerCapabilities,
   /** Compare captured values even where their origin could not be worked out. */
   anyOrigin = false,
+  /** Where the body starts: a cover is set out its own way. */
+  bodyStart = 0,
 ): Finding[] {
   if (peerClass.members.length < MIN_PEERS) return [];
   const findings: Finding[] = [];
   PARAGRAPH_PROPERTIES.forEach((definition) => {
     const members: PeerMember<FormattingParagraph>[] = peerClass.members.flatMap((paragraph) => {
+      if (COVER_PROPERTIES.has(definition.key) && paragraph.index < bodyStart) return [];
       const value = readProperty(paragraph, definition, capabilities, anyOrigin);
       return value === null ? [] : [{ item: paragraph, value }];
     });
@@ -134,18 +147,52 @@ function headingNumberingForm(text: string): string {
   return "none";
 }
 
+/** "2.1" is [2, 1] and "C." is [3]; null for a heading with no number. */
+function headingNumber(text: string): number[] | null {
+  const form = headingNumberingForm(text);
+  if (form === "none") return null;
+  const [mark = ""] = /\d+(?:\.\d+)*|[A-Za-z](?=[.)])/u.exec(text.trim()) ?? [];
+  if (/^[A-Za-z]$/u.test(mark)) return [mark.toLowerCase().charCodeAt(0) - 96];
+  return mark.split(".").map(Number);
+}
+
+/** One step on: the next number at some depth, and any deeper ones starting again at 1. */
+function follows(next: readonly number[], last: readonly number[]): boolean {
+  return next.some(
+    (part, depth) =>
+      part === (last[depth] ?? 0) + 1 &&
+      next.slice(0, depth).every((value, at) => value === last[at]) &&
+      next.slice(depth + 1).every((value) => value === 1),
+  );
+}
+
+/**
+ * Where the numbers run in order, only the headings from the first to the last of them
+ * are peers: a cover and end notes carry none.
+ */
+function numberedRun(headings: readonly FormattingParagraph[]): readonly FormattingParagraph[] {
+  const numbers = headings.map(({ text = "" }) => headingNumber(text));
+  const marked = numbers.flatMap((number, index) => (number === null ? [] : [{ number, index }]));
+  const first = marked[0];
+  const last = marked[marked.length - 1];
+  if (first === undefined || last === undefined || marked.length < 2) return headings;
+  const inOrder = marked.every(
+    ({ number }, at) => at === 0 || follows(number, marked[at - 1]?.number ?? []),
+  );
+  return inOrder ? headings.slice(first.index, last.index + 1) : headings;
+}
+
 function numberingLabel(form: string): string {
   return form === "none" ? "no numbering" : `"${form}"`;
 }
 
 export function compareHeadingNumbering(peerClass: PeerClass): Finding[] {
   if (peerClass.kind !== "heading" || peerClass.members.length < MIN_PEERS) return [];
-  const members: PeerMember<FormattingParagraph>[] = peerClass.members
-    .filter(({ text = "" }) => !OWN_LETTERING.test(text))
-    .map((paragraph) => ({
-      item: paragraph,
-      value: headingNumberingForm(paragraph.text ?? ""),
-    }));
+  const headings = peerClass.members.filter(({ text = "" }) => !OWN_LETTERING.test(text));
+  const members: PeerMember<FormattingParagraph>[] = numberedRun(headings).map((paragraph) => ({
+    item: paragraph,
+    value: headingNumberingForm(paragraph.text ?? ""),
+  }));
   const dominant = dominantForm(members);
   if (dominant === null) return [];
   const dominantMember = members.find((member) => scalarForm(member.value) === dominant);

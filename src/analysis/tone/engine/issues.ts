@@ -4,6 +4,7 @@
  * Segment-relative evidence is mapped through the segment's parts to absolute
  * review-view offsets and analysis-window offsets.
  */
+import { scanSentences } from "../../structure/sentences";
 import type { DepartureCandidate } from "../compare/departures";
 import { fieldSteps } from "../compare/fieldRules";
 import { severityFor, type AdjudicationOutcome } from "../compare/severity";
@@ -46,6 +47,27 @@ export function mapEvidence(
   };
 }
 
+/** A full sentence: it ends as one and is more than a label. */
+const SENTENCE = /^(?:\S+\s+){3}.*[.!?]["'”’)\]]*$/u;
+/** What an evidence excerpt may hold; a longer sentence is not cut to fit. */
+const EXCERPT_LIMIT = 160;
+
+/** The sentence the words came from. A cover, title or heading line is none. */
+function sentenceAround(
+  span: ModelEvidenceSpan,
+  context: IssueContext,
+): ModelEvidenceSpan | undefined {
+  const text = context.segments.get(span.segmentId)?.text ?? "";
+  const found = scanSentences(text).find(
+    (each) => span.start >= each.start && span.start < each.end,
+  );
+  if (found === undefined) return undefined;
+  const excerpt = text.slice(found.start, found.end).trim();
+  if (!SENTENCE.test(excerpt) || excerpt.length > EXCERPT_LIMIT) return undefined;
+  const start = text.indexOf(excerpt, found.start);
+  return { segmentId: span.segmentId, start, end: start + excerpt.length, excerpt };
+}
+
 /** Passages elsewhere that show the expected behaviour. */
 function comparisonEvidence(candidate: DepartureCandidate, context: IssueContext): EvidenceSpan[] {
   if (candidate.comparedWith !== "document") return [];
@@ -61,9 +83,10 @@ function comparisonEvidence(candidate: DepartureCandidate, context: IssueContext
         value.field === candidate.field &&
         fieldSteps(candidate.field, value.value as string, candidate.baseline.value) === 0,
     );
-    const first = dimension?.evidence[0];
-    if (matches !== true || first === undefined) return;
-    const mapped = mapEvidence(first, context);
+    if (matches !== true) return;
+    const [sentence] = dimension?.evidence.flatMap((s) => sentenceAround(s, context) ?? []) ?? [];
+    if (sentence === undefined) return;
+    const mapped = mapEvidence(sentence, context);
     if (mapped !== undefined) found.push(mapped);
   });
   return found;

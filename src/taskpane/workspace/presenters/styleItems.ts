@@ -16,6 +16,7 @@ import {
 import { giveOneOwner } from "./oneOwner";
 import { comparedNote } from "./comparedNote";
 import { spanPassage } from "./passages";
+import { figureCopyOf } from "./figureCopy";
 
 export const STYLE_RESOLUTION_IDS = {
   accept: "style-accept",
@@ -58,10 +59,6 @@ const CLASSIFICATION_LABEL: Readonly<Record<Classification, string>> = {
   internal_inconsistency: "Internal inconsistency",
   possible_inconsistency: "Possible inconsistency",
 };
-
-const FIGURE_SUMMARY = "The working and the figure given do not agree.";
-const DATE_SUMMARY = "The date, day or time given here cannot be right as written.";
-const FIGURE_REASON = "A reader who checks one sum and finds it wrong will doubt the rest.";
 
 const SEVERITY_PRIORITY: Readonly<
   Record<DeterministicFinding["severity"], ReviewItem["priority"]>
@@ -278,8 +275,7 @@ function itemFor(
   const classification = classificationOf(finding);
   // Dates and sums concern what the report says, so they are listed under Substance.
   const isFigure = finding.category.startsWith("figures.");
-  const figureSummary =
-    finding.category === "figures.date" ? DATE_SUMMARY : isFigure ? FIGURE_SUMMARY : undefined;
+  const [figureSummary, figureReason] = isFigure ? figureCopyOf(finding) : [undefined, undefined];
   const passage = passageOf(finding, actions.place);
   const beside = comparedNote(finding, STYLE_RESOLUTION_IDS.goToNote);
   const label = passage.label;
@@ -303,7 +299,7 @@ function itemFor(
     ...(isFigure ? { confidenceLabel: "Worked out on this computer" } : {}),
     summary: figureSummary ?? CLASSIFICATION_SUMMARY[classification],
     ...(reason === undefined ? {} : { notice: reason }),
-    whyItMatters: isFigure ? FIGURE_REASON : "Consistent wording helps readers trust the document.",
+    whyItMatters: figureReason ?? "Consistent wording helps readers trust the document.",
     passages: [passage, ...beside.passages],
     location: locationOfPassage(passage),
     ...(finding.range.unit === "character"

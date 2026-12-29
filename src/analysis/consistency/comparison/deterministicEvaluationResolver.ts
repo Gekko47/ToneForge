@@ -1064,7 +1064,7 @@ function classify(
 
   const substantiveConflict = answers.find(
     (a) =>
-      (a.question === "E-SUBSTANTIVE-CONFLICT" && a.holds) ||
+      (a.question === "E-SUBSTANTIVE-CONFLICT" && a.holds && checkId !== "C5") ||
       (checkId === "C3" && a.question === "E-TEMPORAL-COMPARABLE" && !a.holds) ||
       (checkId === "C10" && a.question === "E-SCOPE-EXCEPTION" && a.holds),
   );

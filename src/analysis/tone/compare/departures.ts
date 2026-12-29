@@ -34,6 +34,7 @@ import {
 import {
   comparisonReference,
   EXPECTED_DEPARTURES,
+  isUsualDirection,
   isUsualVoice,
   subcategoryFor,
 } from "./comparisonPlan";
@@ -190,6 +191,7 @@ function compareField(
         comparedWith,
         expected:
           isExpected(dimension.dimension, first, fn) ||
+          isUsualDirection(first, baseline.value, fn) ||
           // A voice the author chose still holds here.
           (comparedWith === "document" && isUsualVoice(first, fn)),
         steps,

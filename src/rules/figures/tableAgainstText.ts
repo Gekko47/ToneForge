@@ -1,5 +1,6 @@
 /**
- * A figure the text gives for a row of a table, against the figure in that row (SB-9).
+ * A figure the text gives for a row of a table, against the figure in that row (SB-9), and
+ * a quantity named by a column against that column's total.
  *
  * The sentence must name the row in the table's own words and say plainly what it comes
  * to. Anything that could be another figure for the same thing is left alone.
@@ -7,6 +8,7 @@
 import { figuresIn, sameFigure, type Figure } from "../integrity/notes/figures";
 import { sentencesOf } from "../integrity/notes/sentence";
 import type { ReadableText } from "../reportPlace";
+import { quantitiesIn, totalsAgainstText } from "./columnTotals";
 import type { TableText } from "./tables";
 import type { FigureDifference } from "./types";
 
@@ -21,14 +23,18 @@ interface Row {
 
 /** Nothing else may stand before the row's name: "the scaffold for the roof repairs" is another thing. */
 const OPENS =
-  /^\s*(?:\[[^\]]{1,12}\]\s*|\(?[\d.]{1,8}\)?\s+)?(?:(?:However|Also|In total),?\s+)?(?:the\s+)?(?:(?:delay|cost|price|value)\s+(?:to|of|for|in)\s+(?:the\s+)?)?$/iu;
+  /^\s*(?:\[[^\]]{1,12}\]\s*|\(?[\d.]{1,8}\)?\s+)?(?:(?:However|Also|In total),?\s+)?(?:the\s+)?(?:(?:delay|cost|price|value|effect)\s+(?:to|of|for|in)\s+(?:the\s+)?)?$/iu;
 /** Said of the thing itself: "Piling cost £4,700", "the delay to the piling was 12 days". */
 const COMES_TO =
-  /^\W*(?:works?|costs?|item|activity)?\s*(?:(?:has|have|had)\s+)?(?:cost|costs|was|were|is|are|came to|comes to|amounts? to|amounted to|totals?|totalled|took|lasted)\s+$/iu;
+  /^\W*(?:works?|costs?|item|activity)?\s*(?:(?:has|have|had)\s+)?(?:cost|costs|was|were|is|are|came to|comes to|amounts? to|amounted to|totals?|totalled|took|lasted|accounts for|accounted for|caused|added|(?:is|was) responsible for|contributed|resulted in|led to|delayed (?:the )?(?:works|project|completion|progress) by)\s+$/iu;
 /** Another case, a part, a comparison or a rate. */
 const ANOTHER =
   /\b(?:if|would|should|could|might|not|never|per|each|every|rate|part|some|further|additional|extra|another|more|less|over|under|below|above|exceed\w*|least|most|up to|initial\w*|original\w*|previous\w*|earlier|later|revised|budget\w*|estimat\w*|forecast\w*|plan\w*|claim\w*|assess\w*|agreed|paid|alleg\w*|according|contend\w*|instead|rather|before|after|excluding|including|without|share|average)\b/iu;
 const TOTAL = /\btotals?\b/iu;
+/** The figure ends its clause, or is followed by "of delay" only. */
+const ENDS = /^(?:\s+of\s+delay)?(?:\s+(?:in (?:all|total)|altogether))?\s*(?:$|[.;:,)])/iu;
+/** "I attribute 7 days to the crane." */
+const GIVES_TO = /\bI\s+(?:have\s+)?attribute\s+$/iu;
 const UNIT_IN_HEADER: readonly (readonly [RegExp, string])[] = [
   [/£|\bGBP\b/u, "£"],
   [/\$|\bUSD\b/u, "$"],
@@ -38,7 +44,7 @@ const LENGTH_IN_HEADER = /\b(days|weeks|months|hours)\b/iu;
 const PLAIN_NUMBER = /^\d[\d,]*(?:\.\d+)?$/u;
 
 /** "4,500" under "Cost (£)" is £4,500, and "12" under "Delay (days)" is 12 days. */
-function withUnit(cell: string, header: string): string {
+export function withUnit(cell: string, header: string): string {
   if (!PLAIN_NUMBER.test(cell)) return cell;
   const symbol = UNIT_IN_HEADER.find(([pattern]) => pattern.test(header))?.[1];
   if (symbol !== undefined) return `${symbol}${cell}`;
@@ -82,23 +88,32 @@ export function checkTablesAgainstText(
     ...row,
     pattern: new RegExp(`(?<![\\p{L}\\p{N}-])${escaped(row.label)}(?![\\p{L}\\p{N}-])`, "iu"),
   }));
+  const quantities = quantitiesIn(tables);
   const differences: TableTextDifference[] = [];
   let read = 0;
-  if (rows.length === 0) return { differences, read };
+  if (rows.length === 0 && quantities.length === 0) return { differences, read };
   entries.forEach((entry) => {
     const { text } = entry;
     if (inTable.has(entry) || !/\d/u.test(text)) return;
     const figures = figuresIn(text);
     sentencesOf(text).forEach(({ start, end }) => {
       const sentence = text.slice(start, end);
+      differences.push(...totalsAgainstText(quantities, entry, sentence, start));
       const [figure, another] = figures.filter((each) => each.start >= start && each.end <= end);
       if (figure === undefined || another !== undefined || ANOTHER.test(sentence)) return;
       const [row, second] = rows.filter(({ pattern }) => pattern.test(sentence));
       if (row === undefined || second !== undefined) return;
       const named = row.pattern.exec(sentence);
-      const from = start + (named?.index ?? 0) + row.label.length;
-      if (!OPENS.test(sentence.slice(0, named?.index ?? 0))) return;
-      if (!COMES_TO.test(text.slice(from, figure.start))) return;
+      const at = start + (named?.index ?? 0);
+      const attributed =
+        GIVES_TO.test(text.slice(start, figure.start)) &&
+        /^\s+to\s+(?:the\s+)?$/iu.test(text.slice(figure.end, at)) &&
+        ENDS.test(text.slice(at + row.label.length, end));
+      const stated =
+        OPENS.test(text.slice(start, at)) &&
+        COMES_TO.test(text.slice(at + row.label.length, figure.start)) &&
+        ENDS.test(text.slice(figure.end, end));
+      if (!attributed && !stated) return;
       const same = row.figures.filter(({ unit }) => unit === figure.unit);
       if (same.length === 0) return;
       read += 1;
@@ -106,6 +121,7 @@ export function checkTablesAgainstText(
       const given = [...new Set(same.map(({ raw }) => raw))].join(" and ");
       differences.push({
         kind: "table",
+        question: "twice",
         entry,
         start: figure.start,
         end: figure.end,

@@ -13,6 +13,11 @@ export const isArgument = (item: ReviewItem): boolean => item.itemClass.startsWi
 /** Worked out from the words alone, with no answer from the AI. */
 const COMPUTED: ReadonlySet<ArgumentFinding["check"]> = new Set(["windows", "programme"]);
 
+const foundBy = ({ check, readFrom, unconfirmed }: ArgumentFinding): string => {
+  if (unconfirmed === true) return "Not confirmed";
+  return readFrom === "words" || COMPUTED.has(check) ? "Found by comparison" : "Found by AI";
+};
+
 export const placeLabel = ({ note, section }: ArgumentPlace): string =>
   note === undefined
     ? section.trim() || UNPLACED
@@ -48,7 +53,7 @@ export const buildArgumentItems = (
       engine: "substance",
       itemClass: `${ARGUMENT_CLASS}${finding.check}`,
       priority: finding.priority,
-      confidenceLabel: COMPUTED.has(finding.check) ? "Found by comparison" : "Found by AI",
+      confidenceLabel: foundBy(finding),
       recheck: { mode: "local", run: () => actions.recheck(finding) },
       ...(actions.again?.(finding) === true
         ? { notice: "The words have changed since Substance read them." }

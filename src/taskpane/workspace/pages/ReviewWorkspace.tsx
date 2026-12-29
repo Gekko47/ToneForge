@@ -9,7 +9,7 @@ import { LoadingState } from "../../components/common/LoadingState";
 import { useShellAnnouncementOnChange } from "../../shell/announcementContext";
 import { checkedFacts, coverageWarning, substanceReadNothing } from "../checkedFacts";
 import { OutcomeLine } from "../components/DecisionFooter";
-import LensTabs, { LENSES, type Lens } from "../components/LensTabs";
+import LensTabs, { type Lens } from "../components/LensTabs";
 import ListSheet, { LIST_SHEET_TITLES, type ListSheetKind } from "../components/ListSheets";
 import ListStrip, { listWarnings } from "../components/ListStrip";
 import ReviewList, { quickFixOf } from "../components/ReviewList";
@@ -224,20 +224,17 @@ export default function ReviewWorkspace(props: ReviewWorkspaceProps): React.Reac
   const limited = coverageWarning(coverageInput);
   useShellAnnouncementOnChange(area.bar.notes.join(" ") || null);
 
-  const lensLabel = LENSES.find((entry) => entry.lens === lens)?.label ?? "";
-  const hasRun = {
-    all: style.report !== null,
-    style: style.report !== null,
-    tone: toneResult !== null,
-    substance: consistencyResult !== null && !substanceReadNothing(consistencyResult),
-  }[lens];
-
   const empty = emptyMessage({
     view,
     shown: inView.length,
     resolved,
-    hasRun,
-    lensLabel: lens === "all" ? null : lensLabel,
+    lens,
+    ran: {
+      style: style.report !== null,
+      tone: toneResult !== null,
+      substance: consistencyResult !== null && !substanceReadNothing(consistencyResult),
+    },
+    limited: limited !== null,
   });
 
   const listProps = {

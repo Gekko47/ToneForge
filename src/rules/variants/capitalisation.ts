@@ -12,7 +12,7 @@ import type { Finding } from "../../core/domain/Finding";
 import { resolveVariants } from "../../core/domain/StyleProfileVariants";
 import type { VariantFamilyAdapter } from "./adapter";
 import { capitalsExpectation, capitalsPatch, renderCapitals } from "./capitalisationForms";
-import { PHRASE_GROUP_PREFIX } from "./capitalisationPhrases";
+import { ORDER_GROUP_PREFIX, PHRASE_GROUP_PREFIX } from "./capitalisationPhrases";
 import {
   DEFINED_GROUP_PREFIX,
   RECURRING_GROUP_PREFIX,
@@ -54,7 +54,10 @@ const FORM_LABELS: Readonly<Record<string, string>> = {
   lower: "lower case",
   upper: "UPPERCASE",
   mixed: "Mixed case",
+  of: "With “of”",
+  pair: "Without “of”",
 };
+const ORDER_REASON = "Only you know whether these are one term. Edit it in Word.";
 
 function scanSingleNode(text: string, emit: CapitalisationEmit): void {
   const node: DocumentNode = {
@@ -102,8 +105,10 @@ export const CAPITALISATION_ADAPTER: VariantFamilyAdapter = {
   profileExpectation: capitalsExpectation,
   render: ({ text, groupKey }, targetFormId) => {
     const written = renderCapitals(text, groupKey, targetFormId);
+    const what =
+      groupKey?.startsWith(ORDER_GROUP_PREFIX) === true ? "The wording" : "Capitalisation";
     return written === null
-      ? { manual: `Capitalisation of "${text}" is the author's decision; edit it in Word.` }
+      ? { manual: `${what} of "${text}" is the author's decision; edit it in Word.` }
       : { text: written, exact: true };
   },
   exactRender: false,
@@ -113,6 +118,9 @@ export const CAPITALISATION_ADAPTER: VariantFamilyAdapter = {
     if (groupKey.startsWith(RECURRING_GROUP_PREFIX)) return "Recurring term capitalisation";
     if (groupKey.startsWith(PHRASE_GROUP_PREFIX)) {
       return `Capitals in "${groupKey.slice(PHRASE_GROUP_PREFIX.length)}"`;
+    }
+    if (groupKey.startsWith(ORDER_GROUP_PREFIX)) {
+      return `Wording of "${groupKey.slice(ORDER_GROUP_PREFIX.length)}"`;
     }
     if (groupKey.startsWith(ACRONYM_GROUP_PREFIX)) return "Acronym capitalisation";
     if (groupKey.startsWith(HEADING_GROUP_PREFIX)) return "Heading capitalisation";
@@ -215,6 +223,31 @@ function phraseFindings(
   );
 }
 
+/** The less used order is asked about; where neither leads, the one that came second. */
+function orderFindings(
+  group: VariantGroupTally,
+  key: string,
+  policy: CapitalisationPolicy,
+): Finding[] {
+  if (policy.properNouns.has(key) || policy.prohibited.has(key)) return [];
+  const occurrences = sortedByOffset(group.occurrences);
+  const usual = minorityOccurrences(group).dominant ?? occurrences[0]?.formId;
+  const other = occurrences.find((occurrence) => occurrence.formId === usual);
+  if (other === undefined) return [];
+  return occurrences
+    .filter((occurrence) => occurrence.formId !== usual)
+    .map((occurrence) =>
+      makeVariantFinding(occurrence, {
+        ruleId: RULE_ID,
+        category: CATEGORY,
+        profilePath: PROFILE_PATH,
+        classification: "possible_inconsistency",
+        message: `“${occurrence.text}” and “${other.text}” both appear. Is one wording meant for both?`,
+        correctionReason: ORDER_REASON,
+      }),
+    );
+}
+
 function acronymFindings(
   group: VariantGroupTally,
   key: string,
@@ -276,6 +309,9 @@ function findingsForGroup(group: VariantGroupTally, policy: CapitalisationPolicy
   }
   if (key.startsWith(PHRASE_GROUP_PREFIX)) {
     return phraseFindings(group, key.slice(PHRASE_GROUP_PREFIX.length), policy);
+  }
+  if (key.startsWith(ORDER_GROUP_PREFIX)) {
+    return orderFindings(group, key.slice(ORDER_GROUP_PREFIX.length), policy);
   }
   if (key.startsWith(ACRONYM_GROUP_PREFIX)) {
     return acronymFindings(group, key.slice(ACRONYM_GROUP_PREFIX.length), policy);

@@ -7,6 +7,9 @@ export interface RelatedOptions {
   readonly atLeast?: number;
 }
 
+/** Words said over and over are boilerplate, and no one opinion to be checked. */
+export const isRepeated = ({ repeated }: ReportSentence): boolean => repeated === true;
+
 export type FindRelated = (
   target: ReportSentence,
   /** Which sentences may be offered. */
@@ -59,17 +62,22 @@ export function relatedIn(all: readonly ReportSentence[]): FindRelated {
       .filter(([sentence, { shared }]) => shared >= atLeast && sentence.id !== target.id)
       .sort(([a, x], [b, y]) => y.score - x.score || a.order - b.order);
     const offered: ReportSentence[] = [];
+    // The same words take one place. Copies score alike, so the earliest comes first.
+    const words = new Set<string>();
+    const offer = (sentence: ReportSentence): void => {
+      if (words.has(sentence.inContext) || !from(sentence)) return;
+      words.add(sentence.inContext);
+      offered.push(sentence);
+    };
     for (const [sentence] of found) {
       if (offered.length === limit) return offered;
-      if (from(sentence)) offered.push(sentence);
+      offer(sentence);
     }
     if (atLeast > 0) return offered;
     // Nothing in common need not mean nothing to do with it, so the rest fill the space left.
     for (const sentence of all) {
       if (offered.length === limit) break;
-      if (sentence.id !== target.id && !scores.has(sentence) && from(sentence)) {
-        offered.push(sentence);
-      }
+      if (sentence.id !== target.id && !scores.has(sentence)) offer(sentence);
     }
     return offered;
   };

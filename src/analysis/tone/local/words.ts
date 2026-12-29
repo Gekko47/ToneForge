@@ -87,6 +87,13 @@ export const LOADED_WORDS = table(`
   the truth is | the reality is | make no mistake
   far-fetched
   baseless
+  reckless | recklessly
+  deeply troubling
+  wholly unacceptable | entirely unacceptable | totally unacceptable | completely unacceptable
+  wholly unreasonable | entirely unreasonable | totally unreasonable | completely unreasonable
+  wholly unjustified | entirely unjustified | totally unjustified | completely unjustified
+  manifest breach | patent breach | manifest disregard | patent disregard
+  manifest failure | patent failure | manifest neglect | patent neglect
   clearly
   obviously | it is obvious | it was obvious
   plainly
@@ -101,6 +108,12 @@ export const LOADED_WORDS = table(`
   of course
   it is clear that | it was clear that | it is plain that | it was plain that
   self-evident | self-evidently
+`);
+
+/** Words that argue only about conduct; "an unacceptable risk" is a standard's own term. */
+export const CONDUCT_WORDS = table(`
+  unacceptable
+  careless
 `);
 
 /** Phrases an advocate uses. */
@@ -124,7 +137,7 @@ export const COURT_ADDRESSED =
 /** "Clearly marked" describes a mark; "clearly wrong" argues. */
 export const PLAIN_MANNER =
   /^\s+(?:and\s+\w+\s+)?(?:demonstrat\w+|detail\w*|known|acknowledg\w+|communicat\w+|explain\w*|understood|document\w*|articulat\w+|allocat\w+|assign\w*|specif\w+|marked|labelled|visible|legible|identif\w+|defined|stated|states|set out|sets out|show\w*|written|drawn|numbered|distinguish\w*|separat\w+|recorded|records|audible|readable|signed|seen|see|described|expressed|displayed|indicated|heard)\b/i;
-export const COMPARED_MANNER = /\b(?:more|less|as|not|so|how|too|very|less than|most)\s+$/i;
+export const COMPARED_MANNER = /\b(?:more|less|not|so|how|too|very|less than|most)\s+$/i;
 /** "Of course" and "with respect" have plain uses. */
 export const PLAIN_USES: Readonly<Record<string, RegExp>> = {
   "with respect": /^\s+to\b/i,
@@ -138,7 +151,7 @@ export const PLAIN_USES: Readonly<Record<string, RegExp>> = {
 
 /** Findings of law, which are for the court unless the expert is asked. */
 export const LEGAL_CONCLUSIONS: readonly RegExp[] = [
-  /\b(?:was|were|is|are|been|be|being|grossly|acted|behaved)\s+(?:\w+ly\s+)?negligent(?:ly)?\b/gi,
+  /\b(?:was|were|is|are|been|be|being|grossly|acted|behaved|described as)\s+(?:\w+ly\s+)?negligent(?:ly)?\b/gi,
   /\bnegligently\b/gi,
   /\bnegligence\s+(?:of|by|on the part of)\b|(?:[’']s|s[’']|\bits|\btheir|\bhis|\bher)\s+(?:own\s+)?negligence\b|\b(?:was|is|amounts? to|amounted to|constitutes?|constituted)\s+(?:gross\s+|professional\s+)?negligence\b/gi,
   /\bin\s+(?:clear\s+|serious\s+|material\s+|fundamental\s+|repudiatory\s+)?breach\b/gi,
@@ -163,4 +176,12 @@ export const LEGAL_CONCLUSIONS: readonly RegExp[] = [
 
 /** The sentence leaves the point to the court, or puts it as a condition. */
 export const LEAVES_TO_COURT =
-  /\b(?:matter|question|issue)s?\b[^.]{0,40}\bfor the (?:court|tribunal|judge|arbitrator|adjudicator|parties|lawyers)\b|\bnot for me\b|\bI (?:express|offer|give|have) no (?:view|opinion|comment)\b|\bI (?:do|am) not (?:comment|express|asked)\b|\bif\b|\balleged(?:ly)?\b|\bwould (?:not )?have been\b|\b(?:would|could|might|may)\s+(?:not\s+)?(?:be|constitute|amount to)\b|\bliability period\b|\blimited liability\b/i;
+  /\b(?:matter|question|issue)s?\b[^.]{0,40}\bfor the (?:court|tribunal|judge|arbitrator|adjudicator|parties|lawyers)\b|\bnot for me\b|\bI (?:express|offer|give|have) no (?:view|opinion|comment)\b|\bI (?:do|am) not (?:comment|express|asked)\b|\bnot an? (?:finding|decision|ruling) that\b|\bif\b|\balleged(?:ly)?\b|\bwould (?:not )?have been\b|\b(?:would|could|might|may)\s+(?:not\s+)?(?:be|constitute|amount to)\b|\bliability period\b|\blimited liability\b/i;
+
+/**
+ * Idioms of speech plain enough that one turns a paragraph informal. A closed list from
+ * ordinary usage: it finds only what is listed. "Up in the air" must be a state, so a
+ * cable left up in the air duct is not one.
+ */
+export const STRONG_IDIOMS =
+  /\bquick off the mark\b|\bdrag(?:s|ged|ging)? (?:its|their|his|her) feet\b|\bdrop(?:s|ped|ping)? the ball\b|(?<=\b(?:is|are|was|were|be|been|left|remains?|remained|still) )up in the air(?=\s*(?:[.,;:!?)]|$)|\s+(?:about|as to|until|over)\b)|\bon the back foot\b|\bin a muddle\b|\bmess(?:es|ed|ing)? up\b|\b(?:leaves?|leaving|left) (?:[\w’'-]+ ){0,3}?in the lurch\b|\ba shot in the dark\b/gi;

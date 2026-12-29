@@ -3,10 +3,17 @@ import type { ArgumentFinding } from "../contracts/argument";
 import { compare } from "./ask";
 import { findingKey, mostFollowed, type ArgumentCheckPlan, type ArgumentInput } from "./check";
 import { oneOf, remember } from "./related";
-import { isPartyAccount, partyOf, placeOf } from "./sentences";
+import { isCell, isPartyAccount, partyOf, placeOf } from "./sentences";
+
+/** The author says that which account is right is not theirs to say, or does not matter. */
+const NOT_CHOOSING =
+  /\bI (?:have|was|am) not (?:been )?(?:asked|instructed) to (?:decide|determine|resolve|choose) (?:between (?:the|these|those|their) accounts|which (?:account|version))\b|\b(?:my|this) opinion does not depend (?:on|upon) (?:that|this|the) choice\b/i;
 
 export function planVersions(input: ArgumentInput): ArgumentCheckPlan {
-  const all = input.sentences.filter(isPartyAccount);
+  const all = input.sentences.filter((sentence) => isPartyAccount(sentence) && !isCell(sentence));
+  const unasked = new Set(
+    input.sentences.filter(({ text }) => NOT_CHOOSING.test(text)).map(({ sectionId }) => sectionId),
+  );
   const accounts = all.slice(0, mostFollowed(input));
   const reported = oneOf(all);
   const party = remember(partyOf);
@@ -50,6 +57,7 @@ export function planVersions(input: ArgumentInput): ArgumentCheckPlan {
         : pairs.flatMap(({ account, versions }): ArgumentFinding[] => {
             const [other] = versions.matches(given) ?? [];
             if (other === undefined) return [];
+            if (unasked.has(account.sectionId) || unasked.has(other.sectionId)) return [];
             const both = [account, other].map((entry) => ({
               entry,
               found: opinions.get(entry)?.matches(given),

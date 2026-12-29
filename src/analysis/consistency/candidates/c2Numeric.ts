@@ -15,12 +15,25 @@
  * programme, or another basis is a different
  * measurement, and comparing them is how a false
  * contradiction is manufactured.
+ *
+ * A figure read into a claim whose own words give
+ * none is the extractor's, not the author's, so
+ * that claim is left out.
  */
 
+import { NUMBER_WORDS } from "../../../shared/utils/preservation";
 import { normalizeForComparison } from "../checks/primitives";
 import type { ConsistencyCandidate, ExpertReportClaim } from "../contracts";
 import type { CheckRetrieval, RetrievalContext } from "./kit";
 import { capSubjectClaims, evidenceIdsFor, makeCandidate } from "./kit";
+
+/** Words in quotation marks are somebody's, or a title; an apostrophe closes nothing. */
+const QUOTED = /“[^”]*”|"[^"]*"|(?<!\p{L})‘(?:[^’]|’(?=\p{L}))*’/gu;
+const FIGURE = new RegExp(
+  `\\d|\\b(?:${NUMBER_WORDS.join("|")}|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|dozen|zero|nil|none|single|half|twice|fortnight|an?[ -](?:hour|day|week|month|year))s?\\b`,
+  "iu",
+);
+const givesFigure = (words: string): boolean => FIGURE.test(words.replace(QUOTED, " "));
 
 /**
  * The context a claim is stated in: scenario, scope,
@@ -48,6 +61,7 @@ export function retrieveC2(ctx: RetrievalContext): CheckRetrieval {
     const normalised = ctx.indices.claims.byId(claimId);
     if (normalised === null) return;
     if (normalised.values.length === 0) return;
+    if (!givesFigure(normalised.claim.evidence.exactText)) return;
     const predicate = normalised.claim.predicate.text;
     const bucket = byPredicate.get(predicate);
     if (bucket === undefined) {

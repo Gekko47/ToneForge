@@ -62,10 +62,13 @@ export function classifyHeading(text: string): "title" | "sentence" | null {
   if (tokens.length < 2) return null;
   const forms = tokens.map((token) => wordCase(token.text));
   if (forms[0] !== "title") return null;
-  const rest = tokens.slice(1).map((token, index) => ({
-    token,
-    form: forms[index + 1] ?? "mixed",
-  }));
+  // "Appendix B — Costs": the letter and the word after a dash or colon show no case.
+  const rest = tokens.slice(1).flatMap((token, index) => {
+    const gap = text.slice(tokens[index]?.end ?? 0, token.start);
+    if (/[:\u2013\u2014]|\s-\s/u.test(gap) || /^\p{Lu}$/u.test(token.text)) return [];
+    return [{ token, form: forms[index + 1] ?? "mixed" }];
+  });
+  if (rest.length === 0) return null;
   const titleLike = rest.every(({ token, form }) => {
     if (form === "title") return true;
     return form === "lower" && MINOR_WORDS.has(token.text.toLowerCase());

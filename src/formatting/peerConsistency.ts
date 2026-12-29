@@ -125,10 +125,16 @@ export function findFormattingPeerIssues(options: FormattingPeerCheckOptions): F
       peerClasses.set(descriptor.key, { ...descriptor, members: [paragraph] });
     else existing.members.push(paragraph);
   });
+  const bodyStart = paragraphs.find((paragraph) => headingLevelOf(paragraph) !== null)?.index;
   const findings: Finding[] = [];
   peerClasses.forEach((peerClass) => {
     findings.push(
-      ...compareParagraphProperties(peerClass, capabilities, options.includeDirectOverrides),
+      ...compareParagraphProperties(
+        peerClass,
+        capabilities,
+        options.includeDirectOverrides,
+        bodyStart,
+      ),
       ...compareHeadingNumbering(peerClass),
       ...compareCaptionForm(peerClass),
     );

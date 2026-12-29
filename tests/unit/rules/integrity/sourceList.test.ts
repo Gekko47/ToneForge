@@ -113,3 +113,74 @@ it.each(Object.entries(FINISHED_REPORTS))(
     expect(said(...lines)).toEqual([]);
   },
 );
+
+describe("coded references", () => {
+  const CODED = [
+    "# Appendix B: Documents relied on",
+    "ZQ-L-033: Letter on the roof",
+    "ZQ-L-034: Letter on access",
+    "ZQ-L-044: Letter on keys",
+  ];
+  const BOTH = "I rely on letter ZQ-L-033 and on letter ZQ-L-034 (ZQ-L-044).";
+
+  it("asks about a coded document that is not listed", () => {
+    expect(said(`${BOTH} See also drawing KR-DR-9.`, ...CODED)).toEqual([
+      expect.stringContaining("KR-DR-9 is cited but is not in the list"),
+    ]);
+  });
+
+  it("asks about a listed code that is never cited", () => {
+    expect(said("I rely on letter ZQ-L-033 and ZQ-L-034.", ...CODED)).toEqual([
+      expect.stringContaining("ZQ-L-044"),
+    ]);
+  });
+
+  it("reads a coded reference after the word Exhibit as one code", () => {
+    expect(said(`${BOTH} See Exhibit ZQ-L-033.`, ...CODED)).toEqual([]);
+  });
+
+  it.each([
+    "The pump P-101 was replaced.",
+    "The check used specification BS 5400 and standard EN 1990.",
+    "The panel (P-101) failed.",
+    "The note reads “see drawing KR-DR-9”.",
+  ])("stays quiet: %s", (text) => {
+    expect(said(`${BOTH} ${text}`, ...CODED)).toEqual([]);
+  });
+
+  it("knows a code the list writes with spaces", () => {
+    expect(said(`${BOTH} See drawing KR-DR-9.`, ...CODED, "KR DR 9: Drawing of the stair")).toEqual(
+      [],
+    );
+  });
+
+  it("does not read codes where the list has none", () => {
+    expect(
+      said(
+        "See drawing KR-DR-9.",
+        "# Documents I have considered",
+        "Letter from Acme to Penrose dated 4 May 2021",
+      ),
+    ).not.toContainEqual(expect.stringContaining("KR-DR-9"));
+  });
+});
+
+describe("one exhibit, two titles", () => {
+  const LOG = ["# Appendix B: Documents relied on", "KR-4: Boiler service log"];
+
+  it("asks where the text gives another title", () => {
+    expect(said("In Exhibit KR-4, the roof survey report, it is noted.", ...LOG)).toEqual([
+      expect.stringContaining("roof survey report"),
+    ]);
+  });
+
+  it.each([
+    "In Exhibit KR-4, the boiler log, it is noted.",
+    "In Exhibit KR-4, the third page of which, it is noted.",
+    "In Exhibit KR-4, the log kept by the caretaker, it is noted.",
+    "As shown by Exhibit KR-4, the roof leaked badly, and was repaired.",
+    "In Exhibit KR-4, the same document, it is noted.",
+  ])("stays quiet: %s", (text) => {
+    expect(said(text, ...LOG)).toEqual([]);
+  });
+});

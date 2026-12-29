@@ -174,3 +174,37 @@ describe("severity and subcategories", () => {
     });
   });
 });
+
+describe("a difference the section's genre explains, in one direction only", () => {
+  const expectedIn = (
+    field: "evidenceFraming.attribution" | "qualificationStyle.frequency",
+    fn: "executive_summary" | "conclusions" | "findings" | "opinion" | "analysis",
+    value: string,
+    usually: string,
+  ) =>
+    run([
+      ...uniform(6, [{ field, value: usually }]),
+      // Three sections, so a difference in one field is raised whatever its surface.
+      ...[7, 8, 9].map((n) =>
+        observed({ id: `odd${n}`, section: `section-${n}`, fn, values: [{ field, value }] }),
+      ),
+    ]).candidates.map((entry) => entry.expected);
+
+  it.each([
+    ["evidenceFraming.attribution", "executive_summary", "none", "systematic"],
+    ["evidenceFraming.attribution", "conclusions", "occasional", "systematic"],
+    ["qualificationStyle.frequency", "findings", "frequent", "rare"],
+    ["qualificationStyle.frequency", "opinion", "occasional", "rare"],
+  ] as const)("takes %s as usual in %s: %s", (field, fn, value, usually) => {
+    expect(expectedIn(field, fn, value, usually)).toEqual([true]);
+  });
+
+  it.each([
+    ["evidenceFraming.attribution", "executive_summary", "systematic", "none"],
+    ["evidenceFraming.attribution", "analysis", "none", "systematic"],
+    ["qualificationStyle.frequency", "findings", "rare", "frequent"],
+    ["qualificationStyle.frequency", "analysis", "frequent", "rare"],
+  ] as const)("still finds %s in %s: %s", (field, fn, value, usually) => {
+    expect(expectedIn(field, fn, value, usually)).toEqual([false]);
+  });
+});

@@ -2,8 +2,15 @@
 import type { ArgumentFinding } from "../contracts/argument";
 import { compare } from "./ask";
 import { findingKey, type ArgumentCheckPlan, type ArgumentInput } from "./check";
-import { oneOf, overlap } from "./related";
-import { isClosing, isPlainlyOpinion, placeOf, type ReportSentence } from "./sentences";
+import { isRepeated, oneOf, overlap } from "./related";
+import {
+  isAdvice,
+  isBareFact,
+  isClosing,
+  isPlainlyOpinion,
+  placeOf,
+  type ReportSentence,
+} from "./sentences";
 
 const MOST_REASONS = 15;
 /** Sentences on either side that usually hold the reason. */
@@ -19,7 +26,7 @@ const GIVES_THE_REASON = /^(?:This is because|The reasons? (?:is|are|for this)|M
 
 /** What the report is and is not, which needs no reason: "my duty to the court overrides …". */
 const ABOUT_THE_REPORT =
-  /^(?:\[[^\]]{1,12}\]\s*)?All (?:figures|sums|amounts|values|dates|times|prices|rates)\b|\b(?:my (?:overriding |primary )?duty|my duties|scope of (?:this|my) (?:report|instructions)|reserve (?:my|the) (?:position|right|opinion)s?|does not (?:indicate|mean|imply|signify) (?:that I agree|my agreement))\b/i;
+  /\b(?:must be kept separate|should not be added to|is an? (?:formatting|spelling) variant)\b|^(?:\[[^\]]{1,12}\]\s*)?All (?:figures|sums|amounts|values|dates|times|prices|rates)\b|\b(?:my (?:overriding |primary )?duty|my duties|scope of (?:this|my) (?:report|instructions)|reserve (?:my|the) (?:position|right|opinion)s?|does not (?:indicate|mean|imply|signify) (?:that I agree|my agreement))\b/i;
 
 /** What the report does, and what its sources do or do not hold: "neither letter gives a date". */
 const DESCRIBES =
@@ -40,6 +47,9 @@ export function planBasis(
     (sentence) =>
       !asked.has(sentence) &&
       isPlainlyOpinion(sentence) &&
+      !isRepeated(sentence) &&
+      !isAdvice(sentence) &&
+      !isBareFact(sentence) &&
       !ABOUT_THE_REPORT.test(sentence.text) &&
       !DESCRIBES.test(sentence.text),
   );

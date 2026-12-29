@@ -11,8 +11,8 @@ import { HEDGE_EXCLUDED, HEDGE_MODALS } from "../measure/bands";
 import { scanMarkers, type MarkerHit } from "../measure/markers";
 import { tokenise } from "../measure/tokenise";
 import type { LocalToneFinding, TonePlace } from "./types";
-import { ownText, placeOf, wholePlace, type VoiceSentence } from "./voice";
-import { LOADED_WORDS } from "./words";
+import { isOwn, ownText, placeOf, wholePlace, type VoiceSentence } from "./voice";
+import { LOADED_WORDS, STRONG_IDIOMS } from "./words";
 
 /** UNCALIBRATED: fewer words than this cannot show a tone. */
 export const MIN_PARAGRAPH_WORDS = 15;
@@ -40,6 +40,8 @@ export interface Paragraph {
   readonly sentences: readonly VoiceSentence[];
   readonly sectionId: string;
   readonly words: number;
+  /** A strong idiom, which is informal on its own. */
+  readonly idiom: boolean;
   readonly marks: Readonly<Record<Quality | "I", readonly Mark[]>>;
 }
 
@@ -70,7 +72,9 @@ function qualityOf(hit: MarkerHit): Quality | "I" | null {
   }
 }
 
-const AUTHOR = /\b(?:the (?:present )?(?:author|writer|undersigned)|this expert)\b/gi;
+/** Only as the subject of a verb: "for the author to consider" names no voice. */
+const AUTHOR =
+  /(?<!\b(?:for|to|by|of|with|from|at|on|about)\s)\b(?:the (?:present )?(?:author|writer|undersigned)|this expert)\b(?=\s+(?:(?:also|then|now|\w+ly)\s+)*(?:has|have|had|is|was|will|would|can|could|may|might|does|did|must|should|cannot|found|saw|took|made|met|wrote|(?!(?:this|its|his|as|thus)\b)\w+(?:s|ed))\b)/gi;
 
 function paragraphOf(sentences: readonly VoiceSentence[]): Paragraph {
   const marks: Record<Quality | "I", Mark[]> = {
@@ -83,6 +87,7 @@ function paragraphOf(sentences: readonly VoiceSentence[]): Paragraph {
     I: [],
   };
   let words = 0;
+  let idiom = false;
   sentences.forEach((sentence) => {
     const own = ownText(sentence);
     const tokens = tokenise(own, scanSentences(own), []);
@@ -99,12 +104,18 @@ function paragraphOf(sentences: readonly VoiceSentence[]): Paragraph {
         marks.heated.push(placeOf(sentence, start, end));
       }
     });
-    for (const match of own.matchAll(AUTHOR)) {
+    for (const match of sentence.text.matchAll(AUTHOR)) {
+      if (!isOwn(sentence, match.index)) continue;
       marks.author.push(placeOf(sentence, match.index, match.index + match[0].length));
+    }
+    for (const match of sentence.text.matchAll(STRONG_IDIOMS)) {
+      if (!isOwn(sentence, match.index)) continue;
+      idiom = true;
+      marks.informal.push(placeOf(sentence, match.index, match.index + match[0].length));
     }
     if (/!\s*$/.test(own)) marks.informal.push(wholePlace(sentence));
   });
-  return { sentences, sectionId: sentences[0]?.sectionId ?? "", words, marks };
+  return { sentences, sectionId: sentences[0]?.sectionId ?? "", words, idiom, marks };
 }
 
 const TEXT: Readonly<Record<Quality, { headline: string; summary: string; why: string }>> = {
@@ -144,8 +155,9 @@ const TEXT: Readonly<Record<Quality, { headline: string; summary: string; why: s
 const isPlainYou = ({ text }: Mark): boolean => /^you(?:r|rs|rself)?$/i.test(text);
 
 const has = (paragraph: Paragraph, quality: Quality): boolean =>
-  paragraph.marks[quality].length >= (quality === "author" ? 1 : MIN_MARKS) &&
-  !(quality === "informal" && paragraph.marks.informal.every(isPlainYou));
+  (quality === "informal" && paragraph.idiom) ||
+  (paragraph.marks[quality].length >= (quality === "author" ? 1 : MIN_MARKS) &&
+    !(quality === "informal" && paragraph.marks.informal.every(isPlainYou)));
 
 /** Whether `one` has the quality and `other`, beside it, plainly has not. */
 function jumps(one: Paragraph, other: Paragraph, quality: Quality): boolean {

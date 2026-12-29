@@ -49,6 +49,11 @@ const NEEDS_AS = /^(?:describ|call|characteris|refer|regard|put)/i;
 const TAKES_OVER =
   /;|,\s+(?:which|but|although|though|however|yet|and I\b|whereas|in my)|\.\s|\s[–—]\s/;
 
+/** This report's own parts: what they "say" is still the author speaking. */
+const OWN_PART = String.raw`\b(?:my\s+(?:report|opinion|conclusion)|the\s+(?:conclusion|summary|executive summary)|section\s+[\d.]*\d\s+of\s+this report)\s+`;
+const OWN_SAYS = new RegExp(`${OWN_PART}$`, "i");
+const OWN_QUOTE = new RegExp(`${OWN_PART}says(?:\\s+that)?\\s*[,:]?\\s*["“‘']?$`, "i");
+
 const WHOLE =
   /\baccording to\b(?!\s+(?:my|the (?:programme|contract|specification|drawings?)\b))|\b(?:in|on)\s+(?!my\b|our\b)(?:[\w-]+\s+){0,4}?[\w-]*(?:[’']s|s[’']|its|their|his|her)\s+(?:view|opinion|case|submission|account|evidence)\b/i;
 const NOUN_REPORT =
@@ -86,6 +91,7 @@ export function reportedParts(text: string, heading = ""): Span[] {
     const before = text.slice(0, match.index);
     const after = match.index + word.length;
     if (before.trim() === "" || FIRST_PERSON.test(before) || NOUN_BEFORE.test(before)) continue;
+    if (word === "says" && OWN_SAYS.test(before)) continue;
     if (THING_BEFORE.test(before)) continue;
     if (OFTEN_NOUNS.test(word) && /\b(?:and|or)\s+$/i.test(before)) continue;
     if (PASSIVE.test(before) && !PASSIVE_REPORT.test(word)) continue;
@@ -154,11 +160,13 @@ export function voiceSentences(
       if (block === undefined || range === null || range === undefined) return [];
       if (!block.eligibility.eligible) return [];
       paragraph += 1;
-      const own = block.maskedRanges.reduce(
-        (text, { start, end }) =>
-          text.slice(0, start) + "\u00a4".repeat(end - start) + text.slice(end),
-        block.text,
-      );
+      const own = block.maskedRanges
+        .filter(({ start }) => !OWN_QUOTE.test(block.text.slice(0, start)))
+        .reduce(
+          (text, { start, end }) =>
+            text.slice(0, start) + "\u00a4".repeat(end - start) + text.slice(end),
+          block.text,
+        );
       const from = range.start - block.documentStart;
       const to = range.end - block.documentStart;
       const at = paragraph;

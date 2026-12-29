@@ -28,6 +28,41 @@ export const EXPECTED_DEPARTURES: Readonly<
   opinion: ["T2"],
 };
 
+interface OneWay {
+  readonly ladder: readonly string[];
+  /** +1 where more of it is usual, -1 where less is. */
+  readonly usual: 1 | -1;
+  readonly sections: ReadonlySet<SectionFunction>;
+}
+
+/** Differences the genre explains in one direction only; the other way is still a difference. */
+const ONE_WAY: Readonly<Partial<Record<ObservedFieldId, OneWay>>> = {
+  // A summary or conclusion restates what the body has already credited.
+  "evidenceFraming.attribution": {
+    ladder: ["none", "occasional", "systematic"],
+    usual: -1,
+    sections: new Set(["executive_summary", "conclusions"]),
+  },
+  // Findings and opinion are where the caveats belong.
+  "qualificationStyle.frequency": {
+    ladder: ["rare", "occasional", "frequent"],
+    usual: 1,
+    sections: new Set(["findings", "opinion"]),
+  },
+};
+
+export function isUsualDirection(
+  { field, value }: ObservedValue,
+  baseline: unknown,
+  fn: SectionFunction,
+): boolean {
+  const rule = ONE_WAY[field];
+  if (rule === undefined || !rule.sections.has(fn)) return false;
+  const from = rule.ladder.indexOf(String(baseline));
+  const to = rule.ladder.indexOf(String(value));
+  return from >= 0 && to >= 0 && Math.sign(to - from) === rule.usual;
+}
+
 /** Sections that set out facts, where "the slab was cast" is as usual as "I inspected". */
 const FACTUAL_SECTIONS: ReadonlySet<SectionFunction> = new Set([
   "background",

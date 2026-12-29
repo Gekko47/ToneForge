@@ -11,7 +11,8 @@ import { compare } from "./ask";
 import { findingKey, type ArgumentCheckPlan, type ArgumentInput } from "./check";
 import { mayConflict, sameStanding } from "./denial";
 import { oneOf } from "./related";
-import { placeOf, type ReportSentence } from "./sentences";
+import { isCell, placeOf, type ReportSentence } from "./sentences";
+import { pairable } from "./settled";
 
 /** Earlier sentences offered for each one. The likeliest come first. */
 const MOST_OFFERED = 8;
@@ -23,9 +24,10 @@ export function planClashes(
   questions: readonly ReportSentence[],
 ): ArgumentCheckPlan {
   if (!input.asksFreely) return { tasks: [], read: () => [] };
-  const usable = mayConflict(input, questions);
+  const usable = mayConflict(input, questions).filter((sentence) => !isCell(sentence));
   const comparable = oneOf(usable);
   const standing = sameStanding();
+  const mayDiffer = pairable(input.sentences);
   const asked = usable.flatMap((later) => {
     const options = input.related(
       later,
@@ -33,7 +35,8 @@ export function planClashes(
         comparable(earlier) &&
         earlier.order < later.order &&
         earlier.text !== later.text &&
-        standing(earlier, later),
+        standing(earlier, later) &&
+        mayDiffer(earlier, later),
       { limit: MOST_OFFERED, atLeast: LEAST_SHARED },
     );
     return options.length === 0

@@ -2,20 +2,43 @@
 import type { ArgumentFinding } from "../contracts/argument";
 import { compare } from "./ask";
 import { findingKey, type ArgumentCheckPlan, type ArgumentInput } from "./check";
+import { describedOtherwise, I_USED, methodsIn, statedMethods, twoMethods } from "./methods";
 import { isClosing, isPartyAccount, placeOf, type ReportSentence } from "./sentences";
 
 const LENGTH = String.raw`(\d+(?:\.\d+)?)[\s-]*(?:(?:calendar|working|critical)\s+)?(day|week|month)s?\b`;
 const ORDINALS = "first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth";
+/** A window that lost nothing still counts, as nought. */
+const NOTHING = String.raw`\b(no (?:time|delay|days?)|none|nil(?: delay)?)\b(?= *(?:$|[.;,]| at all\b| of delay\b| and\b))`;
 const WINDOW = new RegExp(
-  String.raw`\b(?:window\s+(?:no\.?\s*)?(\d+|[A-Z]\b)|(${ORDINALS})\s+window)\b[^.;]*?\b${LENGTH}`,
+  String.raw`\b(?:window\s+(?:no\.?\s*)?(\d+|[A-Z]\b)|(${ORDINALS})\s+window)\b[^.;]*?(?:\b${LENGTH}|${NOTHING})`,
   "gi",
+);
+/** How long the window itself is, which is not a delay. */
+const OWN_LENGTH = /\b(?:lasts?|lasted|runs? for|ran for|covers?|covered)\b/i;
+/** Working days and calendar days are not added together. */
+const KIND_OF_DAY = /\b(working|calendar)[\s-]+(?:day|week)/gi;
+const kindsOfDay = (sentences: readonly ReportSentence[]): number =>
+  new Set(
+    sentences.flatMap(({ text }) =>
+      [...text.matchAll(KIND_OF_DAY)].map(([, kind = ""]) => kind.toLowerCase()),
+    ),
+  ).size;
+/** A total somebody claims is not the report's sum of its windows. */
+const CLAIMED = /\b(?:claim(?:s|ed)?|alleged)\b/i;
+/** "9 days of delay notices" counts notices. */
+const OF_SOMETHING_ELSE = /\bdays? of delay (?:notices?|claims?|records?|reports?|letters?)\b/i;
+const LONG = /^\s*(?:long|in (?:length|duration))\b/i;
+/** Every window a sentence names, whether or not it gives a length. */
+const NAMES_WINDOW = new RegExp(
+  String.raw`\b[Ww]indows?\s+(?:[Nn]o\.?\s*)?(\d+|[A-Z])\b|\b((?:${ORDINALS}|${ORDINALS.replace(/\b[a-z]/g, (first) => first.toUpperCase())}))\s+[Ww]indow\b`,
+  "g",
 );
 const TOTAL = new RegExp(
   String.raw`\b(?:total|overall|in all|all (?:the )?windows|altogether|cumulative|together|adds? up to|comes? to|sums? to)\b[^.;]*?\b${LENGTH}|\b${LENGTH}[^.;]{0,20}?\b(?:in total|in all|overall|altogether)\b`,
   "i",
 );
 /** A window that gains time, or overlaps another, is not simply added. */
-const NOT_ADDED = /\b(?:recover|gain|mitigat|concurren|sav(?:ed|ing)|accelerat|reduc)/i;
+const NOT_ADDED = /\b(?:recover|gain|mitigat|concurren|sav(?:ed|ing)|accelerat|reduc|float)/i;
 
 interface Window {
   readonly name: string;
@@ -31,12 +54,19 @@ const nameOf = (label = "", ordinal = ""): string =>
 
 function checkWindows(sentences: readonly ReportSentence[]): ArgumentFinding[] {
   const windows: Window[] = sentences.flatMap((sentence) =>
-    [...sentence.text.matchAll(WINDOW)].map(([, label, ordinal, length = "", unit = ""]) => ({
-      name: nameOf(label, ordinal),
-      length: Number(length),
-      unit: unit.toLowerCase(),
-      sentence,
-    })),
+    [...sentence.text.matchAll(WINDOW)].flatMap((match): Window[] => {
+      const [whole, label, ordinal, length = "0", unit = ""] = match;
+      const rest = sentence.text.slice(match.index + whole.length);
+      if (OWN_LENGTH.test(whole) || LONG.test(rest)) return [];
+      return [
+        {
+          name: nameOf(label, ordinal),
+          length: Number(length),
+          unit: unit.toLowerCase(),
+          sentence,
+        },
+      ];
+    }),
   );
   const own = new Map<string, Window[]>();
   windows.forEach((window) => {
@@ -46,10 +76,19 @@ function checkWindows(sentences: readonly ReportSentence[]): ArgumentFinding[] {
   const reported = new Set<ReportSentence>();
   return [...own].flatMap(([sectionId, found]) => {
     const names = new Set(found.map(({ name }) => name));
-    const units = new Set(found.map(({ unit }) => unit));
+    const units = new Set(found.flatMap(({ unit }) => (unit === "" ? [] : [unit])));
     const [unit] = units;
     if (names.size < 2 || names.size !== found.length || units.size !== 1) return [];
     if (found.some(({ sentence }) => NOT_ADDED.test(sentence.text))) return [];
+    // A window named with no length read may be part of the total.
+    const unread = sentences.some(
+      (sentence) =>
+        sentence.sectionId === sectionId &&
+        [...sentence.text.matchAll(NAMES_WINDOW)].some(
+          ([, label, ordinal]) => !names.has(nameOf(label, ordinal)),
+        ),
+    );
+    if (unread) return [];
     const sum = found.reduce((all, { length }) => all + length, 0);
     return sentences.flatMap((sentence): ArgumentFinding[] => {
       const same = sentence.sectionId === sectionId;
@@ -58,6 +97,8 @@ function checkWindows(sentences: readonly ReportSentence[]): ArgumentFinding[] {
       const totalUnit = (total?.[2] ?? total?.[4])?.toLowerCase();
       if (total === null || totalUnit !== unit || reported.has(sentence)) return [];
       if (NOT_ADDED.test(sentence.text) || !/\b(?:delay|window)/i.test(sentence.text)) return [];
+      if (CLAIMED.test(sentence.text) || OF_SOMETHING_ELSE.test(sentence.text)) return [];
+      if (kindsOfDay([sentence, ...found.map((window) => window.sentence)]) > 1) return [];
       const given = Number(total[1] ?? total[3]);
       if (Math.abs(given - sum) < 0.05) return [];
       reported.add(sentence);
@@ -121,28 +162,6 @@ function checkProgramme(sentences: readonly ReportSentence[]): ArgumentFinding[]
   });
 }
 
-const METHODS: readonly (readonly [string, RegExp])[] = [
-  ["time impact analysis", /\btime[- ]impact\b/i],
-  [
-    "impacted as-planned",
-    /\bimpacted[- ]as[- ]planned\b|\bimpacted\b[^.;]*\binto the (?:baseline |as-planned )?programme\b/i,
-  ],
-  [
-    "collapsed as-built",
-    /\bcollapsed[- ]as[- ]built\b|\bas[- ]built\b[^.;]*\bcollapsed\b|\bbut[- ]for (?:analysis|method)\b/i,
-  ],
-  [
-    "as-planned against as-built",
-    /(?<!impacted[- ])\b(?:as[- ])?planned\b[^.;]{0,30}\bas[- ]built\b/i,
-  ],
-  ["windows analysis", /\b(?:windows? analysis|time[- ]slices?)\b/i],
-  ["longest path analysis", /\blongest[- ]path\b/i],
-];
-const methodsIn = (text: string): string[] =>
-  METHODS.flatMap(([name, pattern]) => (pattern.test(text) ? [name] : []));
-const I_USED =
-  /\b(?:I (?:have )?(?:used|adopted|applied|chosen|carried out|undertaken)|(?:my|this) (?:method|approach|analysis|report) (?:is|was|uses|used)|method (?:I|used|adopted)|delays? (?:is|was|has been|have been) (?:assessed|analysed|measured))\b/i;
-
 export function planDelay(input: ArgumentInput): ArgumentCheckPlan {
   const sentences = input.sentences.filter((sentence) => !isPartyAccount(sentence));
   const stated = sentences.find(({ text }) => I_USED.test(text) && methodsIn(text).length === 1);
@@ -151,27 +170,32 @@ export function planDelay(input: ArgumentInput): ArgumentCheckPlan {
     const named = methodsIn(text);
     return named.length > 0 && name !== undefined && !named.includes(name);
   });
-  const method = compare("method", "method", stated?.text ?? "", others.slice(0, 15));
+  // The model is asked only when the words do not settle it.
+  const worded = statedMethods(sentences);
+  const method = compare(
+    "method",
+    "method",
+    stated?.text ?? "",
+    worded.length > 0 ? [] : others.slice(0, 15),
+  );
   return {
     tasks: method.tasks,
     read: (given) => {
       const [other] = method.matches(given) ?? [];
       const found = other === undefined ? undefined : methodsIn(other.text)[0];
-      const twoMethods: ArgumentFinding[] =
+      const judged =
         stated === undefined || other === undefined || name === undefined || found === undefined
           ? []
-          : [
-              {
-                key: findingKey("method", stated.text, other.text),
-                check: "method",
-                priority: "medium",
-                headline: `Two methods named: ${name} and ${found}`,
-                summary: "The method described may not be the method used.",
-                whyItMatters: "The reader must be able to follow and repeat your analysis.",
-                places: [placeOf(stated), placeOf(other)],
-              },
-            ];
-      return [...checkWindows(sentences), ...checkProgramme(sentences), ...twoMethods];
+          : [twoMethods([name, stated], [found, other])];
+      return [
+        ...checkWindows(sentences),
+        ...checkProgramme(sentences),
+        ...worded,
+        ...judged,
+        ...describedOtherwise(sentences).filter(
+          ({ headline }) => !worded.some((said) => said.headline === headline),
+        ),
+      ];
     },
   };
 }

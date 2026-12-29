@@ -44,6 +44,10 @@ export const ArgumentFindingSchema = z.object({
   summary: z.string().min(1),
   whyItMatters: z.string().min(1),
   places: z.array(ArgumentPlaceSchema).min(1),
+  /** Set when code read it from the words, with no answer from a model. */
+  readFrom: z.literal("words").optional(),
+  /** Set when a second model, asked about such a finding, did not agree. */
+  unconfirmed: z.literal(true).optional(),
 });
 export type ArgumentFinding = z.infer<typeof ArgumentFindingSchema>;
 

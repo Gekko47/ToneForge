@@ -224,6 +224,27 @@ describe("G3 confirmation", () => {
     expect(unsure.issues).toHaveLength(1);
   });
 
+  it("leaves out a value pair read apart when it is disputed, however alike", async () => {
+    const context = { document: DOCUMENT, provider: undefined, model: "other-model", adjudicator };
+    const apart = (answer: string) =>
+      verifyIssues([judged], {
+        ...context,
+        judgedApart: {
+          issues: new Set([judged]),
+          confirm: { ...context, provider: second(answer) },
+        },
+      });
+    const refused = await apart("no");
+    expect(refused.issues).toEqual([]);
+    expect(refused.counters).toEqual({ ...emptyVerificationCounters(), disagreedNotShown: 1 });
+    const unsure = await apart("unclear");
+    expect(unsure.issues[0]?.verification?.label).toBe(
+      "not confirmed: a second model could not tell",
+    );
+    const kept = await grade(judged, second("no"));
+    expect(kept.issues).toHaveLength(1);
+  });
+
   it("asks once more for a reply it cannot read, within the cap", async () => {
     const replies = ["I think so.", '{"contradiction":"yes"}'];
     const complete = vi.fn(async () => ({ text: replies.shift() ?? "", model: "other-model" }));

@@ -9,9 +9,13 @@
  * retrieve together so the comparison can see the conflict. An
  * event date and a reporting date are different facts, so the role
  * stays part of the subject and its date type stays visible.
+ *
+ * A claim whose own words give a period states neither end of it
+ * as the date of the event, so it is left out.
  */
 
 import { dateKey } from "../normalisation/dates";
+import { givesPeriod } from "../normalisation/periods";
 import type { ConsistencyCandidate, DecisionSubject } from "../contracts";
 import type { CheckRetrieval, RetrievalContext } from "./kit";
 import { capSubjectClaims, evidenceIdsFor, makeCandidate } from "./kit";
@@ -28,6 +32,7 @@ export function retrieveC3(ctx: RetrievalContext): CheckRetrieval {
   ctx.indices.claims.claimIds.forEach((claimId) => {
     const normalised = ctx.indices.claims.byId(claimId);
     if (normalised === null) return;
+    if (givesPeriod(normalised.claim.evidence.exactText)) return;
     const groupKey = normalised.claim.eventIds[0] ?? `predicate:${normalised.claim.predicate.text}`;
     normalised.dates.forEach(({ role, date }) => {
       if (dateKey(date) === null) return;

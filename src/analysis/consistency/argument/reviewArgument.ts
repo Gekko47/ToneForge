@@ -12,14 +12,17 @@ import { askRelations, type AskOptions } from "./ask";
 import { planAssumptions } from "./assumptions";
 import { planBasis } from "./basis";
 import { planClashes } from "./clashes";
-import type { ArgumentInput } from "./check";
+import { onceEach, type ArgumentInput } from "./check";
 import { planDelay } from "./delay";
 import { planDenials } from "./denial";
+import { planDocumentStatus } from "./documentStatus";
+import { planGenerality } from "./generality";
 import { planNoteMeanings } from "./noteMeanings";
 import { planQuestions, questionsIn } from "./questions";
 import { relatedIn } from "./related";
 import { planScope } from "./scope";
 import { reportSentences } from "./sentences";
+import { planSoleCause } from "./soleCause";
 import { planStatedValues, type ValuePair } from "./statedValues";
 import { planStrength } from "./strength";
 import { planVersions } from "./versions";
@@ -63,6 +66,10 @@ export async function reviewArgument(
   const noted = planNoteMeanings(input);
   const stated = planStatedValues(input, asked);
   const others = [
+    // Read from the words alone, so no pair the model is later refused can hide them.
+    planSoleCause(input, asked),
+    planGenerality(input, asked),
+    planDocumentStatus(input, asked),
     planDenials(input, asked),
     planStrength(input, asked),
     planDelay(input),
@@ -121,7 +128,7 @@ export async function reviewArgument(
   ];
   return {
     report: {
-      findings: [...new Map(findings.map((finding) => [finding.key, finding])).values()],
+      findings: onceEach([...new Map(findings.map((finding) => [finding.key, finding])).values()]),
       questions: read.questions,
       assumptions: assumed.assumptions,
       opinions: reasons.opinions,

@@ -84,7 +84,7 @@ const SUBSTANCE_COUNTS: Readonly<Record<SubstanceCount, (count: number) => strin
     `No second model was available to check ${many(count, "conflict")}.`,
   confirmationDisagreed: (count) => `A second model disagreed on ${many(count, "conflict")}.`,
   disagreedNotShown: (count) =>
-    `${many(count, "possible conflict", IS)} not shown because a second model disagreed and the statements share few words.`,
+    `${many(count, "possible conflict", IS)} not shown because a second model disagreed.`,
   confirmationUnclear: (count) => `A second model could not tell on ${many(count, "conflict")}.`,
   confirmationCapped: (count) =>
     `${many(count, "conflict", WAS)} not checked by a second model because the review reached its limit.`,

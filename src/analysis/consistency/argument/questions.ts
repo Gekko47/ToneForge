@@ -41,6 +41,64 @@ export function questionsIn(input: ArgumentInput): ReportSentence[] {
   );
 }
 
+/** "(Q3)", "Question 3", "Issue 3", "(3)" or "3." at the head of a question. */
+const LABEL = /^\s*(?:\(?(Q|Question|Issue)\.? ?(\d{1,3})\b|\((\d{1,3})\)|(\d{1,3})[.)]\s)/i;
+const LEFT_OPEN =
+  "(?:(?:is|remains|has been)(?: (?:still|also))? (?:(?:partly |partially )?unanswered|open(?! to\\b)|outstanding|not (?:been )?(?:(?:fully|separately|yet) )?answered)|has (?:not been (?:(?:fully|separately) )?answered|no separate answer))";
+/** The author's own word that they have not answered, or not yet. */
+const NOT_DONE =
+  "I (?:(?:have been|am)(?: \\w+ly)? unable to|(?:am|have) not (?:yet )?(?:been )?able to|cannot(?: yet)?|can ?not(?: yet)?|have not(?: yet)?) (?:yet )?(?:answer(?:ed)?|address(?:ed)?|deal(?:t)? with)";
+/** What may follow and still leave it unanswered: not "with a simple yes", or "until May". */
+const AND_NO_MORE =
+  "(?=\\s*(?:[.;]|$|,? (?:on|without|because|as|at (?:this|present)|yet|fully|in full|for want|here)\\b))";
+
+/** Every way of saying that the question with this label is still open. */
+function openWords(label: string): RegExp {
+  return new RegExp(
+    [
+      String.raw`${label} ${LEFT_OPEN}\b`,
+      String.raw`\bno separate answer (?:is given )?(?:to|for) ${label}`,
+      String.raw`\b${NOT_DONE} ${label}${AND_NO_MORE}`,
+      // Said to come later, so it is not answered here.
+      String.raw`\bI will (?:answer|address|deal with) ${label}[^.;]*\b(?:later|supplementary|further report|in due course|separate report)\b`,
+      String.raw`\b(?:my|the) answer to ${label} (?:is|remains) (?:still )?(?:incomplete|provisional|outstanding|to follow)\b`,
+    ].join("|"),
+    "i",
+  );
+}
+/** "… but I answer it below", "the answer is in Section 4": it is answered after all. */
+const ANSWERED_ELSEWHERE =
+  /\bbut\b[^.]*\b(?:answer(?:ed|s)?|do so|is dealt with)\b|\b(?:below|above)\b|\b(?:is|has been) (?:now )?(?:closed|answered)\b|\bnow (?:closed|answered)\b|\b(?:in|at) (?:Section|Paragraph|Appendix) [A-Z\d]/i;
+
+/** The report's own word that the question with this label is not answered. */
+function saidOpen(
+  question: ReportSentence,
+  questions: readonly ReportSentence[],
+  sentences: readonly ReportSentence[],
+): ReportSentence | undefined {
+  const read = ({ text }: ReportSentence): [kind: string, number: string] | undefined => {
+    const [, word = "", worded, bracketed, plain] = LABEL.exec(text) ?? [];
+    const number = worded ?? bracketed ?? plain;
+    return number === undefined ? undefined : [word.toLowerCase(), number];
+  };
+  const own = read(question);
+  if (own === undefined) return undefined;
+  const [kind, number] = own;
+  // Two questions with one number: nothing says which is meant.
+  if (questions.some((other) => other !== question && read(other)?.[1] === number))
+    return undefined;
+  const words =
+    kind === "issue" ? "Issue" : kind === "" ? "(?:Question|Issue|Q)" : "(?:Question|Q)";
+  const said = openWords(String.raw`\b${words}\.? ?${number}\b(?![.,]\d)\)?`);
+  return sentences.find(
+    (sentence) =>
+      !questions.includes(sentence) &&
+      said.test(sentence.text) &&
+      !ANSWERED_ELSEWHERE.test(sentence.text) &&
+      !isPartyAccount(sentence),
+  );
+}
+
 export function planQuestions(
   input: ArgumentInput,
   questions: readonly ReportSentence[],
@@ -65,29 +123,49 @@ export function planQuestions(
   return {
     tasks: rows.flatMap(({ answers }) => answers.tasks),
     read: (given) => {
+      const open = new Map<string, ReportSentence>();
       const read = rows.map(({ question, answers }): AskedQuestion => {
         const found = answers.matches(given);
+        const statement = saidOpen(question, questions, input.sentences);
+        const key = findingKey("unanswered", question.text);
+        if (statement !== undefined) open.set(key, statement);
         const known = found !== undefined && (found.length > 0 || input.complete);
         return {
-          key: findingKey("unanswered", question.text),
+          key,
           place: placeOf(question),
           answers: (found ?? []).map((sentence) => placeOf(sentence, true)),
-          state: !known ? "unknown" : found.length > 0 ? "answered" : "notFound",
+          state:
+            statement !== undefined
+              ? "notFound"
+              : !known
+                ? "unknown"
+                : found.length > 0
+                  ? "answered"
+                  : "notFound",
         };
       });
       return {
         questions: read,
         findings: read
           .filter(({ state }) => state === "notFound")
-          .map(({ key, place }) => ({
-            key,
-            check: "unanswered",
-            priority: "high",
-            headline: "No answer found to this question",
-            summary: "No opinion was found in the report that answers this.",
-            whyItMatters: "The court expects an answer to each question you were asked.",
-            places: [place],
-          })),
+          .map(({ key, place }) => {
+            const statement = open.get(key);
+            return {
+              key,
+              check: "unanswered",
+              priority: "high",
+              headline:
+                statement === undefined
+                  ? "No answer found to this question"
+                  : "The report says this question is not fully answered",
+              summary:
+                statement === undefined
+                  ? "No opinion was found in the report that answers this."
+                  : "The report itself says that this is still open.",
+              whyItMatters: "The court expects an answer to each question you were asked.",
+              places: statement === undefined ? [place] : [place, placeOf(statement)],
+            };
+          }),
       };
     },
   };

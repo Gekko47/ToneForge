@@ -4,16 +4,13 @@
  * Both forms mean the same and are the same part of speech wherever they are matched. A
  * hyphen that depends on grammar is left out ("set off a claim", "a set-off"; "on site",
  * "on-site"), or is matched only before the nouns it describes ("as-built drawings").
+ * "Re-cover", "re-form" and "re-sign" are other words than "recover", "reform" and "resign".
  * A pair the author wants enforced goes in the profile's preferred terms.
  */
 import type { SpellingPair } from "./families";
 
 /** joined, hyphenated, and the endings each takes. */
 const JOINED: readonly (readonly [string, string, string])[] = [
-  ["subcontractor", "sub-contractor", " s"],
-  ["subcontract", "sub-contract", " s ed ing"],
-  ["subconsultant", "sub-consultant", " s"],
-  ["substructure", "sub-structure", " s"],
   ["superstructure", "super-structure", " s"],
   ["counterclaim", "counter-claim", " s ed"],
   ["coordination", "co-ordination", ""],
@@ -23,8 +20,6 @@ const JOINED: readonly (readonly [string, string, string])[] = [
   ["workforce", "work-force", " s"],
   ["shortfall", "short-fall", " s"],
   ["overrun", "over-run", " s"],
-  ["precast", "pre-cast", ""],
-  ["prefabricated", "pre-fabricated", ""],
   ["backfill", "back-fill", " ed ing"],
   ["blockwork", "block-work", ""],
   ["brickwork", "brick-work", ""],
@@ -32,33 +27,74 @@ const JOINED: readonly (readonly [string, string, string])[] = [
   ["groundworks", "ground-works", ""],
   ["earthworks", "earth-works", ""],
   ["daywork", "day-work", " s"],
-  ["remeasure", "re-measure", " d ment"],
-  ["redesign", "re-design", " ed ing"],
-  ["resequence", "re-sequence", " d"],
-  ["resequencing", "re-sequencing", ""],
-  ["rework", "re-work", " ed ing"],
-  ["reprogramme", "re-programme", " d"],
-  ["reprogramming", "re-programming", ""],
-  ["noncompliance", "non-compliance", " s"],
-  ["nonconformance", "non-conformance", " s"],
-  ["precommencement", "pre-commencement", ""],
-  ["rebaseline", "re-baseline", " d"],
-  ["rebaselining", "re-baselining", ""],
-  ["retender", "re-tender", " ed ing"],
-  ["reinspection", "re-inspection", " s"],
   ["handover", "hand-over", " s"],
   ["sitewide", "site-wide", ""],
-  ["postcontract", "post-contract", ""],
 ];
 
+/**
+ * Each prefix is paired before each stem, so a form is not missed for want of a whole
+ * word. A stem must mean the same with either spelling: "cover", "form", "sign" and
+ * "creation" are not listed, since "re-cover" and "recover" are two words.
+ */
+const PREFIXES = ["pre", "post", "re", "de", "sub", "non"] as const;
+const STEMS: readonly (readonly [string, string])[] = [
+  ["contractor", " s"],
+  ["contract", " s ed ing"],
+  ["consultant", " s"],
+  ["structure", " s"],
+  ["cast", ""],
+  ["fabricated", ""],
+  ["measure", " d ment"],
+  ["design", " ed ing"],
+  ["sequence", " d"],
+  ["sequencing", ""],
+  ["work", " ed ing"],
+  ["programme", " d"],
+  ["programming", ""],
+  ["compliance", " s"],
+  ["conformance", " s"],
+  ["commencement", ""],
+  ["baseline", " d"],
+  ["baselining", ""],
+  ["tender", " ed ing"],
+  ["inspection", " s"],
+  ["commissioning", ""],
+  ["construction", ""],
+  ["installation", " s"],
+  ["assembly", ""],
+  ["assembled", ""],
+  ["mobilisation", " s"],
+  ["tensioning", ""],
+  ["tensioned", ""],
+  ["commission", " ed ing"],
+  ["construct", " ed ing"],
+  ["install", " ed ing"],
+  ["assemble", " d"],
+  ["mobilise", " d"],
+  ["watering", ""],
+  ["completion", ""],
+  ["fabrication", ""],
+  ["floor", " s"],
+  ["base", " s"],
+  ["finish", " ed ing"],
+  ["finished", ""],
+];
+
+const PREFIXED = PREFIXES.flatMap((prefix) =>
+  STEMS.map(([stem, endings]) => [`${prefix}${stem}`, `${prefix}-${stem}`, endings] as const),
+);
+
+/** "Commissioning" is a stem and an ending of "commission", so each surface is kept once. */
+const GENERATED: readonly SpellingPair[] = [...JOINED, ...PREFIXED].flatMap(([a, b, endings]) =>
+  ["", ...endings.trim().split(" ").filter(Boolean)].map((ending) => ({
+    key: `${a}${ending}`,
+    a: `${a}${ending}`,
+    b: `${b}${ending}`,
+  })),
+);
+
 export const TRADE_PAIRS: readonly SpellingPair[] = [
-  ...JOINED.flatMap(([a, b, endings]) =>
-    ["", ...endings.trim().split(" ").filter(Boolean)].map((ending) => ({
-      key: `${a}${ending}`,
-      a: `${a}${ending}`,
-      b: `${b}${ending}`,
-    })),
-  ),
+  ...new Map(GENERATED.map((pair) => [pair.key, pair])).values(),
   { key: "as-built", a: "as-built", b: "as built" },
   { key: "as-planned", a: "as-planned", b: "as planned" },
 ];

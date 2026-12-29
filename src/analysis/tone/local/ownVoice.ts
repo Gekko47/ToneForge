@@ -4,6 +4,7 @@ import { isOwn, placeOf, type VoiceSentence } from "./voice";
 import {
   ADVOCACY_PHRASES,
   COMPARED_MANNER,
+  CONDUCT_WORDS,
   COURT_ADDRESSED,
   LEAVES_TO_COURT,
   LEGAL_CONCLUSIONS,
@@ -33,7 +34,7 @@ function listOf(settings: LocalToneSettings): WordList | null {
     if (forms.some((form) => allowed.has(plain(form)))) return;
     forms.forEach((form) => names.set(plain(form), name));
   };
-  [...LOADED_WORDS, ...ADVOCACY_PHRASES].forEach(add);
+  [...LOADED_WORDS, ...CONDUCT_WORDS, ...ADVOCACY_PHRASES].forEach(add);
   settings.avoid.forEach((word) => add([word.trim()]));
   if (names.size === 0) return null;
   const longest = [...names.keys()].sort((left, right) => right.length - left.length);
@@ -45,7 +46,15 @@ function listOf(settings: LocalToneSettings): WordList | null {
 
 function plainUse(name: string, before: string, after: string): boolean {
   if (/^(?:clearly|plainly)$/.test(name)) {
-    return PLAIN_MANNER.test(after) || COMPARED_MANNER.test(before);
+    // "plainly wrong" after "as" argues; "as clearly as" compares.
+    const asAs = /\bas\s+$/i.test(before) && /^\s+as\b/i.test(after);
+    return asAs || PLAIN_MANNER.test(after) || COMPARED_MANNER.test(before);
+  }
+  if (/^(?:unacceptable|careless)$/.test(name)) {
+    return (
+      !/^\s+(?:conduct|behaviour|attitude|disregard)\b/i.test(after) &&
+      !/\bdescribed as\s+(?:an?\s+)?$/i.test(before)
+    );
   }
   // Projects and bids are rejected too; arguing it of a claim is the advocate's part.
   if (/^(?:should|must) be (?:rejected|dismissed)$/.test(name)) {

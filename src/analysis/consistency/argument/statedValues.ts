@@ -9,12 +9,14 @@ import type { ConsistencyCheckId, ConsistencyIssue, ExpertReportClaim } from "..
 import { makeCandidate } from "../candidates/kit";
 import { buildIssue } from "../issues";
 import type { NormalisedClaim } from "../normalisation";
+import { givesPeriod, periodEnd } from "../normalisation/periods";
 import { quotedValues, valuesAgree, type Quoted } from "../verification/valueReparse";
 import { compare } from "./ask";
 import { mostFollowed, type ArgumentCheckPlan, type ArgumentInput } from "./check";
 import { holderOf, mayConflict } from "./denial";
 import { oneOf, remember } from "./related";
-import type { ReportSentence } from "./sentences";
+import { rootsOf, type ReportSentence } from "./sentences";
+import { pairable } from "./settled";
 
 /** Two statements of one value, in the order they appear. */
 export interface ValuePair {
@@ -51,19 +53,75 @@ function numberWords(text: string): Quoted[] {
 const DAY_AND_MONTH =
   /\b\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December)\b|\b\d{1,2}(?= ?(?:to|and|[-–]) ?\d{1,2} [A-Z])/g;
 
+/** "Item 35:" and "step 4" number a place in a list, and give no value. */
+const LABEL =
+  /\b(item|control|point|note|question|step|entry) (?:no\.? ?)?\d+(?:\.\d+)*(?! (?:January|February|March|April|May|June|July|August|September|October|November|December)\b)\b|(?<![£$€\d,.]|(?:January|February|March|April|May|June|July|August|September|October|November|December) )\b\d{1,3}:(?!\d)/gi;
+
+/** Two records may hold quite different things, so their names say nothing of the subject. */
+const CONTAINERS = rootsOf(
+  "register list schedule record document table day week month calendar summary narrative paragraph says states gives",
+);
+/** "The same lease" says outright that both are about one thing. */
+const THE_SAME = /\bthe same (?!as\b|time\b|way\b|day\b)([a-z]+)/i;
+
+function aboutOneThing(earlier: ReportSentence, later: ReportSentence): boolean {
+  const shared = [...later.roots].filter(
+    (root) => earlier.roots.has(root) && !CONTAINERS.has(root),
+  );
+  if (shared.length >= 2) return true;
+  const named = [...rootsOf(THE_SAME.exec(later.text)?.[1] ?? "")];
+  return named.some((root) => shared.includes(root));
+}
+
+/** "AB-1": the code a document is listed under. */
+const CODE = /\b(?:[A-Z]{1,5}-)+[A-Z]?\d[\w-]*/g;
+/** The code is the sentence's subject, or starts a list line: nothing but its name before it. */
+const SUBJECT_CODE =
+  /^[\s\d.)(]*(?:(?:[Tt]he|[Aa]n?|[Tt]his) )?(?:[\w-]+ ){0,3}?((?:[A-Z]{1,5}-)+[A-Z]?\d[\w-]*)/;
+/** Each is about one document, and not the same one. */
+function ofTwoDocuments(a: string, b: string): boolean {
+  const [one, other] = [a, b].map((text) =>
+    new Set(text.match(CODE)).size === 1 ? SUBJECT_CODE.exec(text)?.[1] : undefined,
+  );
+  return one !== undefined && other !== undefined && one !== other;
+}
+
 /** The only value a text gives. With two, nothing says which one the other text means. */
-function onlyValue(text: string): Quoted | undefined {
+function onlyValue(words: string): Quoted | undefined {
+  const text = words.replace(LABEL, "$1");
   if ((text.match(DAY_AND_MONTH) ?? []).length > 1) return undefined;
   const values = quotedValues(text);
   const [value, ...more] = values.length > 0 ? values : numberWords(text);
   return more.length === 0 ? value : undefined;
 }
 
+/** A period stands for the day it ends on, where both its ends are dates. */
+function endOfPeriod(text: string): Quoted | undefined {
+  const end = periodEnd(text);
+  return end === undefined ? undefined : quotedValues(end)[0];
+}
+
+const valueOf = (text: string): Quoted | undefined => endOfPeriod(text) ?? onlyValue(text);
+
 function statedIn({ text, claims }: ReportSentence): Stated | undefined {
-  const value = onlyValue(text);
+  const value = valueOf(text);
   if (value === undefined) return undefined;
-  const claim = claims.find(({ evidence }) => onlyValue(evidence.exactText)?.raw === value.raw);
+  const claim = claims.find(({ evidence }) => valueOf(evidence.exactText)?.raw === value.raw);
   return claim === undefined ? undefined : { value, claim };
+}
+
+/** When the thing was over. */
+const FINISHED = /\b(?:finished|completed|ended|concluded|finish|completion) (?:was )?(?:on|by)\b/i;
+
+/**
+ * A period is compared with no single date, save that its end may differ from the day the
+ * thing is said to have finished.
+ */
+function datesComparable(a: string, b: string): boolean {
+  const [one, other] = [givesPeriod(a), givesPeriod(b)];
+  if (one === other) return endOfPeriod(a) === undefined && endOfPeriod(b) === undefined;
+  const [period, single] = one ? [a, b] : [b, a];
+  return endOfPeriod(period) !== undefined && FINISHED.test(single);
 }
 
 /** The smallest step a figure commits to: £1.2 million is given to the nearest 100,000. */
@@ -86,6 +144,7 @@ export function planStatedValues(
   const stated = remember(statedIn);
   const usable = mayConflict(input, questions).filter((sentence) => stated(sentence) !== undefined);
   const comparable = oneOf(usable);
+  const mayDiffer = pairable(input.sentences);
   const all = usable.flatMap((later) => {
     const own = stated(later);
     if (own === undefined) return [];
@@ -97,10 +156,14 @@ export function planStatedValues(
           other !== undefined &&
           earlier.order < later.order &&
           holderOf(earlier) === holderOf(later) &&
-          differ(other.value, own.value)
+          differ(other.value, own.value) &&
+          (own.value.kind !== "date" || datesComparable(earlier.text, later.text)) &&
+          !ofTwoDocuments(earlier.text, later.text) &&
+          aboutOneThing(earlier, later) &&
+          mayDiffer(earlier, later)
         );
       },
-      { limit: 6, atLeast: 2 },
+      { limit: 6 },
     );
     return options.length === 0 ? [] : [{ later, own, options }];
   });

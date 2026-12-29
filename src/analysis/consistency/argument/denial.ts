@@ -3,7 +3,16 @@ import type { ArgumentFinding } from "../contracts/argument";
 import { compare, type Comparison } from "./ask";
 import { findingKey, mostFollowed, type ArgumentCheckPlan, type ArgumentInput } from "./check";
 import { oneOf, overlap, remember } from "./related";
-import { isAssumption, isPartyAccount, partyOf, placeOf, type ReportSentence } from "./sentences";
+import {
+  isAssumption,
+  isCell,
+  isPartyAccount,
+  isScenarioPremise,
+  partyOf,
+  placeOf,
+  type ReportSentence,
+} from "./sentences";
+import { pairable } from "./settled";
 
 export const DENIES =
   /\b(?:not|no|never|none|neither|nor|without|nobody|nothing|cannot|failed to|fails to|refused to|absence of|lack of|free (?:of|from)|un(?!der|it|til|ion|iv|less)\w{3,})\b|n[’']t\b/i;
@@ -48,7 +57,10 @@ export function mayConflict(
   const asked = new Set(questions);
   return sentences.filter(
     (sentence) =>
-      !asked.has(sentence) && !isAssumption(sentence) && !/\b(?:if|whether)\b/i.test(sentence.text),
+      !asked.has(sentence) &&
+      !isAssumption(sentence) &&
+      !isScenarioPremise(sentence) &&
+      !/\b(?:if|whether)\b/i.test(sentence.text),
   );
 }
 
@@ -56,9 +68,10 @@ export function planDenials(
   input: ArgumentInput,
   questions: readonly ReportSentence[],
 ): ArgumentCheckPlan {
-  const usable = mayConflict(input, questions);
+  const usable = mayConflict(input, questions).filter((sentence) => !isCell(sentence));
   const denies = remember(({ text }) => DENIES.test(text));
   const standing = sameStanding();
+  const mayDiffer = pairable(input.sentences);
   const comparable = oneOf(usable);
   // Those with a word that denies come first, because the number asked about is limited.
   const ordered = [...usable].sort(
@@ -79,7 +92,8 @@ export function planDenials(
         (worded || other.order < denial.order) &&
         other.text !== denial.text &&
         overlap(denial, other) >= 0.5 &&
-        standing(other, denial),
+        standing(other, denial) &&
+        mayDiffer(other, denial),
       { limit: 8, atLeast: worded ? 1 : 2 },
     );
     if (options.length > 0) {

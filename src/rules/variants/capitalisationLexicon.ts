@@ -79,3 +79,28 @@ export const STOP_WORDS: ReadonlySet<string> = new Set([
   "would",
   "you",
 ]);
+
+/** A capitalised word, then "plc", "ltd" or "llp": a company's name ends there. */
+const COMPANY_SUFFIX = /(?<=(\p{Lu}[\p{L}'’&.-]*)\)?[ \u00a0])(?:plc|ltd|llp)(?![\p{L}-])/gu;
+/** "The plc cabinet" and "Each plc" name no company. */
+const DETERMINERS = new Set([
+  "a",
+  "an",
+  "the",
+  "each",
+  "every",
+  "one",
+  "any",
+  "our",
+  "both",
+  "new",
+]);
+
+export function companySuffixRanges(text: string): { start: number; end: number }[] {
+  return [...text.matchAll(COMPANY_SUFFIX)]
+    .filter(([, before = ""]) => {
+      const word = before.toLowerCase();
+      return !STOP_WORDS.has(word) && !DETERMINERS.has(word);
+    })
+    .map((match) => ({ start: match.index, end: match.index + match[0].length }));
+}

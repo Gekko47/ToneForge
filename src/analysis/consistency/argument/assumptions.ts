@@ -2,14 +2,17 @@
 import type { ArgumentFinding, ListedAssumption } from "../contracts/argument";
 import { compare } from "./ask";
 import { findingKey, mostFollowed, type ArgumentCheckPlan, type ArgumentInput } from "./check";
-import { oneOf, overlap, remember } from "./related";
+import { isRepeated, oneOf, overlap, remember } from "./related";
 import {
+  isAdvice,
   isAssumption,
   isInstructed,
   isPartyAccount,
+  isScenarioPremise,
   placeOf,
   type ReportSentence,
 } from "./sentences";
+import { pairable } from "./settled";
 
 /** "If X were done, it would …": a possibility set out, on which nothing need rest. */
 const HYPOTHETICAL = /\bhypothetical\b|\bif\b[^.;]*\bwould\b|\bwould\b[^.;]*\bif\b/i;
@@ -24,7 +27,7 @@ export function planAssumptions(
   const listed: ReportSentence[] = [];
   let left = 0;
   input.sentences.forEach((sentence) => {
-    if (asked.has(sentence) || !isAssumption(sentence)) return;
+    if (asked.has(sentence) || !isAssumption(sentence) || isAdvice(sentence)) return;
     if (listed.length === mostFollowed(input)) {
       left += 1;
       return;
@@ -37,9 +40,13 @@ export function planAssumptions(
     if (!again) listed.push(sentence);
   });
   const others = oneOf(
-    input.sentences.filter((sentence) => !asked.has(sentence) && !isPartyAccount(sentence)),
+    input.sentences.filter(
+      (sentence) =>
+        !asked.has(sentence) && !isPartyAccount(sentence) && !isScenarioPremise(sentence),
+    ),
   );
   const assumed = remember(isAssumption);
+  const mayDiffer = pairable(input.sentences);
   const rows = listed.map((assumption) => ({
     assumption,
     relies: compare(
@@ -55,7 +62,10 @@ export function planAssumptions(
       `changes-${assumption.id}`,
       "changes",
       assumption.text,
-      input.related(assumption, others, { limit: 15, atLeast: 0 }),
+      input.related(assumption, (sentence) => others(sentence) && mayDiffer(assumption, sentence), {
+        limit: 15,
+        atLeast: 0,
+      }),
     ),
   }));
   return {
@@ -82,7 +92,7 @@ export function planAssumptions(
           ];
         }
         if (!input.complete || relies.matches(given)?.length !== 0) return [];
-        if (HYPOTHETICAL.test(assumption.text)) return [];
+        if (HYPOTHETICAL.test(assumption.text) || isRepeated(assumption)) return [];
         return [
           {
             key: findingKey("assumptionDropped", assumption.text),

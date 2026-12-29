@@ -3,6 +3,7 @@
  *
  * It compares far more pairs than a general model could, so a few wrong ones get through.
  * The other maker's model reads each pair, and one it does not agree with is left out.
+ * A pair code read from the words is kept, lowered and marked instead.
  */
 import { runPool } from "../../../shared/utils/boundedPool";
 import { CONSISTENCY_DECISION_CONCURRENCY } from "../constants";
@@ -24,7 +25,10 @@ export async function confirmFindings(
 ): Promise<ConfirmedFindings> {
   const pairs = findings.filter(({ check, places }) => check === "denial" && places.length === 2);
   const asked = pairs.slice(0, MOST_CONFIRMED);
-  const refused = new Set<ArgumentFinding>(pairs.slice(MOST_CONFIRMED));
+  // What code read from the words stands without a model, so no limit leaves it out.
+  const unread = pairs.slice(MOST_CONFIRMED).filter(({ readFrom }) => readFrom === undefined);
+  const refused = new Set<ArgumentFinding>(unread);
+  const doubted = new Set<ArgumentFinding>();
   await runPool(
     asked.map((finding) => async () => {
       const [left, right] = finding.places;
@@ -41,7 +45,8 @@ export async function confirmFindings(
         context,
       );
       // With nobody to ask, the finding stands on the one answer, as it does elsewhere.
-      if (outcome === "disagreed" || outcome === "unclear") refused.add(finding);
+      if (outcome !== "disagreed" && outcome !== "unclear") return;
+      (finding.readFrom === undefined ? refused : doubted).add(finding);
     }),
     {
       concurrency: CONSISTENCY_DECISION_CONCURRENCY,
@@ -49,7 +54,12 @@ export async function confirmFindings(
     },
   );
   return {
-    findings: findings.filter((finding) => !refused.has(finding)),
-    skipped: pairs.length - asked.length,
+    findings: findings.flatMap((finding): ArgumentFinding[] => {
+      if (refused.has(finding)) return [];
+      return doubted.has(finding)
+        ? [{ ...finding, priority: "medium", unconfirmed: true }]
+        : [finding];
+    }),
+    skipped: unread.length,
   };
 }

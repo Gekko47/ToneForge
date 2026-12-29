@@ -15,7 +15,7 @@ import {
   type TermDefinition,
 } from "./capitalisationDefinitions";
 import { emitPhraseGroups } from "./capitalisationPhrases";
-import { STOP_WORDS } from "./capitalisationLexicon";
+import { companySuffixRanges, STOP_WORDS } from "./capitalisationLexicon";
 import { titleRanges } from "./capitalisationTitles";
 import type { VariantScannerHitOptions } from "./types";
 
@@ -169,7 +169,9 @@ function prepareNodes(nodes: readonly DocumentNode[]): {
     prepared.push({
       nodeIndex,
       text,
-      ranges: sites.map((s) => ({ start: s.siteStart, end: s.siteEnd })).concat(titleRanges(text)),
+      ranges: sites
+        .map((s) => ({ start: s.siteStart, end: s.siteEnd }))
+        .concat(titleRanges(text), companySuffixRanges(text)),
       tokens: tokenizeWords(text),
     });
     sites.forEach((site) => {

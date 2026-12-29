@@ -23,7 +23,10 @@ export interface VerificationCounters {
   confirmationUnclear: number;
   confirmationCapped: number;
   confirmationCorroborated: number;
-  /** Left out: a second model disagreed, and the statements seem to be about different things. */
+  /**
+   * Left out: a second model disagreed, and either the statements seem to be about
+   * different things or their shared subject was only the first model's reading.
+   */
   disagreedNotShown: number;
 }
 
@@ -93,17 +96,20 @@ export async function verifyIssues(
     } else if (confirmations >= CONSISTENCY_CONFIRMATION_CAP) {
       counters.confirmationCapped += 1;
     } else {
+      const apart = context.judgedApart?.issues.has(issue) === true;
       const { outcome, calls } = await confirmationPass(
         issue,
-        context.judgedApart?.issues.has(issue) === true ? context.judgedApart.confirm : context,
+        apart ? context.judgedApart!.confirm : context,
         CONSISTENCY_CONFIRMATION_CAP - confirmations,
       );
       confirmations += calls;
-      // Two signs that a model gave unrelated statements one subject. One alone is only a doubt.
+      // Two signs that a model gave unrelated statements one subject. One alone is only a doubt,
+      // except for a value pair read apart, whose shared subject was the first model's guess.
+      // UNCALIBRATED: from a handful of runs.
       if (
         outcome === "disagreed" &&
-        issue.checkId !== "C9" &&
-        !shareASubject([issue.evidence.left, issue.evidence.right])
+        (apart ||
+          (issue.checkId !== "C9" && !shareASubject([issue.evidence.left, issue.evidence.right])))
       ) {
         counters.disagreedNotShown += 1;
         continue;

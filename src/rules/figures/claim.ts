@@ -2,7 +2,8 @@
  * One claim, one valuation, one base date and one currency (SB-20).
  *
  * What a party claims and what the expert assesses are different figures by design, so
- * each is compared only with itself.
+ * each is compared only with itself. A party may claim several heads, one to a section, so
+ * theirs is compared inside a section, and by a summary only where the body gives one.
  */
 import type { ReadableText } from "../reportPlace";
 import { figuresIn, sameFigure, type Figure } from "../integrity/notes/figures";
@@ -27,11 +28,28 @@ const THEIR_VALUE = new RegExp(
 const ANOTHER =
   /\b(?:if|alternative\w*|earlier|previous\w*|original\w*|revised|instead|without|excluding|before|after|would|head|interest|subject to|on that basis|scenario|report of)\b/iu;
 
-function claimValues(entries: readonly ReadableText[]): ClaimDifference[] {
-  const first = new Map<string, Figure>();
-  const differences: ClaimDifference[] = [];
+const SUMMARY = /\b(?:summary|conclusions?|overview)\b/iu;
+
+/** "£900 for paint": what the amount is for. */
+const FOR = /^\s+for\s+(?:the\s+)?([\p{L}\p{N}][\p{L}\p{N} -]*?)(?=\s*(?:[.,;:]|\band\b|$))/iu;
+const ADDED = /\b(?:including|inclusive of|with|plus)\s+(?:VAT|interest|tax)\b/iu;
+
+interface Stated {
+  readonly who: string;
+  /** What it is for, and whether tax or interest is in it: unlike amounts are not compared. */
+  readonly of: string;
+  readonly figure: Figure;
+  readonly entry: ReadableText;
+  /** The heading the sentence stands under. */
+  readonly section: string;
+}
+
+function statedValues(entries: readonly ReadableText[]): Stated[] {
+  const stated: Stated[] = [];
+  let section = "";
   entries.forEach((entry) => {
-    const { text } = entry;
+    const { text, node } = entry;
+    if (node.type === "heading") section = text.trim().toLowerCase();
     if (!/[£$€]|\b[A-Z]{3}\s?\d/u.test(text)) return;
     const figures = figuresIn(text).filter(({ unit }) => /^[A-Z]{3}$/u.test(unit));
     sentencesOf(text).forEach((sentence) => {
@@ -42,22 +60,41 @@ function claimValues(entries: readonly ReadableText[]): ClaimDifference[] {
         const theirs = THEIR_VALUE.exec(before)?.[1]?.toLowerCase();
         const who = MY_VALUE.test(before) ? "I" : theirs;
         if (who === undefined || entry.quoted(figure.start, figure.end)) return;
-        const known = first.get(who);
-        if (known === undefined) first.set(who, figure);
-        else if (!sameFigure(known, figure)) {
-          const whose = who === "I" ? "Your valuation" : "The amount claimed";
-          differences.push({
-            kind: "claim",
-            entry,
-            start: figure.start,
-            end: figure.end,
-            message: `${whose} is given as ${figure.raw} here and ${known.raw} elsewhere.`,
-          });
-        }
+        const whole = text.slice(sentence.start, sentence.end);
+        const thing = FOR.exec(text.slice(figure.end, sentence.end))?.[1]?.toLowerCase() ?? "";
+        stated.push({ who, of: `${thing}|${ADDED.test(whole)}`, figure, entry, section });
       });
     });
   });
-  return differences;
+  return stated;
+}
+
+/** The figure this one restates, where there is one it can safely be held against. */
+function restates(value: Stated, all: readonly Stated[], at: number): Figure | undefined {
+  const alike = (other: Stated): boolean => other.who === value.who && other.of === value.of;
+  const mine = all.filter(alike);
+  const earlier = all.slice(0, at).filter(alike);
+  if (value.who === "I") return earlier[0]?.figure;
+  if (!SUMMARY.test(value.section)) {
+    return earlier.find(({ section }) => section === value.section)?.figure;
+  }
+  const body = mine.filter(({ section }) => !SUMMARY.test(section));
+  const [one] = body;
+  if (one === undefined) return earlier[0]?.figure;
+  return body.every(({ figure }) => sameFigure(figure, one.figure)) ? one.figure : undefined;
+}
+
+function claimValues(entries: readonly ReadableText[]): ClaimDifference[] {
+  const all = statedValues(entries);
+  return all.flatMap((value, at): ClaimDifference[] => {
+    const { who, figure, entry } = value;
+    const known = restates(value, all, at);
+    if (known === undefined || sameFigure(known, figure)) return [];
+    const whose = who === "I" ? "Your valuation" : "The amount claimed";
+    const message = `${whose} is given as ${figure.raw} here and ${known.raw} elsewhere.`;
+    const range = { start: figure.start, end: figure.end };
+    return [{ kind: "claim", question: "twice", entry, ...range, message }];
+  });
 }
 
 const MONTH =
@@ -88,7 +125,7 @@ function baseDates(entries: readonly ReadableText[]): ClaimDifference[] {
         else if (month !== first) {
           const other = first.replace(/^\p{L}/u, (letter) => letter.toUpperCase());
           const message = `Prices are at ${period} here and at ${other} elsewhere.`;
-          found.push({ kind: "claim", entry, start, end, message });
+          found.push({ kind: "claim", question: "twice", entry, start, end, message });
         }
       }
       return found;

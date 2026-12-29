@@ -21,8 +21,9 @@ const NOUN =
 const NOUNS = new RegExp(`\\b(${NOUN})s?\\b`, "giu");
 const REFERENCE =
   /^\s*(?:[Nn]o\.?|[Nn]umber|[Rr]ef\.?|[Rr]eference|#)?\s*:?\s*((?=[\p{L}\p{N}/-]*\d)[\p{Lu}\d][\p{L}\p{N}]*(?:[-/][\p{L}\p{N}]+)*)/u;
+/** "Exhibit RT-1", "tab 4", "[KR-4]"; a coded one, "Exhibit ZQ-L-033", is read whole. */
 const EXHIBIT =
-  /\b(?:exhibit|exh\.?|tab)\s+((?:[A-Z]{1,5}[-\s]?)?\d+(?:[/.]\d+)*[A-Z]?|[A-Z]{1,5}\d*)(?![\p{L}\p{N}])|\[([A-Z]{1,5}[-\s]?\d+(?:[/.]\d+)*)\]/giu;
+  /\b(?:exhibit|exh\.?|tab)\s+((?:[A-Z]{1,5}-){0,2}(?:[A-Z]{1,5}[-\s]?)?\d+(?:[/.]\d+)*[A-Z]?|[A-Z]{1,5}\d*)(?![\p{L}\p{N}])|\[((?:[A-Z]{1,5}-){0,2}[A-Z]{1,5}[-\s]?\d+(?:[/.]\d+)*)\]/giu;
 /** The date and reference of a document stand close to its name. */
 const REACH = 80;
 /**

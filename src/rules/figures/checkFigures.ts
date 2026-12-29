@@ -5,10 +5,13 @@
  * It reports what the working comes to. It never says which figure is right.
  */
 import type { DocumentNode } from "../../core/domain/DocumentSnapshot";
+import { sentencesOf } from "../integrity/notes/sentence";
 import { readableText, reportPlace, type ReadableText, type ReportedPlace } from "../reportPlace";
 import { checkClaim } from "./claim";
 import { checkCalendar, checkIntervals } from "./dates";
 import { checkDatesTakenAway, checkEventOrder } from "./events";
+import { checkHeads } from "./heads";
+import { checkStatedElsewhere } from "./statedElsewhere";
 import { checkSums } from "./sums";
 import { checkTable, type TableText } from "./tables";
 import { checkTablesAgainstText } from "./tableAgainstText";
@@ -52,7 +55,7 @@ export function checkFigures(
   const entries = readableText(nodes);
   const findings: ReportedPlace[] = [];
   const report = (entry: ReadableText, difference: FigureDifference): void => {
-    const { start, end, kind, message } = difference;
+    const { start, end, kind, message, question = kind } = difference;
     if (entry.quoted(start, end)) return;
     const finding = reportPlace({
       ruleId: FIGURES_RULE_ID,
@@ -63,7 +66,8 @@ export function checkFigures(
       message,
       classification: "internal_inconsistency",
       correctionReason: REASON,
-      group: message,
+      // The second field of the finding's group key says what kind of question this is.
+      group: `${question}|${message}`,
     });
     if (finding !== null) findings.push(finding);
   };
@@ -104,9 +108,26 @@ export function checkFigures(
     });
   });
   const quoted = checkTablesAgainstText(tables, entries, inTable);
-  [...checkClaim(entries), ...checkEventOrder(entries), ...quoted.differences].forEach(
-    (difference) => report(difference.entry, difference),
+  const stated = checkStatedElsewhere(entries);
+  // A sentence already asked about for its two values is not asked about again.
+  const claims = checkClaim(entries).filter(
+    ({ entry, start }) =>
+      !sentencesOf(entry.text).some(
+        (span) =>
+          start >= span.start &&
+          start < span.end &&
+          stated.some(
+            (other) => other.entry === entry && other.start > start && other.start < span.end,
+          ),
+      ),
   );
+  [
+    ...claims,
+    ...stated,
+    ...checkHeads(entries, tables),
+    ...checkEventOrder(entries),
+    ...quoted.differences,
+  ].forEach((difference) => report(difference.entry, difference));
   findings.sort((left, right) => left.range.start - right.range.start);
   return { findings, dates, sums, tableTotals, unread };
 }
