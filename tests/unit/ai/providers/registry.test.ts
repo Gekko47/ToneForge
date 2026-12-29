@@ -1,7 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LlmRegistry, createLlmRegistry } from "../../../../src/ai/providers/registry";
 import { LlmError } from "../../../../src/ai/providers/LlmProvider";
 import { ProviderConnectionSchema } from "../../../../src/core/domain/ProviderConnection";
+
+// The wait between attempts is random, and is tested in `retry.test.ts`. Here it is zero.
+beforeEach(() => {
+  vi.spyOn(Math, "random").mockReturnValue(0);
+});
 
 const GATEWAY = "https://localhost:3000";
 

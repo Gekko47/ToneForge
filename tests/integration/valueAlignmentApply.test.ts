@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * "Make this match", end to end (Batch 51): propose from the text, then one
  * change through the sole mutation path. The host double follows

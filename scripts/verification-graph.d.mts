@@ -59,4 +59,7 @@ export declare function buildVerificationSummary(input: {
   finishedAt: string;
 }): VerificationSummary;
 
+/** The named stages in graph order; the whole graph for no names. Throws on an unknown name. */
+export declare function selectStages(names: readonly string[]): readonly VerificationGraphStage[];
+
 export declare function runVerificationGraph(stages?: readonly VerificationGraphStage[]): void;

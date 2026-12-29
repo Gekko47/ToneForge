@@ -609,8 +609,8 @@ npm run verify
 
 `npm run verify` delegates to `npm run stage:verify`, which runs the named
 `toneforge-repository-v1` graph: typecheck → lint → format → source secret scan
-→ documentation links → skills validation → tests → coverage → build/artifact
-checks → built-secret scan → manifest validation → release staging → release
+→ documentation links → skills validation → tests with coverage → performance
+budgets → build/artifact checks → built-secret scan → manifest validation → release staging → release
 package checks. `npm run clean-install:check` is a separate reproducibility
 check. The Word host matrix (six required host + manifest pairs: the add-in-only
 and unified manifests each on Word on Windows, Word on the web Chrome, and Word

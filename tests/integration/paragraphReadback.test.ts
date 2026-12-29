@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Reading a whole-paragraph change back from a host that keeps deleted text.
  *

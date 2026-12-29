@@ -4,7 +4,7 @@ import { placeOf, type TaskPaneDestination } from "../../src/taskpane/routes";
 
 /**
  * Pages load lazily, and Fluent generates styles on first mount. Full review
- * alone can take 5 seconds when it is first, so this is the suite's own wait (`tests/setup.ts`).
+ * alone can take 5 seconds when it is first, so this is the suite's own wait (`tests/setupDom.ts`).
  */
 export const LAZY_PAGE = { timeout: 20_000 } as const;
 

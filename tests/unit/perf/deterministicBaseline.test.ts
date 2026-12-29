@@ -139,11 +139,11 @@ describe("deterministic review baseline on the synthetic 50,000-word fixture", (
     /*
      * V8 coverage instrumentation multiplies CPU and wall cost for every test
      * worker; the coverage stage records the measurement, while the
-     * non-instrumented `npm run test` stage enforces the budget guard.
+     * non-instrumented `npm run test:budgets` stage enforces the budget guard.
      */
     if (isCoverageRun()) {
       console.warn(
-        "[deterministic-baseline] coverage-instrumented run: median recorded; budget assertion runs in `npm run test`",
+        "[deterministic-baseline] coverage-instrumented run: median recorded; budget assertion runs in `npm run test:budgets`",
       );
       return;
     }

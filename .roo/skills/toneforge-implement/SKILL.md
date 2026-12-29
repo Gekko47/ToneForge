@@ -70,7 +70,7 @@ npm run size:check
 
 Fix these first. For a visible change, also look at it (see `toneforge-fluent9-ux`).
 Run `npm run verify` once at the end, when the change is ready to hand over; it runs
-the whole suite twice and builds twice, so it is not an edit loop.
+the whole suite, then the budget tests again, and builds twice, so it is not an edit loop.
 
 ## 6. Hand over
 

@@ -474,11 +474,12 @@ helpers are not rendered in the production taskpane.
 - GitHub Actions CI and release use the named `toneforge-repository-v1`
   verification graph in [`scripts/verification-graph.mjs`](../scripts/verification-graph.mjs).
   It includes typecheck, lint, format, source secret scan, documentation links,
-  skills validation, tests, coverage, build/artifact checks, built-secret scan,
+  skills validation, tests with coverage, performance budgets, build/artifact checks, built-secret scan,
   manifest validation, release staging, and release package contents.
   `npm run clean-install:check` proves a clean temporary install follows the
   same documented graph without touching the checkout's `dist/` or
-  dependencies. Word-host evidence remains a separate human release gate in
+  dependencies; the release workflow runs it, and CI, which
+  always starts from a fresh checkout, does not. Word-host evidence remains a separate human release gate in
   [`ROADMAP.md`](../ROADMAP.md).
 
 ## Security and privacy posture

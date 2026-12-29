@@ -1,4 +1,4 @@
-/**
+/** @vitest-environment jsdom
  * The orchestrator's remaining readback arms and its host probe.
  *
  * Spec §19 asks the post-apply report to say which change failed, and every

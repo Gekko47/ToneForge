@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createEmptyProfile } from "../../../../src/core/domain/index";
 import { createRecord, newProfileId, updateDraft } from "../../../../src/core/domain/ProfileRecord";

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * State v17 -> v18: the saved Style and Tone profiles become one store.
  *

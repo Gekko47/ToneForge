@@ -224,7 +224,7 @@ preserved for traceability. The key current decisions are:
 
 ## ADR-0041 — Single command registry and named verification graph
 
-- **Status**: Accepted (2026-09-24)
+- **Status**: Amended by ADR-0213 (2026-12-29)
 - **Context**: Stage 6 found duplicated command metadata, a validator that only
   checked JSON action IDs, and local/CI/release verification graphs with
   different stage membership. The dual-format manifest remains intentional:
@@ -9089,3 +9089,29 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   [`contentHash.test.ts`](../tests/unit/word/contentHash.test.ts),
   [`useWorkspaceStale.test.tsx`](../tests/unit/workspace/useWorkspaceStale.test.tsx) and the
   [timings](perf-baselines.md#style-findings-in-word-29-december-2026).
+
+## ADR-0213 — CI runs the gate once, in parallel
+
+- **Status**: Accepted (2026-12-29). Amends ADR-0041.
+- **Context**: A CI run took about half an hour. It ran the graph, then ran it again in the
+  clean-install check, and each pass ran the whole suite twice. Every test file built a page,
+  though most never use one.
+- **Decision**:
+  1. CI does not run `clean-install:check`: a runner already starts from a fresh checkout and
+     `npm ci`. The release workflow still runs it.
+  2. The graph's `test` stage goes. `coverage` runs the whole suite, and a `budgets` stage runs
+     the files with performance budgets, which a coverage run records but does not enforce.
+  3. CI shares the graph's stages between three jobs with `npm run verify -- <stages>`. Each stage
+     runs once. A partial run never reports the graph as passed, and its summary is not `ok`.
+     `npm run verify` and the release workflow still run the whole graph.
+  4. `.ts` tests run in Node, and `.tsx` tests in jsdom. A `.ts` test that needs a page says so in
+     its first line.
+  5. A newer push to a pull request cancels its running check.
+- **Consequences**: CI passes only when all three jobs do. A test with a budget must sit under a
+  path that `test:budgets` names. Tests without a budget now run only with coverage
+  instrumentation in the gate. The suite is not split into shards: that would save under a
+  minute, and the 80% threshold would have to move to a merged report.
+- **Evidence**: [`verification-graph.mjs`](../scripts/verification-graph.mjs),
+  [`verificationSummary.test.ts`](../tests/unit/scripts/verificationSummary.test.ts) and
+  [`budgetStage.test.ts`](../tests/unit/scripts/budgetStage.test.ts). With four workers on one
+  computer, the coverage run went from 376 s to 219 s with the same coverage.

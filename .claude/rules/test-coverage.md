@@ -33,6 +33,9 @@ shared data in `tests/fixtures/`.
   fields inside collection items are not independently load-gated; a per-item
   `load` spy can still be permissive and stays on the variadic-load allowlist.
 
+`.ts` tests run in Node and `.tsx` tests in jsdom. A `.ts` test that needs a page
+starts with `// @vitest-environment jsdom`.
+
 `mockReset`, `clearMocks`, and `restoreMocks` are all true. Re-establish
 `vi.fn()` behaviour per test.
 

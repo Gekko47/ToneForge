@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   buildVerificationSummary,
   EXTERNAL_EVIDENCE_STAGE,
+  selectStages,
   STAGE_OWNERSHIP,
   VERIFICATION_GRAPH,
   VERIFICATION_GRAPH_NAME,
@@ -39,8 +41,8 @@ describe("verification graph", () => {
       "secret-scan",
       "docs",
       "skills",
-      "test",
       "coverage",
+      "budgets",
       "build-artifacts",
       "built-secret-scan",
       "manifest",
@@ -80,6 +82,29 @@ describe("verification graph", () => {
     expect(EXTERNAL_EVIDENCE_STAGE?.name).toBe("word-host-evidence");
     expect(EXTERNAL_EVIDENCE_STAGE?.command).toBeNull();
     expect(VERIFICATION_GRAPH.map((stage) => stage.name)).not.toContain("word-host-evidence");
+  });
+});
+
+describe("running part of the graph", () => {
+  it("selects named stages in graph order, and everything when none is named", () => {
+    expect(selectStages(["lint", "typecheck"]).map(({ name }) => name)).toEqual([
+      "typecheck",
+      "lint",
+    ]);
+    expect(selectStages([])).toBe(VERIFICATION_GRAPH);
+  });
+
+  it("refuses a stage it does not know, so a misspelt one is never skipped", () => {
+    expect(() => selectStages(["lint", "tpyecheck"])).toThrow("tpyecheck");
+  });
+
+  it("is shared between the CI jobs with every stage run exactly once", () => {
+    const workflow = readFileSync(".github/workflows/ci.yml", "utf8");
+    const named = [...workflow.matchAll(/stages: (.+)/g)].flatMap(([, names]) =>
+      (names ?? "").trim().split(" "),
+    );
+    expect(named.sort()).toEqual(VERIFICATION_GRAPH.map(({ name }) => name).sort());
+    expect(workflow).toContain("npm run verify -- ${{ matrix.stages }}");
   });
 });
 

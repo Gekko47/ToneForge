@@ -24,10 +24,11 @@ paths:
 
 ```text
 typecheck -> lint -> format -> file-sizes -> secret-scan -> docs -> skills
-           -> test -> coverage -> build-artifacts -> built-secret-scan
+           -> coverage -> budgets -> build-artifacts -> built-secret-scan
            -> manifest -> package -> package-check
 ```
 
+CI shares the same stages between parallel jobs (`npm run verify -- <stages>`).
 A failing stage blocks the commit. Never commit on a partial run. When a stage
 fails, the summary names the **owner** — `repository-code` is ours to fix,
 `dependency-install` usually means the registry or lockfile moved, and

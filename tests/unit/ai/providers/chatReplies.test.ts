@@ -1,9 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createOpenRouterConnection,
   OpenRouterAdapter,
 } from "../../../../src/ai/providers/openRouterAdapter";
 import { looksTruncated } from "../../../../src/ai/providers/truncation";
+
+// The wait between attempts is random, and is tested in `retry.test.ts`. Here it is zero.
+beforeEach(() => {
+  vi.spyOn(Math, "random").mockReturnValue(0);
+});
 
 function adapter(content: unknown, finish_reason: string) {
   const bodies: Record<string, unknown>[] = [];
