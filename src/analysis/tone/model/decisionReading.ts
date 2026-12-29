@@ -35,7 +35,7 @@ const YesNoSchema = z.object({ type: z.literal("noul"), noul: Probability });
 const ChoiceSchema = z.object({
   type: z.literal("choice"),
   choice: z.string(),
-  probabilities: z.record(Probability).nullish(),
+  probabilities: z.record(z.string(), Probability).nullish(),
   confidence: Probability.nullish(),
 });
 
@@ -60,7 +60,7 @@ export function ownWords(
 
 function answersOf(text: string): Record<string, unknown> {
   try {
-    return z.record(z.unknown()).safeParse(JSON.parse(text)).data ?? {};
+    return z.record(z.string(), z.unknown()).safeParse(JSON.parse(text)).data ?? {};
   } catch {
     return {};
   }

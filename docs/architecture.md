@@ -463,7 +463,7 @@ helpers are not rendered in the production taskpane.
 
 ## Technology stack
 
-- TypeScript 5.6 strict mode with `exactOptionalPropertyTypes` and
+- TypeScript 6.0 strict mode with `exactOptionalPropertyTypes` and
   `noUncheckedIndexedAccess`.
 - React 19 and Fluent UI v9 (ADR-0130, ADR-0142).
 - Webpack 5 with content-hashed production bundles, a separate runtime chunk,

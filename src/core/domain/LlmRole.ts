@@ -141,36 +141,26 @@ const KNOWN_SAFE_STRING_FIELDS = new Set(["connectionId", "selectedModel", "mode
 /**
  * Peel wrappers that do not change whether a schema can hold a secret.
  *
- * `.optional()`, `.default()`, `.nullable()`, `.readonly()`, `.catch()`,
- * `.brand()`, `ZodEffects` (`.refine()`/`.transform()`) and `.lazy()` all wrap
- * another schema; the reflection guard has to see through them or a refined or
- * branded string slips past.
+ * `.optional()`, `.default()`, `.prefault()`, `.nullable()`, `.readonly()`,
+ * `.catch()` and `.lazy()` all wrap another schema; the reflection guard has to
+ * see through them or a string slips past. `.refine()` and `.brand()` do not
+ * wrap, and `.transform()` makes a pipe, which is handled below.
  */
-function unwrapSchema(schema: z.ZodTypeAny): z.ZodTypeAny {
+function unwrapSchema(schema: z.ZodType): z.ZodType {
   let current = schema;
-  const seen = new Set<z.ZodTypeAny>();
+  const seen = new Set<z.ZodType>();
   while (!seen.has(current)) {
     seen.add(current);
     if (
       current instanceof z.ZodOptional ||
       current instanceof z.ZodDefault ||
+      current instanceof z.ZodPrefault ||
       current instanceof z.ZodNullable ||
       current instanceof z.ZodReadonly ||
-      current instanceof z.ZodCatch
+      current instanceof z.ZodCatch ||
+      current instanceof z.ZodLazy
     ) {
-      current = (current._def as unknown as { innerType: z.ZodTypeAny }).innerType;
-      continue;
-    }
-    if (current instanceof z.ZodBranded) {
-      current = (current._def as unknown as { type: z.ZodTypeAny }).type;
-      continue;
-    }
-    if (current instanceof z.ZodEffects) {
-      current = (current._def as unknown as { schema: z.ZodTypeAny }).schema;
-      continue;
-    }
-    if (current instanceof z.ZodLazy) {
-      current = (current._def as unknown as { getter: () => z.ZodTypeAny }).getter();
+      current = current.unwrap() as z.ZodType;
       continue;
     }
     break;
@@ -179,16 +169,21 @@ function unwrapSchema(schema: z.ZodTypeAny): z.ZodTypeAny {
 }
 
 /** Unwrap the transparent wrappers allowed around an allowlisted string field. */
-export function isPlainStringSchema(schema: z.ZodTypeAny): boolean {
+export function isPlainStringSchema(schema: z.ZodType): boolean {
   let current = schema;
   while (
     current instanceof z.ZodOptional ||
     current instanceof z.ZodDefault ||
+    current instanceof z.ZodPrefault ||
     current instanceof z.ZodNullable
   ) {
-    current = (current._def as unknown as { innerType: z.ZodTypeAny }).innerType;
+    current = current.unwrap() as z.ZodType;
   }
-  return current instanceof z.ZodString;
+  // A refined string is not plain: its rule could accept anything.
+  return (
+    current instanceof z.ZodString &&
+    !(current.def.checks ?? []).some((check) => check._zod.def.check === "custom")
+  );
 }
 
 /**
@@ -197,18 +192,19 @@ export function isPlainStringSchema(schema: z.ZodTypeAny): boolean {
  * one.
  *
  * A string field wrapped in `.optional()`, `.default()`, `.nullable()`,
- * `ZodEffects` (`.refine()`/`.transform()`), `.readonly()`, `.catch()`,
- * `.brand()` or `.lazy()` is still a string field, so every transparent wrapper
- * must be peeled before the check. Records and unions are searched because
- * either can carry a secret under a field name that is otherwise harmless.
+ * `.refine()`, `.transform()`, `.readonly()`, `.catch()`, `.brand()` or
+ * `.lazy()` is still a string field, so every transparent wrapper must be
+ * peeled before the check. Records and unions are searched because either can
+ * carry a secret under a field name that is otherwise harmless.
  */
 export function schemaCouldHoldSecret(
-  schema: z.ZodTypeAny,
-  seen: Set<z.ZodTypeAny> = new Set(),
+  schema: z.ZodType,
+  seen: Set<z.ZodType> = new Set(),
 ): boolean {
   const current = unwrapSchema(schema);
   if (seen.has(current)) return false;
   seen.add(current);
+  const holds = (child: unknown): boolean => schemaCouldHoldSecret(child as z.ZodType, seen);
   if (current instanceof z.ZodString) return true;
   if (
     current instanceof z.ZodNumber ||
@@ -221,74 +217,40 @@ export function schemaCouldHoldSecret(
     current instanceof z.ZodNever ||
     current instanceof z.ZodVoid ||
     current instanceof z.ZodLiteral ||
-    current instanceof z.ZodEnum ||
-    current instanceof z.ZodNativeEnum
+    current instanceof z.ZodEnum
   ) {
     return false;
   }
-  if (current instanceof z.ZodRecord) {
-    return schemaCouldHoldSecret(
-      (current._def as unknown as { valueType: z.ZodTypeAny }).valueType,
-      seen,
-    );
-  }
-  if (current instanceof z.ZodUnion) {
-    return (current._def as unknown as { options: z.ZodTypeAny[] }).options.some((option) =>
-      schemaCouldHoldSecret(option, seen),
-    );
-  }
-  if (current instanceof z.ZodDiscriminatedUnion) {
-    const options =
-      (current._def as unknown as { options?: z.ZodTypeAny[] }).options ??
-      (current as unknown as { options?: z.ZodTypeAny[] }).options ??
-      [];
-    return options.some((option) => schemaCouldHoldSecret(option, seen));
-  }
-  if (current instanceof z.ZodArray) {
-    return schemaCouldHoldSecret((current._def as unknown as { type: z.ZodTypeAny }).type, seen);
-  }
-  if (current instanceof z.ZodObject) {
-    return Object.values(current.shape as Record<string, z.ZodTypeAny>).some((child) =>
-      schemaCouldHoldSecret(child, seen),
-    );
-  }
+  if (current instanceof z.ZodRecord) return holds(current.def.valueType);
+  // Includes discriminated unions, which are unions.
+  if (current instanceof z.ZodUnion) return current.def.options.some(holds);
+  if (current instanceof z.ZodArray) return holds(current.def.element);
+  if (current instanceof z.ZodObject) return Object.values(current.shape).some(holds);
   if (current instanceof z.ZodIntersection) {
-    const def = current._def as unknown as { left: z.ZodTypeAny; right: z.ZodTypeAny };
-    return schemaCouldHoldSecret(def.left, seen) || schemaCouldHoldSecret(def.right, seen);
+    return holds(current.def.left) || holds(current.def.right);
   }
   if (current instanceof z.ZodTuple) {
-    const items = (current._def as unknown as { items: z.ZodTypeAny[] }).items;
-    return items.some((item) => schemaCouldHoldSecret(item, seen));
+    const rest = current.def.rest;
+    return current.def.items.some(holds) || (rest !== null && holds(rest));
   }
   if (current instanceof z.ZodMap) {
-    const def = current._def as unknown as { keyType: z.ZodTypeAny; valueType: z.ZodTypeAny };
-    return schemaCouldHoldSecret(def.keyType, seen) || schemaCouldHoldSecret(def.valueType, seen);
+    return holds(current.def.keyType) || holds(current.def.valueType);
   }
-  if (current instanceof z.ZodSet) {
-    return schemaCouldHoldSecret(
-      (current._def as unknown as { valueType: z.ZodTypeAny }).valueType,
-      seen,
-    );
-  }
-  if (current instanceof z.ZodPipeline) {
-    const def = current._def as unknown as { in: z.ZodTypeAny; out: z.ZodTypeAny };
-    return schemaCouldHoldSecret(def.in, seen) || schemaCouldHoldSecret(def.out, seen);
-  }
-  if (current instanceof z.ZodPromise) {
-    return schemaCouldHoldSecret((current._def as unknown as { type: z.ZodTypeAny }).type, seen);
-  }
+  if (current instanceof z.ZodSet) return holds(current.def.valueType);
+  if (current instanceof z.ZodPipe) return holds(current.def.in) || holds(current.def.out);
+  if (current instanceof z.ZodPromise) return holds(current.unwrap());
   /*
-   * Fail closed. `ZodAny`, `ZodUnknown`, and any composite this guard does not
-   * understand could hold a credential, so an unrecognised schema is treated as
-   * secret-capable rather than as secret-free.
+   * Fail closed. `ZodAny`, `ZodUnknown`, a transform, and any composite this
+   * guard does not understand could hold a credential, so an unrecognised schema
+   * is treated as secret-capable rather than as secret-free.
    */
   return true;
 }
 
 export interface RoleSecretGuardSchemas {
-  binding?: z.ZodTypeAny;
-  bindings?: z.ZodTypeAny;
-  fallbackPolicy?: z.ZodTypeAny;
+  binding?: z.ZodType;
+  bindings?: z.ZodType;
+  fallbackPolicy?: z.ZodType;
 }
 
 /**
@@ -309,7 +271,7 @@ export function assertRoleSchemasAreSecretFree(schemas: RoleSecretGuardSchemas =
   if (!(bindingSchema instanceof z.ZodObject)) {
     throw new Error("LlmRoleBindingSchema must be an object schema");
   }
-  const bindingShape = bindingSchema.shape as Record<string, z.ZodTypeAny>;
+  const bindingShape = bindingSchema.shape as Record<string, z.ZodType>;
   for (const key of Object.keys(bindingShape)) {
     const value = bindingShape[key];
     if (value === undefined) continue;
@@ -323,7 +285,7 @@ export function assertRoleSchemasAreSecretFree(schemas: RoleSecretGuardSchemas =
   if (!(bindingsSchema instanceof z.ZodObject)) {
     throw new Error("LlmRoleBindingsSchema must be an object schema");
   }
-  const bindingsShape = bindingsSchema.shape as Record<string, z.ZodTypeAny>;
+  const bindingsShape = bindingsSchema.shape as Record<string, z.ZodType>;
   for (const key of Object.keys(bindingsShape)) {
     const value = bindingsShape[key];
     if (value === undefined) continue;

@@ -24,7 +24,7 @@ export type ReadExtraction =
 
 const EnvelopeSchema = z.object({
   claims: z.array(z.unknown()),
-  sectionPromise: z.unknown(),
+  sectionPromise: z.unknown().optional(),
   questions: z.array(z.unknown()).nullish().catch(null),
 });
 

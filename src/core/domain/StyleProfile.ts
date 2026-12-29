@@ -497,12 +497,12 @@ export const LanguageConventionProfileSchema = z.object({
    * check, which is a different rule and not what was asked for.
    */
   requiredTerms: z.array(TerminologyRuleSchema).default([]),
-  capitalisation: CapitalisationProfileSchema.default({}),
-  abbreviations: AbbreviationProfileSchema.default({}),
-  numbers: NumberProfileSchema.default({}),
-  dates: DateProfileSchema.default({}),
-  currency: CurrencyProfileSchema.default({}),
-  units: UnitProfileSchema.default({}),
+  capitalisation: CapitalisationProfileSchema.prefault({}),
+  abbreviations: AbbreviationProfileSchema.prefault({}),
+  numbers: NumberProfileSchema.prefault({}),
+  dates: DateProfileSchema.prefault({}),
+  currency: CurrencyProfileSchema.prefault({}),
+  units: UnitProfileSchema.prefault({}),
   time: TimeProfileSchema.default({}),
   /**
    * Whether the items of one list must agree on their opening capitalisation and
@@ -724,7 +724,7 @@ export const DocumentFormattingProfileSchema = z
     headersFooters: HeaderFooterStandardSchema.optional(),
     page: PageStandardSchema.optional(),
   })
-  .default({ bodyStyle: { styleName: "Normal" } });
+  .prefault({ bodyStyle: { styleName: "Normal" } });
 export type DocumentFormattingProfile = z.infer<typeof DocumentFormattingProfileSchema>;
 
 /**
@@ -795,7 +795,7 @@ export const HouseStyleSchema = z.object({
     .object({
       titleCaseWords: z.array(z.string()).default([]),
     })
-    .default({}),
+    .prefault({}),
   spellingVariant: z.enum(["en-US", "en-GB", "au"]).default("en-US"),
 });
 
@@ -844,12 +844,12 @@ export type ProfileKind = z.infer<typeof ProfileKindSchema>;
  * carrying a tone and a register would be the blending spec §0 rules out.
  */
 export const DeterministicStyleProfileSchema = z.object({
-  language: LanguageConventionProfileSchema.default({}),
-  typography: TypographyRulesSchema.default({}),
-  formatting: DocumentFormattingProfileSchema.default({
+  language: LanguageConventionProfileSchema.prefault({}),
+  typography: TypographyRulesSchema.prefault({}),
+  formatting: DocumentFormattingProfileSchema.prefault({
     bodyStyle: { styleName: "Normal" },
   }),
-  structure: DocumentStructureProfileSchema.default({}),
+  structure: DocumentStructureProfileSchema.prefault({}),
   variants: StyleProfileVariantsSchema.optional(),
   /** Settings nobody has chosen, by path. See `unsetSettings.ts`. */
   unset: z.array(z.string()).optional(),
@@ -869,7 +869,7 @@ export function deterministicProfileOf(profile: StyleProfile): DeterministicStyl
 }
 
 export const StyleProfileSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   name: z.string().trim().min(1),
   /** Assigned by the owning ProfileRecord; not a semantic version. */
   revision: RevisionSchema,
@@ -893,17 +893,17 @@ export const StyleProfileSchema = z.object({
    * not chosen a document standard, and the analyzer must be able to tell that
    * apart from one that chose `Normal` deliberately.
    */
-  language: LanguageConventionProfileSchema.default({}),
-  formatting: DocumentFormattingProfileSchema.default({
+  language: LanguageConventionProfileSchema.prefault({}),
+  formatting: DocumentFormattingProfileSchema.prefault({
     bodyStyle: { styleName: "Normal" },
   }),
-  structure: DocumentStructureProfileSchema.default({}),
+  structure: DocumentStructureProfileSchema.prefault({}),
   /** Optional sparse variant root; absent unless a family value is non-default (D18). */
   variants: StyleProfileVariantsSchema.optional(),
   unset: z.array(z.string()).optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
-  sourceSampleIds: z.array(z.string().uuid()).default([]),
+  sourceSampleIds: z.array(z.string().guid()).default([]),
 });
 
 export type StyleProfile = z.infer<typeof StyleProfileSchema>;

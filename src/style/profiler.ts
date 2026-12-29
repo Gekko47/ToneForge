@@ -84,7 +84,7 @@ export async function buildStyleProfile(
   );
 
   // Models put a fence or a sentence round the object they were asked for.
-  const parsed = parseModelJson(response.text, z.record(z.unknown()));
+  const parsed = parseModelJson(response.text, z.record(z.string(), z.unknown()));
   if (parsed === null) throw new Error("Style profile response is not valid JSON");
 
   /*

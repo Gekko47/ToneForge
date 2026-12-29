@@ -75,7 +75,7 @@ export const SpellingVariantsSchema = z
     enforceLocale: z.boolean().optional(),
     exceptions: z.array(z.string().trim().min(1)).max(SPELLING_EXCEPTIONS_MAX).optional(),
     preferred: z
-      .record(SpellingFamilySchema, SpellingPreferenceSchema)
+      .partialRecord(SpellingFamilySchema, SpellingPreferenceSchema)
       .refine((value) => Object.keys(value).length <= SPELLING_PREFERRED_MAX_KEYS, {
         message: `At most ${SPELLING_PREFERRED_MAX_KEYS} spelling preference families`,
       })

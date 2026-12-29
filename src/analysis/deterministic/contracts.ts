@@ -177,7 +177,7 @@ export const DeterministicFindingGroupSchema = z.object({
   /** The correction every member shares. `undefined` when there is none. */
   expected: z.unknown().optional(),
   /** Occurrence ids, in document order. */
-  occurrenceIds: z.array(z.string().uuid()).default([]),
+  occurrenceIds: z.array(z.string().guid()).default([]),
   /**
    * Whether `Approve all` may be offered for this group.
    *
@@ -254,7 +254,7 @@ export const DeterministicReviewReportSchema = z.object({
     contentHash: z.string().trim().min(1),
     structuralHash: z.string().trim().min(1),
   }),
-  profileId: z.string().uuid(),
+  profileId: z.string().guid(),
   profileRevision: z.number().int().positive(),
   /** The governance policy version the review ran under, so apply can refuse another. */
   governancePolicyRevision: z.number().int().positive().optional(),

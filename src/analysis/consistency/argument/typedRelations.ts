@@ -48,7 +48,7 @@ export function readTypedRelation(
 ): readonly number[] | undefined {
   let answers: Record<string, unknown> | undefined;
   try {
-    answers = z.record(z.unknown()).safeParse(JSON.parse(text)).data;
+    answers = z.record(z.string(), z.unknown()).safeParse(JSON.parse(text)).data;
   } catch {
     return undefined;
   }

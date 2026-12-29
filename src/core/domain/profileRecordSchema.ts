@@ -49,7 +49,7 @@ export type ProfileRevision = z.infer<typeof ProfileRevisionSchema>;
 export type ProfileRevisionView = Omit<ProfileRevision, "profile"> & { profile: StyleProfile };
 
 export const ProfileRecordSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   name: z.string().trim().min(1),
   kind: ProfileKindSchema.default("deterministic"),
   draft: StyleProfileSchema.nullable().default(null),
@@ -86,7 +86,7 @@ export const ProfileRevisionV16Schema = z.object({
 export type ProfileRevisionV16 = z.infer<typeof ProfileRevisionV16Schema>;
 
 export const ProfileRecordV16Schema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   name: z.string().trim().min(1),
   kind: ProfileKindSchema.default("deterministic"),
   draft: StyleProfileSchema.nullable().default(null),

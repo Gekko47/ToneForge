@@ -29,7 +29,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type { z } from "zod";
+import { z } from "zod";
 
 import {
   DETERMINISTIC_RULES,
@@ -40,16 +40,6 @@ import {
   DeterministicStyleProfileSchema,
   HouseStyleSchema,
 } from "../../../../src/core/domain/StyleProfile";
-
-/** Wrappers that carry no shape of their own: `z.object({…}).default({…})`, `.optional()`. */
-const WRAPPERS = new Set([
-  "ZodDefault",
-  "ZodOptional",
-  "ZodNullable",
-  "ZodCatch",
-  "ZodReadonly",
-  "ZodBranded",
-]);
 
 /**
  * Leaf paths of a Zod object, dotted, with array and record members kept whole.
@@ -65,23 +55,21 @@ const WRAPPERS = new Set([
  * path `formatting`. That is a silent under-count: the section's nine real fields
  * would go unexamined and the test would pass having checked almost nothing.
  */
-function leafPaths(schema: z.ZodTypeAny, prefix = ""): string[] {
+function leafPaths(schema: z.ZodType, prefix = ""): string[] {
   let current = schema;
-  let def = (current as { _def?: { typeName?: string; shape?: () => z.ZodRawShape } })._def;
-
-  while (def !== undefined && WRAPPERS.has(def.typeName ?? "")) {
-    const inner = (current as { _def?: { innerType?: z.ZodTypeAny } })._def?.innerType;
-    if (inner === undefined) break;
-    current = inner;
-    def = (current as { _def?: { typeName?: string; shape?: () => z.ZodRawShape } })._def;
+  while (
+    current instanceof z.ZodOptional ||
+    current instanceof z.ZodDefault ||
+    current instanceof z.ZodPrefault ||
+    current instanceof z.ZodNullable
+  ) {
+    current = current.unwrap() as z.ZodType;
   }
-
-  if (def?.typeName !== "ZodObject" || def.shape === undefined) {
+  if (!(current instanceof z.ZodObject)) {
     return prefix === "" ? [] : [prefix];
   }
-
-  return Object.entries(def.shape()).flatMap(([key, value]) =>
-    leafPaths(value as z.ZodTypeAny, prefix === "" ? key : `${prefix}.${key}`),
+  return Object.entries(current.shape as Record<string, z.ZodType>).flatMap(([key, value]) =>
+    leafPaths(value, prefix === "" ? key : `${prefix}.${key}`),
   );
 }
 

@@ -9,14 +9,14 @@ export const ReviewOperationSchema = z.enum([
 
 export const ReviewRequestSchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.string().guid(),
     operation: ReviewOperationSchema,
     documentId: z.string().trim().min(1),
     documentVersion: z.string().trim().min(1),
     targetNodeIds: z.array(z.string().trim().min(1)).default([]),
     text: z.string(),
     surroundingContext: z.string().optional(),
-    profileId: z.string().uuid(),
+    profileId: z.string().guid(),
     profileRevision: z.number().int().positive(),
     privacyPolicyId: z.string().trim().min(1),
   })

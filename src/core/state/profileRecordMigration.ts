@@ -33,7 +33,7 @@ export function normalizeRecords(raw: unknown): Record<string, ProfileRecord> {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   const result: Record<string, ProfileRecord> = {};
   Object.entries(raw as Record<string, unknown>).forEach(([id, record]) => {
-    if (!z.string().uuid().safeParse(id).success) return;
+    if (!z.string().guid().safeParse(id).success) return;
     const parsed = parseRecord(record);
     if (parsed !== null && parsed.id === id) {
       result[id] = parsed;
@@ -55,7 +55,7 @@ export function normalizeSemanticRecords(raw: unknown): Record<string, ProfileRe
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   const result: Record<string, ProfileRecord> = {};
   Object.entries(raw as Record<string, unknown>).forEach(([id, record]) => {
-    if (!z.string().uuid().safeParse(id).success) return;
+    if (!z.string().guid().safeParse(id).success) return;
     const parsed = parseRecord(record);
     if (parsed !== null && parsed.id === id && parsed.kind === "semantic") {
       result[id] = parsed;

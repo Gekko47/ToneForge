@@ -683,7 +683,7 @@ function normalizeLifecycles(raw: unknown): Record<string, ProfileLifecycleShape
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   const result: Record<string, ProfileLifecycleShape> = {};
   Object.entries(raw as Record<string, unknown>).forEach(([id, lifecycle]) => {
-    if (!z.string().uuid().safeParse(id).success) return;
+    if (!z.string().guid().safeParse(id).success) return;
     const parsed = z
       .object({
         published: z.array(StyleProfileSchema).default([]),
@@ -716,7 +716,7 @@ function normalizeGovernanceHistory(
   }
   const result: Record<string, GovernanceProfile[]> = {};
   for (const [id, snapshots] of Object.entries(raw as Record<string, unknown>)) {
-    if (!z.string().uuid().safeParse(id).success || !Array.isArray(snapshots)) continue;
+    if (!z.string().guid().safeParse(id).success || !Array.isArray(snapshots)) continue;
     const valid = snapshots
       .map((snapshot) =>
         GovernanceProfileSchema.safeParse(normalizeStoredGovernanceVersion(snapshot)),
@@ -860,7 +860,7 @@ function normalizeGovernanceProfiles(raw: unknown): Record<string, GovernancePro
   }
   const result: Record<string, GovernanceProfile> = {};
   for (const [id, profile] of Object.entries(raw as Record<string, unknown>)) {
-    if (!z.string().uuid().safeParse(id).success) continue;
+    if (!z.string().guid().safeParse(id).success) continue;
     const parsed = GovernanceProfileSchema.safeParse(normalizeStoredGovernanceVersion(profile));
     if (parsed.success && parsed.data.id === id) {
       result[id] = parsed.data;
@@ -962,7 +962,7 @@ function normalizeProfileHistory(
   const history: Record<string, StyleProfile[]> = {};
   if (raw && typeof raw === "object" && !Array.isArray(raw)) {
     Object.entries(raw).forEach(([profileId, snapshots]) => {
-      const idResult = z.string().uuid().safeParse(profileId);
+      const idResult = z.string().guid().safeParse(profileId);
       if (!idResult.success || !Array.isArray(snapshots)) {
         return;
       }

@@ -82,10 +82,10 @@ export const ResolvedPolicySchema = z.object({
   editorial: EditorialPolicySchema,
   rules: z.array(GovernanceRuleSchema),
   provenance: z.object({
-    profileId: z.string().uuid(),
+    profileId: z.string().guid(),
     profileRevision: z.number().int().positive(),
     profileUpdatedAt: z.string().datetime(),
-    governanceId: z.string().uuid(),
+    governanceId: z.string().guid(),
     governanceVersion: z.number().int().positive(),
     governanceCreatedAt: z.string().datetime(),
   }),

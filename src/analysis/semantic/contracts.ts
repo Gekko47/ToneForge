@@ -262,7 +262,7 @@ export type AlignmentTarget = z.infer<typeof AlignmentTargetSchema>;
 export const SemanticReviewRequestSchema = z.object({
   selectedText: z.string().min(1).max(MAX_REVIEW_SELECTION_CHARS),
   selectionAnchor: SemanticSelectionAnchorSchema,
-  profile: z.object({ id: z.string().uuid(), revision: z.number().int().positive() }),
+  profile: z.object({ id: z.string().guid(), revision: z.number().int().positive() }),
   semantic: SemanticStyleProfileSchema,
   /**
    * The consent gate, typed as a literal.

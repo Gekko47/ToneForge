@@ -32,7 +32,7 @@ import {
 /** Loose schema for a provider list response. Everything is optional. */
 const ProviderListResponseSchema = z
   .object({
-    data: z.array(z.record(z.unknown())).default([]),
+    data: z.array(z.record(z.string(), z.unknown())).default([]),
   })
   .passthrough();
 

@@ -47,13 +47,13 @@ import { CURRENT_STATE_VERSION, migrate } from "./migration";
 const StateSchema = z.object({
   version: z.number().int().nonnegative().default(CURRENT_STATE_VERSION),
   /** v18. Every profile, whichever halves it holds: style, tone or both. */
-  profileRecords: z.record(z.string().uuid(), ProfileRecordSchema).default({}),
-  activeProfileId: z.string().uuid().nullable().default(null),
-  governanceProfiles: z.record(z.string().uuid(), GovernanceProfileSchema).default({}),
-  governanceHistory: z.record(z.string().uuid(), z.array(GovernanceProfileSchema)).default({}),
-  activeGovernanceProfileId: z.string().uuid().nullable().default(null),
+  profileRecords: z.record(z.string().guid(), ProfileRecordSchema).default({}),
+  activeProfileId: z.string().guid().nullable().default(null),
+  governanceProfiles: z.record(z.string().guid(), GovernanceProfileSchema).default({}),
+  governanceHistory: z.record(z.string().guid(), z.array(GovernanceProfileSchema)).default({}),
+  activeGovernanceProfileId: z.string().guid().nullable().default(null),
   /** Changes of protection not in use yet, by profile. */
-  protectionDrafts: z.record(z.string().uuid(), StoredPolicyDraftSchema).optional(),
+  protectionDrafts: z.record(z.string().guid(), StoredPolicyDraftSchema).optional(),
   /**
    * Findings the user chose to ignore, keyed by fingerprint.
    *
@@ -104,7 +104,7 @@ const StateSchema = z.object({
    * Keyed by uuid so a profile revision can cite the exact evidence it was
    * learned from, the way a `ChangePlan` cites a profile revision.
    */
-  semanticSampleEvidence: z.record(z.string().uuid(), SemanticSampleEvidenceSchema).default({}),
+  semanticSampleEvidence: z.record(z.string().guid(), SemanticSampleEvidenceSchema).default({}),
   /**
    * v14. What became of each completed semantic review, newest last.
    *
@@ -168,7 +168,7 @@ const StateSchema = z.object({
        */
       decisionFallbackPolicy: DecisionFallbackPolicySchema.default("unresolved"),
     })
-    .default({}),
+    .prefault({}),
   /**
    * v15. LLM role bindings: which connection and model serve the general LLM
    * (semantic review + consistency extraction) and the consistency decision LLM

@@ -56,7 +56,7 @@ export const ConsistencyCandidateSchema = z.object({
       sharedProgrammeIds: z.array(z.string().trim()).default([]),
       sharedMetricIds: z.array(z.string().trim()).default([]),
     })
-    .default({}),
+    .prefault({}),
   /** The evidence anchors of the retrieved claims, for provenance. */
   evidenceIds: z.array(z.string().trim().min(1)).default([]),
   state: z

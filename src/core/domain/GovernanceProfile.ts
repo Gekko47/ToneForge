@@ -1,11 +1,11 @@
 /**
  * GovernanceProfile — policy envelope wrapping StyleProfile plus
  * rule sets, scope, protection, editorial, and provenance.
- *
  * Boundary rule: core/domain must not import from `word`, `ai`, or `ui`.
  */
 
 import { z } from "zod";
+import { partialWithoutDefaults } from "./partialWithoutDefaults";
 import { v4 as uuidv4 } from "uuid";
 import { StyleProfileSchema, type StyleProfile } from "./StyleProfile";
 import {
@@ -176,22 +176,22 @@ export type EditorialOverrideField = (typeof EDITORIAL_OVERRIDE_FIELDS)[number];
  * meaning of the policy on its own.
  */
 export const EditorialPolicySchema = z.object({
-  tone: ToneProfileSchema.partial().default({}),
-  voice: VoiceProfileSchema.partial().default({}),
-  formality: FormalityProfileSchema.partial().default({}),
-  register: RegisterProfileSchema.partial().default({}),
-  assertionStyle: AssertionStyleProfileSchema.partial().default({}),
-  qualificationStyle: QualificationProfileSchema.partial().default({}),
-  evidenceFraming: EvidenceFramingProfileSchema.partial().default({}),
-  uncertaintyStyle: UncertaintyProfileSchema.partial().default({}),
-  sentenceArchitecture: SentenceArchitectureProfileSchema.partial().default({}),
-  paragraphArchitecture: ParagraphArchitectureProfileSchema.partial().default({}),
+  tone: partialWithoutDefaults(ToneProfileSchema).default({}),
+  voice: partialWithoutDefaults(VoiceProfileSchema).default({}),
+  formality: partialWithoutDefaults(FormalityProfileSchema).default({}),
+  register: partialWithoutDefaults(RegisterProfileSchema).default({}),
+  assertionStyle: partialWithoutDefaults(AssertionStyleProfileSchema).default({}),
+  qualificationStyle: partialWithoutDefaults(QualificationProfileSchema).default({}),
+  evidenceFraming: partialWithoutDefaults(EvidenceFramingProfileSchema).default({}),
+  uncertaintyStyle: partialWithoutDefaults(UncertaintyProfileSchema).default({}),
+  sentenceArchitecture: partialWithoutDefaults(SentenceArchitectureProfileSchema).default({}),
+  paragraphArchitecture: partialWithoutDefaults(ParagraphArchitectureProfileSchema).default({}),
   transitions: TransitionProfileSchema.optional(),
-  agency: AgencyProfileSchema.partial().default({}),
-  technicality: TechnicalityProfileSchema.partial().default({}),
+  agency: partialWithoutDefaults(AgencyProfileSchema).default({}),
+  technicality: partialWithoutDefaults(TechnicalityProfileSchema).default({}),
   rhetoricalStyle: RhetoricalStyleProfileSchema.optional(),
-  conclusionStyle: ConclusionStyleProfileSchema.partial().default({}),
-  lexicalPreferences: LexicalSemanticProfileSchema.partial().default({}),
+  conclusionStyle: partialWithoutDefaults(ConclusionStyleProfileSchema).default({}),
+  lexicalPreferences: partialWithoutDefaults(LexicalSemanticProfileSchema).default({}),
   /**
    * The dimensions the author pinned on purpose.
    *
@@ -434,7 +434,7 @@ export const GOVERNANCE_RULE_SOURCES = [
 ] as const;
 
 export const GovernanceRuleSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   description: z.string().trim().min(1),
   scope: z.enum(["typography", "houseStyle", "formatting", "semantic", "protection"]),
   /**
@@ -494,7 +494,7 @@ export function scopeForSource(source: GovernanceRule["source"]): GovernanceRule
 export type GovernanceRule = z.infer<typeof GovernanceRuleSchema>;
 
 export const GovernanceProfileSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   version: z.number().int().positive().default(1),
   savedAt: z.string().datetime().optional(),
   style: StyleProfileSchema,
@@ -507,14 +507,14 @@ export const GovernanceProfileSchema = z.object({
    * migration is needed, and nothing is lost that a rule was reading, because no
    * rule was.
    */
-  scope: ScopePolicySchema.default({}),
-  protection: ProtectionPolicySchema.default({}),
-  editorial: StoredEditorialPolicySchema.default({}),
+  scope: ScopePolicySchema.prefault({}),
+  protection: ProtectionPolicySchema.prefault({}),
+  editorial: StoredEditorialPolicySchema.prefault({}),
   provenance: z.object({
     createdAt: z.string().datetime(),
     createdBy: z.string().trim().min(1),
-    sourceTemplateId: z.string().uuid().optional(),
-    lineage: z.array(z.string().uuid()).default([]),
+    sourceTemplateId: z.string().guid().optional(),
+    lineage: z.array(z.string().guid()).default([]),
   }),
 });
 

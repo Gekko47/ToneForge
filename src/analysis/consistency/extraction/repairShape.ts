@@ -5,20 +5,20 @@
  * belongs. The schema itself says what was expected at each place, so nothing is guessed: a
  * value that could mean more than one thing is left as it is, and the claim is refused.
  */
-import { z } from "zod";
+import type { z } from "zod";
 
 /** Mending one place can show another beneath it. */
 const MOST_PASSES = 4;
 const PLAIN_NUMBER = /^-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/;
 
-type Path = readonly (string | number)[];
+type Path = readonly PropertyKey[];
 const NOTHING = Symbol("nothing plain to write");
 
 function valueAt(root: unknown, path: Path): unknown {
   return path.reduce<unknown>(
     (value, key) =>
       value !== null && typeof value === "object"
-        ? (value as Record<string | number, unknown>)[key]
+        ? (value as Record<PropertyKey, unknown>)[key]
         : undefined,
     root,
   );
@@ -30,19 +30,19 @@ function withValue(root: unknown, path: Path, next: unknown): unknown {
   if (Array.isArray(root)) {
     return root.map((item, index) => (index === key ? withValue(item, rest, next) : item));
   }
-  const record = root as Record<string | number, unknown>;
+  const record = root as Record<PropertyKey, unknown>;
   return { ...record, [key]: withValue(record[key], rest, next) };
 }
 
 const spelling = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 function mended(issue: z.ZodIssue, value: unknown): unknown {
-  if (issue.code === z.ZodIssueCode.invalid_enum_value) {
+  if (issue.code === "invalid_value") {
     if (typeof value !== "string") return NOTHING;
-    const same = issue.options.filter((option) => spelling(String(option)) === spelling(value));
+    const same = issue.values.filter((option) => spelling(String(option)) === spelling(value));
     return same.length === 1 ? same[0] : NOTHING;
   }
-  if (issue.code !== z.ZodIssueCode.invalid_type || value === undefined) return NOTHING;
+  if (issue.code !== "invalid_type" || value === undefined) return NOTHING;
   if (issue.expected === "number" && typeof value === "string") {
     const text = value.trim();
     return PLAIN_NUMBER.test(text) ? Number(text.replaceAll(",", "")) : NOTHING;
@@ -57,7 +57,7 @@ function mended(issue: z.ZodIssue, value: unknown): unknown {
 export function readForgivingly<Schema extends z.ZodTypeAny>(
   schema: Schema,
   value: unknown,
-): z.SafeParseReturnType<z.input<Schema>, z.output<Schema>> {
+): z.ZodSafeParseResult<z.output<Schema>> {
   const read = (current: unknown, passes: number): ReturnType<Schema["safeParse"]> => {
     const parsed = schema.safeParse(current) as ReturnType<Schema["safeParse"]>;
     if (parsed.success || passes === 0) return parsed;
@@ -67,5 +67,5 @@ export function readForgivingly<Schema extends z.ZodTypeAny>(
     }, current);
     return next === current ? parsed : read(next, passes - 1);
   };
-  return read(value, MOST_PASSES);
+  return read(value, MOST_PASSES) as z.ZodSafeParseResult<z.output<Schema>>;
 }
