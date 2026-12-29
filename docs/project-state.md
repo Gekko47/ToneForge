@@ -116,6 +116,9 @@ supersede the canonical status table in [`ROADMAP.md`](../ROADMAP.md).
   in one desktop Word build, with live OpenRouter models, exercised Style, Tone,
   Substance, Selection, apply and Take back; it closes no host gate and calibrates
   no engine. The updated workflows have not run on GitHub.
+- **2026-12-29 — Two more model replies are read.** The live run showed claims
+  dropped because the model gave a date's `coarse` in words, or `quantum.amount`
+  as an object. `repairShape.ts` now reads both.
 
 - **2026-10-12 — React 19 and the `listItem` acquisition fix.** `react`/`react-dom`
   upgraded 18.3.1 → 19.3.0, with `@types/react`/`@types/react-dom` → 19.3.0,

@@ -36,6 +36,14 @@ function withValue(root: unknown, path: Path, next: unknown): unknown {
 
 const spelling = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 
+const COARSENESS: ReadonlyMap<string, boolean> = new Map([
+  ["true", true],
+  ["month", true],
+  ["year", true],
+  ["false", false],
+  ["day", false],
+]);
+
 function mended(issue: z.ZodIssue, value: unknown): unknown {
   if (issue.code === "invalid_value") {
     if (typeof value !== "string") return NOTHING;
@@ -46,6 +54,18 @@ function mended(issue: z.ZodIssue, value: unknown): unknown {
   if (issue.expected === "number" && typeof value === "string") {
     const text = value.trim();
     return PLAIN_NUMBER.test(text) ? Number(text.replaceAll(",", "")) : NOTHING;
+  }
+  // `coarse` asks whether a date is coarse; a model may answer with how coarse.
+  if (issue.expected === "boolean" && typeof value === "string") {
+    return COARSENESS.get(spelling(value)) ?? NOTHING;
+  }
+  // A figure written the way `values` are: { raw, normalized }.
+  if (issue.expected === "number" && value !== null && typeof value === "object") {
+    const { normalized } = value as { normalized?: unknown };
+    if (typeof normalized === "number") return normalized;
+    return typeof normalized === "string" && PLAIN_NUMBER.test(normalized.trim())
+      ? Number(normalized.trim().replaceAll(",", ""))
+      : NOTHING;
   }
   if (issue.expected === "string" && typeof value === "number") return String(value);
   if (issue.expected === "array") return [value];
