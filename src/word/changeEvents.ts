@@ -12,6 +12,7 @@
 import { runInWord } from "../shared/office/officeHelpers";
 import { supportsRequirementSet } from "../shared/office/requirements";
 import { describeError, logger } from "../shared/utils/logger";
+import { noteChange } from "../shared/utils/stepTimer";
 
 const CURSOR_MOVED = "documentSelectionChanged";
 
@@ -32,8 +33,12 @@ interface ParagraphEvents {
 
 /** Start listening. Returns the function that stops it. */
 export function listenForChanges(onEvent: () => void): () => void {
-  const stopCursor = listenForCursor(onEvent);
-  const stopParagraphs = listenForParagraphs(onEvent);
+  const heard = (): void => {
+    noteChange();
+    onEvent();
+  };
+  const stopCursor = listenForCursor(heard);
+  const stopParagraphs = listenForParagraphs(heard);
   return () => {
     stopCursor();
     stopParagraphs();

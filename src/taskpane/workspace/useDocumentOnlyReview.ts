@@ -17,6 +17,7 @@ import {
 import { resolveResolvedPolicy, type ResolvedPolicy } from "../../core/domain/ResolvedPolicy";
 import type { StyleProfile } from "../../core/domain/StyleProfile";
 import { loadState } from "../../core/state/persistence";
+import { timed } from "../../shared/utils/stepTimer";
 import {
   selectActiveProfile,
   selectActiveRecord,
@@ -216,7 +217,7 @@ function useDeterministicReview(
     const shown = reportRef.current;
     if (shown === null) return;
     try {
-      const snapshot = await getStructuredSnapshot();
+      const snapshot = await timed("4 read to confirm change", () => getStructuredSnapshot());
       if (snapshot.contentHash !== shown.documentIdentity.contentHash) await rescan();
     } catch {
       // The document is not readable right now; keep what is shown.

@@ -4,6 +4,7 @@ import type { DeterministicFinding } from "../../analysis/deterministic/contract
 import type { DeterministicReviewReport } from "../../analysis/deterministic/contracts";
 import type { GovernanceProfile } from "../../core/domain/GovernanceProfile";
 import type { Finding } from "../../core/domain/Finding";
+import { markStep } from "../../shared/utils/stepTimer";
 import { occurrenceKey } from "../occurrenceIdentity";
 import { goToPassage } from "./goToPassage";
 import { DISMISSED, SKIPPED, messageOf, type ReportOutcome } from "./outcome";
@@ -194,6 +195,8 @@ export function useStyleQueue(options: StyleQueueOptions): StyleQueue {
     });
     dispatchRef.current = presenter.onResolution;
     store.setItems("style", presenter.items);
+    // After the list has rendered.
+    setTimeout(() => markStep("9 findings shown", { findings: presenter.items.length }), 0);
   }, [report, store, place, canUpdateProfile, write]);
 
   const dispatch = useCallback<StyleQueue["dispatch"]>(

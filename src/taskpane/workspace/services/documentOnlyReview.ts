@@ -18,6 +18,7 @@ import {
   type DeterministicReviewReport,
 } from "../../../analysis/deterministic/deterministicReviewEngine";
 import type { ResolvedPolicy } from "../../../core/domain/ResolvedPolicy";
+import { markStep, timed } from "../../../shared/utils/stepTimer";
 
 export type { DeterministicReviewReport };
 
@@ -63,19 +64,24 @@ async function runScan({
   signal,
 }: DeterministicScan): Promise<DeterministicReviewReport> {
   throwIfAborted(signal);
-  const capabilities = await probeWordCapabilities();
+  const capabilities = await timed("6 capability test", probeWordCapabilities);
   throwIfAborted(signal);
-  const context = await acquireAnalysisContext({
-    profile: resolvedPolicy.profile,
-    policy: resolvedPolicy.governance,
-    capabilities: toAnalysisCapabilities(capabilities),
-  });
+  const context = await timed("7 full read", () =>
+    acquireAnalysisContext({
+      profile: resolvedPolicy.profile,
+      policy: resolvedPolicy.governance,
+      capabilities: toAnalysisCapabilities(capabilities),
+    }),
+  );
+  markStep("7 document size", { characters: context.text.length });
   throwIfAborted(signal);
-  const report = await runDeterministicReview({
-    context,
-    resolvedPolicy,
-    ...(ruleFilter === undefined ? {} : { ruleFilter }),
-  });
+  const report = await timed("8 style checks", () =>
+    runDeterministicReview({
+      context,
+      resolvedPolicy,
+      ...(ruleFilter === undefined ? {} : { ruleFilter }),
+    }),
+  );
   throwIfAborted(signal);
   return report;
 }
