@@ -142,7 +142,7 @@ preserved for traceability. The key current decisions are:
   reviewed-plan path reports per-change application and verification separately.
   Text plans use fresh per-change, location-bound readback: reviewed-character
   changes are checked against the exact expected post-state (or a bounded
-  neighbourhood), raw changes against the raw coordinate space, and paragraph
+  neighbourhood), raw changes in that same view once placed there (ADR-0175), and paragraph
   changes by resolving the target paragraph identity; a change whose post-state
   cannot be proven, an unmodeled text-altering change, a duplicate identifier, or
   a host without the accept-all `getReviewedText` view is reported unverified.
@@ -8063,8 +8063,8 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
 
 ## ADR-0175 — A paragraph's node text is read in the same view as its offsets
 
-- **Status**: Accepted (2026-12-25). Exercised by an agent on one desktop Word
-  build; no host gate is closed.
+- **Status**: Accepted (2026-12-25). Amended 2026-12-29 (decisions 4 to 6). Exercised by an agent
+  on one desktop Word build; no host gate is closed.
 - **Context**: In real Word, `Paragraph.text` still includes text a tracked revision marked as
   deleted, while a node's `sourceRange` offsets are accept-all offsets. The variant tally checks
   that both slices agree, so every word after a deletion in that paragraph was dropped on rescan:
@@ -8077,13 +8077,31 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
      text stay raw, because they are compared with live `Paragraph.text`.
   3. The host's own text is kept when the two views match, when the offsets cannot place the
      paragraph, and when the slice is not a whole paragraph made only by deleting from that text.
+  4. _(2026-12-29)_ A whole-paragraph change is read back from the node's accept-all text, not from
+     `FormattingSnapshot`. Raw text holds the new words and the words just deleted, so every correct
+     rewrite was reported as not matching. A paragraph kept raw by point 3 still does not match.
+  5. _(2026-12-29)_ `Body.getReviewedText("Current")` itself keeps a deletion when only inserted text
+     comes before it in the whole body, so a rewritten first paragraph read as new text and then old.
+     [`withOpeningDeletion`](../src/word/acceptAllText.ts) removes that one run, and only when Word's
+     list of revisions names it and the characters at each listed place are the listed text.
+     `Paragraph.getReviewedText` has the same fault for every paragraph and is not used.
+  6. _(2026-12-29)_ A change to part of a paragraph is held in Word's positions. For readback,
+     [`toAcceptAllChange`](../src/reformat/selectionReadback.ts) places it in the accept-all text as it was
+     before the write, and the exact comparison is made there, not in raw text. A place that does not
+     hold exactly the approved words is refused and the change stays unverified.
 - **Consequences**:
   - Positive: words after a tracked deletion are examined, at offsets that slice to them.
+  - Each read of the body asks Word for its revisions, which is one more request, or two when the
+    first revision is an insertion.
   - **Not covered**: where a deletion takes a paragraph mark with it, the offset walk can still
     misplace the next paragraph. Its raw text is kept, so its findings are still dropped.
 - **Evidence**:
-  [`tests/unit/word/analysisAcquisitionRevisedText.test.ts`](../tests/unit/word/analysisAcquisitionRevisedText.test.ts).
-  Its host double is not Word evidence (ADR-0051).
+  [`tests/unit/word/analysisAcquisitionRevisedText.test.ts`](../tests/unit/word/analysisAcquisitionRevisedText.test.ts),
+  [`tests/integration/paragraphReadback.test.ts`](../tests/integration/paragraphReadback.test.ts),
+  [`tests/integration/partialSelectionReadback.test.ts`](../tests/integration/partialSelectionReadback.test.ts) and
+  [`tests/unit/word/acceptAllText.test.ts`](../tests/unit/word/acceptAllText.test.ts).
+  Their host doubles are not Word evidence (ADR-0051); the live run is in
+  [`docs/manual-verification.md`](manual-verification.md#rewrite-readback--2026-12-29).
 
 ## ADR-0176 — A curly quote's direction is read from context, not by alternating
 

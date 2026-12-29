@@ -81,7 +81,7 @@ export type SemanticSampleSource = z.infer<typeof SemanticSampleSourceSchema>;
  * turn the profile's provenance into a second copy of the user's writing.
  */
 export const SemanticSampleEvidenceSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   source: SemanticSampleSourceSchema,
   /** Present only for a `.txt` import; the file's name, never its path. */
   filename: z.string().trim().min(1).max(255).optional(),
@@ -178,9 +178,9 @@ export type SemanticReviewState = z.infer<typeof SemanticReviewStateSchema>;
  * both are already here.
  */
 export const SemanticReviewSessionSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   /** The profile the review reasoned from. A different revision invalidates it. */
-  profileId: z.string().uuid(),
+  profileId: z.string().guid(),
   profileRevision: z.number().int().positive(),
   selection: SemanticSelectionAnchorSchema,
   provider: z.string().trim().min(1),
@@ -206,8 +206,8 @@ export type SemanticReviewSession = z.infer<typeof SemanticReviewSessionSchema>;
  * three rows would imply three reviews happened.
  */
 export const SemanticReviewOutcomeSchema = z.object({
-  sessionId: z.string().uuid(),
-  profileId: z.string().uuid(),
+  sessionId: z.string().guid(),
+  profileId: z.string().guid(),
   profileRevision: z.number().int().positive(),
   outcome: z.enum(["applied", "kept_original", "regenerated", "refused"]),
   at: z.string().datetime(),

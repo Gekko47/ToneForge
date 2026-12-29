@@ -233,7 +233,7 @@ export const DeterministicFindingMetadataSchema = z.object({
 export type DeterministicFindingMetadata = z.infer<typeof DeterministicFindingMetadataSchema>;
 
 export const FindingBaseSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   kind: FindingKindSchema,
   category: z.string().trim().min(1),
   range: RangeSchema,
@@ -331,7 +331,7 @@ export const FindingSchema = FindingBaseSchema.superRefine(refineFindingTarget);
  */
 export const IgnoredFindingSchema = z.object({
   fingerprint: z.string().trim().min(1),
-  findingId: z.string().uuid(),
+  findingId: z.string().guid(),
   category: z.string().trim().min(1),
   message: z.string().trim().min(1),
   range: RangeSchema,
@@ -374,7 +374,7 @@ export type IgnoredFinding = z.infer<typeof IgnoredFindingSchema>;
 export const ReviewedFindingSchema = z.object({
   /** `reviewIdentity` of the finding the user reviewed. Exact by design. */
   identity: z.string().trim().min(1),
-  findingId: z.string().uuid(),
+  findingId: z.string().guid(),
   category: z.string().trim().min(1),
   range: RangeSchema,
   nodeIds: z.array(z.string().trim().min(1)).default([]),
@@ -387,7 +387,7 @@ export const ReviewedFindingSchema = z.object({
    * lets the pane say "reviewed, and there is nothing to apply" instead of
    * treating the finding as unreviewed and asking again.
    */
-  changeId: z.string().uuid().nullable().default(null),
+  changeId: z.string().guid().nullable().default(null),
   /** Why no change was admitted, when none was. The engine's own words. */
   noChangeReason: z.string().trim().min(1).nullable().default(null),
 });

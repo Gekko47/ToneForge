@@ -15,7 +15,7 @@
  * be a performance defect that looks like a feature.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import {
   isWatchingDocumentSelection,
   stopWatchingDocumentSelection,
@@ -40,7 +40,7 @@ const SUCCEEDED = { status: 0 };
 const FAILED = { status: 1 };
 
 /** A callback-style add that reports success, matching the real API. */
-function succeedsOnAdd(): ReturnType<typeof vi.fn> {
+function succeedsOnAdd(): Mock<NonNullable<FakeContext["addHandlerAsync"]>> {
   return vi.fn(
     (
       _eventType: string,
@@ -53,7 +53,7 @@ function succeedsOnAdd(): ReturnType<typeof vi.fn> {
 }
 
 /** A callback-style remove that reports success, matching the real API. */
-function succeedsOnRemove(): ReturnType<typeof vi.fn> {
+function succeedsOnRemove(): Mock<NonNullable<FakeContext["removeHandlerAsync"]>> {
   return vi.fn(
     (
       _eventType: string,

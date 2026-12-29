@@ -110,7 +110,7 @@ export const CoverageItemSchema = z.object({
 export type CoverageItem = z.infer<typeof CoverageItemSchema>;
 
 export const CoverageReportSchema = z.object({
-  runId: z.string().uuid(),
+  runId: z.string().guid(),
   counts: z.array(CoverageItemSchema),
   processedCharacterCount: z.number().int().nonnegative(),
   revisedCharacterCount: z.number().int().nonnegative(),

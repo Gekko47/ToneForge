@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type { z } from "zod";
+import { z } from "zod";
 
 import {
   appendSemanticOutcome,
@@ -52,18 +52,19 @@ function evidence(overrides: Partial<SemanticSampleEvidence> = {}): SemanticSamp
 }
 
 /** Every leaf reachable from a schema, as dotted paths. */
-function leafPaths(schema: z.ZodTypeAny, prefix = ""): string[] {
-  const inner = (schema as unknown as { _def: { innerType?: z.ZodTypeAny; typeName?: string } })
-    ._def;
-  if (inner?.typeName === "ZodObject" || inner?.typeName === "ZodRecord") {
-    const shape = (schema as unknown as { shape?: z.ZodRawShape }).shape;
-    if (shape) {
-      return Object.entries(shape).flatMap(([key, value]) =>
-        leafPaths(value as z.ZodTypeAny, prefix === "" ? key : `${prefix}.${key}`),
-      );
-    }
+function leafPaths(schema: z.ZodType, prefix = ""): string[] {
+  if (schema instanceof z.ZodObject) {
+    return Object.entries(schema.shape as Record<string, z.ZodType>).flatMap(([key, value]) =>
+      leafPaths(value, prefix === "" ? key : `${prefix}.${key}`),
+    );
   }
-  if (inner?.innerType) return leafPaths(inner.innerType, prefix);
+  if (
+    schema instanceof z.ZodOptional ||
+    schema instanceof z.ZodDefault ||
+    schema instanceof z.ZodNullable
+  ) {
+    return leafPaths(schema.unwrap() as z.ZodType, prefix);
+  }
   return [prefix];
 }
 

@@ -121,9 +121,9 @@ export const ToneReportSchema = z
     expectedTone: z.array(z.string().trim().min(1)).default([]),
     observedTone: z.array(z.string().trim().min(1)).default([]),
     sections: z.array(ToneReportSectionSchema).default([]),
-    coverage: ToneCoverageSchema.default({}),
+    coverage: ToneCoverageSchema.prefault({}),
     issues: z.array(ToneIssueSchema).default([]),
-    summary: ToneReportSummarySchema.default({}),
+    summary: ToneReportSummarySchema.prefault({}),
     limits: ToneReportLimitsSchema.default({}),
     timingsMs: z.record(z.string(), z.number().nonnegative()).default({}),
   })

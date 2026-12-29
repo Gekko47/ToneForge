@@ -37,7 +37,7 @@ export function storedProtectionDrafts(stored: unknown): {
   if (stored === null || typeof stored !== "object" || Array.isArray(stored)) return {};
   const drafts = Object.entries(stored).flatMap(([id, value]) => {
     const draft = StoredPolicyDraftSchema.safeParse(value);
-    return z.string().uuid().safeParse(id).success && draft.success ? [[id, draft.data]] : [];
+    return z.string().guid().safeParse(id).success && draft.success ? [[id, draft.data]] : [];
   });
   return { protectionDrafts: Object.fromEntries(drafts) as Record<string, StoredPolicyDraft> };
 }

@@ -104,6 +104,25 @@ supersede the canonical status table in [`ROADMAP.md`](../ROADMAP.md).
 
 ## Remediation history
 
+- **2026-12-29 — Dependencies to their latest releases.** Includes Zod 3 → 4,
+  Vitest 2 → 5, jsdom 27 → 31, webpack-cli 5 → 8, webpack-dev-server 5 → 6,
+  dotenv 16 → 18 and the GitHub Actions majors. TypeScript is held at 6.0.3 and
+  `ts-loader` at 9: `typescript-eslint` supports TypeScript below 6.1 only, and
+  five test files use the compiler API that 7 no longer exports. Zod 4 changes
+  that needed code: `.partial()` keeps defaults (`partialWithoutDefaults`),
+  `.default()` no longer parses its value (`.prefault()`), a `z.unknown()` key
+  is required unless marked optional, and the secret-field guard reads the new
+  schema classes. `npm audit` findings fell from 49 to 14. An agent run
+  in one desktop Word build, with live OpenRouter models, exercised Style, Tone,
+  Substance, Selection, apply and Take back; it closes no host gate and calibrates
+  no engine. The updated workflows have not run on GitHub.
+- **2026-12-29 — Two more model replies are read.** The live run showed claims
+  dropped because the model gave a date's `coarse` in words, or `quantum.amount`
+  as an object. `repairShape.ts` now reads both.
+- **2026-12-29 — A correct rewrite is confirmed.** The live run also showed a
+  whole-paragraph rewrite applied but reported as a readback mismatch. Readback
+  now uses the accept-all text (ADR-0175, decisions 4 to 6).
+
 - **2026-10-12 — React 19 and the `listItem` acquisition fix.** `react`/`react-dom`
   upgraded 18.3.1 → 19.3.0, with `@types/react`/`@types/react-dom` → 19.3.0,
   `@testing-library/react` → 16.3.3, and `react-error-boundary` → 6.1.6; the dead

@@ -179,20 +179,20 @@ export type ChangeSource = z.infer<typeof ChangeSourceSchema>;
 
 export const ChangeSchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.string().guid(),
     type: ChangeTypeSchema,
     range: ChangeRangeSchema,
     payload: z.record(z.string(), z.unknown()),
     rationale: z.string().trim().optional(),
     reversible: z.boolean().optional(),
     suggestedChangeId: z.string().optional(),
-    findingId: z.string().uuid().optional(),
+    findingId: z.string().guid().optional(),
     ruleId: z.string().trim().min(1).optional(),
     source: ChangeSourceSchema.optional(),
     risk: z.enum(["none", "low", "medium", "high"]).optional(),
     approvalRequired: z.boolean().optional(),
     approvalState: z.enum(["notRequired", "pending", "approved", "rejected"]).optional(),
-    dependsOn: z.array(z.string().uuid()).optional(),
+    dependsOn: z.array(z.string().guid()).optional(),
     precondition: ChangePreconditionSchema.optional(),
     /** The author chose to replace a stated value; see `mayReplaceNumber`. */
     replacesValue: z.boolean().optional(),

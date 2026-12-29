@@ -20,7 +20,7 @@ export const ChatCompletionsResponseSchema = z.object({
           content: z.string().nullish(),
         }),
         /** Read for one known value and never a reason to refuse the answer. */
-        finish_reason: z.unknown(),
+        finish_reason: z.unknown().optional(),
       })
       // A model can spend its whole allowance thinking. That reply was cut off, not malformed.
       .refine(
@@ -39,7 +39,7 @@ export const ChatCompletionsResponseSchema = z.object({
 
 /** OpenRouter's decisions envelope. Each answer is checked where its question is known. */
 export const DecisionsResponseSchema = z.object({
-  answers: z.record(z.unknown()),
+  answers: z.record(z.string(), z.unknown()),
   model: z.string().nullish(),
   usage: z
     .object({
@@ -66,7 +66,7 @@ const AnthropicContentBlockSchema = z
 
 export const AnthropicResponseSchema = z.object({
   content: z.array(AnthropicContentBlockSchema),
-  stop_reason: z.unknown(),
+  stop_reason: z.unknown().optional(),
   model: z.string().nullish(),
   usage: z
     .object({
@@ -87,12 +87,12 @@ export function invalidProviderResponse(provider: string, retryable = false): Ll
 }
 
 const FailedReplySchema = z.object({
-  error: z.object({ code: z.unknown() }).passthrough().nullish().catch(null),
+  error: z.object({ code: z.unknown().optional() }).passthrough().nullish().catch(null),
   choices: z
     .array(
       z.object({
-        error: z.object({ code: z.unknown() }).passthrough().nullish().catch(null),
-        finish_reason: z.unknown(),
+        error: z.object({ code: z.unknown().optional() }).passthrough().nullish().catch(null),
+        finish_reason: z.unknown().optional(),
       }),
     )
     .nullish()

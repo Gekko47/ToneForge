@@ -7,7 +7,7 @@
  * modelled. Neither is evidence about real Word.
  */
 
-import { vi, type Mock } from "vitest";
+import { vi } from "vitest";
 
 /**
  * Under `inclusive`, equal bounds cover one character, so a one-character target
@@ -39,7 +39,7 @@ export function textForBounds(text: string, bounds: Bounds, convention: EndConve
 }
 
 /** Make an existing range mock serve `text` from the last bounds its `set` received. */
-export function serveRangeText<T extends { set: Mock }>(
+export function serveRangeText<T extends { set: ReturnType<typeof vi.fn> }>(
   range: T,
   body: () => string,
   convention: EndConvention = "inclusive",

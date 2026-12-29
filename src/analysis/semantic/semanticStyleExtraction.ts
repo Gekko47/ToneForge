@@ -28,6 +28,7 @@
  */
 
 import { z } from "zod";
+import { partialWithoutDefaults } from "@/core/domain/partialWithoutDefaults";
 
 import {
   AgencyProfileSchema,
@@ -74,22 +75,22 @@ import { extractProtectedFacts, findFactsPresentIn } from "./protectedFacts";
  * is what prevents it. A response that answers every group with defaults is
  * still caught, by `isDefaultSemanticStyle`.
  */
-const REQUIRED_TONE = ToneProfileSchema.partial();
-const REQUIRED_VOICE = VoiceProfileSchema.partial();
-const REQUIRED_FORMALITY = FormalityProfileSchema.partial();
-const REQUIRED_REGISTER = RegisterProfileSchema.partial();
-const REQUIRED_ASSERTION = AssertionStyleProfileSchema.partial();
-const REQUIRED_QUALIFICATION = QualificationProfileSchema.partial();
-const REQUIRED_EVIDENCE = EvidenceFramingProfileSchema.partial();
-const REQUIRED_UNCERTAINTY = UncertaintyProfileSchema.partial();
-const REQUIRED_SENTENCE = SentenceArchitectureProfileSchema.partial();
-const REQUIRED_PARAGRAPH = ParagraphArchitectureProfileSchema.partial();
+const REQUIRED_TONE = partialWithoutDefaults(ToneProfileSchema);
+const REQUIRED_VOICE = partialWithoutDefaults(VoiceProfileSchema);
+const REQUIRED_FORMALITY = partialWithoutDefaults(FormalityProfileSchema);
+const REQUIRED_REGISTER = partialWithoutDefaults(RegisterProfileSchema);
+const REQUIRED_ASSERTION = partialWithoutDefaults(AssertionStyleProfileSchema);
+const REQUIRED_QUALIFICATION = partialWithoutDefaults(QualificationProfileSchema);
+const REQUIRED_EVIDENCE = partialWithoutDefaults(EvidenceFramingProfileSchema);
+const REQUIRED_UNCERTAINTY = partialWithoutDefaults(UncertaintyProfileSchema);
+const REQUIRED_SENTENCE = partialWithoutDefaults(SentenceArchitectureProfileSchema);
+const REQUIRED_PARAGRAPH = partialWithoutDefaults(ParagraphArchitectureProfileSchema);
 const REQUIRED_TRANSITIONS = TransitionProfileSchema;
-const REQUIRED_AGENCY = AgencyProfileSchema.partial();
-const REQUIRED_TECHNICALITY = TechnicalityProfileSchema.partial();
+const REQUIRED_AGENCY = partialWithoutDefaults(AgencyProfileSchema);
+const REQUIRED_TECHNICALITY = partialWithoutDefaults(TechnicalityProfileSchema);
 const REQUIRED_RHETORICAL = RhetoricalStyleProfileSchema;
-const REQUIRED_CONCLUSION = ConclusionStyleProfileSchema.partial();
-const REQUIRED_LEXICAL = LexicalSemanticProfileSchema.partial();
+const REQUIRED_CONCLUSION = partialWithoutDefaults(ConclusionStyleProfileSchema);
+const REQUIRED_LEXICAL = partialWithoutDefaults(LexicalSemanticProfileSchema);
 
 export const SemanticStyleExtractionSchema = z.object({
   tone: REQUIRED_TONE,

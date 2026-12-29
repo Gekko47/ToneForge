@@ -32,6 +32,7 @@ Known causes in this codebase, worth checking first:
 | A quote is replaced with the wrong direction         | `src/shared/utils/quoteDirection.ts`                                                                               |
 | A finding sits on a table cell boundary              | `src/analysis/deterministic/ruleScope.ts`                                                                          |
 | A rescan misses words later in an edited paragraph   | Node text and offsets in different views (`src/word/paragraphView.ts`)                                             |
+| A correct change is reported as not matching         | A raw view that still holds the deleted words (`src/word/acceptAllText.ts`, ADR-0175)                              |
 | A fix is offered and then always refused             | Review and apply disagree: `src/shared/utils/preservation.ts`, `src/reformat/applyGovernance.ts` (ADR-0179)        |
 | A decision, status or skip is lost after an edit     | Item keys that contain text offsets (`src/taskpane/occurrenceIdentity.ts`, `src/taskpane/workspace/queueStore.ts`) |
 | An old result replaces a newer one                   | A missing abort or run-identity check after an `await`                                                             |

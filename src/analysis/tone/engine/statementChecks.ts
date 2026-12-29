@@ -76,7 +76,7 @@ export interface StatementChecks {
 }
 export const NO_STATEMENTS: StatementChecks = { issues: () => [], notRead: 0 };
 
-const Reply = z.record(z.object({ noul: z.number().min(0).max(1) }));
+const Reply = z.record(z.string(), z.object({ noul: z.number().min(0).max(1) }));
 
 async function ask<K extends string>(
   prompt: string,

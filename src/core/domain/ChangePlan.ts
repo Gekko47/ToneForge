@@ -13,7 +13,7 @@ import { FindingSchema, type Finding } from "./Finding";
 
 export const ConflictEntrySchema = z.object({
   message: z.string().trim().min(1),
-  changeIds: z.array(z.string().uuid()),
+  changeIds: z.array(z.string().guid()),
 });
 export type ConflictEntry = z.infer<typeof ConflictEntrySchema>;
 
@@ -32,7 +32,7 @@ export const ChangePlanSchema = z
     schemaVersion: z.union([z.literal(1), z.literal(2)]).optional(),
     /** Governance policy revision captured when the plan was created. */
     governancePolicyRevision: z.number().int().positive().optional(),
-    id: z.string().uuid(),
+    id: z.string().guid(),
     docHash: z.string().trim().min(1),
     baseDocId: z.string().trim().min(1),
     createdAt: z.string().datetime(),
@@ -44,7 +44,7 @@ export const ChangePlanSchema = z
     documentId: z.string().trim().optional(),
     documentVersion: z.string().optional(),
     contentHash: z.string().optional(),
-    profileId: z.string().uuid().optional(),
+    profileId: z.string().guid().optional(),
     /** Revision of the profile this plan was built from; see ProfileRecord. */
     profileRevision: z.number().int().positive().optional(),
     structuralHash: z.string().trim().optional(),

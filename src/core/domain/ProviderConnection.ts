@@ -165,17 +165,18 @@ const KNOWN_SAFE_STRING_FIELDS = new Set([
   "baseOrigin.origin",
 ]);
 
-function findSecretCapableFields(schema: z.ZodTypeAny, path: string, found: string[]): void {
+function findSecretCapableFields(schema: z.ZodType, path: string, found: string[]): void {
   let current = schema;
   while (
     current instanceof z.ZodOptional ||
     current instanceof z.ZodDefault ||
+    current instanceof z.ZodPrefault ||
     current instanceof z.ZodNullable
   ) {
-    current = (current._def as { innerType: z.ZodTypeAny }).innerType;
+    current = current.unwrap() as z.ZodType;
   }
   if (current instanceof z.ZodObject) {
-    for (const [key, child] of Object.entries(current.shape as Record<string, z.ZodTypeAny>)) {
+    for (const [key, child] of Object.entries(current.shape as Record<string, z.ZodType>)) {
       const childPath = path.length > 0 ? `${path}.${key}` : key;
       if (KNOWN_SAFE_STRING_FIELDS.has(childPath) && isPlainStringSchema(child)) continue;
       findSecretCapableFields(child, childPath, found);
@@ -183,7 +184,7 @@ function findSecretCapableFields(schema: z.ZodTypeAny, path: string, found: stri
     return;
   }
   if (current instanceof z.ZodArray) {
-    findSecretCapableFields((current._def as { type: z.ZodTypeAny }).type, `${path}[]`, found);
+    findSecretCapableFields(current.def.element as z.ZodType, `${path}[]`, found);
     return;
   }
   if (schemaCouldHoldSecret(current)) found.push(path);
@@ -195,7 +196,7 @@ function findSecretCapableFields(schema: z.ZodTypeAny, path: string, found: stri
  * new string field fails rather than silently becoming a secret store.
  */
 export function assertProviderConnectionIsSecretFree(
-  schema: z.ZodTypeAny = ProviderConnectionSchema,
+  schema: z.ZodType = ProviderConnectionSchema,
 ): void {
   const found: string[] = [];
   findSecretCapableFields(schema, "", found);

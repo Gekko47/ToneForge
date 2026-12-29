@@ -47,7 +47,7 @@ function readDevCertificate() {
 // .env is loaded only into the development-server Node process. It is never
 // serialized into browser assets; the broker below may use a server-only key.
 const envFile = path.resolve(__dirname, ".env");
-dotenv.config({ path: envFile });
+dotenv.config({ path: envFile, quiet: true });
 
 const publicDevEnv = {
   NODE_ENV: "development",
