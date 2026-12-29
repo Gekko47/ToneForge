@@ -37,8 +37,10 @@ const STAGE_DEFINITIONS = [
   { name: "secret-scan", command: "npm run secrets:scan", owner: "repository-code" },
   { name: "docs", command: "npm run docs:validate", owner: "repository-code" },
   { name: "skills", command: "npm run skills:validate", owner: "repository-code" },
-  { name: "test", command: "npm run test", owner: "repository-code" },
+  // The coverage run is the whole suite. It only records timings, so the files with a
+  // performance budget run again without instrumentation.
   { name: "coverage", command: "npm run test:coverage", owner: "repository-code" },
+  { name: "budgets", command: "npm run test:budgets", owner: "repository-code" },
   { name: "build-artifacts", command: "npm run build:check", owner: "build-package" },
   { name: "built-secret-scan", command: "npm run secrets:verify-build", owner: "build-package" },
   { name: "manifest", command: "npm run validate", owner: "repository-code" },
@@ -123,6 +125,14 @@ function writeSummary(summary) {
   console.log(`[${VERIFICATION_GRAPH_NAME}] summary: ${VERIFICATION_SUMMARY_PATH}`);
 }
 
+/** The named stages in graph order, or the whole graph when none is named. */
+export function selectStages(names) {
+  if (names.length === 0) return VERIFICATION_GRAPH;
+  const unknown = names.filter((name) => !VERIFICATION_GRAPH.some((stage) => stage.name === name));
+  if (unknown.length > 0) throw new Error(`Unknown verification stage: ${unknown.join(", ")}`);
+  return VERIFICATION_GRAPH.filter((stage) => names.includes(stage.name));
+}
+
 export function runVerificationGraph(stages = VERIFICATION_GRAPH) {
   const startedAt = new Date().toISOString();
   const results = {};
@@ -147,6 +157,13 @@ export function runVerificationGraph(stages = VERIFICATION_GRAPH) {
     finishedAt: new Date().toISOString(),
   });
   writeSummary(summary);
+  // CI shares the graph between jobs. A run of some stages answers only for those: its
+  // summary is still not `ok`, and it never says that all stages passed.
+  if (stages.length < VERIFICATION_GRAPH.length && summary.failureOwners.length === 0) {
+    const names = stages.map((stage) => stage.name).join(", ");
+    console.log(`[${VERIFICATION_GRAPH_NAME}] partial run, passed only: ${names}`);
+    return;
+  }
   // The gate is the summary, not this run's local failure list. `ok` is also
   // false when an automated stage never ran, and a run that skipped local
   // verification must not report success just because nothing it ran failed.

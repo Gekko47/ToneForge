@@ -169,6 +169,7 @@ troubleshooting.
 | `npm run dev`           | Serve the pane at `https://localhost:3000/taskpane.html` |
 | `npm run build`         | Production build                                         |
 | `npm run test`          | Run the Vitest suite                                     |
+| `npm run test:budgets`  | Run the tests that enforce performance budgets           |
 | `npm run typecheck`     | TypeScript checks                                        |
 | `npm run lint`          | ESLint with no warnings allowed                          |
 | `npm run validate`      | Check both manifests (`-- --offline` skips the XML call) |

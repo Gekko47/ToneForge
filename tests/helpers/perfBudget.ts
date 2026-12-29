@@ -7,7 +7,7 @@
  * locally disables the assertion; CI never sets it and no recorded baseline
  * may rely on a skipped run.
  *
- * `npm run test` enforces every budget. `npm run test:coverage` only records,
+ * `npm run test` and `npm run test:budgets` enforce every budget. `npm run test:coverage` only records,
  * because instrumentation about doubles the time and says nothing of the engine.
  */
 

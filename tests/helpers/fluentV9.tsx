@@ -14,7 +14,7 @@ import { FluentV9Provider } from "../../src/taskpane/theme";
  * the provider reads it on mount. `dark` defaults to light; pass `dark: true`
  * to render the dark theme.
  *
- * `window.matchMedia` is provided globally by `tests/setup.ts`, so the provider
+ * `window.matchMedia` is provided globally by `tests/setupDom.ts`, so the provider
  * can read `prefers-color-scheme` and `prefers-reduced-motion` on mount.
  */
 export function renderWithFluent(

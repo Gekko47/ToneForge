@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 
 // `tests/setup.ts` restores baseline globals and clears ToneForge-owned storage after

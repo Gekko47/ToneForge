@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Reading back a change to part of a paragraph.
  *

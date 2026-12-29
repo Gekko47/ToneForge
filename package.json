@@ -40,6 +40,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "test:budgets": "vitest run tests/unit/perf tests/unit/rules/variants tests/unit/analysis/combined/relatedFindings tests/unit/analysis/consistency/linkedCandidates",
     "lint": "eslint src tests --max-warnings 0",
     "lint:fix": "eslint src tests --fix",
     "format": "prettier --check .",

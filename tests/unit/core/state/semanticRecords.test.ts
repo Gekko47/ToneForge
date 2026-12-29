@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * The two persisted semantic records: sample evidence and review outcomes.
  *

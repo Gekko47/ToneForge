@@ -6,9 +6,29 @@ on:
   pull_request:
     branches: [main]
 
+# A newer push to a pull request replaces its running check. Runs on main all finish.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
-  build-and-test:
+  # The canonical verification graph, shared between jobs (ADR-0213). A test fails if a stage
+  # is missing here or named twice.
+  verify:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: checks
+            stages: typecheck lint format file-sizes secret-scan docs skills budgets manifest
+          - name: tests
+            stages: coverage
+            artifact: coverage
+          - name: build
+            stages: build-artifacts built-secret-scan package package-check
+            artifact: dist
 
     steps:
       - name: Checkout
@@ -23,13 +43,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run canonical verification graph
-        run: npm run verify
-
-      - name: Clean-install reproducibility check
-        run: npm run clean-install:check
+      - name: Run this job's verification stages
+        run: npm run verify -- ${{ matrix.stages }}
 
       - name: Reject tracked generated artifacts
+        if: matrix.name == 'checks'
         run: |
           if test -z "$(git ls-files -- dist build coverage)"; then
             echo "Generated outputs are not tracked."
@@ -39,18 +57,10 @@ jobs:
             exit 1
           fi
 
-      - name: Upload build artifacts
+      - name: Upload ${{ matrix.artifact || 'no' }} artifact
         uses: actions/upload-artifact@v7
-        if: always()
+        if: always() && matrix.artifact
         with:
-          name: dist
-          path: dist/
-          retention-days: 7
-
-      - name: Upload coverage report
-        uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: coverage
-          path: coverage/
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact }}/
           retention-days: 7

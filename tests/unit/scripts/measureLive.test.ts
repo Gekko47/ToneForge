@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { describePlan, parseArguments } from "../../../scripts/measure-live.mjs";
 import { LIVE_PROVIDER, openLiveGateway } from "../../live/liveProvider";
 import { loadSet, prepareDocument, type MarkedDocument } from "../../live/markedDocument";
@@ -44,6 +44,8 @@ const SETTINGS: RunSettings = { engines: ["substance"], runs: 2, model: "some/mo
 
 let folder = "";
 beforeEach(() => {
+  // The wait between attempts is random, and is tested in `retry.test.ts`. Here it is zero.
+  vi.spyOn(Math, "random").mockReturnValue(0);
   folder = mkdtempSync(join(tmpdir(), "toneforge-measure-test-"));
   writeFileSync(join(folder, "report.md"), TEXT);
 });

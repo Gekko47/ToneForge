@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * The semantic revision's write, end to end (plan P6, D11, D4).
  *

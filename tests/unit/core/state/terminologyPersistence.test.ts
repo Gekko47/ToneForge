@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Terminology survives a save/load round trip, and it survives on the *profile*.
  *

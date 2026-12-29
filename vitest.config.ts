@@ -6,10 +6,20 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   test: {
-    environment: "jsdom",
     setupFiles: ["./tests/setup.ts"],
-    include: ["tests/**/*.test.{ts,tsx}"],
     exclude: ["node_modules", "dist", "build"],
+    // Building a page costs more than most tests, so only component tests get one by
+    // default. A `.ts` test that needs one starts with `// @vitest-environment jsdom`.
+    projects: [
+      {
+        extends: true,
+        test: { name: "node", environment: "node", include: ["tests/**/*.test.ts"] },
+      },
+      {
+        extends: true,
+        test: { name: "dom", environment: "jsdom", include: ["tests/**/*.test.tsx"] },
+      },
+    ],
     coverage: {
       provider: "v8",
       reporter: ["text", "json", "html", "lcov"],
@@ -43,7 +53,7 @@ export default defineConfig({
     mockReset: true,
     clearMocks: true,
     restoreMocks: true,
-    // Must exceed the asyncUtilTimeout (20s) in tests/setup.ts — otherwise a
+    // Must exceed the asyncUtilTimeout (20s) in tests/setupDom.ts — otherwise a
     // findByRole that takes >5s under parallel load times out before the find
     // completes, producing intermittent "Test timed out in 5000ms" failures.
     testTimeout: 30_000,
