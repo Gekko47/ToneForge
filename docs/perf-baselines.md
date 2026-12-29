@@ -139,3 +139,20 @@ add 300 s. The run panel states that duration depends on the provider and shows 
 2. Open Full review, then each of its Style, Tone and Substance tabs.
 3. Record seconds from the click to the first result and to completion, and the provider and model.
 4. Record peak memory, and whether Word stayed responsive while typing during a run.
+
+## Style findings in Word, 29 December 2026
+
+Word 16.0 on Windows, development build, invented text in a temporary document, driven by script. Seconds until the findings show:
+the middle of four edits, and one opening. It is not host verification (ADR-0051). Typing was not timed.
+
+| Words  | After an edit, before | After | Opening, before | After |
+| ------ | --------------------: | ----: | --------------: | ----: |
+| 5,000  |                   3.9 |   2.5 |             7.6 |   3.7 |
+| 56,000 |                   6.8 |   3.7 |             9.8 |   5.2 |
+
+At 56,000 words an edit is now 1.2 s waiting for typing to stop, 1.9 s reading and 0.4 s checking. The 5,000-word "after" was timed
+before the last correction to `sessionCapabilities.ts`. Set `DEBUG_CONSISTENCY=1` to log each step as `[timing]` (ADR-0212).
+
+The old and new code were run on the same document, with a table, list, footnotes, headers and tracked changes. What they read and
+the 89 to 93 findings were the same on opening and after typing, adding and deleting a paragraph. In one comparison Word was still
+laying out a new table, so its line spacing differed between two reads; the findings did not, and it did not recur once settled.

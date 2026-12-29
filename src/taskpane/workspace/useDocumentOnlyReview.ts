@@ -9,7 +9,7 @@
  * document-only policy for the genuinely profile-free path.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getStructuredSnapshot } from "../../word/documentReader";
+import { currentContentHash } from "../../word/contentHash";
 import {
   createGovernanceProfile,
   type GovernanceProfile,
@@ -38,8 +38,8 @@ export interface DocumentOnlyReviewController {
   retry: () => void;
   /** Re-run the live scan now and return the fresh report (used after Apply). */
   rescan: () => Promise<DeterministicReviewReport | null>;
-  /** Scan again only if the text is no longer what the report was made from. */
-  refresh: () => Promise<void>;
+  /** Scan again only if the text is no longer what the report was made from; true if it did. */
+  refresh: () => Promise<boolean>;
   /** The governance policy in force now; none for the profile-free checks. */
   governance: () => GovernanceProfile | undefined;
 }
@@ -156,9 +156,9 @@ function useDeterministicReview(
       setStatus("ready");
       setError(null);
       // A freshness check: read for itself, and scan only if the text moved.
-      void getStructuredSnapshot()
-        .then((snapshot) => {
-          if (active && snapshot.contentHash !== cached.report.documentIdentity.contentHash) {
+      void currentContentHash()
+        .then((hash) => {
+          if (active && hash !== cached.report.documentIdentity.contentHash) {
             setAttempt((value) => value + 1);
           }
         })
@@ -213,14 +213,16 @@ function useDeterministicReview(
     }
   }, [mode, keep]);
 
-  const refresh = useCallback(async (): Promise<void> => {
+  const refresh = useCallback(async (): Promise<boolean> => {
     const shown = reportRef.current;
-    if (shown === null) return;
+    if (shown === null) return false;
     try {
-      const snapshot = await timed("4 read to confirm change", () => getStructuredSnapshot());
-      if (snapshot.contentHash !== shown.documentIdentity.contentHash) await rescan();
+      const hash = await timed("4 read to confirm change", currentContentHash);
+      if (hash === shown.documentIdentity.contentHash) return false;
+      return (await rescan()) !== null;
     } catch {
       // The document is not readable right now; keep what is shown.
+      return false;
     }
   }, [rescan]);
 

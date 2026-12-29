@@ -91,7 +91,12 @@ describe("analysis context acquisition", () => {
       incremental: false,
     });
     expect(body.load).toHaveBeenCalledTimes(1);
-    expect(paragraphs.every((paragraph) => paragraph.load.mock.calls.length === 1)).toBe(true);
+    // The list request carries the properties, so no paragraph is asked for again.
+    expect(body.paragraphs.load).toHaveBeenCalledTimes(1);
+    expect(body.paragraphs.load).toHaveBeenCalledWith(
+      expect.arrayContaining(["items/text", "items/style", "items/alignment"]),
+    );
+    expect(paragraphs.every((paragraph) => paragraph.load.mock.calls.length === 0)).toBe(true);
   });
 
   it("normalizes PascalCase alignment and leaves paragraph provenance unknown", async () => {

@@ -37,7 +37,7 @@
   "src/taskpane/shell/PaneRouter.tsx": 403,
   "src/taskpane/troubleshooting/checks.ts": 525,
   "src/types/office.d.ts": 521,
-  "src/word/analysisAcquisition.ts": 1777,
+  "src/word/analysisAcquisition.ts": 1775,
   "src/word/capabilityProbe.ts": 647,
   "src/word/documentObserver.ts": 504,
   "src/word/documentReader.ts": 525,

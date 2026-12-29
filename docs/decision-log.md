@@ -9068,3 +9068,24 @@ textHash }` per block; a re-check reads a fresh snapshot, diffs hashes and
   [`chatReplies.test.ts`](../tests/unit/ai/providers/chatReplies.test.ts),
   [`runFailure.test.ts`](../tests/unit/workspace/runFailure.test.ts) and the
   [test record](test-record.md#the-test-pack-in-word-28-december-2026).
+
+## ADR-0212 — The document is read once for each Style scan
+
+- **Status**: Accepted (2026-12-29). Timed and compared in Word 16.0 on Windows by script, which is not host verification (ADR-0051).
+- **Context**: At 56,000 words an edit took 6.8 seconds to show and opening the pane 9.8. The checks were under half a second of
+  it. The rest was asking Word what it supports, twice at once on opening and again for every scan, and reading the whole document
+  three times before the findings showed.
+- **Decision**:
+  1. [`sessionCapabilities.ts`](../src/word/sessionCapabilities.ts) asks once and shares the answer. An answer that would leave checks
+     out is not kept, because a passing fault reads as "cannot". A change is still tested afresh before it is written.
+  2. [`contentHash.ts`](../src/word/contentHash.ts) says whether the text moved, by the hash a report already carries.
+  3. The out-of-date check does not read the document when a Style scan is about to. The scan judges the quotations again.
+  4. Paragraphs and their properties are asked for in one request. A refusal still falls back to text only.
+- **Rejected**: examining only the edited paragraphs, which saves part of half a second and moves the ranges of the rest (ADR-0063,
+  ADR-0145); and remembering the style list, which saves 0.8 seconds and would miss a style changed while the pane is open.
+- **Consequences**: an edit shows in about 3.7 seconds and opening takes about 5.2. A quotation that has gone is reported after the
+  scan, not during it. An edited paragraph whose quotation remains no longer shows a warning that the scan then cleared.
+- **Evidence**: [`sessionCapabilities.test.ts`](../tests/unit/word/sessionCapabilities.test.ts),
+  [`contentHash.test.ts`](../tests/unit/word/contentHash.test.ts),
+  [`useWorkspaceStale.test.tsx`](../tests/unit/workspace/useWorkspaceStale.test.tsx) and the
+  [timings](perf-baselines.md#style-findings-in-word-29-december-2026).

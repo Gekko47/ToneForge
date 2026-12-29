@@ -316,6 +316,7 @@ const WORKSPACE_SERVICE_ALLOWLISTS = [
   {
     file: "documentOnlyReview.ts",
     modules: [
+      "word/sessionCapabilities",
       "analysis/deterministic/documentOnlyPolicy",
       "analysis/deterministic/deterministicReviewEngine",
     ],
@@ -1647,7 +1648,7 @@ const config = [
           },
           {
             regex:
-              "(?:^|/)word(?:$|/(?!(?:analysisAcquisition|capabilityProbe|selectionScope|documentReader)(?:$|/)))",
+              "(?:^|/)word(?:$|/(?!(?:analysisAcquisition|capabilityProbe|sessionCapabilities|selectionScope|documentReader)(?:$|/)))",
           },
         ],
       ),

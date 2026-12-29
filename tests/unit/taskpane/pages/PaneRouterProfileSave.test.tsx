@@ -17,6 +17,7 @@ vi.mock("../../../../src/word/documentObserver", () => ({
 }));
 vi.mock("../../../../src/reformat", () => ({
   prepareReformatHost: vi.fn(async () => null),
+  sessionCapabilities: vi.fn(async () => null),
   isTrackedEditingEnabled: () => false,
 }));
 

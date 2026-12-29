@@ -51,7 +51,7 @@ export interface WorkspaceStaleOptions {
   styleReport: unknown;
   retryStyle: () => void;
   /** Scan Style again if the text moved. */
-  refreshStyle?: () => Promise<void>;
+  refreshStyle?: () => Promise<boolean | void>;
   readStructure?: () => Promise<DocumentStructure>;
   /** Changes when the host reports the document content moved. */
   contentSignal?: number;
@@ -155,7 +155,8 @@ export function useWorkspaceStale({
   }, [styleReport, readStructure]);
 
   checkRef.current = async () => {
-    void refreshStyle?.();
+    // A new Style scan reads the document and judges the quotations again (above).
+    if ((await refreshStyle?.()) === true) return;
     const baseline = baselineRef.current;
     if (baseline === null) return;
     try {

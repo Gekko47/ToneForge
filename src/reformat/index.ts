@@ -1,4 +1,5 @@
 export { prepareReformatHost } from "./orchestrator";
+export { sessionCapabilities } from "../word/sessionCapabilities";
 export {
   getUnsupportedChangeIds,
   isTrackedEditingEnabled,

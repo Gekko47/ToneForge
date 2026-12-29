@@ -102,6 +102,7 @@ vi.mock("../../../../src/word/wordParagraphEvents", () => ({
 
 vi.mock("../../../../src/reformat", () => ({
   prepareReformatHost: mocks.prepareReformatHost,
+  sessionCapabilities: mocks.prepareReformatHost,
   applyReviewedPlan: vi.fn(),
   isTrackedEditingEnabled: mocks.isTrackedEditingEnabled,
   // Auto-preview builds the plan itself now that the Preview button is gone.

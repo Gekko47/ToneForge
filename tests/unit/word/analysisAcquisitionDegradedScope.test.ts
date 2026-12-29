@@ -239,13 +239,9 @@ function installHost(failRichScope: boolean | "always", hostIsList = true): void
     remaining: failRichScope === "always" ? Number.POSITIVE_INFINITY : failRichScope ? 1 : 0,
   };
   TRANSACTIONS = 0;
-  /*
-   * A fresh paragraph proxy per transaction, as Office does. Reusing one would
-   * let the first (refused) request's `load()` calls satisfy the second, which
-   * is precisely the confusion this test exists to rule out: the retry must
-   * start from nothing but the properties its own plan asks for.
-   */
+  // A paragraph serves only what the latest list request named, so a retry starts afresh.
   const requested = new Set<string>();
+  let listed: string[] = [];
   const context = {
     document: {
       id: "doc-1",
@@ -253,9 +249,15 @@ function installHost(failRichScope: boolean | "always", hostIsList = true): void
         text: "A list item",
         load: () => undefined,
         paragraphs: {
-          load: () => undefined,
+          load: (paths: string[]) => {
+            listed = paths.map((path) => path.replace(/^items\//, ""));
+            listed.forEach((property) => requested.add(property));
+          },
           get items(): unknown[] {
-            return [createHostParagraph(requested, hostIsList)];
+            const paragraph = createHostParagraph(requested, hostIsList);
+            (paragraph.load as (names: string[]) => void)(listed);
+            listed.forEach((property) => requested.delete(property));
+            return [paragraph];
           },
         },
       },
@@ -320,9 +322,7 @@ function installHost(failRichScope: boolean | "always", hostIsList = true): void
      * a silent degradation — the same fallback the real host triggers, so a bad
      * name now costs the formatting family here too.
      *
-     * It runs before, and independently of, `failures.remaining`: a name the
-     * host does not have is always refused, on every transaction, and is not a
-     * thing a host recovers from.
+     * It runs before `failures.remaining`: no host recovers from an unknown name.
      */
     sync: async () => {
       const unknown = [...requested].filter((property) => !HOST_PARAGRAPH_PROPERTIES.has(property));

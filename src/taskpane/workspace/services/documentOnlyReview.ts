@@ -8,7 +8,8 @@
  * makes no provider call and never mutates Word.
  */
 import { acquireAnalysisContext } from "../../../word/analysisAcquisition";
-import { probeWordCapabilities, toAnalysisCapabilities } from "../../../word/capabilityProbe";
+import { toAnalysisCapabilities } from "../../../word/capabilityProbe";
+import { sessionCapabilities } from "../../../word/sessionCapabilities";
 import {
   documentOnlyPolicy,
   profileFreeRuleFilter,
@@ -64,7 +65,7 @@ async function runScan({
   signal,
 }: DeterministicScan): Promise<DeterministicReviewReport> {
   throwIfAborted(signal);
-  const capabilities = await timed("6 capability test", probeWordCapabilities);
+  const capabilities = await timed("6 capability test", sessionCapabilities);
   throwIfAborted(signal);
   const context = await timed("7 full read", () =>
     acquireAnalysisContext({

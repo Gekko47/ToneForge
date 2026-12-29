@@ -44,6 +44,10 @@ vi.mock("../../../src/word/capabilityProbe", async (importOriginal) => {
   const actual = await importOriginal<typeof CapabilityProbeModule>();
   return { ...actual, probeWordCapabilities: async () => NO_PROFILE_WORD_CAPABILITIES };
 });
+vi.mock("../../../src/word/contentHash", () => ({
+  currentContentHash: async () => `hash-${mocks.text.length}`,
+}));
+
 vi.mock("../../../src/word/documentReader", () => ({
   getStructuredSnapshot: async () => ({
     contentHash: `hash-${mocks.text.length}`,

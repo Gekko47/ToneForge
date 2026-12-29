@@ -27,6 +27,7 @@ const COMMON_READERS = [
 
 const SERVICE_ALLOWLISTS: Record<(typeof SERVICES)[number], readonly string[]> = {
   "documentOnlyReview.ts": [
+    "word/sessionCapabilities",
     "analysis/deterministic/documentOnlyPolicy",
     "analysis/deterministic/deterministicReviewEngine",
   ],

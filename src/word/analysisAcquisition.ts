@@ -753,7 +753,11 @@ async function acquireScope(
      * tracked revision has marked for deletion. See ADR-0144.
      */
     const { fullText, rawText, deleted } = await readBodyTextViews(context);
-    paragraphs?.load("items");
+    // The list and its properties in one request: asking twice cost 0.4 s in Word.
+    const bulkProperties = plan.paragraphProperties
+      .filter((property) => !PER_PARAGRAPH_PROPERTIES.includes(property))
+      .flatMap((property) => (property === "font" ? [...FONT_PROPERTY_PATHS] : [property]));
+    paragraphs?.load(bulkProperties.map((property) => `items/${property}`));
     styles?.load("items");
     tables?.load("items");
     sections?.load("items");
@@ -768,12 +772,6 @@ async function acquireScope(
     const sectionItems = Array.isArray(sections?.items) ? (sections.items as Office.Section[]) : [];
     let syncCount = 1;
 
-    const bulkProperties = plan.paragraphProperties
-      .filter((property) => !PER_PARAGRAPH_PROPERTIES.includes(property))
-      .flatMap((property) => (property === "font" ? [...FONT_PROPERTY_PATHS] : [property]));
-    paragraphItems.forEach((paragraph) => {
-      paragraph.load?.(bulkProperties);
-    });
     styleItems.forEach((style) => style.load?.([...STYLE_LOAD_PROPERTIES]));
     tableItems.forEach((table) => table.load?.([...LOADABLE_TABLE_PROPERTIES]));
     // Only the 1.1 members. `pageSetup` is deliberately absent from this list;

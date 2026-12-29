@@ -8,7 +8,7 @@ import {
 } from "../../core/domain/GovernanceProfile";
 import { createDocumentObserver, type DocumentObserverStatus } from "../../word/documentObserver";
 import { useContentWatcher, useWatching } from "./useContentWatcher";
-import { isTrackedEditingEnabled, prepareReformatHost } from "../../reformat";
+import { isTrackedEditingEnabled, sessionCapabilities } from "../../reformat";
 import {
   consumeTaskpaneTarget,
   subscribeToTaskpaneTarget,
@@ -297,7 +297,7 @@ function PaneShellWithProfile({
   const hostBlocker = hostReadiness.verdict === "blocked" ? hostReadiness.message : null;
 
   useEffect(() => {
-    void prepareReformatHost()
+    void sessionCapabilities()
       .then(setCaps)
       .catch(() => setCaps(null));
   }, []);

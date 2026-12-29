@@ -54,6 +54,7 @@ vi.mock("../../../../src/word/documentObserver", () => ({
 
 vi.mock("../../../../src/reformat", () => ({
   prepareReformatHost: mocks.prepareReformatHost,
+  sessionCapabilities: mocks.prepareReformatHost,
   applyReviewedPlan: vi.fn(),
   isTrackedEditingEnabled: mocks.isTrackedEditingEnabled,
   reformatDocument: mocks.reformatDocument,
