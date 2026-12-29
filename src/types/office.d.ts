@@ -311,7 +311,7 @@ declare global {
     }
 
     interface ParagraphCollection {
-      load: (prop: string) => ParagraphCollection;
+      load: (prop: string | string[]) => ParagraphCollection;
       items: Paragraph[];
     }
 

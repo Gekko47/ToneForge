@@ -62,6 +62,7 @@ vi.mock("../../../../src/word/wordParagraphEvents", () => ({
 
 vi.mock("../../../../src/reformat", () => ({
   prepareReformatHost: vi.fn(async () => null),
+  sessionCapabilities: vi.fn(async () => null),
   applyReviewedPlan: vi.fn(),
   isTrackedEditingEnabled: vi.fn(() => false),
   reformatDocument: vi.fn(async () => ({

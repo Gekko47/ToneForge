@@ -10,7 +10,7 @@
 import { debounce } from "../shared/utils/debounce";
 import { describeError, logger } from "../shared/utils/logger";
 import { NOT_IN_WORD, runInWord } from "../shared/office/officeHelpers";
-import { hashDocument, readBodyTextViews } from "./documentReader";
+import { hashDocument, readBodyTextViews } from "./observerReads";
 import { listenForChanges } from "./changeEvents";
 import { createRunId } from "../analysis/incrementalCoordinator";
 import { runDeterministicReview } from "../analysis/deterministic/deterministicReviewEngine";

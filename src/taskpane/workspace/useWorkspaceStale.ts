@@ -14,6 +14,7 @@ import {
   type BuildStructureInput,
   type DocumentStructure,
 } from "../../analysis/structure";
+import { timed } from "../../shared/utils/stepTimer";
 import { FormattingSnapshotSchema } from "../../formatting/formattingSnapshot";
 import type { WorkspaceStore } from "./queueStore";
 import { isScanned } from "./reviewItem";
@@ -50,7 +51,7 @@ export interface WorkspaceStaleOptions {
   styleReport: unknown;
   retryStyle: () => void;
   /** Scan Style again if the text moved. */
-  refreshStyle?: () => Promise<void>;
+  refreshStyle?: () => Promise<boolean | void>;
   readStructure?: () => Promise<DocumentStructure>;
   /** Changes when the host reports the document content moved. */
   contentSignal?: number;
@@ -138,7 +139,7 @@ export function useWorkspaceStale({
   useEffect(() => {
     if (styleReport === null || styleReport === undefined) return;
     let active = true;
-    void readStructure()
+    void timed("after result: read to place findings", readStructure)
       .then((next) => {
         if (!active) return;
         const changed = goneRef.current(next);
@@ -154,11 +155,12 @@ export function useWorkspaceStale({
   }, [styleReport, readStructure]);
 
   checkRef.current = async () => {
-    void refreshStyle?.();
+    // A new Style scan reads the document and judges the quotations again (above).
+    if ((await refreshStyle?.()) === true) return;
     const baseline = baselineRef.current;
     if (baseline === null) return;
     try {
-      const next = await readStructure();
+      const next = await timed("5 read for out-of-date check", readStructure);
       const diff = diffBlocks(baseline.blocks, next.blocks);
       const changed = new Set(
         [...diff.changed, ...diff.added, ...diff.removed].map((block) => block.nodeId),

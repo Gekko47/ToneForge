@@ -56,6 +56,10 @@ vi.mock("../../../src/word/capabilityProbe", async (importOriginal) => {
   return { ...actual, probeWordCapabilities: () => mocks.probe() };
 });
 
+vi.mock("../../../src/word/contentHash", () => ({
+  currentContentHash: async () => (await mocks.getStructuredSnapshot()).contentHash,
+}));
+
 vi.mock("../../../src/word/documentReader", () => ({
   getStructuredSnapshot: () => mocks.getStructuredSnapshot(),
 }));
