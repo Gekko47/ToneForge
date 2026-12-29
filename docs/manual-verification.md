@@ -437,6 +437,23 @@ What this does **not** record, and must not be read into it:
   list, protection, navigation, ribbon, context-menu, observer, provider, and
   performance gates remain open, as do the web and Mac hosts.
 
+### Rewrite readback — 2026-12-29
+
+Run by an agent in Word 16.0.20625.20254 on Windows, in a temporary document, by calling the pane's own
+apply function with a fixed rewrite. No model was used, and the **Apply revision** button was not pressed.
+
+- After a tracked replacement, `Paragraph.text` and `Paragraph.getReviewedText("Current")` read new text
+  and then old text. `Body.getReviewedText("Current")` read only the new text, except where the deletion
+  followed inserted text at the very start of the body.
+- Before the fix, correct rewrites of a whole paragraph and of part of one were reported as not matching.
+- After it, with the selection read by the pane's own code, ten rewrites were confirmed: part of a paragraph
+  in the middle, at the start of the document, after an earlier tracked change and after a contents list
+  field; and whole paragraphs, first, middle, last and after the contents list, with and without the mark.
+- Seven spoiled writes (part of the text, no deletion, other text, nothing) were all reported unverified.
+
+Still to do by hand: in **Selection**, review a whole paragraph and then part of one, press **Apply revision**, and
+confirm the pane says that the revision was written as a tracked change. Include the document's first paragraph.
+
 ## Required remaining procedure
 
 The release gate requires six host + manifest evidence pairs: Word on Windows,

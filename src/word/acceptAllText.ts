@@ -200,6 +200,54 @@ function without(raw: string, runs: readonly TextRun[]): string {
   return kept.join("") + raw.slice(from);
 }
 
+/** One of Word's own revisions, in the order it lists them, in `body.text` offsets. */
+export interface ListedRevision extends TextRun {
+  type: string;
+  text: string;
+}
+
+/**
+ * The first deletion, when only inserted text comes before it in the whole body.
+ * Null unless every listed revision up to its end holds the characters at its place.
+ */
+function openingDeletion(raw: string, listed: readonly ListedRevision[]): TextRun | null {
+  let at = 0;
+  let start: number | null = null;
+  for (const revision of listed) {
+    const isDeletion = revision.type === "Deleted";
+    if (!isDeletion && (revision.type !== "Added" || start !== null)) break;
+    if (revision.start !== at || raw.slice(at, revision.end) !== revision.text) break;
+    if (isDeletion) start ??= at;
+    at = revision.end;
+  }
+  // Word reads a deletion with nothing before it correctly.
+  return start === null || start === 0 ? null : { start, end: at };
+}
+
+/**
+ * Word's reviewed view keeps a deletion that follows inserted text at the very start of
+ * the body, so a rewritten first paragraph read as its new text and then its old text.
+ * Word's list of revisions does name it, and is believed only for that one run.
+ */
+export function withOpeningDeletion(
+  read: AcceptAllText,
+  raw: string,
+  listed: readonly ListedRevision[],
+): AcceptAllText {
+  const opening = openingDeletion(raw, listed);
+  if (opening === null) return read;
+  const [first] = read.deleted;
+  // Already left out: at this place, or as an equal copy of the same words further on.
+  if (
+    first !== undefined &&
+    (first.start < opening.end || without(raw, [first]) === without(raw, [opening]))
+  ) {
+    return read;
+  }
+  const deleted = [opening, ...read.deleted];
+  return { text: without(raw, deleted), deleted };
+}
+
 /**
  * Which characters are deleted. When a word is deleted beside the same word, the two
  * views cannot say which of them went, but Word's own list of revisions can. That list

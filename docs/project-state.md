@@ -119,6 +119,9 @@ supersede the canonical status table in [`ROADMAP.md`](../ROADMAP.md).
 - **2026-12-29 — Two more model replies are read.** The live run showed claims
   dropped because the model gave a date's `coarse` in words, or `quantum.amount`
   as an object. `repairShape.ts` now reads both.
+- **2026-12-29 — A correct rewrite is confirmed.** The live run also showed a
+  whole-paragraph rewrite applied but reported as a readback mismatch. Readback
+  now uses the accept-all text (ADR-0175, decisions 4 to 6).
 
 - **2026-10-12 — React 19 and the `listItem` acquisition fix.** `react`/`react-dom`
   upgraded 18.3.1 → 19.3.0, with `@types/react`/`@types/react-dom` → 19.3.0,

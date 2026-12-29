@@ -32,6 +32,7 @@ import { StyleProfileSchema } from "../../src/core/domain/StyleProfile";
 import { SAMPLE_PROFILE } from "../fixtures/sampleDocs";
 import type { ChangePlan } from "../../src/core/domain/ChangePlan";
 import { ChangePlanSchema } from "../../src/core/domain/ChangePlan";
+import { buildParagraphNodeId } from "../../src/core/domain/DocumentSnapshot";
 import { hashDocument } from "../../src/word/documentReader";
 import * as documentReader from "../../src/word/documentReader";
 import type { FormattingSnapshot } from "../../src/formatting/formattingSnapshot";
@@ -1790,33 +1791,11 @@ describe("reformatDocument integration", () => {
         approvalState: "approved",
         precondition: {
           kind: "node",
-          nodeId: "word-paragraph-p-1",
+          nodeId: buildParagraphNodeId({ index: 0, text: "Hello world" }),
           expectedText: "Hello world",
         },
       },
     ]);
-    const paragraphSnapshot = makeFormattingSnapshot("Hello world");
-    paragraphSnapshot.paragraphs = [
-      {
-        index: 0,
-        nodeId: "word-paragraph-p-1",
-        sourcePath: "body/paragraph/0",
-        text: "Hello world",
-        styleName: "Normal",
-        alignment: null,
-        lineSpacing: null,
-        spaceAfter: null,
-        spaceBefore: null,
-        listLevel: null,
-        fontName: null,
-        fontSize: null,
-        fontColor: null,
-        bold: null,
-        italic: null,
-        underline: null,
-      },
-    ];
-    vi.spyOn(formattingReader, "getFormattingSnapshot").mockResolvedValue(paragraphSnapshot);
     vi.spyOn(revisionAdapter, "applyChangePlanWithTracking").mockResolvedValue({
       results: [{ changeId, applied: true }],
       tracking: { managed: true },
@@ -1827,6 +1806,9 @@ describe("reformatDocument integration", () => {
     expect(result.applied).toBe(true);
     expect(result.verified).toBe(false);
     expect(result.outcome.changes[0]?.verified).toBe(false);
+    expect(result.verificationError).toBe(
+      "Readback did not match the planned paragraph text change.",
+    );
     expect(result.outcome.verifiedCount).toBe(0);
     expect(result.outcome.unverifiedCount).toBe(1);
   });

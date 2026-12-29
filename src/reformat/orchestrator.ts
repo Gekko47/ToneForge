@@ -32,12 +32,16 @@ import { getFormattingSnapshot } from "../word/formattingReader";
 import { type FormattingSnapshot } from "../formatting/formattingSnapshot";
 import { type StyleProfile } from "../core/domain/StyleProfile";
 import { describeError } from "../shared/utils/logger";
-import { stripParagraphMark } from "../shared/utils/text";
 import { createGovernanceProfile, type GovernanceProfile } from "../core/domain/GovernanceProfile";
 import { resolveResolvedPolicy } from "../core/domain/ResolvedPolicy";
 import type { Change } from "../core/domain/Change";
 import { createChangePlan, type ChangePlan } from "../core/domain/ChangePlan";
-import type { DocumentSnapshot as StructuredDocumentSnapshot } from "../core/domain/DocumentSnapshot";
+import type {
+  DocumentNode,
+  DocumentSnapshot as StructuredDocumentSnapshot,
+} from "../core/domain/DocumentSnapshot";
+import { payloadTextOf, verifyParagraphTextChange } from "./paragraphReadback";
+import { toAcceptAllChange, type TextBefore } from "./selectionReadback";
 import { prepareTrackedEditing } from "./trackedEditing";
 
 export interface ReformatOptions {
@@ -898,11 +902,6 @@ const TEXT_CHANGE_TYPES = ["insertText", "replaceText", "deleteRange"] as const;
 /** Non-text change types whose write can alter the document text. */
 const TEXT_ALTERING_NON_TEXT_TYPES = ["insertBreak"] as const;
 
-function payloadTextOf(change: Change): string {
-  if (change.type === "deleteRange") return "";
-  return String((change.payload as { text?: unknown }).text ?? "");
-}
-
 function isReviewedCharacterRange(change: Change): boolean {
   return (
     change.range.coordinateSpace !== "raw" &&
@@ -940,15 +939,12 @@ function countOccurrences(haystack: string, needle: string): number {
   return count;
 }
 
-interface TextReadbackBaseline {
-  text?: string;
-  rawText?: string;
+interface TextReadbackBaseline extends TextBefore {
   reviewed?: boolean;
 }
 
 interface TextReadbackAfter {
   text?: string;
-  rawText?: string;
   reviewed: boolean;
 }
 
@@ -958,7 +954,6 @@ interface TextChangeSpaceInput {
   afterText: string | undefined;
   groupChanges: readonly Change[];
   canSimulate: boolean;
-  spaceLabel: string;
 }
 
 /**
@@ -1026,14 +1021,14 @@ function localTextEvidence(
 }
 
 function verifyTextInSpace(input: TextChangeSpaceInput): { verified: boolean; error: string } {
-  const { change, beforeText, afterText, groupChanges, canSimulate, spaceLabel } = input;
+  const { change, beforeText, afterText, groupChanges, canSimulate } = input;
   if (afterText === undefined) {
     return { verified: false, error: "Post-apply text readback was unavailable." };
   }
   if (beforeText === undefined) {
     return {
       verified: false,
-      error: `Pre-apply ${spaceLabel} text readback was unavailable; the change cannot be verified.`,
+      error: "Pre-apply reviewed text readback was unavailable; the change cannot be verified.",
     };
   }
   if (canSimulate) {
@@ -1060,69 +1055,11 @@ function verifyTextInSpace(input: TextChangeSpaceInput): { verified: boolean; er
   );
 }
 
-function resolveReadbackParagraph(
-  change: Change,
-  formattingAfter: FormattingSnapshot,
-): FormattingSnapshot["paragraphs"][number] | undefined {
-  const target = change.range.target;
-  const preconditionNodeId =
-    change.precondition?.kind === "node" ? change.precondition.nodeId : undefined;
-  const declaredNodeId =
-    preconditionNodeId ??
-    (target !== undefined && target.kind === "paragraph" ? target.nodeId : undefined);
-  const declaredPath =
-    target !== undefined && target.kind === "paragraph" ? target.structuralPath : undefined;
-  let matches: FormattingSnapshot["paragraphs"];
-  if (declaredNodeId !== undefined) {
-    matches = formattingAfter.paragraphs.filter((paragraph) => paragraph.nodeId === declaredNodeId);
-  } else if (declaredPath !== undefined) {
-    matches = formattingAfter.paragraphs.filter(
-      (paragraph) => paragraph.sourcePath === declaredPath,
-    );
-  } else {
-    const index =
-      target !== undefined && target.kind === "paragraph"
-        ? target.index
-        : target === undefined
-          ? change.range.start
-          : undefined;
-    if (index === undefined) return undefined;
-    matches = formattingAfter.paragraphs.filter((paragraph) => paragraph.index === index);
-  }
-  return matches.length === 1 ? matches[0] : undefined;
-}
-
-function verifyParagraphTextChange(
-  change: Change,
-  formattingAfter: FormattingSnapshot | undefined,
-): { verified: boolean; error: string } {
-  if (formattingAfter === undefined) {
-    return { verified: false, error: "Post-apply paragraph text readback was unavailable." };
-  }
-  const paragraph = resolveReadbackParagraph(change, formattingAfter);
-  if (paragraph === undefined) {
-    return {
-      verified: false,
-      error: "Paragraph readback could not resolve exactly one target paragraph.",
-    };
-  }
-  const actual = stripParagraphMark(paragraph.text ?? "");
-  if (change.type === "deleteRange") {
-    return actual.length === 0
-      ? { verified: true, error: "" }
-      : { verified: false, error: "Readback did not show the planned paragraph deletion." };
-  }
-  const expected = stripParagraphMark(payloadTextOf(change));
-  return actual === expected
-    ? { verified: true, error: "" }
-    : { verified: false, error: "Readback did not match the planned paragraph text change." };
-}
-
 interface TextChangeVerificationContext {
   before: TextReadbackBaseline;
   after: TextReadbackAfter;
   textChanges: readonly Change[];
-  formattingAfter?: FormattingSnapshot;
+  nodesAfter?: readonly DocumentNode[];
   hasUnmodeledTextChange: boolean;
 }
 
@@ -1131,7 +1068,7 @@ interface TextChangeVerificationContext {
  *
  * Verification is always location-bound: reviewed-character changes simulate
  * the exact expected post-state (or check a bounded neighbourhood), raw changes
- * read the raw coordinate space, and paragraph-unit changes resolve the target
+ * are placed in that same view first, and paragraph-unit changes resolve the target
  * paragraph by the same node identity the live check uses. A host without the
  * accept-all `getReviewedText` view, a duplicate identifier, an unbounded span,
  * or a write that cannot be proven is reported unverified — never verified by
@@ -1141,7 +1078,7 @@ function verifyTextChange(
   change: Change,
   context: TextChangeVerificationContext,
 ): { verified: boolean; error: string } {
-  const { before, after, textChanges, formattingAfter, hasUnmodeledTextChange } = context;
+  const { before, after, textChanges, nodesAfter, hasUnmodeledTextChange } = context;
   if (!after.reviewed) {
     return {
       verified: false,
@@ -1150,10 +1087,9 @@ function verifyTextChange(
     };
   }
   if (change.range.unit === "paragraph") {
-    return verifyParagraphTextChange(change, formattingAfter);
+    return verifyParagraphTextChange(change, nodesAfter);
   }
-  const reviewed = isReviewedCharacterRange(change);
-  if (!reviewed && !isRawCharacterRange(change)) {
+  if (!isReviewedCharacterRange(change) && !isRawCharacterRange(change)) {
     return {
       verified: false,
       error: `No location-bound text readback rule exists for ${change.range.unit ?? "unknown"}-unit ${change.type}.`,
@@ -1165,23 +1101,18 @@ function verifyTextChange(
       error: "Pre-apply accept-all text readback was unavailable; the change cannot be verified.",
     };
   }
-  const beforeText = reviewed ? before.text : before.rawText;
-  const afterText = reviewed ? after.text : after.rawText;
-  const groupChanges = textChanges.filter((other) =>
-    reviewed ? isReviewedCharacterRange(other) : isRawCharacterRange(other),
-  );
-  const canSimulate =
-    !hasUnmodeledTextChange &&
-    textChanges.every((other) =>
-      reviewed ? isReviewedCharacterRange(other) : isRawCharacterRange(other),
-    );
+  if (isRawCharacterRange(change)) {
+    return {
+      verified: false,
+      error: "Readback could not place the selection in the text without its tracked deletions.",
+    };
+  }
   return verifyTextInSpace({
     change,
-    beforeText,
-    afterText,
-    groupChanges,
-    canSimulate,
-    spaceLabel: reviewed ? "reviewed" : "raw",
+    beforeText: before.text,
+    afterText: after.text,
+    groupChanges: textChanges.filter(isReviewedCharacterRange),
+    canSimulate: !hasUnmodeledTextChange && textChanges.every(isReviewedCharacterRange),
   });
 }
 
@@ -1227,7 +1158,11 @@ async function verifyPlanReadback(
     (TEXT_CHANGE_TYPES as readonly string[]).includes(change.type);
   const isFormattingChange = (change: Change): boolean =>
     (FORMATTING_CHANGE_TYPES as readonly string[]).includes(change.type);
-  const textChanges = plan.changes.filter(isTextChange);
+  const textChanges = plan.changes
+    .filter(isTextChange)
+    .map((change) =>
+      isRawCharacterRange(change) ? (toAcceptAllChange(change, before) ?? change) : change,
+    );
   const formattingChanges = plan.changes.filter(isFormattingChange);
   const needsParagraphReadback = textChanges.some((change) => change.range.unit === "paragraph");
   const hasUnmodeledTextChange = plan.changes.some((change) =>
@@ -1235,20 +1170,29 @@ async function verifyPlanReadback(
   );
 
   let after: TextReadbackAfter = { reviewed: false };
+  let nodesAfter: readonly DocumentNode[] | undefined;
   let formattingAfter: FormattingSnapshot | undefined;
+  const readOptions = maxChars === undefined ? {} : { maxChars };
   try {
-    if (textChanges.length > 0) {
-      const afterSnapshot = await getDocumentSnapshot(maxChars === undefined ? {} : { maxChars });
+    if (needsParagraphReadback) {
+      // One read, so the paragraphs and the text they are judged with cannot differ.
+      const structured = await getStructuredSnapshot(readOptions);
+      nodesAfter = structured.nodes;
+      after = {
+        ...(structured.fullText === undefined ? {} : { text: structured.fullText }),
+        reviewed: structured.reviewed === true,
+      };
+    } else if (textChanges.length > 0) {
+      const afterSnapshot = await getDocumentSnapshot(readOptions);
       after = {
         ...(afterSnapshot.fullText === undefined && afterSnapshot.text === undefined
           ? {}
           : { text: afterSnapshot.fullText ?? afterSnapshot.text }),
-        ...(afterSnapshot.rawText === undefined ? {} : { rawText: afterSnapshot.rawText }),
         reviewed: afterSnapshot.reviewed === true,
       };
     }
-    if (formattingChanges.length > 0 || needsParagraphReadback) {
-      formattingAfter = await getFormattingSnapshot(maxChars === undefined ? {} : { maxChars });
+    if (formattingChanges.length > 0) {
+      formattingAfter = await getFormattingSnapshot(readOptions);
     }
   } catch (error: unknown) {
     setStage01Passed(false);
@@ -1265,13 +1209,14 @@ async function verifyPlanReadback(
     before,
     after,
     textChanges,
-    ...(formattingAfter === undefined ? {} : { formattingAfter }),
+    ...(nodesAfter === undefined ? {} : { nodesAfter }),
     hasUnmodeledTextChange,
   };
   const mixedPlan = textChanges.length > 0 && formattingChanges.length > 0;
   const changes: ChangeVerification[] = plan.changes.map((change) => {
-    if (isTextChange(change)) {
-      const readback = verifyTextChange(change, mixContext);
+    const textChange = textChanges.find(({ id }) => id === change.id);
+    if (textChange !== undefined) {
+      const readback = verifyTextChange(textChange, mixContext);
       return { changeId: change.id, verified: readback.verified, error: readback.error };
     }
     if (isFormattingChange(change)) {
@@ -1549,6 +1494,7 @@ export async function applyReviewedPlan(
   const readback = await verifyPlanReadback(options.plan, options.maxChars, {
     ...(live.fullText === undefined ? {} : { text: live.fullText }),
     ...(live.rawText === undefined ? {} : { rawText: live.rawText }),
+    nodes: live.nodes,
     ...(live.reviewed === undefined ? {} : { reviewed: live.reviewed }),
   });
   /*

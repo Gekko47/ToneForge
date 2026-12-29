@@ -39,7 +39,8 @@ function isLeftAfterDeleting(part: string, whole: string): boolean {
   });
 }
 
-function lessDeleted(offset: number, deleted: readonly TextRun[]): number {
+/** A `body.text` offset, counted in the accept-all text. */
+export function lessDeleted(offset: number, deleted: readonly TextRun[]): number {
   return deleted.reduce(
     (left, { start, end }) => left - Math.max(0, Math.min(offset, end) - start),
     offset,

@@ -1,7 +1,12 @@
 /** The texts are what Word 16.0 served for these documents on 27 December 2026. */
 
 import { describe, expect, it } from "vitest";
-import { acceptAllText, deletedRuns, paragraphStarts } from "../../../src/word/acceptAllText";
+import {
+  acceptAllText,
+  deletedRuns,
+  paragraphStarts,
+  withOpeningDeletion,
+} from "../../../src/word/acceptAllText";
 
 const FIELD = '\u0013HYPERLINK "https://example.com/color"\u0001\u0014rumor page\u0015';
 
@@ -117,5 +122,67 @@ describe("paragraphStarts", () => {
 
   it("says when a paragraph is not where it should be", () => {
     expect(paragraphStarts("One.\rTwo.", ["One.", "Other."])).toEqual([0, null]);
+  });
+});
+
+describe("withOpeningDeletion", () => {
+  const added = (text: string, start: number) => ({
+    type: "Added",
+    text,
+    start,
+    end: start + text.length,
+  });
+  const deleted = (text: string, start: number) => ({ ...added(text, start), type: "Deleted" });
+  const repaired = (reviewed: string, raw: string, revisions: ReturnType<typeof added>[]) =>
+    withOpeningDeletion(acceptAllText(reviewed, raw)!, raw, revisions).text;
+
+  // Each `reviewed` text is what Word 16.0.20625 served for the edit named.
+  it("leaves out a deletion that follows inserted text at the start", () => {
+    const raw = "ALPHAAlpha beta GAMMAgamma delta.\rTwo.";
+    const read = withOpeningDeletion(
+      acceptAllText("ALPHAAlpha beta GAMMA delta.\rTwo.\r", raw)!,
+      raw,
+      [added("ALPHA", 0), deleted("Alpha", 5), added("GAMMA", 16), deleted("gamma", 21)],
+    );
+
+    expect(read).toEqual({
+      text: "ALPHA beta GAMMA delta.\rTwo.",
+      deleted: [
+        { start: 5, end: 10 },
+        { start: 21, end: 26 },
+      ],
+    });
+  });
+
+  it("does so after an inserted paragraph, and for a deletion listed in pieces", () => {
+    const raw = "New para.\rALPHAAlpha beta.";
+
+    expect(
+      repaired(`${raw}\r`, raw, [
+        added("New para.\r", 0),
+        added("ALPHA", 10),
+        deleted("Al", 15),
+        deleted("pha", 17),
+      ]),
+    ).toBe("New para.\rALPHA beta.");
+  });
+
+  it.each([
+    ["nothing is listed as deleted", [added("New.", 0)]],
+    ["the insertion is not at the start", [added("Old.", 4), deleted(" End", 8)]],
+    ["kept text lies between the two", [added("New.", 0), deleted(" End", 8)]],
+    ["the listed text is not at the listed place", [added("New.", 0), deleted("Odd.", 4)]],
+  ])("changes nothing when %s", (_name, revisions) => {
+    const raw = "New.Old. End";
+
+    expect(repaired(`${raw}\r`, raw, revisions)).toBe(raw);
+  });
+
+  it("does not remove a second copy when the view already left the deletion out", () => {
+    const raw = "the the the the cat";
+
+    expect(repaired("the the the cat\r", raw, [added("the ", 0), deleted("the ", 4)])).toBe(
+      "the the the cat",
+    );
   });
 });

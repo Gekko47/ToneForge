@@ -8,8 +8,9 @@ import { runInWord } from "../shared/office/officeHelpers";
 import { splitParagraphs, splitSentences, countWords, hashText } from "../shared/utils/text";
 import { paragraphProtectionReason } from "../rules/protection";
 import { placeParagraphs } from "./paragraphView";
+import { readAcceptAllText } from "./acceptAllReader";
 import { readParagraphOffsets } from "./paragraphOffsets";
-import { acceptAllText, type TextRun } from "./acceptAllText";
+import { type TextRun } from "./acceptAllText";
 import {
   DocumentSnapshotSchema,
   type DocumentSnapshot as DocumentSnapshotSchemaType,
@@ -185,8 +186,7 @@ export async function readBodyTextViews(context: Office.Context): Promise<BodyTe
     await context.sync();
     // An empty reviewed text is a legitimate result, not a failure: the accept-all
     // view of a body whose every paragraph is a pending deletion is empty.
-    // It is `body.text` less the deletions, never Word's own marks (ADR-0206).
-    const accepted = acceptAllText(reviewedRange.value ?? "", rawText);
+    const accepted = await readAcceptAllText(context, reviewedRange.value ?? "", rawText);
     if (accepted === null) return { fullText: rawText, rawText, reviewed: false };
     return { fullText: accepted.text, rawText, reviewed: true, deleted: accepted.deleted };
   } catch {
